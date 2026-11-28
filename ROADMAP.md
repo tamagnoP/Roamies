@@ -2382,6 +2382,9 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   does after one nobody needed; (7) the voice's speed setting reported and the pauses between sentences measured,
   with a fix proposed for the helper's share. The plan for 42 to 45 and the switches table come after. Saved:
   `2026-11-28_2017_owner-faults-after-installing-next.md`.
+  - (5) built: clock times said as words in `localvoice.mjs` `spoken()`, the step both voices take every sentence
+    through ("9:00 pm" "nine pm", "9:30 pm" "nine thirty pm", "21:00" "nine pm", "12:00" "noon", "8:30 to 9:00 PM"
+    "eight thirty pm to nine pm"); the screen unchanged (`test/timewords.test.mjs`).
 
 ## 6. Still to test
 
