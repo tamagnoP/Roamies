@@ -387,7 +387,7 @@ for (const [mode, why] of [['nostart', /it stopped \(7\)/], ['noload', /couldn't
     assert.equal(start([]).ready, false, 'no limits given: it does not start');
   }
   // bundle.sh ships it
-  assert.match(fs.readFileSync(path.join(here, '..', 'bundle.sh'), 'utf8'), /cp kokoro_server\.py dist\//);
+  assert.match(fs.readFileSync(path.join(here, '..', 'bundle.sh'), 'utf8'), /cp kokoro_server\.py "\$OUT\/"/); assert.match(fs.readFileSync(path.join(here, '..', 'bundle.sh'), 'utf8'), /^OUT="\$\{OUT:-dist\}"$/m);
 }
 
 // ---- c. a long sentence is split at a clause, so one piece is quick to make and to drop
