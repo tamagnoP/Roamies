@@ -1533,6 +1533,14 @@ Feature 46: a third model option, Venice.ai by API key. Plan first, after part (
 What the plan can start from: `2026-11-28_1625_providers-fixed-list-report.md` (what a third entry still needs, and
 which deleted keychain code would come back from `b1ef502^`).
 
+### 42. Self-check (one item recorded here)
+
+The feature's own text is the owner's and isn't in this repository; only this item is recorded (the owner,
+2026-11-28 17:53): the self-check reads only `env.ANTHROPIC_BASE_URL` and the three `CLAUDE_CODE_USE_*` switches
+(Bedrock, Vertex, Foundry) from the claude program's machine-wide policy file,
+`/Library/Application Support/ClaudeCode/managed-settings.json`, and warns if one is set. It keeps and logs nothing
+else from the file.
+
 ### 17. Double clap, then "Jarvis", then speak
 
 The hands-free way to start talking to Roamies: a double clap opens the microphone, and what is said next is the request. Speech alone never starts a conversation; without the clap, nothing is recognised. The microphone stays open, but until a double clap only loudness is measured: no audio is recognised, stored or sent. If nothing is said within a few seconds of the clap, listening closes again. A clap only ever starts listening; it never runs anything that changes files. New Swift code in the Mac voice helper, written fresh. Replaces the earlier wake-word idea. After the double clap, the first word must be the wake name, "Jarvis" by default (a setting), and the request follows it. If the first word is anything else, what was said is discarded and listening closes. The name is matched loosely, since speech recognition may hear it as a similar word.
@@ -2333,6 +2341,25 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   the fixed list accepted, with yes to guarantee 12 as revised (the list; a new entry needs his yes). Both were
   already in `next` at `f93d242`. Feature 46 (Venice.ai by API key) recorded in section 3 as planned, not started;
   build order: after 21, before 17. REMAINING.md is his own checklist outside the repo: not created, not looked for.
+- **2026-11-28 17:53** (the owner; saved as `2026-11-28_1753_owner-accepts-mission-control-first-pass-network-guard-go.md`):
+  Mission Control's first build accepted as a first pass; guarantee 1's "(guarantee 12)" fine. Go on, on
+  `mission-control`, with the panel's deletion and the tray switches, the Send bubble's artboard layout and the last
+  request's timing kept for the page; merge into `next` only once the panel is deleted, the tray switches are in and
+  the Send bubble is done, so `next` never holds both. Also:
+  - the network guard: yes, as planned (`2026-11-28_1643_…`). The npm registry is not added; if the log confirms the
+    need, propose "allowed only while that download runs, after his yes to a bubble naming the host", and wait. The
+    observing mode and the test-only connection switch unreachable in the installed app, with the test shown. Report
+    everything else the log shows (cards' photos and favicons included). Yes to guarantee 12's new last sentence and
+    to the exact wording about the claude program's machine-wide policy file;
+  - screen sharing: the window marked as not shared behind `missionControl.hideFromSharing` (default true); not
+    claimed in any guarantee or on the Safeguards page until he has checked it in a real call (a hand check, with his
+    own screenshot as a second check);
+  - memory: waits for his live run; the steps go in TESTS.md;
+  - the phrase widened: "bring up", "open", "show", "show me" before "[the] Mission Control", "can you"/"could you"
+    among the small words; "close" and "hide" for closing; the must-not sentences stay refused;
+  - the OpenAI library stubbed at build time; gg-ai's and gg-core's files left unpatched;
+  - feature 42's self-check: recorded under 42 (section 3);
+  - macOS 13 (no ScreenCaptureKit): a capture refused while Mission Control is open, with a line to close it first.
 
 ## 6. Still to test
 
