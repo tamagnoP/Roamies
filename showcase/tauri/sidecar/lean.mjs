@@ -1,6 +1,6 @@
 // What the model is shown of each tool's parameters, kept short: every request carries all of them. The length and
 // count limits on every field came to about a quarter of it; the check still enforces them, and a call that breaks
-// one comes back to the model with what was wrong. Field types and choices stay: without draw's typed fields DeepSeek
+// one comes back to the model with what was wrong. Field types and choices stay: without draw's typed fields a model
 // guessed shapes ({x, y, z} for [x, y, z]) and lost drawings.
 //
 // Local-only build, feature 23 stage 1: taken whole from upstream (leanSchema, stripNulls, leanTools), and our own

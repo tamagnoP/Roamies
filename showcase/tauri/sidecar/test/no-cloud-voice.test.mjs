@@ -53,12 +53,7 @@ assert.doesNotMatch(fs.readFileSync(path.join(sidecar, 'bundle.sh'), 'utf8'), /b
 const side = fs.readFileSync(path.join(sidecar, 'sidekick.mjs'), 'utf8');
 assert.match(side, /const KNOWN = new Set\(\[\.\.\.Object\.keys\(DEFAULTS\), 'openAtLogin'\]\);/, 'what sidekick.json still has from before is dropped at the next save, and kept out of diagnostics');
 
-// The setup guide offers Anthropic only (the owner, 14:09): its sign-in and its key; nothing else is accepted from it.
-assert.match(side, /const GUIDE_PROVIDERS = \['anthropic'\];/);
-assert.match(side, /oauth: signInCards\(GUIDE_PROVIDERS, /);
-assert.match(side, /apikey: keyCards\(AUTH_PROVIDERS\.filter\(\(p\) => GUIDE_PROVIDERS\.includes\(p\.value\)\), /);
-assert.match(side, /m\.type === 'ob_login' && GUIDE_PROVIDERS\.includes\(m\.provider\)\) oauthLogin\(/);
-assert.match(side, /m\.type === 'ob_apikey' && GUIDE_PROVIDERS\.includes\(storageKeyProvider\(String\(m\.provider \?\? ''\)\)\)\) apiKeyLogin\(/);
+// The setup guide offers Anthropic only (the owner, 14:09); since 15:33 the whole sidecar does: test/anthropic-only.test.mjs.
 const guide = fs.readFileSync(path.join(showcase, 'onboarding', 'onboarding.js'), 'utf8');
 assert.doesNotMatch(guide, /ChatGPT|OpenRouter|Gemini|affiliate|fpr=/, 'the guide\'s stand-in data and its links name no other provider');
 

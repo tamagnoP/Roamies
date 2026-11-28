@@ -1,4 +1,4 @@
-// Local-only build (feature 23): the local model, at one OpenAI-compatible address on this Mac.
+// Local-only build (feature 23): the local model, at one chat-completions address on this Mac.
 //
 // What is fixed here, in code:
 //   - The address is http://127.0.0.1:<port>/v1 and nothing else: no other host, no name, no https, no user or key

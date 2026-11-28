@@ -2271,6 +2271,13 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   only, enforced in the sidecar, with the other providers' code deleted, a source test, a run test, what stays in the
   bundle, and guarantee wording for his yes. Saved: `2026-11-28_1533_owner-accepts-21a-changes-anthropic-and-local-only.md`;
   plan: `2026-11-28_1538_anthropic-and-local-only-plan.md`.
+- **2026-11-28, Anthropic and the local model only** (on `mission-control`, part (b)'s first commit): `providers.mjs`
+  rewritten (one provider, its models, the default, the credential's address); one gate in the sidecar for the menu,
+  the panel and the guide (`refuseOther`, `provider_refused`); Anthropic's credential checked before every request;
+  sidekick.json's other model switched to Claude's once (`model_reset`); the ChatGPT sign-in, the lists, FAST, the key
+  kinds, the 14 links, the panel's list and the fallback deleted. Tests: `anthropic-only` (names, with exceptions;
+  the gate), `anthropic-only-run` (13 hand-written messages refused, nothing stored or opened; a foreign address
+  refused). The guarantee's wording waits for his yes.
 
 ## 6. Still to test
 

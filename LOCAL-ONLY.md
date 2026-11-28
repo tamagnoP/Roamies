@@ -1665,6 +1665,7 @@ The logs record what kind of change a sync made (which fields), never a title.
 | Spoken replies | Fish Audio (cloud), with your key | Kokoro, running on the Mac with no network; the Mac's own voice through `/usr/bin/say` as the fallback |
 | Personality | Set by the look ("warm, funny, a little cheeky") | The `persona` setting: a manner only |
 | Claude Code (Anthropic sign-in) | Usage metrics and error reports on | Switched off by environment variables |
+| AI providers | Anthropic, OpenAI (with the ChatGPT sign-in), Gemini and eleven more by API key | Anthropic only (Claude through Claude Code, or an API key), and the local model |
 
 Voice input is unchanged: on macOS 26 it is Apple's on-device speech recognition.
 
@@ -1672,6 +1673,52 @@ The speaker's start-up check, `speech_ready` in the activity log (`fish_account`
 computer and makes no request (`speaker.mjs` `enable()`). The speech log lines name the voice (`mac` or `natural`).
 Since 2026-11-28 the cloud voice's code is deleted (see "The look"); on Windows and Linux, where this build has no
 voice for replies, the setup guide and the panel say replies use a Mac's own voice.
+
+## Anthropic and the local model only (the owner, 2026-11-28 15:33)
+
+Roamies talks to Anthropic and to the local model, and to no other AI provider. The sidecar enforces it; it isn't
+only what the panel and the setup guide show.
+
+- **One provider, in code.** `providers.mjs` holds it (`PROVIDER`, `'anthropic'`). Every request is routed to it:
+  the chat (the claude program, or Anthropic's API with a key), the side calls, the context window and the ledger.
+  sidekick.json's `provider` is no longer read, and goes at its next save.
+- **The model is always one of Anthropic's,** from gg-core's list for Anthropic: the saved one, else
+  `claude-haiku-5-5` (the default it already had), else the first of Anthropic's that can run. A sidekick.json that
+  named another provider's model starts on Claude's, and says so once ("Roamies works with Anthropic only now, so
+  I've switched to Claude Haiku 5.5."; logged `model_reset {signedIn}`). If Roamies isn't signed in to Anthropic, the
+  line asks you to sign in with Claude.
+- **Every way in is checked:** the menu's sign-in, key and model commands (which the panel uses too), the panel's
+  key field and the setup guide's sign-in and key. A sign-in, a key or a model for any other provider, from these or
+  from a message written by hand, is refused before anything is stored, opened in the browser or asked for (logged
+  `provider_refused {via, what}`, with `via` menu, panel or guide and `what` sign-in, key or model; never the name
+  given). You see "Roamies works with Anthropic only, so I didn't do that.": a bubble, the panel's note, or the
+  guide's error.
+- **Anthropic's credential stays Anthropic's.** gg-core lets a stored credential carry its own address. Roamies uses
+  Anthropic's only with no address, Anthropic's API (`https://api.anthropic.com`), or a server on this Mac's loopback
+  address (`http://127.0.0.1:<port>`). It checks this before every request on the API route and for each side call.
+  Any other address, for example from a hand-edited `~/.gg/auth.json`, is refused: nothing is sent, and you see "My
+  Anthropic login points somewhere other than Anthropic, so I didn't send anything." (logged
+  `provider_refused {"via":"credential","what":"address"}`). A key added in Roamies is stored with no address.
+- **auth.json is shared with GG Coder.** Roamies reads and writes only Anthropic's entries there. It still removes
+  Anthropic's retired sign-in (Claude from before Claude Code) and says so once. Other providers' entries are left as
+  they are: never read, never used, never removed.
+- **Deleted:** the ChatGPT sign-in, the lists of providers in the menu, the panel and the guide, the fast model of
+  each provider, the key kinds (Kimi's and Xiaomi's two keys each), the ChatGPT plan's account id, the fallback that
+  picked the first provider with a working sign-in, and the 14 "Get a key" links. The panel's Model page has
+  Claude's models and one account row, Anthropic (Sign in with Claude, or Add key).
+- **Not covered, and said so:**
+  - pi talks to the provider set in its own settings, with its own sign-in;
+  - the claude program reads its own settings, which Roamies doesn't read or check;
+  - the other providers' code is still in the bundle, inside gg-core and gg-ai (the OpenAI library among it).
+    Nothing in Roamies calls it with another provider. Neither the local model's guarded fetch nor the sandbox
+    would stop it: the guarded fetch covers the local route only, and the sidecar doesn't run in the sandbox.
+- **Tests:**
+  - `test/anthropic-only.test.mjs` finds no other provider's name in anything the app is built from, with each
+    exception listed and explained: rules that protect something (a blocked command, pi's watch and its sandbox), the
+    model cache on this Mac, the Windows and Linux speech model, and the environment variables the shell clears. It
+    also checks `providers.mjs` and the gate.
+  - `test/anthropic-only-run.test.mjs` runs the real sidecar and sends 13 hand-written messages for other providers:
+    all are refused, and nothing is stored or opened.
 
 ## The local model and the ledger (features 23 and 32)
 
@@ -1750,7 +1797,8 @@ request fails with a network error before any reply; and in private mode. A slow
 
 - Requests to Super Productivity on this Mac (`127.0.0.1:3876`). They don't leave the Mac.
 - Requests to the local model at `local.address` (`127.0.0.1` only; where that port leads is your set-up).
-- Roamies' conversation with your AI provider: messages, the front app and window title, saved memory, an outline
+- Roamies' conversation with Anthropic (the only provider since 2026-11-28; see "Anthropic and the local model
+  only"): messages, the front app and window title, saved memory, an outline
   of your to-do list (numbers, and today's planned blocks), the to-dos you ask about, and screenshots or window
   text when you ask about your screen. The words on your masking list go as stand-ins (see "Masking").
 - While pi works, the updates on its work (feature 41): the task in your words, counts of its steps, file, package and

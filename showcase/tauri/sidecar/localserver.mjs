@@ -1,7 +1,7 @@
 // Local-only build (feature 23): the local model server, as it was tested, and the checks before it is used.
 //
 //   - The models and the drafter are pinned: a repository, a revision, and the hash of the weights file. Their files
-//     are looked for in the Hugging Face cache under that revision only. Roamies never downloads a model: when the
+//     are looked for in the model cache (~/.cache) under that revision only. Roamies never downloads a model: when the
 //     files are missing or are not the pinned ones, it says so (`filesProblem`).
 //   - The server is the one tested: its version is read from its installed files, never by running anything
 //     (`versionProblem`).
@@ -32,7 +32,7 @@ export const DRAFTS = Object.freeze({
 /** The server's environment that was tested: offline, the prefix cache in memory only, 6 checkpoints. */
 export const SERVER_ENV = Object.freeze({ HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1', APC_ENABLED: '1', APC_DISK_ENABLED: '0', APC_CHECKPOINT_ENTRIES: '6' });
 
-/** Where a pinned repository's files are: its revision's folder in the Hugging Face cache. */
+/** Where a pinned repository's files are: its revision's folder in the model cache. */
 export const snapshotDir = (home, pin) => path.join(home, '.cache', 'huggingface', 'hub', `models--${pin.repo.replace('/', '--')}`, 'snapshots', pin.revision);
 
 /** Why a pinned repository can't be used, or '' when its files are all there and the weights are the pinned ones.

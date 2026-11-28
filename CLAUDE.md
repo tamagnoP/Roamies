@@ -108,6 +108,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/daily.mjs` | Ours. Feature 18: the daily note (Plan, Log, Review, the handover's two parts), built by code; nothing of it goes to the model. |
 | `showcase/tauri/sidecar/handover.mjs` | Ours. Feature 18: the handover's part two (one model request), the open items, the fresh conversation each day. |
 | `showcase/tauri/sidecar/guard.mjs` | Ours. The never-look list. |
+| `showcase/tauri/sidecar/providers.mjs` | Ours (rewritten 2026-11-28). The one provider, Anthropic: its models, the default, the credential's allowed address, the guide's two cards. |
 | `showcase/tauri/sidecar/mask.mjs` | Ours. Feature 34: masking: the list's checks, the stand-ins and their numbers, the matching, words out and back (whole texts, messages, a reply as it streams). |
 | `showcase/tauri/sidecar/calendar.mjs` | Ours. The to-do list and Super Productivity's open tasks kept as one: the requests, the sync, adoption, its tools, and the outline the model is given. |
 | `showcase/tauri/sidecar/answers.mjs` | Ours. Yes/no bubbles that take a spoken answer, and the words that count. |

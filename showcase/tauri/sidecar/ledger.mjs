@@ -23,7 +23,7 @@ const LEFT = only(LEFT_PHRASES, plainNum);
 /** "What left the Mac today?", said alone: the app's to answer, from the ledger. */
 export const isLeftAsk = (text) => LEFT.test(unfilled(text, plainNum));
 
-/** A model's name as the ledger keeps it: a file path (a server started with a folder) or a Hugging Face cache path
+/** A model's name as the ledger keeps it: a file path (a server started with a folder) or a model cache path
  *  becomes the model's own name, so no folder of the owner's is written (the owner, 2026-11-26). */
 export function shortModel(m) {
   const s = String(m ?? '').trim();

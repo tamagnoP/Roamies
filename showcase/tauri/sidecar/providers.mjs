@@ -1,29 +1,38 @@
-// What the setup guide offers to connect: sign-in cards, and a card per API key with where to get one.
-// A provider that takes a plan key and a pay-per-token key (Kimi, Xiaomi) gets a card for each: they're
-// stored apart, and each works only on its own endpoint.
+// The owner, 2026-11-28 15:33: Roamies talks to Anthropic and to the local model only, and the sidecar enforces it.
+// Everything that names a provider, a model or a credential's address goes through here.
 
-// Checked by hand: each opens the provider's own key page (or its console, where keys are made).
-export const KEY_LINKS = {
-  anthropic: 'https://platform.claude.com/settings/keys', openai: 'https://platform.openai.com/api-keys', gemini: 'https://aistudio.google.com/apikey',
-  xai: 'https://console.x.ai/', 'kimi-code': 'https://www.kimi.com/code/console', moonshot: 'https://platform.kimi.ai/console/api-keys',
-  glm: 'https://z.ai/manage-apikey/apikey-list', minimax: 'https://platform.minimax.io/console/keys', xiaomi: 'https://platform.xiaomimimo.com/',
-  'xiaomi-credits': 'https://platform.xiaomimimo.com/', deepseek: 'https://platform.deepseek.com/api_keys', sakana: 'https://console.sakana.ai/',
-  openrouter: 'https://openrouter.ai/settings/keys', huggingface: 'https://huggingface.co/settings/tokens',
-};
-const SIGN_IN_NAMES = { anthropic: ['Claude', 'Anthropic'], openai: ['ChatGPT', 'OpenAI'] };
-// Short enough for a one-line card; gg-core's labels ("Token Plan") don't say whose.
-const KEY_NAMES = { 'kimi-code': 'Kimi Code', moonshot: 'Moonshot', xiaomi: 'MiMo Plan', 'xiaomi-credits': 'MiMo Credits' };
+export const PROVIDER = 'anthropic';
+export const LABEL = 'Anthropic';
+/** The model Roamies uses until another of Anthropic's is picked. */
+export const DEFAULT_MODEL = 'claude-haiku-5-5';
+/** Where an Anthropic API key is made (checked by hand). */
+export const KEY_LINK = 'https://platform.claude.com/settings/keys';
+export const REFUSED = 'Roamies works with Anthropic only, so I didn\'t do that.';
 
-/** Sign-in cards, in `ids` order; `on(id)`: signed in with that account (not just a key). */
-export const signInCards = (ids, on, labels = {}) =>
-  ids.map((id) => ({ id, name: SIGN_IN_NAMES[id]?.[0] ?? labels[id] ?? id, company: SIGN_IN_NAMES[id]?.[1] ?? '', connected: !!on(id) }));
+/** Whether `id` names Anthropic (a provider id, or the storage key of its API key). */
+export const isProvider = (id) => id === PROVIDER;
 
-/** The kinds of key a provider takes, as [storage key, label, billing]; one entry for most providers. */
-export const keyKinds = (meta) => (meta.apiKeyVariants?.length > 1
-  ? meta.apiKeyVariants.map((v) => [v.key, KEY_NAMES[v.key] ?? v.label, v.billing])
-  : [[meta.value, meta.apiKeyLabel ?? meta.label, meta.methodDetails?.apikey?.billing ?? '']]);
+/** Whether `id` is one of Anthropic's models; `models`: gg-core's list for Anthropic. */
+export const isModel = (id, models) => typeof id === 'string' && models.some((m) => m.id === id && m.provider === PROVIDER);
 
-/** One card per kind of API key; `on(id)`: a key of that kind is saved. `id` is what apiKeyLogin takes. */
-export const keyCards = (authProviders, on) =>
-  authProviders.filter((p) => p.methods?.includes('apikey'))
-    .flatMap((p) => keyKinds(p).map(([id, name, billing]) => ({ id, name, billing, connected: !!on(id), link: KEY_LINKS[id] ?? null })));
+/** The model to use: the saved one when it is Anthropic's and can run, else the default, else the first that can. */
+export function pickModel(saved, models, canRun) {
+  if (isModel(saved, models) && canRun(saved)) return saved;
+  if (isModel(DEFAULT_MODEL, models) && canRun(DEFAULT_MODEL)) return DEFAULT_MODEL;
+  return models.find((m) => m.provider === PROVIDER && canRun(m.id))?.id ?? null;
+}
+
+/** Whether a stored credential's own address may be used: none, Anthropic's API, or the loopback address of a server on
+ *  this Mac (http://127.0.0.1:<port>). Anything else would send the conversation somewhere other than Anthropic. */
+export function addressAllowed(baseUrl) {
+  if (baseUrl == null || baseUrl === '') return true;
+  let u;
+  try { u = new URL(String(baseUrl)); } catch { return false; }
+  if (u.username || u.password) return false;
+  if (u.protocol === 'https:' && u.hostname === 'api.anthropic.com' && !u.port) return true;
+  return u.protocol === 'http:' && u.hostname === '127.0.0.1' && /^\d{1,5}$/.test(u.port);
+}
+
+/** The setup guide's cards: Claude's sign-in, and the Anthropic API key. */
+export const signInCards = (on) => [{ id: PROVIDER, name: 'Claude', company: LABEL, connected: !!on }];
+export const keyCards = (on) => [{ id: PROVIDER, name: LABEL, billing: 'Pay-per-token from an Anthropic Console key.', connected: !!on, link: KEY_LINK }];

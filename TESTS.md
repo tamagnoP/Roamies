@@ -25,6 +25,7 @@ checks, fixed since. Everything else is below.
 | Settings that can't be used | 1 to 12 | new, 2026-11-28 (the fault on your Mac; 12 added at 12:06) |
 | The natural voice at start | 1 and 2 | new, 2026-11-28 |
 | Feature 21 (a): the orb and the bubbles | 1 to 17 | new; how it looks is yours to judge; 14 changed and 15 to 17 added at 14:09 |
+| Feature 21 (b): Anthropic and the local model only | 1 to 5 | new, 2026-11-28 (15:33); refusals are run tests, these check nothing else changed |
 
 ## Group 1: features 18, 33, 25 and 31
 
@@ -584,6 +585,25 @@ looks: no test can judge them.
 17. **The read-only countdown:** send a read-only task to pi with `autoSendReadOnly` on.
     You should see: the Send bubble's first line still says "Asking pi in 10 s" with "Send now" and "Don't send", as
     before (the artboard's countdown ticks come with part b).
+
+### Feature 21, part (b), first commit: Anthropic and the local model only
+
+**Before.** Build from `mission-control` (or `next` once merged). Your own sign-in stays as it is: nothing here
+asks you to change it.
+
+1. **Start-up:** start Roamies.
+   You should see: no line about providers (your sidekick.json names a Claude model); the tray menu's first line
+   is your Claude model "· Anthropic".
+2. **The panel's Model page:** open it.
+   You should see: Model lists Claude's models only; Account has one row, Anthropic, "Signed in"; no other provider
+   anywhere on the page.
+3. **Pick another Claude model** in Model, then back.
+   You should see: "Switched to …" each time; the tray menu's first line follows.
+4. **The setup guide's Connect AI** (the panel's "Setup guide" link): Claude only; under "Use an API key instead",
+   Anthropic only; the note says your messages go to Anthropic.
+5. **A request:** "What time is it?", typed, then spoken.
+   You should see: answered as before, on Claude's route (Activity log: `request` with your Claude model, no
+   `provider_refused`).
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

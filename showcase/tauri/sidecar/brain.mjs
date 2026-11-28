@@ -19,7 +19,7 @@ export function summaryModelFor(provider, model) {
 
 const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
 /** The model's lowest thinking level, but never above the chat's (`cap`; null: thinking off). Some models list
- *  only one level in gg-core (high on Gemini), while the chat already runs them at low. */
+ *  only one level in gg-core (high), while the chat already runs them at low. */
 export function sideThinking(provider, model, cap) {
   const lowest = getLowestThinkingLevel(provider, model);
   if (!lowest || cap === null) return undefined;

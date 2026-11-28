@@ -9,8 +9,7 @@ import { ClaudeCodeAgent, SDK_TOOL_SHADOWED, closeSpare, isToolShadowWarning } f
 import { SAFE, checkDrawAction, checkLink, checkReveal } from './safety.mjs';
 import { agentEvents, stallWatch } from './agentstream.mjs';
 import {
-  AUTH_PROVIDERS, AuthStorage, OPENAI_CHATGPT_KEY, apiKeyStorageKeys, claudeCodeEnv, dualAuthProvider, getAuthStorageKeys, getContextWindow, getDefaultModel, getModel,
-  getModelsForProvider, loginChatGPT, resolveClaudeCodeBinary, signInWithClaudeCode, storageKeyProvider,
+  AuthStorage, claudeCodeEnv, getAuthStorageKeys, getContextWindow, getModel, getModelsForProvider, resolveClaudeCodeBinary, signInWithClaudeCode,
 } from '@kenkaiiii/gg-core';
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -40,7 +39,7 @@ import { SpeechText, CueFilter, VOICE_CUES, endsWithQuestion } from './speech.mj
 import { createSpeaker } from './speaker.mjs';
 import { createActivity } from './activity.mjs';
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
-import { keyCards, keyKinds, signInCards } from './providers.mjs';
+import { LABEL, PROVIDER, REFUSED, addressAllowed, isModel, isProvider, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33: Anthropic and the local model only
 import { createPi, tellResult, forVoice, gateTools, homeFor, limitsFor, loadSettings, settingsDefaults, settingsFolder, settingsPath, settingsProblem, macVoice } from './pi.mjs';
 import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: settings.json that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
@@ -133,17 +132,11 @@ const UPDATE_REPO = 'KenKaiii/Roamies';
 const HOME = os.homedir();
 // ROAMIES_DATA_DIR (tests and benchmarks): config, sessions and memory go there instead; sign-in stays in ~/.gg.
 const CONFIG_PATH = process.env.ROAMIES_DATA_DIR ? path.join(process.env.ROAMIES_DATA_DIR, 'sidekick.json') : path.join(HOME, '.gg', 'sidekick.json');
-// The only sign-ins: Claude runs through Claude Code (downloaded once, about 140 MB; it keeps the token, auth.json
-// a marker), ChatGPT is Continue with ChatGPT. Everything else, Kimi, Grok and Gemini included, takes an API key.
-const OAUTH = {
-  anthropic: (cb, signal) => signInWithClaudeCode(auth, cb, { signal }),
-  // The current sign-in's ID token skips OpenAI's account picker.
-  openai: async (cb) => { const previous = await auth.getCredentials(OPENAI_CHATGPT_KEY).catch(() => null); return loginChatGPT(cb, previous ? { previous } : {}); },
-};
-const GUIDE_PROVIDERS = ['anthropic']; // the setup guide's (the owner, 2026-11-28); the menu and the panel are part (b)
-const PROVIDER_LABELS = Object.fromEntries(AUTH_PROVIDERS.map((p) => [p.value, p.label]));
-const MENU_PROVIDERS = ['anthropic', 'openai', ...AUTH_PROVIDERS.map((p) => p.value)].filter((v, i, a) => a.indexOf(v) === i);
-const FAST = { anthropic: 'claude-haiku-5-5', openai: 'gpt-6-luna', gemini: 'gemini-3.8-flash' };
+// The owner, 2026-11-28 15:33: one provider, Anthropic (providers.mjs), and the local model (localroute.mjs). The
+// sign-in is Claude's, through Claude Code (downloaded once, about 140 MB; it keeps the token, auth.json a marker), or
+// an Anthropic API key. A sign-in, a key or a model for any other provider is refused (refuseOther).
+const signInClaude = (cb, signal) => signInWithClaudeCode(auth, cb, { signal });
+const anthropicModels = () => getModelsForProvider(PROVIDER).filter((m) => m.provider === PROVIDER);
 
 // ---------- config ----------
 // On Windows, Ctrl+Alt is AltGr on many keyboards (Ctrl+Alt+S types "ś" in Polish), so it uses Ctrl+Shift.
@@ -151,7 +144,7 @@ const DEFAULT_KEYS = process.platform === 'win32'
   ? { talk: ['control', 'option'], summon: 'Control+Shift+KeyS', snap: 'Control+Shift+KeyA', list: 'Control+Shift+KeyL' }
   : { talk: ['control', 'option'], summon: 'Control+Alt+KeyS', snap: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' };
 const DEFAULTS = {
-  provider: null, model: null, sound: true, allowActions: false, voice: true,
+  model: null, sound: true, allowActions: false, voice: true,
   onboarded: false, onboardStep: 0, filesAsked: false, keys: DEFAULT_KEYS, muteWhileTalking: true, autoListen: false, setupVersion: 0,
   replies: 'text', // 'voice': spoken (the Mac's voice or the natural one) as well as shown
 };
@@ -175,6 +168,7 @@ const MODEL_DIR = modelDir();
 const voiceModel = { status: !NEEDS_MODEL || isReady(MODEL_DIR) ? 'ready' : 'missing', done: 0, total: totalBytes(), error: null };
 const voiceReady = () => voiceModel.status === 'ready';
 let config = { ...DEFAULTS };
+let leftProvider = false; // sidekick.json named another provider's model at start-up
 let diagnosing = false; // a diagnostics file is being made (diagnostics.mjs)
 let shellInfo = null; // resolves the shell's reply to it: screens, tray, panel, helpers, permissions, microphones
 {
@@ -183,6 +177,8 @@ let shellInfo = null; // resolves the shell's reply to it: screens, tray, panel,
   // save, and is not in diagnostics.
   const KNOWN = new Set([...Object.keys(DEFAULTS), 'openAtLogin']);
   if (saved && typeof saved === 'object' && !Array.isArray(saved)) config = { ...DEFAULTS, ...Object.fromEntries(Object.entries(saved).filter(([k]) => KNOWN.has(k))) };
+  // The owner, 2026-11-28 15:33: a model that isn't Anthropic's is not kept; Claude's is picked (ensureModel), and said once.
+  if (config.model != null && !isModel(config.model, anthropicModels())) { config.model = null; leftProvider = true; }
 }
 const saveConfig = () => writeJson(CONFIG_PATH, config, { backup: true });
 
@@ -335,35 +331,43 @@ const LAUNCH = process.env.ROAMIES_LAUNCH || 'roamies';
 const BIND = Object.fromEntries(['summon', 'talk', 'ask', 'list', 'panel'].map((k) => [k, `${LAUNCH} --${k}`]));
 
 const auth = new AuthStorage();
-const signedIn = new Map();
-// Per method, for the guide's cards: Claude and ChatGPT can be signed in, have a key, or both. keyOn is per kind
-// of key (keyCards' ids): Kimi and Xiaomi each take a plan key and a pay-per-token key, saved apart.
-const oauthOn = new Map(), keyOn = new Map(), storedKeys = new Set();
+// Anthropic's sign-in: signed in at all (Claude or a key), with Claude through Claude Code, with an API key. Nothing
+// of any other provider's is read from auth.json (shared with GG Coder, which may hold others).
+let signedIn = false, claudeOn = false, keyOn = false;
 async function refreshAuth() {
-  for (const p of MENU_PROVIDERS) signedIn.set(p, await auth.hasProviderAuth(p).catch(() => false));
-  for (const p of Object.keys(OAUTH)) {
-    oauthOn.set(p, p === 'anthropic' ? await auth.hasClaudeCodeLogin().catch(() => false) : await auth.hasCredentials(dualAuthProvider(p)?.oauthKey ?? p).catch(() => false));
-  }
-  for (const meta of AUTH_PROVIDERS.filter((x) => x.methods?.includes('apikey'))) {
-    const kinds = keyKinds(meta);
-    for (const [id] of kinds) keyOn.set(id, await (kinds.length > 1 ? auth.hasCredentials(id) : auth.hasApiKey(id)).catch(() => false));
-    for (const k of apiKeyStorageKeys(meta.value)) if (await auth.hasCredentials(k).catch(() => false)) storedKeys.add(k); else storedKeys.delete(k);
-  }
+  signedIn = await auth.hasProviderAuth(PROVIDER).catch(() => false);
+  claudeOn = await auth.hasClaudeCodeLogin().catch(() => false);
+  keyOn = await auth.hasApiKey(PROVIDER).catch(() => false);
 }
-// Some models run on only one kind of key (Kimi K2.8 Preview on a Kimi Code plan key, MiMo UltraSpeed on API Credits).
-const canRun = (p, id) => !!signedIn.get(p) && getAuthStorageKeys(p, id).some((k) => k === p || storedKeys.has(k));
-const runnable = (p) => getModelsForProvider(p).filter((m) => canRun(p, m.id));
+const canRun = (id) => signedIn && isModel(id, anthropicModels());
+const runnable = () => anthropicModels().filter((m) => canRun(m.id));
+/** The model is always one of Anthropic's: the saved one, else the default (providers.mjs). There is no other provider
+ *  to fall back to. */
 function ensureModel() {
-  if (config.provider && getModel(config.model) && canRun(config.provider, config.model)) return true;
-  const p = ['anthropic', 'openai', 'gemini', ...MENU_PROVIDERS].find((x) => runnable(x).length);
-  if (!p) return false;
-  config.provider = p;
-  config.model = [FAST[p], getDefaultModel(p).id].find((id) => id && canRun(p, id)) ?? runnable(p)[0].id;
-  saveConfig();
+  const id = pickModel(config.model, anthropicModels(), canRun);
+  if (!id) return false;
+  if (id !== config.model) { config.model = id; saveConfig(); }
   return true;
 }
-// Which of the provider's stored credentials this model uses (gemini-api, kimi-code, the ChatGPT plan before an OpenAI key…).
-const credsFor = (provider = config.provider, model = config.model) => auth.resolveCredentials(provider, { storageKeys: getAuthStorageKeys(provider, model) });
+/** Anthropic's credential for `model`. Refused when it carries an address other than Anthropic's API or a server on
+ *  this Mac (addressAllowed), so a hand-edited auth.json can't send the conversation anywhere else. */
+async function credsFor(model = config.model) {
+  const c = await auth.resolveCredentials(PROVIDER, { storageKeys: getAuthStorageKeys(PROVIDER, model) });
+  if (!addressAllowed(c?.baseUrl)) {
+    logLine('provider_refused', { via: 'credential', what: 'address' });
+    throw Object.assign(new Error(`My ${LABEL} login points somewhere other than ${LABEL}, so I didn't send anything. Sign in again on the Model page in ${PANEL}.`), { notAnthropic: true });
+  }
+  return c;
+}
+/** The owner, 2026-11-28 15:33: a sign-in, a key or a model for any provider but Anthropic is refused here, before
+ *  anything is stored, opened or asked, whatever message asked for it (`via`: menu, panel, guide). The log names the
+ *  route and what was asked, never the name given. */
+function refuseOther(via, what, id) {
+  logLine('provider_refused', { via, what });
+  if (via === 'guide') ob({ kind: 'login', provider: String(id ?? '').slice(0, 40), phase: 'error', error: REFUSED });
+  else if (via === 'panel') panelNote(REFUSED, true);
+  else say(REFUSED, 'concerned');
+}
 
 const userName = (() => {
   try {
@@ -1040,7 +1044,7 @@ Before anything slow (reading a file, looking at the screen, acting in an app, r
 `;
 // Local-only build (feature 21a): who is speaking, and how, comes from the persona (persona.mjs), not from the look.
 const stablePrompt = () => `${opening(personaNow(), userName)} You live in Roamies, a desktop app by Ken Kai (Mac, Windows and Linux) that puts little companions on your screen; this is Roamies ${VERSION}. ${nameRule(personaNow())}
-About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens the panel, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Clicking the tray icon shows a short menu (Open Panel,' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens the Roamies panel; right-clicking it shows a short menu (Open Panel,`} Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Stop, Quit Roamies). The panel has a header (your name, the Roamies version with one update button beside it: Check for Updates, which becomes Update to <version> when one is out and installs it and restarts in one go; By Ken Kai under the name; and Quit at the top right, which asks to confirm) and a sidebar of pages; long lists show a page at a time, with arrows in the page's footer. Home: a list of what you did recently (questions, files read, searches, reminders), today's usage, and buttons for Ask, Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight)${SNAP_OK ? ', Ask About an Area' : ''}, Stop and New Conversation. Memory: two tabs, What I Remember (everything you remember about them, each with Forget, a search once there's more than a page, and Forget Everything in the footer) and Commitments (their open commitments, Done or Drop). Then the settings pages: Model (pick the AI provider and model, and sign in to providers), Voice (Replies: Text Only, or Voice and Text, which speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay${VOICE_OK ? `; Voice Control, ${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'}` : ''}), Behavior (Sound Effects, Allow File Edits & Commands, ${VOICE_OK ? 'Auto-listen (open the mic when you end on a question), ' : ''}Open at Login), and About (who made Roamies with links, Setup Guide, Show Logs, Save Diagnostics). Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update button opens the download page instead' : ''}. When something isn't working (the microphone, voice, the panel, a crash, an error), tell them to use Save Diagnostics (in About, or the tray icon's menu): it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
+About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens the panel, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Clicking the tray icon shows a short menu (Open Panel,' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens the Roamies panel; right-clicking it shows a short menu (Open Panel,`} Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Stop, Quit Roamies). The panel has a header (your name, the Roamies version with one update button beside it: Check for Updates, which becomes Update to <version> when one is out and installs it and restarts in one go; By Ken Kai under the name; and Quit at the top right, which asks to confirm) and a sidebar of pages; long lists show a page at a time, with arrows in the page's footer. Home: a list of what you did recently (questions, files read, searches, reminders), today's usage, and buttons for Ask, Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight)${SNAP_OK ? ', Ask About an Area' : ''}, Stop and New Conversation. Memory: two tabs, What I Remember (everything you remember about them, each with Forget, a search once there's more than a page, and Forget Everything in the footer) and Commitments (their open commitments, Done or Drop). Then the settings pages: Model (pick the Claude model, and sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), Voice (Replies: Text Only, or Voice and Text, which speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay${VOICE_OK ? `; Voice Control, ${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'}` : ''}), Behavior (Sound Effects, Allow File Edits & Commands, ${VOICE_OK ? 'Auto-listen (open the mic when you end on a question), ' : ''}Open at Login), and About (who made Roamies with links, Setup Guide, Show Logs, Save Diagnostics). Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update button opens the download page instead' : ''}. When something isn't working (the microphone, voice, the panel, a crash, an error), tell them to use Save Diagnostics (in About, or the tray icon's menu): it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
 ${replyStyle()}Your body does the acting: to act out a feeling, start your reply with one tag, which is never shown: ${EMOTES.map((e) => `[${e}]`).join(' ')}. hype marks a real win, remind goes with a reminder, wave is hello or goodbye; upset and motivate are not used. Most replies need no tag.
 Lead with the answer: the fact, number, pick or result they asked for, then only the context that makes it useful, then stop. A count or total gathered over several pages, files or results: note each one's count in a few words as you go ("Page 1: two."), add those up, and check the total you lead with against the items you then name. No opener about checking, looking or searching ("Let me see…", "I found…").
 After using a tool, never repeat what you already said; only add what's new.
@@ -1126,17 +1130,16 @@ let session = null;
 // Requests (and reminders due at launch) wait for it, so they continue it instead of starting a new one.
 const resumed = loadLatestSession().then((s) => { if (s && !session) session = s; }).catch((e) => console.error('resume', e));
 const BUDGET_CAP = 120_000;
-// Tokens per request: kept tight for a quick reply out loud. The ChatGPT plan has its own windows (accountId).
-let credsAccountId;
-const requestBudget = () => Math.min(BUDGET_CAP, getContextWindow(config.model, { provider: config.provider, ...(agentRoute === 'api' && credsAccountId ? { accountId: credsAccountId } : {}) }) * 0.5);
+// Tokens per request: kept tight for a quick reply out loud.
+const requestBudget = () => Math.min(BUDGET_CAP, getContextWindow(config.model, { provider: PROVIDER }) * 0.5);
 // Claude Code's session for this conversation, so a rebuilt agent continues it instead of starting over.
 let ccResume = null;
-// The Claude Code process when Anthropic is signed in with Claude (else null: the API, with a key or another provider).
+// The Claude Code process when Anthropic is signed in with Claude (else null: the API, with a key).
 // Tests only: ROAMIES_FAKE_CLAUDE names a module whose query() stands in for the claude program (test/mask-cc-run).
 let fakeClaude = null;
 async function claudeCodeRoute() {
-  if (process.env.ROAMIES_FAKE_CLAUDE?.endsWith('.mjs') && config.provider === 'anthropic') { fakeClaude ??= await import(pathToFileURL(process.env.ROAMIES_FAKE_CLAUDE).href); return { executable: 'fake-claude', env: claudeCodeEnv(), query: fakeClaude.query }; }
-  if (config.provider !== 'anthropic' || !(await auth.hasClaudeCodeLogin().catch(() => false))) return null;
+  if (process.env.ROAMIES_FAKE_CLAUDE?.endsWith('.mjs')) { fakeClaude ??= await import(pathToFileURL(process.env.ROAMIES_FAKE_CLAUDE).href); return { executable: 'fake-claude', env: claudeCodeEnv(), query: fakeClaude.query }; }
+  if (!(await auth.hasClaudeCodeLogin().catch(() => false))) return null;
   const executable = resolveClaudeCodeBinary();
   if (!executable) throw new Error(`Claude Code isn't installed anymore. Sign in with Claude again on the Model page in ${PANEL}.`);
   return { executable, env: claudeCodeEnv() };
@@ -1147,14 +1150,14 @@ const CHAT_THINKING = process.env.ROAMIES_THINKING === 'off' ? null : process.en
 function makeAgent(cc) {
   const m = getModel(config.model);
   controller = new AbortController();
-  let prior = forProvider(session?.messages ?? [], session?.provider, config.provider);
+  let prior = forProvider(session?.messages ?? [], session?.provider, PROVIDER);
   // Feature 34: the agent gets the conversation masked with the list as it is now; reasoning made under another list
   // is dropped (it is signed, so it can't be masked again).
   const mk = agentMasker = masker;
   if ((session?.maskSig ?? '') !== mk.sig) prior = prior.map((x) => (x.role === 'assistant' && Array.isArray(x.content) ? { ...x, content: x.content.filter((p) => p.type !== 'thinking') } : x));
   agentPlain = new Map();
   if (mk.active) prior = prior.map((x) => { const y = maskMessage(x, mk); if (x.role === 'user') agentPlain.set(textKey(y.content), x.content); return y; });
-  if (session) { session.provider = config.provider; session.model = config.model; session.maskSig = mk.sig; }
+  if (session) { session.provider = PROVIDER; session.model = config.model; session.maskSig = mk.sig; }
   agentRoute = cc ? 'claude-code' : 'api';
   const common = {
     model: config.model,
@@ -1188,20 +1191,19 @@ function makeAgent(cc) {
   }
   agent = new Agent({
     ...common,
-    provider: config.provider,
+    provider: PROVIDER,
     // One hour on Anthropic (falls back to 5 min elsewhere); the key keeps one conversation on one cache.
     cacheRetention: 'long',
     promptCacheKey: session?.id ? `roamies-${session.id}` : undefined,
-    webSearch: !mk.active && WEB_SEARCH.includes(config.provider), // feature 34: off while the masking list has words
+    webSearch: !mk.active, // feature 34: off while the masking list has words
     resolveCredentials: async () => {
       const c = await credsFor();
-      return { apiKey: c.accessToken, ...(c.accountId !== undefined ? { accountId: c.accountId } : {}) };
+      return { apiKey: c.accessToken };
     },
     baseUrl: credsBaseUrl,
   });
 }
 let credsBaseUrl;
-const WEB_SEARCH = ['anthropic', 'openai', 'gemini'];
 
 // One run at a time: a new request waits for (or interrupts) the current one. Folding waits until none is left.
 let queued = 0;
@@ -1307,7 +1309,7 @@ function applyPendingFold() {
 // ---------- the memory pass ----------
 // Facts come only from here: what the fold call returns, and a pass over a conversation as it ends.
 async function sideRoute() {
-  return { provider: config.provider, model: config.model, cc: await claudeCodeRoute(), credsFor: (m) => credsFor(config.provider, m), cwd: HOME, chatThinking: CHAT_THINKING };
+  return { provider: PROVIDER, model: config.model, cc: await claudeCodeRoute(), credsFor: (m) => credsFor(m), cwd: HOME, chatThinking: CHAT_THINKING };
 }
 async function learnFacts(facts) {
   const added = [];
@@ -1338,7 +1340,7 @@ async function memoryPass(s, why) {
 /** Starts a clean conversation; the one ending gets a memory pass (`why` names it in the log). */
 function freshSession(why) {
   const old = session;
-  session = newSession(config.provider, config.model); liveBlocks.clear(); agent = null; pendingFold = null; lastInput = null; quizDone = null; pruneSessions();
+  session = newSession(PROVIDER, config.model); liveBlocks.clear(); agent = null; pendingFold = null; lastInput = null; quizDone = null; pruneSessions();
   return why && old?.messages.length ? memoryPass(old, why) : Promise.resolve([]);
 }
 
@@ -1640,8 +1642,8 @@ let lastReply = '', lastFailed = false;
 async function readyAgent() {
   await resumed;
   await refreshAuth();
-  if (!ensureModel()) return `Sign in to an AI provider first: the Model page in ${PANEL}. Then ask me again!`;
-  if (!session) { session = newSession(config.provider, config.model); liveBlocks.clear(); agent = null; pruneSessions(); }
+  if (!ensureModel()) return `Sign in with Claude first: the Model page in ${PANEL}. Then ask me again!`;
+  if (!session) { session = newSession(PROVIDER, config.model); liveBlocks.clear(); agent = null; pruneSessions(); }
   if (agentStale && agent) { agent = null; }
   agentStale = false;
   // Feature 34: the list changed: the agent is made again from the conversation, masked with the new list, and the
@@ -1654,10 +1656,13 @@ async function readyAgent() {
   let cc;
   try { cc = await claudeCodeRoute(); } catch (e) { return e.message; }
   if (agent && agentRoute !== (cc ? 'claude-code' : 'api')) agent = null; // signed in or out of Claude meanwhile
-  if (!agent) {
-    try { const c = await credsFor(); credsBaseUrl = c.baseUrl; credsAccountId = c.accountId; } catch { credsBaseUrl = undefined; credsAccountId = undefined; }
-    makeAgent(cc);
+  if (!cc) { // the owner, 2026-11-28 15:33: Anthropic's key, at Anthropic's address, checked before every request
+    let base;
+    try { base = (await credsFor()).baseUrl; } catch (e) { if (e.notAnthropic) { agent = null; return e.message; } }
+    if (agent && base !== credsBaseUrl) agent = null;
+    credsBaseUrl = base;
   }
+  if (!agent) makeAgent(cc);
   return null;
 }
 // About to be asked (talk keys down, the ask bubble open): Claude Code starts now instead of after the words
@@ -1754,7 +1759,7 @@ async function prompt(text, image = null, note = '', byVoice = false, briefing =
   if (!problem && await dayTurn(byVoice)) problem = await readyAgent(); // Local-only build (feature 18)
   if (problem) { aloud(problem, 'concerned'); flow.settle(); return; } // Local-only build: said too, in an exchange started by voice; feature 31: its quiet time starts, so it ends (and the quiet queue is given)
   const mk = agentMasker?.active ? agentMasker : null; // Local-only build (feature 34): masking
-  if (ownAsk && mk && agentRoute === 'api' && WEB_SEARCH.includes(config.provider) && isWebAsk(text)) { logLine('web_off', {}); aloud(WEB_OFF, 'concerned'); flow.settle(); return; } // web search is off while the list has words
+  if (ownAsk && mk && agentRoute === 'api' && isWebAsk(text)) { logLine('web_off', {}); aloud(WEB_OFF, 'concerned'); flow.settle(); return; } // web search is off while the list has words
   busy = true; quiet = false; autoTurn = null;
   flow.activity(); // Local-only build (feature 22): the exchange's quiet time starts again after this reply
   let replyDone = null; // resolves when the overlay reports that this reply has finished playing
@@ -1799,7 +1804,7 @@ async function prompt(text, image = null, note = '', byVoice = false, briefing =
     logLine('request', { turn, model: config.model, chars: text.length, image: !!image, session: session?.id });
     const use = { t: Date.now(), model: config.model, calls: 0, tools: 0, in: 0, cacheRead: 0, cacheWrite: 0, out: 0, names: [] };
     maskUse = { swaps: 0, swapsBack: 0 }; // feature 34: what this request swaps, for its ledger line
-    ledgerUse = { use, kind: briefing ? 'briefing' : kind, marked: image ? 1 : 0, provider: agentRoute === 'claude-code' ? 'claude-code' : config.provider, mask: maskUse };
+    ledgerUse = { use, kind: briefing ? 'briefing' : kind, marked: image ? 1 : 0, provider: agentRoute === 'claude-code' ? 'claude-code' : PROVIDER, mask: maskUse };
     const soon = frontSoon; frontSoon = null;
     const where = soon && Date.now() - soon.at < limitsFor(HOME).frontReuseSeconds * 1000 ? await soon.p : await whereFront(); // Local-only build: whereFront, not whereNow
     frontNow = guard.front(where.line, where.app); // Local-only build: an app on the never-look list isn't named; its name decides
@@ -1948,10 +1953,10 @@ async function prompt(text, image = null, note = '', byVoice = false, briefing =
   }
 }
 const STALL_MS = 120_000;
-const stallMessage = () => `${PROVIDER_LABELS[config.provider] ?? 'The AI'} stopped answering for two minutes, so I gave up on that one. Ask me again?`;
+const stallMessage = () => `${LABEL} stopped answering for two minutes, so I gave up on that one. Ask me again?`;
 const friendly = (err) => {
   const m = String(err?.message ?? err);
-  if (signInFailed(m)) return `My ${PROVIDER_LABELS[config.provider] ?? config.provider} login isn't working. Sign in again on the Model page in ${PANEL}.`;
+  if (signInFailed(m)) return `My ${LABEL} login isn't working. Sign in again on the Model page in ${PANEL}.`;
   if (/usage|quota|rate.?limit|429/i.test(m)) return `I've hit the usage limit on this model. Pick another one on the Model page in ${PANEL}.`;
   return `Something went wrong: ${m.slice(0, 160)}`;
 };
@@ -1985,24 +1990,22 @@ function cancelLogin(id) {
   loginRun.controller.abort();
   loginRun = null; loggingIn = null; loginStatus = ''; menu();
 }
-async function oauthLogin(provider, id = `l${++loginSeq}`) {
+async function oauthLogin(provider, via, id = `l${++loginSeq}`) {
+  if (!isProvider(provider)) return refuseOther(via, 'sign-in', id);
   cancelLogin();
   const run = { id, provider, controller: new AbortController() };
   loginRun = run; loggingIn = provider; loginStatus = ''; menu();
   const live = () => loginRun === run;
   const tell = (msg) => { if (live() && onboarding) ob({ kind: 'login', provider, id, ...msg }); };
   try {
-    const creds = await OAUTH[provider]({
+    await signInClaude({
       onOpenUrl: (url) => {
         if (!live()) return;
         openUrl(url);
         if (onboarding) tell({ phase: 'browser' });
-        else say(`Opening ${PROVIDER_LABELS[provider]} in your browser. Sign in there!`, 'happy');
+        else say(`Opening ${LABEL} in your browser. Sign in there!`, 'happy');
       },
       onPromptCode: async (message, signal) => {
-        // ChatGPT's browser comes back to this computer by itself; pasting is only for a browser on another machine.
-        // Refusing here leaves gg-core waiting on the browser alone, and this error is what shows if that fails.
-        if (provider === 'openai') throw new Error("ChatGPT sign-in didn't come back from the browser. Try again.");
         const text = await ask({ prompt: 'Paste the code from the browser here.', placeholder: 'code#state' }, signal ? AbortSignal.any([signal, run.controller.signal]) : run.controller.signal);
         if (signal?.aborted) return '';
         if (text == null) throw new Error('Sign-in cancelled.');
@@ -2017,13 +2020,12 @@ async function oauthLogin(provider, id = `l${++loginSeq}`) {
     }, run.controller.signal);
     if (!live()) return;
     // Claude Code keeps Claude's token itself (signInWithClaudeCode saved the marker).
-    if (provider !== 'anthropic') await auth.setCredentials(dualAuthProvider(provider)?.oauthKey ?? provider, creds);
     await refreshAuth();
-    if (!config.provider || !signedIn.get(config.provider)) { config.provider = null; ensureModel(); }
+    ensureModel();
     agent = null;
     if (onboarding) { tell({ phase: 'done' }); obState(); }
     else {
-      say(`Signed in to ${PROVIDER_LABELS[provider]}. Let's go!`, 'happy');
+      say(`Signed in to ${LABEL}. Let's go!`, 'happy');
       ui({ kind: 'agent', e: { type: 'emote', action: 'hype' } });
     }
   } catch (err) {
@@ -2031,26 +2033,21 @@ async function oauthLogin(provider, id = `l${++loginSeq}`) {
     console.error('login failed', err);
     const msg = String(err?.message ?? err).slice(0, 120);
     if (onboarding) tell({ phase: 'error', error: msg });
-    else say(`${PROVIDER_LABELS[provider]} sign-in didn't work: ${msg}`, 'concerned');
+    else say(`${LABEL} sign-in didn't work: ${msg}`, 'concerned');
   } finally {
     if (live()) { loginRun = null; loggingIn = null; loginStatus = ''; menu(); }
   }
 }
 
-// `id`: a provider, or one kind of its key ('kimi-code' vs 'moonshot', as keyKinds lists them).
-async function apiKeyLogin(id, given) {
-  const provider = storageKeyProvider(id);
-  const meta = AUTH_PROVIDERS.find((p) => p.value === provider);
-  if (!meta?.methods?.includes('apikey')) return;
-  const variant = meta.apiKeyVariants?.find((v) => v.key === id) ?? (id === provider ? meta.apiKeyVariants?.[0] : null);
-  if (variant === null) return;
-  const key = given ?? (await ask({ prompt: `Paste your ${PROVIDER_LABELS[provider] ?? provider} API key`, placeholder: 'API key', mask: true }));
+// `id`: the provider the key is for; only Anthropic's is taken, and stored with no address of its own.
+async function apiKeyLogin(id, given, via) {
+  if (!isProvider(id)) return refuseOther(via, 'key', id);
+  const key = given ?? (await ask({ prompt: `Paste your ${LABEL} API key`, placeholder: 'API key', mask: true }));
   if (!key?.trim()) return;
-  const baseUrl = variant?.baseUrl ?? meta.apiKeyBaseUrl;
-  await auth.setCredentials(variant?.key ?? provider, { accessToken: key.trim(), refreshToken: '', expiresAt: Date.now() + 100 * 365 * 864e5, ...(baseUrl ? { baseUrl } : {}) });
+  await auth.setCredentials(PROVIDER, { accessToken: key.trim(), refreshToken: '', expiresAt: Date.now() + 100 * 365 * 864e5 });
   await refreshAuth(); ensureModel(); agent = null; menu();
   if (onboarding) { ob({ kind: 'login', provider: id, phase: 'done' }); obState(); }
-  else say(`Got it. ${PROVIDER_LABELS[provider]} is connected.`, 'happy');
+  else say(`Got it. ${LABEL} is connected.`, 'happy');
 }
 
 function openUrl(url) {
@@ -2194,7 +2191,7 @@ async function saveDiagnostics() {
       locale: Intl.DateTimeFormat().resolvedOptions().locale, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
     const app = {
-      version: VERSION, provider: config.provider, model: config.model, signedIn: [...signedIn].filter(([, on]) => on).map(([p]) => p),
+      version: VERSION, provider: PROVIDER, model: config.model, signedIn: signedIn ? [PROVIDER] : [],
       busy, sidecarUpMinutes: Math.round(process.uptime() / 6) / 10,
       voice: { on: VOICE_OK && config.voice !== false, needsModel: NEEDS_MODEL, model: { status: voiceModel.status, error: voiceModel.error ?? undefined }, hotkeys: HOTKEYS_OK, keys: keys() },
       replies: config.replies, canSpeak: speech.on, hands: hasHands(process.platform, process.env.ROAMIES_HANDS), handsPath: process.env.ROAMIES_HANDS ? 'set' : 'none',
@@ -2227,7 +2224,7 @@ async function saveDiagnostics() {
 // The right-click menu: the basics. Everything else (memory, model, settings, updates) is in the panel.
 function menu() {
   const current = getModel(config.model);
-  const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${PROVIDER_LABELS[loggingIn]}…` : current ? `${current.name} · ${PROVIDER_LABELS[config.provider] ?? config.provider}` : 'Not signed in';
+  const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : current ? `${current.name} · ${LABEL}` : 'Not signed in';
   const items = [
     { id: 'status', label: status, enabled: false },
     { sep: true },
@@ -2263,23 +2260,13 @@ function panelState() {
     version: VERSION, os: MAC ? 'mac' : process.platform === 'win32' ? 'win' : LINUX ? 'linux' : 'other', snap: SNAP_OK,
     // Wayland: shortcuts are commands bound in the desktop's settings (bind), and there's no Cursor size.
     wayland: WAYLAND, bind: HOTKEYS_OK ? null : BIND,
-    status: busy ? { state: 'busy', text: doing ?? 'Thinking' } : loggingIn ? { state: 'busy', text: loginStatus || `Signing in to ${PROVIDER_LABELS[loggingIn]}` } : current ? { state: 'ready', text: 'Ready' } : { state: 'off', text: 'Not signed in' },
+    status: busy ? { state: 'busy', text: doing ?? 'Thinking' } : loggingIn ? { state: 'busy', text: loginStatus || `Signing in to ${LABEL}` } : current ? { state: 'ready', text: 'Ready' } : { state: 'off', text: 'Not signed in' },
     busy, canNew: !busy && !!session?.messages.length,
     // The type-to-ask shortcut, for the Ask button's tooltip (none on Wayland).
     askKeys: HOTKEYS_OK ? writeSymbols() : null,
-    model: current ? { provider: config.provider, id: config.model, name: current.name, providerLabel: PROVIDER_LABELS[config.provider] ?? config.provider } : null,
-    providers: MENU_PROVIDERS.map((p) => {
-      const meta = AUTH_PROVIDERS.find((x) => x.value === p);
-      const on = !!signedIn.get(p);
-      return {
-        id: p, label: PROVIDER_LABELS[p] ?? p, on,
-        method: OAUTH[p] && (!meta || meta.methods.includes('oauth')) ? 'oauth' : meta?.methods?.includes('apikey') ? 'key' : null,
-        key: !!meta?.methods?.includes('apikey'), // also takes an API key (Claude and ChatGPT next to their sign-in)
-        // Kimi and Xiaomi: which kind of key is being added (plan or pay-per-token).
-        kinds: meta && keyKinds(meta).length > 1 ? keyKinds(meta).map(([id, label, billing]) => ({ id, label, billing })) : null,
-        models: on ? runnable(p).slice(0, 24).map((mm) => ({ id: mm.id, name: mm.name })) : [],
-      };
-    }),
+    model: current ? { provider: PROVIDER, id: config.model, name: current.name, providerLabel: LABEL } : null,
+    // The owner, 2026-11-28 15:33: one account, Anthropic's (Claude's sign-in, or an API key), and Claude's models.
+    account: { id: PROVIDER, label: LABEL, on: signedIn, claude: claudeOn, key: keyOn, models: signedIn ? runnable().map((mm) => ({ id: mm.id, name: mm.name })) : [] },
     loggingIn,
     recent: activity.recent,
     usage: usageToday.requests ? { requests: usageToday.requests, tokens: usageToday.tokens } : null,
@@ -2455,11 +2442,12 @@ async function onMenu(id) {
     });
   }
   else if (id.startsWith('model:')) {
-    const [, p, ...rest] = id.split(':');
-    config.provider = p; config.model = rest.join(':'); agent = null; saveConfig(); menu();
+    const [, p, ...rest] = id.split(':'), model = rest.join(':');
+    if (!isProvider(p) || !isModel(model, anthropicModels())) return refuseOther('menu', 'model');
+    config.model = model; agent = null; saveConfig(); menu();
     say(`Switched to ${getModel(config.model)?.name ?? config.model}.`, 'happy');
-  } else if (id.startsWith('login:')) oauthLogin(id.slice(6));
-  else if (id.startsWith('key:')) apiKeyLogin(id.slice(4));
+  } else if (id.startsWith('login:')) oauthLogin(id.slice(6), 'menu');
+  else if (id.startsWith('key:')) apiKeyLogin(id.slice(4), undefined, 'menu');
   else if (id === 'replies:text') setReplies('text');
   else if (id === 'replies:voice') setReplies('voice');
   else if (id === 'sound') { config.sound = !config.sound; saveConfig(); voiceConfig(); menu(); } // the voice helper's own cues (the page has no sounds since feature 21)
@@ -2575,9 +2563,9 @@ function obState() {
     snap: SNAP_OK, circle: CIRCLE_OK, session: SESSION, bind: HOTKEYS_OK ? null : BIND,
     step: config.onboardStep ?? 0,
     // The owner, 2026-11-28: the guide offers Anthropic only (its sign-in through Claude Code, or its API key).
-    oauth: signInCards(GUIDE_PROVIDERS, (id) => oauthOn.get(id), PROVIDER_LABELS),
-    apikey: keyCards(AUTH_PROVIDERS.filter((p) => GUIDE_PROVIDERS.includes(p.value)), (id) => keyOn.get(id)),
-    connected: current && signedIn.get(config.provider) ? { provider: PROVIDER_LABELS[config.provider] ?? config.provider, model: current.name } : null,
+    oauth: signInCards(claudeOn),
+    apikey: keyCards(keyOn),
+    connected: current && signedIn ? { provider: LABEL, model: current.name } : null,
     keys: keys(),
     actions: config.allowActions,
     login: login.supported ? login.on : null,
@@ -2612,9 +2600,9 @@ async function onGuide(m) {
   else if (m.type === 'ob_step') { config.onboardStep = Math.max(0, Math.min(7, m.step | 0)); saveConfig(); }
   // Voice only where this computer can speak (macOS): elsewhere the guide offers text only.
   else if (m.type === 'ob_replies' && (m.mode === 'text' || (m.mode === 'voice' && speech.on))) await setReplies(m.mode);
-  else if (m.type === 'ob_login' && GUIDE_PROVIDERS.includes(m.provider)) oauthLogin(m.provider, typeof m.id === 'string' ? m.id.slice(0, 40) : undefined);
+  else if (m.type === 'ob_login') oauthLogin(String(m.provider ?? ''), 'guide', typeof m.id === 'string' ? m.id.slice(0, 40) : undefined);
   else if (m.type === 'ob_login_cancel') cancelLogin(typeof m.id === 'string' ? m.id : undefined);
-  else if (m.type === 'ob_apikey' && GUIDE_PROVIDERS.includes(storageKeyProvider(String(m.provider ?? '')))) apiKeyLogin(m.provider, String(m.key ?? '')).catch((e) => ob({ kind: 'login', provider: m.provider, phase: 'error', error: String(e?.message ?? e).slice(0, 120) }));
+  else if (m.type === 'ob_apikey') apiKeyLogin(String(m.provider ?? ''), String(m.key ?? ''), 'guide').catch((e) => ob({ kind: 'login', provider: m.provider, phase: 'error', error: String(e?.message ?? e).slice(0, 120) }));
   else if (m.type === 'ob_files') ob({ kind: 'files', status: await filesStatus(!!m.request) });
   else if (m.type === 'set_actions') { config.allowActions = !!m.on; saveConfig(); menu(); obState(); }
   else if (m.type === 'set_login') setLogin(!!m.on);
@@ -2662,16 +2650,18 @@ function shellMessage(m) {
   else if (m.type === 'panel_open') { panelOpen = true; panelAt = Date.now(); logLine('panel_open', {}); refreshAuth().catch(() => {}).finally(() => panel()); }
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }
   else if (m.type === 'panel_closed') { panelOpen = false; logLine('panel_closed', { why: String(m.why ?? ''), ms: Date.now() - panelAt }); }
-  else if (m.type === 'panel_key' && typeof m.provider === 'string' && typeof m.key === 'string') {
-    const id = typeof m.kind === 'string' ? m.kind : m.provider;
-    const label = PROVIDER_LABELS[m.provider] ?? m.provider;
-    if (storageKeyProvider(id) !== m.provider) return;
-    apiKeyLogin(id, m.key.slice(0, 1000)).then(() => panelNote(signedIn.get(m.provider) ? `${label} is connected.` : `That ${label} key didn't work.`, !signedIn.get(m.provider)))
-      .catch((e) => panelNote(`That ${label} key didn't work: ${String(e?.message ?? e).slice(0, 80)}`, true));
+  else if (m.type === 'panel_key' && typeof m.key === 'string') {
+    if (!isProvider(m.provider) || (m.kind != null && !isProvider(m.kind))) return refuseOther('panel', 'key');
+    apiKeyLogin(PROVIDER, m.key.slice(0, 1000), 'panel').then(() => panelNote(signedIn ? `${LABEL} is connected.` : `That ${LABEL} key didn't work.`, !signedIn))
+      .catch((e) => panelNote(`That ${LABEL} key didn't work: ${String(e?.message ?? e).slice(0, 80)}`, true));
   } else if (m.type === 'answer') { pending.get(m.id)?.(m.text ?? null); pending.delete(m.id); }
   else if (m.type === 'ui_ready') {
     const keep = pageRebuild?.ready(); // Local-only build (feature 24, fix 6): a page rebuilt after a quiet stretch is not greeted
-    retired.then((notes) => { if (notes.length) { retired = Promise.resolve([]); say(`${notes.join(' ')} Do it on the Model page in ${PANEL}.`, 'concerned'); } });
+    retired.then((notes) => { // Anthropic's retired sign-in, and a switch to Claude from another provider's model (said once)
+      const lines = [...(notes.length ? [`${notes.join(' ')} Do it on the Model page in ${PANEL}.`] : []), ...(leftNote ? [leftNote] : [])];
+      retired = Promise.resolve([]); leftNote = '';
+      if (lines.length) say(lines.join(' '), 'concerned');
+    });
     ui({ kind: 'orb', size: orbSize() }); // feature 21: the orb's size on screen (orb.size in settings.json)
     ui({ kind: 'home', home: homeFor(HOME) }); // Local-only build: where it rests on the desktop ("home" in settings.json)
     whenReadable('dial', () => pageDial(true)); piShown = pi.busy(); ui({ kind: 'pi', on: piShown }); // feature 21: the working day and today's blocks, and pi working
@@ -2733,16 +2723,21 @@ function onShellClosed() {
   Promise.race([Promise.all([flushWrites(), pi.stopAll()]), new Promise((r) => setTimeout(r, 3000))]).finally(() => process.exit(0));
 }
 
-// Retired sign-ins (Claude from before Claude Code, the old ChatGPT, Kimi, Grok and Google ones) no longer work:
-// each is removed from auth.json, and said once.
+// Anthropic's retired sign-in (Claude from before Claude Code) no longer works: it is removed from auth.json, and said
+// once. Other providers' entries there are GG Coder's business, never read or written here (the owner, 2026-11-28 15:33).
+let leftNote = '';
 let retired = (async () => {
   const notes = [];
-  for (const r of await auth.legacySignIns().catch(() => [])) if (await auth.takeLegacySignIn(r.provider).catch(() => false)) notes.push(r.message);
+  for (const r of (await auth.legacySignIns().catch(() => [])).filter((x) => isProvider(x.provider))) if (await auth.takeLegacySignIn(PROVIDER).catch(() => false)) notes.push(r.message);
+  await refreshAuth();
+  ensureModel();
+  if (leftProvider) {
+    leftNote = config.model ? `Roamies works with ${LABEL} only now, so I've switched to ${getModel(config.model)?.name ?? config.model}.` : `Roamies works with ${LABEL} only now. Sign in with Claude on the Model page in ${PANEL}.`;
+    logLine('model_reset', { signedIn });
+  }
   return notes;
 })();
 await retired;
-await refreshAuth();
-ensureModel();
 // The first request after launch gets a warm Claude Code too.
 if (config.onboarded) warmUp();
 // Due commitments turn into a nudge, but only when Sidekick isn't mid-conversation.
@@ -2814,7 +2809,7 @@ setInterval(() => {
     // no model, so it doesn't wait for a sign-in. Feature 31: stood down too: it is written, and its line waits in the
     // quiet queue (feature 33: the day's review is written in the note at its time).
     if (!reviewing && !pi.busy() && daily.reviewDue() && calQuietBase() && !pi.bubble() && !answers.open() && !flow.open() && !flow.window()) { dayReview('time').catch((e) => console.error('daily review', e)); return; }
-    if (busy || queued || briefingWaiting || loggingIn || onboarding || pi.busy() || !signedIn.size || ![...signedIn.values()].some(Boolean)) return;
+    if (busy || queued || briefingWaiting || loggingIn || onboarding || pi.busy() || !signedIn) return;
     const b = pi.briefing();
     // Feature 31: a briefing goes through the speaking budget; in the quiet queue it waits while its window is open
     // (stood down among others: one whose window passes meanwhile is skipped, as before).

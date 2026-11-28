@@ -16,7 +16,7 @@
   let state = null, tab = 'home', deferred = false;
   // What's open in the panel itself: a key field (provider id), the row action waiting for its
   // Confirm, each long list's page (pg) and how many rows fit on one (per, measured), Memory's tab and its search.
-  const ui = { key: null, kind: {}, arm: null, pg: {}, per: {}, mtab: 'facts', q: '', bindShown: new Set() };
+  const ui = { key: null, arm: null, pg: {}, per: {}, mtab: 'facts', q: '', bindShown: new Set() };
   let armTimer = 0;
   const disarm = () => { clearTimeout(armTimer); if (ui.arm) { ui.arm = null; return true; } return false; };
 
@@ -370,49 +370,37 @@
   const refresh = (focusKey) => (tab === 'memory' && ui.mtab === 'facts' && document.activeElement?.id === 'find-facts' ? refreshFacts() : render(focusKey));
 
   // ---------------------------------------------------------------- Settings
-  // A masked key field that opens in place. id: a provider. kinds: the kinds of key it takes
-  // (Kimi and Xiaomi: a plan key or a pay-per-token key), picked above the field; onsave gets the kind's id.
-  function keyForm(id, label, onsave, kinds = null) {
-    const kind = kinds?.find((x) => x.id === ui.kind[id]) ?? kinds?.[0];
-    const name = kind?.label ?? label;
-    const input = el('input', { type: 'password', id: `key-${id}`, autocomplete: 'off', spellcheck: false, placeholder: `${name} key`, 'aria-label': `${name} API key`, maxLength: 1000 });
-    const save = () => { const v = input.value.trim(); if (!v) return input.focus(); onsave(v, kind?.id); input.value = ''; ui.key = null; render(); };
+  // A masked key field that opens in place, under the account's row.
+  function keyForm(id, label, onsave) {
+    const input = el('input', { type: 'password', id: `key-${id}`, autocomplete: 'off', spellcheck: false, placeholder: `${label} key`, 'aria-label': `${label} API key`, maxLength: 1000 });
+    const save = () => { const v = input.value.trim(); if (!v) return input.focus(); onsave(v); input.value = ''; ui.key = null; render(); };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); else if (e.key === 'Escape') { e.stopPropagation(); ui.key = null; render(`addkey:${id}`); } });
-    const row = el('div', { className: 'keyform', hidden: ui.key !== id }, el('span', { className: 'px field' }, input), btn('Save', save, { k: `save:${id}` }));
-    if (!kinds) return row;
-    row.hidden = false;
-    return el('div', { className: 'keykinds', hidden: ui.key !== id },
-      picks(`${label} key type`, kinds.map((x) => [x.id, x.label]), kind.id, (v) => { ui.kind[id] = v; render(`kind-${id}:${v}`); }, `kind-${id}`,
-        Object.fromEntries(kinds.map((x) => [x.id, x.billing]))),
-      row);
+    return el('div', { className: 'keyform', hidden: ui.key !== id }, el('span', { className: 'px field' }, input), btn('Save', save, { k: `save:${id}` }));
   }
 
-  const signIn = (p) => link('Sign in', () => act(`login:${p.id}`), { k: `login:${p.id}`, aria: `Sign in to ${p.label}`, disabled: !!state.loggingIn });
+  const signIn = (p) => link('Sign in with Claude', () => act(`login:${p.id}`), { k: `login:${p.id}`, aria: `Sign in to ${p.label} with Claude`, disabled: !!state.loggingIn });
   const addKey = (p) => link(ui.key === p.id ? 'Cancel' : 'Add key', () => { ui.key = ui.key === p.id ? null : p.id; render(ui.key ? `key-${p.id}` : `addkey:${p.id}`); }, { k: `addkey:${p.id}`, aria: `Add ${p.label} API key` });
 
   // Settings, one page per concern.
+  // The owner, 2026-11-28 15:33: one account, Anthropic's, and Claude's models.
   function modelPage() {
-    const on = state.providers.filter((p) => p.on);
-    const model = state.model ? `${state.model.provider}:${state.model.id}` : '';
-    const select = on.length ? el('span', { className: 'px field select' },
-      el('select', { 'aria-label': 'Model', 'data-k': 'model', on: { change: (e) => act(`model:${e.target.value}`) } },
+    const a = state.account ?? { id: 'anthropic', label: 'Anthropic', on: false, models: [] };
+    const model = state.model?.id ?? '';
+    const select = a.on && a.models.length ? el('span', { className: 'px field select' },
+      el('select', { 'aria-label': 'Model', 'data-k': 'model', on: { change: (e) => act(`model:${a.id}:${e.target.value}`) } },
         model ? null : el('option', { value: '', textContent: 'Pick a model', disabled: true, selected: true }),
-        on.map((p) => el('optgroup', { label: p.label }, p.models.map((m) => el('option', { value: `${p.id}:${m.id}`, textContent: m.name, selected: `${p.id}:${m.id}` === model })))))) : null;
-    const accounts = state.providers.filter((p) => p.on || p.method);
-    const { box, nav } = paged('accounts', accounts, (p) => el('li', { className: `acct${ui.key === p.id ? ' open' : ''}` },
+        a.models.map((m) => el('option', { value: m.id, textContent: m.name, selected: m.id === model })))) : null;
+    const row = el('div', { className: `acct${ui.key === a.id ? ' open' : ''}` },
       el('div', { className: 'setting' },
-        el('span', {}, p.label),
-        p.on ? el('span', { className: 'ok' }, el('span', { className: 'led on', 'aria-hidden': 'true' }), 'Signed in')
-          : state.loggingIn === p.id ? el('span', { className: 'waiting', textContent: 'Signing in…' })
-          : p.method === 'oauth' ? (p.key ? el('span', { className: 'links' }, signIn(p), addKey(p)) : signIn(p))
-          : addKey(p)),
-      p.on || !(p.method === 'key' || p.key) ? null : keyForm(p.id, p.label, (key, kind) => send({ type: 'panel_key', provider: p.id, kind, key }), p.kinds)),
-    { label: 'Accounts', pin: accounts.findIndex((p) => p.id === ui.key) });
+        el('span', {}, a.label),
+        a.on ? el('span', { className: 'ok' }, el('span', { className: 'led on', 'aria-hidden': 'true' }), 'Signed in')
+          : state.loggingIn ? el('span', { className: 'waiting', textContent: 'Signing in…' })
+          : el('span', { className: 'links' }, signIn(a), addKey(a))),
+      a.on ? null : keyForm(a.id, a.label, (key) => send({ type: 'panel_key', provider: a.id, key })));
     return [
-      group('Model', 'Which AI answers you.', null,
-        select ?? el('p', { className: 'empty', textContent: 'Sign in to an account below first.' })),
-      el('div', { className: 'group paged' }, el('div', { className: 'ghead' }, el('h2', { textContent: 'Accounts' }), el('p', { textContent: 'Sign in to use their models.' })), box),
-      foot(null, nav),
+      group('Model', 'Which Claude model answers you.', null,
+        select ?? el('p', { className: 'empty', textContent: 'Sign in below first.' })),
+      group('Account', 'Roamies works with Anthropic only: sign in with Claude, or add an API key.', null, row),
     ];
   }
   function voicePage() {
@@ -642,15 +630,7 @@
       version: '0.9.0', os: /Win/.test(navigator.platform) ? 'win' : 'mac',
       status: { state: 'ready', text: 'Ready' }, busy: false, canNew: true,
       model: { provider: 'anthropic', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', providerLabel: 'Anthropic' },
-      providers: [
-        { id: 'anthropic', label: 'Anthropic', on: true, method: 'oauth', models: [{ id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' }, { id: 'claude-sonnet-5', name: 'Claude Sonnet 5' }] },
-        { id: 'openai', label: 'OpenAI', on: false, method: 'oauth', key: true, models: [] },
-        { id: 'gemini', label: 'Gemini', on: false, method: 'key', models: [] },
-        { id: 'moonshot', label: 'Kimi (Moonshot)', on: false, method: 'key', models: [], kinds: [
-          { id: 'kimi-code', label: 'Kimi Code', billing: 'Uses your Kimi Code plan. Create the key in the Kimi Code Console.' },
-          { id: 'moonshot', label: 'Moonshot', billing: 'Pay-per-token from platform.moonshot.ai.' }] },
-        ...['xAI', 'GLM (Z.ai)', 'MiniMax', 'Xiaomi', 'DeepSeek', 'Sakana', 'OpenRouter', 'Hugging Face'].map((label) => ({ id: label.toLowerCase().replace(/\W/g, ''), label, on: false, method: 'key', models: [] })),
-      ],
+      account: { id: 'anthropic', label: 'Anthropic', on: true, claude: true, key: false, models: [{ id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' }, { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' }] },
       loggingIn: null,
       recent: [
         { at: at - 20e3, kind: 'did', text: 'Saved to memory' },
