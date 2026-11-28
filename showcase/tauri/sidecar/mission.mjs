@@ -343,6 +343,7 @@ function settingsPage(s) {
         { title: 'As they are now', rows: (st.rows ?? []).map((r) => row(r[0], r[1], { mono: !!r[2] })) },
       ],
       [
+        { title: 'Switches', note: 'Set in the icon\'s menu (right click); shown here only.', rows: (s.switches ?? []).map((r) => row(r[0], r[1])) },
         { title: 'Keys', rows: (s.keys ?? []).map((r) => row(r[0], r[1], { mono: true })) },
         { title: 'About', groups: [{ title: `${s.name || 'Jarvis'}, a local-only build of Roamies`, lines: ['Built for privacy, security and efficiency, running local.', 'Based on Roamies by Ken Kai, AGPL-3.0.'] }],
           rows: [row('This build', s.build ?? '', { mono: true })], actions: [act('open', 'Open LOCAL-ONLY.md', { id: 'local-only' }), act('open', 'Open the logs folder', { id: 'logs' })] },

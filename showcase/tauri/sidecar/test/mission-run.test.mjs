@@ -188,6 +188,22 @@ try {
   from = await typed('close Mission Control');
   await waitFor(() => told(from, 'mission_hide') === 1, 3000, 'told to close');
 
+  // ---- the switches: in the icon's menu (the panel is gone), shown read-only on the Settings page
+  { const menuNow = () => out.filter((m) => m.type === 'menu' && Array.isArray(m.items)).at(-1).items;
+    const ids = menuNow().map((i) => i.id).filter(Boolean);
+    for (const id of ['mission', 'models', 'setup', 'replies', 'actions', 'sound', 'logs', 'diagnostics', 'quit']) assert.ok(ids.includes(id), `the menu has ${id}`);
+    assert.ok(!ids.includes('panel'), 'no Open Panel…');
+    assert.deepEqual(menuNow().find((i) => i.id === 'models').items.map((i) => [i.id, i.checked]).find(([id]) => id === 'model:anthropic:claude-haiku-5-5'), ['model:anthropic:claude-haiku-5-5', true], 'Claude\'s models, the current one ticked');
+    assert.equal(menuNow().find((i) => i.id === 'actions').checked, false);
+    const f = out.length; tell({ type: 'mission_page', page: 'settings' });
+    await waitFor(() => pages(f).length > 0, 3000, 'the Settings page');
+    const sw = pages(f).at(-1).columns.flat().find((b) => b.title === 'Switches');
+    assert.ok(sw && !sw.actions, 'shown, with no controls'); assert.match(JSON.stringify(sw.rows), /File edits and commands[^\]]*off/);
+    tell({ type: 'menu', id: 'actions' }); await waitFor(() => menuNow().find((i) => i.id === 'actions').checked === true, 3000, 'the switch, from the menu');
+    await waitFor(() => /File edits and commands[^\]]*allowed/.test(JSON.stringify(pages(f).at(-1))), 3000, 'and Mission Control shows it');
+    tell({ type: 'menu', id: 'actions' }); await waitFor(() => menuNow().find((i) => i.id === 'actions').checked === false, 3000, 'off again');
+    from = out.length; tell({ type: 'menu', id: 'mission' }); await waitFor(() => told(from, 'mission_show') === 1, 3000, 'Open Mission Control in the menu'); }
+
   // ---- closed: nothing more is sent
   tell({ type: 'mission_page', page: 'overview' }); await sleep(200);
   tell({ type: 'mission_closed', why: 'phrase' });

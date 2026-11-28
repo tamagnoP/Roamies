@@ -39,22 +39,6 @@ static SIDEKICK_OVERLAY: Mutex<Option<String>> = Mutex::new(None);
 /// The setup guide is open: voice events go to it (for the "try it" test) instead of the agent.
 static ONBOARDING: AtomicBool = AtomicBool::new(false);
 const ONBOARDING_LABEL: &str = "onboarding";
-const PANEL_LABEL: &str = "panel";
-/// When the panel last hid because it lost focus: a click on the icon that caused it mustn't reopen it.
-static PANEL_BLURRED: Mutex<Option<Instant>> = Mutex::new(None);
-/// Counts opens, so a close that's still playing its animation can tell it was opened again and stay up.
-static PANEL_GEN: AtomicUsize = AtomicUsize::new(0);
-/// The close animation is playing (the window is still on screen, but on its way out).
-static PANEL_CLOSING: AtomicBool = AtomicBool::new(false);
-/// How long the panel's close animation runs (panel.css: --shut).
-const PANEL_SHUT_MS: u64 = 150;
-/// The panel sits above the icon (a taskbar at the bottom), so it opens from its bottom edge.
-static PANEL_FROM_BOTTOM: AtomicBool = AtomicBool::new(false);
-
-fn panel_open_js() -> String {
-    format!("window.__panelOpen&&__panelOpen({})", PANEL_FROM_BOTTOM.load(Ordering::SeqCst))
-}
-
 /// Local-only build (feature 24, fix 4): the sidecar's input, written by a thread of its own (pipe.rs).
 struct Sidecar(Mutex<Option<PipeWriter>>);
 struct Roster(Mutex<Vec<String>>);
@@ -355,12 +339,6 @@ fn to_overlays(app: &AppHandle, msg: &Value) {
     }
 }
 
-fn to_panel(app: &AppHandle, msg: &Value) {
-    if let Some(w) = app.get_webview_window(PANEL_LABEL) {
-        let _ = w.eval(format!("window.__panel&&__panel({msg})"));
-    }
-}
-
 fn to_onboarding(app: &AppHandle, msg: &Value) {
     if let Some(w) = app.get_webview_window(ONBOARDING_LABEL) {
         let _ = w.eval(format!("window.__onboard&&__onboard({msg})"));
@@ -608,7 +586,7 @@ fn helper_perms(args: &[&str]) -> Value {
         .unwrap_or_else(|| json!({ "type": "perms", "error": true }))
 }
 
-/// What the shell knows for a diagnostics report (the sidecar writes it): screens, the tray icon, the panel, the
+/// What the shell knows for a diagnostics report (the sidecar writes it): screens, the tray icon, Mission Control, the
 /// webview, the helpers, and the voice helper's view of permissions and microphones.
 fn diagnostics(app: &AppHandle) -> Value {
     let screens: Vec<Value> = app
@@ -625,9 +603,8 @@ fn diagnostics(app: &AppHandle) -> Value {
         let (p, z) = (r.position.to_physical::<f64>(1.0), r.size.to_physical::<f64>(1.0));
         json!([p.x, p.y, z.width, z.height])
     };
-    let panel = app.get_webview_window(PANEL_LABEL).map(|w| {
-        json!({ "visible": w.is_visible().ok(), "at": w.outer_position().ok().map(|p| [p.x, p.y]),
-                "size": w.outer_size().ok().map(|s| [s.width, s.height]), "opens_upward": PANEL_FROM_BOTTOM.load(Ordering::SeqCst) })
+    let mission = app.get_webview_window(mission::LABEL).map(|w| {
+        json!({ "visible": w.is_visible().ok(), "at": w.outer_position().ok().map(|p| [p.x, p.y]), "size": w.outer_size().ok().map(|s| [s.width, s.height]) })
     });
     let mut perms = helper_perms(&["--perms"]);
     if cfg!(target_os = "macos") {
@@ -642,7 +619,7 @@ fn diagnostics(app: &AppHandle) -> Value {
         "screens": screens,
         "primary": app.primary_monitor().ok().flatten().and_then(|m| m.name().cloned()),
         "tray_icon": app.tray_by_id("roamies").and_then(|t| t.rect().ok().flatten()).map(rect),
-        "panel": panel,
+        "mission_control": mission,
         "windows": app.webview_windows().keys().cloned().collect::<Vec<_>>(),
         "voice_helper": voice_binary().map(|p| p.exists()),
         "hands_helper": helper_binary("roamies-hands").map(|p| p.exists()),
@@ -817,12 +794,6 @@ fn relaunch(app: AppHandle) {
     app.restart();
 }
 
-/// The panel's Esc, or an action that happens somewhere else (asking, the setup guide).
-#[tauri::command]
-fn panel_hide(app: AppHandle) {
-    hide_panel(&app, "panel");
-}
-
 /// Closes the guide without the drop-in (the chat-only guide is done).
 #[tauri::command]
 fn guide_close(app: AppHandle) {
@@ -909,188 +880,6 @@ fn tray_image() -> tauri::image::Image<'static> {
         }
     }
     tauri::image::Image::new_owned(rgba, n as u32, n as u32)
-}
-
-// ---------- panel ----------
-
-// Wide enough for the sidebar beside a page as roomy as the old one-column panel.
-const PANEL_W: f64 = 560.0;
-const PANEL_H: f64 = 560.0;
-
-/// Plays the panel's close animation, then hides it (unless it was opened again meanwhile). why: what closed it,
-/// for the log (blur, icon, esc, panel).
-pub(crate) fn hide_panel(app: &AppHandle, why: &'static str) {
-    let Some(w) = app.get_webview_window(PANEL_LABEL) else { return };
-    if !w.is_visible().unwrap_or(false) || PANEL_CLOSING.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    let gen = PANEL_GEN.load(Ordering::SeqCst);
-    let _ = w.eval("window.__panelShut&&__panelShut()");
-    let app = app.clone();
-    thread::spawn(move || {
-        // A little past the animation, so its last frame has drawn before the window goes.
-        thread::sleep(Duration::from_millis(PANEL_SHUT_MS + 40));
-        if PANEL_GEN.load(Ordering::SeqCst) != gen {
-            return;
-        }
-        PANEL_CLOSING.store(false, Ordering::SeqCst);
-        if let Some(w) = app.get_webview_window(PANEL_LABEL) {
-            let _ = w.hide();
-        }
-        to_sidecar(&app, &json!({ "type": "panel_closed", "why": why }));
-    });
-}
-
-/// Opens the panel by the icon (or closes it if it's open). `toggle`: false from the menu's Open Panel, which
-/// only opens. The icon's rect comes with a click; from the menu, it's asked for.
-fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
-    let existing = app.get_webview_window(PANEL_LABEL);
-    if let Some(w) = &existing {
-        if w.is_visible().unwrap_or(false) {
-            // On its way out: a toggle lets it go, an open brings it back.
-            let closing = PANEL_CLOSING.load(Ordering::SeqCst);
-            if toggle || !closing {
-                if toggle && !closing {
-                    hide_panel(app, "icon");
-                }
-                return;
-            }
-            PANEL_GEN.fetch_add(1, Ordering::SeqCst);
-            PANEL_CLOSING.store(false, Ordering::SeqCst);
-            let _ = w.eval(panel_open_js());
-            let _ = w.set_focus();
-            return;
-        }
-    }
-    // The click that took focus away (and so hid it) is the same one asking to toggle: leave it closed.
-    if toggle && PANEL_BLURRED.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_millis(400)) {
-        return;
-    }
-    let w = match existing {
-        Some(w) => w,
-        None => {
-            let b = WebviewWindowBuilder::new(app, PANEL_LABEL, WebviewUrl::App("panel/index.html".into()))
-                .title("Roamies")
-                .inner_size(PANEL_W, PANEL_H)
-                .resizable(false)
-                .maximizable(false)
-                .minimizable(false)
-                .decorations(false)
-                .always_on_top(true)
-                .skip_taskbar(true)
-                .visible_on_all_workspaces(true)
-                // Transparent, so it opens and closes as its own shape (panel.css draws the frame).
-                // No native shadow: macOS works it out from the drawn pixels and would trail the animation.
-                .transparent(true)
-                .shadow(false)
-                .visible(false);
-            match b.build() {
-                Ok(w) => {
-                    let app2 = app.clone();
-                    w.on_window_event(move |e| {
-                        if let tauri::WindowEvent::Focused(false) = e {
-                            *PANEL_BLURRED.lock().unwrap() = Some(Instant::now());
-                            hide_panel(&app2, "blur");
-                        }
-                    });
-                    w
-                }
-                Err(e) => {
-                    eprintln!("panel failed to open: {e}");
-                    return;
-                }
-            }
-        }
-    };
-    let rect = rect.or_else(|| app.tray_by_id("roamies").and_then(|t| t.rect().ok().flatten()));
-    PANEL_FROM_BOTTOM.store(place_panel(app, &w, rect), Ordering::SeqCst);
-    PANEL_GEN.fetch_add(1, Ordering::SeqCst);
-    PANEL_CLOSING.store(false, Ordering::SeqCst);
-    let _ = w.eval(panel_open_js());
-    let _ = w.show();
-    let _ = w.set_focus();
-    activate_window(app, PANEL_LABEL);
-    to_sidecar(app, &json!({ "type": "panel_open" }));
-}
-
-/// Right under the icon in the menu bar (macOS, or a taskbar at the top), right above it in a taskbar at the
-/// bottom (Windows), kept inside the screen's usable area. True when it's above the icon.
-fn place_panel(app: &AppHandle, w: &WebviewWindow, rect: Option<tauri::Rect>) -> bool {
-    let icon = rect.map(|r| {
-        let p = r.position.to_physical::<f64>(1.0);
-        let z = r.size.to_physical::<f64>(1.0);
-        (p.x, p.y, z.width, z.height)
-    });
-    // The icon is in pixels of its own screen; the lookup takes pixels on Windows and points on macOS.
-    let k = tray_scale(app);
-    let monitor = match icon {
-        Some((x, y, iw, ih)) => app.monitor_from_point((x + iw / 2.0) / k, (y + ih / 2.0) / k).ok().flatten(),
-        None => None,
-    }
-    .or_else(|| app.primary_monitor().ok().flatten());
-    let Some(m) = monitor else { return false };
-    let s = m.scale_factor();
-    let wa = m.work_area();
-    let (ax, ay, aw, ah) = (wa.position.x as f64, wa.position.y as f64, wa.size.width as f64, wa.size.height as f64);
-    let gap = 6.0 * s;
-    let margin = 8.0 * s;
-    let h = (PANEL_H * s).min(ah - 2.0 * margin);
-    let pw = PANEL_W * s;
-    set_panel_size(w, pw, h, s);
-    let (cx, y, above) = match icon {
-        Some((x, y, iw, ih)) if y + ih / 2.0 < ay + ah / 2.0 => (x + iw / 2.0, (y + ih).max(ay) + gap, false),
-        Some((x, y, iw, _)) => (x + iw / 2.0, y.min(ay + ah) - h - gap, true),
-        None => (ax + aw - pw / 2.0 - margin, ay + gap, false),
-    };
-    let x = (cx - pw / 2.0).clamp(ax + margin, (ax + aw - pw - margin).max(ax + margin));
-    let y = y.clamp(ay + margin.min(gap), (ay + ah - h - margin).max(ay));
-    set_panel_position(w, x, y, s);
-    above
-}
-
-// macOS converts physical sizes with the scale of the screen the window is on now, not the one it's going to,
-// so with mixed 1x/2x screens the panel came out half (or twice) its size. Its global space is in points.
-#[cfg(target_os = "macos")]
-fn set_panel_size(w: &WebviewWindow, pw: f64, h: f64, s: f64) {
-    let _ = w.set_size(tauri::LogicalSize::new(pw.round() / s, h.round() / s));
-}
-#[cfg(target_os = "macos")]
-fn set_panel_position(w: &WebviewWindow, x: f64, y: f64, s: f64) {
-    let _ = w.set_position(tauri::LogicalPosition::new(x.round() / s, y.round() / s));
-}
-// The scale of the screen the menu bar icon is on (1 when it can't be read). Looked up in pixels, an icon on a
-// Retina screen matched the screen to its right, or none at all.
-#[cfg(target_os = "macos")]
-fn tray_scale(app: &AppHandle) -> f64 {
-    use objc2::rc::Retained;
-    use objc2::runtime::AnyObject;
-    use objc2::msg_send;
-    let read = |t: &tauri::tray::TrayIcon| {
-        t.with_inner_tray_icon(|t| unsafe {
-            let item = t.ns_status_item()?;
-            let button: *mut AnyObject = msg_send![Retained::as_ptr(&item) as *mut AnyObject, button];
-            if button.is_null() { return None; }
-            let win: *mut AnyObject = msg_send![button, window];
-            if win.is_null() { return None; }
-            let k: f64 = msg_send![win, backingScaleFactor];
-            Some(k)
-        })
-        .ok()
-        .flatten()
-    };
-    app.tray_by_id("roamies").and_then(|t| read(&t)).filter(|k| *k > 0.0).unwrap_or(1.0)
-}
-#[cfg(not(target_os = "macos"))]
-fn tray_scale(_app: &AppHandle) -> f64 {
-    1.0
-}
-#[cfg(not(target_os = "macos"))]
-fn set_panel_size(w: &WebviewWindow, pw: f64, h: f64, _s: f64) {
-    let _ = w.set_size(tauri::PhysicalSize::new(pw.round() as u32, h.round() as u32));
-}
-#[cfg(not(target_os = "macos"))]
-fn set_panel_position(w: &WebviewWindow, x: f64, y: f64, _s: f64) {
-    let _ = w.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
 }
 
 // ---------- setup guide window ----------
@@ -1717,12 +1506,6 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
                 to_overlays(app, m);
             }
         }
-        Some("panel") => {
-            if let Some(m) = msg.get("msg") {
-                to_panel(app, m);
-            }
-        }
-        Some("panel_show") => show_panel(app, None, false),
         // Feature 21, part b: Mission Control's page, and the phrases that open and close it.
         Some("mission") => {
             if let Some(m) = msg.get("msg") {
@@ -1848,11 +1631,11 @@ fn cli_action(args: &[String]) -> Option<&'static str> {
 }
 
 /// A second launch quit and handed its arguments over (the single-instance plugin). A plain one summons the
-/// Roamie; on Linux it opens the panel instead, since many desktops there show no tray icon to click.
+/// Roamie; --panel (kept for keys already bound on Wayland) opens Mission Control, as a plain one does.
 fn second_launch(app: &AppHandle, args: &[String]) {
     match cli_action(args) {
         Some("summon") => to_overlays(app, &json!({ "kind": "summon" })),
-        Some("panel") => show_panel(app, None, false),
+        Some("panel") => mission::show(app),
         // The sidecar's to do: it knows whether voice is on and ready, and owns the ask bubble and the list.
         Some(action) => to_sidecar(app, &json!({ "type": "cli", "action": action })),
         // Feature 21, part b: opening the app again opens Mission Control (the owner, 2026-11-28).
@@ -1876,7 +1659,7 @@ fn main() {
         .manage(TalkChord(Mutex::new(vec!["control".into(), "option".into()])))
         .manage(VoiceModel(Mutex::new(None)))
         .manage(PermGuide(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, page_drawn, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_hide, esc_watch, relaunch, focus_guide, guide_aside, drag_window, mission::mission_close])
+        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, page_drawn, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, esc_watch, relaunch, focus_guide, guide_aside, drag_window, mission::mission_close])
         .on_menu_event(|app, e| match e.id.as_ref() {
             "quit" => app.exit(0),
             "restart" => spawn_sidecar(app),
@@ -1893,7 +1676,7 @@ fn main() {
             let starting = MenuItem::with_id(app, "status", "Starting Roamies…", false, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Roamies", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&starting, &quit])?;
-            // Left click opens the panel; right click shows the short menu.
+            // Left click opens Mission Control; right click shows the menu.
             let mut tray = TrayIconBuilder::with_id("roamies")
                 .tooltip("Roamies")
                 .menu(&menu)

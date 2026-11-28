@@ -1,6 +1,6 @@
 // The owner, 2026-11-28 14:09: the cloud voice from upstream (its key form, its affiliate link, its billing note, its
 // socket, its account check, its recorded beats, the keychain commands that held its key) is deleted. No "fish" in
-// anything the app ships or shows: the overlay page, the setup guide, the panel, the sidecar's modules (what the
+// anything the app ships or shows: the overlay page, the setup guide, Mission Control, the sidecar's modules (what the
 // bundle is made from) and its helper script, the shell, the macOS helpers and the app's configuration.
 // The one exception is the fish shell, by name, in the safety rules (safety.mjs: its history file, its config folder,
 // a shell that is never run) and pi's watch (piwatch.mjs: a shell pi may have left running): those protect something.
@@ -18,7 +18,7 @@ const walk = (dir, keep) => fs.readdirSync(dir, { withFileTypes: true }).flatMap
 const TEXT = /\.(m?js|html|css|json|py|sh|rs|swift|plist|entitlements|toml)$/;
 const shipped = [
   path.join(showcase, 'desktop.html'),
-  ...['roamies', 'onboarding', 'panel'].flatMap((d) => walk(path.join(showcase, d), (p) => TEXT.test(p))),
+  ...['roamies', 'onboarding', 'mission'].flatMap((d) => walk(path.join(showcase, d), (p) => TEXT.test(p))),
   ...fs.readdirSync(sidecar).filter((f) => /\.mjs$|^kokoro_server\.py$|^bundle\.sh$|^package\.json$/.test(f)).map((f) => path.join(sidecar, f)),
   ...['src', 'hands', 'voice', 'shared'].flatMap((d) => walk(path.join(shell, d), (p) => TEXT.test(p))),
   ...['tauri.conf.json', 'tauri.macos.conf.json', 'Info.plist', 'Roamies.entitlements', 'Cargo.toml', 'build.rs'].map((f) => path.join(shell, f)),

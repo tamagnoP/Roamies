@@ -149,7 +149,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/persona.mjs` | Ours. The personality: a manner only, built by code from the `persona` setting. |
 | `showcase/tauri/sidecar/test/` | One test file per module, plain `node:assert`, no framework. |
 | `showcase/roamies/` | The overlay (character, bubbles), browser JavaScript drawn on a canvas. |
-| `showcase/panel/`, `showcase/onboarding/` | Settings panel and setup guide. |
+| `showcase/onboarding/` | Setup guide (permissions, sign-in). The old settings panel is deleted (feature 21, part b): switches are in the tray menu. |
 | `showcase/tauri/src-tauri/` | Rust shell and the Swift helpers (voice, screen, app control). |
 
 Settings the owner edits live outside the repo, in `~/Documents/roamies-pi/settings.json`, read by `loadSettings`

@@ -27,14 +27,15 @@ const walk = (dir, keep) => fs.readdirSync(dir, { withFileTypes: true }).flatMap
 const TEXT = /\.(m?js|html|css|json|py|sh|rs|swift|plist|entitlements|toml)$/;
 const shipped = [
   path.join(showcase, 'desktop.html'),
-  ...['roamies', 'onboarding', 'panel'].flatMap((d) => walk(path.join(showcase, d), (p) => TEXT.test(p))),
+  ...['roamies', 'onboarding', 'mission'].flatMap((d) => walk(path.join(showcase, d), (p) => TEXT.test(p))),
   ...fs.readdirSync(sidecar).filter((f) => /\.mjs$|^kokoro_server\.py$|^bundle\.sh$|^package\.json$/.test(f)).map((f) => path.join(sidecar, f)),
   ...['src', 'hands', 'voice', 'shared'].flatMap((d) => walk(path.join(shell, d), (p) => TEXT.test(p))),
   ...['tauri.conf.json', 'tauri.macos.conf.json', 'Info.plist', 'Roamies.entitlements', 'Cargo.toml', 'build.rs'].map((f) => path.join(shell, f)),
 ];
 assert.ok(shipped.length > 80, `the files the app is made from (${shipped.length})`);
 for (const f of ['sidekick.mjs', 'providers.mjs', 'pi.mjs', 'safety.mjs']) assert.ok(shipped.includes(path.join(sidecar, f)), f);
-assert.ok(shipped.includes(path.join(showcase, 'panel', 'panel.js')) && shipped.includes(path.join(showcase, 'onboarding', 'onboarding.js')));
+assert.ok(shipped.includes(path.join(showcase, 'mission', 'mission.js')) && shipped.includes(path.join(showcase, 'onboarding', 'onboarding.js')));
+assert.ok(!fs.existsSync(path.join(showcase, 'panel')), 'the old panel is deleted (feature 21, part b)');
 
 // ---- 1. the names
 const others = AUTH_PROVIDERS.filter((p) => p.value !== PROVIDER);
@@ -168,7 +169,7 @@ assert.match(side, /if \(!gate\.allowsModel\(p, model, getModelsForProvider\)\) 
 assert.match(side, /else if \(id\.startsWith\('login:'\)\) oauthLogin\(id\.slice\(6\), 'menu'\);\n  else if \(id\.startsWith\('key:'\)\) apiKeyLogin\(id\.slice\(4\), undefined, 'menu'\);/);
 assert.match(side, /m\.type === 'ob_login'\) oauthLogin\(String\(m\.provider \?\? ''\), 'guide', /);
 assert.match(side, /m\.type === 'ob_apikey'\) apiKeyLogin\(String\(m\.provider \?\? ''\), String\(m\.key \?\? ''\), 'guide'\)/);
-assert.match(side, /m\.type === 'panel_key' && typeof m\.key === 'string'\) \{\n    if \(!gate\.allows\(m\.provider, 'key'\) \|\| \(m\.kind != null && m\.kind !== m\.provider\)\) return refuseOther\('panel', 'key'\);/);
+assert.doesNotMatch(side, /panel_key|panel_open|panelState|panelNote/, 'the panel and its key form are gone: a key is added in the setup guide (feature 21, part b)');
 assert.match(side, /if \(!addressAllowed\(c\?\.baseUrl\)\) \{/, 'a credential with another address is refused');
 assert.equal((side.match(/auth\.resolveCredentials\(/g) ?? []).length, 1, 'credentials are read in credsFor only');
 assert.match(side, /try \{ base = \(await credsFor\(\)\)\.baseUrl; \} catch \(e\) \{ if \(e\.notAnthropic\) \{ agent = null; return e\.message; \} \}/, 'checked before every request on the API route, and said instead of sent');
@@ -178,8 +179,6 @@ assert.match(side, /if \(config\.model != null && !isModel\(config\.model, anthr
 assert.doesNotMatch(side, /isProvider\(/, 'every check goes through the list\'s gate');
 assert.match(side, /logLine\('provider_refused', \{ via, what \}\);/, 'the log names the route and what was asked, never the name given');
 
-const panel = fs.readFileSync(path.join(showcase, 'panel', 'panel.js'), 'utf8');
-assert.doesNotMatch(panel, /state\.providers|kinds/, 'the panel has one account, not a list');
 // The openai library is replaced in the bundle by a stub that throws (the owner, 2026-11-28 17:53); gg-ai's and
 // gg-core's own files are left as they are.
 {

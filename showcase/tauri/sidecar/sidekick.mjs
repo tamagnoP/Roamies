@@ -172,7 +172,7 @@ const voiceReady = () => voiceModel.status === 'ready';
 let config = { ...DEFAULTS };
 let leftProvider = false; // sidekick.json named another provider's model at start-up
 let diagnosing = false; // a diagnostics file is being made (diagnostics.mjs)
-let shellInfo = null; // resolves the shell's reply to it: screens, tray, panel, helpers, permissions, microphones
+let shellInfo = null; // resolves the shell's reply to it: screens, tray, Mission Control, helpers, permissions, microphones
 {
   const saved = readJson(CONFIG_PATH, { backup: true }); // an unreadable file is set aside, never overwritten
   // Only what is still read is kept (2026-11-28): what was left by the cloud voice and the looks goes with the next
@@ -324,9 +324,11 @@ const CIRCLE_OK = canCircle(process.platform);
 const keyWords = (accel) => accel.replace(/Key|Digit/g, '').split('+')
   .map((p) => (MAC ? { Alt: 'Option' }[p] ?? p : { Control: 'Ctrl', Command: LINUX ? 'Super' : 'Win' }[p] ?? p)).join('+');
 const TRAY = MAC ? 'menu bar' : 'system tray';
-// Where settings live now: the panel that opens from the icon (the menu is just the basics). Linux trays don't
-// report clicks, so there it's the icon's menu, or starting Roamies again (which also works with no tray at all).
-const PANEL = LINUX ? 'the panel (Open Panel… in my tray icon\'s menu, or open Roamies again from your apps)' : `the panel (click my ${TRAY} icon)`;
+// Feature 21, part b (the owner, 2026-11-28 12:06): the panel is gone. The switches are in the icon's menu (right
+// click), sign-in is in the setup guide, and Mission Control (left click) shows the switches' values, read-only.
+const MENU_AT = `my ${TRAY} icon's menu`;
+const SIGN_IN_AT = `the setup guide (Sign In… in ${MENU_AT})`;
+const MODEL_AT = `the Claude Model list in ${MENU_AT}`;
 // What the shortcuts are on Wayland: whatever keys they bound to these commands in their desktop's settings.
 // ROAMIES_LAUNCH: how this copy is started (the app says: plain roamies for a package, the AppImage's path for one).
 const LAUNCH = process.env.ROAMIES_LAUNCH || 'roamies';
@@ -357,17 +359,16 @@ async function credsFor(model = config.model) {
   const c = await auth.resolveCredentials(PROVIDER, { storageKeys: getAuthStorageKeys(PROVIDER, model) });
   if (!addressAllowed(c?.baseUrl)) {
     logLine('provider_refused', { via: 'credential', what: 'address' });
-    throw Object.assign(new Error(`My ${LABEL} login points somewhere other than ${LABEL}, so I didn't send anything. Sign in again on the Model page in ${PANEL}.`), { notAnthropic: true });
+    throw Object.assign(new Error(`My ${LABEL} login points somewhere other than ${LABEL}, so I didn't send anything. Sign in again in ${SIGN_IN_AT}.`), { notAnthropic: true });
   }
   return c;
 }
 /** The owner, 2026-11-28 15:33: a sign-in, a key or a model for any provider but Anthropic is refused here, before
- *  anything is stored, opened or asked, whatever message asked for it (`via`: menu, panel, guide). The log names the
+ *  anything is stored, opened or asked, whatever message asked for it (`via`: menu, guide). The log names the
  *  route and what was asked, never the name given. */
 function refuseOther(via, what, id) {
   logLine('provider_refused', { via, what });
   if (via === 'guide') ob({ kind: 'login', provider: String(id ?? '').slice(0, 40), phase: 'error', error: REFUSED });
-  else if (via === 'panel') panelNote(REFUSED, true);
   else say(REFUSED, 'concerned');
 }
 
@@ -399,7 +400,7 @@ async function quietAgain() {
 const { tools, hands, ink, nextTurn } = createTools({ // Local-only build: whereNow is not used here; whereFront takes its place
   allowActions: () => config.allowActions, ui, ask, openUrl, userName,
   speak: (line) => { if (!turnVoice) return false; turnVoice.say(line); return true; },
-  onHandoff: (task) => { activity.handoff(task); panel(); },
+  onHandoff: (task) => { activity.handoff(task); mission(); },
   commitmentsText: () => cal.outline(), // Local-only build: the list is never handed to the model whole (list_commitments is calendar.mjs's)
   onCommitments: (c) => { menu(); scheduleReminders(); showList({ flash: c?.id, seconds: 6 }); cal.changed(c); }, // Local-only build: cal.changed, so Super Productivity follows
   showList: () => showList({ seconds: 20 }),
@@ -1072,7 +1073,7 @@ Before anything slow (reading a file, looking at the screen, acting in an app, r
 `;
 // Local-only build (feature 21a): who is speaking, and how, comes from the persona (persona.mjs), not from the look.
 const stablePrompt = () => `${opening(personaNow(), userName)} You live in Roamies, a desktop app by Ken Kai (Mac, Windows and Linux) that puts little companions on your screen; this is Roamies ${VERSION}. ${nameRule(personaNow())}
-About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens the panel, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Clicking the tray icon shows a short menu (Open Panel,' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens the Roamies panel; right-clicking it shows a short menu (Open Panel,`} Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Stop, Quit Roamies). The panel has a header (your name, the Roamies version with one update button beside it: Check for Updates, which becomes Update to <version> when one is out and installs it and restarts in one go; By Ken Kai under the name; and Quit at the top right, which asks to confirm) and a sidebar of pages; long lists show a page at a time, with arrows in the page's footer. Home: a list of what you did recently (questions, files read, searches, reminders), today's usage, and buttons for Ask, Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight)${SNAP_OK ? ', Ask About an Area' : ''}, Stop and New Conversation. Memory: two tabs, What I Remember (everything you remember about them, each with Forget, a search once there's more than a page, and Forget Everything in the footer) and Commitments (their open commitments, Done or Drop). Then the settings pages: Model (pick the Claude model, and sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), Voice (Replies: Text Only, or Voice and Text, which speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay${VOICE_OK ? `; Voice Control, ${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'}` : ''}), Behavior (Sound Effects, Allow File Edits & Commands, ${VOICE_OK ? 'Auto-listen (open the mic when you end on a question), ' : ''}Open at Login), and About (who made Roamies with links, Setup Guide, Show Logs, Save Diagnostics). Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update button opens the download page instead' : ''}. When something isn't working (the microphone, voice, the panel, a crash, an error), tell them to use Save Diagnostics (in About, or the tray icon's menu): it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
+About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac, page by page: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards and Settings. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Claude Model list, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay)${VOICE_OK ? `, Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question)` : ''}, Allow File Edits & Commands, Sound Cues and Open at Login; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
 ${replyStyle()}Your body does the acting: to act out a feeling, start your reply with one tag, which is never shown: ${EMOTES.map((e) => `[${e}]`).join(' ')}. hype marks a real win, remind goes with a reminder, wave is hello or goodbye; upset and motivate are not used. Most replies need no tag.
 Lead with the answer: the fact, number, pick or result they asked for, then only the context that makes it useful, then stop. A count or total gathered over several pages, files or results: note each one's count in a few words as you go ("Page 1: two."), add those up, and check the total you lead with against the items you then name. No opener about checking, looking or searching ("Let me see…", "I found…").
 After using a tool, never repeat what you already said; only add what's new.
@@ -1120,9 +1121,9 @@ const livePrompt = (context = '') => {
     ['pi', pi.live()],
     ['notes', notes.live()],
     ['calendar', cal.live()],
-    ['actions', `- Clicking and typing in other apps: ${config.allowActions ? 'ALLOWED' : `switched OFF (tell the user to turn on "Allow File Edits & Commands" on the Behavior page in ${PANEL} if they want it)`}.`],
-    ['voice', `${VOICE_OK ? `- Voice: ${!config.voice ? 'off' : voiceReady() ? `on; ${HOTKEYS_OK ? `${userName} holds ${talkWords()} to talk` : `${userName} presses the key they bound to ${BIND.talk} to start talking and again to send (a pause sends too)`}${config.autoListen ? '. Auto-listen is on: when your reply to a spoken question ends with a question, the mic opens by itself for their answer' : ''}` : `on, but the speech model isn't downloaded yet (${voiceModel.status === 'downloading' ? 'downloading now' : `the Voice page in ${PANEL}`})`}.` : ''}`],
-    ['shortcuts', `- Shortcuts: ${HOTKEYS_OK ? `type a question to you: a quick tap of ${writeWords()} (press both and let go), which opens a text field beside the cursor (Enter sends, Shift+Enter adds a line, Esc or another tap closes it); show or hide you ${keyWords(keys().summon)}` : `on this Wayland desktop no app can have global shortcuts, so ${userName} binds keys to these commands in their desktop's keyboard settings: ${BIND.summon} (show or hide you), ${BIND.ask} (ask you), ${BIND.list} (the list), ${BIND.talk} (talk) and ${BIND.panel} (the panel)`}${SNAP_OK ? `; ask about an area ${keyWords(keys().snap)}` : ''}${CIRCLE_OK ? "; while holding the talk keys, moving the cursor round something circles it (no clicking; it snaps shut with a click when the circle closes, and loose lines don't count) and you'll see what they circled" : ''}${HOTKEYS_OK ? `; show the list ${keyWords(keys().list)}` : ''}.${HANDS_OK ? '' : ' Asking about an area, reading app windows, finding things on screen by their words and working other apps need the Roamies app, which isn\'t running here; draw there with x, y from a screenshot.'}`],
+    ['actions', `- Clicking and typing in other apps: ${config.allowActions ? 'ALLOWED' : `switched OFF (tell the user to turn on "Allow File Edits & Commands" in ${MENU_AT} if they want it)`}.`],
+    ['voice', `${VOICE_OK ? `- Voice: ${!config.voice ? 'off' : voiceReady() ? `on; ${HOTKEYS_OK ? `${userName} holds ${talkWords()} to talk` : `${userName} presses the key they bound to ${BIND.talk} to start talking and again to send (a pause sends too)`}${config.autoListen ? '. Auto-listen is on: when your reply to a spoken question ends with a question, the mic opens by itself for their answer' : ''}` : `on, but the speech model isn't downloaded yet (${voiceModel.status === 'downloading' ? 'downloading now' : `Download the Speech Model in ${MENU_AT}`})`}.` : ''}`],
+    ['shortcuts', `- Shortcuts: ${HOTKEYS_OK ? `type a question to you: a quick tap of ${writeWords()} (press both and let go), which opens a text field beside the cursor (Enter sends, Shift+Enter adds a line, Esc or another tap closes it); show or hide you ${keyWords(keys().summon)}` : `on this Wayland desktop no app can have global shortcuts, so ${userName} binds keys to these commands in their desktop's keyboard settings: ${BIND.summon} (show or hide you), ${BIND.ask} (ask you), ${BIND.list} (the list), ${BIND.talk} (talk) and ${BIND.panel} (Mission Control)`}${SNAP_OK ? `; ask about an area ${keyWords(keys().snap)}` : ''}${CIRCLE_OK ? "; while holding the talk keys, moving the cursor round something circles it (no clicking; it snaps shut with a click when the circle closes, and loose lines don't count) and you'll see what they circled" : ''}${HOTKEYS_OK ? `; show the list ${keyWords(keys().list)}` : ''}.${HANDS_OK ? '' : ' Asking about an area, reading app windows, finding things on screen by their words and working other apps need the Roamies app, which isn\'t running here; draw there with x, y from a screenshot.'}`],
   ];
   // Local-only build (2026-11-19): the to-do list goes to the model as an outline, never as the list (calendar.mjs).
   const memory = `${cal.outline()}
@@ -1169,7 +1170,7 @@ async function claudeCodeRoute() {
   if (process.env.ROAMIES_FAKE_CLAUDE?.endsWith('.mjs')) { fakeClaude ??= await import(pathToFileURL(process.env.ROAMIES_FAKE_CLAUDE).href); return { executable: 'fake-claude', env: claudeCodeEnv(), query: fakeClaude.query }; }
   if (!(await auth.hasClaudeCodeLogin().catch(() => false))) return null;
   const executable = resolveClaudeCodeBinary();
-  if (!executable) throw new Error(`Claude Code isn't installed anymore. Sign in with Claude again on the Model page in ${PANEL}.`);
+  if (!executable) throw new Error(`Claude Code isn't installed anymore. Sign in with Claude again in ${SIGN_IN_AT}.`);
   return { executable, env: claudeCodeEnv() };
 }
 let agentRoute = null;
@@ -1671,7 +1672,7 @@ let lastReply = '', lastFailed = false;
 async function readyAgent() {
   await resumed;
   await refreshAuth();
-  if (!ensureModel()) return `Sign in with Claude first: the Model page in ${PANEL}. Then ask me again!`;
+  if (!ensureModel()) return `Sign in with Claude first: ${SIGN_IN_AT}. Then ask me again!`;
   if (!session) { session = newSession(PROVIDER, config.model); liveBlocks.clear(); agent = null; pruneSessions(); }
   if (agentStale && agent) { agent = null; }
   agentStale = false;
@@ -1902,17 +1903,17 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         toolNames.set(e.toolCallId, e.name);
         if (process.env.ROAMIES_USAGE) { toolT.set(e.toolCallId, Date.now()); console.error(`[tool] ${e.name} ${JSON.stringify(e.args ?? {}).slice(0, 160)}`); }
         ui({ kind: 'agent', e: { type: 'tool', id: e.toolCallId, anim: anim(e.name, e.args ?? {}) } });
-        if (activity.start(e.toolCallId, e.name, e.args ?? {})) panel();
+        if (activity.start(e.toolCallId, e.name, e.args ?? {})) mission();
       } else if (e.type === 'tool_call_end') {
         if (mk && typeof e.result === 'string') e.result = mk.back(e.result);
-        activity.end(e.toolCallId, e.isError); panel();
+        activity.end(e.toolCallId, e.isError); mission();
         logLine(e.isError ? 'tool_error' : 'tool_done', { turn, id: e.toolCallId, name: toolNames.get(e.toolCallId) ?? '', ms: e.durationMs, chars: resultLength(e.result) });
         if (e.isError && toolNames.get(e.toolCallId) !== 'plan_steps') trail.error(typeof e.result === 'string' ? e.result : '');
         if (process.env.ROAMIES_USAGE) console.error(`[tool_end] ${e.isError ? 'ERROR' : 'ok'} ${Date.now() - (toolT.get(e.toolCallId) ?? Date.now())}ms ${String(typeof e.result === 'string' ? e.result : JSON.stringify(e.result ?? '')).replace(/\s+/g, ' ').slice(0, 160)}`);
         ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolCallId, isError: e.isError } });
       }
-      else if (e.type === 'server_tool_call' && (spoken?.flush(), releaseBeat(true), voice?.beat(), true)) { ui({ kind: 'agent', e: { type: 'tool', id: e.id, anim: anim('web_search', {}) } }); activity.start(e.id, 'web_search', {}); panel(); }
-      else if (e.type === 'server_tool_result') { ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolUseId ?? e.id, isError: false } }); activity.end(e.toolUseId ?? e.id, false); panel(); }
+      else if (e.type === 'server_tool_call' && (spoken?.flush(), releaseBeat(true), voice?.beat(), true)) { ui({ kind: 'agent', e: { type: 'tool', id: e.id, anim: anim('web_search', {}) } }); activity.start(e.id, 'web_search', {}); mission(); }
+      else if (e.type === 'server_tool_result') { ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolUseId ?? e.id, isError: false } }); activity.end(e.toolUseId ?? e.id, false); mission(); }
       else if (e.type === 'error') throw e.error;
     }
     if (brokeDuring) throw brokeDuring;
@@ -1988,8 +1989,8 @@ const STALL_MS = 120_000;
 const stallMessage = () => `${LABEL} stopped answering for two minutes, so I gave up on that one. Ask me again?`;
 const friendly = (err) => {
   const m = String(err?.message ?? err);
-  if (signInFailed(m)) return `My ${LABEL} login isn't working. Sign in again on the Model page in ${PANEL}.`;
-  if (/usage|quota|rate.?limit|429/i.test(m)) return `I've hit the usage limit on this model. Pick another one on the Model page in ${PANEL}.`;
+  if (signInFailed(m)) return `My ${LABEL} login isn't working. Sign in again in ${SIGN_IN_AT}.`;
+  if (/usage|quota|rate.?limit|429/i.test(m)) return `I've hit the usage limit on this model. Pick another one in ${MODEL_AT}.`;
   return `Something went wrong: ${m.slice(0, 160)}`;
 };
 
@@ -2048,7 +2049,7 @@ async function oauthLoginRun(provider, via, id) {
       onStatus: (m) => {
         console.error('[oauth]', m);
         if (!live() || m === loginStatus) return;
-        loginStatus = m; tell({ phase: 'status', text: m }); panel();
+        loginStatus = m; tell({ phase: 'status', text: m }); mission();
       },
     }, run.controller.signal);
     if (!live()) return;
@@ -2138,7 +2139,7 @@ function onUpdateStatus(m) {
   const manual = update.manual;
   update.checking = false;
   update.result = m.state === 'none' ? { ok: true, at: Date.now() } : m.state === 'error' ? { ok: false, error: String(m.error ?? 'unknown error').slice(0, 120) } : null;
-  panel();
+  mission();
   if (m.state === 'none') {
     update.available = null; update.manual = false;
     if (manual) say(`You're up to date (${VERSION}).`, 'happy');
@@ -2156,7 +2157,7 @@ function onUpdateStatus(m) {
   } else if (m.state === 'downloading') {
     say(`Downloading Roamies ${m.version}…`, 'determined');
   } else if (m.state === 'installed') {
-    update.done = m.version; update.installing = false; panel();
+    update.done = m.version; update.installing = false; mission();
     say(`Installed ${m.version}. Restarting!`, 'happy');
   } else if (m.state === 'error') {
     update.installing = false; update.manual = false; menu();
@@ -2232,7 +2233,7 @@ async function saveDiagnostics() {
       update: { available: update.available, result: update.result }, onboarded: config.onboarded, orbSize: orbSize(),
     };
     const sections = [
-      ['System', system], ['Roamies', app], ['Screens, tray, panel, helpers and permissions (from the app)', shellOut],
+      ['System', system], ['Roamies', app], ['Screens, tray, Mission Control, helpers and permissions (from the app)', shellOut],
       ...(audioText ? [['Audio devices (from the system)', audioText]] : []),
       ['Settings (secrets and names removed)', scrubConfig(config)],
       ['Agent log (sidekick.log)', await tail(path.join(gg, 'sidekick.log'), 400_000)],
@@ -2246,7 +2247,6 @@ async function saveDiagnostics() {
     reveal(file);
     const where = path.basename(path.dirname(file)) || 'your home folder';
     say(`Saved ${path.basename(file)} in ${where}. Attach it to an issue at github.com/KenKaiii/Roamies/issues, or send it to whoever is helping you.`, 'happy');
-    panelNote(`Saved ${path.basename(file)} in ${where}.`);
   } catch (e) {
     console.error('diagnostics', e);
     say(`I couldn't save the diagnostics file: ${String(e?.message ?? e).slice(0, 120)}`, 'concerned');
@@ -2255,67 +2255,59 @@ async function saveDiagnostics() {
   }
 }
 
-// The right-click menu: the basics. Everything else (memory, model, settings, updates) is in the panel.
+// The icon's menu (right click; a left click opens Mission Control): the basics and the switches. The owner,
+// 2026-11-28 12:06: the panel's switches moved here and its sign-in to the setup guide; Mission Control shows their
+// values, read-only. The keys still used: Anthropic's (an API key, in the setup guide); no other.
+/** The switches' values, as the menu shows them: for Mission Control's Settings page, read-only. */
+function switches() {
+  const current = getModel(config.model);
+  return [
+    ['Claude model', current ? current.name : 'not signed in'],
+    ['Spoken replies', config.replies === 'voice' ? 'on' : 'off'],
+    ...(VOICE_OK ? [['Talk keys', config.voice ? 'on' : 'off'], ...(MAC ? [['Mute Mac while talking', config.muteWhileTalking !== false ? 'on' : 'off']] : []), ['Auto-listen', config.autoListen ? 'on' : 'off']] : []),
+    ['File edits and commands', config.allowActions ? 'allowed' : 'off'],
+    ['Sound cues', config.sound ? 'on' : 'off'],
+    ...(login.supported ? [['Open at login', login.on ? 'on' : 'off']] : []),
+  ];
+}
 function menu() {
   const current = getModel(config.model);
   const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : current ? `${current.name} · ${LABEL}` : 'Not signed in';
+  const check = (id, label, on, more = {}) => ({ id, label, checked: !!on, ...more });
+  const models = signedIn ? runnable() : [];
   const items = [
     { id: 'status', label: status, enabled: false },
     { sep: true },
-    { id: 'panel', label: 'Open Panel…' },
+    { id: 'mission', label: 'Open Mission Control' },
     { id: 'show', label: `Show ${lookName()}`, ...(HOTKEYS_OK ? { accel: keys().summon } : {}) },
     { id: 'ask', label: `Ask ${lookName()}…`, enabled: !busy },
     ...(SNAP_OK ? [{ id: 'snap', label: 'Ask About an Area…', accel: keys().snap }] : []),
+    { id: 'list', label: 'Show List' },
+    { id: 'new', label: 'New Chat', enabled: !busy && !!session?.messages.length },
     { id: 'stop', label: pi.busy() ? 'Stop pi' : 'Stop', enabled: busy || pi.busy() },
+    { sep: true },
+    { id: 'models', label: 'Claude Model', items: models.length ? models.map((m) => check(`model:${PROVIDER}:${m.id}`, m.name, m.id === config.model)) : [{ id: 'nomodel', label: 'Not signed in', enabled: false }] },
+    { id: 'setup', label: signedIn ? 'Sign In Again or Add a Key…' : 'Sign In…' },
+    { sep: true },
+    check('replies', 'Spoken Replies', config.replies === 'voice', { enabled: speech.on }),
+    ...(VOICE_OK ? [
+      check('voice', HOTKEYS_OK ? `Talk Keys (hold ${talkSymbols()})` : 'Talk Keys', config.voice),
+      ...(NEEDS_MODEL && config.voice && !voiceReady() && voiceModel.status !== 'downloading' ? [{ id: 'voicedl', label: voiceModel.status === 'error' ? 'Retry the Speech Model Download' : `Download the Speech Model (${sizeLabel()})` }] : []),
+      ...(MAC ? [check('mutetalk', 'Mute Mac While Talking', config.muteWhileTalking !== false)] : []),
+      check('autolisten', 'Auto-Listen', config.autoListen, { enabled: !!config.voice }),
+    ] : []),
+    check('actions', 'Allow File Edits & Commands', config.allowActions),
+    check('sound', 'Sound Cues', config.sound),
+    ...(login.supported ? [check('login', 'Open at Login', login.on)] : []),
+    { sep: true },
+    { id: 'logs', label: 'Show Logs' },
     { id: 'diagnostics', label: 'Save Diagnostics…', enabled: !diagnosing },
     ...(update.available ? [{ sep: true }, { id: 'install_update', label: update.page ? `Get Roamies ${update.available}…` : update.installing ? `Installing ${update.available}…` : `Install Update ${update.available} and Restart`, enabled: !update.installing }] : []),
     { sep: true },
     { id: 'quit', label: 'Quit Roamies' },
   ];
   send({ type: 'menu', items });
-  panel();
-}
-
-// ---------- panel ----------
-// The panel that opens from the menu bar or tray icon: what's going on, memory and settings. It asks for the
-// state when it opens and gets it again after each change, at most once per tick, only while it's open.
-let panelOpen = false, panelQueued = false, panelAt = 0;
-function panel() {
-  if (!panelOpen || panelQueued) return;
-  panelQueued = true;
-  setImmediate(() => { panelQueued = false; if (panelOpen) send({ type: 'panel', msg: { kind: 'state', state: panelState() } }); });
-}
-const panelNote = (text, bad = false) => panelOpen && send({ type: 'panel', msg: { kind: 'note', text, bad } });
-function panelState() {
-  const current = getModel(config.model);
-  const doing = activity.doing();
-  return {
-    settingsProblem: trouble()?.message ?? null, // the owner, 2026-11-28: shown in the panel's note until the file can be used
-    version: VERSION, os: MAC ? 'mac' : process.platform === 'win32' ? 'win' : LINUX ? 'linux' : 'other', snap: SNAP_OK,
-    // Wayland: shortcuts are commands bound in the desktop's settings (bind), and there's no Cursor size.
-    wayland: WAYLAND, bind: HOTKEYS_OK ? null : BIND,
-    status: busy ? { state: 'busy', text: doing ?? 'Thinking' } : loggingIn ? { state: 'busy', text: loginStatus || `Signing in to ${LABEL}` } : current ? { state: 'ready', text: 'Ready' } : { state: 'off', text: 'Not signed in' },
-    busy, canNew: !busy && !!session?.messages.length,
-    // The type-to-ask shortcut, for the Ask button's tooltip (none on Wayland).
-    askKeys: HOTKEYS_OK ? writeSymbols() : null,
-    model: current ? { provider: PROVIDER, id: config.model, name: current.name, providerLabel: LABEL } : null,
-    // The owner, 2026-11-28 15:33: one account, Anthropic's (Claude's sign-in, or an API key), and Claude's models.
-    account: { id: PROVIDER, label: LABEL, on: signedIn, claude: claudeOn, key: keyOn, models: signedIn ? runnable().map((mm) => ({ id: mm.id, name: mm.name })) : [] },
-    loggingIn,
-    recent: activity.recent,
-    usage: usageToday.requests ? { requests: usageToday.requests, tokens: usageToday.tokens } : null,
-    facts: listFacts().slice().reverse().map((f) => ({ id: f.id, text: f.text })),
-    commitments: openCommitments().map((c) => ({ id: c.id, text: c.text, due: c.due ?? null, when: c.due ? fmtWhen(c.due) : '', overdue: !!(c.due && c.due < Date.now()) })),
-    name: lookName(),
-    replies: config.replies === 'voice' ? 'voice' : 'text', canSpeak: speech.on,
-    voice: VOICE_OK ? {
-      on: !!config.voice, keys: HOTKEYS_OK ? talkSymbols() : null, ready: voiceReady(), mac: MAC, mute: config.muteWhileTalking !== false, autoListen: !!config.autoListen,
-      download: NEEDS_MODEL && config.voice && !voiceReady() ? { status: voiceModel.status, pct: voiceModel.total ? Math.floor((voiceModel.done / voiceModel.total) * 100) : 0, size: sizeLabel() } : null,
-    } : null,
-    sound: !!config.sound, actions: !!config.allowActions,
-    login: login.supported ? { on: login.on } : null,
-    update: { available: update.available, installing: update.installing, checking: update.checking, result: update.result, page: update.page, done: update.done },
-  };
+  mission();
 }
 
 // ---------- Mission Control (feature 21, part b; guarantee 11) ----------
@@ -2409,6 +2401,7 @@ function missionSource() {
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds, masking: set ? !!set.masking : null, sandbox: set ? set.sandbox !== false : null },
     settingsProblem: problem, missing: set?.missing ?? [],
     settings: { rows: set ? [['Name and address', `${set.persona?.name ?? ''} · "${set.persona?.address ?? ''}"`], ['Home on screen', String(config.home ?? 'bottom left').replace('-', ' ')], ['Working day', `${set.calendar?.dayStart} to ${set.calendar?.dayEnd}${Array.isArray(set.calendar?.lunch) && set.calendar.lunch.length === 2 ? ` · lunch ${set.calendar.lunch[0]} to ${set.calendar.lunch[1]}` : ''}`, true], ['Speaks unasked', `${set.speaking?.perHour} an hour`], ['File contents', String(set.fileContents ?? '')], ['Never looked at', `${set.neverLook?.length ?? 0} apps`], ['Sandbox', set.sandbox !== false ? 'on' : 'off'], ['Mission Control refresh', `every ${lim.missionRefreshSeconds} s`, true]] : [] },
+    switches: switches(),
     keys: [['Talk', `hold ${talkSymbols()}`], ['Stand down', standSettings().shortcut ?? ''], ['Mission Control', 'the tray icon, or say "bring up Mission Control"'], ['Close it', 'Esc']],
     build: `${VERSION}`,
   };
@@ -2532,7 +2525,7 @@ async function onCli(action) {
   if (action === 'list') return showList({ seconds: 20, toggle: true });
   if (action === 'ask') return onMenu('ask');
   if (action !== 'talk' || !VOICE_OK) return;
-  if (!config.voice) return say(`Voice is off. Switch it on on the Voice page in ${PANEL}.`, 'happy');
+  if (!config.voice) return say(`Voice is off. Switch on Talk Keys in ${MENU_AT}.`, 'happy');
   if (!voiceReady()) return startVoiceDownload();
   send({ type: 'talk_toggle' });
 }
@@ -2584,10 +2577,8 @@ async function onMenu(id) {
     freshSession('new'); menu();
     say('Fresh start. What are we doing?', 'happy');
   } else if (id.startsWith('forget:')) { await forgetFact(id.slice(7)); menu(); }
-  else if (id === 'panel') send({ type: 'panel_show' });
+  else if (id === 'mission') send({ type: 'mission_show' }); // feature 21, part b: the menu's Open Mission Control
   else if (id === 'quit') { pi.stopAll(); kokoro.stop(); send({ type: 'quit' }); } // local-only build: pi doesn't outlive the app
-  // The panel asks first in its own words, so this one doesn't ask again.
-  else if (id === 'forgetall:yes') { const n = await clearFacts(); menu(); panelNote(`Forgot ${n} thing${n === 1 ? '' : 's'}.`); }
   else if (id === 'forgetall') {
     const ok = await ask({ placeholder: 'Type FORGET to erase everything I remember' });
     if (ok?.trim().toUpperCase() === 'FORGET') { const n = await clearFacts(); menu(); say(`Done. I forgot ${n} thing${n === 1 ? '' : 's'} about you.`, 'concerned'); }
@@ -2608,6 +2599,7 @@ async function onMenu(id) {
   else if (id.startsWith('key:')) apiKeyLogin(id.slice(4), undefined, 'menu');
   else if (id === 'replies:text') setReplies('text');
   else if (id === 'replies:voice') setReplies('voice');
+  else if (id === 'replies') setReplies(config.replies === 'voice' ? 'text' : 'voice'); // the menu's Spoken Replies switch
   else if (id === 'sound') { config.sound = !config.sound; saveConfig(); voiceConfig(); menu(); } // the voice helper's own cues (the page has no sounds since feature 21)
   else if (id === 'actions') {
     config.allowActions = !config.allowActions; saveConfig(); menu(); // live section picks this up
@@ -2807,23 +2799,17 @@ createInterface({ input: process.stdin }).on('line', (line) => {
 }).on('close', onShellClosed);
 function shellMessage(m) {
   if (m.type === 'menu') onMenu(m.id).catch((e) => console.error('menu', e));
-  else if (m.type === 'panel_open') { panelOpen = true; panelAt = Date.now(); logLine('panel_open', {}); refreshAuth().catch(() => {}).finally(() => panel()); }
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }
   else if (m.type === 'net_try' && NET_TRY) netguard.withRoute('test', () => fetch(`https://${NET_TRY}/`).catch(() => {})); // test-only (netguard-run)
   else if (m.type === 'mission_open') { sendSharing(); if (!missionOn) { missionOn = true; missionAt = Date.now(); logLine('mission_open', {}); } missionPage = PAGES.includes(m.page) ? m.page : missionPage; send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }
   else if (m.type === 'mission_page') { if (missionOn && PAGES.includes(m.page)) { missionPage = m.page; mission(); missionTick(); } }
   else if (m.type === 'mission_act') { if (missionOn) missionAct(m).catch((e) => console.error('mission', e?.name ?? 'error')); }
   else if (m.type === 'mission_closed') missionShut(m.why);
-  else if (m.type === 'panel_closed') { panelOpen = false; logLine('panel_closed', { why: String(m.why ?? ''), ms: Date.now() - panelAt }); }
-  else if (m.type === 'panel_key' && typeof m.key === 'string') {
-    if (!gate.allows(m.provider, 'key') || (m.kind != null && m.kind !== m.provider)) return refuseOther('panel', 'key');
-    apiKeyLogin(m.provider, m.key.slice(0, 1000), 'panel').then(() => panelNote(signedIn ? `${LABEL} is connected.` : `That ${LABEL} key didn't work.`, !signedIn))
-      .catch((e) => panelNote(`That ${LABEL} key didn't work: ${String(e?.message ?? e).slice(0, 80)}`, true));
-  } else if (m.type === 'answer') { pending.get(m.id)?.(m.text ?? null); pending.delete(m.id); }
+  else if (m.type === 'answer') { pending.get(m.id)?.(m.text ?? null); pending.delete(m.id); }
   else if (m.type === 'ui_ready') {
     const keep = pageRebuild?.ready(); // Local-only build (feature 24, fix 6): a page rebuilt after a quiet stretch is not greeted
     retired.then((notes) => { // Anthropic's retired sign-in, and a switch to Claude from another provider's model (said once)
-      const lines = [...(notes.length ? [`${notes.join(' ')} Do it on the Model page in ${PANEL}.`] : []), ...(leftNote ? [leftNote] : [])];
+      const lines = [...(notes.length ? [`${notes.join(' ')} Do it in ${SIGN_IN_AT}.`] : []), ...(leftNote ? [leftNote] : [])];
       retired = Promise.resolve([]); leftNote = '';
       if (lines.length) say(lines.join(' '), 'concerned');
     });
@@ -2871,11 +2857,11 @@ function shellMessage(m) {
   else if (m.type === 'ink_cleared') { ink.cleared(); if (found) { found.ctl.abort(); found = null; } } // feature 40: Esc took the card of found files too
   else if (m.type === 'user_click' && Number.isFinite(m.x) && Number.isFinite(m.y)) ink.userClick({ x: m.x, y: m.y, role: String(m.role ?? ''), app: String(m.app ?? ''), acts: m.acts === true });
   else if (m.type === 'update_status') onUpdateStatus(m);
-  // Wayland: the guide or panel copies one of the commands to bind (only those, never other text).
-  else if (m.type === 'copy_bind' && Object.hasOwn(BIND, String(m.which))) shellCall({ type: 'clipboard', text: BIND[m.which] }).then((r) => send({ type: onboarding ? 'onboard' : 'panel', msg: { kind: 'copied', which: String(m.which), ok: !!r?.ok } }));
+  // Wayland: the guide copies one of the commands to bind (only those, never other text).
+  else if (m.type === 'copy_bind' && Object.hasOwn(BIND, String(m.which))) shellCall({ type: 'clipboard', text: BIND[m.which] }).then((r) => send({ type: 'onboard', msg: { kind: 'copied', which: String(m.which), ok: !!r?.ok } }));
   // The shell's answers to what tools asked of it (Linux screenshots and copying).
   else if (m.type === 'screenshot_done' || m.type === 'clipboard_done') shellAnswer(m);
-  // A second launch with a flag (roamies --talk and friends, bound to keys on Wayland); --summon and --panel the shell does itself.
+  // A second launch with a flag (roamies --talk and friends, bound to keys on Wayland); --summon and --panel (Mission Control) the shell does itself.
   else if (m.type === 'cli') onCli(String(m.action ?? '')).catch((e) => console.error('cli', e));
   else if (m.type === 'login_item_status') onLoginStatus(m);
 }
@@ -2897,7 +2883,7 @@ let retired = (async () => {
   await refreshAuth();
   ensureModel();
   if (leftProvider) {
-    leftNote = config.model ? `Roamies works with ${LABEL} only now, so I've switched to ${getModel(config.model)?.name ?? config.model}.` : `Roamies works with ${LABEL} only now. Sign in with Claude on the Model page in ${PANEL}.`;
+    leftNote = config.model ? `Roamies works with ${LABEL} only now, so I've switched to ${getModel(config.model)?.name ?? config.model}.` : `Roamies works with ${LABEL} only now. Sign in with Claude in ${SIGN_IN_AT}.`;
     logLine('model_reset', { signedIn });
   }
   return notes;

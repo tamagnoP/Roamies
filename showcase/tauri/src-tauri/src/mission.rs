@@ -132,6 +132,17 @@ mod tests {
     }
 
     #[test]
+    fn the_old_panel_is_gone_and_esc_closes_mission_control() {
+        let main = include_str!("main.rs");
+        for gone in ["PANEL_LABEL", "show_panel", "hide_panel", concat!("panel/", "index.html"), "panel_hide", "to_panel", "__panel"] {
+            assert!(!main.contains(gone), "{gone} is gone");
+        }
+        assert!(main.contains("Some(\"panel\") => mission::show(app)"), "--panel opens Mission Control");
+        assert!(include_str!("voice.rs").contains("crate::mission::close(&app2, \"esc\")"), "the global Esc closes it when it has the keyboard");
+        assert!(!include_str!("../../build.sh").contains("../panel"), "not built in");
+    }
+
+    #[test]
     fn the_shell_opens_it_from_the_tray_the_reopen_and_the_phrase() {
         let main = include_str!("main.rs");
         assert!(main.contains("Some(\"mission_show\") => mission::show(app)"), "the phrase");

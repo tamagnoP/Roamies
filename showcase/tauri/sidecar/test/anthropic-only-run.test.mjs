@@ -1,10 +1,11 @@
 // The owner, 2026-11-28 15:33: Anthropic and the local model only, enforced in the sidecar. The real sidecar in a
 // throwaway home folder, signed in with an Anthropic key whose address is a stand-in server on this Mac, and the shell,
-// the panel and the setup guide on its input. Run: npm run test:all. Nothing leaves the Mac; the clock-driven settings
+// the old panel's messages and the setup guide on its input. Run: npm run test:all. Nothing leaves the Mac; the clock-driven settings
 // are off or far away (LESSONS.md).
 //   - sidekick.json names another provider's model: Roamies starts on Claude's default and says so once.
 //   - Hand-written sign-in, key and model messages for another provider, on every route (the tray menu's ids, the
-//     panel's key, the guide's sign-in and key): each refused with a line and a log entry; nothing stored (auth.json
+//     guide's sign-in and key): each refused with a line and a log entry; the old panel's key messages (the panel is
+//     deleted, feature 21 part b) do nothing at all; nothing stored (auth.json
 //     and sidekick.json unchanged), no browser opened (a stand-in `open` on the PATH records any call), no key asked
 //     for, and no request made.
 //   - A request still goes to the stand-in, with Claude's model.
@@ -107,28 +108,27 @@ try {
   assert.equal(said(from).filter((t) => t === REFUSED || t === REFUSED.replace(/\.$/, ', sir.')).length, 7, 'a line for each'); // sir(): the form of address, now and then
   assert.ok(!page(from).some((m) => m.kind === 'ask'), 'no key asked for');
 
-  tell({ type: 'panel_open' }); await sleep(300);
+  // the old panel's messages: the panel is gone, so they do nothing (no line, no refusal, nothing asked or stored)
   from = out.length;
-  tell({ type: 'panel_key', provider: 'openai', key: SECRET });
-  tell({ type: 'panel_key', provider: 'anthropic', kind: 'kimi-code', key: SECRET });
-  tell({ type: 'panel_key', provider: 'openrouter', kind: 'anthropic', key: SECRET });
-  await waitFor(() => refusals().length === 10, 4000, 'the panel\'s three refused');
-  assert.equal(out.slice(from).filter((m) => m.type === 'panel' && m.msg?.kind === 'note' && m.msg.text === REFUSED && m.msg.bad).length, 3, 'the panel\'s note for each');
+  tell({ type: 'panel_open' });
+  for (const p of ['openai', 'anthropic']) tell({ type: 'panel_key', provider: p, key: SECRET });
   tell({ type: 'panel_closed', why: 'test' });
+  await sleep(1500);
+  assert.equal(refusals().length, 7, 'nothing refused: nothing listens'); assert.deepEqual(out.slice(from).filter((m) => m.type === 'panel' || m.type === 'ui'), [], 'nothing sent back');
 
   from = out.length;
   tell({ type: 'ob_hello' }); await sleep(500);
   tell({ type: 'ob_login', provider: 'openai', id: 'l1' });
   tell({ type: 'ob_apikey', provider: 'deepseek', key: SECRET });
   tell({ type: 'ob_apikey', provider: 'Anthropic', key: SECRET });
-  await waitFor(() => refusals().length === 13, 4000, 'the guide\'s three refused');
+  await waitFor(() => refusals().length === 10, 4000, 'the guide\'s three refused');
   const guideErrors = out.slice(from).filter((m) => m.type === 'onboard' && m.msg?.kind === 'login' && m.msg.phase === 'error' && m.msg.error === REFUSED);
   assert.equal(guideErrors.length, 3, 'the guide\'s error for each');
   const state = out.slice(from).find((m) => m.type === 'onboard' && m.msg?.kind === 'state')?.msg;
   assert.deepEqual(state.oauth.map((c) => c.id), ['anthropic']); assert.deepEqual(state.apikey.map((c) => c.id), ['anthropic']);
   tell({ type: 'ob_closed' }); await sleep(500);
 
-  assert.deepEqual(refusals().map((r) => `${r.via}:${r.what}`).sort(), ['menu:sign-in', 'menu:key', 'menu:key', 'menu:model', 'menu:model', 'menu:model', 'menu:model', 'panel:key', 'panel:key', 'panel:key', 'guide:sign-in', 'guide:key', 'guide:key'].sort());
+  assert.deepEqual(refusals().map((r) => `${r.via}:${r.what}`).sort(), ['menu:sign-in', 'menu:key', 'menu:key', 'menu:model', 'menu:model', 'menu:model', 'menu:model', 'guide:sign-in', 'guide:key', 'guide:key'].sort());
   assert.equal(fs.readFileSync(authFile, 'utf8'), authBefore, 'auth.json unchanged: nothing stored');
   assert.equal(fs.readFileSync(configFile, 'utf8'), configBefore, 'sidekick.json unchanged: the model is still Claude\'s');
   assert.ok(!fs.existsSync(opened), 'no browser opened');
@@ -158,7 +158,7 @@ try {
 
   assert.ok(!/ uncaught| unhandled/.test(logText()), 'nothing uncaught');
   assert.equal(side.exitCode, null, 'still running');
-  console.log('  13 hand-written messages refused (menu 7, panel 3, guide 3), nothing stored or opened; a request with Claude; a credential with another address refused');
+  console.log('  10 hand-written messages refused (menu 7, guide 3), the old panel\'s ignored, nothing stored or opened; a request with Claude; a credential with another address refused');
 } finally {
   clearInterval(timer);
   try { side.kill('SIGKILL'); } catch { /* gone */ }

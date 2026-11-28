@@ -258,7 +258,7 @@ something, is not run on defaults. Until it is fixed:
   made once the file can be used again (logged `memory_later {why}`). It is lost if Roamies quits first.
 - **A pi task approved before** runs on. Its summary isn't requested: the line, then code's lines for the events and
   pi's reply word for word, as with text replies.
-- **Still working**: Quit, the panel (the line stays in its note until the file can be used), stop speaking, the
+- **Still working**: Quit, Mission Control (its Settings page shows the line until the file can be used), stop speaking, the
   stand-down shortcut and phrase (the shortcut the shell already has is kept; at a start with a broken file it is the
   default one), and the talk keys.
 - **At start-up** the line is given once, as a notice, outside the speaking budget.
@@ -673,6 +673,37 @@ running behind it.
 - **Screen sharing:** `missionControl.hideFromSharing` (default true) asks macOS to leave the window out of other
   apps' screen sharing and screenshots. Whether it does in a real call is not yet checked, so it isn't claimed.
 
+## The panel deleted; the switches in the icon's menu (feature 21, part b; the owner, 2026-11-28 12:06 and 17:53)
+
+The old panel (`showcase/panel/`, and its window code in the shell and the sidecar) is deleted, so Mission Control
+and the panel never exist side by side.
+
+- **Left click** on the menu bar icon opens Mission Control; **right click** shows the menu:
+
+  | Part | Items |
+  |---|---|
+  | Basics | Open Mission Control, Show, Ask…, Ask About an Area…, Show List, New Chat, Stop |
+  | Claude | Claude Model (Claude's models, the one in use ticked), Sign In… (the setup guide: Claude's sign-in or an Anthropic API key) |
+  | Switches (ticked when on) | Spoken Replies, Talk Keys, Mute Mac While Talking, Auto-Listen, Allow File Edits & Commands, Sound Cues, Open at Login |
+  | The rest | Show Logs, Save Diagnostics…, the update item when one is out, Quit Roamies |
+
+  The switches write `sidekick.json`, as they did from the panel; nothing writes `settings.json`.
+- **Mission Control's Settings page** shows the switches' values under Switches, with no controls.
+- **API keys still used:** Anthropic's only (Claude's sign-in or a Console key, in `~/.gg/auth.json`, added in the
+  setup guide). Every other key and its switch is gone: the other providers' (15:33 and 16:15) and Fish Audio's
+  (feature 21, part a). Super Productivity's token is read from its own file on each request, never stored.
+- **Gone with the panel:** its Home page (what Mission Control's Overview shows), Memory with Forget Everything
+  without typing FORGET (the menu's `forgetall:yes`, which skipped the question, is deleted; Mission Control's
+  Memory forgets one fact after a yes), the key field, the shortcut editor (the shortcuts stay as set in
+  `sidekick.json`; Mission Control's Settings page shows the talk and stand-down keys), the size picker (already
+  gone), the Ken Kai links (the credit is in Mission Control's About) and the Wayland Copy buttons (the setup guide
+  still has them; Linux is not worked on).
+- **The words Roamies says** about where things are now point to the menu or the setup guide ("Sign in again in
+  the setup guide (Sign In… in my menu bar icon's menu).", "Pick another one in the Claude Model list in my menu bar
+  icon's menu."), and the model's description of the app names Mission Control and the menu instead of the panel.
+- `roamies --panel` (bound to keys on Wayland) opens Mission Control. The global Esc closes Mission Control when it
+  has the keyboard.
+
 ## Where the character sits
 
 In its default and small sizes the character has a home: one fixed spot on the desktop, set by `home` in
@@ -736,7 +767,7 @@ the pointer, followed it, and hopped out of its way; in these two sizes it now d
 
 ## Talking with it
 
-- **Answering without a key.** With "Auto Listen" on (the menu, or the panel's Voice page), the microphone opens by
+- **Answering without a key.** With "Auto-Listen" on (the icon's menu), the microphone opens by
   itself after a reply of Roamies' own that ends in a question. That includes questions pi sends back: Roamies ends
   its spoken gist with pi's question and listens for your answer. It is bounded like the answer window below: it
   opens only when the reply has finished playing, lasts `limits.answerWindowSeconds`, and closes by the same three
@@ -864,7 +895,7 @@ the owner chose them:
 - reminders are never dropped: they are given late.
 
 The day's review is written in the daily note at `calendar.reviewAt` as usual; its line waits in the queue. What you
-ask for still works: the list shortcut, the panel, Esc. A line that would have gone to the screen from anywhere else
+ask for still works: the list shortcut, Mission Control, Esc. A line that would have gone to the screen from anywhere else
 is kept in the queue (up to 20) and shown afterwards. The count on the character is hidden while it lasts.
 
 **It ends** when you next start a conversation the usual way: a request, spoken or typed. Pressing the talk keys
@@ -1745,12 +1776,11 @@ Venice.ai by API key (feature 46, planned after part (b); nothing built for it y
   named another provider's model starts on Claude's, and says so once ("Roamies works with Anthropic only now, so
   I've switched to Claude Haiku 5.5."; logged `model_reset {signedIn}`). If Roamies isn't signed in to Anthropic, the
   line asks you to sign in with Claude.
-- **Every way in is checked:** the menu's sign-in, key and model commands (which the panel uses too), the panel's
-  key field and the setup guide's sign-in and key. A sign-in, a key or a model for any other provider, from these or
+- **Every way in is checked:** the menu's sign-in, key and model commands and the setup guide's sign-in and key.
+  (The panel and its key field are deleted, feature 21 part b; its messages now do nothing.) A sign-in, a key or a model for any other provider, from these or
   from a message written by hand, is refused before anything is stored, opened in the browser or asked for (logged
   `provider_refused {via, what}`, with `via` menu, panel or guide and `what` sign-in, key or model; never the name
-  given). You see "Roamies works with Anthropic only, so I didn't do that.": a bubble, the panel's note, or the
-  guide's error.
+  given). You see "Roamies works with Anthropic only, so I didn't do that.": a bubble, or the guide's error.
 - **Anthropic's credential stays Anthropic's.** gg-core lets a stored credential carry its own address. Roamies uses
   Anthropic's only with no address, Anthropic's API (`https://api.anthropic.com`), or a server on this Mac's loopback
   address (`http://127.0.0.1:<port>`): the addresses on its entry. It checks this before every request on the API route and for each side call.
