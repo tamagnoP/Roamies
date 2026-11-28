@@ -206,6 +206,9 @@ for (const [said, want] of [
   assert.deepEqual(said.slice(before), ['I\'ve let go of "Read the review".', 'I\'ve let go of "Write to Ana".']);
   assert.deepEqual(lines.slice(-2), ['- [x] 18:30 Let go: Read the review', '- [x] 18:30 Let go: Write to Ana']);
   assert.deepEqual(h2.openItems().map((i) => i.id), ['oi-x8']);
+  // feature 21, part b: Mission Control's Dealt with
+  assert.equal(h2.close('oi-x8', 'click')?.id, 'oi-x8'); assert.match(lines.at(-1), /^- \[x\] 18:30 Closed: .+ \(in Mission Control\)$/);
+  assert.deepEqual(h2.openItems(), []);
   // an item whose text ends with its own full stop: one full stop in the line said
   h2.finish('2026-12-03', { decided: [], remember: [], open: [{ text: 'Return the keys to Anna.', todo: null }] });
   words2 = 'I did that, it\'s sorted';

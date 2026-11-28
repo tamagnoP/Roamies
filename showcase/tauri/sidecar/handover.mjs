@@ -226,7 +226,7 @@ export function createHandover({ home = os.homedir(), userName = 'the user', log
   // ---- closing open items
   const pad = (n) => String(n).padStart(2, '0');
   const hm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const HOW = { todo: 'its to-do is done', ticked: 'ticked in the note', words: 'you said so', yes: 'you said yes' };
+  const HOW = { todo: 'its to-do is done', ticked: 'ticked in the note', words: 'you said so', yes: 'you said yes', click: 'in Mission Control' }; // click: feature 21, part b
   /** Closes an open item: it goes from state.json, and one line, ticked, is logged in today's note (earlier notes
    *  are never rewritten). → the item, or null. */
   function close(id, how) {
