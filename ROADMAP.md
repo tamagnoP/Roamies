@@ -2267,6 +2267,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 - **2026-11-28 14:54, feature 21 (a) merged.** `test:all` and `cargo test` passed on `94bb817`; `look-orb` fast-forwarded
   into `next`. Report: `~/Documents/roamies-reports/2026-11-28_1454_feature-21a-changes-report.md`. Part (b), Mission
   Control, starts on `mission-control` off `next`.
+- **2026-11-28 15:33, his answer:** 21 (a) changes accepted; part (b)'s first commit is Anthropic and the local model
+  only, enforced in the sidecar, with the other providers' code deleted, a source test, a run test, what stays in the
+  bundle, and guarantee wording for his yes. Saved: `2026-11-28_1533_owner-accepts-21a-changes-anthropic-and-local-only.md`;
+  plan: `2026-11-28_1538_anthropic-and-local-only-plan.md`.
 
 ## 6. Still to test
 
