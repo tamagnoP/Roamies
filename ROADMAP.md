@@ -59,6 +59,10 @@ Last updated: 2026-11-25.
 | 37 | Lessons: three lines after each mistake found in review or testing, read at the start of each feature | Started 2026-11-26 (`LESSONS.md`, rule in `CLAUDE.md`) | `next` |
 | 40 | Find a file anywhere (Spotlight, by name) and show its folder in Finder, by code alone | In `next` (review accepted 2026-11-27 with the choices in the report); `TESTS.md` group 2, checks 1 to 12 | `47335b9`, `bc7e500`, `fee1f7a` |
 | 46 | A third model option: Venice.ai by API key | Planned, not started (recorded 2026-11-28); plan first, after 21 (b) | |
+| 42 | Self-check: Roamies checks its own parts and gathers what is wrong into one answer, by code | Plan asked 2026-11-28 19:24, one plan with 43 to 45; nothing built until he answers | |
+| 43 | Welcome back: one greeting after a real absence with what happened meanwhile | Plan asked 2026-11-28 19:24, with 42 | |
+| 44 | Company: neutral spoken lines and details in bubbles until "we're alone again" | Plan asked 2026-11-28 19:24, with 42 | |
+| 45 | Laying things out: one line a set time before a block, with its linked notes offered | Plan asked 2026-11-28 19:24, with 42 | |
 
 Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27.
 
@@ -1533,13 +1537,47 @@ Feature 46: a third model option, Venice.ai by API key. Plan first, after part (
 What the plan can start from: `2026-11-28_1625_providers-fixed-list-report.md` (what a third entry still needs, and
 which deleted keychain code would come back from `b1ef502^`).
 
-### 42. Self-check (one item recorded here)
+### 42. Self-check
 
-The feature's own text is the owner's and isn't in this repository; only this item is recorded (the owner,
-2026-11-28 17:53): the self-check reads only `env.ANTHROPIC_BASE_URL` and the three `CLAUDE_CODE_USE_*` switches
+The owner, 2026-11-28 19:24 (saved as `2026-11-28_1924_owner-accepts-guard-panel-send-npm-yes-switches-table-plan-42-45.md`),
+one plan for 42 to 45, nothing built until he answers. They share the orb, Mission Control and the gate in quiet.mjs.
+Each is worded by code, makes no model request, sits under the speaking budget, says one line at most, and has its own
+switch in settings.json.
+
+By code: Roamies checks its own parts at start-up and quietly at intervals, and gathers what is already detected in
+separate places into one answer: the settings file or a setting; Super Productivity closed; the Claude sign-in expired;
+the local model unable to start; the voice helper stopped; a screen or accessibility permission lost after a rebuild; a
+shortcut taken by another app; the vault or a project folder missing; the disk nearly full; the item already recorded
+(the claude program's policy file).
+- One calm line when something needs him, with what to do about it, said once per problem and again only if it is still
+  there the next day.
+- "Jarvis, is everything all right?" answered by code, typed or spoken.
+- Mission Control's Systems band shows "All well" or the list, each with its remedy.
+- The log gets kinds and counts only.
+
+The item recorded earlier (the owner, 2026-11-28 17:53): the self-check reads only `env.ANTHROPIC_BASE_URL` and the three `CLAUDE_CODE_USE_*` switches
 (Bedrock, Vertex, Foundry) from the claude program's machine-wide policy file,
 `/Library/Application Support/ClaudeCode/managed-settings.json`, and warns if one is set. It keeps and logs nothing
 else from the file.
+
+### 43. Welcome back
+
+The owner, 2026-11-28 19:24 (with 42): when he returns after a real absence (no input for a set time, then input
+again), one greeting with what happened meanwhile: what pi finished, how many things wait in the quiet queue, a
+reminder that came due. Nothing if nothing happened. Not after stand down, not in a call, once per return.
+
+### 44. Company
+
+The owner, 2026-11-28 19:24 (with 42): "Jarvis, we have company" (matched by code): until "we're alone again", Roamies
+speaks only neutral lines ("Something for you on screen, sir") and puts every name, task, reminder and reply's detail
+in a bubble. It still works and answers; unlike stand down it is not silent. A mark on the orb shows it is on. It does
+not end by itself. The plan says how it treats Mission Control and private titles.
+
+### 45. Laying things out
+
+The owner, 2026-11-28 19:24 (with 42): a set number of minutes before a block starts, one line: the block, when it
+starts, and that notes are linked to it if there are any, with an offer to show them. The notes are not read aloud and
+nothing goes to a model. Skipped for a block already under way or one he just spoke about.
 
 ### 17. Double clap, then "Jarvis", then speak
 
@@ -2370,6 +2408,16 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   the artboard's layout (`send-card.js`, ten countdown ticks). TESTS.md: part (b) checks 11 to 16 and the memory
   steps for the live run. `test:all` passed on `1f307cd`; `mission-control` fast-forwarded into `next` and pushed.
   Report: `2026-11-28_1847_network-guard-panel-deleted-send-bubble-report.md`.
+- **2026-11-28 19:24** (the owner; saved as `2026-11-28_1924_owner-accepts-guard-panel-send-npm-yes-switches-table-plan-42-45.md`):
+  the network guard, the panel's deletion and the Send bubble accepted, with the card in the DOM and the two extra
+  tags; he installs `next` to look at it, fixes to come as a list. Also:
+  1. the npm registry: yes to the proposal as worded ("allowed only while that download runs, after his yes to a bubble
+     naming the host");
+  2. the tray menu's switches: a table (what each allows, where it is stored, the settings.json setting for the same
+     thing and which wins); then a proposal, not built: protecting switches (Allow File Edits & Commands above all,
+     Auto-Listen, Mute Mac While Talking if it counts) move to settings.json, shown read-only in the menu; convenience
+     switches (Spoken Replies, Sound Cues, Open at Login) may stay; shortcuts proposed as settings.json settings;
+  3. one plan for features 42 to 45 (section 3), nothing built until he answers.
 
 ## 6. Still to test
 
