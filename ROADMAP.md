@@ -2360,6 +2360,15 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   - the OpenAI library stubbed at build time; gg-ai's and gg-core's files left unpatched;
   - feature 42's self-check: recorded under 42 (section 3);
   - macOS 13 (no ScreenCaptureKit): a capture refused while Mission Control is open, with a line to close it first.
+- **2026-11-28, built from the 17:53 answer** (on `mission-control`): the phrase widened; `missionControl.hideFromSharing`
+  (content protection, default true, on `PROTECTING`; claimed nowhere until his call check); the openai library
+  stubbed at build time (974 KB smaller, about 6 MB less memory); macOS 13's capture refusal while Mission Control is on
+  screen; the last request's timing kept in memory for Models and voice; the network guard (`netguard.mjs`, guarantee
+  12's new last sentence and the policy-file wording; the observing run saw Anthropic's API, 127.0.0.1 and, at the
+  first Claude sign-in, `registry.npmjs.org`, which stays refused: the proposal waits for his answer); the old panel
+  deleted, its switches in the icon's menu and shown read-only on Mission Control's Settings page; the Send bubble in
+  the artboard's layout (`send-card.js`, ten countdown ticks). TESTS.md: part (b) checks 11 to 16 and the memory
+  steps for the live run. Then `mission-control` merged into `next`.
 
 ## 6. Still to test
 

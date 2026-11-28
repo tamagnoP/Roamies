@@ -869,7 +869,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', say = () 
   // voice the microphone then opens by itself for the answer. If that window runs out with no answer the bubble
   // closes, nothing is sent, the hand-off is kept as a pending question and approve rejects with Unanswered.
   // kept: the pending question this is, when it is being asked again (it keeps its age).
-  async function approve({ prompt, mode, project, followUp, dir, notes = [], auto = 0, limits = limitDefaults(), kept = null, task = '' }, signal) {
+  async function approve({ prompt, mode, project, followUp, dir, notes = [], auto = 0, limits = limitDefaults(), kept = null, task = '', sandboxed = null }, signal) {
     const where = tilde(project, home);
     // auto: a read-only task is sent after this many seconds unless it's stopped. One that can edit always waits for Send.
     const head = `${auto ? `Asking pi in ${auto} s` : 'Send to pi?'}  ${mode === 'edit' ? 'CAN EDIT files and run commands' : 'Read only'} · in ${where}${followUp ? ' · continues the last pi task' : ''}${notes.map((n) => `\n${n}`).join('')}`;
@@ -910,7 +910,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', say = () 
           if (!send && !isDontSend(words) && !approval.closed) {
             log?.('send_heard', { taken: false, ...heardShape(text), sendWord: plain(text).split(' ').includes('send'), ...(handsFree ? { handsFree: true } : {}) });
             // Shown, not swallowed: the bubble's last line says what was heard, until the next phrase. Screen only.
-            if (String(text ?? '').trim()) retext(`${head}\n\n${body}\n${heardLine(text, 'send or no', limits.heardLineChars)}`);
+            if (String(text ?? '').trim()) { const h = heardLine(text, 'send or no', limits.heardLineChars); retext(`${head}\n\n${body}\n${h}`, h); }
             return;
           }
           by = 'voice'; resolve(send);
@@ -920,7 +920,9 @@ export function createPi({ home = os.homedir(), userName = 'the user', say = () 
     // Once the user has started talking, the answer is what they say: a bubble that closes meanwhile isn't a "no".
     // A click is judged by which button it was, never by its label: the first sends, the other doesn't.
     const buttons = [auto ? 'Send now' : 'Send', "Don't send"];
-    const clicked = ask({ placeholder: `${head}\n\n${body}`, choices: buttons }, signals).then((a) => { if (a == null && approval?.listening) { approval.closed = true; return new Promise(() => {}); } return firstButton(a, buttons); });
+    // Feature 21, part b: the same bubble in the artboard's layout (send-card.js): the parts as fields, the text as before.
+    const card = { canEdit: mode === 'edit', sandboxed: sandboxed === null ? null : !!sandboxed, where, prompt: body, followUp: !!followUp, notes: notes.map(String), auto };
+    const clicked = ask({ placeholder: `${head}\n\n${body}`, choices: buttons, send: card }, signals).then((a) => { if (a == null && approval?.listening) { approval.closed = true; return new Promise(() => {}); } return firstButton(a, buttons); });
     // The countdown. Once the user starts talking it no longer counts: what they say decides.
     let timer = null;
     const timed = auto ? new Promise((resolve) => { timer = setTimeout(() => { if (approval?.talked) return; by = 'auto'; resolve(true); }, auto * 1000); }) : new Promise(() => {});
@@ -1131,7 +1133,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', say = () 
         // only), and such a hand-off is never sent by the countdown.
         const listed = settings.masking === false ? 0 : listedCount(text, cleanMask(settings.mask, { maxEntries: settings.limits.maskEntries }).entries);
         if (listed) notes.push(`⚠ pi isn't masked: ${listed} word${listed === 1 ? '' : 's'} on your masking list ${listed === 1 ? 'is' : 'are'} in this prompt.`);
-        const { ok, by } = await approve({ prompt: text, mode: m, project: settings.project, followUp: cont, dir: settings.dir, notes, auto: !kept && m === 'read' && !unconfined && !listed ? settings.autoSendReadOnly : 0, limits: settings.limits, kept, task }, signal);
+        const { ok, by } = await approve({ prompt: text, mode: m, project: settings.project, followUp: cont, dir: settings.dir, notes, auto: !kept && m === 'read' && !unconfined && !listed ? settings.autoSendReadOnly : 0, limits: settings.limits, kept, task, sandboxed: settings.sandbox ? !!box : false }, signal);
         if (!ok) { log('pi_declined', { mode: m }); return { ok: false, mode: m, project: settings.project }; }
         start({ prompt: text, mode: m, project: settings.project, followUp: cont, settings, by, snap, box, task });
         return { ok: true, mode: m, project: settings.project };

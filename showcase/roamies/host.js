@@ -52,6 +52,8 @@
       for (const r of Roamie.inkRects?.() ?? []) grown(r);
       const card = Roamie.panelRect?.();
       if (card) grown(card);
+      const sendCard = Roamie.sendCardRect?.();
+      if (sendCard) grown(sendCard);
       const bar = Roamie.askBarRect?.();
       if (bar) grown(bar);
       // Sampled a little past the canvas: hit areas can reach beyond what's drawn.
@@ -124,7 +126,13 @@
     const second = choices && typeof m.second === 'string' && m.second ? m.second : null;
     const third = second && typeof m.third === 'string' && m.third ? m.third : null;
     const pick = (i) => (i === 0 ? 'yes' : i === 1 && second ? second : i === 2 && third ? third : null);
-    const h = a.prompt({ placeholder: question, mask: m.mask, onPress: focusField, choices, onChoose: (i) => finishAsk(pick(i)) });
+    // Feature 21, part b: pi's Send bubble in the artboard's layout (send-card.js); the same answers and keys.
+    const sendCard = choices && m.send && typeof m.send === 'object' && Roamie.sendCard ? m.send : null;
+    const autoFrom = performance.now(), autoMs = sendCard ? Math.max(0, Number(sendCard.auto) || 0) * 1000 : 0;
+    const timer = () => (autoMs ? { auto: true, total: autoMs, left: autoMs - (performance.now() - autoFrom) } : answerWin ? { total: answerWin.total, left: answerWin.end - performance.now() } : null);
+    const h = sendCard
+      ? Roamie.sendCard.open(sendCard, { labels: choices, onChoose: (i) => finishAsk(pick(i)), timer, near: near() })
+      : a.prompt({ placeholder: question, mask: m.mask, onPress: focusField, choices, onChoose: (i) => finishAsk(pick(i)) });
     ask = { id: m.id, h, choices, sel: -1, label: null, pick, second };
     if (choices) { ask.label = field.getAttribute('aria-label'); field.setAttribute('aria-label', second ? `${question} Press Tab to choose and Enter to confirm, or N for neither.` : `${question} Press Y to allow or N to decline.`); }
     focusField();
@@ -464,7 +472,7 @@
     if (m.kind === 'say') { if (!ask || ask.bar) getAgent().say(m.text, { mood: m.mood ?? null, tag: m.tag ?? null }); } // the field leaves the bubble free; feature 23: the local model's bubbles carry the tag "local"
     else if (m.kind === 'ask') openAsk(m);
     // Local-only build: the open question's text with its last line changed (Heard "…"). On screen only.
-    else if (m.kind === 'ask_text') { if (ask && !ask.bar && ask.choices) ask.h.placeholder?.(m.text); }
+    else if (m.kind === 'ask_text') { if (ask && !ask.bar && ask.choices) ask.h.placeholder?.(m.text, m.heard); }
     else if (m.kind === 'cancel_ask') { if (ask?.id === m.id) { ask.id = null; finishAsk(null); } }
     else if (m.kind === 'agent') onAgent(m.e);
     else if (m.kind === 'voice') onVoice(m);

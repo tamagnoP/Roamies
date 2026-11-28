@@ -440,7 +440,7 @@ const aloud = (text, mood) => { say(text, mood); if (flow.spoken()) voiceLine(fo
 const pi = createPi({
   userName, ask,
   // Feature 22: the Send bubble and the folder question are said, get an answer window, and are kept when unanswered.
-  askYesNo: (opts, signal) => answers.ask(opts, signal), question: (q) => flow.question(q), retext: (text) => ui({ kind: 'ask_text', text: sir(text, { again: true }) }),
+  askYesNo: (opts, signal) => answers.ask(opts, signal), question: (q) => flow.question(q), retext: (text, heard) => ui({ kind: 'ask_text', text: sir(text, { again: true }), ...(heard ? { heard: String(heard) } : {}) }),
   say: (text) => say(text),
   tell: (text, spoken) => { if (text) say(text, 'happy'); voiceLine(spoken); },
   taskWords: () => ownWords, // feature 41: the task in his own words, for the digest of pi's work

@@ -25,7 +25,7 @@ checks, fixed since. Everything else is below.
 | Settings that can't be used | 1 to 12 | new, 2026-11-28 (the fault on your Mac; 12 added at 12:06) |
 | The natural voice at start | 1 and 2 | new, 2026-11-28 |
 | Feature 21 (a): the orb and the bubbles | 1 to 17 | new; how it looks is yours to judge; 14 changed and 15 to 17 added at 14:09 |
-| Feature 21 (b): Mission Control (first build) | 1 to 10 | new, 2026-11-28; the old panel is still there, from the tray menu's Open Panel… |
+| Feature 21 (b): Mission Control (first build) | 1 to 16, and the memory steps | new, 2026-11-28; the old panel is deleted; 12 and 13 before anything claims the window is hidden from sharing |
 | Feature 21 (b): Anthropic and the local model only | 1 to 5 | new, 2026-11-28 (15:33); refusals are run tests, these check nothing else changed |
 
 ## Group 1: features 18, 33, 25 and 31
@@ -595,12 +595,11 @@ asks you to change it.
 1. **Start-up:** start Roamies.
    You should see: no line about providers (your sidekick.json names a Claude model); the tray menu's first line
    is your Claude model "· Anthropic".
-2. **The panel's Model page:** open it.
-   You should see: Model lists Claude's models only; Account has one row, Anthropic, "Signed in"; no other provider
-   anywhere on the page.
-3. **Pick another Claude model** in Model, then back.
+2. **The Claude Model list** in the icon's menu (the panel is deleted since): open it.
+   You should see: Claude's models only, the current one ticked; no other provider anywhere in the menu.
+3. **Pick another Claude model** there, then back.
    You should see: "Switched to …" each time; the tray menu's first line follows.
-4. **The setup guide's Connect AI** (the panel's "Setup guide" link): Claude only; under "Use an API key instead",
+4. **The setup guide's Connect AI** (Sign In… in the icon's menu): Claude only; under "Use an API key instead",
    Anthropic only; the note says your messages go to Anthropic.
 5. **A request:** "What time is it?", typed, then spoken.
    You should see: answered as before, on Claude's route (Activity log: `request` with your Claude model, no
@@ -633,6 +632,44 @@ first pass on the artboards' grid.
    You should see: it opens; the Settings page shows the same line as the bubble. Put the file back.
 10. **At rest:** leave it on Settings for a minute. In Activity Monitor its page uses no CPU; on the Overview it
     refreshes every 5 s (the clock moves).
+11. **The wider phrase:** "Jarvis, could you show me the Mission Control, please", "open Mission Control", "show
+    Mission Control"; then "hide Mission Control".
+    You should see: it opens each time, and hides. "show me the mission control slides" gets an ordinary reply.
+12. **Screen sharing, in a real call** (`missionControl.hideFromSharing`, on by default; not claimed anywhere until
+    you've checked it). Start a call that shares your whole screen with a second device of yours (FaceTime, Zoom or
+    Meet), then open Mission Control.
+    You should see: on the other device, the window is missing or blank while everything else shows. Tell me which
+    app you used, and what it showed.
+13. **Your own screenshot, as a second check:** with Mission Control open, press ⇧⌘3.
+    You should see: in the screenshot, Mission Control missing or blank.
+    Then add `"missionControl": { "hideFromSharing": false }` to settings.json, close and open Mission Control, and
+    repeat 12 and 13: now it shows. Put the setting back (or remove it).
+14. **The icon's menu** (right click on the menu bar icon): the switches are there, ticked when on (Spoken Replies,
+    Talk Keys, Mute Mac While Talking, Auto-Listen, Allow File Edits & Commands, Sound Cues, Open at Login), the
+    Claude Model list with the current model ticked, Sign In… (the setup guide), Open Mission Control.
+    You should see: switching one changes it at once, and Mission Control's Settings page shows the new value under
+    Switches, with no control there. There is no Open Panel…, and a left click opens Mission Control.
+15. **The Send bubble** (keep `InstrumentSend.dc.html` open beside it): ask for a pi task that can edit.
+    You should see: "For pi" with ten ticks and the seconds left, "Send this to pi?", the amber "Can edit files and
+    run commands" and "Sandboxed", the folder, the prompt in monospace, Send and Don't send, "Say send or no, or
+    click." Say something else ("maybe"): the last line shows what was heard. Tab and Y or N work as before; Don't
+    send. A read-only task: "Read only", and the ticks count down to sending by itself.
+16. **The network guard, in use:** a normal request, a private one, Mission Control's pages.
+    You should see: nothing changes. "I stopped a connection to …" should never appear; if it does, tell me the host
+    it names.
+
+### Memory with Mission Control closed, open and closed again (during your live run)
+
+Nothing to run on my side. With `"measureRequests": true` in settings.json for the live run:
+
+1. **Closed:** Mission Control closed, Roamies at rest for 2 minutes. In Activity Monitor (Memory tab, search
+   "Roamies"), take a screenshot showing Roamies, its Web Content processes, node and roamies-voice (and Python,
+   if the natural voice is on).
+2. **Open:** open Mission Control on the Overview (it refreshes every 5 s) and leave it 2 minutes; take the same
+   screenshot. Then go through the other seven pages and take one more.
+3. **Closed again:** close it (Esc), wait 1 minute, take the same screenshot.
+4. Note the clock time of each step. Afterwards I read the memory lines the log has for those minutes and report,
+   per process: closed, open, after closing, against the 24 November numbers.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 
