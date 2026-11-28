@@ -2291,6 +2291,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   Plan: `2026-11-28_1643_network-guard-plan-and-two-answers.md` (hooks `net.Socket.prototype.connect`, DNS, UDP,
   workers and raw handles, locked; an observing run first; the fixed list from it; room for feature 46's one address).
   Waits for his yes.
+- **2026-11-28, Mission Control, first build** (on `mission-control`): the window (`mission.rs`: made when asked for,
+  destroyed when closed; the tray icon, reopening the app, the phrase); `mission.mjs` (eight pages built by code from
+  what the sidecar has, no imports); the page (`showcase/mission/`); the controls (Stand down, Send and Don't send, Stop
+  pi now, Dealt with and Let go, Forget after a yes, Say a test line, Show private items here and their hiding when a
+  call starts, Open through `checkOwnOpen` in safety.mjs, Copy for the undo command); `limits.missionRefreshSeconds`;
+  guarantee 11 in CLAUDE.md. Tests: `mission`, `mission-page`, `mission-run` (no request, no ledger line, nothing
+  written), safety cases, two Rust tests. Still to come: the old panel's deletion with the tray menu's switches and
+  the keys list, the Send bubble's artboard layout, the memory measurement, the network guard (waits for his yes).
 
 ## 6. Still to test
 

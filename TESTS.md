@@ -25,6 +25,7 @@ checks, fixed since. Everything else is below.
 | Settings that can't be used | 1 to 12 | new, 2026-11-28 (the fault on your Mac; 12 added at 12:06) |
 | The natural voice at start | 1 and 2 | new, 2026-11-28 |
 | Feature 21 (a): the orb and the bubbles | 1 to 17 | new; how it looks is yours to judge; 14 changed and 15 to 17 added at 14:09 |
+| Feature 21 (b): Mission Control (first build) | 1 to 10 | new, 2026-11-28; the old panel is still there, from the tray menu's Open Panel… |
 | Feature 21 (b): Anthropic and the local model only | 1 to 5 | new, 2026-11-28 (15:33); refusals are run tests, these check nothing else changed |
 
 ## Group 1: features 18, 33, 25 and 31
@@ -604,6 +605,34 @@ asks you to change it.
 5. **A request:** "What time is it?", typed, then spoken.
    You should see: answered as before, on Claude's route (Activity log: `request` with your Claude model, no
    `provider_refused`).
+
+### Feature 21, part (b): Mission Control (first build)
+
+**Before.** `./build.sh dev` from `mission-control`. Keep the artboards open beside it (`Overview`, `Today`,
+`Privacy`, `Models`, `PiPage`, `Memory`, `Safeguards`, `Settings`). How it looks is yours to judge; the layout is a
+first pass on the artboards' grid.
+
+1. **Opening:** click the tray icon; close it; open Roamies again from Finder (or Raycast); close it; say "Jarvis,
+   bring up the Mission Control, please"; type it in the ask bar.
+   You should see: the window each time, on the Overview; no reply bubble for the phrase.
+2. **Closing:** Esc; the Close button; the window's red button; "close Mission Control".
+   You should see: the window gone each time. In Activity Monitor, its WebKit process goes within a few seconds.
+3. **Must not open:** say "bring up the mission control slides" and "what is mission control?".
+   You should see: ordinary replies; no window.
+4. **Each page,** in the sidebar order, against its artboard: what is shown, and whether anything reads wrong.
+5. **Today's dial:** the working day from your settings, your blocks, lunch, the now line.
+6. **Privacy:** today's requests in the table match "what left the Mac today?"; masking shows counts, never words.
+   With a private to-do: "Show them here" shows its title; start a call (FaceTime to yourself, or any app using the
+   microphone): the title hides.
+7. **Controls:** Say a test line; Stand down (the orb goes grey; Mission Control says Stood down); "bring up Mission
+   Control" while stood down (it opens, stand down goes on); on Memory, Forget asks first (say No, then Yes on a
+   throwaway fact); Dealt with on a throwaway open item; Open settings.json, Open the reference, Open the logs folder.
+8. **A hand-off:** ask for a read-only pi task; on the Pi page, Don't send. Then one that can edit: Send from the Pi
+   page. The bubble on screen closes too.
+9. **Settings broken:** add a stray character to settings.json, then "bring up Mission Control".
+   You should see: it opens; the Settings page shows the same line as the bubble. Put the file back.
+10. **At rest:** leave it on Settings for a minute. In Activity Monitor its page uses no CPU; on the Overview it
+    refreshes every 5 s (the clock moves).
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

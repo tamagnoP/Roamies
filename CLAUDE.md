@@ -92,8 +92,14 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    so: what a program or script does by itself (a script that downloads, deletes or uploads, a make target, an alias
    or a shell function, `python -c`), what runs inside a container, and, in a project that isn't a git repository or
    in a read-only hand-off, deletions and changes made other than by the commands code recognises.
+11. **Mission Control only shows** (the owner, 2026-11-28 12:06; `mission.mjs`, `showcase/mission/`). Mission Control
+   shows only what Roamies already has on the Mac. Opening it, or any page of it, makes no request to any model, sends
+   nothing anywhere, adds no line to the ledger and writes no setting. A control in it does exactly what the existing
+   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Private titles are
+   shown only after the owner asks, only in that window, and never reach a model, the conversation, the log or the
+   ledger.
 12. **Roamies talks only to the AI providers on the fixed list in `providers.mjs` (`ALLOWED`; today Anthropic
-   alone) and to the local model** (the owner, 2026-11-28 16:38; guarantee 11 is Mission Control's, added with it).
+   alone) and to the local model** (the owner, 2026-11-28 16:38).
    The sidecar refuses a sign-in, a key or a model for anything not on the list, whatever message asks for it, before
    anything is stored, opened or asked. Each entry allows only its own ways in, its own models and its own addresses,
    and the list can't be changed while Roamies runs. A stored credential is used only with no address of its own or
@@ -118,6 +124,9 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/daily.mjs` | Ours. Feature 18: the daily note (Plan, Log, Review, the handover's two parts), built by code; nothing of it goes to the model. |
 | `showcase/tauri/sidecar/handover.mjs` | Ours. Feature 18: the handover's part two (one model request), the open items, the fresh conversation each day. |
 | `showcase/tauri/sidecar/guard.mjs` | Ours. The never-look list. |
+| `showcase/tauri/sidecar/mission.mjs` | Ours (feature 21, part b). Mission Control's pages, built by code from what the sidecar already has; imports nothing. Guarantee 11. |
+| `showcase/mission/` | Ours (feature 21, part b). Mission Control's window page: shows what the sidecar sends, sends back the page wanted and the controls pressed. |
+| `showcase/tauri/src-tauri/src/mission.rs` | Ours (feature 21, part b). Mission Control's window: made when asked for, destroyed when closed. |
 | `showcase/tauri/sidecar/providers.mjs` | Ours (rewritten 2026-11-28). `ALLOWED`, the fixed list of providers (Anthropic today), and its gate: each entry's ways in, models and addresses; the guide's cards. |
 | `showcase/tauri/sidecar/mask.mjs` | Ours. Feature 34: masking: the list's checks, the stand-ins and their numbers, the matching, words out and back (whole texts, messages, a reply as it streams). |
 | `showcase/tauri/sidecar/calendar.mjs` | Ours. The to-do list and Super Productivity's open tasks kept as one: the requests, the sync, adoption, its tools, and the outline the model is given. |

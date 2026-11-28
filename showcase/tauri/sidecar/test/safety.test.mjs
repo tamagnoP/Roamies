@@ -373,3 +373,27 @@ console.log('safety loophole tests: passed');
   assert.notEqual(riskyKind('Delete'), riskyKind('Send'));
   console.log('risky kind tests: passed');
 }
+
+// Feature 21, part b: Mission Control's Open and Show in Finder, Roamies' own files by name only.
+{
+  const { checkOwnOpen, OWN_FILES } = await import('../safety.mjs');
+  const os = await import('node:os'); const fsm = await import('node:fs'); const pth = await import('node:path');
+  const h = fsm.realpathSync(fsm.mkdtempSync(pth.join(os.tmpdir(), 'own-open-')));
+  const pi = pth.join(h, 'Documents', 'roamies-pi'); fsm.mkdirSync(pth.join(pi, 'log'), { recursive: true });
+  fsm.writeFileSync(pth.join(pi, 'settings.json'), '{}'); fsm.writeFileSync(pth.join(pi, 'settings.default.json'), '{}');
+  fsm.mkdirSync(pth.join(h, 'vault', 'Daily'), { recursive: true }); fsm.writeFileSync(pth.join(h, 'vault', 'Daily', '2026-11-28.md'), '');
+  fsm.writeFileSync(pth.join(h, 'evil.sh'), 'echo'); fsm.symlinkSync(pth.join(h, 'evil.sh'), pth.join(pi, 'linked.json'));
+  const exp = { settings: pth.join(pi, 'settings.json'), reference: pth.join(pi, 'settings.default.json'), records: pth.join(pi, 'log'), logs: pth.join(pi, 'log'), daily: pth.join(h, 'vault', 'Daily', '2026-11-28.md') };
+  assert.deepEqual(Object.keys(OWN_FILES), ['settings', 'reference', 'local-only', 'logs', 'records', 'daily']);
+  for (const [id, how] of [['settings', 'open'], ['reference', 'open'], ['records', 'reveal'], ['daily', 'reveal']]) { const c = checkOwnOpen(id, exp, h); assert.equal(c.level, SAFE, id); assert.equal(c.how, how); }
+  for (const id of ['passwd', '../settings', '__proto__', 'constructor', '', null, 42]) assert.equal(checkOwnOpen(id, exp, h).level, BLOCK, `${id}: not one of Roamies' own`);
+  assert.equal(checkOwnOpen('local-only', exp, h).level, BLOCK, 'not shipped here: nothing');
+  assert.equal(checkOwnOpen('settings', { settings: pth.join(pi, 'linked.json') }, h).level, BLOCK, 'reached through a link');
+  assert.equal(checkOwnOpen('settings', { settings: pth.join(h, 'evil.sh') }, h).level, BLOCK, 'only .json or .md is opened');
+  assert.equal(checkOwnOpen('settings', { settings: pth.join(pi, 'log') }, h).level, BLOCK, 'a folder is never opened as a file');
+  assert.equal(checkOwnOpen('settings', { settings: 'Documents/roamies-pi/settings.json' }, h).level, BLOCK, 'a full path only');
+  assert.equal(checkOwnOpen('daily', { daily: pth.join(h, '.hidden.md') }, h).level, BLOCK);
+  fsm.writeFileSync(pth.join(h, '.hidden.md'), ''); assert.equal(checkOwnOpen('daily', { daily: pth.join(h, '.hidden.md') }, h).level, BLOCK, 'a hidden file isn\'t shown');
+  fsm.rmSync(h, { recursive: true, force: true });
+  console.log('Mission Control open tests: passed');
+}

@@ -6,7 +6,7 @@
 // out: {type:'menu', items} {type:'ui', msg} {type:'overlays', ids}
 import { Agent } from '@kenkaiiii/gg-agent';
 import { ClaudeCodeAgent, SDK_TOOL_SHADOWED, closeSpare, isToolShadowWarning } from './claudecode.mjs';
-import { SAFE, checkDrawAction, checkLink, checkReveal } from './safety.mjs';
+import { SAFE, checkDrawAction, checkLink, checkOwnOpen, checkReveal } from './safety.mjs';
 import { agentEvents, stallWatch } from './agentstream.mjs';
 import {
   AuthStorage, claudeCodeEnv, getAuthStorageKeys, getContextWindow, getModel, getModelsForProvider, resolveClaudeCodeBinary, signInWithClaudeCode,
@@ -14,8 +14,8 @@ import {
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
-import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, statfsSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -24,7 +24,7 @@ import {
   touchFacts, forDisk, forProvider, loadLatestSession, newSession, openCommitments, pruneSessions, readJson, renameCommitment, saveSession, takeDueReminders, updateCommitment, writeJson,
   setCommitmentPrivate, setPrivateContext,
 } from './store.mjs';
-import { LIFT_NONE, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
+import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
 import { matchTitle } from './checks.mjs'; // Local-only build (feature 23): the private mark
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { createLiveBlocks, stripLive } from './live.mjs';
@@ -40,7 +40,7 @@ import { createSpeaker } from './speaker.mjs';
 import { createActivity } from './activity.mjs';
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
-import { createPi, tellResult, forVoice, gateTools, homeFor, limitsFor, loadSettings, settingsDefaults, settingsFolder, settingsPath, settingsProblem, macVoice } from './pi.mjs';
+import { createPi, tellResult, forVoice, gateTools, homeFor, limitsFor, loadSettings, settingsDefaults, settingsFolder, settingsPath, settingsProblem, referenceFile, macVoice } from './pi.mjs';
 import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: settings.json that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
 import { SHORT, leanTools } from './lean.mjs';
@@ -68,6 +68,7 @@ import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25)
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
 import { createGuard } from './guard.mjs'; // local-only build: apps that are never looked at // local-only build: notes in an Obsidian vault // local-only build: file work goes to pi
 import { activityLogs, buildReport, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
+import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, isMissionClose, isMissionOpen, maskGroups } from './mission.mjs'; // feature 21, part b: Mission Control
 
 console.log = console.info = (...a) => console.error(...a);
 const send = (o) => process.stdout.write(JSON.stringify(o) + '\n');
@@ -748,6 +749,13 @@ function standPhrase() { const s = standSettings(); return [standWords(s.phrase)
 function standKeys() { const s = standSettings(), [phrase, fill] = standPhrase(); return { shortcut: s.shortcut, phrase, fill, wait: s.waitSeconds }; }
 let standKeysSent = '';
 let piStood = false; // pi was stopped by stand down: its "Stopped pi." waits for the line said at the end
+/** "bring up Mission Control" / "close Mission Control", said or typed alone: the shell opens or closes the window. */
+function missionPhrase(text, by) {
+  const fill = standPhrase()[1];
+  if (isMissionOpen(text, fill)) { logLine('mission_phrase', { open: true, by }); send({ type: 'mission_show' }); return true; }
+  if (isMissionClose(text, fill)) { logLine('mission_phrase', { open: false, by }); send({ type: 'mission_hide' }); return true; }
+  return false;
+}
 function standDownNow(by) {
   if (onboarding || !stood) return;
   const what = { speech: !!turnVoice || Date.now() < lineUntil, request: busy || queued > 0, pi: pi.busy(), window: !!flow.window() || micWindow, bubbles: pending.size > 0 || answers.open() || pi.bubble() };
@@ -810,7 +818,11 @@ function presenceSeen(m) {
   presence = { idle: Number.isFinite(m.idle) ? Math.max(0, m.idle) : null, mic: m.mic === true, net: typeof m.net === 'boolean' ? m.net : null, at: Date.now() };
   const now_ = JSON.stringify({ away: awayNow(), call: callNow() });
   if (now_ !== presenceLogged) { presenceLogged = now_; logLine('presence', JSON.parse(now_)); } // true/false only, when it changes
+  // Feature 21, part b (the owner, 2026-11-28): private titles shown in Mission Control hide again when a call starts,
+  // by the microphone check quietInCalls uses, whether or not that setting is on.
+  if (missionPrivate && micInCall()) { missionPrivate = null; logLine('mission_private_hidden', { why: 'call' }); mission(); }
 }
+const micInCall = () => Date.now() - presence.at < PRESENCE_FRESH_MS && presence.mic === true && voiceState === 'idle' && !micWindow && Date.now() - ownMicAt > OWN_MIC_MS;
 /** The count on the character: hidden while stood down (the owner, 2026-11-25). */
 const queueCount = () => { if (queue) ui({ kind: 'queue', n: stood?.on() ? 0 : queue.count() }); };
 const checks = createCheckIns({ home: HOME, daily, todos: () => todoItems(), blocks: () => cal.blocks(), log: (kind, data) => logLine(kind, data) });
@@ -2284,6 +2296,129 @@ function panelState() {
   };
 }
 
+// ---------- Mission Control (feature 21, part b; guarantee 11) ----------
+// Its own window. The page asks for a page when it opens and when one is chosen; the sidecar sends it, built by
+// mission.mjs from what is already here, again after each change (at most once per tick) and, for a page with a value
+// that changes with time, every limits.missionRefreshSeconds. Nothing is built or sent while it is closed. Building a
+// page makes no request, writes nothing and adds no ledger line.
+let missionOn = false, missionPage = 'overview', missionQueued = false, missionTimer = null, missionMem = null, missionPrivate = null, missionAt = 0;
+function mission() {
+  if (!missionOn || missionQueued) return;
+  missionQueued = true;
+  setImmediate(() => { missionQueued = false; if (missionOn) send({ type: 'mission', msg: { kind: 'page', page: buildPage(missionPage, missionSource()) } }); });
+}
+function missionTick() {
+  clearTimeout(missionTimer); missionTimer = null;
+  if (!missionOn || !TIMED.has(missionPage)) return;
+  const every = Math.max(1, Math.min(60, Number(limitsFor(HOME).missionRefreshSeconds) || 5)); // works while settings.json can't be used (the owner, 2026-11-28 12:06: the settings gate lets Mission Control open)
+  missionTimer = setTimeout(() => { send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }, every * 1000);
+  missionTimer.unref?.();
+}
+function missionShut(why) {
+  if (!missionOn) return;
+  missionOn = false; missionPrivate = null; clearTimeout(missionTimer); missionTimer = null; missionMem = null;
+  logLine('mission_closed', { why: String(why ?? '').slice(0, 20), ms: Date.now() - missionAt });
+}
+const tryv = (fn, d = null) => { try { const v = fn(); return v === undefined ? d : v; } catch { return d; } };
+function missionState() {
+  if (stood?.on()) return 'Stood down';
+  if (voiceState === 'listening' || micWindow) return 'Listening';
+  if (turnVoice || Date.now() < lineUntil) return 'Speaking';
+  if (busy) return 'Thinking';
+  if (pi.bubble() || answers.open() || pending.size) return 'Waiting on you';
+  if (pi.busy()) return 'Pi working';
+  return 'At rest';
+}
+/** Today's hand-offs from pi's records (one file per hand-off, its first line the hand-off, a result line at the end). */
+function missionHandoffs(set, now) {
+  const day = new Date(now), key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}_`;
+  const dir = path.join(set.dir, 'log');
+  const out = [];
+  for (const f of tryv(() => readdirSync(dir), []).filter((x) => x.startsWith(key) && x.endsWith('.jsonl')).sort().slice(-20)) {
+    const lines = tryv(() => readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean), []);
+    const first = tryv(() => JSON.parse(lines[0]), null), last = tryv(() => JSON.parse(lines.at(-1)), null);
+    if (first?.type !== 'roamies_handoff') continue;
+    out.push({ at: Date.parse(first.at), task: first.prompt, mode: first.mode, status: last?.type === 'roamies_result' ? `${last.status}${last.ms ? ` · ${Math.round(last.ms / 1000)} s` : ''}` : 'running', undo: first.undo ?? null });
+  }
+  return out;
+}
+function missionSource() {
+  const now = Date.now();
+  const set = tryv(() => settingsNow(), null), lim = limitsFor(HOME), problem = trouble()?.message ?? null;
+  const items = tryv(() => todoItems(), []), byId = new Map(items.map((t) => [t.id, t]));
+  const privIds = new Set(tryv(() => openCommitments().filter((c) => c.private).map((c) => c.id), []));
+  const titleOf = (id) => (privIds.has(id) ? PRIVATE_WORD : byId.get(id)?.text ?? 'Taken');
+  const startOf = new Date(now); startOf.setHours(0, 0, 0, 0);
+  const blocks = Object.entries(tryv(() => cal.blocks(), {})).filter(([, b]) => b.start >= startOf.getTime() && b.start < startOf.getTime() + 864e5)
+    .map(([id, b]) => ({ start: b.start, end: b.start + b.minutes * 60_000, title: titleOf(id), done: byId.get(id)?.status === 'done' }));
+  const L = tryv(() => listItems(now), { today: [], later: [] });
+  const dueItems = L.today.filter((i) => !i.done && i.due != null).map((i) => ({ title: privIds.has(i.id) ? PRIVATE_WORD : i.text, when: fmtWhen(i.due), overdue: i.overdue }));
+  const procs = missionMem?.processes ?? [], mbOf = (p) => (p?.mb ?? 0) * 2 ** 20;
+  const cur = getModel(config.model);
+  const hs = tryv(() => handover.state(), null);
+  const hands = set ? missionHandoffs(set, now) : [];
+  const lastUndo = hands.filter((h) => h.undo).at(-1);
+  const disk = tryv(() => statfsSync(HOME), null);
+  return {
+    now, name: lookName(), state: missionState(), stood: !!stood?.on(),
+    budget: tryv(() => ({ spoken: queue.state().hour.filter((t) => now - t < 3600_000).length, perHour: speakingNow().perHour }), null),
+    recent: [...(lastReply ? [{ kind: 'said', text: lastReply, at: now }] : []), ...activity.recent],
+    approval: tryv(() => pi.waiting(), null), queue: tryv(() => queue.state().items, []),
+    calendar: set?.calendar ?? null, blocks, dueItems, due: { today: L.today.filter((i) => !i.done && i.due != null && !i.overdue).length, overdue: L.today.filter((i) => i.overdue).length },
+    pending: tryv(() => flow.pending(), []),
+    openItems: tryv(() => handover.openItems(), []), handover: hs?.last ?? null,
+    ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
+    answering: signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
+    model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
+    conversation: session ? `since ${new Date(session.startedAt ?? now).toTimeString().slice(0, 5)} · ${tryv(() => approxTokens(session.messages), 0).toLocaleString('en-GB')} of ${(lim.historyTokens ?? 0).toLocaleString('en-GB')} tokens` : 'none yet today',
+    local: { state: tryv(() => modelServer.state?.() ?? (set?.local?.enabled === false ? 'off' : 'ready'), 'off'), model: set?.local?.model ?? '', address: set?.local?.address ?? '', last: null },
+    voice: set?.voiceEngine === 'kokoro' ? `Kokoro, ${tryv(() => kokoroVoiceFor(set), '') || 'its voice'}` : `the Mac's voice${set?.voice ? `, ${set.voice}` : ''}`,
+    voiceHelper: set?.voiceEngine === 'kokoro' ? `${kokoro.state}${kokoro.pid && procs.find((p) => p.pid === kokoro.pid) ? ` · ${Math.round(procs.find((p) => p.pid === kokoro.pid).mb)} MB` : ''}` : 'not used',
+    hearing: `talk keys · a ${lim.answerWindowSeconds ?? 10} s answer window`, mic: voiceState === 'listening' || micWindow,
+    phrases: [...standPhrase()[0].length ? [standPhrase()[0].join(' ')] : [], 'keep this private', 'back to Claude', 'anything waiting?', 'what left the Mac today?', 'review my day', 'where is the … file?', 'bring up Mission Control', 'close Mission Control'],
+    timing: null,
+    memory: missionMem ? { page: (missionMem.webkit ?? []).reduce((a, p) => a + mbOf(p), 0), shell: mbOf(procs.find((p) => p.pid === process.ppid)), sidecar: mbOf(procs.find((p) => p.pid === process.pid)) } : null,
+    machine: { total: os.totalmem(), used: os.totalmem() - os.freemem(), diskFree: disk ? disk.bavail * disk.bsize : null, swap: missionMem?.swapMB ? missionMem.swapMB * 2 ** 20 : 0 },
+    privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate,
+    masking: { on: !!(set?.masking ?? false) && agentMasker?.active !== false, groups: tryv(() => maskGroups(set?.mask), {}) },
+    facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: f.text })), []),
+    vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
+    pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
+    guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds, masking: set ? !!set.masking : null, sandbox: set ? set.sandbox !== false : null },
+    settingsProblem: problem, missing: set?.missing ?? [],
+    settings: { rows: set ? [['Name and address', `${set.persona?.name ?? ''} · "${set.persona?.address ?? ''}"`], ['Home on screen', String(config.home ?? 'bottom left').replace('-', ' ')], ['Working day', `${set.calendar?.dayStart} to ${set.calendar?.dayEnd}${Array.isArray(set.calendar?.lunch) && set.calendar.lunch.length === 2 ? ` · lunch ${set.calendar.lunch[0]} to ${set.calendar.lunch[1]}` : ''}`, true], ['Speaks unasked', `${set.speaking?.perHour} an hour`], ['File contents', String(set.fileContents ?? '')], ['Never looked at', `${set.neverLook?.length ?? 0} apps`], ['Sandbox', set.sandbox !== false ? 'on' : 'off'], ['Mission Control refresh', `every ${lim.missionRefreshSeconds} s`, true]] : [] },
+    keys: [['Talk', `hold ${talkSymbols()}`], ['Stand down', standSettings().shortcut ?? ''], ['Mission Control', 'the tray icon, or say "bring up Mission Control"'], ['Close it', 'Esc']],
+    build: `${VERSION}`,
+  };
+}
+const tildeOf = (p) => (typeof p === 'string' && p.startsWith(HOME) ? `~${p.slice(HOME.length)}` : p ?? '');
+/** A control in Mission Control: the same as the bubble, phrase or tool it stands for, with the same checks. */
+async function missionAct(m) {
+  const a = String(m.act ?? ''), id = typeof m.id === 'string' ? m.id.slice(0, 80) : '';
+  if (!ACTS.includes(a)) return;
+  logLine('mission_act', { act: a });
+  if (a === 'stand_down') standDownNow('mission');
+  else if (a === 'pi_send' || a === 'pi_dont') pi.decide(a === 'pi_send');
+  else if (a === 'pi_stop') { if (pi.busy()) pi.stop(); }
+  else if (a === 'item_dealt' || a === 'item_go') handover.close(id, a === 'item_go' ? 'go' : 'click');
+  else if (a === 'fact_forget') { if (m.confirmed === true && id) await forgetFact(id); }
+  else if (a === 'test_line') { say(TEST_LINE, 'happy'); voiceLine(TEST_LINE, false, true); }
+  else if (a === 'show_private') { missionPrivate = [...tryv(() => openCommitments().filter((c) => c.private).map((c) => c.text), []), ...tryv(() => privateNotes(), [])].slice(0, 50); }
+  else if (a === 'hide_private') missionPrivate = null;
+  else if (a === 'open' && OPENABLE.includes(id)) missionOpenFile(id);
+  mission();
+}
+/** Roamies' own files, by name only, through safety.mjs (checkOwnOpen). */
+function missionOpenFile(id) {
+  const set = tryv(() => settingsNow(), null), folder = settingsFolder(HOME), day = new Date(), ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  const expected = { settings: settingsPath(HOME), reference: referenceFile(HOME), logs: LOG_DIR, records: path.join(folder, 'log'), 'local-only': LOCAL_ONLY_DOC, daily: set?.vault ? path.join(set.vault, set.dailyFolder ?? 'Daily', `${ymd}.md`) : '' };
+  const c = checkOwnOpen(id, expected, HOME);
+  logLine('mission_open', { id, ok: c.level === SAFE });
+  if (c.level !== SAFE) return;
+  if (c.how === 'reveal') reveal(c.path); else execFile(MAC ? '/usr/bin/open' : 'xdg-open', [c.path], () => {});
+}
+/** LOCAL-ONLY.md, shipped beside the bundled sidecar (bundle.sh); in a checkout, at the top of the repository. */
+const LOCAL_ONLY_DOC = [path.join(path.dirname(fileURLToPath(import.meta.url)), 'LOCAL-ONLY.md'), path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'LOCAL-ONLY.md')].find((p) => existsSync(p)) ?? '';
 
 const voiceConfig = () => send({ type: 'voice_config', enabled: VOICE_OK && config.voice && voiceReady(), mute: config.muteWhileTalking !== false, sound: !!config.sound, ...(NEEDS_MODEL ? { model: MODEL_DIR } : {}) });
 
@@ -2408,6 +2543,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim()) timing.heard(); // feature 23, stage 5: a typed request has no end of speech
   // The stand-down phrase and a closing phrase ("thanks") typed alone are taken as said (the owner, 2026-11-26).
   if (text?.trim() && isStandDown(text, ...standPhrase())) { standDownNow('typed'); return; }
+  if (text?.trim() && missionPhrase(text, 'typed')) return; // feature 21, part b: opens while stood down and while the settings can't be used
   if (text?.trim() && settingsGate(false)) return; // the owner, 2026-11-28: the settings can't be used
   if (text?.trim()) { standUp('typed'); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
@@ -2510,6 +2646,7 @@ async function onSpoken(text, area, window = null) {
   // Local-only build (feature 33): the stand-down phrase said alone. The shell acts on it first (stand.rs) and these
   // words never come; this is in case they do. Anything else said with the talk keys is a request, which ends it.
   if (isStandDown(text, ...standPhrase())) { ui({ kind: 'heard' }); standDownNow('phrase'); return; }
+  if (missionPhrase(text, 'voice')) { ui({ kind: 'heard' }); return; } // feature 21, part b
   if (settingsGate(true)) return; // the owner, 2026-11-28: the settings can't be used
   if (window == null) standUp('voice');
   // Local-only build (feature 22). Heard in an answer window (the helper marks those words with the window's id):
@@ -2649,6 +2786,10 @@ function shellMessage(m) {
   if (m.type === 'menu') onMenu(m.id).catch((e) => console.error('menu', e));
   else if (m.type === 'panel_open') { panelOpen = true; panelAt = Date.now(); logLine('panel_open', {}); refreshAuth().catch(() => {}).finally(() => panel()); }
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }
+  else if (m.type === 'mission_open') { if (!missionOn) { missionOn = true; missionAt = Date.now(); logLine('mission_open', {}); } missionPage = PAGES.includes(m.page) ? m.page : missionPage; send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }
+  else if (m.type === 'mission_page') { if (missionOn && PAGES.includes(m.page)) { missionPage = m.page; mission(); missionTick(); } }
+  else if (m.type === 'mission_act') { if (missionOn) missionAct(m).catch((e) => console.error('mission', e?.name ?? 'error')); }
+  else if (m.type === 'mission_closed') missionShut(m.why);
   else if (m.type === 'panel_closed') { panelOpen = false; logLine('panel_closed', { why: String(m.why ?? ''), ms: Date.now() - panelAt }); }
   else if (m.type === 'panel_key' && typeof m.key === 'string') {
     if (!gate.allows(m.provider, 'key') || (m.kind != null && m.kind !== m.provider)) return refuseOther('panel', 'key');
@@ -2671,7 +2812,7 @@ function shellMessage(m) {
     if (keep) ui({ kind: 'settle', hold: SETTLE_HOLD_SECONDS, ...(Number.isFinite(keep.spin) ? { spin: keep.spin } : {}) });
     uiReady = true; offerSettingsNotice(); offerKokoroNotice(); offerStandKeyNotice(); // Local-only build: what settings.json lacks, said once per start-up
   } else if (m.type === 'stand_down') standDownNow(m.by === 'key' ? 'key' : 'phrase'); // Local-only build (feature 33): from the shell
-  else if (m.type === 'memory') timing.memory(m); // feature 23, stage 5: the shell's memory reading (memory.rs)
+  else if (m.type === 'memory') { if (m.asked === 'mission') { if (missionOn) { missionMem = m; mission(); } } else timing.memory(m); } // feature 23, stage 5: the shell's memory reading (memory.rs)
   else if (m.type === 'speech_first') timing.firstSound(); // feature 23, stage 5: the reply's first sound played (voice-out.js)
   else if (m.type === 'presence') presenceSeen(m); // Local-only build (feature 31): idle seconds and the microphone, from the shell
   else if (m.type === 'keybind_error' && m.which === 'stand') standKeyNotice(m);

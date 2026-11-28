@@ -125,6 +125,24 @@ export function checkReveal(p, home, { keynote = false } = {}) {
   return { ...verdict(SAFE), path: abs };
 }
 
+/** Mission Control's "Open …" and "Show in Finder" (feature 21, part b): Roamies' own files and folders only, asked
+ *  for by name (the page never sends a path). expected: { name: the path the sidecar works out for it }. A file is
+ *  opened in its app only when it is a .json or .md file; a folder, or the day's note, is only shown in Finder. The
+ *  path must be exactly the expected one, exist, and not be reached through a link. → { level, reason, how, path }. */
+export const OWN_FILES = Object.freeze({ settings: 'open', reference: 'open', 'local-only': 'open', logs: 'reveal', records: 'reveal', daily: 'reveal' });
+export function checkOwnOpen(id, expected, home) {
+  if (typeof id !== 'string' || !Object.hasOwn(OWN_FILES, id)) return { ...verdict(BLOCK, 'Mission Control opens only Roamies\' own files.'), how: null, path: null };
+  const how = OWN_FILES[id], p = expected?.[id];
+  if (typeof p !== 'string' || !nodePath.isAbsolute(p)) return { ...verdict(BLOCK, 'There is no such file here.'), how, path: null };
+  let real;
+  try { real = fs.realpathSync(p); } catch { return { ...verdict(BLOCK, 'There is no such file here.'), how, path: p }; }
+  if (real !== nodePath.resolve(p)) return { ...verdict(BLOCK, 'That file is reached through a link, so I don\'t open it.'), how, path: p };
+  const dir = fs.statSync(real).isDirectory();
+  if (how === 'open' && (dir || !/\.(json|md)$/i.test(real))) return { ...verdict(BLOCK, 'Only a settings file or LOCAL-ONLY.md is opened.'), how, path: p };
+  if (id === 'daily') { const c = checkReveal(real, home); if (c.level !== SAFE) return { ...c, how, path: p }; }
+  return { ...verdict(SAFE), how, path: real };
+}
+
 /** write_file. Existing files need a yes; secrets, startup files and system folders never. */
 export function checkWrite(p, home, { exists = false } = {}) {
   home = slash(home);

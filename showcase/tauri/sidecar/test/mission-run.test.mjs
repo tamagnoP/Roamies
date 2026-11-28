@@ -1,0 +1,188 @@
+// Feature 21, part b: Mission Control with the real sidecar, signed in to a stand-in Anthropic on this Mac, the shell
+// and the page played by this test. Guarantee 11: opening it, or any page of it, makes no request to any model, sends
+// nothing anywhere, adds no line to the ledger and writes no setting. Run: npm run test:all. Clock-driven settings are
+// off or far away (LESSONS.md).
+//   - "bring up Mission Control" typed: the shell is told to open it; typed while stood down and while settings.json
+//     can't be used: the same. "close Mission Control": told to close it.
+//   - Every page, opened and chosen, refreshed on its timer: no request, no ledger line, no file written.
+//   - Controls that need nothing waiting: Say a test line, Show private items here and Hide them, Open by a name that
+//     isn't on the list; Stand down, as the phrase does.
+//   - Closed: nothing more is sent to the window, and its timer stops.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+
+const SIDECAR = new URL('..', import.meta.url).pathname;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 3 * 60_000) await sleep(left + 30_000); }
+
+/** A stand-in for Anthropic's messages API, streamed; every body kept. */
+async function standIn() {
+  const bodies = [];
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => { raw += d; }).on('end', () => {
+      bodies.push(raw);
+      let j = {}; try { j = JSON.parse(raw); } catch { /* not JSON */ }
+      const sys = JSON.stringify(j.system ?? '');
+      const text = /pick out what to remember/.test(sys) ? '{"facts": []}' : /You compress the older part/.test(sys) ? '{"summary": "A short talk.", "facts": []}' : 'Hello.';
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+      ev('message_start', { message: { id: `msg_${bodies.length}`, type: 'message', role: 'assistant', model: j.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 100, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } });
+      ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
+      ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text } });
+      ev('content_block_stop', { index: 0 });
+      ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } });
+      ev('message_stop', {});
+      res.end();
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { server, bodies, port: server.address().port };
+}
+
+const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mission-run-')));
+const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
+const bin = path.join(home, 'bin'), opened = path.join(home, 'opened.txt');
+fs.mkdirSync(bin);
+for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "$@" >> ${JSON.stringify(opened)}\n`, { mode: 0o755 });
+const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0' };
+const anthropic = await standIn();
+const dir = path.join(home, 'Documents', 'roamies-pi'), configFile = path.join(home, '.gg', 'sidekick.json'), settingsFile = path.join(dir, 'settings.json');
+const ledgerFile = path.join(home, '.gg', 'sidekick', 'ledger.jsonl');
+fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+execFileSync(process.execPath, ['--input-type=module', '-e', `
+  import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+  import { AuthStorage } from '@kenkaiiii/gg-core';
+  import { settingsDefaults } from './pi.mjs';
+  await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
+  const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
+  d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.limits.missionRefreshSeconds = 1;
+  d.mask = { people: ['Alice Example'], organisations: [], projects: ['Project Zebra'], other: [] }; d.masking = true;
+  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+`], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
+fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
+// A private to-do: its title is shown only after Show them here.
+fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c1', text: 'Call the clinic about the results', status: 'open', private: true, createdAt: Date.now(), kind: 'reminder' }] }));
+fs.writeFileSync(configFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+
+const out = [];
+const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
+const side = spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'ignore'] });
+readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } out.push(m); });
+const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
+const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
+const said = (from) => page(from).filter((m) => m.kind === 'say' || m.kind === 'notice').map((m) => m.text);
+const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 160)).join(' | ')})`); };
+const refusals = () => [...logText().matchAll(/ provider_refused (\{[^\n]*\})/g)].map((m) => JSON.parse(m[1]));
+async function typed(text) {
+  const from = out.length;
+  tell({ type: 'menu', id: 'ask' });
+  await waitFor(() => page(from).some((m) => m.kind === 'ask' && m.bar), 3000, 'the ask field');
+  tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
+  return from;
+}
+const pages = (from = 0) => out.slice(from).filter((o) => o.type === 'mission' && o.msg?.kind === 'page').map((o) => o.msg.page);
+const told = (from, type) => out.slice(from).filter((o) => o.type === type).length;
+const files = () => [configFile, settingsFile, ledgerFile, path.join(home, '.gg', 'auth.json')].map((f) => (fs.existsSync(f) ? `${f}:${fs.statSync(f).mtimeMs}:${fs.readFileSync(f, 'utf8').length}` : `${f}:none`)).join('|');
+let timer = null;
+try {
+  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await sleep(1500);
+
+  // ---- the phrase, typed
+  let from = await typed('Jarvis, bring up the Mission Control, please');
+  await waitFor(() => told(from, 'mission_show') === 1, 4000, 'told to open');
+  assert.equal(anthropic.bodies.length, 0, 'the phrase went to no model');
+  from = await typed('bring up the mission control slides');
+  await waitFor(() => anthropic.bodies.length === 1, 20_000, 'an everyday sentence goes to the model');
+  assert.equal(told(from, 'mission_show'), 0);
+  await waitFor(() => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'done'), 20_000, 'its reply');
+  await sleep(1500);
+
+  // ---- open, every page, the timer: no request, no ledger line, no file written
+  const bodies = anthropic.bodies.length, before = files(), ledgerBefore = fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8') : '';
+  from = out.length;
+  tell({ type: 'mission_open', page: 'overview' });
+  await waitFor(() => pages(from).length >= 1, 3000, 'the Overview');
+  for (const p of ['today', 'privacy', 'models', 'pi', 'memory', 'safeguards', 'settings']) { tell({ type: 'mission_page', page: p }); await waitFor(() => pages(from).some((x) => x.id === p), 3000, p); }
+  for (const p of pages(from)) assert.doesNotMatch(JSON.stringify(p), /couldn't be built/, `${p.id} builds`);
+  const pv = pages(from).find((p) => p.id === 'privacy');
+  assert.match(JSON.stringify(pv), /1 people, 1 projects/); assert.ok(!/Alice Example|Project Zebra/.test(JSON.stringify(pages(from))), 'never a masked word');
+  assert.match(JSON.stringify(pv), /"14:\d\d"|"\d\d:\d\d","request","Anthropic/, 'the earlier request is in the ledger table');
+  tell({ type: 'mission_page', page: 'overview' });
+  const t0 = pages(from).length;
+  await sleep(3500);
+  assert.ok(pages(from).length - t0 >= 2, 'the Overview refreshes on its timer (every second here)');
+  assert.ok(told(from, 'measure_memory') >= 2, 'and asks the shell for memory');
+  tell({ type: 'memory', asked: 'mission', processes: [{ pid: process.pid, parent: 1, name: 'node', mb: 50 }], webkit: [{ pid: 9, name: 'WebKit', mb: 80 }], pressure: 1, swapMB: 0 });
+  await waitFor(() => /page 80 MB/.test(JSON.stringify(pages(from).at(-1))), 3000, 'memory shown');
+  tell({ type: 'mission_page', page: 'settings' });
+  await sleep(300); const t1 = pages(from).length; await sleep(2500);
+  assert.equal(pages(from).length, t1, 'a page with no live value is not sent again');
+
+  // ---- controls that need nothing waiting
+  tell({ type: 'mission_page', page: 'privacy' }); await sleep(300);
+  // A private to-do: its title only after Show them here, and hidden again when a call starts (the microphone is on)
+  { const f = out.length; tell({ type: 'mission_page', page: 'privacy' }); await waitFor(() => pages(f).length > 0, 3000, 'privacy');
+    assert.ok(!/Call the clinic/.test(JSON.stringify(pages(f))), 'no private title before it is asked for');
+    tell({ type: 'mission_act', act: 'show_private' }); await waitFor(() => /Call the clinic/.test(JSON.stringify(pages(f).at(-1))), 3000, 'shown when asked');
+    clearInterval(timer); tell({ type: 'presence', idle: 1, mic: true, net: true });
+    await waitFor(() => !/Call the clinic/.test(JSON.stringify(pages(f).at(-1))), 3000, 'hidden again when a call starts');
+    assert.match(logText(), / mission_private_hidden \{"why":"call"\}/);
+    assert.ok(!logText().includes('Call the clinic'), 'never in the log');
+    beat(); timer = setInterval(beat, 1000); }
+  tell({ type: 'mission_act', act: 'show_private' }); tell({ type: 'mission_act', act: 'hide_private' });
+  tell({ type: 'mission_act', act: 'open', id: '../../etc/passwd' }); tell({ type: 'mission_act', act: 'open', id: 'reference' }); tell({ type: 'mission_act', act: 'rm_rf' });
+  tell({ type: 'mission_act', act: 'test_line' });
+  await waitFor(() => said(from).some((t) => /This is how I sound/.test(t)), 3000, 'the test line');
+  await sleep(800);
+  assert.equal(anthropic.bodies.length, bodies, 'no request: opening, pages, timer, controls');
+  assert.equal(fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8') : '', ledgerBefore, 'no ledger line');
+  assert.equal(files(), before, 'no file written: sidekick.json, settings.json, the ledger, auth.json');
+  assert.ok(!fs.existsSync(opened) || !/passwd/.test(fs.readFileSync(opened, 'utf8')), 'a name not on the list opens nothing');
+  assert.ok(!/rm_rf/.test(logText()), 'an unknown control isn\'t even logged');
+
+  // ---- Stand down from it, then the phrase while stood down; then with settings.json broken
+  tell({ type: 'mission_act', act: 'stand_down' });
+  await waitFor(() => / stand_down \{"by":"mission"/.test(logText()), 3000, 'stood down by Mission Control');
+  await waitFor(() => pages(from).at(-1)?.header?.state === 'Stood down', 3000, 'shown stood down');
+  from = await typed('bring up Mission Control');
+  await waitFor(() => told(from, 'mission_show') === 1, 3000, 'opens while stood down');
+  { const f = out.length; tell({ type: 'mission_page', page: 'overview' }); await waitFor(() => pages(f).length > 0, 3000, 'a page'); assert.equal(pages(f).at(-1).header.state, 'Stood down', 'and stand down goes on'); }
+  const good = fs.readFileSync(settingsFile, 'utf8');
+  fs.writeFileSync(settingsFile, good.replace('{', '{ oops'));
+  await sleep(1200);
+  from = await typed('bring up Mission Control');
+  await waitFor(() => told(from, 'mission_show') === 1, 3000, 'opens while settings.json can\'t be used');
+  from = out.length;
+  tell({ type: 'mission_page', page: 'settings' });
+  await waitFor(() => /The file can't be used/.test(JSON.stringify(pages(from).at(-1) ?? {})), 3000, 'its Settings page shows the line');
+  fs.writeFileSync(settingsFile, good);
+  from = await typed('close Mission Control');
+  await waitFor(() => told(from, 'mission_hide') === 1, 3000, 'told to close');
+
+  // ---- closed: nothing more is sent
+  tell({ type: 'mission_page', page: 'overview' }); await sleep(200);
+  tell({ type: 'mission_closed', why: 'phrase' });
+  await sleep(300); from = out.length; await sleep(2500);
+  assert.equal(pages(from).length, 0, 'nothing sent after closing'); assert.equal(told(from, 'measure_memory'), 0, 'its timer stopped');
+  tell({ type: 'mission_act', act: 'test_line' }); tell({ type: 'mission_page', page: 'pi' }); await sleep(500);
+  assert.equal(pages(from).length, 0, 'and a stray message from the page does nothing');
+  assert.equal(anthropic.bodies.length, bodies, 'still no request');
+  assert.ok(!/ uncaught| unhandled/.test(logText()), 'nothing uncaught');
+  assert.equal(side.exitCode, null, 'still running');
+  console.log('  the phrase (typed; stood down; settings broken), eight pages, the timer, the controls: no request, no ledger line, nothing written; closed: nothing sent');
+} finally {
+  clearInterval(timer);
+  try { side.kill('SIGKILL'); } catch { /* gone */ }
+  anthropic.server.close();
+  fs.rmSync(home, { recursive: true, force: true });
+}
+console.log('Mission Control, the sidecar run: passed');
+process.exit(0);

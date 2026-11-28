@@ -623,6 +623,48 @@ faces, hands, acts and sounds are deleted. The credit stays: "Based on Roamies b
   (the working day and today's blocks, in minutes from midnight, sent when they change, looked at every 30 s), `pi`
   (pi working or not). All from what is known on the Mac: no request.
 
+## Mission Control (feature 21, part b; the owner, 2026-11-28; guarantee 11)
+
+Mission Control is its own window: made when you ask for it and destroyed when you close it, with nothing kept
+running behind it.
+
+- **Opening it:** click the tray icon, open Roamies again (Finder, Raycast, the Dock), or say or type "bring up
+  Mission Control" with the usual small words around it ("Jarvis, bring up the Mission Control, please"). The phrase
+  is matched by code and never reaches a model. It opens while stood down (stand down goes on) and while settings.json
+  can't be used (its Settings page shows the line). The orb doesn't open it.
+- **Closing it:** Esc, its Close button, the window's own close, or "close Mission Control".
+- **The pages,** in this order: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards, Settings. Each is
+  built by code (`mission.mjs`) from what Roamies already has: the ledger, state.json, memory, the calendar, pi's
+  records, the settings, and the memory per process the shell reads (`memory.rs`). Today's dial is the working day
+  (`calendar.dayStart` to `dayEnd`), with its blocks, the lunch break and the now line.
+- **Nothing it does reaches out.** Opening it, or any page, makes no request to any model, sends nothing anywhere,
+  adds no line to the ledger and writes no file. `mission.mjs` imports nothing. The page's Content-Security-Policy
+  lets it reach only the shell.
+- **Refresh:** the Overview, Today and Models pages, which show a clock, a now line or memory, are sent again every
+  `limits.missionRefreshSeconds` (1 to 60, default 5) while shown. The other pages are sent again only when something
+  on them changes. While it is closed nothing is built or sent.
+- **Its controls,** each the same as the bubble, phrase or tool it stands for, with the same checks:
+
+  | Control | Does |
+  |---|---|
+  | Stand down | the same as the phrase (logged `stand_down {"by":"mission"}`) |
+  | Send, Don't send | the same as the Send bubble's buttons; a hand-off that can edit still goes only on your click |
+  | Stop pi now | the same as Stop |
+  | Dealt with, Let go | closes an open item, one ticked line in today's note, as today |
+  | Forget | removes one remembered fact, after a yes in the window |
+  | Say a test line | says one fixed line ("This is how I sound. …") |
+  | Show them here | shows the private to-dos' and notes' titles in this window only; hidden again on Hide them, when the window closes, or when a call starts (the microphone check `quietInCalls` uses, whether or not that setting is on) |
+  | Open …, Show in Finder | Roamies' own files by name only, through `checkOwnOpen` in safety.mjs: settings.json and the reference (opened in their app), LOCAL-ONLY.md (shipped beside the sidecar), the logs and pi's records folders and the day's note (shown in Finder only) |
+  | Copy | the undo command of the last hand-off that can edit. Roamies never runs it (guarantee 2) |
+
+  Logged `mission_open`, `mission_closed {why, ms}`, `mission_act {act}` and `mission_phrase {open, by}`: never a
+  title, a fact or a path.
+- **Masking:** the Privacy page shows how many words each group has, never the words.
+- **Screenshots:** Roamies' own screenshots leave every Roamies window out, Mission Control included
+  (`shared/shot.swift`, `isOurs`); the only window kept in one is the pen's panel when you ask about what you drew.
+  On macOS 13, where ScreenCaptureKit isn't used, the fallback (`screencapture`) takes the whole screen, Roamies
+  and Mission Control with it. Another app's screen sharing sees the window like any other.
+
 ## Where the character sits
 
 In its default and small sizes the character has a home: one fixed spot on the desktop, set by `home` in

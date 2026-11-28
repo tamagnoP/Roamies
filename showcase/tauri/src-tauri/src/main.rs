@@ -7,6 +7,7 @@
 mod linux;
 mod pipe;
 mod memory;
+mod mission;
 mod presence;
 mod sidecar;
 #[cfg(target_os = "macos")]
@@ -1722,6 +1723,14 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
             }
         }
         Some("panel_show") => show_panel(app, None, false),
+        // Feature 21, part b: Mission Control's page, and the phrases that open and close it.
+        Some("mission") => {
+            if let Some(m) = msg.get("msg") {
+                mission::to_page(app, m);
+            }
+        }
+        Some("mission_show") => mission::show(app),
+        Some("mission_hide") => mission::close(app, "phrase"),
         // Local-only build (feature 23): memory, read now (only while "measureRequests" is on, the sidecar asks).
         Some("measure_memory") => {
             let app = app.clone();
@@ -1845,8 +1854,8 @@ fn second_launch(app: &AppHandle, args: &[String]) {
         Some("panel") => show_panel(app, None, false),
         // The sidecar's to do: it knows whether voice is on and ready, and owns the ask bubble and the list.
         Some(action) => to_sidecar(app, &json!({ "type": "cli", "action": action })),
-        None if cfg!(target_os = "linux") => show_panel(app, None, false),
-        None => to_overlays(app, &json!({ "kind": "summon" })),
+        // Feature 21, part b: opening the app again opens Mission Control (the owner, 2026-11-28).
+        None => mission::show(app),
     }
 }
 
@@ -1866,7 +1875,7 @@ fn main() {
         .manage(TalkChord(Mutex::new(vec!["control".into(), "option".into()])))
         .manage(VoiceModel(Mutex::new(None)))
         .manage(PermGuide(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, page_drawn, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_hide, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
+        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, page_drawn, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_hide, esc_watch, relaunch, focus_guide, guide_aside, drag_window, mission::mission_close])
         .on_menu_event(|app, e| match e.id.as_ref() {
             "quit" => app.exit(0),
             "restart" => spawn_sidecar(app),
@@ -1889,8 +1898,8 @@ fn main() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, e| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = e {
-                        show_panel(tray.app_handle(), Some(rect), true);
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                        mission::show(tray.app_handle()); // feature 21, part b: the tray icon opens Mission Control
                     }
                 });
             #[cfg(target_os = "macos")]
@@ -1920,10 +1929,12 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("failed to run Roamies")
-        .run(|_, e| {
-            if matches!(e, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
-                sidecar::QUITTING.store(true, Ordering::SeqCst);
-            }
+        .run(|app, e| match e {
+            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => sidecar::QUITTING.store(true, Ordering::SeqCst),
+            // Feature 21, part b: Finder, Raycast or the Dock opening the running app again.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => mission::show(app),
+            _ => {}
         });
 }
 

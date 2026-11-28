@@ -309,6 +309,7 @@ export const LIMITS = {
   answerWindowSeconds: { default: 10, min: 3, max: 30 }, // how long the microphone stays open by itself after Roamies has asked something
   exchangeEndSeconds: { default: 20, min: 5, max: 600 }, // quiet time after Roamies' last reply that ends an exchange (a pending question is then raised)
   pendingKeepHours: { default: 24, min: 1, max: 720 }, // a question nobody answered is dropped when it is older than this
+  missionRefreshSeconds: { default: 5, min: 1, max: 60, whole: true }, // feature 21, part b: how often Mission Control's time-driven values (the clock, the now line, memory) refresh while a page with one is shown
   ledgerDays: { default: 90, min: 7, max: 3650, whole: true }, // feature 32: days of lines the ledger keeps (ledger.jsonl: one line per request to any model, never its content)
   spokenQuestionChars: { default: 200, min: 40, max: 1000, whole: true }, // characters of a question (or of a hand-off's first sentence) that are said aloud
   heardLineChars: { default: 80, min: 20, max: 300, whole: true }, // characters of a phrase that wasn't taken, as shown in the bubble's last line
@@ -886,6 +887,9 @@ export function createPi({ home = os.homedir(), userName = 'the user', say = () 
     // (or nothing heard) leaves the bubble as it was, ready for the next thing said or a click, any number of times.
     const voiced = new Promise((resolve) => {
       approval = {
+        // Feature 21, part b: Mission Control's card shows the same hand-off, and its Send and Don't send are clicks.
+        card: { prompt: body, mode, project: where, followUp: !!followUp, auto },
+        decide: (ok) => { by = 'click'; resolve(ok === true); },
         listening: false, closed: false, talked: false, // talked: they have said something, so the countdown is off for good
         // handsFree: heard in the answer window, not after a key press. Then a hand-off that can edit goes only on
         // "send" or "send it"; a read-only one on the send words. After a key press: the send words, and filler words
@@ -1292,6 +1296,9 @@ export function createPi({ home = os.homedir(), userName = 'the user', say = () 
     unheard() { if (!approval?.listening) return false; approval.answer(''); return true; },
     /** The Send bubble: null (none), 'listening' (open, and they are talking) or 'idle' (open, waiting). */
     bubble: () => (approval ? (approval.listening ? 'listening' : 'idle') : null),
+    /** Feature 21, part b: the hand-off waiting for Send, as Mission Control shows it, or null; and its two buttons. */
+    waiting: () => (approval?.card ? { ...approval.card } : null),
+    decide: (ok) => { approval?.decide?.(ok); },
     state: () => ({ working: job ? { prompt: job.prompt, mode: job.mode, project: job.project, since: job.at } : null, last }),
   };
 }

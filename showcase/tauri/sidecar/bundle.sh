@@ -18,4 +18,6 @@ rm -rf dist && mkdir -p dist/node_modules/@bokuweb
 cp -R node_modules/@bokuweb/zstd-wasm dist/node_modules/@bokuweb/
 # Local-only build (feature 16): the natural voice's helper script, run with the Python named in settings.json.
 cp kokoro_server.py dist/
+# Feature 21, part b: Mission Control's "Open LOCAL-ONLY.md".
+cp ../../../LOCAL-ONLY.md dist/
 echo '{"type":"module"}' > dist/package.json
