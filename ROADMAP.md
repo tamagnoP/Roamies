@@ -2394,6 +2394,18 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   - (3) built: `mission.rs` `bring_back`: the app made active, the window deminiaturized if it is in the Dock, then
     made key and put in front; used by the phrase, the tray click, a second launch and reopening (`cargo test`).
     TESTS.md: "Fixes after installing next", checks 1 to 5.
+  - (7) measured, nothing built: `kokoro.speed` 0.95 (default 1.05); between sentences the helper adds 0.000 s (each
+    next sentence is made long before the one before ends, and the reply's text was complete before its first sound
+    in every turn measured); the pause is Kokoro's own silence, about 0.25 s before and 0.55 s after every piece (0.81
+    to 0.83 s per boundary), and a sentence over 120 characters is cut into pieces with the same pause inside it.
+    Proposed: trim each piece's silence in `kokorovoice.mjs` (waits for his yes).
+  - (1) and (6) planned, nothing built. (1): "tick it off", "mark it done", "that's done", "<title> is done" decided by
+    code on both routes before any request, "it"/"that" resolved by code (check-in, block, last tool), done in both
+    places; a dropped Roamies task kept reachable while its Super Productivity task is open; from feature 39 the
+    mark/unbook rows and the unconfirmed-claim check for to-dos and the calendar; the rest of 39 waits. (6): the
+    persona line replaced (a question only when the answer is needed or before a yes), courtesy endings open no
+    answer window, a bare "no" ends the exchange by code, filler-only words never sent. Report:
+    `2026-11-28_2039_fixes-after-install-report-and-plans-1-and-6.md`.
 
 ## 6. Still to test
 
