@@ -1,0 +1,191 @@
+// The owner, 2026-11-28 21:26, with the real sidecar signed in to a stand-in Anthropic on this Mac; the shell and the
+// page played by this test. Run: npm run test:all. Clock-driven settings are off or far away (LESSONS.md).
+//   - Item 1: "tick off <title>, <a reason>" typed: done by code, no request, the app's line. "tick it off" with nothing
+//     to point at goes to the model; right after a request whose tool made a to-do, it is that one, by code.
+//   - Item 6: a courtesy question keeps no card; a bare "no" gets "Very good." and no request; "So" alone is dropped.
+//   - The unbacked claims: "Standing down", "Bringing up Mission Control", "marked as done" with no tool: replaced by
+//     the app's line, the claim never shown.
+//   - The two tools: stand_down stands Roamies down; open_mission_control tells the shell to show the window; either
+//     ends the request, with no call after it.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+
+const SIDECAR = new URL('..', import.meta.url).pathname;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 3 * 60_000) await sleep(left + 30_000); }
+
+/** A stand-in for Anthropic's messages API, streamed: the newest words choose the reply (text, tool calls, or both). */
+async function standIn() {
+  const bodies = [];
+  const answer = (j) => {
+    const sys = JSON.stringify(j.system ?? ''), last = j.messages?.at(-1);
+    const parts = Array.isArray(last?.content) ? last.content : [{ type: 'text', text: String(last?.content ?? '') }];
+    const said = parts.filter((p) => p.type === 'text').map((p) => p.text).at(-1) ?? '';
+    if (/pick out what to remember/.test(sys)) return { side: true, text: '{"facts": []}' };
+    if (/You compress the older part/.test(sys)) return { side: true, text: '{"summary": "A short talk.", "facts": []}' };
+    if (parts.some((p) => p.type === 'tool_result')) return { text: 'Saved.' };
+    if (/water the plants/.test(said)) return { tools: [['remember_commitment', { text: 'Water the plants', kind: 'commitment' }]] };
+    if (/how are you/.test(said)) return { text: 'All well, thank you. Anything else?' };
+    if (/be quiet for a while/.test(said)) return { text: 'Standing down. Call me when you need me.' };
+    if (/control room please/.test(said)) return { text: 'Bringing up Mission Control now.' };
+    if (/report as finished/.test(said)) return { text: 'The report is marked as done on your list.' };
+    if (/take a break/.test(said)) return { text: 'Standing down.', tools: [['stand_down', {}]] };
+    if (/open the control room/.test(said)) return { tools: [['open_mission_control', {}]] };
+    return { text: 'Noted.' };
+  };
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => { raw += d; }).on('end', () => {
+      let j = {}; try { j = JSON.parse(raw); } catch { /* not JSON */ }
+      const a = answer(j);
+      if (!a.side) bodies.push(raw);
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+      ev('message_start', { message: { id: `msg_${bodies.length}`, type: 'message', role: 'assistant', model: j.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 100, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } });
+      let index = 0;
+      if (a.text) { ev('content_block_start', { index, content_block: { type: 'text', text: '' } }); ev('content_block_delta', { index, delta: { type: 'text_delta', text: a.text } }); ev('content_block_stop', { index }); index++; }
+      for (const [name, input] of a.tools ?? []) {
+        ev('content_block_start', { index, content_block: { type: 'tool_use', id: `toolu_${bodies.length}_${index}`, name, input: {} } });
+        ev('content_block_delta', { index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } });
+        ev('content_block_stop', { index }); index++;
+      }
+      ev('message_delta', { delta: { stop_reason: a.tools ? 'tool_use' : 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } });
+      ev('message_stop', {});
+      res.end();
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { server, bodies, port: server.address().port };
+}
+
+const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'questions-run-')));
+const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0' };
+const anthropic = await standIn();
+const dir = path.join(home, 'Documents', 'roamies-pi');
+fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+execFileSync(process.execPath, ['--input-type=module', '-e', `
+  import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+  import { AuthStorage } from '@kenkaiiii/gg-core';
+  import { settingsDefaults } from './pi.mjs';
+  await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
+  const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
+  d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false;
+  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+`], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
+fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
+const memFile = path.join(home, '.gg', 'sidekick', 'memory.json');
+fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c_test1', text: 'Test number one', due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' }] }));
+fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+
+const out = [];
+const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
+const side = spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'ignore'] });
+readline.createInterface({ input: side.stdout }).on('line', (l) => {
+  let m; try { m = JSON.parse(l); } catch { return; }
+  out.push(m);
+  if (m.type === 'ui' && m.msg?.kind === 'speech' && m.msg.mark) tell({ type: 'speech_mark', mark: m.msg.mark });
+});
+const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
+const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
+const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
+const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
+const keeps = (from) => page(from).filter((m) => m.kind === 'keep').map((m) => m.on);
+const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
+const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 160)).join(' | ')})`); };
+const count = (re) => (logText().match(re) ?? []).length;
+const done = (n) => count(/ request_done \{/g) >= n;
+async function typed(text) {
+  const from = out.length;
+  tell({ type: 'menu', id: 'ask' });
+  await waitFor(() => page(from).some((m) => m.kind === 'ask' && m.bar), 3000, 'the ask field');
+  tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
+  return from;
+}
+let timer = null;
+try {
+  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await sleep(1500);
+  const sir = '(?:, sir)?';
+
+  // ---- item 1: the done words by code; "it" with nothing to point at goes to the model
+  let from = await typed('Jarvis, can you please tick off the test number one that we had scheduled for today? I will not be able to do it.');
+  await waitFor(() => said(from).length > 0, 4000, 'the line');
+  assert.match(said(from)[0], new RegExp(`^"Test number one" is done${sir}\\.$`), said(from).join(' | '));
+  assert.equal(mem().commitments.find((c) => c.id === 'c_test1').status, 'done', 'marked done, not dropped');
+  assert.match(logText(), / done_by_code \{"how":"title","asked":false\}\n/);
+  await sleep(800); assert.equal(anthropic.bodies.length, 0, 'no request');
+  from = await typed('tick it off');
+  await waitFor(() => done(1), 20_000, '"it" with nothing to point at: to the model');
+  assert.equal(anthropic.bodies.length, 1);
+  from = await typed('add a to-do to water the plants');
+  await waitFor(() => done(2), 20_000, 'a to-do made by a tool');
+  const water = mem().commitments.find((c) => c.text === 'Water the plants');
+  assert.ok(water && water.status === 'open');
+  from = await typed('tick it off, please');
+  await waitFor(() => said(from).length > 0, 4000, 'the line');
+  assert.match(said(from)[0], new RegExp(`^"Water the plants" is done${sir}\\.$`), 'the one the last request\'s tool made');
+  assert.equal(mem().commitments.find((c) => c.id === water.id).status, 'done');
+  await sleep(800); assert.equal(anthropic.bodies.length, 3, 'two calls for the to-do (the tool, then its result), none for "tick it off"');
+
+  // ---- item 6: a courtesy question keeps no card; "no" alone and "So" alone go nowhere
+  from = await typed('how are you');
+  await waitFor(() => done(3), 20_000, 'a reply ending with a courtesy question');
+  await sleep(800);
+  assert.deepEqual(keeps(from), [], 'no card kept for "Anything else?"');
+  from = await typed('no');
+  await waitFor(() => said(from).length > 0, 4000, 'the short line');
+  assert.match(said(from)[0], new RegExp(`^Very good${sir}\\.$`));
+  from = await typed('So');
+  await waitFor(() => / filler_dropped \{"by":"typed"\}/.test(logText()), 4000, 'hesitation dropped');
+  await sleep(800);
+  assert.deepEqual(said(from), [], 'nothing said'); assert.equal(anthropic.bodies.length, 4, 'neither "no" nor "So" went to a model');
+
+  // ---- the claims nothing backed: replaced by the app's line, never shown
+  from = await typed('be quiet for a while');
+  await waitFor(() => done(4), 20_000, 'a reply claiming to stand down');
+  await waitFor(() => /stood down/.test(shown(from)), 3000, 'replaced');
+  assert.doesNotMatch(shown(from), /Standing down/); assert.match(shown(from), /I haven't stood down: nothing was stopped\. Say "stand down" if you want that\./);
+  assert.match(shown(from), /Call me when you need me\./, 'the rest of the reply goes on');
+  assert.equal(state().standDown, undefined, 'and nothing stood down');
+  from = await typed('the control room please');
+  await waitFor(() => done(5), 20_000, 'a reply claiming Mission Control');
+  await waitFor(() => /isn't open/.test(shown(from)), 3000, 'replaced');
+  assert.doesNotMatch(shown(from), /Bringing up/); assert.ok(!out.slice(from).some((m) => m.type === 'mission_show'));
+  from = await typed('mark the report as finished');
+  await waitFor(() => done(6), 20_000, 'a reply claiming a change to the list');
+  await waitFor(() => /Nothing was changed/.test(shown(from)), 3000, 'replaced');
+  assert.doesNotMatch(shown(from), /marked as done/);
+  assert.equal(count(/ claim_replaced \{"kind":"(?:stand|mission|todo)"\}/g), 3);
+
+  // ---- the two tools: each does what its phrase does and ends the request, with no call after it
+  let n = anthropic.bodies.length;
+  from = await typed('open the control room');
+  await waitFor(() => out.slice(from).some((m) => m.type === 'mission_show'), 8000, 'the shell is told to show Mission Control');
+  await sleep(2000);
+  assert.equal(anthropic.bodies.length, n + 1, 'one call: none after the tool');
+  assert.match(logText(), / mission_phrase \{"open":true,"by":"tool"\}\n/);
+  n = anthropic.bodies.length;
+  from = await typed('take a break');
+  await waitFor(() => state().standDown?.on === true, 8000, 'stood down');
+  assert.match(logText(), / stand_down \{"by":"tool",/);
+  await sleep(2000);
+  assert.equal(anthropic.bodies.length, n + 1, 'one call: none after the tool');
+  assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === true && m.clear === true), 'the screen cleared, as for the phrase');
+  from = await typed('Jarvis, wake up');
+  await waitFor(() => state().standDown === undefined, 5000, 'it ends');
+  assert.doesNotMatch(logText(), /tick off|water the plants|control room|be quiet/i, 'no words in the log');
+} finally {
+  clearInterval(timer);
+  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  anthropic.server.close();
+  fs.rmSync(home, { recursive: true, force: true });
+}
+console.log('done words by code, fewer questions, unbacked claims and the two tools, the sidecar run: passed');

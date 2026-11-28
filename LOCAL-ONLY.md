@@ -634,6 +634,10 @@ running behind it.
   is matched by code and never reaches a model. It opens while stood down (stand down goes on) and while settings.json
   can't be used (its Settings page shows the line). The orb doesn't open it.
 - **Closing it:** Esc, its Close button, the window's own close, or "close Mission Control".
+- **Claude's tool** (the owner, 2026-11-28 21:26): `open_mission_control`, with no arguments, for a wording the phrase
+  doesn't match. It does exactly what the phrase does (logged `mission_phrase {open: true, by: "tool"}`) and ends the
+  request at once, so no request follows the opening (guarantee 11) and no more ledger lines than the request that
+  called it, which was made for his words anyway.
 - **The pages,** in this order: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards, Settings. Each is
   built by code (`mission.mjs`) from what Roamies already has: the ledger, state.json, memory, the calendar, pi's
   records, the settings, and the memory per process the shell reads (`memory.rs`). Today's dial is the working day
@@ -893,7 +897,10 @@ Roamies asks the oldest pending question again, one at a time, spoken and with i
 
 Say "stand down" or press ⌃⌥. (Control-Option-Period), and Roamies stops everything at once. The phrase and the
 shortcut are settings (`standDown`). Code decides it; the model is never asked. (`standdown.mjs`; the shell's half
-is `src-tauri/src/stand.rs` and `voice.rs`.)
+is `src-tauri/src/stand.rs` and `voice.rs`.) One addition (the owner, 2026-11-28 21:26): Claude has a tool,
+`stand_down`, with no arguments, for a misheard or unusual wording ("Jarvis, could you go quiet for a bit"): it does
+exactly what the phrase does (logged `stand_down {by: "tool", …}`) and ends the request, so nothing more is asked of
+the model. The phrase itself is still never sent.
 
 **The phrase counts only when it is all you said.** Small words around it are fine, in any order: the one table of
 small words every phrase answered by code shares (see "Small words" below), the persona's name and its form of
@@ -1088,6 +1095,20 @@ and the conversation so far. Two things keep that from growing without end.
   the to-do list are never in it.
 
 ## Safeguards
+
+**Claims nothing backed** (the owner, 2026-11-28 21:26; brought forward from feature 39; `claims.mjs`). On Claude's
+route, a sentence of the reply that says a to-do or the calendar was changed (done, dropped, removed, cleared, moved,
+booked, off the calendar, in Roamies or in Super Productivity), that Roamies has stood down, or that Mission Control
+is open or coming up, is shown and said only once a tool in that request has done it (a to-do or calendar tool,
+`stand_down`, `open_mission_control`; a tool that failed backs nothing). Until then it waits, with what follows it, so
+the order is kept; if the request ends with nothing done, it is replaced, where it stood, by one line worded by code:
+"Nothing was changed in that request. Ask me to mark it done or take it off the calendar if you want that.", "I
+haven't stood down: nothing was stopped. Say "stand down" if you want that." or "Mission Control isn't open. Say
+"bring up Mission Control" if you want it." Every other sentence goes on as it comes, a sentence at a time (the
+voice already speaks a sentence at a time, so it is not later; the bubble's text now appears a sentence at a time).
+A short "Done." counts as a claim only when the request or the reply so far is about the list or the calendar.
+Logged as `claim_replaced {kind}`. Not covered: the local route (it has its own checks), and claims about anything
+else.
 
 **Undo snapshots.** Before a "Can edit" hand-off, Roamies saves the project as it is: the tracked files with their
 uncommitted changes, plus new files up to 2 MB each that `.gitignore` doesn't exclude. It is stored as a git ref,
@@ -1567,6 +1588,31 @@ ways like a to-do of its own.
   included. Roamies only forgets it, and says so in one line. It is not brought back while it stays open in the
   app, and it still counts as taken time. (It was yours before Roamies knew of it; taking it off Roamies' list
   means "stop tracking this", not "undo it".)
+- **A to-do Roamies made, taken off its list while its task is still open in the app** (the owner, 2026-11-28 21:26):
+  it stays reachable, as "dropped here, open in Super Productivity". The tie is kept and the block's time is cleared
+  once. A bubble of the app's own asks once, with buttons: "<title> is dropped here. Close it in Super Productivity
+  too?" "Close it" marks the task done there and the tie goes. "Leave it" leaves it, with a line: "<title> is off my
+  list, but its task is still open in Super Productivity, without a time. "Mark it done" closes it there too." Not
+  answered, the question is kept and asked again later. Meanwhile "mark it done", `update_commitment` with status
+  done, or the done words below close it in both places; `list_commitments` with its words lists it apart; the
+  outline counts it, without its title; a block tool says what to do instead of "no such to-do"; the entry is not
+  cleared at midnight. When the model drops one, the tool's own result tells it the task is still open there and
+  that the app asks. The tie goes without a word once the task is done, archived or deleted in the app. Log:
+  `calendar_dropped_open`, `calendar_close_too {yes}`, `calendar_unlinked {why: "closed there" | "done in the app"}`.
+- **"Tick it off"** (the owner, 2026-11-28 21:26; `donewords.mjs`): "tick it off", "tick that off", "tick off
+  <title>", "tick <title> off", the same with "check" and "cross", "mark it (as) done", "mark that done", "mark <title>
+  (as) done", "that's done", "it's done", "that one's done", "<title> is done", "I've finished <title>", "I'm done with
+  it / that / <title>" are decided by code before any request, on Claude's route and the local route alike, with the
+  small words around them. Only the first clause counts: "tick it off, I won't manage it" closes it, as long as what
+  follows asks for nothing (no question, no request such as "and book another"). "Done" said alone is only the answer
+  to a check-in, as before. A title is the to-do's whole title, maybe followed by a description of it ("the test
+  number one that we had scheduled for today"). "It" and "that" are worked out by code: the to-do a check-in has just
+  asked about (in the last 30 minutes), then a block under way or ended in the last 30 minutes, then what the last
+  request's tools named or made; the first that gives exactly one wins, two or three are asked about with buttons,
+  and with none the words go on to the model as before. It is marked done as a check-in's "Done" marks it (a block
+  still to come is freed), Super Productivity follows, and one line worded by code says so: ""<title>" is done, here
+  and in Super Productivity.", "… is done here; Super Productivity gets it when it's open." or ""<title>" is done."
+  Log: `done_by_code {how, asked}`, never the words.
 - The same title twice: a to-do that has no task yet and an open task that has no to-do, of the same title (capitals,
   spaces and a leading "the" aside), one of each, are linked instead of a second task being made; where they
   differ, the app's title and deadline are taken. Two tasks of the same title in the app are two to-dos: nothing is

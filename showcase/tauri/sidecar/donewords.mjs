@@ -1,0 +1,130 @@
+// The owner, 2026-11-28 21:26 (item 1 of 20:17): "tick it off", "mark it done", "that's done", "<title> is done" and
+// the like are decided by code before any request, on Claude's route and the local route alike, and mark the to-do
+// done here and its task in Super Productivity. Brought forward from feature 39 (checks.mjs's "mark" row on Claude's
+// route), with "it" and "that", and the small words every phrase answered by code shares (phrases.mjs).
+//
+// Only the first clause is judged: for him "tick it off" means close it, whatever reason follows ("tick it off, I won't
+// manage it"), as long as what follows asks for nothing (no question, no request). "Done" said alone is not here: it
+// is the answer to a check-in (checkin.mjs), as before. Pure: no state and no I/O.
+import { SMALL_PAIRS, SMALL_WORDS, phraseWords } from './phrases.mjs';
+
+export const DONE_WORDS = Object.freeze([
+  'tick it off', 'tick that off', 'tick off <title>', 'tick <title> off', 'check it off', 'check that off', 'check off <title>', 'check <title> off',
+  'cross it off', 'cross that off', 'cross off <title>', 'cross <title> off', 'mark it done', 'mark it as done', 'mark that done', 'mark that as done', 'mark <title> (as) done',
+  "that's done", "it's done", "that one's done", '<title> is done', "I've finished <title>", "I'm done with it", "I'm done with that", "I'm done with <title>",
+]);
+const IT = new Set(['it', 'that', 'that one']);
+const FRAMES = [
+  /^(?:tick|check|cross) (?<it>it|that) off$/,
+  /^(?:tick|check|cross) off (?<slot>.+)$/,
+  /^(?:tick|check|cross) (?<slot>.+) off$/,
+  /^mark (?<it>it|that) (?:as )?done$/,
+  /^mark (?<slot>.+?) (?:as )?done$/,
+  /^(?<it>thats|its|that ones) done$/,
+  /^(?<slot>.+) is done$/,
+  /^(?:ive|i have) finished (?<slot>.+)$/,
+  /^(?:im|i am) done with (?<it>it|that)$/,
+  /^(?:im|i am) done with (?<slot>.+)$/,
+];
+// What may follow a title in the slot without making it another thing: a description of it ("the test number one that
+// we had scheduled for today"), or the day.
+const DESCRIBED = /^(?:(?:that|which|we|i) .+|(?:for|from|on) (?:today|tonight|this morning|this afternoon|the calendar|my calendar|my list)|today|tonight)$/;
+// What makes the rest of the sentence ask for something: a question, a request said to him, or a clause that starts
+// with what to do.
+const ASKING_PAIRS = /\b(?:can|could|would|will) you\b/;
+const ASKING_START = new Set(['book', 'schedule', 'add', 'remind', 'move', 'put', 'make', 'create', 'open', 'show', 'tell', 'send', 'ask', 'take', 'mark', 'tick', 'check', 'cross', 'delete', 'remove', 'drop', 'write', 'note', 'call', 'email', 'find', 'search', 'read', 'set', 'change', 'rename', 'plan', 'sort', 'list', 'reschedule', 'push', 'cancel', 'clear', 'give', 'let', 'please', 'what', 'when', 'where', 'which', 'who', 'how', 'why', 'is', 'are', 'do', 'does', 'did', 'can', 'could', 'should', 'shall', 'would', 'will', 'then', 'also', 'instead', 'and']);
+
+const words = (t) => phraseWords(t).join(' ');
+const bare = (t) => words(t).replace(/^(?:the|my) /, '');
+/** The small words and pairs at the start (and the small words at the end) of a clause taken off. */
+function core(clause, fill) {
+  const w = phraseWords(clause), f = new Set(fill);
+  let a = 0, b = w.length;
+  for (;;) {
+    const pair = SMALL_PAIRS.find((p) => p.every((x, j) => w[a + j] === x));
+    if (pair) { a += pair.length; continue; }
+    if (a < b && f.has(w[a])) { a++; continue; }
+    break;
+  }
+  while (b > a && f.has(w[b - 1])) b--;
+  return w.slice(a, b).join(' ');
+}
+/** The sentence cut after its first clause: [first, rest]. The small words and the persona's name at its start (with
+ *  their commas) don't end it. */
+export function firstClause(text, fill = SMALL_WORDS) {
+  const raw = String(text ?? '').trim(), f = new Set(fill);
+  let i = 0;
+  // the small words at the start, with what follows them (commas, spaces), are passed over
+  for (const m of raw.matchAll(/[\p{L}\p{N}'’`]+|[^\p{L}\p{N}'’`]+/gu)) {
+    const tok = m[0];
+    if (/^[\p{L}\p{N}'’`]+$/u.test(tok) && !f.has(tok.toLowerCase().replace(/['’`]/g, '')) && !['can', 'could', 'you'].includes(tok.toLowerCase())) break;
+    if (!/^[\p{L}\p{N}'’`]+$/u.test(tok) && /[.?!;]/.test(tok)) break;
+    i = m.index + tok.length;
+  }
+  const after = raw.slice(i);
+  const cut = /[.?!;]|,\s|\s(?:because|cause|since)\s|\sas\s(?!done\b)|\s[-–—]\s/iu.exec(after);
+  return cut ? [raw.slice(0, i + cut.index), after.slice(cut.index).replace(/^[\s.?!;,:–—-]+/u, '')] : [raw, ''];
+}
+/** Whether what follows the first clause asks for nothing: no question mark, no request said to him, and no clause of
+ *  it that starts with something to do or a question word. */
+export function asksNothing(rest, fill = SMALL_WORDS) {
+  const r = String(rest ?? '');
+  if (!r.trim()) return true;
+  if (/[?？]/.test(r) || ASKING_PAIRS.test(words(r))) return false;
+  const f = new Set(fill);
+  for (const clause of r.split(/[,.;!:]|\s(?:and|but|so|then)\s/u)) {
+    const w = phraseWords(clause).filter((x) => !f.has(x));
+    if (w.length && ASKING_START.has(w[0])) return false;
+  }
+  return true;
+}
+
+/**
+ * What his words ask to mark done. items: the to-dos that can be marked ([{ id, title }]: the open ones and those
+ * dropped here whose tasks are still open in Super Productivity). fill: the small words (smallFill).
+ * → null (not the done words: the request goes on as before), { it: true } (it, that: the caller works out which),
+ *   { id, title } (one to-do), or { which: [{ id, title }] } (more than one has that title).
+ */
+export function doneAsk(text, { items = [], fill = SMALL_WORDS } = {}) {
+  const [first, rest] = firstClause(text, fill);
+  if (!asksNothing(rest, fill)) return null;
+  const c = core(first, fill);
+  if (!c) return null;
+  for (const re of FRAMES) {
+    const m = re.exec(c);
+    if (!m) continue;
+    if (m.groups.it) return { it: true };
+    const slot = bare(m.groups.slot);
+    if (IT.has(slot)) return { it: true };
+    const hits = [...new Map(items.filter((i) => {
+      const t = bare(i.title);
+      return t && (slot === t || (slot.startsWith(`${t} `) && DESCRIBED.test(slot.slice(t.length + 1))));
+    }).map((i) => [i.id, i])).values()];
+    if (hits.length === 1) return { id: hits[0].id, title: hits[0].title };
+    if (hits.length > 1) return { which: hits.slice(0, 3) };
+    return null;
+  }
+  return null;
+}
+
+/** Which to-do "it" or "that" means, by code: the first level that has exactly one wins; a level with two or three
+ *  is asked about; none: null (the request goes on as before). levels: [[{ id, title }], …], most likely first (the
+ *  to-do a check-in has just asked about; a block under way or just ended; what the last request's tools touched).
+ *  → { id, title } | { which: [...] } | null */
+export function whichIt(levels) {
+  for (const level of levels) {
+    const uniq = [...new Map((level ?? []).filter((x) => x?.id).map((x) => [x.id, x])).values()];
+    if (uniq.length === 1) return uniq[0];
+    if (uniq.length > 1) return { which: uniq.slice(0, 3) };
+  }
+  return null;
+}
+
+/** The line said after it is done, worded by code. where: 'both' (here and in the app), 'here' (the app gets it when
+ *  it's open), 'only' (it has no task in the app). */
+export function doneLine(title, where) {
+  const q = `"${String(title).replace(/\s+/g, ' ').trim()}"`;
+  return where === 'both' ? `${q} is done, here and in Super Productivity.` : where === 'here' ? `${q} is done here; Super Productivity gets it when it's open.` : `${q} is done.`;
+}
+/** The question when more than one to-do could be meant. */
+export const whichQuestion = (list) => `Which one is done: ${list.map((x) => `"${x.title}"`).join(list.length > 2 ? ', ' : ' or ').replace(/, ([^,]*)$/, ' or $1')}?`;
