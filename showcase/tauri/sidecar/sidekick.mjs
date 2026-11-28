@@ -795,8 +795,10 @@ tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...
 // The owner, 2026-11-28 21:26: which to-dos a request's tools named or made, for "tick it off" after it (doneAsked).
 const TOUCHING = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority']);
 tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : { ...t, execute: async (args, ...rest) => {
+  const before = new Set(tryv(() => openCommitments().map((c) => c.id), []));
   const out = await t.execute(args, ...rest);
-  touchTodo(args?.id ?? args?.todo ?? (/^Saved as (\S+?)[,.]/.exec(String(out ?? ''))?.[1]));
+  touchTodo(args?.id ?? args?.todo);
+  for (const c of tryv(() => openCommitments(), [])) if (!before.has(c.id)) touchTodo(c.id); // one it made (a new to-do, a block's new task)
   return out;
 } })));
 leanTools(tools, { describe: SHORT(userName) }); // Local-only build (feature 23, stage 1): short schemas for every model, our own descriptions in shorter words (lean.mjs)

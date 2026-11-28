@@ -63,4 +63,6 @@ assert.match(side, /return \[pick\(checked\), pick\(blocks\), pick\(todoTouched\
 assert.match(side, /await markDone\(t\.id\);/, 'marked done as a check-in\'s "Done" marks it');
 assert.match(side, /const TOUCHING = new Set\(\['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority'\]\);/);
 
+assert.match(side, /for \(const c of tryv\(\(\) => openCommitments\(\), \[\]\)\) if \(!before\.has\(c\.id\)\) touchTodo\(c\.id\);/, 'a to-do a tool made (a block\'s new task) counts as touched');
+
 console.log('the done words by code: passed');
