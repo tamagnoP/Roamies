@@ -2370,6 +2370,18 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   the artboard's layout (`send-card.js`, ten countdown ticks). TESTS.md: part (b) checks 11 to 16 and the memory
   steps for the live run. `test:all` passed on `1f307cd`; `mission-control` fast-forwarded into `next` and pushed.
   Report: `2026-11-28_1847_network-guard-panel-deleted-send-bubble-report.md`.
+- **2026-11-28 20:17, the owner after installing `next` (37f8b97)**: the look, Mission Control, the settings notice and
+  line and Jarvis's voice from the first word are right; hand check 13 passes (his screenshot shows Mission Control
+  black with `hideFromSharing` on). Seven faults and changes on one branch off `next` (`fixes-after-install`), a plan
+  first only for 1 and 6: (1) "tick it off" never marks the task done in Super Productivity: decided by code on
+  Claude's route too, done in both places, no open task orphaned without saying so, and what to bring forward from
+  feature 39; (2) a card he was just asked about stays until answered, dropped or another request; (3) Mission Control
+  un-minimised and brought to the front by the phrase, the tray click and reopening the app; (4) "Jarvis, wake up"
+  answered by code (stand down ends, the held summary said, no request), phrases proposed; (5) times spoken as words
+  in the voice step for both models; (6) a plan: a question only when an answer is needed, and what a bare yes or no
+  does after one nobody needed; (7) the voice's speed setting reported and the pauses between sentences measured,
+  with a fix proposed for the helper's share. The plan for 42 to 45 and the switches table come after. Saved:
+  `2026-11-28_2017_owner-faults-after-installing-next.md`.
 
 ## 6. Still to test
 
