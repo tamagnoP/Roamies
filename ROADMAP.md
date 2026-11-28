@@ -2299,6 +2299,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   guarantee 11 in CLAUDE.md. Tests: `mission`, `mission-page`, `mission-run` (no request, no ledger line, nothing
   written), safety cases, two Rust tests. Still to come: the old panel's deletion with the tray menu's switches and
   the keys list, the Send bubble's artboard layout, the memory measurement, the network guard (waits for his yes).
+  Report: `2026-11-28_1707_guarantee-12-merged-and-mission-control-first-build.md`.
 
 ## 6. Still to test
 
