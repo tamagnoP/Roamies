@@ -2422,6 +2422,23 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   no arguments, open Mission Control and stand down, each doing exactly what the phrase does; say whether either
   touches a guarantee. Order: items 1 and 6 and the above; his screenshot list A to L; the voice blend; the switches;
   44, 42, 45, 43. Saved: `2026-11-28_2126_owner-answers-items-1-6-r1-r6-tools-and-order.md`.
+  - R4 built (`448d54c`): Kokoro's silence at each piece's ends cut (0.05 s kept before, 0.25 s after a sentence,
+    0.12 s after a cut); only silence goes, byte for byte (`test/kokoro-trim.test.mjs`); measured with the real model at
+    speed 1.05: 0.30 s between sentences, 0.17 s inside a long one, the helper never late.
+  - The small-words table, R2, R3, the bare "no", hesitation built (`bef0c91`): `smallwords.json` read by
+    `phrases.mjs` and sent to the shell with the pairs (`stand.rs` matches with them; its tests read the file); used by
+    stand down, wake up, Mission Control (with "bring"), private mode and back to Claude, closing, dismissals, the bare
+    "no", the done words, review, waiting and "what left the Mac"; "Very good." with the address for "no", "no
+    thanks", "nope", "nothing", "all good"; "so", "um" and the like alone never sent (`test/phrases.test.mjs`).
+  - Item 6 built (`7824e5d`): the persona's line replaced by `QUESTIONS_RULE` (the handover's open items rule in it);
+    courtesy questions (`speech.mjs` `COURTESY_QUESTIONS`) open no answer window and keep no card.
+  - Item 1, the claims check and the two tools built (`2ee9c7e`, `faf8252`): the done words by code before any
+    request on both routes (`donewords.mjs`; first clause; "it" by check-in, block, last request's tools); a dropped
+    Roamies task kept reachable with one "Close it in Super Productivity too?" (`calendar.mjs` `droppedOpen`,
+    `askCloseToo`); claims of a changed to-do or calendar, of standing down or of Mission Control held until a tool
+    backs them and otherwise replaced (`claims.mjs`); Claude's `stand_down` and `open_mission_control`, each doing what
+    its phrase does and ending the request (`test/donewords.test.mjs`, `test/claims.test.mjs`,
+    `test/questions-run.test.mjs`). TESTS.md: "Fixes after installing next", checks 6 to 14.
 
 ## 6. Still to test
 

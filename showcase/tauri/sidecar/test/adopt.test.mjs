@@ -174,13 +174,15 @@ assert.equal(list.filter((c) => c.status === 'open').length, n, 'not adopted aga
 // ...until it is done in the app: then it is forgotten. Opened again there, it is adopted as new
 dentist.isDone = true; await cal.sync('timer'); assert.deepEqual(state().released, {});
 dentist.isDone = false; await cal.sync('timer'); assert.equal(todoOf(dentist).text, 'Dentist, 9 o\'clock'); assert.notEqual(todoOf(dentist).id, d.id);
-// a to-do Roamies made, taken off: its task loses its time and stays, as before; and it is not brought back either
+// a to-do Roamies made, taken off while its task is open: its task loses its time and stays; the owner, 2026-11-28
+// 21:26: the tie is kept ("dropped here, open in Super Productivity") and the app asks once whether to close it there
+// too; it is not brought back either (still tied, so never adopted as new)
 await T('schedule_block').execute({ todo: report.id, date: 'monday', start: '10:00', minutes: 30 });
 report.status = 'dropped'; mark = app.log.length; n = list.length; const reportTask = app.tasks.get('sp1');
 await cal.sync('change');
 assert.deepEqual(writes(mark).map((w) => [w.path, w.body]), [['/tasks/sp1', { dueWithTime: null }]]);
-assert.deepEqual(cal.takeHeld().lines, ['"Write report" is off my list. Its task is still in Super Productivity, without a time: delete it there if you don\'t want it. I won\'t bring it back.']);
-await cal.sync('timer'); assert.equal(list.length, n); assert.equal(reportTask.isDone, false); assert.equal(state().released.sp1, true);
+const heldR = cal.takeHeld(); assert.deepEqual(heldR.lines, []); assert.deepEqual(heldR.closeToo, [{ todo: report.id, title: 'Write report' }]);
+await cal.sync('timer'); assert.equal(list.length, n); assert.equal(reportTask.isDone, false); assert.equal(state().links[report.id].droppedOpen, true); assert.equal(state().released.sp1, undefined);
 
 // ---- 6. duplicates
 // a to-do without a task and a task without a to-do, of the same title, one of each: linked, no second task
@@ -219,8 +221,9 @@ const counts = { today: open().filter((c) => c.due !== null && c.due >= at(14, 0
 assert.equal(out[0], `To-do list, in outline: ${open().length} open: ${counts.today} due today, ${counts.week} due this week, ${counts.overdue} overdue, ${counts.none} without a date.`);
 assert.equal(out[1], `Planned for today: 10:00 to 10:15 "Stand-up" [${todoOf(standup).id}].`, 'today\'s planned blocks, in full');
 assert.equal(out[2], '1 other stretch of today is taken in Super Productivity by tasks that aren\'t on the to-do list.', '(the sub-task)');
-assert.match(out[3], /^This outline is all you are given of the list: no other title is sent to you\. When they ask what is open or how the list stands, say these numbers and today's plan first, and offer the details\./);
-assert.equal(out.length, 4);
+assert.equal(out[3], '1 to-do was dropped here but its task is still open in Super Productivity (list_commitments with words finds it).', '"Write report", dropped above while its task is open (the owner, 2026-11-28 21:26): counted, not named');
+assert.match(out[4], /^This outline is all you are given of the list: no other title is sent to you\. When they ask what is open or how the list stands, say these numbers and today's plan first, and offer the details\./);
+assert.equal(out.length, 5);
 for (const c of open()) if (c.id !== todoOf(standup).id) assert.ok(!cal.outline().includes(c.text), `${c.text}: no title outside today's plan`);
 assert.ok(!cal.live().includes('Stand-up') && open().every((c) => !cal.live().includes(c.text)), 'nor in the calendar\'s line of the live state');
 assert.match(cal.live(), /Every open task they have in the app is on the to-do list too, whoever made it; the app adds new ones itself\./);
