@@ -170,4 +170,17 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   const claude = fs.readFileSync(path.join(sidecar, '..', '..', '..', 'CLAUDE.md'), 'utf8');
   assert.doesNotMatch(claude.slice(claude.indexOf('## What this build must guarantee'), claude.indexOf('## Layout')), /screen shar|hideFromSharing/i, 'nor in a guarantee');
 }
+// ---- 7. the last request's timing (kept in memory by timing.mjs): seconds, the route, typed or spoken
+{
+  const at = new Date(2026, 10, 28, 14, 5).getTime();
+  const box = (tm) => buildPage('models', { timing: tm }).columns.flat().find((b) => b.title === 'The last request, in seconds');
+  assert.equal(box(null), undefined, 'nothing before a first request');
+  const sp = box({ route: 'claude', hearing: 420, ready: 30, reading: 1830, voice: 610, toFirstSound: 2890, reply: 2400, tools: [], at });
+  assert.deepEqual(sp.bars, [['hearing', 0.4], ['reading the prompt', 1.8], ['the reply', 2.4], ['voice', 0.6]]);
+  assert.match(sp.note, /^Claude, at 14:05\. From the end of your words to the first spoken word: 2\.9 s\. Kept in memory only, never written\.$/);
+  const ty = box({ route: 'local-private', hearing: null, ready: 20, reading: 900, voice: null, toFirstSound: null, reply: 1200, tools: [], at });
+  assert.deepEqual(ty.bars.map(([k]) => k), ['reading the prompt', 'the reply']); assert.match(ty.note, /^the local model, private, at 14:05\. Typed, so there is no hearing time\./);
+  assert.doesNotMatch(src, /measureRequests/, 'shown whether or not measuring is on');
+  assert.match(fs.readFileSync(path.join(sidecar, 'sidekick.mjs'), 'utf8'), /^    timing: timing\.last\(\),$/m);
+}
 console.log('Mission Control tests: passed');

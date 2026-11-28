@@ -659,6 +659,9 @@ running behind it.
 
   Logged `mission_open`, `mission_file {id, ok}`, `mission_closed {why, ms}`, `mission_act {act}` and `mission_phrase {open, by}`: never a
   title, a fact or a path.
+- **The last request's wait,** on Models and voice: hearing, reading the prompt, the reply and the voice, in seconds,
+  with the route. `timing.mjs` keeps that one line in memory whether or not `measureRequests` is on; it is written
+  to the log only while that is on, as before.
 - **Masking:** the Privacy page shows how many words each group has, never the words.
 - **Screenshots:** Roamies' own screenshots leave every Roamies window out, Mission Control included
   (`shared/shot.swift`, `isOurs`); the only window kept in one is the pen's panel when you ask about what you drew.

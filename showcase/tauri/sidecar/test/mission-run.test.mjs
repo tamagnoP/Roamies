@@ -119,6 +119,12 @@ try {
   await waitFor(() => pages(from).length >= 1, 3000, 'the Overview');
   for (const p of ['today', 'privacy', 'models', 'pi', 'memory', 'safeguards', 'settings']) { tell({ type: 'mission_page', page: p }); await waitFor(() => pages(from).some((x) => x.id === p), 3000, p); }
   for (const p of pages(from)) assert.doesNotMatch(JSON.stringify(p), /couldn't be built/, `${p.id} builds`);
+  // (written once its first sound plays or 8 s on: replies here are text only)
+  { const box = () => pages(from).filter((p) => p.id === 'models').at(-1)?.columns.flat().find((x) => x.title === 'The last request, in seconds');
+    const until = Date.now() + 12_000; while (!box() && Date.now() < until) { tell({ type: 'mission_page', page: 'models' }); await sleep(1000); }
+    const b = box();
+    assert.ok(b, 'the typed request before: its timing, kept in memory with measuring off'); assert.match(b.note, /^Claude, at \d\d:\d\d\. Typed, so there is no hearing time\./);
+    assert.ok(!/ timing \{/.test(logText()), 'and not written to the log'); }
   const pv = pages(from).find((p) => p.id === 'privacy');
   assert.match(JSON.stringify(pv), /1 people, 1 projects/); assert.ok(!/Alice Example|Project Zebra/.test(JSON.stringify(pages(from))), 'never a masked word');
   assert.match(JSON.stringify(pv), /"14:\d\d"|"\d\d:\d\d","request","Anthropic/, 'the earlier request is in the ledger table');

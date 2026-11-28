@@ -3,7 +3,8 @@
 // request going out), the reading of the prompt (to the first word of the reply), and the voice (that word to the
 // first sound played); with the whole reply's time, the tokens, the tools called and the route. And memory, read by
 // the shell (memory.rs): each process of Roamies' and the Mac's memory pressure and swap. Numbers and tool names
-// only, in the activity log; nothing at all when it is off.
+// only, in the activity log; nothing at all when it is off. The last request's line is also kept in memory, on or
+// off, for Mission Control's Models page (feature 21, part b; the owner, 2026-11-28 17:53): never written anywhere.
 
 /** The memory reading as the log gets it: each process by its role, in MB. roles: { pid: role } that the sidecar
  *  knows (itself, Kokoro, the model server); the shell is the first process, the voice helper a child of the shell
@@ -20,21 +21,21 @@ export function memoryLine(m, roles = {}) {
 
 /** on(): measureRequests; log(kind, data); now(); askMemory(): the shell is asked (its answer comes to memory()). */
 export function createTiming({ on = () => false, log = () => {}, now = () => Date.now(), askMemory = () => {}, roles = () => ({}), memoryEverySeconds = 60, soundWaitMs = 8000, timers = { set: setTimeout, clear: clearTimeout } } = {}) {
-  let t = null, lastMemory = -Infinity;
+  let t = null, lastMemory = -Infinity, last = null;
   const mark = (k) => { if (t && t[k] == null) t[k] = now(); };
   // A request that is over and waits for its first sound is written before the next one starts.
   const flush = () => { if (t?.meta) self.finish(t.meta); };
   const self = {
     /** The shell says he stopped talking (the voice state turned to processing). */
-    speechEnd() { flush(); if (!on()) { t = null; return; } t = { speechEnd: now() }; },
-    heard() { if (!on()) return; flush(); if (!t || t.heard != null) t = {}; mark('heard'); }, // spoken: after speechEnd; typed: a new one
+    speechEnd() { flush(); t = { speechEnd: now() }; },
+    heard() { flush(); if (!t || t.heard != null) t = {}; mark('heard'); }, // spoken: after speechEnd; typed: a new one
     sent() { mark('sent'); },
     firstText() { mark('firstText'); },
     replied() { mark('replied'); },
     firstSound() { mark('firstSound'); if (t?.meta) self.finish(t.meta); },
     /** The request is over: its line is written once its first sound has played, or soundWaitMs on. */
     done(meta = {}) {
-      if (!on() || !t) { t = null; return; }
+      if (!t) return;
       t.meta = meta;
       if (t.firstSound != null) { self.finish(meta); return; }
       const mine = t;
@@ -43,17 +44,20 @@ export function createTiming({ on = () => false, log = () => {}, now = () => Dat
     /** One line, numbers and tool names only. */
     finish({ route = 'claude', tools = [], tokens = null } = {}) {
       if (t?.timer) timers.clear(t.timer);
-      if (!on() || !t) { t = null; return null; }
+      if (!t) return null;
       const d = (a, b) => (t[a] != null && t[b] != null ? t[b] - t[a] : null);
       const line = { route, hearing: d('speechEnd', 'heard'), ready: d('heard', 'sent'), reading: d('sent', 'firstText'), voice: d('firstText', 'firstSound'), toFirstSound: d('speechEnd', 'firstSound'), reply: d('firstText', 'replied'), tools: [...tools].slice(0, 20).map((x) => String(x).slice(0, 40)), ...(tokens ? { tokens } : {}) };
+      last = Object.freeze({ ...line, tools: Object.freeze(line.tools), at: now() }); t = null;
+      if (!on()) return null;
       log('timing', line);
-      t = null;
       if (now() - lastMemory >= memoryEverySeconds * 1000) { lastMemory = now(); try { askMemory(); } catch { /* not measured */ } }
       return line;
     },
     /** The shell's memory reading. */
     memory(m) { if (!on()) return null; const line = memoryLine(m, roles()); log('memory', line); return line; },
     pending: () => !!t,
+    /** The last request's line, kept in memory whether or not it is logged (Mission Control's Models page). */
+    last: () => last,
   };
   return self;
 }

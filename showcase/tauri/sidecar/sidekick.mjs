@@ -2391,7 +2391,7 @@ function missionSource() {
     voiceHelper: set?.voiceEngine === 'kokoro' ? `${kokoro.state}${kokoro.pid && procs.find((p) => p.pid === kokoro.pid) ? ` · ${Math.round(procs.find((p) => p.pid === kokoro.pid).mb)} MB` : ''}` : 'not used',
     hearing: `talk keys · a ${lim.answerWindowSeconds ?? 10} s answer window`, mic: voiceState === 'listening' || micWindow,
     phrases: [...standPhrase()[0].length ? [standPhrase()[0].join(' ')] : [], 'keep this private', 'back to Claude', 'anything waiting?', 'what left the Mac today?', 'review my day', 'where is the … file?', 'bring up Mission Control', 'close Mission Control'],
-    timing: null,
+    timing: timing.last(),
     memory: missionMem ? { page: (missionMem.webkit ?? []).reduce((a, p) => a + mbOf(p), 0), shell: mbOf(procs.find((p) => p.pid === process.ppid)), sidecar: mbOf(procs.find((p) => p.pid === process.pid)) } : null,
     machine: { total: os.totalmem(), used: os.totalmem() - os.freemem(), diskFree: disk ? disk.bavail * disk.bsize : null, swap: missionMem?.swapMB ? missionMem.swapMB * 2 ** 20 : 0 },
     privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate,

@@ -13,6 +13,10 @@ t.speechEnd(); t.heard(); t.sent(); t.firstText(); t.replied(); t.firstSound();
 assert.equal(t.finish({ route: 'claude', tools: ['show_day'] }), null);
 assert.equal(t.memory({ processes: [{ pid: 1, mb: 100 }] }), null);
 assert.deepEqual([lines.length, asked], [0, 0]);
+// feature 21, part b: the last request's line is kept in memory even while off (Mission Control's Models page), and
+// still nothing is written and the shell not asked
+assert.deepEqual({ ...t.last(), tools: [...t.last().tools] }, { route: 'claude', hearing: 0, ready: 0, reading: 0, voice: 0, toFirstSound: 0, reply: 0, tools: ['show_day'], at: 1000 });
+assert.ok(Object.isFrozen(t.last()));
 // on: the parts of the wait, numbers and tool names only
 on = true;
 t.speechEnd(); clock += 400; t.heard(); clock += 50; t.sent(); clock += 700; t.firstText(); clock += 300; t.firstSound(); clock += 900; t.replied();

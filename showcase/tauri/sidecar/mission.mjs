@@ -229,6 +229,15 @@ function privacy(s) {
   };
 }
 
+/** The last request's wait, from timing.mjs's line kept in memory (ms): hearing, prompt reading, reply, voice. */
+const secs = (ms) => (Number.isFinite(ms) && ms >= 0 ? Math.round(ms / 100) / 10 : null);
+const ROUTE = { claude: 'Claude', 'local': 'the local model', 'local-private': 'the local model, private' };
+function lastRequest(tm) {
+  const bars = [['hearing', secs(tm.hearing)], ['reading the prompt', secs(tm.reading)], ['the reply', secs(tm.reply)], ['voice', secs(tm.voice)]].filter(([, v]) => v != null);
+  const total = secs(tm.toFirstSound);
+  const where = ROUTE[tm.route] ?? 'Claude';
+  return { title: 'The last request, in seconds', bars, note: `${where}${tm.at ? `, at ${hm(tm.at)}` : ''}. ${total != null ? `From the end of your words to the first spoken word: ${total} s.` : tm.hearing == null ? 'Typed, so there is no hearing time.' : 'Not spoken back.'} Kept in memory only, never written.` };
+}
 function models(s) {
   const tm = s.timing;
   return {
@@ -237,7 +246,7 @@ function models(s) {
       [
         { title: s.answering ?? 'Claude', rows: [row('Model', s.model ?? 'not signed in'), row('Reached through', s.reach ?? ''), row('Conversation', s.conversation ?? '', { mono: true })] },
         { title: `Local model · ${s.local?.state ?? 'off'}`, rows: [row('Model', s.local?.model ?? ''), row('Where', s.local?.address ?? '', { mono: true }), row('Used when', 'Claude can\'t be reached, or private mode'), row('Last used', s.local?.last ? hm(s.local.last) : 'not today')] },
-        ...(tm ? [{ title: 'The last request, in seconds', bars: [['hearing', tm.hearing], ['reading', tm.reading], ['reply', tm.reply], ['voice', tm.voice]].filter(([, v]) => v != null), note: tm.total != null ? `From the end of your words to the first spoken word: ${tm.total} s. Shown while measuring is on.` : '' }] : []),
+        ...(tm ? [lastRequest(tm)] : []),
       ],
       [
         { title: 'Voice', rows: [row('Speaks with', s.voice ?? ''), row('Helper', s.voiceHelper ?? ''), row('If it fails', "the Mac's own voice")], actions: [act('test_line', 'Say a test line')] },
