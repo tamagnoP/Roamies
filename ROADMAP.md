@@ -2368,7 +2368,8 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   first Claude sign-in, `registry.npmjs.org`, which stays refused: the proposal waits for his answer); the old panel
   deleted, its switches in the icon's menu and shown read-only on Mission Control's Settings page; the Send bubble in
   the artboard's layout (`send-card.js`, ten countdown ticks). TESTS.md: part (b) checks 11 to 16 and the memory
-  steps for the live run. Then `mission-control` merged into `next`.
+  steps for the live run. `test:all` passed on `1f307cd`; `mission-control` fast-forwarded into `next` and pushed.
+  Report: `2026-11-28_1847_network-guard-panel-deleted-send-bubble-report.md`.
 
 ## 6. Still to test
 
