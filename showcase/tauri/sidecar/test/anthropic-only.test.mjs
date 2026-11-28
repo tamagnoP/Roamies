@@ -68,7 +68,8 @@ const EXCEPT = {
   'tauri/sidecar/voicemodel.mjs': [/huggingface\.co\/istupakov\/parakeet-tdt-0\.6b-v3-onnx/g],
   // A package gg-core depends on: pinned, kept out of the bundle and never loaded.
   'tauri/sidecar/package.json': [/"@huggingface\/transformers": "4\.3\.2"/g],
-  'tauri/sidecar/bundle.sh': [/--external:@huggingface\/transformers/g],
+  // The bundle: the openai library swapped for a stub that throws (the owner, 2026-11-28 17:53).
+  'tauri/sidecar/bundle.sh': [/--external:@huggingface\/transformers/g, /# The openai library is replaced by a stub that throws \(stubs\/openai\.mjs\)/g, /--alias:openai=\.\/stubs\/openai\.mjs/g],
   // The shell clears these variables before starting the sidecar (and its Rust test checks it): the OpenAI library is
   // still inside gg-ai (in the bundle), and they could steer it. Clearing them protects.
   'tauri/src-tauri/src/sidecar.rs': [/Anthropic and OpenAI libraries read\./g, /u\.starts_with\("OPENAI_"\)/g, /"OPENAI_(?:BASE_URL|API_KEY|LOG|ORG_ID)"/g, /"OPENAI_"/g],
@@ -179,4 +180,18 @@ assert.match(side, /logLine\('provider_refused', \{ via, what \}\);/, 'the log n
 
 const panel = fs.readFileSync(path.join(showcase, 'panel', 'panel.js'), 'utf8');
 assert.doesNotMatch(panel, /state\.providers|kinds/, 'the panel has one account, not a list');
+// The openai library is replaced in the bundle by a stub that throws (the owner, 2026-11-28 17:53); gg-ai's and
+// gg-core's own files are left as they are.
+{
+  const root = sidecar;
+  const bundle = fs.readFileSync(path.join(root, 'bundle.sh'), 'utf8');
+  assert.match(bundle, /^\s*--alias:openai=\.\/stubs\/openai\.mjs \\$/m, 'bundle.sh swaps the openai library for the stub');
+  assert.doesNotMatch(bundle, /--alias:@kenkaiiii|patch|sed -i/, 'and patches nothing of gg-ai or gg-core');
+  const { default: Stub } = await import('../stubs/openai.mjs');
+  assert.throws(() => new Stub({ apiKey: 'sk-test' }), /isn't in this build/);
+  const ggai = fs.readFileSync(path.join(root, 'node_modules', '@kenkaiiii', 'gg-ai', 'dist', 'index.js'), 'utf8');
+  assert.deepEqual(ggai.match(/^import [^\n]* from "openai(\/[^"]*)?";$/gm), ['import OpenAI from "openai";'], 'gg-ai takes only the default export, which the stub gives');
+  const ours = fs.readdirSync(root).filter((f) => f.endsWith('.mjs')).filter((f) => /from ['"]openai|import\(['"]openai/.test(fs.readFileSync(path.join(root, f), 'utf8')));
+  assert.deepEqual(ours, [], 'nothing of ours uses it');
+}
 console.log('Anthropic only tests: passed');

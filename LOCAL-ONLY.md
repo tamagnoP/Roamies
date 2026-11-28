@@ -1759,7 +1759,10 @@ Venice.ai by API key (feature 46, planned after part (b); nothing built for it y
 - **Not covered, and said so:**
   - pi talks to the provider set in its own settings, with its own sign-in;
   - the claude program reads its own settings, which Roamies doesn't read or check;
-  - the other providers' code is still in the bundle, inside gg-core and gg-ai (the OpenAI library among it).
+  - the other providers' code is still in the bundle, inside gg-core's and gg-ai's own files, which are left
+    unpatched. The OpenAI library itself is not: `bundle.sh` swaps it for a stub that throws if anything constructs
+    it (`stubs/openai.mjs`; the owner, 2026-11-28 17:53). The bundle is 974 KB smaller (6,949 KB to 5,976 KB) and the
+    sidecar about 6 MB lighter 10 s after start (three runs each: 142.1 MB to 135.9 MB).
     Nothing in Roamies calls it with another provider. Neither the local model's guarded fetch nor the sandbox
     would stop it: the guarded fetch covers the local route only, and the sidecar doesn't run in the sandbox.
 - **Tests:**

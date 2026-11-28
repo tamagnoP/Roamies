@@ -1,6 +1,7 @@
 #!/bin/bash
 # Bundles the sidekick brain into dist/ so the app ships one JS file instead of node_modules.
 # Optional voice deps stay external (never loaded); zstd-wasm loads its .wasm from disk, so it's copied.
+# The openai library is replaced by a stub that throws (stubs/openai.mjs): Anthropic and the local model only.
 set -euo pipefail
 cd "$(dirname "$0")"
 # esbuild: $ESBUILD, then PATH, then the one `npm ci` installs here (a devDependency).
@@ -13,6 +14,7 @@ fi
 rm -rf dist && mkdir -p dist/node_modules/@bokuweb
 "$ES" sidekick.mjs --bundle --platform=node --format=esm --target=node22 --outfile=dist/sidekick.mjs \
   --external:@huggingface/transformers --external:ogg-opus-decoder --external:@bokuweb/zstd-wasm \
+  --alias:openai=./stubs/openai.mjs \
   --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" \
   --log-level=warning
 cp -R node_modules/@bokuweb/zstd-wasm dist/node_modules/@bokuweb/
