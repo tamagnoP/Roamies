@@ -2406,6 +2406,22 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
     persona line replaced (a question only when the answer is needed or before a yes), courtesy endings open no
     answer window, a bare "no" ends the exchange by code, filler-only words never sent. Report:
     `2026-11-28_2039_fixes-after-install-report-and-plans-1-and-6.md`.
+- **2026-11-28 21:26, the owner's answers**: items 2 to 5 accepted as built (his hand checks to come). Item 1, go:
+  the done words as proposed, "done" alone only as a check-in's answer; decided by code from the first clause whatever
+  reason follows; a dropped Roamies task kept reachable, and when it is dropped while open in Super Productivity one
+  question with buttons, "Close it in Super Productivity too?" (yes marks it done there, no leaves it with the line);
+  the "it" order as proposed; the two rows and the unconfirmed-claim check brought forward, the check extended to
+  "standing down" and "bringing up Mission Control" said with nothing done. Item 6, go: the persona wording (his own
+  manner changed by him; say what else in his persona block works against it), courtesy endings open no window, a
+  bare "no" answered "Very good." with the form of address, filler-only words never sent. R1 the seven dismissals
+  kept, an open question with buttons takes them first; R2 and R3 yes; one table of small words for every phrase
+  answered by code (the name, the address, please, now, okay, hey, hi, uh, um, can you / could you as a pair) for
+  stand down, wake up, Mission Control, private mode, the dismissals and the done words, Rust and JS from one source,
+  and a list of any phrase that can't share it; R4 trim Kokoro's silences, with a test that only silence is cut; R5
+  the 12-hour way; R6 the merge order (`npm-download`'s wording yes in his next message). Added: two Claude tools with
+  no arguments, open Mission Control and stand down, each doing exactly what the phrase does; say whether either
+  touches a guarantee. Order: items 1 and 6 and the above; his screenshot list A to L; the voice blend; the switches;
+  44, 42, 45, 43. Saved: `2026-11-28_2126_owner-answers-items-1-6-r1-r6-tools-and-order.md`.
 
 ## 6. Still to test
 
