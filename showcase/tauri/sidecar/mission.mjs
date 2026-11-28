@@ -82,7 +82,7 @@ function approvalPanel(s) {
 function todayLedger(s) { return (s.ledger ?? []).filter((l) => dayOf(l.t) === dayOf(s.now)); }
 function ledgerTotals(s) {
   const today = todayLedger(s);
-  const out = today.filter((l) => l.where === 'provider' && l.kind !== 'pi' && l.kind !== 'signInFailed');
+  const out = today.filter((l) => l.where === 'provider' && l.kind !== 'pi' && l.kind !== 'signInFailed' && l.kind !== 'download');
   const mac = today.filter((l) => l.where === 'mac' && l.kind !== 'pi' && l.kind !== 'warmup');
   const sent = out.reduce((a, l) => a + (l.tokens?.new ?? 0) + (l.tokens?.cacheRead ?? 0) + (l.tokens?.cacheWrite ?? 0), 0);
   const cached = out.reduce((a, l) => a + (l.tokens?.cacheRead ?? 0), 0);
@@ -95,10 +95,11 @@ function ledgerTotals(s) {
     swaps: out.reduce((a, l) => a + (l.swaps ?? 0), 0), back: out.reduce((a, l) => a + (l.swapsBack ?? 0), 0), masked: out.filter((l) => (l.swaps ?? 0) > 0).length,
   };
 }
-const KIND_WORD = { request: 'request', briefing: 'briefing', piSummary: "pi's summary", piUpdate: "pi's update", fold: 'summary', memory: 'memory', handover: 'handover', warmup: 'warm-up', pi: 'hand-off', own: 'the claude program', signInFailed: 'failed at sign-in' };
+const KIND_WORD = { request: 'request', briefing: 'briefing', piSummary: "pi's summary", piUpdate: "pi's update", fold: 'summary', memory: 'memory', handover: 'handover', warmup: 'warm-up', pi: 'hand-off', own: 'the claude program', signInFailed: 'failed at sign-in', download: 'the claude program\'s download' };
 function ledgerWhere(l) {
   const bits = [];
   if (l.kind === 'pi') bits.push('pi');
+  else if (l.kind === 'download') bits.push(l.provider || 'the npm registry');
   else if (l.where === 'mac') bits.push(`this Mac${l.model ? `, ${l.model}` : ''}`);
   else bits.push(l.provider ? l.provider.charAt(0).toUpperCase() + l.provider.slice(1) : 'the provider');
   const caps = (l.captures?.marked ?? 0) + (l.captures?.screenshots ?? 0) + (l.captures?.photos ?? 0);
@@ -110,7 +111,7 @@ function ledgerWhere(l) {
   if (l.private) bits.push('private');
   return bits.join(' · ');
 }
-const tokensOf = (l) => (l.kind === 'pi' ? 'not seen' : num((l.tokens?.new ?? 0) + (l.tokens?.cacheRead ?? 0) + (l.tokens?.cacheWrite ?? 0) + (l.tokens?.out ?? 0)));
+const tokensOf = (l) => (l.kind === 'pi' ? 'not seen' : l.kind === 'download' ? 'none' : num((l.tokens?.new ?? 0) + (l.tokens?.cacheRead ?? 0) + (l.tokens?.cacheWrite ?? 0) + (l.tokens?.out ?? 0)));
 function blockRows(s, max = 99) {
   const now = s.now;
   return (s.blocks ?? []).slice().sort((a, b) => a.start - b.start).slice(0, max).map((b) => {
@@ -311,7 +312,7 @@ export function guarantees(s) {
     { n: 9, text: 'Words on your masking list never go to the provider', sub: '', state: g.masking == null ? null : g.masking ? 'on' : 'off' },
     { n: 10, text: "What Roamies says about pi's work never repeats a command", sub: 'And five events are always said: a package installed, a file deleted or moved, an unnamed file changed, the network reached, anything pushed.' },
     { n: 11, text: 'Mission Control only shows', sub: 'Opening it asks no model, sends nothing, adds no ledger line and writes no setting. Private titles stay in this window.' },
-    { n: 12, text: `Roamies talks only to ${s.providerLabel ?? 'Anthropic'} and the local model`, sub: 'A sign-in, key or model for any other provider is refused before anything is stored. Below that, every connection Roamies opens is checked against Anthropic\'s API and this Mac; anything else is refused, logged and said once.' },
+    { n: 12, text: `Roamies talks only to ${s.providerLabel ?? 'Anthropic'} and the local model`, sub: 'A sign-in, key or model for any other provider is refused before anything is stored. Below that, every connection Roamies opens is checked against Anthropic\'s API and this Mac; anything else is refused, logged and said once. The one exception: the claude program\'s download from registry.npmjs.org, at a sign-in, only after your yes.' },
   ];
 }
 

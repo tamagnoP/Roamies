@@ -6,7 +6,8 @@
 //      call, ROAMIES_COMPACT_AT); then the chat and the fold to Anthropic's real address (no stand-in), the local model
 //      when Claude can't be reached and in private mode, a link, the start of a Claude sign-in with the claude program
 //      not installed. The addresses tried are printed (for the report) and must be: Anthropic's API on 443, 127.0.0.1,
-//      and the npm registry during the sign-in (the known need; not on the list, so refused).
+//      and the npm registry during the claude program's download, only after a yes to the bubble naming it (the owner,
+//      2026-11-28 19:24; in this mode it is refused too, so nothing is fetched).
 //   2. The guard as shipped, without the observing switch: a connection to another host (ROAMIES_NET_TRY, test-only)
 //      is refused, logged with its route and host (never a path), and said once; a second is logged, not said again.
 //   3. The bundled sidecar (bundle.sh into a folder of its own): both test-only switches do nothing.
@@ -151,9 +152,28 @@ try {
       await sleep(8000);
       from = await s.typed('back to Claude');
       await sleep(1500);
-      // the start of a Claude sign-in, with the claude program not installed here
-      s.tell({ type: 'menu', id: 'login:anthropic' });
-      await sleep(8000);
+      // the start of a Claude sign-in, with the claude program not installed here: a bubble names the host first
+      // (the owner, 2026-11-28 19:24). Don't download: nothing tried. Download: tried on the download route only.
+      const npmSeen = () => kinds(s.logText, 'net_seen').filter((e) => e.host === 'registry.npmjs.org');
+      const askDl = async (answer) => {
+        const f = s.out.length;
+        s.tell({ type: 'menu', id: 'login:anthropic' });
+        await s.waitFor(() => s.page(f).some((m) => m.kind === 'ask' && /registry\.npmjs\.org/.test(m.placeholder ?? '')), 10_000, 'the bubble naming the host');
+        const q = s.page(f).find((m) => m.kind === 'ask' && /registry\.npmjs\.org/.test(m.placeholder ?? ''));
+        assert.match(q.placeholder, /^Signing in to Claude needs the claude program, which isn't on this Mac yet\. Download it once from registry\.npmjs\.org(, sir)?\? Nothing else is fetched from there\.$/);
+        assert.deepEqual(q.choices, ['Download', "Don't download"]);
+        await sleep(1500);
+        assert.deepEqual(npmSeen(), [], 'nothing tried before the answer');
+        s.tell({ type: 'answer', id: q.id, text: answer });
+        await sleep(4000);
+      };
+      await askDl(null);
+      assert.deepEqual(npmSeen(), [], "Don't download: nothing tried");
+      assert.deepEqual(kinds(s.logText, 'download_answer'), [{ host: 'registry.npmjs.org', yes: false }]);
+      await askDl('yes');
+      assert.ok(npmSeen().length > 0 && npmSeen().every((e) => e.route === 'download'), 'Download: tried, on the download route (refused in this mode)');
+      assert.deepEqual(kinds(s.logText, 'download_done').map((e) => [e.ok, e.host]), [[false, 'registry.npmjs.org']], 'it failed here, as it should');
+      await sleep(2000);
       s.tell({ type: 'menu', id: 'stop' }); await sleep(500);
       assert.equal(anthropic.bodies.length - before, 0, 'nothing went to the stand-in once the credential named no address');
 
@@ -162,8 +182,8 @@ try {
       for (const e of seen) { const k = e.path ? '(a local socket)' : `${e.host}${e.port != null ? `:${e.port}` : ''} (${e.via})`; table.set(k, [...new Set([...(table.get(k) ?? []), e.route])]); }
       console.log('  observed (host:port (via) → routes):');
       for (const [k, routes] of [...table].sort()) console.log(`    ${k} → ${routes.join(', ')}`);
-      const listed = (e) => (e.host === '127.0.0.1') || (e.host === 'api.anthropic.com' && (e.port === 443 || e.port == null)) || (e.host === 'registry.npmjs.org' && e.route === 'sign-in' && (e.port === 443 || e.port == null));
-      assert.deepEqual(seen.filter((e) => !listed(e)), [], 'nothing but Anthropic\'s API, 127.0.0.1 and, during the sign-in, the npm registry');
+      const listed = (e) => (e.host === '127.0.0.1') || (e.host === 'api.anthropic.com' && (e.port === 443 || e.port == null)) || (e.host === 'registry.npmjs.org' && e.route === 'download' && (e.port === 443 || e.port == null));
+      assert.deepEqual(seen.filter((e) => !listed(e)), [], 'nothing but Anthropic\'s API, 127.0.0.1 and, during the download after a yes, the npm registry');
       assert.ok(seen.some((e) => e.host === 'api.anthropic.com' && e.port === 443), 'Anthropic\'s real address was tried (and refused in this mode)');
       assert.ok(seen.some((e) => e.host === '127.0.0.1' && e.port === anthropic.port), 'the stand-in on 127.0.0.1');
       assert.ok(seen.some((e) => e.host === '127.0.0.1' && e.port === local.port && e.route === 'local'), 'the local model, on the local route');
@@ -218,7 +238,7 @@ try {
       assert.deepEqual(kinds(s.logText, 'net_refused'), [], 'ROAMIES_NET_TRY does nothing in the bundle');
     } finally { clearInterval(timer); try { s.side.kill('SIGKILL'); } catch { /* gone */ } }
   }
-  console.log(`  observing run: ${globalThis.observed.table.size} addresses; sign-in's npm download ${globalThis.observed.signIn ? 'tried (refused)' : 'not tried'}; as shipped: refused, logged, said once; bundled: switches inert`);
+  console.log(`  observing run: ${globalThis.observed.table.size} addresses; sign-in's npm download ${globalThis.observed.signIn ? 'asked first, tried only after the yes (refused in this mode)' : 'not tried'}; as shipped: refused, logged, said once; bundled: switches inert`);
   console.log('network guard, the sidecar run: passed');
 } finally {
   anthropic.server.close(); local.server.close();

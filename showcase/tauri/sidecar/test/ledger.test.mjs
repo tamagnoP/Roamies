@@ -12,7 +12,7 @@ const l = ledgerLine({ t: at(26, 9), kind: 'request', provider: 'anthropic', mod
 assert.deepEqual(l, { t: at(26, 9), kind: 'request', where: 'provider', provider: 'anthropic', model: 'claude-x', tokens: { new: 1200, cacheRead: 14000, cacheWrite: 0, out: 80 }, captures: { marked: 1, screenshots: 1, photos: 0 }, windowTexts: 2, fileTexts: 0, fileChars: 0, noteTexts: 0, noteChars: 0, swaps: 0, swapsBack: 0, private: false });
 assert.ok(!JSON.stringify(l).includes('secret'));
 assert.throws(() => ledgerLine({ kind: 'chat' }), /no ledger kind/);
-assert.deepEqual(KINDS, ['request', 'briefing', 'piSummary', 'piUpdate', 'fold', 'memory', 'handover', 'warmup', 'pi', 'own', 'signInFailed']);
+assert.deepEqual(KINDS, ['request', 'briefing', 'piSummary', 'piUpdate', 'fold', 'memory', 'handover', 'warmup', 'pi', 'own', 'signInFailed', 'download']);
 // the model's name, never a folder of the owner's (the owner, 2026-11-26)
 for (const [m, want] of [['/Users/office/.cache/huggingface/hub/models--mlx-community--gemma-4-e4b-it-4bit/snapshots/475b9088', 'gemma-4-e4b-it-4bit'], ['/Users/office/models/my-gemma', 'my-gemma'], ['~/m/x', 'x'], ['C:\\Users\\o\\m', 'm'], ['e4b', 'e4b'], ['mlx-community/gemma-4-e4b-it-4bit', 'mlx-community/gemma-4-e4b-it-4bit'], ['claude-sonnet-5-5', 'claude-sonnet-5-5']]) assert.equal(shortModel(m), want, m);
 assert.equal(ledgerLine({ kind: 'warmup', where: 'mac', model: '/Users/office/models/my-gemma' }).model, 'my-gemma');
@@ -61,6 +61,15 @@ assert.match(fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8'
 assert.equal(leftLine(ledger.lines(), at(27, 9)), `Nothing went to the provider today. ${UNSEEN}`);
 // What the claude program reported making by itself: in the totals, and said.
 assert.equal(leftLine([ledgerLine({ t: at(26, 9), kind: 'request', provider: 'claude-code', tokens: { new: 10, cacheRead: 1000, out: 5 } }), ledgerLine({ t: at(26, 9), kind: 'own', provider: 'claude-code', model: 'claude-haiku-5-5', tokens: { new: 500, out: 40 } })], at(26, 10)), `Sent to claude-code today: 1 request; 1,510 tokens sent (1,000 of them read from its cache) and 45 answered. Of these, 500 tokens were requests the claude program reported making by itself. No screen captures. No window texts. No file texts. No note texts. ${UNSEEN}`);
+// The claude program's download (the owner, 2026-11-28 19:24): named apart, never counted as a request or in tokens
+{
+  const dl = ledgerLine({ t: at(26, 9), kind: 'download', provider: 'registry.npmjs.org', model: 'claude program' });
+  assert.equal(leftLine([dl], at(26, 10)), `Nothing went to the provider today. The claude program was downloaded from registry.npmjs.org, after your yes; it carried nothing of yours, only the request for the file. ${UNSEEN}`);
+  const with1 = leftLine([dl, ledgerLine({ t: at(26, 9), kind: 'request', provider: 'anthropic', tokens: { new: 10, out: 5 } })], at(26, 10));
+  assert.match(with1, /^Sent to anthropic today: 1 request; 10 tokens sent/); assert.doesNotMatch(with1, /registry\.npmjs\.org and|anthropic and registry/);
+  const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /logLine\('download_done', \{ host, ok: true, ms: Date\.now\(\) - t0, bytes \}\);\n\s*ledger\.record\(\{ kind: 'download', where: 'provider', provider: host, model: 'claude program' \}\);/, 'recorded only once it is done');
+}
 // A private request that reached the provider would be said (stage 4 makes sure none does).
 assert.match(leftLine([ledgerLine({ t: at(26, 9), kind: 'request', provider: 'anthropic', private: true })], at(26, 10)), /1 private request went to the provider\./);
 clock = at(26, 10) + 91 * 864e5;

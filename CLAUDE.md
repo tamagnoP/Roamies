@@ -10,7 +10,8 @@ made to upstream and is the user-facing reference: read it before changing anyth
 These are the reasons the fork exists. A change that weakens one needs the owner's explicit yes first.
 
 1. **Nothing leaves the Mac except the conversation with the AI provider on that list (guarantee 12).** No update checks, telemetry, web
-   fetches, card image lookups or cloud voices. Do not add a network call, a new dependency, or a download.
+   fetches, card image lookups or cloud voices. Do not add a network call, a new dependency, or a download. The one
+   download Roamies makes, the claude program's at the first Claude sign-in, waits for the owner's yes (guarantee 12).
    One exception, which stays on the Mac: requests to Super Productivity's local REST API on the loopback address
    (`127.0.0.1:3876`), made only by `calendar.mjs`, only the requests listed in `SP.requests` (never `DELETE`), with
    the app's access token read from its own file for each request and kept nowhere.
@@ -107,7 +108,10 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    127.0.0.1. Adding an entry changes this guarantee and needs the owner's yes. Below the gate, a network guard in the
    sidecar process (`netguard.mjs`) checks every connection the sidecar opens, whichever library opens it, against a
    fixed list: Anthropic's API address and 127.0.0.1. Anything else is refused before its name is looked up, logged
-   with its route and said once. **Not covered, and said so:** the claude program and pi, which are separate programs
+   with its route and said once. One exception (the owner, 2026-11-28 19:24): the claude program's one-time download
+   from `registry.npmjs.org` at a Claude sign-in, when it isn't on the Mac yet, allowed only while that download
+   runs, after the owner's yes to a bubble naming the host (`netguard.allowDownload`); it is checked against gg-core's
+   pinned SHA-512 and gets a ledger line. **Not covered, and said so:** the claude program and pi, which are separate programs
    with their own connections (pi talks to the provider in its own settings; for the claude program, its machine-wide
    policy file, which Roamies doesn't read; its other settings aren't loaded); the other programs Roamies starts (the
    browser for links, the Kokoro helper, the local model's server); and the app's shell and its pages. The other

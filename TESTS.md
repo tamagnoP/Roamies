@@ -25,7 +25,7 @@ checks, fixed since. Everything else is below.
 | Settings that can't be used | 1 to 12 | new, 2026-11-28 (the fault on your Mac; 12 added at 12:06) |
 | The natural voice at start | 1 and 2 | new, 2026-11-28 |
 | Feature 21 (a): the orb and the bubbles | 1 to 17 | new; how it looks is yours to judge; 14 changed and 15 to 17 added at 14:09 |
-| Feature 21 (b): Mission Control (first build) | 1 to 16, and the memory steps | new, 2026-11-28; the old panel is deleted; 12 and 13 before anything claims the window is hidden from sharing |
+| Feature 21 (b): Mission Control (first build) | 1 to 17, and the memory steps | new, 2026-11-28; the old panel is deleted; 12 and 13 before anything claims the window is hidden from sharing |
 | Feature 21 (b): Anthropic and the local model only | 1 to 5 | new, 2026-11-28 (15:33); refusals are run tests, these check nothing else changed |
 
 ## Group 1: features 18, 33, 25 and 31
@@ -657,6 +657,15 @@ first pass on the artboards' grid.
 16. **The network guard, in use:** a normal request, a private one, Mission Control's pages.
     You should see: nothing changes. "I stopped a connection to …" should never appear; if it does, tell me the host
     it names.
+
+17. **The claude program's download bubble** (optional; it needs the program out of the way for a moment). Quit
+    Roamies, rename `~/.gg/claude-code/2.1.318` to `2.1.318-off` in Finder, start Roamies, then Sign In… in the
+    icon's menu.
+    You should see: "Signing in to Claude needs the claude program, which isn't on this Mac yet. Download it once from
+    registry.npmjs.org? Nothing else is fetched from there." Choose Don't download: "Not downloaded, so Claude isn't
+    signed in. Ask again when you want it.", and no "I stopped a connection" line. Quit Roamies, rename the folder
+    back, start it again. (Choosing Download instead fetches the program once from the internet, with the progress in
+    the setup guide; then "What left the Mac today?" names the download.)
 
 ### Memory with Mission Control closed, open and closed again (during your live run)
 

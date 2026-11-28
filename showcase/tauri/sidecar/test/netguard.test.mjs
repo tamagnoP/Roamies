@@ -127,4 +127,41 @@ for (const [provider, model, host] of [['openai', 'gpt-5.1', 'api.openai.com'], 
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   assert.match(side, /^\/\/[^\n]*\n(?:\/\/[^\n]*\n)*import \* as netguard from '\.\/netguard\.mjs';/, 'the first import in sidekick.mjs');
 }
+// ---- 7. the claude program's download (the owner, 2026-11-28 19:24): the npm registry allowed only inside the
+// download's own call, only while it runs, only on 443; then its sockets are destroyed
+{
+  const H = guard.DOWNLOAD_HOST;
+  assert.equal(H, 'registry.npmjs.org');
+  assert.ok(!guard.allowed(H, 443), 'not on the list');
+  let release, inside = null, during = null, later = null, other = null, sock = null;
+  const server = http.createServer((q, r) => r.end('ok'));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const gate = new Promise((r) => { release = r; });
+  const run = guard.allowDownload(H, async () => {
+    inside = [guard.allowed(H, 443), guard.allowed('REGISTRY.NPMJS.ORG', 443), guard.allowed(H, 80), guard.allowed('registry.npmjs.org.evil.example', 443), guard.allowed('api.openai.com', 443), guard.allowed('www.npmjs.com', 443)];
+    setTimeout(() => { later = guard.allowed(H, 443); }, 60); // scheduled inside, runs after the download ended
+    sock = net.connect(server.address().port, '127.0.0.1');
+    await new Promise((r) => sock.on('connect', r));
+    await gate;
+    return 'done';
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  during = guard.allowed(H, 443); // somewhere else, at the same moment
+  other = await failsWith(() => fetch(`https://${H}/`));
+  await assert.rejects(guard.allowDownload(H, async () => 'second'), /already running/, 'one at a time');
+  await assert.rejects(guard.allowDownload('evil.example', async () => 'x'), { code: guard.CODE }, 'only that host');
+  await assert.rejects(guard.allowDownload('api.openai.com', async () => 'x'), { code: guard.CODE });
+  release();
+  assert.equal(await run, 'done');
+  assert.deepEqual(inside, [true, true, false, false, false, false], 'inside: that host on 443, nothing else');
+  assert.equal(during, false, 'elsewhere at the same moment: refused');
+  assert.equal(other, guard.CODE, 'a connection from elsewhere during the download: refused');
+  assert.equal(guard.allowed(H, 443), false, 'after: refused again');
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(later, false, 'a timer started inside, after the end: refused');
+  assert.ok(sock.destroyed, 'the sockets it opened are destroyed when it ends');
+  await assert.rejects(guard.allowDownload(H, async () => { throw new Error('broke'); }), /broke/);
+  assert.equal(guard.allowed(H, 443), false, 'closed after a failure too');
+  server.close();
+}
 console.log('network guard tests: passed');

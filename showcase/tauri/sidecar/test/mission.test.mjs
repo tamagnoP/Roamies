@@ -103,6 +103,12 @@ assert.deepEqual(table.rows[0], ['14:04', 'request', 'Anthropic · 2 words maske
 assert.deepEqual(table.rows[1], ['13:41', 'request', 'this Mac, e4b · private', '1,310']);
 assert.deepEqual(table.rows[2], ['13:20', 'hand-off', 'pi', 'not seen']);
 assert.match(pvt, /2 people, 1 organisations/); assert.match(pvt, /"act":"show_private"/); assert.doesNotMatch(pvt, /"act":"hide_private"/);
+{ // the claude program's download (the owner, 2026-11-28 19:24): its own row, never in the tokens sent
+  const dl = { t: new Date(2026, 10, 27, 14, 1).getTime(), kind: 'download', where: 'provider', provider: 'registry.npmjs.org', model: 'claude program', tokens: { new: 0, cacheRead: 0, cacheWrite: 0, out: 0 }, captures: {} };
+  const p2 = buildPage('privacy', { ...fx, ledger: [...fx.ledger, dl] });
+  assert.deepEqual(p2.columns[0][1].table.rows[0], ['14:01', "the claude program's download", 'registry.npmjs.org', 'none']);
+  assert.equal(JSON.stringify(p2.columns[0][0]), JSON.stringify(pv.columns[0][0]), 'the totals are the same as without it');
+}
 const shown = JSON.stringify(buildPage('privacy', { ...fx, privateShown: ['Call the clinic'] }));
 assert.match(shown, /Call the clinic/); assert.match(shown, /"act":"hide_private"/);
 assert.ok(!JSON.stringify(buildPage('privacy', fx)).includes('Call the clinic'));

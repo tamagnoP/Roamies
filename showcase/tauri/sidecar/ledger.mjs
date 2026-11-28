@@ -6,11 +6,12 @@
 // take_screenshot, see_photo) and how many window texts (read_window), the file texts and note texts it carried with
 // their characters (feature 14: read_file and search_files; read_note and search_notes), how many words were swapped
 // for stand-ins and back (feature 34: swaps, swapsBack; counts only), and whether it was private.
-// Never any of its content. "What left the Mac today?" is answered from it by code (leftLine) and never sent to a model.
+// One line that is not a model request: the claude program's one-time download (kind download, the owner, 2026-11-28
+// 19:24), with where it came from; it is named apart in the answer. Never any of its content. "What left the Mac today?" is answered from it by code (leftLine) and never sent to a model.
 import fs from 'node:fs';
 import { only, plainNum, unfilled } from './answers.mjs';
 
-export const KINDS = ['request', 'briefing', 'piSummary', 'piUpdate', 'fold', 'memory', 'handover', 'warmup', 'pi', 'own', 'signInFailed'];
+export const KINDS = ['request', 'briefing', 'piSummary', 'piUpdate', 'fold', 'memory', 'handover', 'warmup', 'pi', 'own', 'signInFailed', 'download'];
 /** Whether a request's error is a failed sign-in (the provider or the claude program refused the login). Such a
  *  request is kept as its own kind and named apart in the answer (the owner, 2026-11-26). */
 export const signInFailed = (err) => /not logged in|NotLoggedIn|\b401\b|unauthori|invalid api key|please run \/login|authentication[_ ]?(?:error|failed)/i.test(String(err?.message ?? err ?? ''));
@@ -55,7 +56,8 @@ const dayOf = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d
 export function leftLine(lines, now = Date.now()) {
   const today = lines.filter((l) => dayOf(l.t) === dayOf(now));
   const failed = today.filter((l) => l.kind === 'signInFailed');
-  const out = today.filter((l) => l.where === 'provider' && l.kind !== 'pi' && l.kind !== 'signInFailed'), mac = today.filter((l) => l.where === 'mac' && l.kind !== 'pi'), pi = today.filter((l) => l.kind === 'pi');
+  const downloads = today.filter((l) => l.kind === 'download');
+  const out = today.filter((l) => l.where === 'provider' && l.kind !== 'pi' && l.kind !== 'signInFailed' && l.kind !== 'download'), mac = today.filter((l) => l.where === 'mac' && l.kind !== 'pi'), pi = today.filter((l) => l.kind === 'pi');
   const parts = [];
   if (out.length) {
     const kinds = KINDS.filter((k) => k !== 'own' && out.some((l) => l.kind === k)).map((k) => { const c = out.filter((l) => l.kind === k).length; return `${fmt(c)} ${KIND_WORDS[k][c === 1 ? 0 : 1]}`; });
@@ -80,6 +82,7 @@ export function leftLine(lines, now = Date.now()) {
   if (mac.length) parts.push(`${asked ? `${plural(asked, 'request')} stayed on this Mac, with the local model` : 'Nothing was asked of the local model on this Mac'}${warm ? `${asked ? ', besides' : ', apart from'} ${plural(warm, 'warm-up')} checking it` : ''}.`);
   for (const [k, w] of [['file', 'File texts'], ['note', 'Note texts']]) { const c = sumOf(mac, `${k}Texts`); if (c) parts.push(`${w} read by the local model: ${fmt(c)} (${plural(sumOf(mac, `${k}Chars`), 'character')}).`); }
   if (pi.length) parts.push(`${plural(pi.length, 'hand-off')} to pi.`);
+  if (downloads.length) parts.push(`The claude program was downloaded from ${[...new Set(downloads.map((l) => l.provider || 'the npm registry'))].join(' and ')}${downloads.length > 1 ? ` (${plural(downloads.length, 'time')})` : ''}, after your yes; it carried nothing of yours, only the request for the file.`);
   parts.push(UNSEEN);
   return parts.join(' ');
 }

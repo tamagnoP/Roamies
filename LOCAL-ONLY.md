@@ -1835,10 +1835,26 @@ so it is in place before any library.
   Anthropic's API on 443 (chat, side), 127.0.0.1 (the stand-ins, the local model, Super Productivity on 3876), and
   `registry.npmjs.org` on 443 during the sign-in. Cards' photos and favicons made no connection: `draw.mjs` refuses
   them before any request, as before. Links open in the browser, outside the sidecar.
-- **The npm registry is not on the list** (the owner, 17:53). gg-core downloads the claude program from it at the
-  first Claude sign-in when it isn't installed yet; that download is now refused, and the sign-in fails with the line
-  above. Proposed, waiting for his answer: "allowed only while that download runs, after his yes to a bubble naming
-  the host".
+- **The npm registry: only for the claude program's download, after a yes** (the owner, 19:24, approving the
+  proposal "allowed only while that download runs, after his yes to a bubble naming the host"). gg-core downloads the
+  claude program from it at the first Claude sign-in when it isn't installed yet. Now, before anything is fetched, a
+  bubble asks: "Signing in to Claude needs the claude program, which isn't on this Mac yet. Download it once from
+  registry.npmjs.org? Nothing else is fetched from there." (Download / Don't download; in the setup guide, a typed y).
+  - Don't download: nothing is tried, and the sign-in ends with "Not downloaded, so Claude isn't signed in. Ask again
+    when you want it."
+  - Download: `netguard.allowDownload` lets `registry.npmjs.org` on 443 through for the connections the download
+    itself makes, and only while it runs. A connection to it from anywhere else at the same moment is still refused.
+    When the download ends (done, failed or cancelled), the window closes and every socket it opened is destroyed.
+  - The file is checked against gg-core's pinned SHA-512, as before; the manifest's address must be on that host and
+    have a SHA-512, or nothing is asked or fetched.
+  - The log: `download_ask {host}`, `download_answer {host, yes}`, `download_done {host, ok, ms, bytes}`. The
+    ledger: one `download` line once it is done, named apart in "What left the Mac today?" ("The claude program was
+    downloaded from registry.npmjs.org, after your yes; it carried nothing of yours, only the request for the
+    file.") and as its own row on Mission Control's Privacy page, outside the totals.
+  - Tested: `netguard.test` section 7 (that host on 443 only inside the download's call, not from elsewhere at the
+    same moment, not after, sockets destroyed, one at a time, no other host); `netguard-run` (the bubble, nothing
+    tried before the answer or after Don't download, the download route only after Download); `ledger.test`,
+    `mission.test`. Not tested: a real download (it would fetch from the internet).
 - **Test-only switches,** never reachable in the installed app: `ROAMIES_NET_OBSERVE` (log every connection and
   lookup, refuse everything off 127.0.0.1, Anthropic included) and `ROAMIES_NET_TRY` (one connection to a given host).
   Both are on `TEST_ONLY_ENV`, so the shell takes them out of the sidecar's environment, and both are compiled out of
@@ -1937,8 +1953,8 @@ request fails with a network error before any reply; and in private mode. A slow
   `"piUpdates": "plain"` or `"off"`.
 - pi's own conversation with its provider, using pi's sign-in. Which files pi and the commands it runs can
   touch is limited by the sandbox; what they send over the network is not.
-- Signing in to Anthropic the first time: a browser sign-in. The one-time download of the Claude Code program from
-  the npm registry is refused by the network guard until the owner decides (above).
+- Signing in to Anthropic the first time: a browser sign-in. The one-time download of the claude program from the
+  npm registry, only after your yes to the bubble naming it (above).
 - Links you click in a reply open in your browser.
 - Building: `npm ci`, `cargo` and `fetch-node.sh` download dependencies once, at build time.
 

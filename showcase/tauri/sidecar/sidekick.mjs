@@ -10,7 +10,8 @@ import { ClaudeCodeAgent, SDK_TOOL_SHADOWED, closeSpare, isToolShadowWarning } f
 import { SAFE, checkDrawAction, checkLink, checkOwnOpen, checkReveal } from './safety.mjs';
 import { agentEvents, stallWatch } from './agentstream.mjs';
 import {
-  AuthStorage, claudeCodeEnv, getAuthStorageKeys, getContextWindow, getModel, getModelsForProvider, resolveClaudeCodeBinary, signInWithClaudeCode,
+  AuthStorage, CLAUDE_CODE_MANIFEST, claudeCodeEnv, claudeCodePlatformKey, ensureClaudeCodeBinary, formatClaudeCodeInstallProgress, getAuthStorageKeys, getContextWindow, getModel,
+  getModelsForProvider, resolveClaudeCodeBinary, signInWithClaudeCode,
 } from '@kenkaiiii/gg-core';
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -137,7 +138,34 @@ const CONFIG_PATH = process.env.ROAMIES_DATA_DIR ? path.join(process.env.ROAMIES
 // The owner, 2026-11-28 15:33: one provider, Anthropic (providers.mjs), and the local model (localroute.mjs). The
 // sign-in is Claude's, through Claude Code (downloaded once, about 140 MB; it keeps the token, auth.json a marker), or
 // an Anthropic API key. A sign-in, a key or a model for any other provider is refused (refuseOther).
-const signInClaude = (cb, signal) => signInWithClaudeCode(auth, cb, { signal });
+// The claude program's download (the owner, 2026-11-28 19:24): when it isn't on this Mac, a bubble names the host
+// first; only after a yes is the network guard opened to that host, and only while the download runs
+// (netguard.allowDownload). The file is checked against gg-core's pinned SHA-512; the ledger gets one line.
+async function signInClaude(cb, signal) {
+  if (!resolveClaudeCodeBinary()) await claudeDownload(cb, signal);
+  return signInWithClaudeCode(auth, cb, { signal });
+}
+const DOWNLOAD_ASK = `Signing in to Claude needs the claude program, which isn't on this Mac yet. Download it once from ${netguard.DOWNLOAD_HOST}? Nothing else is fetched from there.`;
+async function claudeDownload(cb, signal) {
+  const host = netguard.DOWNLOAD_HOST;
+  let asset = null;
+  try { asset = CLAUDE_CODE_MANIFEST.platforms[claudeCodePlatformKey()] ?? null; } catch { asset = null; }
+  if (!asset || new URL(asset.url).hostname !== host || !/^sha512-/.test(asset.integrity ?? '')) throw new Error("The claude program isn't on this Mac, and there's no download for it that Roamies allows.");
+  logLine('download_ask', { host });
+  const answer = await ask({ placeholder: DOWNLOAD_ASK, choices: ['Download', "Don't download"] }, signal);
+  logLine('download_answer', { host, yes: answer === 'yes' });
+  if (answer !== 'yes') throw new Error("Not downloaded, so Claude isn't signed in. Ask again when you want it.");
+  const t0 = Date.now();
+  let bytes = 0;
+  try {
+    await netguard.withRoute('download', () => netguard.allowDownload(host, () => ensureClaudeCodeBinary({ signal, onProgress: (pr) => { if (pr.receivedBytes) bytes = pr.receivedBytes; cb.onStatus(formatClaudeCodeInstallProgress(pr)); } })));
+  } catch (err) {
+    logLine('download_done', { host, ok: false, ms: Date.now() - t0, bytes });
+    throw err;
+  }
+  logLine('download_done', { host, ok: true, ms: Date.now() - t0, bytes });
+  ledger.record({ kind: 'download', where: 'provider', provider: host, model: 'claude program' });
+}
 const anthropicModels = () => getModelsForProvider(PROVIDER).filter((m) => m.provider === PROVIDER);
 
 // ---------- config ----------

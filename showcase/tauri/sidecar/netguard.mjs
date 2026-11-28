@@ -11,6 +11,12 @@
 // on any port (the local model, Super Productivity, the voice helper, the test stand-ins). Nothing else: not
 // localhost, ::1, a subdomain, or Anthropic by IP address.
 //
+// One exception (the owner, 2026-11-28 19:24): the claude program's one-time download at a Claude sign-in, from
+// DOWNLOAD_HOST on 443, allowed only while that download runs (allowDownload), after his yes to a bubble naming the
+// host (sidekick.mjs). Only connections made from inside the download's own call are let through; one made anywhere
+// else at the same moment is still refused. When the download ends, the window closes and every socket it opened is
+// destroyed, so a kept-alive connection can't be used afterwards.
+//
 // What it can't catch: other programs (the claude program, pi, the Kokoro helper, the local model's server, the
 // browser for links, the helpers), the app's shell and its pages. What goes to an allowed address is guarantee 1's.
 //
@@ -46,19 +52,38 @@ export function allowsIn(listed, host, port, on = () => false) {
 
 let settingOn = () => false;
 const routes = new AsyncLocalStorage();
+/** The one host a download may be allowed to, while it runs (allowDownload). */
+export const DOWNLOAD_HOST = 'registry.npmjs.org';
+const grants = new AsyncLocalStorage();
+let grantOpen = null; // { sockets }: the download running now
+const granted = (h, p) => !OBSERVE && grantOpen !== null && grants.getStore() === grantOpen && h === DOWNLOAD_HOST && (p == null || p === 443);
 const early = [];
 let onEvent = null;
 
 /** Where a connection may go: 127.0.0.1 on any port; a listed host on its port (one naming a setting only while it is on). */
 export function allowed(host, port) {
   if (OBSERVE) return allowsIn([], host, port);
-  return allowsIn(LISTED, host, port, settingOn);
+  return allowsIn(LISTED, host, port, settingOn) || granted(typeof host === 'string' ? host.toLowerCase() : '', Number(port));
+}
+/** Runs fn (the download) with DOWNLOAD_HOST on 443 allowed for the connections fn itself makes, until fn ends; then
+ *  closes the window and destroys the sockets it opened. One at a time; any other host is refused here. */
+export async function allowDownload(host, fn) {
+  if (host !== DOWNLOAD_HOST) throw refusal(String(host));
+  if (grantOpen) throw new Error('Another download is already running.');
+  const grant = { sockets: new Set() };
+  grantOpen = grant;
+  try { return await grants.run(grant, fn); } finally {
+    grantOpen = null;
+    for (const sk of grant.sockets) { try { sk.destroy(); } catch { /* gone */ } }
+    grant.sockets.clear();
+  }
 }
 /** A name that may be looked up: a listed host (a setting's only while it is on). */
 function nameAllowed(name) {
   const h = typeof name === 'string' ? name.toLowerCase().replace(/\.$/, '') : '';
   if (h === LOOPBACK) return true;
   if (OBSERVE) return false;
+  if (granted(h, null)) return true;
   return LISTED.some((x) => x.host === h && (x.setting == null || settingOn(x.setting) === true));
 }
 
@@ -103,6 +128,8 @@ function guardedConnect(...args) {
     tell({ kind: 'refused', route, host, port: Number.isFinite(port) ? port : null });
     const e = refusal(host); process.nextTick(() => this.destroy(e)); return this;
   }
+  const g = grants.getStore();
+  if (g && g === grantOpen) g.sockets.add(this);
   return original.apply(this, args);
 }
 
