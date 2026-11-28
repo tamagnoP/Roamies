@@ -42,6 +42,9 @@ export function makeGate(list) {
     })) throw new Error(`providers: ${e.id} has a bad origin`);
     if (typeof e.loopback !== 'boolean') throw new Error(`providers: ${e.id} must say whether loopback is allowed`);
     if (typeof e.defaultModel !== 'string') throw new Error(`providers: ${e.id} has no default model`);
+    // Room for feature 46 (the owner, 2026-11-28 17:53): an entry may be off unless a setting is on (the network guard
+    // allows its address only then). Such an entry names one setting and exactly one origin.
+    if (e.setting !== undefined && (typeof e.setting !== 'string' || !/^[a-z][A-Za-z0-9]{1,30}(\.[a-z][A-Za-z0-9]{1,30}){0,2}$/.test(e.setting) || e.origins.length !== 1)) throw new Error(`providers: ${e.id} must name one setting and exactly one origin`);
   }
   const byId = new Map(list.map((e) => [e.id, e]));
   const entry = (id) => (typeof id === 'string' ? byId.get(id) ?? null : null);

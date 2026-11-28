@@ -4,6 +4,7 @@
 //
 // in:  {type:'menu', id} {type:'answer', id, text} {type:'ui_ready'}
 // out: {type:'menu', items} {type:'ui', msg} {type:'overlays', ids}
+import * as netguard from './netguard.mjs'; // first: the network guard is in place before anything else loads (the owner, 2026-11-28 17:53)
 import { Agent } from '@kenkaiiii/gg-agent';
 import { ClaudeCodeAgent, SDK_TOOL_SHADOWED, closeSpare, isToolShadowWarning } from './claudecode.mjs';
 import { SAFE, checkDrawAction, checkLink, checkOwnOpen, checkReveal } from './safety.mjs';
@@ -1429,7 +1430,8 @@ const ledger = createLedger({ file: path.join(path.dirname(USAGE_FILE), 'ledger.
 const sideUse = (kind) => (u) => ledger.record({ kind: u.own ? 'own' : kind, where: 'provider', ...u });
 /** Feature 34: a side call (the fold, the memory pass, the handover's part two) masked on the way out, its answer
  *  with the words back before anything is kept; the swaps are counted on its ledger lines. */
-async function sideShot(o) {
+function sideShot(o) { return netguard.withRoute('side', () => sideShotRun(o)); }
+async function sideShotRun(o) {
   const mk = maskNow();
   if (!mk.active) return oneShot(o);
   const use = { swaps: 0, swapsBack: 0 }, lines = [];
@@ -1497,7 +1499,7 @@ const modelServer = createModelServer({ settings: settingsNow, home: HOME, log: 
 function modelServerPid() { return modelServer.pid; }
 process.on('exit', () => { try { modelServer.stop('quit'); } catch { /* not running */ } });
 const localRoute = createLocalRoute({
-  settings: settingsNow, userName, server: modelServer,
+  settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)),
   tool: (name) => tools.find((t) => t.name === name) ?? null,
   todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null })),
   blocks: () => cal.blocks(),
@@ -1756,6 +1758,9 @@ async function prompt(text, image = null, note = '', byVoice = false, briefing =
   // request ends stand down before it is queued). A briefing's is held: it is marked given only once it is made, so
   // it comes again after, while its window is open (the owner, 2026-11-25).
   if (stood?.on()) { if (briefing) logLine('stand_down_held', { what: 'briefing', kind: briefing.kind }); else logLine('stand_down_dropped', { what: 'request' }); return; }
+  return netguard.withRoute('chat', () => promptRun(text, image, note, byVoice, briefing, kind)); // the network guard logs its connections as "chat"
+}
+async function promptRun(text, image, note, byVoice, briefing, kind) {
   // The owner, 2026-11-28: no request to any model while the settings can't be used. His own gets the line (if the file
   // broke after it was queued); one the app makes is skipped.
   { const p = trouble(); if (p) { if (!briefing && !text.startsWith('(')) refuse(p, byVoice); else skipped(briefing ? 'briefing' : kind); flow.settle(); return; } }
@@ -2017,7 +2022,8 @@ function cancelLogin(id) {
   loginRun.controller.abort();
   loginRun = null; loggingIn = null; loginStatus = ''; menu();
 }
-async function oauthLogin(provider, via, id = `l${++loginSeq}`) {
+function oauthLogin(provider, via, id = `l${++loginSeq}`) { return netguard.withRoute('sign-in', () => oauthLoginRun(provider, via, id)); }
+async function oauthLoginRun(provider, via, id) {
   if (!gate.allows(provider, 'sign-in')) return refuseOther(via, 'sign-in', id);
   cancelLogin();
   const run = { id, provider, controller: new AbortController() };
@@ -2067,7 +2073,8 @@ async function oauthLogin(provider, via, id = `l${++loginSeq}`) {
 }
 
 // `id`: the provider the key is for; only an entry on ALLOWED that takes a key, stored under that entry with no address.
-async function apiKeyLogin(id, given, via) {
+function apiKeyLogin(id, given, via) { return netguard.withRoute('sign-in', () => apiKeyLoginRun(id, given, via)); }
+async function apiKeyLoginRun(id, given, via) {
   if (!gate.allows(id, 'key')) return refuseOther(via, 'key', id);
   const key = given ?? (await ask({ prompt: `Paste your ${LABEL} API key`, placeholder: 'API key', mask: true }));
   if (!key?.trim()) return;
@@ -2802,6 +2809,7 @@ function shellMessage(m) {
   if (m.type === 'menu') onMenu(m.id).catch((e) => console.error('menu', e));
   else if (m.type === 'panel_open') { panelOpen = true; panelAt = Date.now(); logLine('panel_open', {}); refreshAuth().catch(() => {}).finally(() => panel()); }
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }
+  else if (m.type === 'net_try' && NET_TRY) netguard.withRoute('test', () => fetch(`https://${NET_TRY}/`).catch(() => {})); // test-only (netguard-run)
   else if (m.type === 'mission_open') { sendSharing(); if (!missionOn) { missionOn = true; missionAt = Date.now(); logLine('mission_open', {}); } missionPage = PAGES.includes(m.page) ? m.page : missionPage; send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }
   else if (m.type === 'mission_page') { if (missionOn && PAGES.includes(m.page)) { missionPage = m.page; mission(); missionTick(); } }
   else if (m.type === 'mission_act') { if (missionOn) missionAct(m).catch((e) => console.error('mission', e?.name ?? 'error')); }
@@ -2941,6 +2949,20 @@ menu();
 overlays();
 sendKeys();
 sendSharing();
+// The network guard (netguard.mjs): each refused connection logged with its route, host and port (never a path), and
+// said once per run. A setting named by an ALLOWED entry (feature 46) counts as on only when it is true.
+let netSaid = false;
+/* global ROAMIES_BUNDLED */
+/** Test-only (TEST_ONLY_ENV; compiled out of the bundle): {type:'net_try'} makes one connection to this host, on 443. */
+const NET_TRY = (typeof ROAMIES_BUNDLED === 'undefined' && process.env.ROAMIES_NET_TRY) || '';
+netguard.configure({
+  setting: (name) => { try { return name.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), settingsNow()) === true; } catch { return false; } },
+  events: (ev) => {
+    if (ev.kind === 'seen') { logLine('net_seen', { via: ev.via, route: ev.route, ...(ev.path ? { path: true } : { host: ev.host, port: ev.port ?? null }) }); return; }
+    logLine('net_refused', { route: ev.route, host: ev.host, port: ev.port });
+    if (!netSaid) { netSaid = true; unasked({ kind: 'notice', text: `I stopped a connection to ${ev.host} that Roamies isn't allowed to make. Nothing was sent.`, mood: 'concerned' }); }
+  },
+});
 send({ type: 'login_item' });
 logLine('start', { version: VERSION, platform: process.platform, ...(LINUX ? { session: SESSION } : {}), model: config.model });
 pruneLogs(); pruneUsage();
@@ -2993,7 +3015,7 @@ function runBriefing(b) {
 const doneLines = () => { if (!doneInApp) return; doneInApp = false; dailyDo('tick', () => daily.tick()); };
 // The owner, 2026-11-28: while the settings can't be used, the start-up step and the syncs wait (afterReadable).
 let calStarted = false;
-const calStart = () => { if (calStarted || trouble()) return; calStarted = true; cal.startup().catch((e) => failed('calendar', e)).finally(doneLines); };
+const calStart = () => { if (calStarted || trouble()) return; calStarted = true; netguard.withRoute('calendar', () => cal.startup()).catch((e) => failed('calendar', e)).finally(doneLines); };
 // Feature 21: the orb's dial: the working day (calendar.dayStart to calendar.dayEnd) and today's blocks, sent to the page
 // when they change (looked at every 30 s), and in full to a new page. From what is known here: no request.
 let dialSent = '';

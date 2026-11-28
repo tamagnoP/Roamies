@@ -1766,13 +1766,12 @@ Venice.ai by API key (feature 46, planned after part (b); nothing built for it y
   Claude's models and one account row, Anthropic (Sign in with Claude, or Add key).
 - **Not covered, and said so:**
   - pi talks to the provider set in its own settings, with its own sign-in;
-  - the claude program reads its own settings, which Roamies doesn't read or check;
+  - the claude program: its machine-wide policy file, which Roamies doesn't read; its other settings aren't loaded;
   - the other providers' code is still in the bundle, inside gg-core's and gg-ai's own files, which are left
     unpatched. The OpenAI library itself is not: `bundle.sh` swaps it for a stub that throws if anything constructs
     it (`stubs/openai.mjs`; the owner, 2026-11-28 17:53). The bundle is 974 KB smaller (6,949 KB to 5,976 KB) and the
     sidecar about 6 MB lighter 10 s after start (three runs each: 142.1 MB to 135.9 MB).
-    Nothing in Roamies calls it with another provider. Neither the local model's guarded fetch nor the sandbox
-    would stop it: the guarded fetch covers the local route only, and the sidecar doesn't run in the sandbox.
+    Nothing in Roamies calls it with another provider, and the network guard (below) stops it if anything did.
 - **Tests:**
   - `test/anthropic-only.test.mjs` finds no other provider's name in anything the app is built from, with each
     exception listed and explained: rules that protect something (a blocked command, pi's watch and its sandbox), the
@@ -1781,6 +1780,46 @@ Venice.ai by API key (feature 46, planned after part (b); nothing built for it y
     (a stand-in, key only) changes no answer about anything else, and the gate's source.
   - `test/anthropic-only-run.test.mjs` runs the real sidecar and sends 13 hand-written messages for other providers:
     all are refused, and nothing is stored or opened.
+
+## The network guard (the owner, 2026-11-28 17:53; guarantee 12)
+
+Below the gate, `netguard.mjs` checks every connection the sidecar opens. It is the first module the sidecar loads,
+so it is in place before any library.
+
+- **What it checks.** Every TCP and TLS connection goes through `net.Socket.prototype.connect`, whichever library
+  opens it: Node's fetch, undici, http, https, http2, tls, net and WebSocket. The host and port are checked before
+  any name is looked up, so a refused name never reaches a DNS server. Direct name lookups (`dns`, its promises and
+  resolvers) are checked the same way. UDP, worker threads (which would load `net` without the guard) and the raw
+  socket handles are refused. Each replacement is locked: no library can put the original back.
+- **The list, fixed in code:** Anthropic's API, `api.anthropic.com` on 443 (taken from its entry in `providers.mjs`),
+  and `127.0.0.1` on any port: the local model, Super Productivity, the voice helper and the test stand-ins. Not
+  `localhost`, `::1`, a subdomain, another port, or Anthropic by IP address. An `ALLOWED` entry may name a setting;
+  its one address joins the list only while that setting is true (room for feature 46; nothing uses it yet).
+- **A refused connection:** closed with the error `EROAMIESGUARD` before any lookup; logged as
+  `net_refused {route, host, port}` (the route is set where each call starts: chat, side, local, calendar, sign-in,
+  else other; the socket never sees a path); and said once per run: "I stopped a connection to <host> that Roamies
+  isn't allowed to make. Nothing was sent."
+- **What the observing run saw** (`test/netguard-run.test.mjs`, with the real routes: a chat that looked at a photo
+  and drew a card with sources and a photo, the fold, the chat and the fold to Anthropic's real address, the local
+  model when Claude couldn't be reached and in private mode, a link button, the start of a Claude sign-in):
+  Anthropic's API on 443 (chat, side), 127.0.0.1 (the stand-ins, the local model, Super Productivity on 3876), and
+  `registry.npmjs.org` on 443 during the sign-in. Cards' photos and favicons made no connection: `draw.mjs` refuses
+  them before any request, as before. Links open in the browser, outside the sidecar.
+- **The npm registry is not on the list** (the owner, 17:53). gg-core downloads the claude program from it at the
+  first Claude sign-in when it isn't installed yet; that download is now refused, and the sign-in fails with the line
+  above. Proposed, waiting for his answer: "allowed only while that download runs, after his yes to a bubble naming
+  the host".
+- **Test-only switches,** never reachable in the installed app: `ROAMIES_NET_OBSERVE` (log every connection and
+  lookup, refuse everything off 127.0.0.1, Anthropic included) and `ROAMIES_NET_TRY` (one connection to a given host).
+  Both are on `TEST_ONLY_ENV`, so the shell takes them out of the sidecar's environment, and both are compiled out of
+  the bundle (`bundle.sh`, `--define:ROAMIES_BUNDLED=true`); `netguard-run` builds the bundle and checks they do
+  nothing there.
+- **Not covered:** other programs (the claude program, pi, the Kokoro helper, the local model's server, the browser
+  for links, the helpers), the app's shell and its pages. What goes to an allowed address is guarantee 1's part.
+- **Tests:** `test/netguard.test.mjs` (the list and its near misses, the locks, each way of connecting, direct
+  lookups, UDP, workers and raw handles, gg-ai called directly as OpenAI, Gemini and DeepSeek with the gate never
+  asked: stopped by the guard with no lookup; gg-ai's Anthropic client on 127.0.0.1 let through; a stand-in entry with
+  a setting), `test/netguard-run.test.mjs` (above).
 
 ## The local model and the ledger (features 23 and 32)
 
@@ -1868,7 +1907,8 @@ request fails with a network error before any reply; and in private mode. A slow
   `"piUpdates": "plain"` or `"off"`.
 - pi's own conversation with its provider, using pi's sign-in. Which files pi and the commands it runs can
   touch is limited by the sandbox; what they send over the network is not.
-- Signing in to Anthropic the first time: a browser sign-in, and a one-time download of the Claude Code program.
+- Signing in to Anthropic the first time: a browser sign-in. The one-time download of the Claude Code program from
+  the npm registry is refused by the network guard until the owner decides (above).
 - Links you click in a reply open in your browser.
 - Building: `npm ci`, `cargo` and `fetch-node.sh` download dependencies once, at build time.
 

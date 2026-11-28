@@ -2,6 +2,7 @@
 # Bundles the sidekick brain into dist/ so the app ships one JS file instead of node_modules.
 # Optional voice deps stay external (never loaded); zstd-wasm loads its .wasm from disk, so it's copied.
 # The openai library is replaced by a stub that throws (stubs/openai.mjs): Anthropic and the local model only.
+# ROAMIES_BUNDLED: the network guard's test-only switches are compiled out of what is shipped (netguard.mjs).
 set -euo pipefail
 cd "$(dirname "$0")"
 # esbuild: $ESBUILD, then PATH, then the one `npm ci` installs here (a devDependency).
@@ -11,15 +12,18 @@ if [ -z "$ES" ]; then
   [ -n "$ES" ] || { [ -x node_modules/.bin/esbuild ] && ES=node_modules/.bin/esbuild; } || true
 fi
 [ -x "$ES" ] || { echo "esbuild not found; set ESBUILD=/path/to/esbuild" >&2; exit 1; }
-rm -rf dist && mkdir -p dist/node_modules/@bokuweb
-"$ES" sidekick.mjs --bundle --platform=node --format=esm --target=node22 --outfile=dist/sidekick.mjs \
+# OUT: where it goes (dist; test/netguard-run.test.mjs builds into a folder of its own).
+OUT="${OUT:-dist}"
+rm -rf "$OUT" && mkdir -p "$OUT/node_modules/@bokuweb"
+"$ES" sidekick.mjs --bundle --platform=node --format=esm --target=node22 --outfile="$OUT/sidekick.mjs" \
   --external:@huggingface/transformers --external:ogg-opus-decoder --external:@bokuweb/zstd-wasm \
   --alias:openai=./stubs/openai.mjs \
+  --define:ROAMIES_BUNDLED=true \
   --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" \
   --log-level=warning
-cp -R node_modules/@bokuweb/zstd-wasm dist/node_modules/@bokuweb/
+cp -R node_modules/@bokuweb/zstd-wasm "$OUT/node_modules/@bokuweb/"
 # Local-only build (feature 16): the natural voice's helper script, run with the Python named in settings.json.
-cp kokoro_server.py dist/
+cp kokoro_server.py "$OUT/"
 # Feature 21, part b: Mission Control's "Open LOCAL-ONLY.md".
-cp ../../../LOCAL-ONLY.md dist/
-echo '{"type":"module"}' > dist/package.json
+cp ../../../LOCAL-ONLY.md "$OUT/"
+echo '{"type":"module"}' > "$OUT/package.json"

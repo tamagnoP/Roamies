@@ -104,10 +104,15 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    anything is stored, opened or asked. Each entry allows only its own ways in, its own models and its own addresses,
    and the list can't be changed while Roamies runs. A stored credential is used only with no address of its own or
    an address on its entry, checked before every request. The local model is reached only at `local.address` on
-   127.0.0.1. Adding an entry changes this guarantee and needs the owner's yes. Not covered, and said so: pi, which
-   talks to the provider in its own settings; the claude program's own settings, which Roamies doesn't read; and the
-   other providers' code inside gg-core and gg-ai in the bundle, which nothing in Roamies calls and nothing at the
-   network level blocks.
+   127.0.0.1. Adding an entry changes this guarantee and needs the owner's yes. Below the gate, a network guard in the
+   sidecar process (`netguard.mjs`) checks every connection the sidecar opens, whichever library opens it, against a
+   fixed list: Anthropic's API address and 127.0.0.1. Anything else is refused before its name is looked up, logged
+   with its route and said once. **Not covered, and said so:** the claude program and pi, which are separate programs
+   with their own connections (pi talks to the provider in its own settings; for the claude program, its machine-wide
+   policy file, which Roamies doesn't read; its other settings aren't loaded); the other programs Roamies starts (the
+   browser for links, the Kokoro helper, the local model's server); and the app's shell and its pages. The other
+   providers' code is still inside gg-core and gg-ai in the bundle, and the guard stops it (the owner, 2026-11-28
+   17:53).
 
 Limits enforced in code stay in code. Do not replace one with an instruction in the model's prompt.
 
@@ -124,6 +129,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/daily.mjs` | Ours. Feature 18: the daily note (Plan, Log, Review, the handover's two parts), built by code; nothing of it goes to the model. |
 | `showcase/tauri/sidecar/handover.mjs` | Ours. Feature 18: the handover's part two (one model request), the open items, the fresh conversation each day. |
 | `showcase/tauri/sidecar/guard.mjs` | Ours. The never-look list. |
+| `showcase/tauri/sidecar/netguard.mjs` | Ours. The network guard: the first module loaded; every connection and name lookup checked against Anthropic's API and 127.0.0.1, locked. Guarantee 12. |
 | `showcase/tauri/sidecar/mission.mjs` | Ours (feature 21, part b). Mission Control's pages, built by code from what the sidecar already has; imports nothing. Guarantee 11. |
 | `showcase/mission/` | Ours (feature 21, part b). Mission Control's window page: shows what the sidecar sends, sends back the page wanted and the controls pressed. |
 | `showcase/tauri/src-tauri/src/mission.rs` | Ours (feature 21, part b). Mission Control's window: made when asked for, destroyed when closed. |

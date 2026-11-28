@@ -311,7 +311,7 @@ export function guarantees(s) {
     { n: 9, text: 'Words on your masking list never go to the provider', sub: '', state: g.masking == null ? null : g.masking ? 'on' : 'off' },
     { n: 10, text: "What Roamies says about pi's work never repeats a command", sub: 'And five events are always said: a package installed, a file deleted or moved, an unnamed file changed, the network reached, anything pushed.' },
     { n: 11, text: 'Mission Control only shows', sub: 'Opening it asks no model, sends nothing, adds no ledger line and writes no setting. Private titles stay in this window.' },
-    { n: 12, text: `Roamies talks only to ${s.providerLabel ?? 'Anthropic'} and the local model`, sub: 'A sign-in, key or model for any other provider is refused before anything is stored.' },
+    { n: 12, text: `Roamies talks only to ${s.providerLabel ?? 'Anthropic'} and the local model`, sub: 'A sign-in, key or model for any other provider is refused before anything is stored. Below that, every connection Roamies opens is checked against Anthropic\'s API and this Mac; anything else is refused, logged and said once.' },
   ];
 }
 
@@ -324,7 +324,7 @@ function safeguards(s) {
       [
         { title: 'Never looked at', words: g.neverLookNames ?? [], note: 'Never captured, read or worked in, by name and by window.' },
         { title: 'Checked now', rows: [row('pi\'s sandbox', g.sandbox == null ? '' : g.sandbox ? 'on' : 'off'), row('Masking', g.masking == null ? '' : g.masking ? 'on' : 'off'), row('settings.json', s.settingsProblem ? 'can\'t be used' : `${num((s.missing ?? []).length)} missing`)] },
-        { title: 'Not covered', note: "pi and the claude program are separate programs with their own connections; Roamies can't see what they send." },
+        { title: 'Not covered', note: "pi and the claude program are separate programs with their own connections; Roamies can't see what they send. Nor are the browser it opens links in, the natural voice's helper, the local model's server, or the app's own window." },
       ],
     ],
   };

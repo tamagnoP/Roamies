@@ -8,9 +8,13 @@ use std::io::{BufRead, BufReader};
 /// hands helper; the voice helper; the hands helper's one-shot checks), so only a test that starts the sidecar or a
 /// helper itself can set them. ROAMIES_FAKE_CLAUDE puts a module in the claude program's place (mask-cc-run);
 /// ROAMIES_COMPACT_AT folds the conversation early; ROAMIES_THINKING and ROAMIES_USAGE are for measuring (the second
-/// writes tool calls to the log); ROAMIES_VOICE_DRYRUN(_TEXT) make the voice helper "hear" a given text.
-pub(crate) const TEST_ONLY_ENV: &[&str] =
-    &["ROAMIES_FAKE_CLAUDE", "ROAMIES_COMPACT_AT", "ROAMIES_THINKING", "ROAMIES_USAGE", "ROAMIES_VOICE_DRYRUN", "ROAMIES_VOICE_DRYRUN_TEXT"];
+/// writes tool calls to the log); ROAMIES_VOICE_DRYRUN(_TEXT) make the voice helper "hear" a given text;
+/// ROAMIES_NET_OBSERVE logs every connection the network guard sees and ROAMIES_NET_TRY makes one to a given host
+/// (netguard-run; both also compiled out of the bundled sidecar).
+pub(crate) const TEST_ONLY_ENV: &[&str] = &[
+    "ROAMIES_FAKE_CLAUDE", "ROAMIES_COMPACT_AT", "ROAMIES_THINKING", "ROAMIES_USAGE", "ROAMIES_VOICE_DRYRUN", "ROAMIES_VOICE_DRYRUN_TEXT",
+    "ROAMIES_NET_OBSERVE", "ROAMIES_NET_TRY",
+];
 /// Cleared in release builds only: the Linux smoke test in CI runs the debug app in a throwaway data folder.
 /// ROAMIES_DATA_DIR moves all of Roamies' data and keeps the keys in a plain test file instead of the keychain.
 pub(crate) const RELEASE_CLEARS: &[&str] = &["ROAMIES_DATA_DIR"];
