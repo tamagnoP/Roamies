@@ -59,10 +59,10 @@ Last updated: 2026-11-25.
 | 37 | Lessons: three lines after each mistake found in review or testing, read at the start of each feature | Started 2026-11-26 (`LESSONS.md`, rule in `CLAUDE.md`) | `next` |
 | 40 | Find a file anywhere (Spotlight, by name) and show its folder in Finder, by code alone | In `next` (review accepted 2026-11-27 with the choices in the report); `TESTS.md` group 2, checks 1 to 12 | `47335b9`, `bc7e500`, `fee1f7a` |
 | 46 | A third model option: Venice.ai by API key | Planned, not started (recorded 2026-11-28); plan first, after 21 (b) | |
-| 42 | Self-check: Roamies checks its own parts and gathers what is wrong into one answer, by code | Plan asked 2026-11-28 19:24, one plan with 43 to 45; nothing built until he answers | |
-| 43 | Welcome back: one greeting after a real absence with what happened meanwhile | Plan asked 2026-11-28 19:24, with 42 | |
-| 44 | Company: neutral spoken lines and details in bubbles until "we're alone again" | Plan asked 2026-11-28 19:24, with 42 | |
-| 45 | Laying things out: one line a set time before a block, with its linked notes offered | Plan asked 2026-11-28 19:24, with 42 | |
+| 42 | Self-check: Roamies checks its own parts and gathers what is wrong into one answer, by code | Plan written 2026-11-28 19:41 (with 43 to 45), waiting for his answers | |
+| 43 | Welcome back: one greeting after a real absence with what happened meanwhile | Plan written 2026-11-28 19:41, with 42 | |
+| 44 | Company: neutral spoken lines and details in bubbles until "we're alone again" | Plan written 2026-11-28 19:41, with 42 | |
+| 45 | Laying things out: one line a set time before a block, with its linked notes offered | Plan written 2026-11-28 19:41, with 42 | |
 
 Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27.
 
@@ -2418,6 +2418,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
      Auto-Listen, Mute Mac While Talking if it counts) move to settings.json, shown read-only in the menu; convenience
      switches (Spoken Replies, Sound Cues, Open at Login) may stay; shortcuts proposed as settings.json settings;
   3. one plan for features 42 to 45 (section 3), nothing built until he answers.
+- **2026-11-28 19:41** (on `npm-download`, not merged): the npm download built as worded (a bubble naming
+  `registry.npmjs.org`; `netguard.allowDownload` lets only the download's own connections through, only while it runs,
+  its sockets destroyed after; a `download` ledger line); guarantee 12's exception sentence and a line in guarantee 1
+  written, waiting for his explicit yes to the wording before the merge. The switches table and proposal, and one plan
+  for 42 to 45 (settings, lines word for word, the shared budget, tests, hand checks, questions), not built. Report:
+  `2026-11-28_1941_npm-download-switches-table-and-plan-42-to-45.md`.
 
 ## 6. Still to test
 
