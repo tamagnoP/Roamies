@@ -110,8 +110,9 @@ assert.ok(broken > 400, `many mutations break it (${broken})`);
   assert.ok(timers.length >= 7, String(timers.length));
   for (const t of timers) assert.ok(/whenReadable\(|trouble\(\)|settingsStamp\(\)|try \{/.test(t), `a timer that could throw: ${t.slice(0, 120)}`);
   // requests: typed and spoken gated before anything reads the settings; the model's further calls too; the reminders not
-  assert.match(side, /if \(text\?\.trim\(\) && isStandDown\(text, \.\.\.standPhrase\(\)\)\) \{ standDownNow\('typed'\); return; \}\n\s*if \(text\?\.trim\(\) && settingsGate\(false\)\) return;/);
-  assert.match(side, /standDownNow\('phrase'\); return; \}\n\s*if \(settingsGate\(true\)\) return;/);
+  // (feature 21, part b: Mission Control's phrase comes before the gate too; it asks no model, and its pages show the line)
+  assert.match(side, /if \(text\?\.trim\(\) && isStandDown\(text, \.\.\.standPhrase\(\)\)\) \{ standDownNow\('typed'\); return; \}\n\s*if \(text\?\.trim\(\) && missionPhrase\(text, 'typed'\)\) return;[^\n]*\n\s*if \(text\?\.trim\(\) && settingsGate\(false\)\) return;/);
+  assert.match(side, /standDownNow\('phrase'\); return; \}\n\s*if \(missionPhrase\(text, 'voice'\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}[^\n]*\n\s*if \(settingsGate\(true\)\) return;/);
   assert.match(side, /transformContext: \(msgs, o\) => \{\n\s*\{ const p = trouble\(\); if \(p\) throw p; \}/);
   assert.match(side, /async function remindTick\(\) \{\n\s*if \(busy \|\| queued/, 'the reminders run whatever the settings');
   assert.match(side, /if \(p\) \{ settingsBad = true; logLine\('settings_reminder', \{ todos: due\.length \}\); settingsSay\(`\$\{line\}\\n\$\{p\.message\}`, `\$\{forVoice\(line\)\} \$\{p\.spoken\}`\); return; \}/);
