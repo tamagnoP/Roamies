@@ -2402,7 +2402,7 @@ async function missionAct(m) {
   else if (a === 'pi_stop') { if (pi.busy()) pi.stop(); }
   else if (a === 'item_dealt' || a === 'item_go') handover.close(id, a === 'item_go' ? 'go' : 'click');
   else if (a === 'fact_forget') { if (m.confirmed === true && id) await forgetFact(id); }
-  else if (a === 'test_line') { say(TEST_LINE, 'happy'); voiceLine(TEST_LINE, false, true); }
+  else if (a === 'test_line') { say(TEST_LINE, 'happy'); voiceLine(TEST_LINE); }
   else if (a === 'show_private') { missionPrivate = [...tryv(() => openCommitments().filter((c) => c.private).map((c) => c.text), []), ...tryv(() => privateNotes(), [])].slice(0, 50); }
   else if (a === 'hide_private') missionPrivate = null;
   else if (a === 'open' && OPENABLE.includes(id)) missionOpenFile(id);
