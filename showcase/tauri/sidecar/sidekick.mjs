@@ -39,7 +39,7 @@ import { SpeechText, CueFilter, VOICE_CUES, endsWithQuestion } from './speech.mj
 import { createSpeaker } from './speaker.mjs';
 import { createActivity } from './activity.mjs';
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
-import { LABEL, PROVIDER, REFUSED, addressAllowed, isModel, isProvider, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33: Anthropic and the local model only
+import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
 import { createPi, tellResult, forVoice, gateTools, homeFor, limitsFor, loadSettings, settingsDefaults, settingsFolder, settingsPath, settingsProblem, macVoice } from './pi.mjs';
 import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: settings.json that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
@@ -1991,7 +1991,7 @@ function cancelLogin(id) {
   loginRun = null; loggingIn = null; loginStatus = ''; menu();
 }
 async function oauthLogin(provider, via, id = `l${++loginSeq}`) {
-  if (!isProvider(provider)) return refuseOther(via, 'sign-in', id);
+  if (!gate.allows(provider, 'sign-in')) return refuseOther(via, 'sign-in', id);
   cancelLogin();
   const run = { id, provider, controller: new AbortController() };
   loginRun = run; loggingIn = provider; loginStatus = ''; menu();
@@ -2039,12 +2039,12 @@ async function oauthLogin(provider, via, id = `l${++loginSeq}`) {
   }
 }
 
-// `id`: the provider the key is for; only Anthropic's is taken, and stored with no address of its own.
+// `id`: the provider the key is for; only an entry on ALLOWED that takes a key, stored under that entry with no address.
 async function apiKeyLogin(id, given, via) {
-  if (!isProvider(id)) return refuseOther(via, 'key', id);
+  if (!gate.allows(id, 'key')) return refuseOther(via, 'key', id);
   const key = given ?? (await ask({ prompt: `Paste your ${LABEL} API key`, placeholder: 'API key', mask: true }));
   if (!key?.trim()) return;
-  await auth.setCredentials(PROVIDER, { accessToken: key.trim(), refreshToken: '', expiresAt: Date.now() + 100 * 365 * 864e5 });
+  await auth.setCredentials(gate.entry(id).id, { accessToken: key.trim(), refreshToken: '', expiresAt: Date.now() + 100 * 365 * 864e5 });
   await refreshAuth(); ensureModel(); agent = null; menu();
   if (onboarding) { ob({ kind: 'login', provider: id, phase: 'done' }); obState(); }
   else say(`Got it. ${LABEL} is connected.`, 'happy');
@@ -2443,7 +2443,7 @@ async function onMenu(id) {
   }
   else if (id.startsWith('model:')) {
     const [, p, ...rest] = id.split(':'), model = rest.join(':');
-    if (!isProvider(p) || !isModel(model, anthropicModels())) return refuseOther('menu', 'model');
+    if (!gate.allowsModel(p, model, getModelsForProvider)) return refuseOther('menu', 'model');
     config.model = model; agent = null; saveConfig(); menu();
     say(`Switched to ${getModel(config.model)?.name ?? config.model}.`, 'happy');
   } else if (id.startsWith('login:')) oauthLogin(id.slice(6), 'menu');
@@ -2651,8 +2651,8 @@ function shellMessage(m) {
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }
   else if (m.type === 'panel_closed') { panelOpen = false; logLine('panel_closed', { why: String(m.why ?? ''), ms: Date.now() - panelAt }); }
   else if (m.type === 'panel_key' && typeof m.key === 'string') {
-    if (!isProvider(m.provider) || (m.kind != null && !isProvider(m.kind))) return refuseOther('panel', 'key');
-    apiKeyLogin(PROVIDER, m.key.slice(0, 1000), 'panel').then(() => panelNote(signedIn ? `${LABEL} is connected.` : `That ${LABEL} key didn't work.`, !signedIn))
+    if (!gate.allows(m.provider, 'key') || (m.kind != null && m.kind !== m.provider)) return refuseOther('panel', 'key');
+    apiKeyLogin(m.provider, m.key.slice(0, 1000), 'panel').then(() => panelNote(signedIn ? `${LABEL} is connected.` : `That ${LABEL} key didn't work.`, !signedIn))
       .catch((e) => panelNote(`That ${LABEL} key didn't work: ${String(e?.message ?? e).slice(0, 80)}`, true));
   } else if (m.type === 'answer') { pending.get(m.id)?.(m.text ?? null); pending.delete(m.id); }
   else if (m.type === 'ui_ready') {
@@ -2728,7 +2728,7 @@ function onShellClosed() {
 let leftNote = '';
 let retired = (async () => {
   const notes = [];
-  for (const r of (await auth.legacySignIns().catch(() => [])).filter((x) => isProvider(x.provider))) if (await auth.takeLegacySignIn(PROVIDER).catch(() => false)) notes.push(r.message);
+  for (const r of (await auth.legacySignIns().catch(() => [])).filter((x) => x.provider === PROVIDER)) if (await auth.takeLegacySignIn(PROVIDER).catch(() => false)) notes.push(r.message);
   await refreshAuth();
   ensureModel();
   if (leftProvider) {

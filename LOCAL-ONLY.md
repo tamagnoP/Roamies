@@ -1674,12 +1674,20 @@ computer and makes no request (`speaker.mjs` `enable()`). The speech log lines n
 Since 2026-11-28 the cloud voice's code is deleted (see "The look"); on Windows and Linux, where this build has no
 voice for replies, the setup guide and the panel say replies use a Mac's own voice.
 
-## Anthropic and the local model only (the owner, 2026-11-28 15:33)
+## Anthropic and the local model only (the owner, 2026-11-28 15:33 and 16:15)
 
 Roamies talks to Anthropic and to the local model, and to no other AI provider. The sidecar enforces it; it isn't
-only what the panel and the setup guide show.
+only what the panel and the setup guide show. The end state is three: Anthropic, the local model and, later,
+Venice.ai by API key (feature 46, planned after part (b); nothing built for it yet).
 
-- **One provider, in code.** `providers.mjs` holds it (`PROVIDER`, `'anthropic'`). Every request is routed to it:
+- **A fixed list, in code.** `providers.mjs` holds `ALLOWED`, frozen when it loads, with one entry today
+  (Anthropic). Each entry names only its own ways in (a browser sign-in, an API key), its own models (gg-core's list
+  for its id), its own web addresses and whether a server on this Mac may stand in for it. Every check goes through
+  the list's gate (`makeGate`), which refuses an entry that names anything wider: another way in, a plain-http
+  address, an address with a path, a port, a login or a wildcard. A second entry adds exactly what it names; the
+  test checks that every answer about anything else stays the same. The local model isn't on the list: it is
+  reached only at `local.address` on 127.0.0.1.
+- **One provider in use.** `PROVIDER` (`'anthropic'`) is the list's entry every request is routed to. Every request is routed to it:
   the chat (the claude program, or Anthropic's API with a key), the side calls, the context window and the ledger.
   sidekick.json's `provider` is no longer read, and goes at its next save.
 - **The model is always one of Anthropic's,** from gg-core's list for Anthropic: the saved one, else
@@ -1695,7 +1703,7 @@ only what the panel and the setup guide show.
   guide's error.
 - **Anthropic's credential stays Anthropic's.** gg-core lets a stored credential carry its own address. Roamies uses
   Anthropic's only with no address, Anthropic's API (`https://api.anthropic.com`), or a server on this Mac's loopback
-  address (`http://127.0.0.1:<port>`). It checks this before every request on the API route and for each side call.
+  address (`http://127.0.0.1:<port>`): the addresses on its entry. It checks this before every request on the API route and for each side call.
   Any other address, for example from a hand-edited `~/.gg/auth.json`, is refused: nothing is sent, and you see "My
   Anthropic login points somewhere other than Anthropic, so I didn't send anything." (logged
   `provider_refused {"via":"credential","what":"address"}`). A key added in Roamies is stored with no address.
@@ -1716,7 +1724,8 @@ only what the panel and the setup guide show.
   - `test/anthropic-only.test.mjs` finds no other provider's name in anything the app is built from, with each
     exception listed and explained: rules that protect something (a blocked command, pi's watch and its sandbox), the
     model cache on this Mac, the Windows and Linux speech model, and the environment variables the shell clears. It
-    also checks `providers.mjs` and the gate.
+    also checks `providers.mjs`, the frozen list, that `makeGate` refuses 13 kinds of wider entry, that a third entry
+    (a stand-in, key only) changes no answer about anything else, and the gate's source.
   - `test/anthropic-only-run.test.mjs` runs the real sidecar and sends 13 hand-written messages for other providers:
     all are refused, and nothing is stored or opened.
 

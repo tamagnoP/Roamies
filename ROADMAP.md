@@ -2278,6 +2278,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   kinds, the 14 links, the panel's list and the fallback deleted. Tests: `anthropic-only` (names, with exceptions;
   the gate), `anthropic-only-run` (13 hand-written messages refused, nothing stored or opened; a foreign address
   refused). The guarantee's wording waits for his yes.
+- **2026-11-28 16:15, three providers in the end** (the owner; saved as
+  `2026-11-28_1615_owner-three-providers-venice-later.md`): Anthropic, the local model and, later, Venice.ai by API key
+  (feature 46: plan first, after part (b); nothing built now). The refusal is now a fixed list in code (`ALLOWED`,
+  frozen; `makeGate` refuses an entry wider than itself), so a third entry adds only what it names. Tests: a stand-in
+  third entry changes no other answer; 13 kinds of wider entry refused.
 
 ## 6. Still to test
 

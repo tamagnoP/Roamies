@@ -1,38 +1,101 @@
-// The owner, 2026-11-28 15:33: Roamies talks to Anthropic and to the local model only, and the sidecar enforces it.
-// Everything that names a provider, a model or a credential's address goes through here.
+// The owner, 2026-11-28 15:33 and 16:15: Roamies talks to the providers on ALLOWED and to the local model, and to no
+// other. The sidecar enforces it. Everything that names a provider, a model or a credential's address goes through here.
+//
+// ALLOWED is a fixed list, frozen at load. Each entry allows only what it names: its own ways in (a browser sign-in, an
+// API key), its own models (gg-core's list for its id) and its own addresses. A new entry adds exactly that and loosens
+// nothing for the others; makeGate refuses an entry that names anything wider (test/anthropic-only.test.mjs).
+// The local model is not on the list: it is reached only at `local.address` on 127.0.0.1 (local.mjs).
 
-export const PROVIDER = 'anthropic';
-export const LABEL = 'Anthropic';
-/** The model Roamies uses until another of Anthropic's is picked. */
-export const DEFAULT_MODEL = 'claude-haiku-5-5';
-/** Where an Anthropic API key is made (checked by hand). */
-export const KEY_LINK = 'https://platform.claude.com/settings/keys';
-export const REFUSED = 'Roamies works with Anthropic only, so I didn\'t do that.';
+const WAYS = ['sign-in', 'key'];
 
-/** Whether `id` names Anthropic (a provider id, or the storage key of its API key). */
-export const isProvider = (id) => id === PROVIDER;
+function deepFreeze(v) {
+  if (v && typeof v === 'object') { for (const x of Object.values(v)) deepFreeze(x); Object.freeze(v); }
+  return v;
+}
 
-/** Whether `id` is one of Anthropic's models; `models`: gg-core's list for Anthropic. */
+export const ALLOWED = deepFreeze([
+  {
+    id: 'anthropic',
+    label: 'Anthropic',
+    ways: ['sign-in', 'key'],
+    origins: ['https://api.anthropic.com'],
+    loopback: true,
+    defaultModel: 'claude-haiku-5-5',
+    keyLink: 'https://platform.claude.com/settings/keys',
+    signInName: 'Claude',
+    billing: 'Pay-per-token from an Anthropic Console key.',
+  },
+]);
+
+/** Checks a list and returns its gate. Throws on an entry that would allow more than it names. */
+export function makeGate(list) {
+  if (!Array.isArray(list) || list.length === 0) throw new Error('providers: the list is empty');
+  const seen = new Set();
+  for (const e of list) {
+    if (typeof e?.id !== 'string' || !/^[a-z][a-z0-9-]{1,30}$/.test(e.id) || seen.has(e.id)) throw new Error(`providers: bad id ${e?.id}`);
+    seen.add(e.id);
+    if (typeof e.label !== 'string' || !e.label) throw new Error(`providers: ${e.id} has no label`);
+    if (!Array.isArray(e.ways) || e.ways.length === 0 || !e.ways.every((w) => WAYS.includes(w))) throw new Error(`providers: ${e.id} has bad ways`);
+    if (!Array.isArray(e.origins) || !e.origins.every((o) => {
+      let u; try { u = new URL(o); } catch { return false; }
+      return u.protocol === 'https:' && !u.port && !u.username && !u.password && u.origin === o && !u.hostname.includes('*');
+    })) throw new Error(`providers: ${e.id} has a bad origin`);
+    if (typeof e.loopback !== 'boolean') throw new Error(`providers: ${e.id} must say whether loopback is allowed`);
+    if (typeof e.defaultModel !== 'string') throw new Error(`providers: ${e.id} has no default model`);
+  }
+  const byId = new Map(list.map((e) => [e.id, e]));
+  const entry = (id) => (typeof id === 'string' ? byId.get(id) ?? null : null);
+  const labels = list.map((e) => e.label);
+  return {
+    entry,
+    /** Whether `id` names an entry, exactly. */
+    isProvider: (id) => entry(id) !== null,
+    /** Whether entry `id` allows `way` ('sign-in' or 'key'). */
+    allows: (id, way) => !!entry(id)?.ways.includes(way),
+    /** Whether `model` is one of entry `id`'s models; `modelsOf(id)`: gg-core's list, asked only for an entry. */
+    allowsModel: (id, model, modelsOf) => {
+      const e = entry(id);
+      return !!e && typeof model === 'string' && modelsOf(e.id).some((m) => m.id === model && m.provider === e.id);
+    },
+    /** Whether entry `id`'s stored credential may be used with its own address `baseUrl`: none, one of the entry's
+     *  origins, or (when the entry says so) a server on this Mac's loopback address, http://127.0.0.1:<port>. */
+    addressAllowed: (id, baseUrl) => {
+      const e = entry(id);
+      if (!e) return false;
+      if (baseUrl == null || baseUrl === '') return true;
+      let u;
+      try { u = new URL(String(baseUrl)); } catch { return false; }
+      if (u.username || u.password) return false;
+      if (u.protocol === 'https:' && e.origins.includes(u.origin)) return true;
+      return e.loopback && u.protocol === 'http:' && u.hostname === '127.0.0.1' && /^\d{1,5}$/.test(u.port);
+    },
+    refused: `Roamies works with ${labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels[0]} only, so I didn't do that.`,
+  };
+}
+
+export const gate = makeGate(ALLOWED);
+
+/** The provider every request goes to. */
+const anthropic = gate.entry('anthropic');
+export const PROVIDER = anthropic.id;
+export const LABEL = anthropic.label;
+export const DEFAULT_MODEL = anthropic.defaultModel;
+export const KEY_LINK = anthropic.keyLink;
+export const REFUSED = gate.refused;
+
+/** Whether `id` is one of the provider's models; `models`: gg-core's list for it. */
 export const isModel = (id, models) => typeof id === 'string' && models.some((m) => m.id === id && m.provider === PROVIDER);
 
-/** The model to use: the saved one when it is Anthropic's and can run, else the default, else the first that can. */
+/** The model to use: the saved one when it is the provider's and can run, else the default, else the first that can. */
 export function pickModel(saved, models, canRun) {
   if (isModel(saved, models) && canRun(saved)) return saved;
   if (isModel(DEFAULT_MODEL, models) && canRun(DEFAULT_MODEL)) return DEFAULT_MODEL;
   return models.find((m) => m.provider === PROVIDER && canRun(m.id))?.id ?? null;
 }
 
-/** Whether a stored credential's own address may be used: none, Anthropic's API, or the loopback address of a server on
- *  this Mac (http://127.0.0.1:<port>). Anything else would send the conversation somewhere other than Anthropic. */
-export function addressAllowed(baseUrl) {
-  if (baseUrl == null || baseUrl === '') return true;
-  let u;
-  try { u = new URL(String(baseUrl)); } catch { return false; }
-  if (u.username || u.password) return false;
-  if (u.protocol === 'https:' && u.hostname === 'api.anthropic.com' && !u.port) return true;
-  return u.protocol === 'http:' && u.hostname === '127.0.0.1' && /^\d{1,5}$/.test(u.port);
-}
+/** Whether the provider's stored credential may be used with its own address. */
+export const addressAllowed = (baseUrl) => gate.addressAllowed(PROVIDER, baseUrl);
 
-/** The setup guide's cards: Claude's sign-in, and the Anthropic API key. */
-export const signInCards = (on) => [{ id: PROVIDER, name: 'Claude', company: LABEL, connected: !!on }];
-export const keyCards = (on) => [{ id: PROVIDER, name: LABEL, billing: 'Pay-per-token from an Anthropic Console key.', connected: !!on, link: KEY_LINK }];
+/** The setup guide's cards: the entries' browser sign-ins and API keys. */
+export const signInCards = (on) => ALLOWED.filter((e) => e.ways.includes('sign-in')).map((e) => ({ id: e.id, name: e.signInName, company: e.label, connected: !!on }));
+export const keyCards = (on) => ALLOWED.filter((e) => e.ways.includes('key')).map((e) => ({ id: e.id, name: e.label, billing: e.billing, connected: !!on, link: e.keyLink }));

@@ -7,14 +7,15 @@
 //      "Google" alone isn't looked for: in this app it names a browser (Google Chrome), a website the model may open
 //      and a search verb, not the provider; its AI service is looked for by name (Gemini, googleapis, AI Studio).
 //      Gemma, the local model, is Google's, and allowed.
-//   2. providers.mjs: one provider, its models only, the default, the credential's address, the guide's two cards.
+//   2. providers.mjs: one provider, its models only, the default, the credential's address, the guide's two cards; the
+//      refusal is a fixed list (ALLOWED, the owner 16:15), and a third entry adds only what it names (makeGate).
 //   3. The sidecar's gate, by its source: every way in to a sign-in, a key or a model goes through it.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTH_PROVIDERS, getModelsForProvider } from '@kenkaiiii/gg-core';
-import { DEFAULT_MODEL, KEY_LINK, LABEL, PROVIDER, REFUSED, addressAllowed, isModel, isProvider, keyCards, pickModel, signInCards } from '../providers.mjs';
+import { ALLOWED, DEFAULT_MODEL, KEY_LINK, LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, makeGate, pickModel, signInCards } from '../providers.mjs';
 import { SAFE, checkLink } from '../safety.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -88,8 +89,8 @@ assert.deepEqual(found, [], 'no other provider\'s name in anything the app is bu
 
 // ---- 2. providers.mjs
 assert.equal(PROVIDER, 'anthropic'); assert.equal(LABEL, 'Anthropic');
-assert.ok(isProvider('anthropic'));
-for (const p of [...others.map((x) => x.value), 'Anthropic', 'anthropic ', '', null, undefined, 'claude-code', 'local']) assert.ok(!isProvider(p), `${p} is not the provider`);
+assert.ok(gate.isProvider('anthropic'));
+for (const p of [...others.map((x) => x.value), 'Anthropic', 'anthropic ', '', null, undefined, 'claude-code', 'local']) assert.ok(!gate.isProvider(p), `${p} is not the provider`);
 const models = getModelsForProvider(PROVIDER);
 assert.ok(isModel(DEFAULT_MODEL, models), 'the default is one of Anthropic\'s models');
 for (const p of others) for (const m of getModelsForProvider(p.value)) assert.ok(!isModel(m.id, models), `${m.id} (${p.value}) is refused`);
@@ -111,28 +112,69 @@ assert.equal(keys.length, 1); assert.equal(keys[0].id, 'anthropic'); assert.equa
 assert.equal(checkLink(KEY_LINK).level, SAFE, 'the key link passes open_link');
 assert.match(REFUSED, /Anthropic only/);
 const prov = fs.readFileSync(path.join(sidecar, 'providers.mjs'), 'utf8');
-assert.equal((prov.match(/https:\/\//g) ?? []).length, 1, 'one web address: the key page');
-assert.deepEqual(prov.match(/'[a-z0-9.-]+\.(?:com|ai|io|co|org|net)'/g), ["'api.anthropic.com'"], 'one host name: Anthropic\'s API');
+assert.deepEqual(prov.match(/https:\/\/[^'\s]+/g), ['https://api.anthropic.com', 'https://platform.claude.com/settings/keys'], 'two web addresses: Anthropic\'s API and its key page');
+
+// ---- 2b. the fixed list (the owner, 2026-11-28 16:15)
+assert.deepEqual(ALLOWED.map((e) => e.id), ['anthropic'], 'one entry today');
+const frozen = (v) => !v || typeof v !== 'object' || (Object.isFrozen(v) && Object.values(v).every(frozen));
+assert.ok(frozen(ALLOWED), 'the list and every entry are frozen');
+assert.throws(() => ALLOWED.push({ id: 'x' })); assert.throws(() => { ALLOWED[0].origins.push('https://example.com'); });
+assert.equal(ALLOWED.length, 1); assert.deepEqual(ALLOWED[0].origins, ['https://api.anthropic.com']);
+const WAYS_ = ['sign-in', 'key', 'any', '', null];
+const PROBES = [...others.map((x) => x.value), 'anthropic', 'Anthropic', 'anthropic ', '', null, undefined, 42, 'claude-code', 'local', 'third', '__proto__', 'constructor', 'toString'];
+for (const id of PROBES) for (const w of WAYS_) assert.equal(gate.allows(id, w), id === 'anthropic' && (w === 'sign-in' || w === 'key'), `allows(${id}, ${w})`);
+const ggModels = (id) => getModelsForProvider(id);
+assert.ok(gate.allowsModel('anthropic', 'claude-opus-5-5', ggModels));
+for (const id of PROBES) for (const p of others) for (const m of getModelsForProvider(p.value)) assert.ok(!gate.allowsModel(id, m.id, ggModels), `${m.id} refused under ${id}`);
+for (const id of PROBES.filter((x) => x !== 'anthropic')) assert.ok(!gate.allowsModel(id, 'claude-opus-5-5', ggModels), `a Claude model refused under ${id}`);
+for (const id of PROBES.filter((x) => x !== 'anthropic')) assert.ok(!gate.addressAllowed(id, undefined), `no credential for ${id}`);
+// makeGate refuses an entry that names anything wider than itself.
+const good = { id: 'third', label: 'Third', ways: ['key'], origins: ['https://api.third.example'], loopback: false, defaultModel: 'third-model' };
+for (const [what, bad] of [['an empty list', []], ['a repeated id', [ALLOWED[0], { ...ALLOWED[0] }]], ['a capital in the id', [{ ...good, id: 'Third' }]],
+  ['another way in', [{ ...good, ways: ['key', 'any'] }]], ['no way in', [{ ...good, ways: [] }]], ['a plain-http origin', [{ ...good, origins: ['http://api.third.example'] }]],
+  ['an origin with a path', [{ ...good, origins: ['https://api.third.example/v1'] }]], ['an origin with a port', [{ ...good, origins: ['https://api.third.example:8443'] }]],
+  ['a wildcard origin', [{ ...good, origins: ['https://*.third.example'] }]], ['an origin with a login', [{ ...good, origins: ['https://u:p@api.third.example'] }]],
+  ['no word on loopback', [{ ...good, loopback: undefined }]], ['no label', [{ ...good, label: '' }]], ['not a list', good]]) {
+  assert.throws(() => makeGate(bad), /providers:/, `makeGate refuses ${what}`);
+}
+// A third entry adds exactly what it names: every answer about anything else is unchanged.
+const g3 = makeGate([...ALLOWED, good]);
+const models3 = (id) => (id === 'third' ? [{ id: 'third-model', provider: 'third' }] : getModelsForProvider(id));
+const ADDRS = [undefined, '', 'https://api.anthropic.com', 'https://api.anthropic.com/v1', 'http://127.0.0.1:8080', 'https://api.third.example', 'https://api.third.example/v1',
+  'http://api.third.example', 'https://api.third.example:8443', 'https://api.openai.com/v1', 'http://localhost:8080', 'not a url'];
+const MODELS = ['claude-opus-5-5', 'claude-haiku-5-5', 'third-model', 'claude-made-up', ...others.flatMap((p) => getModelsForProvider(p.value).slice(0, 2).map((m) => m.id))];
+for (const id of PROBES.filter((x) => x !== 'third')) {
+  for (const w of WAYS_) assert.equal(g3.allows(id, w), gate.allows(id, w), `allows(${id}, ${w}) unchanged`);
+  for (const m of MODELS) assert.equal(g3.allowsModel(id, m, models3), gate.allowsModel(id, m, ggModels), `allowsModel(${id}, ${m}) unchanged`);
+  for (const a of ADDRS) assert.equal(g3.addressAllowed(id, a), gate.addressAllowed(id, a), `addressAllowed(${id}, ${a}) unchanged`);
+}
+assert.ok(!g3.addressAllowed('anthropic', 'https://api.third.example'), 'the third\'s address isn\'t Anthropic\'s');
+assert.ok(g3.allows('third', 'key') && !g3.allows('third', 'sign-in'), 'the third: a key, no sign-in');
+assert.deepEqual(MODELS.filter((m) => g3.allowsModel('third', m, models3)), ['third-model'], 'the third: its own model only');
+assert.deepEqual(ADDRS.filter((a) => g3.addressAllowed('third', a)), [undefined, '', 'https://api.third.example', 'https://api.third.example/v1'], 'the third: its own address only, no loopback');
+assert.equal(g3.refused, 'Roamies works with Anthropic and Third only, so I didn\'t do that.');
+assert.equal(REFUSED, 'Roamies works with Anthropic only, so I didn\'t do that.');
 
 // ---- 3. the gate, by its source
 const side = fs.readFileSync(path.join(sidecar, 'sidekick.mjs'), 'utf8');
 assert.doesNotMatch(side, /loginChatGPT|OPENAI_CHATGPT_KEY|MENU_PROVIDERS|GUIDE_PROVIDERS|PROVIDER_LABELS|AUTH_PROVIDERS|WEB_SEARCH|\bFAST\b|dualAuthProvider|storageKeyProvider|getDefaultModel|keyKinds|accountId|config\.provider/,
   'the other providers\' code is gone: the ChatGPT sign-in, the lists, the fast models, the key kinds, the plan\'s account id, the saved provider');
-assert.match(side, /async function oauthLogin\(provider, via, id = [^\n]*\n  if \(!isProvider\(provider\)\) return refuseOther\(via, 'sign-in', id\);\n  cancelLogin\(\);/, 'a sign-in is refused before anything else');
-assert.match(side, /async function apiKeyLogin\(id, given, via\) \{\n  if \(!isProvider\(id\)\) return refuseOther\(via, 'key', id\);\n  const key = /, 'a key is refused before it is asked for or stored');
-assert.match(side, /await auth\.setCredentials\(PROVIDER, \{ accessToken: key\.trim\(\), refreshToken: '', expiresAt: [^,]+ \}\);/, 'a key is stored for Anthropic only, with no address of its own');
+assert.match(side, /async function oauthLogin\(provider, via, id = [^\n]*\n  if \(!gate\.allows\(provider, 'sign-in'\)\) return refuseOther\(via, 'sign-in', id\);\n  cancelLogin\(\);/, 'a sign-in is refused before anything else');
+assert.match(side, /async function apiKeyLogin\(id, given, via\) \{\n  if \(!gate\.allows\(id, 'key'\)\) return refuseOther\(via, 'key', id\);\n  const key = /, 'a key is refused before it is asked for or stored');
+assert.match(side, /await auth\.setCredentials\(gate\.entry\(id\)\.id, \{ accessToken: key\.trim\(\), refreshToken: '', expiresAt: [^,]+ \}\);/, 'a key is stored under the list\'s entry, with no address of its own');
 assert.equal((side.match(/auth\.setCredentials\(/g) ?? []).length, 1, 'nothing else stores a credential');
-assert.match(side, /if \(!isProvider\(p\) \|\| !isModel\(model, anthropicModels\(\)\)\) return refuseOther\('menu', 'model'\);\n    config\.model = model;/, 'a model is refused unless it is Anthropic\'s');
+assert.match(side, /if \(!gate\.allowsModel\(p, model, getModelsForProvider\)\) return refuseOther\('menu', 'model'\);\n    config\.model = model;/, 'a model is refused unless it is one of a listed provider\'s own');
 assert.match(side, /else if \(id\.startsWith\('login:'\)\) oauthLogin\(id\.slice\(6\), 'menu'\);\n  else if \(id\.startsWith\('key:'\)\) apiKeyLogin\(id\.slice\(4\), undefined, 'menu'\);/);
 assert.match(side, /m\.type === 'ob_login'\) oauthLogin\(String\(m\.provider \?\? ''\), 'guide', /);
 assert.match(side, /m\.type === 'ob_apikey'\) apiKeyLogin\(String\(m\.provider \?\? ''\), String\(m\.key \?\? ''\), 'guide'\)/);
-assert.match(side, /m\.type === 'panel_key' && typeof m\.key === 'string'\) \{\n    if \(!isProvider\(m\.provider\) \|\| \(m\.kind != null && !isProvider\(m\.kind\)\)\) return refuseOther\('panel', 'key'\);/);
+assert.match(side, /m\.type === 'panel_key' && typeof m\.key === 'string'\) \{\n    if \(!gate\.allows\(m\.provider, 'key'\) \|\| \(m\.kind != null && m\.kind !== m\.provider\)\) return refuseOther\('panel', 'key'\);/);
 assert.match(side, /if \(!addressAllowed\(c\?\.baseUrl\)\) \{/, 'a credential with another address is refused');
 assert.equal((side.match(/auth\.resolveCredentials\(/g) ?? []).length, 1, 'credentials are read in credsFor only');
 assert.match(side, /try \{ base = \(await credsFor\(\)\)\.baseUrl; \} catch \(e\) \{ if \(e\.notAnthropic\) \{ agent = null; return e\.message; \} \}/, 'checked before every request on the API route, and said instead of sent');
 assert.match(side, /provider: PROVIDER,\n    \/\/ One hour on Anthropic/, 'the chat\'s provider is the constant');
-assert.match(side, /\.filter\(\(x\) => isProvider\(x\.provider\)\)\) if \(await auth\.takeLegacySignIn\(PROVIDER\)/, 'only Anthropic\'s retired sign-in is removed from auth.json');
+assert.match(side, /\.filter\(\(x\) => x\.provider === PROVIDER\)\) if \(await auth\.takeLegacySignIn\(PROVIDER\)/, 'only Anthropic\'s retired sign-in is removed from auth.json');
 assert.match(side, /if \(config\.model != null && !isModel\(config\.model, anthropicModels\(\)\)\) \{ config\.model = null; leftProvider = true; \}/, 'a saved model of another provider\'s is not kept');
+assert.doesNotMatch(side, /isProvider\(/, 'every check goes through the list\'s gate');
 assert.match(side, /logLine\('provider_refused', \{ via, what \}\);/, 'the log names the route and what was asked, never the name given');
 
 const panel = fs.readFileSync(path.join(showcase, 'panel', 'panel.js'), 'utf8');
