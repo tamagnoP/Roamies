@@ -2288,6 +2288,9 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   CLAUDE.md as worded, and guarantee 1 changed to "the AI provider on that list (guarantee 12)"; both to be amended
   when feature 46 is built. Merged into `next`. Yes to a network guard over the whole sidecar: plan first. Then
   Mission Control's pages.
+  Plan: `2026-11-28_1643_network-guard-plan-and-two-answers.md` (hooks `net.Socket.prototype.connect`, DNS, UDP,
+  workers and raw handles, locked; an observing run first; the fixed list from it; room for feature 46's one address).
+  Waits for his yes.
 
 ## 6. Still to test
 
