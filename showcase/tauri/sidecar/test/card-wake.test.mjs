@@ -9,6 +9,7 @@ import { DISMISS_PHRASES, isDismissal } from '../answers.mjs';
 import { createFlow } from '../flow.mjs';
 import { STAND_RESERVED, settingsDefaults } from '../pi.mjs';
 import { WAKE_LINE, WAKE_PHRASES, isWake, standFill } from '../standdown.mjs';
+import { page } from './page.mjs';
 
 // ---- the wake phrases, alone, with the small words
 const fill = standFill({ name: 'Jarvis', address: 'sir' });
@@ -44,8 +45,8 @@ assert.equal(flow.closing('what should I book'), false);
 const src = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
 const agent = src('../../../roamies/agent.js'), host = src('../../../roamies/host.js'), ink = src('../../../roamies/ink.js');
 assert.match(agent, /if \(!bb\.hover && !bb\.expanded && !bb\.kept && !R\.voiceOut\?\.playing\(\)\) bb\.dwell \+= dt;/, 'a kept bubble does not count down');
-assert.match(agent, /keep: \(on\) => \{ if \(on\) \{ if \(b && b\.kind === 'speech' && !b\.input && !b\.closing\) b\.kept = true; \} else \{ for \(const bb of \[b, \.\.\.dying\]\) if \(bb\?\.kept\) \{ bb\.kept = false; bb\.dwell = 0; \} \} \},/);
-assert.match(host, /if \(m\.kind === 'keep'\) \{ getAgent\(\)\?\.keep\?\.\(!!m\.on\); Roamie\.ink\?\.keep\?\.\(!!m\.on\); return; \}/);
+assert.match(agent, /keepAsked: \(on\) => \{ if \(on\) \{ if \(b && b\.kind === 'speech' && !b\.input && !b\.closing\) b\.kept = true; \} else \{ for \(const bb of \[b, \.\.\.dying\]\) if \(bb\?\.kept\) \{ bb\.kept = false; bb\.dwell = 0; \} \} \},/);
+assert.match(host, /if \(m\.kind === 'keep'\) \{ getAgent\(\)\?\.keepAsked\?\.\(!!m\.on\); Roamie\.ink\?\.keepAsked\?\.\(!!m\.on\); return; \}/);
 assert.match(host, /if \(ask\?\.choices\) return;\n(?:\s*\/\/[^\n]*\n)*\s*if \(a\.keptOpen\) return;\n\s*if \(ask\) finishAsk\(null\);\n\s*endTalk\(\);/, 'listening: no step away, no listening bubble in its place');
 assert.match(ink, /function remKeep\(on\) \{ if \(!remOpen\(\)\) return; REM\.until = on \? Infinity : now\(\) \+ 2\.5; \}/, 'the list card too');
 
@@ -58,6 +59,23 @@ assert.match(side, /if \(settingsGate\(true\)\) return;[^\n]*\n\s*releaseCard\(\
 assert.match(side, /if \(text\?\.trim\(\) && settingsGate\(false\)\) return;[^\n]*\n\s*if \(text\?\.trim\(\)\) releaseCard\(\);[^\n]*\n\s*if \(text\?\.trim\(\) && isWake\(text, standPhrase\(\)\[1\]\)\) \{ wakeAsked\(false\); return; \}/, 'typed');
 assert.match(side, /cardKept = false; \/\/ the page takes everything down\n\s*ui\(\{ kind: 'stand', on: true, clear: true \}\);/);
 assert.match(side, /cardAsked: \(\) => cardWords,/);
+
+// ---- the page itself: a kept bubble outlasts its usual time and the answer window's listening; released, it goes
+{
+  const p = page();
+  await p.tick(0.5);
+  p.host({ kind: 'say', text: 'You have three open to-dos. Which would you like booked?' }); await p.tick(1);
+  assert.ok(p.agent.bubble, 'the reply is on screen');
+  p.host({ kind: 'keep', on: true });
+  p.host({ kind: 'voice', type: 'state', state: 'listening', wave: true }); await p.tick(20);
+  assert.ok(p.agent.bubble, 'kept: still there after 20 s and the answer window\'s listening');
+  assert.equal(p.agent.keptOpen, true);
+  assert.ok(Number.isFinite(p.agent.keep.spin), 'the page-rest reading is untouched');
+  p.host({ kind: 'voice', type: 'final', text: 'never mind' }); p.host({ kind: 'keep', on: false }); await p.tick(10);
+  assert.equal(p.agent.bubble, null, 'released: it closes as any bubble does');
+  p.host({ kind: 'say', text: 'Done.' }); await p.tick(10);
+  assert.equal(p.agent.bubble, null, 'not kept: it closes by itself');
+}
 
 fs.rmSync(home, { recursive: true, force: true });
 console.log('a card kept until answered and "wake up" by code: passed');

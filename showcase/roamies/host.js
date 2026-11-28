@@ -444,7 +444,7 @@
     if (m.kind === 'dial') { orb()?.setDial?.(m); return; }
     // An answer window the sidecar has asked the microphone for (its id, the seconds it has left, its whole length):
     // the listening ring drains with the time left when that window's listening starts (onVoice).
-    if (m.kind === 'keep') { getAgent()?.keep?.(!!m.on); Roamie.ink?.keep?.(!!m.on); return; } // the owner, 2026-11-28 20:17: a card he was asked about stays
+    if (m.kind === 'keep') { getAgent()?.keepAsked?.(!!m.on); Roamie.ink?.keepAsked?.(!!m.on); return; } // the owner, 2026-11-28 20:17: a card he was asked about stays
     if (m.kind === 'answer_window') { answerWin = { id: m.id, end: performance.now() + Math.max(0, Number(m.seconds) || 0) * 1000, total: Math.max(0, Number(m.total) || 0) * 1000 }; return; }
     // Local-only build: where it rests in its default and small sizes (the "home" setting; home.js, agent.js).
     if (m.kind === 'home') { getAgent()?.setHome?.(m.home); return; }

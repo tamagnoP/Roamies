@@ -2138,7 +2138,7 @@
     // The reminders list from the sidecar: { today, later, seconds, flash, toggle }. seconds > 0 opens or extends it;
     // 0 only updates it if it's open; toggle closes it if it's open.
     reminders,
-    keep: remKeep,
+    keepAsked: remKeep,
     // Feature 40: the card of found files from the sidecar: { id, total, said, more, rows } opens it; { close: true } closes it.
     found,
     get reminding() { return remOpen(); },
