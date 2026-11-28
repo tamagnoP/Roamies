@@ -19,6 +19,19 @@ enum Shot {
         return URL(fileURLWithPath: String(cString: buf)).resolvingSymlinksInPath().deletingLastPathComponent().path == ourDir
     }
 
+    /// Where ScreenCaptureKit isn't available (macOS 13), the fallback (screencapture) can't leave Roamies out, so a
+    /// capture is refused while Mission Control is on screen (the owner, 2026-11-28 17:53).
+    static let missionLine = "Mission Control is open, and on this Mac a screenshot would show it. Close Mission Control first, then ask again."
+    static var canLeaveUsOut: Bool { if #available(macOS 14.0, *) { return true } else { return false } }
+    /// A Roamies window titled "Mission Control" on screen (main.rs: mission.rs's window).
+    static func missionShown() -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+        return list.contains { w in
+            guard let pid = w[kCGWindowOwnerPID as String] as? Int32, isOurs(pid) else { return false }
+            return (w[kCGWindowName as String] as? String) == "Mission Control"
+        }
+    }
+
     /// rect: the area in global points (top-left origin); nil = the whole main display. maxPx: the longest side in
     /// pixels. Returns the saved image's pixel size, or nil if it couldn't (older macOS, no permission, timed out).
     static func capture(_ rect: CGRect?, to file: String, png: Bool, maxPx: Int? = nil, keep: [CGWindowID] = []) -> [Int]? {

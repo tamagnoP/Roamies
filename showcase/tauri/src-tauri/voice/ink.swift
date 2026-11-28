@@ -352,7 +352,9 @@ final class Ink {
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.06) {
             // Without Roamies in it, but with the pen strokes (shared/shot.swift); older macOS: screencapture.
             var ok = Shot.capture(rect, to: file, png: true, keep: [pen]) != nil
-            if !ok {
+            // macOS 13: the fallback can't leave Mission Control out, so nothing is taken while it is on screen.
+            let refused = !ok && !Shot.canLeaveUsOut && Shot.missionShown()
+            if !ok && !refused {
                 let p = Process()
                 p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
                 p.arguments = ["-x", "-t", "png", "-R", "\(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width)),\(Int(rect.height))", file]
@@ -361,8 +363,8 @@ final class Ink {
                 if (try? p.run()) != nil { p.waitUntilExit(); ok = p.terminationStatus == 0 && FileManager.default.fileExists(atPath: file) }
             }
             DispatchQueue.main.async {
-                let area: [String: Any]? = ok ? ["file": file, "rect": [Int(rect.minX), Int(rect.minY), Int(rect.width), Int(rect.height)], "strokes": marks] : nil
-                if !ok { log("marked-area capture failed (Screen Recording off?)") }
+                let area: [String: Any]? = ok ? ["file": file, "rect": [Int(rect.minX), Int(rect.minY), Int(rect.width), Int(rect.height)], "strokes": marks] : refused ? ["refused": "mission"] : nil
+                if !ok { log(refused ? "marked-area capture refused: Mission Control is on screen (macOS 13)" : "marked-area capture failed (Screen Recording off?)") }
                 done()
                 self.pending = false
                 if self.abandoned {

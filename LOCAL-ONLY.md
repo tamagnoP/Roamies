@@ -662,8 +662,13 @@ running behind it.
 - **Masking:** the Privacy page shows how many words each group has, never the words.
 - **Screenshots:** Roamies' own screenshots leave every Roamies window out, Mission Control included
   (`shared/shot.swift`, `isOurs`); the only window kept in one is the pen's panel when you ask about what you drew.
-  On macOS 13, where ScreenCaptureKit isn't used, the fallback (`screencapture`) takes the whole screen, Roamies
-  and Mission Control with it. Another app's screen sharing sees the window like any other.
+  On macOS 13, where ScreenCaptureKit isn't available, the fallback (`screencapture`) can't leave Roamies out, so
+  while Mission Control is on screen a screenshot of the screen or of what you drew is refused, with the line
+  "Mission Control is open, and on this Mac a screenshot would show it. Close Mission Control first, then ask
+  again." (logged `shot_refused {"why":"mission"}`). A screenshot of one window, and the area you drag yourself
+  with macOS's crosshair, are unchanged.
+- **Screen sharing:** `missionControl.hideFromSharing` (default true) asks macOS to leave the window out of other
+  apps' screen sharing and screenshots. Whether it does in a real call is not yet checked, so it isn't claimed.
 
 ## Where the character sits
 

@@ -1644,6 +1644,7 @@ case "capture":
     if target == "screen" {
         // The main display without Roamies on it (shared/shot.swift); older macOS: screencapture, Roamies and all.
         let px = Shot.capture(nil, to: file, png: false, maxPx: maxPx)
+        if px == nil && !Shot.canLeaveUsOut && Shot.missionShown() { out(["ok": false, "error": Shot.missionLine, "mission": true]) }
         if px == nil { guard run("/usr/sbin/screencapture", ["-x", "-t", "jpg", file]) == 0 else { fail("Screen capture failed. Roamies may need Screen Recording permission.") } }
         // Its bounds (points) let the caller map pixels back.
         let d = CGDisplayBounds(CGMainDisplayID())

@@ -406,6 +406,7 @@ const { tools, hands, ink, nextTurn } = createTools({ // Local-only build: where
   onPlan: (args) => trail.plan(args),
   watchClicks: (on) => send({ type: 'watch_clicks', on: !!on }),
   onInkGone: (why) => logLine('ink_gone', { why }),
+  onShotRefused: () => shotRefused(false),
   askShell: (msg) => shellCall(msg),
 });
 
@@ -946,6 +947,13 @@ async function foundPick(row, by) {
   if (!r) foundTell(`Finder couldn't be asked to show ${f.name}.`, 'Finder couldn\'t be asked to show it.', 'concerned');
   else if (r.gone) foundTell(`${f.name} isn't there any more.`, 'It isn\'t there any more.', 'concerned');
   else foundTell(`Showing ${f.name} in Finder.`, 'Showing it in Finder.', 'happy');
+}
+/** The owner, 2026-11-28 17:53: on macOS 13 (no ScreenCaptureKit) a capture is refused while Mission Control is on
+ *  screen (the helpers check; shared/shot.swift), with this line. Said: at once; from a tool in a request: queued. */
+const SHOT_MISSION_LINE = 'Mission Control is open, and on this Mac a screenshot would show it. Close Mission Control first, then ask again.';
+function shotRefused(spoken) {
+  logLine('shot_refused', { why: 'mission' });
+  if (spoken) { flow.start(); aloud(SHOT_MISSION_LINE, 'concerned'); flow.settle(); } else unasked({ kind: 'notice', text: SHOT_MISSION_LINE, mood: 'concerned', voice: true });
 }
 function leftAsked() {
   logLine('left_asked', {});
@@ -2667,6 +2675,7 @@ async function onSpoken(text, area, window = null) {
   // with ("heard"): the listening pill by the cursor goes, instead of waiting for an answer that isn't coming.
   if (pi.heard(text) || answers.heard(text)) { ui({ kind: 'heard' }); return; }
   foundDrop(); // Local-only build (feature 40): the next request takes the card of found files down
+  if (area?.refused === 'mission') { ui({ kind: 'heard' }); shotRefused(true); return; } // macOS 13, Mission Control on screen: nothing was taken
   // Local-only build (feature 18): "review my day" (daily.mjs, said alone) is the app's to answer, not the model's.
   if (!area?.file && isReviewAsk(text)) { ui({ kind: 'heard' }); reviewAsked(true); return; }
   // Local-only build (feature 31): "anything waiting?" (quiet.mjs, said alone): the quiet queue, given by the app.

@@ -24,6 +24,7 @@ if (a[0] === 'act' && JSON.parse(a[1]).app === 'HopTest') {
 if (a[0] === 'find-text') o = { ok: true, matches: [{ text: a[2], match: 'exact', role: 'button', bounds: [100, 100, 80, 24], window: win }] };
 if (a[0] === 'ui') o = { ok: true, window: win, controls: [], texts: [], note: 'Nothing to list.' };
 if (a[0] === 'front') { if (win.slowFront) { const t = Date.now(); while (Date.now() - t < 2000); } o = { ok: true, app: win.app, title: win.title, ...(win.url ? { url: win.url } : {}) }; }
+if (a[0] === 'capture' && fs.existsSync(${JSON.stringify(path.join(dir, 'mission'))})) { console.log(JSON.stringify({ ok: false, error: 'Mission Control is open, and on this Mac a screenshot would show it. Close Mission Control first, then ask again.', mission: true })); process.exit(0); }
 if (a[0] === 'capture') { fs.writeFileSync(a[1], 'x'); o = { ok: true, file: a[1], window: win, pixels: [800, 600] }; }
 console.log(JSON.stringify(o));
 `);
@@ -287,7 +288,6 @@ assert.match(opened, /no app called "NoSuchAppRoamiesTest"/, 'treated as a link 
   assert.equal(await gone(), '', 'a change after a missed first read still clears it');
   fs.rmSync(path.join(dir, 'front.json'));
 }
-fs.rmSync(dir, { recursive: true, force: true });
 console.log('hands tests: passed');
 
 // Live "where am I" line: app, window title and page, without query strings; '' when nothing is known.
@@ -303,3 +303,24 @@ console.log('hands tests: passed');
   console.log('front line tests: passed');
 }
 
+// macOS 13 with Mission Control on screen: the helper takes nothing and says so; the tool fails with the line and the
+// owner is told by code (onShotRefused), not only through the model (the owner, 2026-11-28 17:53).
+{
+  fs.writeFileSync(path.join(dir, 'mission'), '');
+  const refused = [];
+  const made = createTools({ allowActions: () => true, ui: () => {}, ask: async () => false, openUrl: noop, onCommitments: noop, showList: noop, fmtWhen: String, commitmentsText: () => '', userName: 'Office', onShotRefused: (l) => refused.push(l) });
+  await assert.rejects(made.tools.find((t) => t.name === 'take_screenshot').execute({ target: 'screen' }, ctx), /Close Mission Control first/);
+  assert.deepEqual(refused, ['Mission Control is open, and on this Mac a screenshot would show it. Close Mission Control first, then ask again.']);
+  fs.rmSync(path.join(dir, 'mission'));
+  const shot = fs.readFileSync(new URL('../../src-tauri/shared/shot.swift', import.meta.url), 'utf8'), side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.equal(shot.match(/static let missionLine = "([^"]+)"/)[1], side.match(/const SHOT_MISSION_LINE = '([^']+)'/)[1], 'the same line in the helpers and the sidecar');
+  assert.match(shot, /static var canLeaveUsOut: Bool \{ if #available\(macOS 14\.0, \*\) \{ return true \} else \{ return false \} \}/);
+  assert.match(shot, /isOurs\(pid\) else \{ return false \}\n\s*return \(w\[kCGWindowName as String\] as\? String\) == "Mission Control"/);
+  const hs = fs.readFileSync(new URL('../../src-tauri/hands/main.swift', import.meta.url), 'utf8'), ink = fs.readFileSync(new URL('../../src-tauri/voice/ink.swift', import.meta.url), 'utf8');
+  assert.match(hs, /if px == nil && !Shot\.canLeaveUsOut && Shot\.missionShown\(\) \{ out\(\["ok": false, "error": Shot\.missionLine, "mission": true\]\) \}\n\s*if px == nil \{ guard run\("\/usr\/sbin\/screencapture"/, 'the screen: refused before the fallback');
+  assert.match(ink, /let refused = !ok && !Shot\.canLeaveUsOut && Shot\.missionShown\(\)\n\s*if !ok && !refused \{/, 'the drawing: refused before the fallback');
+  assert.match(ink, /: refused \? \["refused": "mission"\] : nil/);
+  assert.match(side, /if \(area\?\.refused === 'mission'\) \{ ui\(\{ kind: 'heard' \}\); shotRefused\(true\); return; \}/, 'said: the line, and nothing is sent');
+  console.log('Mission Control on macOS 13 tests: passed');
+}
+fs.rmSync(dir, { recursive: true, force: true });
