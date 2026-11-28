@@ -44,6 +44,26 @@ export function isStandDown(text, phrase, fill = STAND_FILL) {
   return found;
 }
 
+// The owner, 2026-11-28 20:17: "Jarvis, wake up" is answered by code, never sent to a model. Stood down, it ends stand
+// down and what was held is given (its summary first); otherwise a short line. Said alone, with the stand-down
+// phrase's small words, "hey", "hi", "uh", "um", and "can you" or "could you" as a pair, in any order.
+export const WAKE_PHRASES = Object.freeze([['wake', 'up'], ['are', 'you', 'there'], ['you', 'there']]);
+export const WAKE_FILL = ['hey', 'hi', 'uh', 'um'];
+export const WAKE_LINE = 'I\'m here.';
+const ASKING = [['can', 'you'], ['could', 'you']];
+/** Whether what was heard or typed is a wake phrase alone. fill: the stand-down phrase's small words (standFill). */
+export function isWake(text, fill = STAND_FILL) {
+  const w = standWords(text), f = new Set([...fill, ...WAKE_FILL]);
+  return WAKE_PHRASES.some((p) => {
+    let found = false;
+    for (let i = 0; i < w.length;) {
+      const pair = ASKING.find((a) => a.every((x, j) => w[i + j] === x));
+      if (!found && p.every((x, j) => w[i + j] === x)) { found = true; i += p.length; } else if (pair) i += pair.length; else if (f.has(w[i])) i++; else return false;
+    }
+    return found;
+  });
+}
+
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** The one line said when it ends, for everything that happened meanwhile. '' when nothing did. */
 export function standSummary({ pi = false, processes = 0, questions = 0, lines = 0, review = false } = {}) {

@@ -63,7 +63,7 @@ import { WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, voiceFor as kokoroVoiceFor 
 import { PERSONA_DEFAULT, addressRule, createAddressClock, nameRule, opening, personaText, restyle, unaddressed } from './persona.mjs'; // Local-only build (feature 21a): the personality
 import { createAnswers } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
 import { createCalendar, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
-import { createStandDown, isStandDown, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
+import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
 import { createQuiet, isWaitingAsk } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
@@ -708,6 +708,7 @@ const flow = createFlow({
   actions: () => cal.kept(), // blocks kept until Super Productivity is open: listed by show_pending and the morning briefing
   queue: { due: () => !!queue?.ready(), run: () => quietGive('exchange') }, // feature 31: the quiet queue first
   afterExchange: { due: () => daily.morningDue(), run: () => daily.ask('morning', dailyIO) }, // feature 18: no morning briefing: the first exchange's end asks
+  cardAsked: () => cardWords, // the owner, 2026-11-28 20:17: "never mind" drops the card he was just asked about
   ended: () => queue?.exchanged(), // features 31 and 33: what waits in the quiet queue is given at the end of the owner's next exchange
   log: (kind, data) => logLine(kind, data),
 });
@@ -766,10 +767,28 @@ function missionPhrase(text, by) {
   if (isMissionClose(text, fill)) { logLine('mission_phrase', { open: false, by }); send({ type: 'mission_hide' }); return true; }
   return false;
 }
+// The owner, 2026-11-28 20:17: a reply that asked him a question keeps its bubble (and an open list card) on screen
+// until the question is answered, dropped ("never mind", flow.mjs) or he asks something else: the next words he says
+// or types release it, and it then closes as before. cardWords: those words came while it was kept.
+let cardKept = false, cardWords = false;
+function keepCard(reply) { if (!endsWithQuestion(reply)) return; cardKept = true; ui({ kind: 'keep', on: true }); }
+function releaseCard() { cardWords = cardKept; if (!cardKept) return; cardKept = false; ui({ kind: 'keep', on: false }); }
+// The owner, 2026-11-28 20:17: "Jarvis, wake up" (standdown.mjs isWake) is answered here, never by a model. Stood
+// down, it ends and what was held is given, its summary first; nothing held, or not stood down, a short line.
+function wakeAsked(byVoice) {
+  const was = !!stood?.on();
+  if (byVoice) flow.start();
+  standUp(byVoice ? 'voice' : 'typed');
+  logLine('wake', { stood: was });
+  const line = () => { aloud(WAKE_LINE, 'happy'); flow.settle(); };
+  if (!was) return line();
+  quietGive('wake').then((gave) => { if (gave) flow.settle(); else line(); }, (e) => { console.error('quiet queue', e); line(); });
+}
 function standDownNow(by) {
   if (onboarding || !stood) return;
   const what = { speech: !!turnVoice || Date.now() < lineUntil, request: busy || queued > 0, pi: pi.busy(), window: !!flow.window() || micWindow, bubbles: pending.size > 0 || answers.open() || pi.bubble() };
   stood.start(by, what); // logged once; said again while it lasts, everything is stopped again and nothing else
+  cardKept = false; // the page takes everything down
   ui({ kind: 'stand', on: true, clear: true }); // the shell has told the page already; this is for the final words (onSpoken)
   autoTurn = null; send({ type: 'listen_cancel' });
   // Questions first: one closed now is unanswered, so it is kept (flow.mjs) before the request it belongs to ends,
@@ -1567,6 +1586,7 @@ async function localPrompt(text, byVoice, why, priv) {
     timing.firstText(); timing.replied(); timing.done({ route: priv ? 'local-private' : 'local', tools: localLast?.calls?.map((c) => c.name) ?? [] });
     const full = [first, reply].filter(Boolean).join(' ');
     ui({ kind: 'say', text: sir(full), mood, tag: priv ? PRIVATE_TAG : LOCAL_TAG });
+    keepCard(full); // the owner, 2026-11-28 20:17
     if (byVoice || flow.spoken()) voiceLine(forVoice(full));
   } catch (e) {
     if (brokeDuring || (isSettingsProblem(e) && !ctl.signal.aborted)) refuse(brokeDuring ?? e, byVoice, 'during'); // the owner, 2026-11-28
@@ -1941,6 +1961,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     if (listen) logLine('auto_listen', { turn });
     autoTurn = null;
     ui({ kind: 'agent', e: stalled ? { type: 'error', message: sir(stallMessage()) } : { type: 'done' } });
+    if (!stalled && !controller.signal.aborted) keepCard(lastReply); // the owner, 2026-11-28 20:17
     if (stalled && flow.spoken()) voiceLine(stallMessage()); // a failure is said too
     const { names, ...counted } = use;
     logUsage({ ...counted, ms: Date.now() - use.t });
@@ -2560,6 +2581,8 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim() && isStandDown(text, ...standPhrase())) { standDownNow('typed'); return; }
   if (text?.trim() && missionPhrase(text, 'typed')) return; // feature 21, part b: opens while stood down and while the settings can't be used
   if (text?.trim() && settingsGate(false)) return; // the owner, 2026-11-28: the settings can't be used
+  if (text?.trim()) releaseCard(); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about
+  if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
   if (text?.trim()) { standUp('typed'); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
@@ -2662,6 +2685,8 @@ async function onSpoken(text, area, window = null) {
   if (isStandDown(text, ...standPhrase())) { ui({ kind: 'heard' }); standDownNow('phrase'); return; }
   if (missionPhrase(text, 'voice')) { ui({ kind: 'heard' }); return; } // feature 21, part b
   if (settingsGate(true)) return; // the owner, 2026-11-28: the settings can't be used
+  releaseCard(); // the owner, 2026-11-28 20:17: what he says next settles the card he was asked about
+  if (isWake(text, standPhrase()[1])) { ui({ kind: 'heard' }); wakeAsked(true); return; } // the owner, 2026-11-28 20:17: answered by code
   if (window == null) standUp('voice');
   // Local-only build (feature 22). Heard in an answer window (the helper marks those words with the window's id):
   // flow.mjs judges them. Only the answer to the model's own question comes back as a request; everything else was

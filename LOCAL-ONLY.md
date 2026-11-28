@@ -785,6 +785,13 @@ When Roamies asks you something, you answer by just speaking. No key press. (`fl
 Roamies' last reply has finished playing. A closing phrase is answered by the app itself with `closingReply`,
 spoken, and is not sent to the model.
 
+**A question's card stays** (the owner, 2026-11-28 20:17). When a reply ends with a question, its bubble (and the
+to-do list card, if it is open) stays on screen until you answer, drop it or ask something else, typed or spoken; the
+microphone's answer window leaves it as it is. Dropping it: "never mind", "forget it", "forget about it", "it doesn't
+matter", "doesn't matter" or "leave it", said alone (`dismissPhrases` under `reference`): the card closes, the
+exchange ends, nothing is said and nothing goes to the model. Said with no such card on screen, those words are an
+ordinary request. Released, the card closes as any bubble does.
+
 **Spoken.** Inside an exchange, what Roamies shows it also says: its replies, the questions it raises itself (the
 Send bubble, the folder question, the Super Productivity questions), what a sync has to say, and failures (a request
 that failed, a microphone problem). A question is said briefly: a yes/no question by its first line, a hand-off by
@@ -906,6 +913,12 @@ after it; over a restart too). First comes one line worded by the app for what h
 down: pi was stopped and 2 processes it had left running were ended; 1 calendar line went by, its block over."),
 shown, and said when `speakNotices` is on; then what was held, most urgent first, with the review's line and
 questions if it is still that day.
+
+**"Jarvis, wake up"** (the owner, 2026-11-28 20:17) is answered by code, typed or spoken, and never sent to a model:
+"wake up", "are you there" or "you there", said alone with the phrase's small words, "hey", "hi", "uh", "um", and
+"can you" or "could you" as a pair. Stood down, it ends stand down and gives what was held at once, the line about
+what happened meanwhile first; with nothing held, or when not stood down, Roamies says "I'm here." "Wake up at seven"
+and "remind me to wake up" are ordinary requests.
 
 **The look.** The orb's stood-down state (feature 21): one dim grey ring (`#6B7B88`) with a flat dash, and nothing
 else: no dial, no particles, no count. It holds still where it rests, so the page stops drawing.

@@ -1967,6 +1967,8 @@
     if (REM.flashAt === -1) REM.flashAt = (REM.shown.get(REM.flash) ?? c.opened) + 0.3;
     touch(2 + c.rows.length * 0.08); syncClearAll();
   }
+  // The owner, 2026-11-28 20:17: kept open while the reply that asked about it waits for an answer; then it fades as before.
+  function remKeep(on) { if (!remOpen()) return; REM.until = on ? Infinity : now() + 2.5; }
   function remClose(sound) { if (!remOpen()) return; clearInterval(REM.timer); REM.until = 0; fadeOut([REM.m]); }
   function reminders(msg = {}) {
     const today = msg.today ?? [], later = msg.later ?? [], all = [...today, ...later], t = now();
@@ -2136,6 +2138,7 @@
     // The reminders list from the sidecar: { today, later, seconds, flash, toggle }. seconds > 0 opens or extends it;
     // 0 only updates it if it's open; toggle closes it if it's open.
     reminders,
+    keep: remKeep,
     // Feature 40: the card of found files from the sidecar: { id, total, said, more, rows } opens it; { close: true } closes it.
     found,
     get reminding() { return remOpen(); },

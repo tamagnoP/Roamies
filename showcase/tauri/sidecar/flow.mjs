@@ -31,7 +31,7 @@
 // the model as the answer, as before.
 import os from 'node:os';
 import { z } from 'zod';
-import { heardShape, isClosing } from './answers.mjs';
+import { heardShape, isClosing, isDismissal } from './answers.mjs';
 import { WINDOW, loadSettings, readState, writeState } from './pi.mjs';
 
 /** What makes two pending questions the same one, for each kind: the parts of its data that are compared. A kind
@@ -80,7 +80,7 @@ export const sameKey = (q) => `${q?.kind}:${JSON.stringify((SAME[q?.kind] ?? ((d
  * ended(by): an exchange started by voice has ended (feature 33: the line left by a stand down that ended at the day
  *   turn waits for it).
  */
-export function createFlow({ home = os.homedir(), settings = () => loadSettings(home), speak = async () => {}, announce = async () => {}, listen = () => {}, cancel = () => {}, bubbles = () => [], idle = () => true, onWindow = () => {}, onPending = () => {}, actions = () => [], queue = { due: () => false, run: async () => {} }, afterExchange = { due: () => false, run: async () => {} }, ended = () => {}, log = () => {}, now = () => Date.now(), timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) } } = {}) {
+export function createFlow({ home = os.homedir(), settings = () => loadSettings(home), speak = async () => {}, announce = async () => {}, listen = () => {}, cancel = () => {}, bubbles = () => [], idle = () => true, onWindow = () => {}, onPending = () => {}, actions = () => [], queue = { due: () => false, run: async () => {} }, afterExchange = { due: () => false, run: async () => {} }, ended = () => {}, cardAsked = () => false, log = () => {}, now = () => Date.now(), timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) } } = {}) {
   let ex = null; // the exchange started by voice, while it is open: { gen, timer }
   let raising = false; // a pending question is being asked again
   let replyQ = null; // the model's own question, until its reply has finished playing
@@ -240,8 +240,16 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     try { ended(by); } catch (e) { console.error('exchange end', e); }
     return skip;
   }
-  /** A closing phrase said alone ends the exchange here: a short spoken line, and nothing goes to the model. */
+  /** A closing phrase said alone ends the exchange here: a short spoken line, and nothing goes to the model. The owner,
+   *  2026-11-28 20:17: so does "never mind" (answers.mjs DISMISS_PHRASES) said while the reply that asked him a
+   *  question is on screen (cardAsked()), with nothing said: the card closes. */
   function closing(text) {
+    if (cardAsked() && isDismissal(text)) {
+      if (replyQ) { replyQ.open = false; replyQ = null; }
+      const skip = end('dropped');
+      raiseSoon(skip).catch((e) => console.error('pending question', e));
+      return true;
+    }
     if (!isClosing(text)) return false;
     if (replyQ) { replyQ.open = false; replyQ = null; }
     const skip = end('phrase');

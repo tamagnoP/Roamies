@@ -76,6 +76,11 @@ export function unfilled(text, norm = plain) {
 export const CLOSING_PHRASES = ['thanks', 'thank you', 'thanks mate', "that's all"];
 const CLOSING = only(CLOSING_PHRASES);
 export const isClosing = (text) => CLOSING.test(unfilled(text));
+// The owner, 2026-11-28 20:17: said alone while the reply that asked him a question is still on screen, these drop
+// it: the card closes, the exchange ends, nothing is said and nothing goes to the model (flow.mjs).
+export const DISMISS_PHRASES = ['never mind', 'nevermind', 'forget it', 'forget about it', "it doesn't matter", "doesn't matter", 'leave it'];
+const DISMISS = only(DISMISS_PHRASES);
+export const isDismissal = (text) => DISMISS.test(unfilled(text));
 /** The bubble's last line after a phrase that wasn't taken: what was heard, and what can be said. Screen only. */
 /** What was said, as the answer to a question between two things: FIRST, SECOND, 'no' (neither), or null. A phrase
  *  that names both sides is given to neither. */

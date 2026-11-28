@@ -656,7 +656,7 @@
       // lifetime
       if (bb.closing) { bb.closing += dt; return; }
       if (done) {
-        if (!bb.hover && !bb.expanded && !R.voiceOut?.playing()) bb.dwell += dt;
+        if (!bb.hover && !bb.expanded && !bb.kept && !R.voiceOut?.playing()) bb.dwell += dt; // kept: a reply he was asked a question in (keep())
         const linger = clamp(1.1 + bb.text.length * 0.015, 1.3, bb.overflow ? 8 : 4.5);
         if (bb.kind === 'speech' && bb.dwell > linger) close(bb);
         if (bb.kind === 'thought' && bb.dwell > 0.4) close(bb);
@@ -1080,6 +1080,11 @@
       // Where it is, or where it's arriving (an entrance can start off to the side).
       get pos() { return k.presence === 'in' && station.x != null ? { x: station.x, y: station.y, r: m.radius } : { x: m.x, y: m.y, r: m.radius }; },
       get presence() { return k.presence; },
+      // The owner, 2026-11-28 20:17: the reply bubble that asked him a question stays open until the question is
+      // answered, dropped ("never mind") or he asks something else (the sidecar's keep: true, then false). Released, it
+      // closes as any other bubble does; a new bubble takes its place as before.
+      keep: (on) => { if (on) { if (b && b.kind === 'speech' && !b.input && !b.closing) b.kept = true; } else { for (const bb of [b, ...dying]) if (bb?.kept) { bb.kept = false; bb.dwell = 0; } } },
+      get keptOpen() { return !!b && !!b.kept && !b.closing; },
       // A listening bubble: live transcript plus a voice meter. set() takes the latest transcript.
       listen: (opts = {}) => {
         comeToCursor();

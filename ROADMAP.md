@@ -2385,6 +2385,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   - (5) built: clock times said as words in `localvoice.mjs` `spoken()`, the step both voices take every sentence
     through ("9:00 pm" "nine pm", "9:30 pm" "nine thirty pm", "21:00" "nine pm", "12:00" "noon", "8:30 to 9:00 PM"
     "eight thirty pm to nine pm"); the screen unchanged (`test/timewords.test.mjs`).
+  - (2) built: a reply ending with a question keeps its bubble (and an open list card) until the next words, typed or
+    spoken; the answer window leaves it as it is (macOS no longer steps the orb away for it); "never mind", "forget
+    it", "forget about it", "it doesn't matter", "doesn't matter", "leave it" said alone while it is kept drop it
+    (exchange ended, nothing said or sent). (4) built: "wake up", "are you there", "you there" said alone (small
+    words, "hey", "hi", "uh", "um", "can you"/"could you") answered by code: stood down, it ends and what was held is
+    given at once; otherwise "I'm here." (`test/card-wake.test.mjs`, `test/wake-card-run.test.mjs`).
 
 ## 6. Still to test
 
