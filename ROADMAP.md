@@ -58,8 +58,9 @@ Last updated: 2026-11-25.
 | 41 | pi's updates in plain words: a code digest, one or two sentences worded by the model, events always mentioned | Built 2026-11-27, review accepted, in `next`; `TESTS.md` group 2, checks 1 to 12 | |
 | 37 | Lessons: three lines after each mistake found in review or testing, read at the start of each feature | Started 2026-11-26 (`LESSONS.md`, rule in `CLAUDE.md`) | `next` |
 | 40 | Find a file anywhere (Spotlight, by name) and show its folder in Finder, by code alone | In `next` (review accepted 2026-11-27 with the choices in the report); `TESTS.md` group 2, checks 1 to 12 | `47335b9`, `bc7e500`, `fee1f7a` |
+| 46 | A third model option: Venice.ai by API key | Planned, not started (recorded 2026-11-28); plan first, after 21 (b) | |
 
-Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 17, 28, 15, 20, 27.
+Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27.
 
 ## 1. Done
 
@@ -903,7 +904,7 @@ As built:
 
 ## 3. Queued, in this order
 
-Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 17, 28, 15, 20, 27. 40 and 34 put after 14
+Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27. 40 and 34 put after 14
 by the owner on 2026-11-27 (40 "before 34"; their place against 29 and 30 as he says). The owner's order of
 2026-11-25, after his order of 2026-11-18 (24 moved ahead of 18 on 2026-11-21). 24, 18, 33, 25 and 31 are in
 section 2; the subsections below follow the rest, in order.
@@ -1503,6 +1504,34 @@ countdown, monospaced labels, white and one ice blue, amber only for "can edit".
 
 Open: a 12-hour face puts 9 in the morning and 9 in the evening on the same spot, and the alternative is a dial of
 the working hours only; whether the day dial is always shown or only on request.
+
+### 46. A third model option: Venice.ai by API key
+
+Planned, not started. Recorded 2026-11-28 17:48 in the owner's words
+(`2026-11-28_1748_owner-accepts-fixed-list-guarantee-12-feature-46.md`):
+
+Feature 46: a third model option, Venice.ai by API key. Plan first, after part (b).
+- Off unless set up: a venice block in settings.json (use, model). With it absent,
+  nothing can reach Venice. Never chosen silently, never a fallback.
+- One fixed address in code, https://api.venice.ai/api/v1, as a third entry on ALLOWED,
+  key only, no browser sign-in. The network guard allows that host only while the
+  setting is on.
+- The key is typed into a box the model never sees; never in settings.json, never
+  printed or logged. Keychain or auth.json: the plan weighs both, the owner leans to
+  the Keychain.
+- It reuses the local route (same protocol): lite tools, code decides times and obvious
+  actions, a yes for changes the model chose.
+- Only Venice's "private" models by default, read from its model list; "anonymized"
+  models, which pass the prompt to another company, are refused unless a setting allows
+  them. The plan also reports what its TEE and end-to-end encrypted models offer.
+- Same rules as Claude: masking at the door, ledger lines naming Venice, private items
+  never sent, "What left the Mac today?" names it.
+- The menu's model check must not accept a Venice model before its routing exists;
+  close that with this feature.
+- Guarantees 1 and 12 are amended with it, for the owner's yes.
+
+What the plan can start from: `2026-11-28_1625_providers-fixed-list-report.md` (what a third entry still needs, and
+which deleted keychain code would come back from `b1ef502^`).
 
 ### 17. Double clap, then "Jarvis", then speak
 
@@ -2300,6 +2329,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   written), safety cases, two Rust tests. Still to come: the old panel's deletion with the tray menu's switches and
   the keys list, the Send bubble's artboard layout, the memory measurement, the network guard (waits for his yes).
   Report: `2026-11-28_1707_guarantee-12-merged-and-mission-control-first-build.md`.
+- **2026-11-28 17:48** (the owner; saved as `2026-11-28_1748_owner-accepts-fixed-list-guarantee-12-feature-46.md`):
+  the fixed list accepted, with yes to guarantee 12 as revised (the list; a new entry needs his yes). Both were
+  already in `next` at `f93d242`. Feature 46 (Venice.ai by API key) recorded in section 3 as planned, not started;
+  build order: after 21, before 17. REMAINING.md is his own checklist outside the repo: not created, not looked for.
 
 ## 6. Still to test
 
