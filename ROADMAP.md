@@ -2391,6 +2391,9 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
     (exchange ended, nothing said or sent). (4) built: "wake up", "are you there", "you there" said alone (small
     words, "hey", "hi", "uh", "um", "can you"/"could you") answered by code: stood down, it ends and what was held is
     given at once; otherwise "I'm here." (`test/card-wake.test.mjs`, `test/wake-card-run.test.mjs`).
+  - (3) built: `mission.rs` `bring_back`: the app made active, the window deminiaturized if it is in the Dock, then
+    made key and put in front; used by the phrase, the tray click, a second launch and reopening (`cargo test`).
+    TESTS.md: "Fixes after installing next", checks 1 to 5.
 
 ## 6. Still to test
 

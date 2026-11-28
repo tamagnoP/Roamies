@@ -27,6 +27,7 @@ checks, fixed since. Everything else is below.
 | Feature 21 (a): the orb and the bubbles | 1 to 17 | new; how it looks is yours to judge; 14 changed and 15 to 17 added at 14:09 |
 | Feature 21 (b): Mission Control (first build) | 1 to 16, and the memory steps | new, 2026-11-28; the old panel is deleted; 12 and 13 before anything claims the window is hidden from sharing |
 | Feature 21 (b): Anthropic and the local model only | 1 to 5 | new, 2026-11-28 (15:33); refusals are run tests, these check nothing else changed |
+| Fixes after installing `next` (2026-11-28 20:17) | 1 to 5 | new; items 1, 6 and 7 wait for your answers to the plan |
 
 ## Group 1: features 18, 33, 25 and 31
 
@@ -670,6 +671,30 @@ Nothing to run on my side. With `"measureRequests": true` in settings.json for t
 3. **Closed again:** close it (Esc), wait 1 minute, take the same screenshot.
 4. Note the clock time of each step. Afterwards I read the memory lines the log has for those minutes and report,
    per process: closed, open, after closing, against the 24 November numbers.
+
+### Fixes after installing `next` (2026-11-28 20:17)
+
+On branch `fixes-after-install`. Spoken replies on, Auto-Listen on.
+
+1. **Mission Control minimised (item 3).** Open Mission Control and minimise it (the yellow button). Then, one at a
+   time, minimising it again after each: say "bring up Mission Control"; click the tray icon; open Roamies again from
+   Finder (or Raycast).
+   You should see: each time the window comes out of the Dock and stands in front of the other apps' windows.
+2. **A card you were asked about (item 2).** Ask by voice "what to-dos do I have still open?" and wait for a reply
+   that ends with a question ("Which would you like booked?").
+   You should see: the reply's bubble stays while the microphone is open and after it closes, and the orb doesn't
+   step away. Then say "never mind": the bubble closes after a moment, nothing is said, and the log has
+   `exchange_end {"by":"dropped"}` and no `request` line for it. Ask again and this time answer: the bubble goes as
+   the answer starts. Ask once more and then ask something unrelated: it goes too.
+3. **"Jarvis, wake up" (item 4).** Stand down, wait a minute, then say "Jarvis, wake up".
+   You should see: stand down ends, "I'm here" (or the line about what happened meanwhile, if anything was held), and
+   no `request` line in the log for it. Not stood down, "Jarvis, are you there?" typed: "I'm here", no request.
+4. **Something that must still reach the model:** "remind me to wake up at seven tomorrow" and "never mind the
+   report, what's on Friday?".
+   You should see: both answered as ordinary requests.
+5. **Times said as words (item 5).** Ask "book test number two at 9 pm for 30 minutes", then "what's on today?".
+   You should see: the bubbles show "21:00" or "9:00 PM" as before; the voice says "nine pm" and "nine thirty pm",
+   never "nine zero zero".
 
 ## Group 4: features 17, 28, 15, 20 and 27
 
