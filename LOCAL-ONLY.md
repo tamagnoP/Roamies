@@ -2116,6 +2116,15 @@ own `voices` folder.
 - A sentence longer than `limits.kokoroSentenceChars` is split at a clause (a comma, semicolon, colon or dash), else
   between words, so each piece is made quickly. A piece being made when you start talking is finished and thrown
   away; what you say next waits for it.
+- **The pauses between sentences** (the owner, 2026-11-28 21:26). Kokoro puts about 0.25 s of silence before
+  every piece it makes and 0.55 s after it, so each sentence boundary had about 0.8 s of silence; the helper making
+  the next sentence added nothing (measured with the real model: each next sentence was ready long before the one
+  before it ended). Only that silence is cut now (`kokorovoice.mjs` `trimSilence`, `TRIM`): what is quieter than
+  -45 dBFS at the start and end of a piece, keeping 0.05 s before the first sound and 0.25 s after the last when
+  the piece ends a sentence, 0.12 s when it was cut inside one. The sound is kept byte for byte; silence inside it is
+  never cut; neither the voice nor the speed is touched. Measured with the real model at `kokoro.speed` 1.05: 0.30 s
+  between sentences, 0.17 s inside a long sentence cut in two, and the helper still never late
+  (`test/kokoro-trim.test.mjs`).
 - Its memory: about 650 to 700 MB between sentences (the model and the libraries that turn text into sounds).
   While a sentence is made it rises for under a second, more for a longer sentence: to about 1.3 GB for one at
   `limits.kokoroSentenceChars` (120), then back. `kokoro.cacheMB` and `kokoro.memoryMB` are what bound it: without

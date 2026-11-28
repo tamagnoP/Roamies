@@ -124,6 +124,28 @@ export function splitLong(text, max) {
   return out;
 }
 
+// The owner, 2026-11-28 21:26: Kokoro puts about 0.25 s of silence before every piece it makes and 0.55 s after it,
+// so each sentence boundary had about 0.8 s of silence (measured, 2026-11-28 20:39). Only that silence is cut: anything
+// quieter than TRIM.thresholdDb at the start and the end of a piece, keeping TRIM.leadSeconds before the first sound
+// and, after the last, TRIM.sentenceTailSeconds when the piece ends a sentence or TRIM.cutTailSeconds when it was cut
+// inside one (splitLong). The sound itself is never changed. Neither the voice nor the speed is touched.
+export const TRIM = Object.freeze({ thresholdDb: -45, leadSeconds: 0.05, sentenceTailSeconds: 0.25, cutTailSeconds: 0.12 });
+/** Whether a piece ends a sentence (its last mark is . ! ? or …, quotes or brackets aside). */
+export const endsSentence = (text) => /[.!?…]["'”’)\]]*\s*$/.test(String(text ?? ''));
+/** 16-bit little-endian mono PCM with the silence at its ends cut to the kept lengths. → a Buffer: a slice of the same
+ *  bytes, so what is kept is the sound exactly as made. A piece with no sound above the threshold is returned whole. */
+export function trimSilence(pcm, rate, { tail = TRIM.sentenceTailSeconds, lead = TRIM.leadSeconds, thresholdDb = TRIM.thresholdDb } = {}) {
+  const n = Math.floor(pcm.length / 2), limit = 32768 * 10 ** (thresholdDb / 20);
+  const loud = (i) => Math.abs(pcm.readInt16LE(i * 2)) > limit;
+  let first = 0;
+  while (first < n && !loud(first)) first++;
+  if (first >= n) return pcm;
+  let last = n - 1;
+  while (last > first && !loud(last)) last--;
+  const from = Math.max(0, first - Math.round(lead * rate)), to = Math.min(n, last + 1 + Math.round(tail * rate));
+  return pcm.subarray(from * 2, to * 2);
+}
+
 /** The helper process and the one conversation with it. settings() → { kokoro, limits } as they stand now. */
 export function createKokoro({ settings, home = os.homedir(), script = path.join(path.dirname(fileURLToPath(import.meta.url)), SCRIPT), spawnImpl = spawn, sandboxExec = SANDBOX_EXEC, onDown = () => {}, onReady = () => {}, log = () => {}, profileFor = kokoroProfile, tmpRoot = os.tmpdir(), now = () => Date.now(), every = (fn, ms) => { const t = setInterval(fn, ms); t.unref?.(); return t; } }) {
   let state = 'off'; // off → starting → ready (→ asleep → starting → ready …); down is final for the session
@@ -349,7 +371,7 @@ export class KokoroVoice extends LocalVoice {
         const k = this.settings().kokoro;
         const { pcm, rate } = await this.engine.make(text, { voice: k.voice, speed: k.speed });
         this.rate = rate;
-        return pcm;
+        return trimSilence(pcm, rate, { tail: endsSentence(text) ? TRIM.sentenceTailSeconds : TRIM.cutTailSeconds });
       } catch (e) {
         if (this.state === 'done') throw e;
         // The helper went down (it has said so once) or the settings can't be read: this sentence is still spoken.
