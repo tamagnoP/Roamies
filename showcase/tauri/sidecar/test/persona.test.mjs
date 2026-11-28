@@ -116,7 +116,7 @@ assert.match(side, /if \(!text \|\| !VOICE_ON\(\)\) return null;\n  if \(!asIs\)
 // the owner, 2026-11-28: the settings lines alone carry no form of address (asIs, settingsSay)
 assert.deepEqual(side.match(/voiceLine\([^\n)]*, (?:true|false), true\)/g), ['voiceLine(READABLE_AGAIN, false, true)']);
 assert.match(side, /if \(opts\.choices && opts\.placeholder\) opts = \{ \.\.\.opts, placeholder: sir\(opts\.placeholder\) \};/, 'a question from the app');
-assert.equal(side.split("ui({ kind: 'ask_text', text: sir(text, { again: true }) })").length, 3);
+assert.equal(side.split("ui({ kind: 'ask_text', text: sir(text, { again: true })").length, 3); // (pi's also carries what was heard, for the Send card: feature 21, part b)
 assert.match(side, /message: sir\(msg\)/); assert.match(side, /voice\?\.say\(forVoice\(sir\(msg, \{ said: true \}\)\)\)/, 'a failure');
 assert.match(side, /show: \(text\) => sayAsIs\(text, r\.status === 'error' \? 'concerned' : 'happy'\),/, 'pi\'s own reply is not touched (tellResult shows r.shown as it is)');
 assert.match(side, /function sir\(text, how\) \{ return addressClock\.line\(text, personaNow\(\)\.address, how\); \}/, 'one helper, through the clock');
