@@ -366,6 +366,12 @@ export const ORB_DESIGN = { disc: 100, line: 1, ticks: 36, hue: 194, count: 700,
 export const ORB = {
   size: { default: 100, min: 80, max: 140, ok: (v) => Number.isInteger(v) && v >= 80 && v <= 140 },
 };
+/** Feature 21, part b (the owner, 2026-11-28 17:53): Mission Control's window. hideFromSharing: macOS is asked to
+ *  leave the window out of other apps' screen sharing and screenshots (content protection). Not claimed anywhere
+ *  until the owner has checked it in a real call. */
+export const MISSION_CONTROL = {
+  hideFromSharing: { default: true, ok: (v) => typeof v === 'boolean' },
+};
 /** The parts of "persona": how Roamies speaks, and nothing about what it may do (persona.mjs). address may be "". */
 export const PERSONA = {
   name: { default: 'Jarvis', ok: text(40) },
@@ -430,12 +436,12 @@ const limitDefaults = () => Object.fromEntries(Object.entries(LIMITS).map(([k, v
 const limitOk = (name, v) => typeof v === 'number' && Number.isFinite(v) && v >= LIMITS[name].min && v <= LIMITS[name].max && (!LIMITS[name].whole || Number.isInteger(v));
 // pi's own folder is a subfolder, so the settings file isn't in the folder pi is started in. "projects" is empty
 // because the current project is always on the list, whatever it holds.
-const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, progressSeconds: 90, piUpdates: UPDATE_MODES[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: '~/Documents/roamies-vault', dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: true, closingReply: 'Any time.', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
+const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, progressSeconds: 90, piUpdates: UPDATE_MODES[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: '~/Documents/roamies-vault', dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: true, closingReply: 'Any time.', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
 /** The owner, 2026-11-28: the settings that protect something. A wrong value in one of these (or in a part of one) is
  *  treated like a file that can't be read: requests are refused until it is fixed (SettingsProblem). A wrong value in
  *  any other setting gets a notice and that setting's default, as before. "limits" itself, when it isn't an object,
  *  counts too: it holds the protecting limits. */
-export const PROTECTING = ['mask', 'masking', 'neverLook', 'sandbox', 'readOnly', 'toolFoldersOff', 'findLeaveOut', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'autoSendReadOnly', 'local', 'standDown', 'piUpdates', 'maxMinutes', 'keepLogsDays', 'autoListenQuestions', 'limits.maskEntries', 'limits.fileReadChars', 'limits.localFileChars', 'limits.filesPerRequest', 'limits.piReplyChars', 'limits.piStatements', 'limits.piStatementChars'];
+export const PROTECTING = ['mask', 'masking', 'neverLook', 'sandbox', 'readOnly', 'toolFoldersOff', 'findLeaveOut', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'autoSendReadOnly', 'local', 'standDown', 'missionControl', 'piUpdates', 'maxMinutes', 'keepLogsDays', 'autoListenQuestions', 'limits.maskEntries', 'limits.fileReadChars', 'limits.localFileChars', 'limits.filesPerRequest', 'limits.piReplyChars', 'limits.piStatements', 'limits.piStatementChars'];
 export const protects = (name) => name === 'limits' || PROTECTING.some((p) => name === p || name.startsWith(`${p}.`));
 const BOOL = 'should be true or false', FOLDERS = 'should be a list of folders, each in quotes', OBJ = 'should be an object, in { }';
 const range = (t, whole = true) => `should be a ${whole ? 'whole ' : ''}number from ${t.min} to ${t.max}`;
@@ -447,7 +453,7 @@ export const SHOULD = {
   files: BOOL, fileContents: `should be ${FILE_CONTENTS.map((v) => `"${v}"`).join(' or ')}`, findAnywhere: BOOL, findDrives: BOOL,
   autoSendReadOnly: 'should be a number of seconds, 0 or more', get piUpdates() { return `should be ${UPDATE_MODES.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`; }, // read when used: piwatch.mjs may still be loading
   maxMinutes: 'should be a number of minutes above 0', keepLogsDays: 'should be a number of days, 0 or more', autoListenQuestions: BOOL,
-  local: OBJ, standDown: OBJ, limits: OBJ, 'local.start': OBJ,
+  local: OBJ, standDown: OBJ, limits: OBJ, 'local.start': OBJ, missionControl: OBJ, 'missionControl.hideFromSharing': BOOL,
   'local.address': 'should be "" or http://127.0.0.1:<port>/v1', 'local.model': 'should be "" or the model\'s id as its server lists it',
   'local.whenOffline': BOOL, 'local.confirmChanges': BOOL, 'local.historyExchanges': range(LOCAL.historyExchanges), 'local.maxSteps': range(LOCAL.maxSteps),
   'local.start.python': 'should be "" or a full path, starting with /', 'local.start.model': `should be ${LOCAL_MODELS.map((v) => `"${v}"`).join(' or ')}`,
@@ -526,6 +532,7 @@ const CLEAN = {
   voiceEngine: when((v) => VOICE_ENGINES.includes(v)),
   kokoro: when(isObj),
   orb: when(isObj),
+  missionControl: when(isObj),
   persona: when(isObj),
   standDown: when(isObj),
   speaking: when(isObj),
@@ -614,7 +621,7 @@ export function loadSettings(home) {
   }
   // kokoro, persona, standDown (feature 33) and speaking (features 25 and 31): part by part, the same way.
   const parts = {};
-  for (const [group, given, table] of [['kokoro', set.kokoro, KOKORO], ['orb', set.orb, ORB], ['persona', set.persona, PERSONA], ['standDown', set.standDown, STAND_DOWN], ['speaking', set.speaking, SPEAKING], ['local', set.local, LOCAL]]) {
+  for (const [group, given, table] of [['kokoro', set.kokoro, KOKORO], ['orb', set.orb, ORB], ['missionControl', set.missionControl, MISSION_CONTROL], ['persona', set.persona, PERSONA], ['standDown', set.standDown, STAND_DOWN], ['speaking', set.speaking, SPEAKING], ['local', set.local, LOCAL]]) {
     parts[group] = partDefaults(table);
     if (given === defaults[group]) continue;
     for (const name of Object.keys(table)) {
@@ -668,7 +675,7 @@ export function loadSettings(home) {
   // home: where the character rests on the desktop in its default and small sizes (the overlay's home.js): a corner,
   // or { x, y } in screen points.
   const homeSpot = isObj(set.home) ? { x: set.home.x, y: set.home.y } : set.home.trim().toLowerCase();
-  return { dir, file, raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local };
+  return { dir, file, raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local };
 }
 
 /** The owner, 2026-11-28: why settings.json can't be used now (a SettingsProblem: its message is the line shown, its

@@ -748,6 +748,13 @@ function standPhrase() { const s = standSettings(); return [standWords(s.phrase)
 /** What the shell is given: the shortcut, the phrase as words with the small words, and how long it must stand alone. */
 function standKeys() { const s = standSettings(), [phrase, fill] = standPhrase(); return { shortcut: s.shortcut, phrase, fill, wait: s.waitSeconds }; }
 let standKeysSent = '';
+/** missionControl.hideFromSharing for the shell (the owner, 2026-11-28 17:53): true unless the file says false; while
+ *  the file can't be used, true (the safe side). Sent at start and whenever it changes. */
+let sharingSent = null;
+function sendSharing() {
+  const hide = tryv(() => settingsNow().missionControl.hideFromSharing !== false, true);
+  if (hide !== sharingSent) { sharingSent = hide; send({ type: 'mission_sharing', hide }); }
+}
 let piStood = false; // pi was stopped by stand down: its "Stopped pi." waits for the line said at the end
 /** "bring up Mission Control" / "close Mission Control", said or typed alone: the shell opens or closes the window. */
 function missionPhrase(text, by) {
@@ -2413,7 +2420,7 @@ function missionOpenFile(id) {
   const set = tryv(() => settingsNow(), null), folder = settingsFolder(HOME), day = new Date(), ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
   const expected = { settings: settingsPath(HOME), reference: referenceFile(HOME), logs: LOG_DIR, records: path.join(folder, 'log'), 'local-only': LOCAL_ONLY_DOC, daily: set?.vault ? path.join(set.vault, set.dailyFolder ?? 'Daily', `${ymd}.md`) : '' };
   const c = checkOwnOpen(id, expected, HOME);
-  logLine('mission_open', { id, ok: c.level === SAFE });
+  logLine('mission_file', { id, ok: c.level === SAFE });
   if (c.level !== SAFE) return;
   if (c.how === 'reveal') reveal(c.path); else execFile(MAC ? '/usr/bin/open' : 'xdg-open', [c.path], () => {});
 }
@@ -2786,7 +2793,7 @@ function shellMessage(m) {
   if (m.type === 'menu') onMenu(m.id).catch((e) => console.error('menu', e));
   else if (m.type === 'panel_open') { panelOpen = true; panelAt = Date.now(); logLine('panel_open', {}); refreshAuth().catch(() => {}).finally(() => panel()); }
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }
-  else if (m.type === 'mission_open') { if (!missionOn) { missionOn = true; missionAt = Date.now(); logLine('mission_open', {}); } missionPage = PAGES.includes(m.page) ? m.page : missionPage; send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }
+  else if (m.type === 'mission_open') { sendSharing(); if (!missionOn) { missionOn = true; missionAt = Date.now(); logLine('mission_open', {}); } missionPage = PAGES.includes(m.page) ? m.page : missionPage; send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }
   else if (m.type === 'mission_page') { if (missionOn && PAGES.includes(m.page)) { missionPage = m.page; mission(); missionTick(); } }
   else if (m.type === 'mission_act') { if (missionOn) missionAct(m).catch((e) => console.error('mission', e?.name ?? 'error')); }
   else if (m.type === 'mission_closed') missionShut(m.why);
@@ -2924,6 +2931,7 @@ resumed.then(() => menu());
 menu();
 overlays();
 sendKeys();
+sendSharing();
 send({ type: 'login_item' });
 logLine('start', { version: VERSION, platform: process.platform, ...(LINUX ? { session: SESSION } : {}), model: config.model });
 pruneLogs(); pruneUsage();
@@ -3012,7 +3020,7 @@ setInterval(() => whenReadable('daily', () => {
 }), 30_000);
 // Local-only build (feature 33): stand down ends by itself at the day turn ("standDown.endsAtDayTurn"), saying nothing
 // aloud; and the shortcut and phrase follow settings.json when it changes.
-setInterval(() => { try { if (stood.turned()) standUp('day'); } catch (e) { failed('stand down', e); } if (!trouble() && JSON.stringify(standKeys()) !== standKeysSent) sendKeys(); }, 30_000); // the owner, 2026-11-28: the shortcut isn't changed to the default while the file can't be used
+setInterval(() => { try { if (stood.turned()) standUp('day'); } catch (e) { failed('stand down', e); } if (!trouble() && JSON.stringify(standKeys()) !== standKeysSent) sendKeys(); sendSharing(); }, 30_000); // the owner, 2026-11-28: the shortcut isn't changed to the default while the file can't be used
 
 // The owner, 2026-11-28: settings.json is watched. Its size, time and file are looked at every SETTINGS_WATCH_MS (a
 // look, not a read: an editor that saves by replacing the file is seen too); after a save, a file that can't be used
@@ -3044,4 +3052,5 @@ function afterReadable() {
   try { startKokoro(); } catch (e) { failed('kokoro', e); }
   try { calStart(); } catch (e) { failed('calendar', e); }
   try { if (JSON.stringify(standKeys()) !== standKeysSent) sendKeys(); } catch (e) { failed('stand down', e); }
+  sendSharing();
 }

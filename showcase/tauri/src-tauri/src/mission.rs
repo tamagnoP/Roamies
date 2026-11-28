@@ -13,6 +13,22 @@ const H: f64 = 820.0;
 /// Why it is closing, said once to the sidecar (the window's own close and Destroyed come after).
 static WHY: Mutex<Option<&'static str>> = Mutex::new(None);
 static TOLD: AtomicBool = AtomicBool::new(false);
+/// missionControl.hideFromSharing (the owner, 2026-11-28 17:53; default true, and true until the sidecar says).
+static HIDE: AtomicBool = AtomicBool::new(true);
+
+/// The setting, from the sidecar: kept for the next window, and applied to the open one.
+pub(crate) fn sharing(app: &AppHandle, msg: &Value) {
+    let hide = hide_from(msg);
+    HIDE.store(hide, Ordering::SeqCst);
+    if let Some(w) = app.get_webview_window(LABEL) {
+        let _ = w.set_content_protected(hide);
+    }
+}
+
+/// Only an explicit false lets the window be shared.
+pub(crate) fn hide_from(msg: &Value) -> bool {
+    msg.get("hide") != Some(&Value::Bool(false))
+}
 
 /// Opens Mission Control, or brings it to the front when it is open.
 pub(crate) fn show(app: &AppHandle) {
@@ -29,6 +45,7 @@ pub(crate) fn show(app: &AppHandle) {
         .min_inner_size(900.0, 640.0)
         .resizable(true)
         .background_color(tauri::window::Color(6, 9, 15, 255))
+        .content_protected(HIDE.load(Ordering::SeqCst))
         .visible(true)
         .focused(true);
     match b.build() {
@@ -100,6 +117,18 @@ mod tests {
         assert!(close_fn.contains("w.destroy()"), "closed means destroyed");
         assert!(!src.contains(concat!("w.", "hide()")), "never hidden");
         assert!(page_js(&json!({ "kind": "page" })).starts_with("window.__mission&&__mission("));
+    }
+
+    #[test]
+    fn hidden_from_sharing_unless_the_setting_says_false() {
+        assert!(HIDE.load(Ordering::SeqCst), "hidden until the sidecar says otherwise");
+        assert!(hide_from(&json!({ "type": "mission_sharing", "hide": true })));
+        assert!(hide_from(&json!({ "type": "mission_sharing" })));
+        assert!(hide_from(&json!({ "type": "mission_sharing", "hide": "false" })));
+        assert!(!hide_from(&json!({ "type": "mission_sharing", "hide": false })));
+        let src = include_str!("mission.rs");
+        assert!(src.contains(".content_protected(HIDE.load(Ordering::SeqCst))"), "applied as the window is made");
+        assert!(include_str!("main.rs").contains("Some(\"mission_sharing\") => mission::sharing(app, &msg)"));
     }
 
     #[test]

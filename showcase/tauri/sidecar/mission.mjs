@@ -19,19 +19,24 @@ export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop'
 export const OPENABLE = Object.freeze(['settings', 'reference', 'logs', 'records', 'local-only', 'daily']);
 
 // ---- the phrases, matched by code and never sent to a model
-const OPEN_PHRASES = [['bring', 'up', 'mission', 'control'], ['bring', 'up', 'the', 'mission', 'control']];
-const CLOSE_PHRASES = [['close', 'mission', 'control'], ['close', 'the', 'mission', 'control']];
+// "bring up", "open", "show", "show me", then "[the] Mission Control"; "close" and "hide" to close (the owner, 17:53)
+const named = (verbs) => Object.freeze(verbs.flatMap((v) => [[...v, 'mission', 'control'], [...v, 'the', 'mission', 'control']]));
+const OPEN_PHRASES = named([['bring', 'up'], ['open'], ['show'], ['show', 'me']]);
+const CLOSE_PHRASES = named([['close'], ['hide']]);
+/** "can you" and "could you": small words only as a pair (a lone "you" or "can" is not). */
+const ASKING = [['can', 'you'], ['could', 'you']];
 const words = (text) => String(text ?? '').toLowerCase().replace(/['’`]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 /** The phrase said once, with nothing around it but the small words in fill (as standdown.mjs matches its phrase). */
 function alone(text, phrase, fill = []) {
   const w = words(text), f = new Set(fill);
   let found = false;
   for (let i = 0; i < w.length;) {
-    if (!found && phrase.every((x, j) => w[i + j] === x)) { found = true; i += phrase.length; } else if (f.has(w[i])) i++; else return false;
+    const pair = ASKING.find((a) => a.every((x, j) => w[i + j] === x));
+    if (!found && phrase.every((x, j) => w[i + j] === x)) { found = true; i += phrase.length; } else if (pair) i += pair.length; else if (f.has(w[i])) i++; else return false;
   }
   return found;
 }
-/** "bring up Mission Control", alone apart from the small words around it (fill: the stand-down phrase's). */
+/** "bring up Mission Control" (or open, show, show me), alone apart from the small words around it (fill: the stand-down phrase's). */
 export const isMissionOpen = (text, fill) => OPEN_PHRASES.some((p) => alone(text, p, fill));
 export const isMissionClose = (text, fill) => CLOSE_PHRASES.some((p) => alone(text, p, fill));
 

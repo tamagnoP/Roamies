@@ -657,7 +657,7 @@ running behind it.
   | Open …, Show in Finder | Roamies' own files by name only, through `checkOwnOpen` in safety.mjs: settings.json and the reference (opened in their app), LOCAL-ONLY.md (shipped beside the sidecar), the logs and pi's records folders and the day's note (shown in Finder only) |
   | Copy | the undo command of the last hand-off that can edit. Roamies never runs it (guarantee 2) |
 
-  Logged `mission_open`, `mission_closed {why, ms}`, `mission_act {act}` and `mission_phrase {open, by}`: never a
+  Logged `mission_open`, `mission_file {id, ok}`, `mission_closed {why, ms}`, `mission_act {act}` and `mission_phrase {open, by}`: never a
   title, a fact or a path.
 - **Masking:** the Privacy page shows how many words each group has, never the words.
 - **Screenshots:** Roamies' own screenshots leave every Roamies window out, Mission Control included

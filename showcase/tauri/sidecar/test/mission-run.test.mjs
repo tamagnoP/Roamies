@@ -95,8 +95,15 @@ try {
   await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
   await sleep(1500);
 
-  // ---- the phrase, typed
-  let from = await typed('Jarvis, bring up the Mission Control, please');
+  // ---- missionControl.hideFromSharing: told at start (true by default)
+  assert.deepEqual(out.filter((m) => m.type === 'mission_sharing'), [{ type: 'mission_sharing', hide: true }], 'hidden from sharing by default, said once');
+
+  // ---- the phrase, typed (and "open", "show me", "could you"; "hide" to close)
+  let from = await typed('Jarvis, could you show me the Mission Control, please');
+  await waitFor(() => told(from, 'mission_show') === 1, 4000, 'show me');
+  from = await typed('hide Mission Control');
+  await waitFor(() => told(from, 'mission_hide') === 1, 4000, 'hide');
+  from = await typed('Jarvis, bring up the Mission Control, please');
   await waitFor(() => told(from, 'mission_show') === 1, 4000, 'told to open');
   assert.equal(anthropic.bodies.length, 0, 'the phrase went to no model');
   from = await typed('bring up the mission control slides');
@@ -163,7 +170,15 @@ try {
   from = out.length;
   tell({ type: 'mission_page', page: 'settings' });
   await waitFor(() => /The file can't be used/.test(JSON.stringify(pages(from).at(-1) ?? {})), 3000, 'its Settings page shows the line');
-  fs.writeFileSync(settingsFile, good);
+  { const f = out.length; tell({ type: 'mission_open', page: 'settings' }); await sleep(500);
+    assert.equal(told(f, 'mission_sharing'), 0, 'while the file can\'t be used, nothing changes (still hidden)'); }
+  // (readable again: said then, or at the next open, whichever comes first; once either way)
+  { const f = out.length; const d = JSON.parse(good); d.missionControl = { hideFromSharing: false }; fs.writeFileSync(settingsFile, JSON.stringify(d, null, 2));
+    await sleep(1200); tell({ type: 'mission_open', page: 'settings' }); await waitFor(() => told(f, 'mission_sharing') === 1, 3000, 'the setting turned off'); await sleep(300);
+    assert.equal(told(f, 'mission_sharing'), 1);
+    assert.deepEqual(out.slice(f).find((m) => m.type === 'mission_sharing'), { type: 'mission_sharing', hide: false }); }
+  { const f = out.length; fs.writeFileSync(settingsFile, good); await sleep(1200); tell({ type: 'mission_open', page: 'settings' }); await waitFor(() => told(f, 'mission_sharing') === 1, 3000, 'back on');
+    assert.deepEqual(out.slice(f).find((m) => m.type === 'mission_sharing'), { type: 'mission_sharing', hide: true }); }
   from = await typed('close Mission Control');
   await waitFor(() => told(from, 'mission_hide') === 1, 3000, 'told to close');
 

@@ -1730,6 +1730,7 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
             }
         }
         Some("mission_show") => mission::show(app),
+        Some("mission_sharing") => mission::sharing(app, &msg),
         Some("mission_hide") => mission::close(app, "phrase"),
         // Local-only build (feature 23): memory, read now (only while "measureRequests" is on, the sidecar asks).
         Some("measure_memory") => {

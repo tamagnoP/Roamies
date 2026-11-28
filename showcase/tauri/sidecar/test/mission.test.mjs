@@ -16,13 +16,19 @@ assert.doesNotMatch(src, /\brequire\(|\bimport\(|\bfetch\(|process\.|globalThis/
 
 // ---- 2. the phrases, by code: with the small words, typed or said; and the everyday sentences that must not open it
 const fill = [...STAND_FILL, 'jarvis', 'sir'];
-for (const t of ['bring up Mission Control', 'Jarvis, bring up the Mission Control, please', 'Jarvis, please bring up the Mission Control', 'Bring up mission control, sir.', 'okay jarvis bring up mission control now'])
+for (const t of ['bring up Mission Control', 'Jarvis, bring up the Mission Control, please', 'Jarvis, please bring up the Mission Control', 'Bring up mission control, sir.', 'okay jarvis bring up mission control now',
+  'open Mission Control', 'open the mission control', 'show Mission Control', 'show me the Mission Control', 'Jarvis, show me mission control, please', 'can you bring up mission control',
+  'Jarvis, could you open the Mission Control, please?', 'could you please show me mission control', 'can you show me the mission control sir'])
   assert.ok(isMissionOpen(t, fill), `opens: ${t}`);
 for (const t of ['bring up the mission control slides', 'what is mission control?', 'bring up the mission', 'close the control panel', 'bring up Mission Control and the calendar',
-  'can you bring up mission control', 'bring up mission control bring up mission control', 'mission control', 'open mission control', '', 'please'])
+  'bring up mission control bring up mission control', 'mission control', '', 'please', 'show me the mission control slides', 'open the mission control app', 'show the mission',
+  'you bring up mission control', 'can bring up mission control', 'could open mission control', 'can you', 'show me', 'open mission control can you open mission control',
+  'show me how mission control works', 'open a mission control', 'bring mission control up', 'up mission control', 'hide mission control', 'close mission control'])
   assert.ok(!isMissionOpen(t, fill), `doesn't open: ${t}`);
-for (const t of ['close Mission Control', 'Jarvis, close the Mission Control, please']) assert.ok(isMissionClose(t, fill), `closes: ${t}`);
-for (const t of ['close the control panel', 'close mission control and the browser', 'close mission', 'bring up mission control']) assert.ok(!isMissionClose(t, fill), `doesn't close: ${t}`);
+for (const t of ['close Mission Control', 'Jarvis, close the Mission Control, please', 'hide Mission Control', 'hide the mission control, sir', 'could you close mission control', 'Jarvis, can you hide the Mission Control please'])
+  assert.ok(isMissionClose(t, fill), `closes: ${t}`);
+for (const t of ['close the control panel', 'close mission control and the browser', 'close mission', 'bring up mission control', 'hide the mission', 'hide my mission control notes', 'you close mission control', 'open mission control'])
+  assert.ok(!isMissionClose(t, fill), `doesn't close: ${t}`);
 // the same matching as the stand-down phrase
 for (const t of ['jarvis bring up mission control please', 'bring up mission control slides']) assert.equal(isMissionOpen(t, fill), isStandDown(t, ['bring', 'up', 'mission', 'control'], fill));
 
@@ -151,5 +157,17 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.match(ink, /let pen = CGWindowID\(panel\.windowNumber\)/, 'pen is the ink panel itself'); assert.equal((ink.match(/\blet pen\b/g) ?? []).length, 1);
   assert.match(hands, /NSRunningApplication\(processIdentifier: pid\)\?\.bundleIdentifier == "com\.kenkai\.roamies"/, 'the hands helper\'s window list leaves Roamies\' windows out');
   assert.match(fs.readFileSync(path.join(shell, 'src', 'mission.rs'), 'utf8'), /pub\(crate\) const LABEL: &str = "mission";/);
+}
+// ---- 6. missionControl.hideFromSharing (the owner, 17:53): on by default, protecting, and claimed nowhere yet
+{
+  const { settingsDefaults, protects, SHOULD, MISSION_CONTROL } = await import('../pi.mjs');
+  assert.deepEqual(settingsDefaults('/Users/x').missionControl, { hideFromSharing: true });
+  assert.ok(protects('missionControl') && protects('missionControl.hideFromSharing'), 'a wrong value refuses requests, like the other protecting settings');
+  assert.equal(SHOULD['missionControl.hideFromSharing'], 'should be true or false');
+  for (const v of [true, false]) assert.ok(MISSION_CONTROL.hideFromSharing.ok(v)); for (const v of ['false', 0, null]) assert.ok(!MISSION_CONTROL.hideFromSharing.ok(v));
+  assert.doesNotMatch(src, /screen shar|sharing|hideFromSharing|content.protect/i, 'not claimed on any page (Safeguards included) until the owner has checked it in a call');
+  assert.doesNotMatch(JSON.stringify(guarantees({})), /shar(e|ing)|content.protect/i);
+  const claude = fs.readFileSync(path.join(sidecar, '..', '..', '..', 'CLAUDE.md'), 'utf8');
+  assert.doesNotMatch(claude.slice(claude.indexOf('## What this build must guarantee'), claude.indexOf('## Layout')), /screen shar|hideFromSharing/i, 'nor in a guarantee');
 }
 console.log('Mission Control tests: passed');
