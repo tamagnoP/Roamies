@@ -2,8 +2,8 @@
 // ("standDown.shortcut"), and everything Roamies is doing stops at once: speech, the microphone and any answer window,
 // the request to the model, pi and what pi started, and what is on screen. Code decides it; the model is never asked.
 //
-// The phrase counts only when it is all that was said, small words around it aside (STAND_FILL, the persona's name and
-// form of address), in any order. The shell matches it on what the voice helper has heard so far (src-tauri/src/stand.rs,
+// The phrase counts only when it is all that was said, small words around it aside (STAND_FILL, the table every
+// phrase answered by code shares, with the persona's name and form of address), in any order. The shell matches it on what the voice helper has heard so far (src-tauri/src/stand.rs,
 // the twin of isStandDown below): once it has matched for "standDown.waitSeconds" with nothing more said, or at once in
 // the final words.
 // Words that went on past it (the phrase inside a longer sentence) do nothing. What was heard is never logged.
@@ -22,47 +22,28 @@
 import os from 'node:os';
 import { noteDay, ymd } from './daily.mjs';
 import { loadSettings, readState, writeState } from './pi.mjs';
+import { SMALL_WORDS, phraseWords, saidAlone, smallFill } from './phrases.mjs';
 
-/** The small words that may be said with the phrase, besides the persona's name and form of address. */
-export const STAND_FILL = ['please', 'now', 'okay', 'ok'];
 /** At most this many lines caught on their way to the screen while stood down are kept to be shown afterwards (in the
  *  quiet queue). */
 export const STAND_CAUGHT = 20;
 
+/** The small words that may be said with the phrase: the one table every phrase answered by code shares (phrases.mjs,
+ *  smallwords.json), besides the persona's name and form of address. */
+export const STAND_FILL = SMALL_WORDS;
 /** The words of a phrase as they are compared: lower case, apostrophes dropped, split on anything not a letter or digit. */
-export const standWords = (text) => String(text ?? '').toLowerCase().replace(/['’`]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+export const standWords = phraseWords;
 /** The small words allowed around the phrase for this persona. */
-export const standFill = (persona = {}) => [...new Set([...STAND_FILL, ...standWords(persona.name), ...standWords(persona.address)])];
+export const standFill = smallFill;
 /** Whether what was heard is the phrase alone: the phrase, once or more, and nothing else but the small words. */
-export function isStandDown(text, phrase, fill = STAND_FILL) {
-  const w = standWords(text), p = Array.isArray(phrase) ? phrase : standWords(phrase), f = new Set(fill);
-  if (!p.length) return false;
-  let found = false;
-  for (let i = 0; i < w.length;) {
-    if (p.every((x, j) => w[i + j] === x)) { found = true; i += p.length; } else if (f.has(w[i])) i++; else return false;
-  }
-  return found;
-}
+export const isStandDown = (text, phrase, fill = STAND_FILL) => saidAlone(text, [Array.isArray(phrase) ? phrase : standWords(phrase)], fill, { repeat: true });
 
 // The owner, 2026-11-28 20:17: "Jarvis, wake up" is answered by code, never sent to a model. Stood down, it ends stand
-// down and what was held is given (its summary first); otherwise a short line. Said alone, with the stand-down
-// phrase's small words, "hey", "hi", "uh", "um", and "can you" or "could you" as a pair, in any order.
+// down and what was held is given (its summary first); otherwise a short line. Said alone, with the small words.
 export const WAKE_PHRASES = Object.freeze([['wake', 'up'], ['are', 'you', 'there'], ['you', 'there']]);
-export const WAKE_FILL = ['hey', 'hi', 'uh', 'um'];
 export const WAKE_LINE = 'I\'m here.';
-const ASKING = [['can', 'you'], ['could', 'you']];
-/** Whether what was heard or typed is a wake phrase alone. fill: the stand-down phrase's small words (standFill). */
-export function isWake(text, fill = STAND_FILL) {
-  const w = standWords(text), f = new Set([...fill, ...WAKE_FILL]);
-  return WAKE_PHRASES.some((p) => {
-    let found = false;
-    for (let i = 0; i < w.length;) {
-      const pair = ASKING.find((a) => a.every((x, j) => w[i + j] === x));
-      if (!found && p.every((x, j) => w[i + j] === x)) { found = true; i += p.length; } else if (pair) i += pair.length; else if (f.has(w[i])) i++; else return false;
-    }
-    return found;
-  });
-}
+/** Whether what was heard or typed is a wake phrase alone. fill: the small words (standFill). */
+export const isWake = (text, fill = STAND_FILL) => saidAlone(text, WAKE_PHRASES, fill);
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** The one line said when it ends, for everything that happened meanwhile. '' when nothing did. */

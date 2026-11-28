@@ -36,6 +36,8 @@ export const firstButton = (answer, choices = []) => answer === FIRST || (typeof
 /** A question bubble with buttons, answered by position: (opts, signal) → true when the first button was pressed. */
 export const byButton = (ask) => async (opts, signal) => firstButton(await ask(opts, signal), opts.choices);
 
+import { SMALL_WORDS, saidAlone } from './phrases.mjs';
+
 export const YES_WORDS = ['yes', 'yes please', 'go ahead', 'do it'];
 export const NO_WORDS = ['no', "don't", 'cancel'];
 export const SPOKEN_HINT = 'Say yes or no, or click.';
@@ -73,14 +75,28 @@ export function unfilled(text, norm = plain) {
   return w.slice(a, b).join(' ');
 }
 // Said alone, these end the exchange: answered by the app itself, never sent to the model (flow.mjs).
+// Said with the small words every phrase answered by code shares (phrases.mjs; fill: smallFill for the persona).
 export const CLOSING_PHRASES = ['thanks', 'thank you', 'thanks mate', "that's all"];
-const CLOSING = only(CLOSING_PHRASES);
-export const isClosing = (text) => CLOSING.test(unfilled(text));
+export const isClosing = (text, fill = SMALL_WORDS) => saidAlone(text, CLOSING_PHRASES, fill, { repeat: true });
 // The owner, 2026-11-28 20:17: said alone while the reply that asked him a question is still on screen, these drop
 // it: the card closes, the exchange ends, nothing is said and nothing goes to the model (flow.mjs).
 export const DISMISS_PHRASES = ['never mind', 'nevermind', 'forget it', 'forget about it', "it doesn't matter", "doesn't matter", 'leave it'];
-const DISMISS = only(DISMISS_PHRASES);
-export const isDismissal = (text) => DISMISS.test(unfilled(text));
+export const isDismissal = (text, fill = SMALL_WORDS) => saidAlone(text, DISMISS_PHRASES, fill, { repeat: true });
+// The owner, 2026-11-28 21:26: a bare "no" said alone, with no question with buttons open, ends the exchange by code
+// with a short line, so he knows he was heard; it never goes to the model.
+export const BARE_NO_PHRASES = ['no', 'no thanks', 'no thank you', 'nope', 'nothing', 'all good'];
+export const BARE_NO_LINE = 'Very good.';
+export const isBareNo = (text, fill = SMALL_WORDS) => saidAlone(text, BARE_NO_PHRASES, fill, { repeat: true });
+// Hesitation alone ("so", "um"): never sent to a model and nothing said (the owner, 2026-11-28 21:26). The persona's
+// name and form of address count with them; "okay", "please" and the other small words don't, since "okay" alone
+// can be an answer.
+export const FILLER_ONLY_WORDS = ['so', 'um', 'uh', 'umm', 'uhm', 'er', 'erm', 'hmm', 'mm', 'ah', 'oh', 'well', 'and', 'then', 'just'];
+/** Whether text is nothing but hesitation (persona: the name and form of address that may stand with it). */
+export function isFillerOnly(text, persona = []) {
+  const w = String(text ?? '').toLowerCase().replace(/['’`]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const f = new Set([...FILLER_ONLY_WORDS, ...persona]);
+  return w.length > 0 && w.every((x) => f.has(x)) && w.some((x) => FILLER_ONLY_WORDS.includes(x));
+}
 /** The bubble's last line after a phrase that wasn't taken: what was heard, and what can be said. Screen only. */
 /** What was said, as the answer to a question between two things: FIRST, SECOND, 'no' (neither), or null. A phrase
  *  that names both sides is given to neither. */

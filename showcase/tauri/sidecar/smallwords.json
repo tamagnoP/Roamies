@@ -1,0 +1,5 @@
+{
+  "about": "The owner, 2026-11-28 21:26: the small words that may stand around every phrase Roamies answers by code, said or typed alone. One source: phrases.mjs reads it, the shell is sent it with the stand-down phrase (src-tauri/src/stand.rs, whose tests read this file). The persona's name and form of address are added from settings.json. A pair counts only as the pair.",
+  "words": ["please", "now", "okay", "ok", "hey", "hi", "uh", "um"],
+  "pairs": [["can", "you"], ["could", "you"]]
+}

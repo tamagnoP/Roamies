@@ -39,6 +39,7 @@
 // A day starts at "calendar.dayTurnsAt": before that time, it is still the day before.
 import os from 'node:os';
 import { FIRST, SECOND, only, unfilled, whichButton } from './answers.mjs';
+import { SMALL_WORDS, saidAlone } from './phrases.mjs';
 import { dayChoice, nextDays } from './calendar.mjs';
 import { createVault } from './notes.mjs';
 import { loadSettings, readState, writeState } from './pi.mjs';
@@ -48,8 +49,8 @@ export const KEEP_DAYS = 14; // what is kept in state.json about each day
 export const TICKS_MINUTES = 5; // the recent daily notes are read for ticked boxes at most this often
 // Said alone (filler words around it are fine), these ask for the day's review. Checked here, never by the model.
 export const REVIEW_PHRASES = ['review my day', 'review the day', 'review today', 'day review', 'daily review', 'evening review', 'end of day review', 'do my review', 'do the review', 'run the review', 'run my review', 'my day review', 'how did my day go', 'how did today go'];
-const REVIEW = only(REVIEW_PHRASES);
-export const isReviewAsk = (text) => REVIEW.test(unfilled(text));
+/** Said alone, with the small words every phrase answered by code shares (phrases.mjs; fill: smallFill). */
+export const isReviewAsk = (text, fill = SMALL_WORDS) => saidAlone(text, REVIEW_PHRASES, fill, { repeat: true });
 // The answers to "When will you do it?" that aren't a time, said alone. The buttons are the same two.
 export const LEAVE_WORDS = ['leave it', 'leave it for now', 'leave it there', 'leave', 'skip it', 'skip', 'not now', 'ask me later', 'ask me tomorrow'];
 export const DROP_WORDS = ['drop it', 'drop', 'let it go', 'let go', 'forget it', 'forget about it', 'stop asking', 'stop asking about it'];

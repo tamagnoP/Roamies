@@ -8,7 +8,7 @@
 // for stand-ins and back (feature 34: swaps, swapsBack; counts only), and whether it was private.
 // Never any of its content. "What left the Mac today?" is answered from it by code (leftLine) and never sent to a model.
 import fs from 'node:fs';
-import { only, plainNum, unfilled } from './answers.mjs';
+import { SMALL_WORDS, saidAlone } from './phrases.mjs';
 
 export const KINDS = ['request', 'briefing', 'piSummary', 'piUpdate', 'fold', 'memory', 'handover', 'warmup', 'pi', 'own', 'signInFailed'];
 /** Whether a request's error is a failed sign-in (the provider or the claude program refused the login). Such a
@@ -19,9 +19,10 @@ export const UNSEEN = 'Not counted, because Roamies can\'t see them: what the cl
 export const CAPTURE_TOOLS = new Set(['take_screenshot', 'see_photo']);
 export const WINDOW_TOOLS = new Set(['read_window']);
 export const LEFT_PHRASES = ['what left the mac today', 'what has left the mac today', 'what left this mac today', 'what has left this mac today', 'what left the mac', 'what has left the mac', 'what left my mac today', 'what did you send today', 'what was sent today', 'what went out today', 'what went to the provider today', 'what left today'];
-const LEFT = only(LEFT_PHRASES, plainNum);
-/** "What left the Mac today?", said alone: the app's to answer, from the ledger. */
-export const isLeftAsk = (text) => LEFT.test(unfilled(text, plainNum));
+
+/** "What left the Mac today?", said alone (the small words every phrase answered by code shares: phrases.mjs): the
+ *  app's to answer, from the ledger. */
+export const isLeftAsk = (text, fill = SMALL_WORDS) => saidAlone(text, LEFT_PHRASES, fill, { repeat: true });
 
 /** A model's name as the ledger keeps it: a file path (a server started with a folder) or a model cache path
  *  becomes the model's own name, so no folder of the owner's is written (the owner, 2026-11-26). */

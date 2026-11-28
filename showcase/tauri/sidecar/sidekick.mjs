@@ -46,30 +46,31 @@ import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // th
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
 import { SHORT, leanTools } from './lean.mjs';
 import { createFind, foundLine, nothingLine, pickRow, WHICH_FILE } from './findany.mjs'; // Local-only build (feature 40): find a file anywhere, by code alone
-import { countTools, createLedger, isLeftAsk, signInFailed } from './ledger.mjs'; // Local-only build (feature 32): the ledger
+import { countTools, createLedger, isLeftAsk as leftPhrase, signInFailed } from './ledger.mjs'; // Local-only build (feature 32): the ledger
 import { createLocalRoute } from './localroute.mjs'; // Local-only build (feature 23): requests to the local model
 import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, off by default
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
-import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk, routeFor } from './route.mjs'; // feature 23, stage 4
+import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { readState, writeState } from './pi.mjs';
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, maskMessage, textKey, unmaskMessage } from './mask.mjs'; // Local-only build (feature 34): masking
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
 import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: settings.default.json and the start-up notice
 import { createNotes } from './notes.mjs';
 import { createFiles } from './files.mjs'; // Local-only build (feature 14): Roamies reads files at the owner's request
-import { createDaily, isReviewAsk } from './daily.mjs'; // Local-only build (feature 18): the daily note
+import { createDaily, isReviewAsk as reviewPhrase } from './daily.mjs'; // Local-only build (feature 18): the daily note
 import { PART_TWO_SECONDS, createHandover, handoverInput, handoverPrompt, isHandover, oneMoment, parsePartTwo } from './handover.mjs'; // and the handover
 import { WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, voiceFor as kokoroVoiceFor } from './kokorovoice.mjs'; // Local-only build (feature 16): the natural voice
 import { PERSONA_DEFAULT, addressRule, createAddressClock, nameRule, opening, personaText, restyle, unaddressed } from './persona.mjs'; // Local-only build (feature 21a): the personality
-import { createAnswers } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
+import { createAnswers, isFillerOnly } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
 import { createCalendar, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
-import { createQuiet, isWaitingAsk } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
+import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
 import { createGuard } from './guard.mjs'; // local-only build: apps that are never looked at // local-only build: notes in an Obsidian vault // local-only build: file work goes to pi
 import { activityLogs, buildReport, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
-import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, isMissionClose, isMissionOpen, maskGroups } from './mission.mjs'; // feature 21, part b: Mission Control
+import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, maskGroups } from './mission.mjs';
+import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs'; // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
 
 console.log = console.info = (...a) => console.error(...a);
 const send = (o) => process.stdout.write(JSON.stringify(o) + '\n');
@@ -709,6 +710,7 @@ const flow = createFlow({
   queue: { due: () => !!queue?.ready(), run: () => quietGive('exchange') }, // feature 31: the quiet queue first
   afterExchange: { due: () => daily.morningDue(), run: () => daily.ask('morning', dailyIO) }, // feature 18: no morning briefing: the first exchange's end asks
   cardAsked: () => cardWords, // the owner, 2026-11-28 20:17: "never mind" drops the card he was just asked about
+  fill: () => standPhrase()[1], persona: () => personaWords(), // the owner, 2026-11-28 21:26: the small words; hesitation alone dropped
   ended: () => queue?.exchanged(), // features 31 and 33: what waits in the quiet queue is given at the end of the owner's next exchange
   log: (kind, data) => logLine(kind, data),
 });
@@ -749,8 +751,16 @@ for (const t of tools) {
 function standSettings() { try { const s = loadSettings(HOME); return { ...s.standDown, persona: s.persona }; } catch { return { ...settingsDefaults(HOME).standDown, persona: personaNow() }; } }
 /** [the phrase's words, the small words allowed around it]. */
 function standPhrase() { const s = standSettings(); return [standWords(s.phrase), standFill(s.persona)]; }
-/** What the shell is given: the shortcut, the phrase as words with the small words, and how long it must stand alone. */
-function standKeys() { const s = standSettings(), [phrase, fill] = standPhrase(); return { shortcut: s.shortcut, phrase, fill, wait: s.waitSeconds }; }
+/** The persona's name and form of address, as words: they may stand with hesitation that is never sent (isFillerOnly). */
+function personaWords() { const p = standSettings().persona ?? {}; return [...standWords(p.name), ...standWords(p.address)]; }
+// The owner, 2026-11-28 21:26: every phrase answered by code takes the same small words, the persona's among them.
+const isReviewAsk = (text) => reviewPhrase(text, standPhrase()[1]);
+const isWaitingAsk = (text) => waitingPhrase(text, standPhrase()[1]);
+const isLeftAsk = (text) => leftPhrase(text, standPhrase()[1]);
+const privateAsk = (text) => privatePhrase(text, standPhrase()[1]);
+/** What the shell is given: the shortcut, the phrase as words with the small words and pairs (smallwords.json), and how
+ *  long it must stand alone. */
+function standKeys() { const s = standSettings(), [phrase, fill] = standPhrase(); return { shortcut: s.shortcut, phrase, fill, pairs: SMALL_PAIRS, wait: s.waitSeconds }; }
 let standKeysSent = '';
 /** missionControl.hideFromSharing for the shell (the owner, 2026-11-28 17:53): true unless the file says false; while
  *  the file can't be used, true (the safe side). Sent at start and whenever it changes. */
@@ -2581,6 +2591,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim() && isStandDown(text, ...standPhrase())) { standDownNow('typed'); return; }
   if (text?.trim() && missionPhrase(text, 'typed')) return; // feature 21, part b: opens while stood down and while the settings can't be used
   if (text?.trim() && settingsGate(false)) return; // the owner, 2026-11-28: the settings can't be used
+  if (text?.trim() && isFillerOnly(text, personaWords())) { logLine('filler_dropped', { by: 'typed' }); return; } // the owner, 2026-11-28 21:26: never sent
   if (text?.trim()) releaseCard(); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
   if (text?.trim()) { standUp('typed'); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
@@ -2685,6 +2696,7 @@ async function onSpoken(text, area, window = null) {
   if (isStandDown(text, ...standPhrase())) { ui({ kind: 'heard' }); standDownNow('phrase'); return; }
   if (missionPhrase(text, 'voice')) { ui({ kind: 'heard' }); return; } // feature 21, part b
   if (settingsGate(true)) return; // the owner, 2026-11-28: the settings can't be used
+  if (isFillerOnly(text, personaWords())) { ui({ kind: 'heard' }); if (window != null) flow.windowPhrase(text, window); else logLine('filler_dropped', { by: 'voice' }); return; } // the owner, 2026-11-28 21:26: never sent
   releaseCard(); // the owner, 2026-11-28 20:17: what he says next settles the card he was asked about
   if (isWake(text, standPhrase()[1])) { ui({ kind: 'heard' }); wakeAsked(true); return; } // the owner, 2026-11-28 20:17: answered by code
   if (window == null) standUp('voice');

@@ -629,7 +629,8 @@ Mission Control is its own window: made when you ask for it and destroyed when y
 running behind it.
 
 - **Opening it:** click the tray icon, open Roamies again (Finder, Raycast, the Dock), or say or type "bring up
-  Mission Control" with the usual small words around it ("Jarvis, bring up the Mission Control, please"). The phrase
+  Mission Control" (or "bring", "open", "show" or "show me" Mission Control) with the small words around it ("Jarvis,
+  uh, please bring Mission Control"; see "Small words" under the conversation). The phrase
   is matched by code and never reaches a model. It opens while stood down (stand down goes on) and while settings.json
   can't be used (its Settings page shows the line). The orb doesn't open it.
 - **Closing it:** Esc, its Close button, the window's own close, or "close Mission Control".
@@ -785,6 +786,32 @@ When Roamies asks you something, you answer by just speaking. No key press. (`fl
 Roamies' last reply has finished playing. A closing phrase is answered by the app itself with `closingReply`,
 spoken, and is not sent to the model.
 
+**A bare "no"** (the owner, 2026-11-28 21:26): "no", "no thanks", "no thank you", "nope", "nothing" or "all good",
+said alone (`bareNo` under `reference`), ends the exchange the same way: Roamies says "Very good." with the form of
+address, so you know you were heard, and nothing goes to the model. When a question with buttons is open (a yes/no
+bubble, a missed task's question, pi's Send), it takes the words first, as before; so it does for the dismissal
+phrases below.
+
+**Hesitation alone** (the owner, 2026-11-28 21:26): what was said or typed that is only "so", "um", "uh", "er",
+"hmm", "well", "and", "then", "just" and the like (`hesitation` under `reference`), with or without the persona's name
+or form of address, is never sent to a model and nothing is said; in an answer window the microphone opens again for
+the rest of it. "Okay" and "please" alone are not hesitation: they can be answers. Logged as `filler_dropped {by}`
+(or `window_heard` with `filler: true`), never with the words.
+
+**Small words** (the owner, 2026-11-28 21:26). Every phrase Roamies answers by code counts only when it is all you
+said or typed, with nothing around it but one table of small words: "please", "now", "okay", "ok", "hey", "hi",
+"uh", "um", the persona's name and form of address, and "can you" or "could you" as a pair (a lone "can" or "you"
+doesn't count). The table is `showcase/tauri/sidecar/smallwords.json`; the sidecar reads it (`phrases.mjs`) and sends
+it to the shell with the stand-down phrase, and the shell's tests read the same file. It is used by stand down (in
+the sidecar and in the shell), wake up, opening and closing Mission Control, private mode and "back to Claude", the
+closing phrases, the dismissals, the bare "no", the done words, "review my day", "anything waiting?" and "what left
+the Mac today?" (`smallWordsForPhrases` under `reference`). "So", "well", "and", "just" and "then", which used to be
+allowed at the ends of some of these, no longer are. Not sharing it, by their nature: the answers to a question with
+buttons (yes, no, send, save, keep, the check-in's answers; they keep `fillerWords`, at the ends only, because an
+answer that approves something mustn't stretch), and the requests answered by code that carry a name or a time
+("where is budget.xlsx?", "lift the private mark from …", the done words' titles), whose words around the name are
+matched as before.
+
 **A question's card stays** (the owner, 2026-11-28 20:17). When a reply ends with a question, its bubble (and the
 to-do list card, if it is open) stays on screen until you answer, drop it or ask something else, typed or spoken; the
 microphone's answer window leaves it as it is. Dropping it: "never mind", "forget it", "forget about it", "it doesn't
@@ -864,9 +891,10 @@ Say "stand down" or press ⌃⌥. (Control-Option-Period), and Roamies stops eve
 shortcut are settings (`standDown`). Code decides it; the model is never asked. (`standdown.mjs`; the shell's half
 is `src-tauri/src/stand.rs` and `voice.rs`.)
 
-**The phrase counts only when it is all you said.** Small words around it are fine, in any order: "please", "now",
-"okay", the persona's name and its form of address. "Jarvis, stand down, please" and "okay Jarvis, stand down now
-please" stand it down; "take a note: the committee will stand down in March" and "that's enough for today, you can
+**The phrase counts only when it is all you said.** Small words around it are fine, in any order: the one table of
+small words every phrase answered by code shares (see "Small words" below), the persona's name and its form of
+address, and "can you" or "could you" as a pair. "Jarvis, stand down, please", "okay Jarvis, stand down now please"
+and "Jarvis, can you please stand down?" stand it down; "take a note: the committee will stand down in March" and "that's enough for today, you can
 stand down" do nothing. It works whenever the microphone is open: holding the talk keys, and in an answer window. Typed alone in the ask
 field it does the same (the owner, 2026-11-26); so does a closing phrase such as "thanks", which ends the exchange
 with the closing line and sends nothing to the model, typed as spoken.
@@ -915,8 +943,7 @@ shown, and said when `speakNotices` is on; then what was held, most urgent first
 questions if it is still that day.
 
 **"Jarvis, wake up"** (the owner, 2026-11-28 20:17) is answered by code, typed or spoken, and never sent to a model:
-"wake up", "are you there" or "you there", said alone with the phrase's small words, "hey", "hi", "uh", "um", and
-"can you" or "could you" as a pair. Stood down, it ends stand down and gives what was held at once, the line about
+"wake up", "are you there" or "you there", said alone with the small words (see "Small words" below). Stood down, it ends stand down and gives what was held at once, the line about
 what happened meanwhile first; with nothing held, or when not stood down, Roamies says "I'm here." "Wake up at seven"
 and "remind me to wake up" are ordinary requests.
 

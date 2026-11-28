@@ -20,7 +20,7 @@ assert.equal(WAKE_LINE, 'I\'m here.');
 for (const p of [...WAKE_PHRASES.map((w) => w.join(' ')), 'never mind', 'leave it']) assert.ok(STAND_RESERVED().includes(p), p);
 
 // ---- the dismissals, alone
-for (const t of ['never mind', 'Never mind, Jarvis.', 'uh, nevermind', 'forget it', 'forget about it, please', "it doesn't matter", "doesn't matter", 'leave it']) assert.ok(isDismissal(t), t);
+for (const t of ['never mind', 'Never mind, Jarvis.', 'uh, nevermind', 'forget it', 'forget about it, please', "it doesn't matter", "doesn't matter", 'leave it']) assert.ok(isDismissal(t, fill), t);
 for (const t of ['never mind the report, what about the plot?', 'forget it was due', 'leave it on the calendar', 'no', 'thanks', 'never']) assert.ok(!isDismissal(t), `not: ${t}`);
 assert.equal(DISMISS_PHRASES.length, 7);
 
@@ -55,8 +55,8 @@ const side = src('../sidekick.mjs');
 assert.match(side, /function keepCard\(reply\) \{ if \(!endsWithQuestion\(reply\)\) return; cardKept = true; ui\(\{ kind: 'keep', on: true \}\); \}/);
 assert.match(side, /ui\(\{ kind: 'agent', e: stalled \? [^\n]*\n\s*if \(!stalled && !controller\.signal\.aborted\) keepCard\(lastReply\);/, 'Claude\'s route');
 assert.match(side, /ui\(\{ kind: 'say', text: sir\(full\), mood, tag: priv \? PRIVATE_TAG : LOCAL_TAG \}\);\n\s*keepCard\(full\);/, 'the local route');
-assert.match(side, /if \(settingsGate\(true\)\) return;[^\n]*\n\s*releaseCard\(\);[^\n]*\n\s*if \(isWake\(text, standPhrase\(\)\[1\]\)\) \{ ui\(\{ kind: 'heard' \}\); wakeAsked\(true\); return; \}/, 'spoken');
-assert.match(side, /if \(text\?\.trim\(\) && settingsGate\(false\)\) return;[^\n]*\n\s*if \(text\?\.trim\(\)\) releaseCard\(\);[^\n]*\n\s*if \(text\?\.trim\(\) && isWake\(text, standPhrase\(\)\[1\]\)\) \{ wakeAsked\(false\); return; \}/, 'typed');
+assert.match(side, /if \(settingsGate\(true\)\) return;[^\n]*\n\s*if \(isFillerOnly\(text, personaWords\(\)\)\) [^\n]*\n\s*releaseCard\(\);[^\n]*\n\s*if \(isWake\(text, standPhrase\(\)\[1\]\)\) \{ ui\(\{ kind: 'heard' \}\); wakeAsked\(true\); return; \}/, 'spoken');
+assert.match(side, /if \(text\?\.trim\(\) && settingsGate\(false\)\) return;[^\n]*\n\s*if \(text\?\.trim\(\) && isFillerOnly\(text, personaWords\(\)\)\) [^\n]*\n\s*if \(text\?\.trim\(\)\) releaseCard\(\);[^\n]*\n\s*if \(text\?\.trim\(\) && isWake\(text, standPhrase\(\)\[1\]\)\) \{ wakeAsked\(false\); return; \}/, 'typed');
 assert.match(side, /cardKept = false; \/\/ the page takes everything down\n\s*ui\(\{ kind: 'stand', on: true, clear: true \}\);/);
 assert.match(side, /cardAsked: \(\) => cardWords,/);
 

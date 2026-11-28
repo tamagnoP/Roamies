@@ -15,7 +15,7 @@
 // Only the user edits that file: Roamies makes it the first time and never writes it again. The model can switch
 // between listed projects, after a yes; that choice is kept beside it, in state.json.
 // While pi is working, Roamies' other tools are refused (gateTools): it can talk, keep the to-do list, or stop pi.
-import { CLOSING_PHRASES, DISMISS_PHRASES, FILLER_WORDS, MOVE_WORDS, NEW_WORDS, NO_WORDS, SECOND_WORDS, THAT_WORDS, Unanswered, YES_WORDS, firstButton, heardLine, heardShape, only, plain, unfilled } from './answers.mjs';
+import { BARE_NO_LINE, BARE_NO_PHRASES, CLOSING_PHRASES, DISMISS_PHRASES, FILLER_ONLY_WORDS, FILLER_WORDS, MOVE_WORDS, NEW_WORDS, NO_WORDS, SECOND_WORDS, THAT_WORDS, Unanswered, YES_WORDS, firstButton, heardLine, heardShape, only, plain, unfilled } from './answers.mjs';
 import { WAKE_BEFORE_BRIEFING_MINUTES } from './kokorovoice.mjs'; // feature 24: shown in settings.default.json
 import { MEASURE_SECONDS, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // feature 24, fix 6: shown in settings.default.json
 import { CHFLAGS, EXTENSION, PS, PS_ARGS, RECORD, START_SLACK, endedNotice, offNotice, prepareLeftovers } from './leftovers.mjs'; // feature 24
@@ -24,6 +24,8 @@ import { KEEP_EDITS, KEEP_NOTE_WORDS, KEEP_PAGES, SAVE_WORDS, TASKS_FOLDER, VERS
 import { ABOUT_FILE_WORDS, FILE_TOOLS, NAME_SMALL_WORDS, SKIPPED_FOLDERS } from './files.mjs'; // feature 14: shown in settings.default.json
 import { DONE_WORDS, GO_WORDS, HANDOVER_WORDS, HEADINGS, KEEP_WORDS, LINE_CHARS, PART_TWO_LINES, PART_TWO_SECONDS, TICKS_MINUTES } from './handover.mjs'; // feature 18: shown in settings.default.json
 import { STAND_CAUGHT, STAND_FILL, WAKE_PHRASES } from './standdown.mjs'; // feature 33: shown in settings.default.json
+import { MISSION_CLOSE_PHRASES, MISSION_OPEN_PHRASES, SMALL_PAIRS, SMALL_WORDS } from './phrases.mjs'; // the owner, 2026-11-28 21:26: one table of small words
+import { BACK_PHRASES, PRIVATE_PHRASES } from './route.mjs';
 import { QUEUE_ORDER, WAITING_PHRASES, WHY } from './quiet.mjs'; // feature 31: shown in settings.default.json
 import { CHECK_AGAIN_TIMES, DONE_WORDS as CHECK_DONE_WORDS, NOT_YET_WORDS, SKIP_BEFORE_START_MINUTES, STILL_WORDS } from './checkin.mjs'; // feature 25: shown in settings.default.json
 import { localAddress } from './local.mjs'; // feature 23: the one address the local model may have
@@ -389,7 +391,7 @@ export const PERSONA = {
  *  how long the phrase must have been all that was heard, with nothing more said, before it counts. */
 const STAND_MODS = ['control', 'ctrl', 'alt', 'option', 'shift', 'super', 'command', 'cmd', 'meta', 'cmdorctrl', 'commandorcontrol'];
 const standPlain = (t) => String(t ?? '').toLowerCase().replace(/['’`]/g, '').split(/[^\p{L}]+/u).filter(Boolean).join(' ');
-export const STAND_RESERVED = () => [...YES_WORDS, ...NO_WORDS, ...SEND_WORDS, ...DONT_WORDS, ...HANDS_FREE_SEND, ...CLOSING_PHRASES, ...DISMISS_PHRASES, ...WAKE_PHRASES.map((p) => p.join(' ')), ...LEAVE_WORDS, ...DROP_WORDS, ...REVIEW_PHRASES, ...KEEP_WORDS, ...GO_WORDS, ...MOVE_WORDS, ...SECOND_WORDS, ...THAT_WORDS, ...NEW_WORDS, ...WAITING_PHRASES, ...CHECK_DONE_WORDS, ...STILL_WORDS, ...NOT_YET_WORDS].map(standPlain);
+export const STAND_RESERVED = () => [...YES_WORDS, ...NO_WORDS, ...SEND_WORDS, ...DONT_WORDS, ...HANDS_FREE_SEND, ...CLOSING_PHRASES, ...DISMISS_PHRASES, ...BARE_NO_PHRASES, ...WAKE_PHRASES.map((p) => p.join(' ')), ...[...MISSION_OPEN_PHRASES, ...MISSION_CLOSE_PHRASES].map((p) => p.join(' ')), ...PRIVATE_PHRASES, ...BACK_PHRASES, ...LEAVE_WORDS, ...DROP_WORDS, ...REVIEW_PHRASES, ...KEEP_WORDS, ...GO_WORDS, ...MOVE_WORDS, ...SECOND_WORDS, ...THAT_WORDS, ...NEW_WORDS, ...WAITING_PHRASES, ...CHECK_DONE_WORDS, ...STILL_WORDS, ...NOT_YET_WORDS].map(standPlain);
 export const STAND_DOWN = {
   phrase: { default: 'stand down', ok: (v) => { if (!text(40)(v) || !/^[\p{L}' -]+$/u.test(v)) return false; const w = standPlain(v); const n = w.split(' ').length; return !!w && n <= 4 && !STAND_RESERVED().includes(w) && !w.split(' ').every((x) => [...STAND_FILL, ...FILLER_WORDS].includes(x)); } },
   shortcut: { default: 'Control+Alt+Period', ok: (v) => { if (!text(60)(v)) return false; const p = v.split('+').map((x) => x.trim()); return p.length >= 2 && p.slice(0, -1).every((m) => STAND_MODS.includes(m.toLowerCase())) && /^[A-Za-z][A-Za-z0-9]{0,19}$/.test(p.at(-1)) && !STAND_MODS.includes(p.at(-1).toLowerCase()); } },
@@ -1439,6 +1441,9 @@ export function codeReference() {
     closingPhrases: [...CLOSING_PHRASES],
     dismissPhrases: { words: [...DISMISS_PHRASES], rule: 'said alone while the reply that asked a question is on screen: the card closes, the exchange ends, nothing is said or sent' },
     wakePhrases: { words: WAKE_PHRASES.map((p) => p.join(' ')), rule: 'said alone, typed or spoken: stood down, it ends and what was held is given; otherwise "I\'m here."; never sent to a model' },
+    bareNo: { words: [...BARE_NO_PHRASES], line: BARE_NO_LINE, rule: 'said alone with no question with buttons open: the exchange ends, the line is said with the form of address, nothing is sent to a model' },
+    hesitation: { words: [...FILLER_ONLY_WORDS], rule: 'what was said or typed is only these (with the persona\'s name and form of address): never sent to a model, nothing said; in an answer window the microphone opens again for the rest' },
+    smallWordsForPhrases: { words: [...SMALL_WORDS], pairs: SMALL_PAIRS.map((p) => p.join(' ')), alsoSmall: 'the persona\'s name and form of address', rule: 'every phrase answered by code counts only when it is all that was said or typed, these words around it aside; a pair counts only as the pair', usedBy: ['standDown.phrase (and the shell)', 'wakePhrases', 'Mission Control', 'private mode and back to Claude', 'closingPhrases', 'dismissPhrases', 'bareNo', 'the done words', 'reviewPhrases', 'waitingPhrases', 'what left the Mac today'] },
     answerWindow: { judgedAfterTheEndSeconds: WINDOW.graceSeconds, reopenedWhenAtLeastSecondsLeft: WINDOW.reopenMinSeconds, endOfSpeech: 'reported by the overlay when the last sample has played', microphoneClosedBy: ['the voice helper, at the window\'s end', 'the sidecar\'s own timer', 'a phrase from a window that is over is discarded'] },
     pendingQuestions: { keptIn: PATHS.state, kinds: ['handoff', 'project', 'start', 'overlap', 'plan', 'sort', 'deleted', 'day', 'same', 'near', 'adopt', 'offer'], onceEach: 'The same question is pending once: asked again, the new one takes the old one\'s place. An answer clears every copy.', sameQuestion: { handoff: 'the same prompt, for the same folder, in the same mode', project: 'the same project', start: 'there is only one', overlap: 'the same to-do', plan: 'the same day', sort: 'there is only one', deleted: 'the same to-do', day: 'the same block: the same to-do, or the same title when it has no to-do yet', same: 'the same to-do that is already booked', near: 'the same title, asked about the same to-do', adopt: 'there is only one', offer: 'the same to-do' } },
     dontSendWords: [...DONT_WORDS],

@@ -46,7 +46,7 @@ const put = (o) => fs.writeFileSync(file, JSON.stringify(o));
 
 // ---- "anything waiting?", said alone, is the app's; not a phrase stand down may take
 {
-  for (const yes of ['anything waiting?', 'Anything waiting', 'um, is anything waiting please', "what's waiting?", 'what did I miss', 'Jarvis, anything waiting?']) assert.ok(isWaitingAsk(yes), yes);
+  for (const yes of ['anything waiting?', 'Anything waiting', 'um, is anything waiting please', "what's waiting?", 'what did I miss', 'Jarvis, anything waiting?', 'hey, can you, what did I miss']) assert.ok(isWaitingAsk(yes, ['please', 'now', 'okay', 'ok', 'hey', 'hi', 'uh', 'um', 'jarvis', 'sir']), yes); // the small words (phrases.mjs) with the persona's
   for (const no of ['anything waiting for the bus', 'what is waiting for me at the lab', 'is the meeting waiting', 'waiting', '']) assert.ok(!isWaitingAsk(no), no);
   assert.ok(STAND_RESERVED().includes('anything waiting'), 'not a stand-down phrase');
 }
