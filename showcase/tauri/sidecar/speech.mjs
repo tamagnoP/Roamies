@@ -170,3 +170,27 @@ export function endsWithQuestion(text) {
     .replace(/[\s*_~`"'”’»)\]]+$/u, '');
   return /[?？]$/.test(s);
 }
+
+// The owner, 2026-11-28 21:26: a question asked only to keep the talk going needs no answer, so it opens no answer
+// window and its card isn't kept. Matched by code on the reply's last question, the persona's name and form of address
+// and small words aside: these, and nothing else (a question about what to do next week is a real one).
+export const COURTESY_QUESTIONS = Object.freeze([
+  /^(?:is there )?anything else\b/,
+  /^how (?:can|may) i help(?: you)?$/,
+  /^what (?:shall|should) we (?:check|do|look at) next$/,
+  /^does that help$/,
+  /^how is it going$/,
+  /^how are .+ going$/,
+  /^did .+ in the end$/,
+]);
+/** Whether a reply ends with a courtesy question (COURTESY_QUESTIONS). words: the persona's name and form of address. */
+export function courtesyQuestion(text, words = []) {
+  if (!endsWithQuestion(text)) return false;
+  const s = String(text ?? '').replace(CUE, '').replace(/\[[a-z]+(?:[ ,-]+[a-z]+){0,3}\]\s*$/, '').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').trim();
+  const last = s.split(/(?<=[.!?？])\s+|\n+/).filter((x) => x.trim()).at(-1) ?? '';
+  const skip = new Set(['please', 'now', 'okay', 'ok', 'then', 'so', 'today', ...words.map((w) => String(w).toLowerCase())]);
+  const w = last.toLowerCase().replace(/['’`]/g, '').split(/[^\p{L}\p{N}]+/u).filter((x) => x && !skip.has(x)).join(' ');
+  return COURTESY_QUESTIONS.some((re) => re.test(w));
+}
+/** A reply whose last words are a question that needs an answer: not a courtesy one. */
+export const needsAnswer = (text, words = []) => endsWithQuestion(text) && !courtesyQuestion(text, words);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { SpeechText, speakable, CueFilter, VOICE_CUES, CUE_INTENSITY, endsWithQuestion } from '../speech.mjs';
+import { SpeechText, speakable, CueFilter, VOICE_CUES, CUE_INTENSITY, endsWithQuestion, courtesyQuestion, needsAnswer, COURTESY_QUESTIONS } from '../speech.mjs';
 
 const said = (chunks, flushAt = []) => {
   const out = [];
@@ -95,6 +95,21 @@ assert.equal(speakable('[Landlord Name] is fine.'), 'Landlord Name is fine.');
   assert.equal(run(['Read more. [docs](https://x.y)']), 'Read more. [docs](https://x.y)', 'links stay');
   assert.equal(run(['Read more. [docs]', '(https://x.y) ok']), 'Read more. [docs](https://x.y) ok', 'links split across chunks stay');
   assert.equal(run(['Hi [landlord name], rent is late.\n> Thanks,\n> [your name]']), 'Hi [landlord name], rent is late.\n> Thanks,\n> [your name]');
+}
+// The owner, 2026-11-28 21:26: a courtesy question needs no answer (no answer window, no kept card). The five from the
+// 28 November session among them; the real questions from it are not.
+{
+  const w = ['jarvis', 'sir'];
+  assert.equal(COURTESY_QUESTIONS.length, 7);
+  for (const t of ['Yes, I can hear you clearly. How can I help?', 'Composed, thank you. Everything you\'ve tried so far has worked, which suits me. How are the remaining checks going?', '[wave] Back again, and nothing lost in the interval. What shall we check next?',
+    '[wave] Awake and at your service, sir. Did Mission Control open in the end?', 'Anything else?', 'Is there anything else, sir?', 'Anything else I can do for you?', 'Does that help?', 'How is it going?', 'How may I help you today?', 'What should we look at next, sir?']) {
+    assert.equal(courtesyQuestion(t, w), true, `courtesy: ${t}`); assert.equal(needsAnswer(t, w), false, t);
+  }
+  for (const t of ['Which would you like booked, and for how long?', 'Nothing is on your calendar for today. Shall I book time for a few of your to-dos?', 'How long for what, and what do you need more of?', 'What would you like to decide?',
+    'What should we do about the deadline next week?', 'How are you getting home?', 'Did you mean the report or the slides?', 'Does it sound right to you, or does it need adjusting?', 'How can I help with the report: the plot or the text?']) {
+    assert.equal(courtesyQuestion(t, w), false, `needs an answer: ${t}`); assert.equal(needsAnswer(t, w), true, t);
+  }
+  for (const t of ['Done.', 'Anything else is on the list.', '']) { assert.equal(courtesyQuestion(t, w), false); assert.equal(needsAnswer(t, w), false); }
 }
 console.log('speech text tests: passed');
 { // Plain-words delivery cues (Drama 3 performs them) are spoken but never shown.

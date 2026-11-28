@@ -773,6 +773,10 @@ the pointer, followed it, and hopped out of its way; in these two sizes it now d
   its spoken gist with pi's question and listens for your answer. It is bounded like the answer window below: it
   opens only when the reply has finished playing, lasts `limits.answerWindowSeconds`, and closes by the same three
   stops. What you say goes to the model as your answer. `"autoListenQuestions": false` switches it off.
+  A courtesy question opens no window and keeps no card (the owner, 2026-11-28 21:26), matched by code on the reply's
+  last question (`speech.mjs` `COURTESY_QUESTIONS`): "anything else", "is there anything else", "how can I help",
+  "what shall/should we check/do/look at next", "does that help", "how is it going", "how are … going", "did … in the
+  end". Logged as `auto_listen_skipped {turn, why: "courtesy"}`. Any other question opens it as before.
 - **Long tasks.** While pi works, Roamies says now and then that it's still going and what it's on.
 - **Read-only trust.** A read-only pi can still read any file the sandbox lets it reach, and what it reads goes to pi's AI
   provider. If a project holds things you'd rather approve each time, set `autoSendReadOnly` to `0`.
@@ -2197,6 +2201,13 @@ as "sir". It is a manner only.
 - It replaces upstream's opening ("a tiny glowing pixel creature"), its personality line, "the way you'd talk to a
   friend", the emoji, and the voice cues in square brackets, which only Fish Audio performed.
 - A reply is at most `maxSentences` sentences unless you ask for an explanation, a list or a story.
+- **Questions** (the owner, 2026-11-28 21:26; `persona.mjs` `QUESTIONS_RULE`, fixed text): a question only when what
+  was asked can't be done without the answer (which item, which day, how long, which file), or before something that
+  needs your yes; otherwise the reply ends on the answer. A next step worth mentioning is said as a statement in one
+  clause and left there. No question to keep the talk going ("Anything else?", "How can I help?"). Words not caught
+  are said to be so once, as a statement. The open items in a handover are raised only when they bear on what you
+  just asked, never as an offer at the start of a conversation. It replaced "Stay a step ahead: … offer it in one
+  clause".
 - Lines worded by the app (nudges, notices, failures, the closing reply, the app's questions) get the form of
   address once, by code, closing their first sentence: "Nudge test is due at 14:05, sir.". Button labels, pi's own
   reply, quoted text and anything the model wrote are left as they are. With `"address": ""` nothing is added.

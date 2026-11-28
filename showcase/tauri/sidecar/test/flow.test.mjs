@@ -848,7 +848,7 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.deepEqual(mic.listens, []);
   writeSettings(); await reset();
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
-  assert.match(side, /autoListenOn\(\) && endsWithQuestion\(lastReply\) && flow\.replyWindow\(replyDone\)/);
+  assert.match(side, /autoListenOn\(\) && endsWithQuestion\(lastReply\) && !courtesy && flow\.replyWindow\(replyDone\)/);
   assert.match(side, /\{ type: 'done' \} \}\);/); assert.ok(!/type: 'done', \.\.\.\(listen/.test(side), 'the overlay\'s own timer is no longer asked to open the microphone');
   // Where the microphone is opened without the talk keys: flow.mjs's window; the area snap (the owner's own shortcut,
   // upstream's); and the old auto_listen message, which nothing sends any more (autoTurn is never set).

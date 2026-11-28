@@ -36,7 +36,7 @@ import { createTools, expand, fitImage, frontLine, handsWithInput, imageBlock, r
 import { describeMarks } from './marks.mjs';
 import { faviconFor } from './draw.mjs';
 import { stripNote } from './intro.mjs'; // feature 21: the guide's chat, tour and showcase went; what notes the model may add is still taken out
-import { SpeechText, CueFilter, VOICE_CUES, endsWithQuestion } from './speech.mjs';
+import { SpeechText, CueFilter, VOICE_CUES, courtesyQuestion, endsWithQuestion, needsAnswer } from './speech.mjs';
 import { createSpeaker } from './speaker.mjs';
 import { createActivity } from './activity.mjs';
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
@@ -781,7 +781,7 @@ function missionPhrase(text, by) {
 // until the question is answered, dropped ("never mind", flow.mjs) or he asks something else: the next words he says
 // or types release it, and it then closes as before. cardWords: those words came while it was kept.
 let cardKept = false, cardWords = false;
-function keepCard(reply) { if (!endsWithQuestion(reply)) return; cardKept = true; ui({ kind: 'keep', on: true }); }
+function keepCard(reply) { if (!needsAnswer(reply, personaWords())) return; cardKept = true; ui({ kind: 'keep', on: true }); } // the owner, 2026-11-28 21:26: not for a courtesy question
 function releaseCard() { cardWords = cardKept; if (!cardKept) return; cardKept = false; ui({ kind: 'keep', on: false }); }
 // The owner, 2026-11-28 20:17: "Jarvis, wake up" (standdown.mjs isWake) is answered here, never by a model. Stood
 // down, it ends and what was held is given, its summary first; nothing held, or not stood down, a short line.
@@ -1967,8 +1967,11 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // build: through flow.mjs's answer window, so it opens only on the overlay's report that the reply has finished
     // playing, lasts "limits.answerWindowSeconds", and is off when "autoListenQuestions" is false. The overlay's own
     // timer (the listen field of "done") is no longer used.
-    const listen = byVoice && !stalled && !controller.signal.aborted && autoListenOn() && endsWithQuestion(lastReply) && flow.replyWindow(replyDone);
+    // The owner, 2026-11-28 21:26: a courtesy question ("Anything else?") opens no window (speech.mjs courtesyQuestion).
+    const courtesy = courtesyQuestion(lastReply, personaWords());
+    const listen = byVoice && !stalled && !controller.signal.aborted && autoListenOn() && endsWithQuestion(lastReply) && !courtesy && flow.replyWindow(replyDone);
     if (listen) logLine('auto_listen', { turn });
+    else if (courtesy && byVoice && autoListenOn()) logLine('auto_listen_skipped', { turn, why: 'courtesy' });
     autoTurn = null;
     ui({ kind: 'agent', e: stalled ? { type: 'error', message: sir(stallMessage()) } : { type: 'done' } });
     if (!stalled && !controller.signal.aborted) keepCard(lastReply); // the owner, 2026-11-28 20:17

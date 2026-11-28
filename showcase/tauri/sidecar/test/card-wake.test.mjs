@@ -52,7 +52,7 @@ assert.match(ink, /function remKeep\(on\) \{ if \(!remOpen\(\)\) return; REM\.un
 
 // ---- the sidecar: kept after a reply ending with a question (both routes), released by the next words, reset by stand down
 const side = src('../sidekick.mjs');
-assert.match(side, /function keepCard\(reply\) \{ if \(!endsWithQuestion\(reply\)\) return; cardKept = true; ui\(\{ kind: 'keep', on: true \}\); \}/);
+assert.match(side, /function keepCard\(reply\) \{ if \(!needsAnswer\(reply, personaWords\(\)\)\) return; cardKept = true; ui\(\{ kind: 'keep', on: true \}\); \}/);
 assert.match(side, /ui\(\{ kind: 'agent', e: stalled \? [^\n]*\n\s*if \(!stalled && !controller\.signal\.aborted\) keepCard\(lastReply\);/, 'Claude\'s route');
 assert.match(side, /ui\(\{ kind: 'say', text: sir\(full\), mood, tag: priv \? PRIVATE_TAG : LOCAL_TAG \}\);\n\s*keepCard\(full\);/, 'the local route');
 assert.match(side, /if \(settingsGate\(true\)\) return;[^\n]*\n\s*if \(isFillerOnly\(text, personaWords\(\)\)\) [^\n]*\n\s*releaseCard\(\);[^\n]*\n\s*if \(isWake\(text, standPhrase\(\)\[1\]\)\) \{ ui\(\{ kind: 'heard' \}\); wakeAsked\(true\); return; \}/, 'spoken');
