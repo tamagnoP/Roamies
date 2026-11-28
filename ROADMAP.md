@@ -2283,6 +2283,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   (feature 46: plan first, after part (b); nothing built now). The refusal is now a fixed list in code (`ALLOWED`,
   frozen; `makeGate` refuses an entry wider than itself), so a third entry adds only what it names. Tests: a stand-in
   third entry changes no other answer; 13 kinds of wider entry refused.
+- **2026-11-28 16:38** (the owner; saved as `2026-11-28_1638_owner-accepts-anthropic-only-guarantee-12-network-guard-plan.md`):
+  Anthropic and the local model only accepted, with the address check and the deviations. Guarantee 12 added to
+  CLAUDE.md as worded, and guarantee 1 changed to "the AI provider on that list (guarantee 12)"; both to be amended
+  when feature 46 is built. Merged into `next`. Yes to a network guard over the whole sidecar: plan first. Then
+  Mission Control's pages.
 
 ## 6. Still to test
 

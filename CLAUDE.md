@@ -9,7 +9,7 @@ made to upstream and is the user-facing reference: read it before changing anyth
 
 These are the reasons the fork exists. A change that weakens one needs the owner's explicit yes first.
 
-1. **Nothing leaves the Mac except the conversation with the AI provider.** No update checks, telemetry, web
+1. **Nothing leaves the Mac except the conversation with the AI provider on that list (guarantee 12).** No update checks, telemetry, web
    fetches, card image lookups or cloud voices. Do not add a network call, a new dependency, or a download.
    One exception, which stays on the Mac: requests to Super Productivity's local REST API on the loopback address
    (`127.0.0.1:3876`), made only by `calendar.mjs`, only the requests listed in `SP.requests` (never `DELETE`), with
@@ -92,6 +92,16 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    so: what a program or script does by itself (a script that downloads, deletes or uploads, a make target, an alias
    or a shell function, `python -c`), what runs inside a container, and, in a project that isn't a git repository or
    in a read-only hand-off, deletions and changes made other than by the commands code recognises.
+12. **Roamies talks only to the AI providers on the fixed list in `providers.mjs` (`ALLOWED`; today Anthropic
+   alone) and to the local model** (the owner, 2026-11-28 16:38; guarantee 11 is Mission Control's, added with it).
+   The sidecar refuses a sign-in, a key or a model for anything not on the list, whatever message asks for it, before
+   anything is stored, opened or asked. Each entry allows only its own ways in, its own models and its own addresses,
+   and the list can't be changed while Roamies runs. A stored credential is used only with no address of its own or
+   an address on its entry, checked before every request. The local model is reached only at `local.address` on
+   127.0.0.1. Adding an entry changes this guarantee and needs the owner's yes. Not covered, and said so: pi, which
+   talks to the provider in its own settings; the claude program's own settings, which Roamies doesn't read; and the
+   other providers' code inside gg-core and gg-ai in the bundle, which nothing in Roamies calls and nothing at the
+   network level blocks.
 
 Limits enforced in code stay in code. Do not replace one with an instruction in the model's prompt.
 
