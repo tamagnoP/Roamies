@@ -302,10 +302,12 @@ export function listItems(now = Date.now()) {
   };
 }
 
-/** Deletes finished (done or dropped) entries from before today. Open ones are never touched. Returns how many went. */
-export async function clearFinished(now = Date.now()) {
+/** Deletes finished (done or dropped) entries from before today. Open ones are never touched, nor those keep(c) keeps
+ *  (local-only build, the owner 2026-11-28 21:26: a to-do dropped here whose task is still open in Super Productivity
+ *  stays reachable). Returns how many went. */
+export async function clearFinished(now = Date.now(), keep = () => false) {
   const today = startOfDay(now), m = loadMemory(), before = m.commitments.length;
-  m.commitments = m.commitments.filter((c) => c.status === 'open' || (c.doneAt ?? c.createdAt) >= today);
+  m.commitments = m.commitments.filter((c) => c.status === 'open' || (c.doneAt ?? c.createdAt) >= today || keep(c));
   if (m.commitments.length === before) return 0;
   await saveMemory();
   return before - m.commitments.length;

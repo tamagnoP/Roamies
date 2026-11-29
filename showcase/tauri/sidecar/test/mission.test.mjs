@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ACTS, OPENABLE, PAGES, TIMED, TITLES, buildPage, dial, guarantees, isMissionClose, isMissionOpen, maskGroups } from '../mission.mjs';
+import { ACTS, OPENABLE, PAGES, TIMED, TITLES, buildPage, dial, guarantees, maskGroups } from '../mission.mjs';
+import { isMissionClose, isMissionOpen } from '../phrases.mjs';
 import { STAND_FILL, isStandDown } from '../standdown.mjs';
 
 const sidecar = new URL('..', import.meta.url).pathname;

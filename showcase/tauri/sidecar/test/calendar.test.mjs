@@ -265,16 +265,57 @@ assert.deepEqual(writes(mark), [], 'until the owner answers, the to-do gets no n
 // the owner keeps it: it is a to-do without a task, so it gets a new one
 await cal.answered(gone.id); r = await cal.sync('timer'); assert.equal(taskOf(gone).title, 'Delete me'); assert.deepEqual(cal.takeHeld(), { lines: [], notices: [], items: [], asks: [], offers: [], blocks: [] });
 
-// ---- 9. taken off Roamies' list: the time is cleared, the link dropped, the owner told; never a DELETE
+// ---- 9. taken off Roamies' list: the time is cleared; never a DELETE. The owner, 2026-11-28 21:26: a task Roamies
+// made that is still open in the app stays reachable ("dropped here, open in Super Productivity"): the tie is kept, and
+// the app asks once, with buttons, whether to close it there too. Yes closes it there; no leaves it, with a line.
 await cal.setLocal(gone.id, { start: at(19, 10), minutes: 30 }); await cal.sync('timer');
 const droppedTask = state().links[gone.id].task;
 assert.equal(app.tasks.get(droppedTask).dueWithTime, at(19, 10)); assert.equal(app.tasks.get(droppedTask).remindAt, at(19, 10), '(the app\'s own reminder, as 20.0.0 adds it)');
 gone.status = 'dropped'; mark = app.log.length;
 await cal.changed(gone);
 assert.deepEqual(writes(mark).map((w) => [w.method, w.path, w.body]), [['PATCH', `/tasks/${droppedTask}`, { dueWithTime: null }]]);
-assert.ok(app.tasks.has(droppedTask), 'the task is still there'); assert.equal(state().links[gone.id], undefined);
-assert.deepEqual(cal.takeHeld().lines, ['"Delete me" is off my list. Its task is still in Super Productivity, without a time: delete it there if you don\'t want it.']);
-mark = app.log.length; await cal.sync('timer'); assert.deepEqual(writes(mark), [], 'and it is not made again');
+assert.ok(app.tasks.has(droppedTask), 'the task is still there'); assert.equal(app.tasks.get(droppedTask).isDone, false);
+assert.equal(state().links[gone.id].droppedOpen, true, 'the tie is kept'); assert.equal(state().links[gone.id].local.start, null);
+assert.deepEqual(cal.droppedOpen(), [{ id: gone.id, title: 'Delete me' }]);
+assert.ok(logged.some((l) => l.kind === 'calendar_dropped_open'));
+assert.deepEqual(cal.takeHeld(), { lines: [], notices: [], items: [], asks: [], offers: [], blocks: [], closeToo: [{ todo: gone.id, title: 'Delete me' }] }, 'one question, no line');
+mark = app.log.length; await cal.sync('timer'); assert.deepEqual(writes(mark), [], 'not made again, not cleared again');
+assert.deepEqual(cal.takeHeld(), { lines: [], notices: [], items: [], asks: [], offers: [], blocks: [] }, 'asked once');
+assert.match(cal.outline(), /1 to-do was dropped here but its task is still open in Super Productivity/, 'the outline counts it, without its title');
+assert.doesNotMatch(cal.outline(), /Delete me/);
+// reachable: list_commitments with its words finds it, apart; a block tool says what to do instead of "no such to-do"
+const listT = cal.wrap([{ name: 'list_commitments', execute: async () => '' }])[0];
+assert.match(await listT.execute({ words: 'delete' }), new RegExp(`Dropped here, still open in Super Productivity:\n- ${gone.id}: Delete me`));
+const unbook = cal.tools.find((t) => t.name === 'unschedule_block');
+await assert.rejects(unbook.execute({ todo: gone.id }), /"Delete me" was dropped here: its block is already off the calendar, and its task is still open in Super Productivity\. update_commitment with status done closes it there\./);
+// the question: "Leave it" leaves it, with the line
+answer = null; asked.length = 0;
+assert.equal(await cal.askCloseToo({ todo: gone.id }), '"Delete me" is off my list, but its task is still open in Super Productivity, without a time. "Mark it done" closes it there too.');
+assert.deepEqual(asked, ['"Delete me" is dropped here. Close it in Super Productivity too?']); assert.deepEqual(askedFull.at(-1).choices, ['Close it', 'Leave it']);
+assert.equal(askedFull.at(-1).pending.kind, 'closeToo');
+assert.equal(app.tasks.get(droppedTask).isDone, false); assert.equal(state().links[gone.id].droppedOpen, true, 'still reachable');
+// unanswered: kept, and asked again later (resume) while it still stands
+assert.deepEqual(await cal.resume.closeToo({ data: { todo: 'nope' } }), { done: true });
+assert.ok((await cal.resume.closeToo({ data: { todo: gone.id } })).ask);
+// "mark it done" later: done here, and the task is done in the app; the tie then retires as usual
+gone.status = 'done'; mark = app.log.length; await cal.changed(gone);
+assert.equal(app.tasks.get(droppedTask).isDone, true, 'closed in Super Productivity');
+assert.equal(state().links[gone.id], undefined); assert.equal(state().retired[gone.id], droppedTask);
+assert.deepEqual(cal.droppedOpen(), []);
+// another one: "Close it" closes it there at once, and the tie goes
+const dropB = add('Drop me too'); await cal.sync('timer'); const taskB = state().links[dropB.id].task;
+dropB.status = 'dropped'; await cal.changed(dropB); cal.takeHeld();
+answer = 'yes';
+assert.equal(await cal.askCloseToo({ todo: dropB.id }), '"Drop me too" is closed in Super Productivity too.');
+assert.equal(app.tasks.get(taskB).isDone, true); assert.equal(state().links[dropB.id], undefined);
+assert.equal(await cal.askCloseToo({ todo: dropB.id }), '', 'no longer stands: not asked');
+// a third: done in the app meanwhile: the tie goes without a word
+const dropC = add('Drop me three'); await cal.sync('timer'); const taskC = state().links[dropC.id].task;
+dropC.status = 'dropped'; await cal.changed(dropC); cal.takeHeld();
+app.tasks.get(taskC).isDone = true; await cal.sync('timer');
+assert.equal(state().links[dropC.id], undefined); assert.deepEqual(cal.takeHeld(), { lines: [], notices: [], items: [], asks: [], offers: [], blocks: [] });
+answer = null;
+// a task that came from the app (adopted) is still only forgotten, as before (section 9 of feature 26, below)
 
 // ---- 10. tasks Roamies didn't make: read for clashes only, never written, nothing else kept
 const dentist = hand('Dentist', { dueWithTime: at(16, 9), timeEstimate: 60 * 60_000 });
@@ -1412,14 +1453,14 @@ for (const n of ['set_priority', 'sort_tasks', 'show_matrix']) assert.ok(codeRef
   assert.match(side, /update: async \(id, change\) => \{ await updateCommitment\(id, change\);[^\n]*if \(change\?\.status === 'done'\) doneInApp = true; \}/, 'feature 18: the sync notes a to-do found done in Super Productivity');
   assert.match(side, /cal\.sync\('timer'\)\.catch\(\(e\) => failed\('calendar', e\)\)\.finally\(\(\) => \{ try \{ doneLines\(\); \} catch \(e\) \{ failed\('calendar', e\); \} calTick\(\); \}\)/, 'feature 18: its Done line is written right after that sync, not at the next 30 s check');
   assert.match(side, /const doneLines = \(\) => \{ if \(!doneInApp\) return; doneInApp = false; dailyDo\('tick', \(\) => daily\.tick\(\)\); \};/);
-  assert.match(side, /if \(text\?\.trim\(\)\) \{ standUp\('typed'\); if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) return; foundDrop\(\); const fq = finder\.ask\(text, personaName\(\)\); if \(isReviewAsk\(text\)\) reviewAsked\(false\); else if \(isWaitingAsk\(text\)\) waitingAsked\(false\); else if \(isLeftAsk\(text\)\) leftAsked\(\); else if \(fq\) findAsked\(fq\)[^;]*; else enqueue\(/, 'typed, the phrases code answers are the app\'s, as when they are spoken');
+  assert.match(side, /if \(text\?\.trim\(\)\) \{ standUp\('typed'\); if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) return; foundDrop\(\); const fq = finder\.ask\(text, personaName\(\)\); if \(doneAsked\(text, false\)\) return; if \(isReviewAsk\(text\)\) reviewAsked\(false\); else if \(isWaitingAsk\(text\)\) waitingAsked\(false\); else if \(isLeftAsk\(text\)\) leftAsked\(\); else if \(fq\) findAsked\(fq\)[^;]*; else enqueue\(/, 'typed, the phrases code answers are the app\'s, as when they are spoken');
   assert.match(side, /if \(text\?\.trim\(\) && isStandDown\(text, \.\.\.standPhrase\(\)\)\) \{ standDownNow\('typed'\); return; \}/, 'the stand-down phrase typed alone (the owner, 2026-11-26)');
-  assert.match(side, /if \(pi\.heard\(text\) \|\| answers\.heard\(text\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}\n(?:  foundDrop\(\);[^\n]*\n)?(?:  if \(area\?\.refused === 'mission'\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isReviewAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isWaitingAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isLeftAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  const fq = area\?\.file \? null : finder\.ask\(text, personaName\(\)\);\n  if \(fq\)[^\n]*\n)?  if \(!area\?\.file\) return enqueue\(/, 'what is said goes to the bubble before it can become a request, and the shell is told the words were dealt with');
+  assert.match(side, /if \(pi\.heard\(text\) \|\| answers\.heard\(text\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}\n(?:  foundDrop\(\);[^\n]*\n)?(?:  if \(area\?\.refused === 'mission'\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isReviewAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isWaitingAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isLeftAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && doneAsked\(text, true\)\) return;\n)?(?:  \/\/[^\n]*\n  const fq = area\?\.file \? null : finder\.ask\(text, personaName\(\)\);\n  if \(fq\)[^\n]*\n)?  if \(!area\?\.file\) return enqueue\(/, 'what is said goes to the bubble before it can become a request, and the shell is told the words were dealt with');
   assert.match(side, /m\.state === 'idle' && \(pi\.unheard\(\) \|\| answers\.unheard\(\)\)/);
   const shell = fs.readFileSync(new URL('../../src-tauri/src/main.rs', import.meta.url), 'utf8');
   assert.match(shell.slice(shell.indexOf('fn shows_answer')), /^[^}]*Some\("summon" \| "say" \| "ask" \| "list" \| "heard"\) => true/, 'on "heard" the shell lets the listening pill go (to_overlays: handoff)');
   const hostPage = fs.readFileSync(new URL('../../../roamies/host.js', import.meta.url), 'utf8');
-  assert.match(hostPage, /orb\(\)\?\.setHearing\?\.\(true, [^\n]*\);\n\s*if \(ask\?\.choices\) return;\n\s*if \(ask\) finishAsk\(null\);\n\s*endTalk\(\);/, 'the page leaves a bubble with buttons as it is when listening starts: before anything is closed or hidden');
+  assert.match(hostPage, /orb\(\)\?\.setHearing\?\.\(true, [^\n]*\);\n\s*if \(ask\?\.choices\) return;\n(?:\s*\/\/[^\n]*\n)*\s*if \(a\.keptOpen\) return;\n\s*if \(ask\) finishAsk\(null\);\n\s*endTalk\(\);/, 'the page leaves a bubble with buttons, and a kept reply (2026-11-28 20:17), as it is when listening starts: before anything is closed or hidden');
   assert.match(calV.live(), /they answer it by saying yes or no, or by clicking: don't ask them yourself as well, and never tell them they have to click\./);
 }
 

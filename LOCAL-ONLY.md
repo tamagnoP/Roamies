@@ -629,10 +629,16 @@ Mission Control is its own window: made when you ask for it and destroyed when y
 running behind it.
 
 - **Opening it:** click the tray icon, open Roamies again (Finder, Raycast, the Dock), or say or type "bring up
-  Mission Control" with the usual small words around it ("Jarvis, bring up the Mission Control, please"). The phrase
+  Mission Control" (or "bring", "open", "show" or "show me" Mission Control) with the small words around it ("Jarvis,
+  uh, please bring Mission Control"; see "Small words" under the conversation). The phrase
   is matched by code and never reaches a model. It opens while stood down (stand down goes on) and while settings.json
   can't be used (its Settings page shows the line). The orb doesn't open it.
 - **Closing it:** Esc, its Close button, the window's own close, or "close Mission Control".
+- **Claude's tool** (the owner, 2026-11-28 21:26): `open_mission_control`, with no arguments, for a wording the phrase
+  doesn't match. It does exactly what the phrase does (logged `mission_phrase {open: true, by: "tool"}`) and ends the
+  request at once, so no request follows the opening and no more ledger lines than the request that called it, which
+  was made for his words anyway. Guarantee 11 says so (the owner, 2026-11-29): "Claude's `open_mission_control` tool
+  opens it as the phrase does and ends the request it was called in."
 - **The pages,** in this order: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards, Settings. Each is
   built by code (`mission.mjs`) from what Roamies already has: the ledger, state.json, memory, the calendar, pi's
   records, the settings, and the memory per process the shell reads (`memory.rs`). Today's dial is the working day
@@ -772,6 +778,10 @@ the pointer, followed it, and hopped out of its way; in these two sizes it now d
   its spoken gist with pi's question and listens for your answer. It is bounded like the answer window below: it
   opens only when the reply has finished playing, lasts `limits.answerWindowSeconds`, and closes by the same three
   stops. What you say goes to the model as your answer. `"autoListenQuestions": false` switches it off.
+  A courtesy question opens no window and keeps no card (the owner, 2026-11-28 21:26), matched by code on the reply's
+  last question (`speech.mjs` `COURTESY_QUESTIONS`): "anything else", "is there anything else", "how can I help",
+  "what shall/should we check/do/look at next", "does that help", "how is it going", "how are … going", "did … in the
+  end". Logged as `auto_listen_skipped {turn, why: "courtesy"}`. Any other question opens it as before.
 - **Long tasks.** While pi works, Roamies says now and then that it's still going and what it's on.
 - **Read-only trust.** A read-only pi can still read any file the sandbox lets it reach, and what it reads goes to pi's AI
   provider. If a project holds things you'd rather approve each time, set `autoSendReadOnly` to `0`.
@@ -784,6 +794,40 @@ When Roamies asks you something, you answer by just speaking. No key press. (`fl
 "thank you", "thanks mate", "that's all"; `closingPhrases` under `reference`), or `limits.exchangeEndSeconds` after
 Roamies' last reply has finished playing. A closing phrase is answered by the app itself with `closingReply`,
 spoken, and is not sent to the model.
+
+**A bare "no"** (the owner, 2026-11-28 21:26): "no", "no thanks", "no thank you", "nope", "nothing" or "all good",
+said alone (`bareNo` under `reference`), ends the exchange the same way: Roamies says "Very good." with the form of
+address, so you know you were heard, and nothing goes to the model. When a question with buttons is open (a yes/no
+bubble, a missed task's question, pi's Send), it takes the words first, as before; so it does for the dismissal
+phrases below.
+
+**Hesitation alone** (the owner, 2026-11-28 21:26): what was said or typed that is only "so", "um", "uh", "er",
+"hmm", "well", "and", "then", "just" and the like (`hesitation` under `reference`), with or without the persona's name
+or form of address, is never sent to a model and nothing is said; in an answer window the microphone opens again for
+the rest of it. "Okay" and "please" alone are not hesitation: they can be answers. Logged as `filler_dropped {by}`
+(or `window_heard` with `filler: true`), never with the words.
+
+**Small words** (the owner, 2026-11-28 21:26). Every phrase Roamies answers by code counts only when it is all you
+said or typed, with nothing around it but one table of small words: "please", "now", "okay", "ok", "hey", "hi",
+"uh", "um", "so", "well", "just", the persona's name and form of address, and "can you" or "could you" as a pair (a lone "can" or "you"
+doesn't count). The table is `showcase/tauri/sidecar/smallwords.json`; the sidecar reads it (`phrases.mjs`) and sends
+it to the shell with the stand-down phrase, and the shell's tests read the same file. It is used by stand down (in
+the sidecar and in the shell), wake up, opening and closing Mission Control, private mode and "back to Claude", the
+closing phrases, the dismissals, the bare "no", the done words, "review my day", "anything waiting?" and "what left
+the Mac today?" (`smallWordsForPhrases` under `reference`). "So", "well" and "just" are back in it (the owner,
+2026-11-29: he often starts with "So, Jarvis"), so "So, Jarvis, stand down" stands down; "and" and "then" are not.
+Not sharing it, by their nature: the answers to a question with
+buttons (yes, no, send, save, keep, the check-in's answers; they keep `fillerWords`, at the ends only, because an
+answer that approves something mustn't stretch), and the requests answered by code that carry a name or a time
+("where is budget.xlsx?", "lift the private mark from …", the done words' titles), whose words around the name are
+matched as before.
+
+**A question's card stays** (the owner, 2026-11-28 20:17). When a reply ends with a question, its bubble (and the
+to-do list card, if it is open) stays on screen until you answer, drop it or ask something else, typed or spoken; the
+microphone's answer window leaves it as it is. Dropping it: "never mind", "forget it", "forget about it", "it doesn't
+matter", "doesn't matter" or "leave it", said alone (`dismissPhrases` under `reference`): the card closes, the
+exchange ends, nothing is said and nothing goes to the model. Said with no such card on screen, those words are an
+ordinary request. Released, the card closes as any bubble does.
 
 **Spoken.** Inside an exchange, what Roamies shows it also says: its replies, the questions it raises itself (the
 Send bubble, the folder question, the Super Productivity questions), what a sync has to say, and failures (a request
@@ -855,11 +899,15 @@ Roamies asks the oldest pending question again, one at a time, spoken and with i
 
 Say "stand down" or press ⌃⌥. (Control-Option-Period), and Roamies stops everything at once. The phrase and the
 shortcut are settings (`standDown`). Code decides it; the model is never asked. (`standdown.mjs`; the shell's half
-is `src-tauri/src/stand.rs` and `voice.rs`.)
+is `src-tauri/src/stand.rs` and `voice.rs`.) One addition (the owner, 2026-11-28 21:26): Claude has a tool,
+`stand_down`, with no arguments, for a misheard or unusual wording ("Jarvis, could you go quiet for a bit"): it does
+exactly what the phrase does (logged `stand_down {by: "tool", …}`) and ends the request, so nothing more is asked of
+the model. The phrase itself is still never sent.
 
-**The phrase counts only when it is all you said.** Small words around it are fine, in any order: "please", "now",
-"okay", the persona's name and its form of address. "Jarvis, stand down, please" and "okay Jarvis, stand down now
-please" stand it down; "take a note: the committee will stand down in March" and "that's enough for today, you can
+**The phrase counts only when it is all you said.** Small words around it are fine, in any order: the one table of
+small words every phrase answered by code shares (see "Small words" below), the persona's name and its form of
+address, and "can you" or "could you" as a pair. "Jarvis, stand down, please", "okay Jarvis, stand down now please"
+and "Jarvis, can you please stand down?" stand it down; "take a note: the committee will stand down in March" and "that's enough for today, you can
 stand down" do nothing. It works whenever the microphone is open: holding the talk keys, and in an answer window. Typed alone in the ask
 field it does the same (the owner, 2026-11-26); so does a closing phrase such as "thanks", which ends the exchange
 with the closing line and sends nothing to the model, typed as spoken.
@@ -906,6 +954,11 @@ after it; over a restart too). First comes one line worded by the app for what h
 down: pi was stopped and 2 processes it had left running were ended; 1 calendar line went by, its block over."),
 shown, and said when `speakNotices` is on; then what was held, most urgent first, with the review's line and
 questions if it is still that day.
+
+**"Jarvis, wake up"** (the owner, 2026-11-28 20:17) is answered by code, typed or spoken, and never sent to a model:
+"wake up", "are you there" or "you there", said alone with the small words (see "Small words" below). Stood down, it ends stand down and gives what was held at once, the line about
+what happened meanwhile first; with nothing held, or when not stood down, Roamies says "I'm here." "Wake up at seven"
+and "remind me to wake up" are ordinary requests.
 
 **The look.** The orb's stood-down state (feature 21): one dim grey ring (`#6B7B88`) with a flat dash, and nothing
 else: no dial, no particles, no count. It holds still where it rests, so the page stops drawing.
@@ -1044,6 +1097,20 @@ and the conversation so far. Two things keep that from growing without end.
   the to-do list are never in it.
 
 ## Safeguards
+
+**Claims nothing backed** (the owner, 2026-11-28 21:26; brought forward from feature 39; `claims.mjs`). On Claude's
+route, a sentence of the reply that says a to-do or the calendar was changed (done, dropped, removed, cleared, moved,
+booked, off the calendar, in Roamies or in Super Productivity), that Roamies has stood down, or that Mission Control
+is open or coming up, is shown and said only once a tool in that request has done it (a to-do or calendar tool,
+`stand_down`, `open_mission_control`; a tool that failed backs nothing). Until then it waits, with what follows it, so
+the order is kept; if the request ends with nothing done, it is replaced, where it stood, by one line worded by code:
+"Nothing was changed in that request. Ask me to mark it done or take it off the calendar if you want that.", "I
+haven't stood down: nothing was stopped. Say "stand down" if you want that." or "Mission Control isn't open. Say
+"bring up Mission Control" if you want it." Every other sentence goes on as it comes, a sentence at a time (the
+voice already speaks a sentence at a time, so it is not later; the bubble's text now appears a sentence at a time).
+A short "Done." counts as a claim only when the request or the reply so far is about the list or the calendar.
+Logged as `claim_replaced {kind}`. Not covered: the local route (it has its own checks), and claims about anything
+else.
 
 **Undo snapshots.** Before a "Can edit" hand-off, Roamies saves the project as it is: the tracked files with their
 uncommitted changes, plus new files up to 2 MB each that `.gitignore` doesn't exclude. It is stored as a git ref,
@@ -1523,6 +1590,33 @@ ways like a to-do of its own.
   included. Roamies only forgets it, and says so in one line. It is not brought back while it stays open in the
   app, and it still counts as taken time. (It was yours before Roamies knew of it; taking it off Roamies' list
   means "stop tracking this", not "undo it".)
+- **A to-do Roamies made, taken off its list while its task is still open in the app** (the owner, 2026-11-28 21:26):
+  it stays reachable, as "dropped here, open in Super Productivity". The tie is kept and the block's time is cleared
+  once. A bubble of the app's own asks once, with buttons: "<title> is dropped here. Close it in Super Productivity
+  too?" "Close it" marks the task done there and the tie goes. "Leave it" leaves it, with a line: "<title> is off my
+  list, but its task is still open in Super Productivity, without a time. "Mark it done" closes it there too." Not
+  answered, the question is kept and asked again later. Meanwhile "mark it done", `update_commitment` with status
+  done, or the done words below close it in both places; `list_commitments` with its words lists it apart; the
+  outline counts it, without its title; a block tool says what to do instead of "no such to-do"; the entry is not
+  cleared at midnight. When the model drops one, the tool's own result tells it the task is still open there and
+  that the app asks. The tie goes without a word once the task is done, archived or deleted in the app. Log:
+  `calendar_dropped_open`, `calendar_close_too {yes}`, `calendar_unlinked {why: "closed there" | "done in the app"}`.
+- **"Tick it off"** (the owner, 2026-11-28 21:26; `donewords.mjs`): "tick it off", "tick that off", "tick off
+  <title>", "tick <title> off", the same with "check" and "cross", "mark it (as) done", "mark that done", "mark <title>
+  (as) done", "that's done", "it's done", "that one's done", "<title> is done", "I've finished <title>", "I'm done with
+  it / that / <title>" are decided by code before any request, on Claude's route and the local route alike, with the
+  small words around them. Only the first clause counts: "tick it off, I won't manage it" closes it, as long as what
+  follows asks for nothing (no question, no request such as "and book another"). "Done" said alone is only the answer
+  to a check-in, as before. A title is the to-do's whole title, maybe followed by a description of it ("the test
+  number one that we had scheduled for today"). "It" and "that" are worked out by code: the to-do a check-in has just
+  asked about (in the last 30 minutes), then a block under way or ended in the last 30 minutes, then what the last
+  request's tools named or made; the first that gives exactly one wins, two or three are asked about with buttons,
+  and with none the words go on to the model as before. The "which one?" question's last button is "None of these"
+  (the owner, 2026-11-29; said: "none of these", "none", "neither"): nothing is changed, nothing is said, and the
+  exchange ends (`done_which {picked: false, none: true}`). With three titles it is the fourth button. It is marked done as a check-in's "Done" marks it (a block
+  still to come is freed), Super Productivity follows, and one line worded by code says so: ""<title>" is done, here
+  and in Super Productivity.", "… is done here; Super Productivity gets it when it's open." or ""<title>" is done."
+  Log: `done_by_code {how, asked}`, never the words.
 - The same title twice: a to-do that has no task yet and an open task that has no to-do, of the same title (capitals,
   spaces and a leading "the" aside), one of each, are linked instead of a second task being made; where they
   differ, the app's title and deadline are taken. Two tasks of the same title in the app are two to-dos: nothing is
@@ -2119,6 +2213,15 @@ own `voices` folder.
 - A sentence longer than `limits.kokoroSentenceChars` is split at a clause (a comma, semicolon, colon or dash), else
   between words, so each piece is made quickly. A piece being made when you start talking is finished and thrown
   away; what you say next waits for it.
+- **The pauses between sentences** (the owner, 2026-11-28 21:26). Kokoro puts about 0.25 s of silence before
+  every piece it makes and 0.55 s after it, so each sentence boundary had about 0.8 s of silence; the helper making
+  the next sentence added nothing (measured with the real model: each next sentence was ready long before the one
+  before it ended). Only that silence is cut now (`kokorovoice.mjs` `trimSilence`, `TRIM`): what is quieter than
+  -45 dBFS at the start and end of a piece, keeping 0.05 s before the first sound and 0.25 s after the last when
+  the piece ends a sentence, 0.12 s when it was cut inside one. The sound is kept byte for byte; silence inside it is
+  never cut; neither the voice nor the speed is touched. Measured with the real model at `kokoro.speed` 1.05: 0.30 s
+  between sentences, 0.17 s inside a long sentence cut in two, and the helper still never late
+  (`test/kokoro-trim.test.mjs`).
 - Its memory: about 650 to 700 MB between sentences (the model and the libraries that turn text into sounds).
   While a sentence is made it rises for under a second, more for a longer sentence: to about 1.3 GB for one at
   `limits.kokoroSentenceChars` (120), then back. `kokoro.cacheMB` and `kokoro.memoryMB` are what bound it: without
@@ -2164,6 +2267,13 @@ as "sir". It is a manner only.
 - It replaces upstream's opening ("a tiny glowing pixel creature"), its personality line, "the way you'd talk to a
   friend", the emoji, and the voice cues in square brackets, which only Fish Audio performed.
 - A reply is at most `maxSentences` sentences unless you ask for an explanation, a list or a story.
+- **Questions** (the owner, 2026-11-28 21:26; `persona.mjs` `QUESTIONS_RULE`, fixed text): a question only when what
+  was asked can't be done without the answer (which item, which day, how long, which file), or before something that
+  needs your yes; otherwise the reply ends on the answer. A next step worth mentioning is said as a statement in one
+  clause and left there. No question to keep the talk going ("Anything else?", "How can I help?"). Words not caught
+  are said to be so once, as a statement. The open items in a handover are raised only when they bear on what you
+  just asked, never as an offer at the start of a conversation. It replaced "Stay a step ahead: … offer it in one
+  clause".
 - Lines worded by the app (nudges, notices, failures, the closing reply, the app's questions) get the form of
   address once, by code, closing their first sentence: "Nudge test is due at 14:05, sir.". Button labels, pi's own
   reply, quoted text and anything the model wrote are left as they are. With `"address": ""` nothing is added.

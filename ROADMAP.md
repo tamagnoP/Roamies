@@ -2424,6 +2424,92 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   written, waiting for his explicit yes to the wording before the merge. The switches table and proposal, and one plan
   for 42 to 45 (settings, lines word for word, the shared budget, tests, hand checks, questions), not built. Report:
   `2026-11-28_1941_npm-download-switches-table-and-plan-42-to-45.md`.
+- **2026-11-28 20:17, the owner after installing `next` (37f8b97)**: the look, Mission Control, the settings notice and
+  line and Jarvis's voice from the first word are right; hand check 13 passes (his screenshot shows Mission Control
+  black with `hideFromSharing` on). Seven faults and changes on one branch off `next` (`fixes-after-install`), a plan
+  first only for 1 and 6: (1) "tick it off" never marks the task done in Super Productivity: decided by code on
+  Claude's route too, done in both places, no open task orphaned without saying so, and what to bring forward from
+  feature 39; (2) a card he was just asked about stays until answered, dropped or another request; (3) Mission Control
+  un-minimised and brought to the front by the phrase, the tray click and reopening the app; (4) "Jarvis, wake up"
+  answered by code (stand down ends, the held summary said, no request), phrases proposed; (5) times spoken as words
+  in the voice step for both models; (6) a plan: a question only when an answer is needed, and what a bare yes or no
+  does after one nobody needed; (7) the voice's speed setting reported and the pauses between sentences measured,
+  with a fix proposed for the helper's share. The plan for 42 to 45 and the switches table come after. Saved:
+  `2026-11-28_2017_owner-faults-after-installing-next.md`.
+  - (5) built: clock times said as words in `localvoice.mjs` `spoken()`, the step both voices take every sentence
+    through ("9:00 pm" "nine pm", "9:30 pm" "nine thirty pm", "21:00" "nine pm", "12:00" "noon", "8:30 to 9:00 PM"
+    "eight thirty pm to nine pm"); the screen unchanged (`test/timewords.test.mjs`).
+  - (2) built: a reply ending with a question keeps its bubble (and an open list card) until the next words, typed or
+    spoken; the answer window leaves it as it is (macOS no longer steps the orb away for it); "never mind", "forget
+    it", "forget about it", "it doesn't matter", "doesn't matter", "leave it" said alone while it is kept drop it
+    (exchange ended, nothing said or sent). (4) built: "wake up", "are you there", "you there" said alone (small
+    words, "hey", "hi", "uh", "um", "can you"/"could you") answered by code: stood down, it ends and what was held is
+    given at once; otherwise "I'm here." (`test/card-wake.test.mjs`, `test/wake-card-run.test.mjs`).
+  - (3) built: `mission.rs` `bring_back`: the app made active, the window deminiaturized if it is in the Dock, then
+    made key and put in front; used by the phrase, the tray click, a second launch and reopening (`cargo test`).
+    TESTS.md: "Fixes after installing next", checks 1 to 5.
+  - (7) measured, nothing built: `kokoro.speed` 0.95 (default 1.05); between sentences the helper adds 0.000 s (each
+    next sentence is made long before the one before ends, and the reply's text was complete before its first sound
+    in every turn measured); the pause is Kokoro's own silence, about 0.25 s before and 0.55 s after every piece (0.81
+    to 0.83 s per boundary), and a sentence over 120 characters is cut into pieces with the same pause inside it.
+    Proposed: trim each piece's silence in `kokorovoice.mjs` (waits for his yes).
+  - (1) and (6) planned, nothing built. (1): "tick it off", "mark it done", "that's done", "<title> is done" decided by
+    code on both routes before any request, "it"/"that" resolved by code (check-in, block, last tool), done in both
+    places; a dropped Roamies task kept reachable while its Super Productivity task is open; from feature 39 the
+    mark/unbook rows and the unconfirmed-claim check for to-dos and the calendar; the rest of 39 waits. (6): the
+    persona line replaced (a question only when the answer is needed or before a yes), courtesy endings open no
+    answer window, a bare "no" ends the exchange by code, filler-only words never sent. Report:
+    `2026-11-28_2039_fixes-after-install-report-and-plans-1-and-6.md`.
+- **2026-11-28 21:26, the owner's answers**: items 2 to 5 accepted as built (his hand checks to come). Item 1, go:
+  the done words as proposed, "done" alone only as a check-in's answer; decided by code from the first clause whatever
+  reason follows; a dropped Roamies task kept reachable, and when it is dropped while open in Super Productivity one
+  question with buttons, "Close it in Super Productivity too?" (yes marks it done there, no leaves it with the line);
+  the "it" order as proposed; the two rows and the unconfirmed-claim check brought forward, the check extended to
+  "standing down" and "bringing up Mission Control" said with nothing done. Item 6, go: the persona wording (his own
+  manner changed by him; say what else in his persona block works against it), courtesy endings open no window, a
+  bare "no" answered "Very good." with the form of address, filler-only words never sent. R1 the seven dismissals
+  kept, an open question with buttons takes them first; R2 and R3 yes; one table of small words for every phrase
+  answered by code (the name, the address, please, now, okay, hey, hi, uh, um, can you / could you as a pair) for
+  stand down, wake up, Mission Control, private mode, the dismissals and the done words, Rust and JS from one source,
+  and a list of any phrase that can't share it; R4 trim Kokoro's silences, with a test that only silence is cut; R5
+  the 12-hour way; R6 the merge order (`npm-download`'s wording yes in his next message). Added: two Claude tools with
+  no arguments, open Mission Control and stand down, each doing exactly what the phrase does; say whether either
+  touches a guarantee. Order: items 1 and 6 and the above; his screenshot list A to L; the voice blend; the switches;
+  44, 42, 45, 43. Saved: `2026-11-28_2126_owner-answers-items-1-6-r1-r6-tools-and-order.md`.
+  - R4 built (`448d54c`): Kokoro's silence at each piece's ends cut (0.05 s kept before, 0.25 s after a sentence,
+    0.12 s after a cut); only silence goes, byte for byte (`test/kokoro-trim.test.mjs`); measured with the real model at
+    speed 1.05: 0.30 s between sentences, 0.17 s inside a long one, the helper never late.
+  - The small-words table, R2, R3, the bare "no", hesitation built (`bef0c91`): `smallwords.json` read by
+    `phrases.mjs` and sent to the shell with the pairs (`stand.rs` matches with them; its tests read the file); used by
+    stand down, wake up, Mission Control (with "bring"), private mode and back to Claude, closing, dismissals, the bare
+    "no", the done words, review, waiting and "what left the Mac"; "Very good." with the address for "no", "no
+    thanks", "nope", "nothing", "all good"; "so", "um" and the like alone never sent (`test/phrases.test.mjs`).
+  - Item 6 built (`7824e5d`): the persona's line replaced by `QUESTIONS_RULE` (the handover's open items rule in it);
+    courtesy questions (`speech.mjs` `COURTESY_QUESTIONS`) open no answer window and keep no card.
+  - Item 1, the claims check and the two tools built (`2ee9c7e`, `faf8252`): the done words by code before any
+    request on both routes (`donewords.mjs`; first clause; "it" by check-in, block, last request's tools); a dropped
+    Roamies task kept reachable with one "Close it in Super Productivity too?" (`calendar.mjs` `droppedOpen`,
+    `askCloseToo`); claims of a changed to-do or calendar, of standing down or of Mission Control held until a tool
+    backs them and otherwise replaced (`claims.mjs`); Claude's `stand_down` and `open_mission_control`, each doing what
+    its phrase does and ending the request (`test/donewords.test.mjs`, `test/claims.test.mjs`,
+    `test/questions-run.test.mjs`). TESTS.md: "Fixes after installing next", checks 6 to 14.
+- **2026-11-29, the owner's queue, item 1** (`~/Documents/roamies-reports/QUEUE.md`): the 22:05 report accepted as
+  built, deviations included; his hand checks 1 to 14 come with his next install. Answers: (1) guarantee 11 gets the
+  sentence "Claude's `open_mission_control` tool opens it as the phrase does and ends the request it was called in";
+  (2) "offer the details" becomes "the details are there if they ask" in the three places (the outline,
+  `list_commitments`, its short form); (3) "so", "well" and "just" back in `smallwords.json`, the answers to questions
+  with buttons keeping their strict list; (4) check A is a yes: when Roamies takes a block off, the task's day is
+  cleared too, only if Roamies set it, after checking the field against Super Productivity's API; (5) merge
+  `fixes-after-install` into `next` when that is in and the tests pass. Added: the "which one?" question gets a last
+  button, "None of these", which changes nothing and ends the exchange.
+  - (1), (2), (3) and "None of these" built on `fixes-after-install` (a fourth button on the page, `FOURTH` in
+    `answers.mjs`, for three titles; `flow.endNow`). TESTS.md: "Fixes after installing next", checks 15 to 17.
+  - `test:all` passed on `eb01eb8`, `cargo test` 29 passed; `fixes-after-install` fast-forwarded into `next` and pushed.
+  - (4) built apart, on `clear-day`, unmerged: it reads and writes a field guarantee 1 doesn't list (`dueDay`), so the
+    guarantee's wording waits for his yes.
+- **2026-11-29, the owner's queue, item 2**: `npm-download` accepted; yes to guarantee 12's new sentence and the line
+  in guarantee 1 as written on that branch. `next` merged into `npm-download` (one conflict, in this file only: the
+  19:24 and 19:41 entries and the 20:17 to 2026-11-29 entries, kept in date order), then fast-forwarded into `next`.
 
 ## 6. Still to test
 

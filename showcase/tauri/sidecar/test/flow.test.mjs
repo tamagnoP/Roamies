@@ -1,6 +1,7 @@
 // Local-only build, feature 22: conversation flow (flow.mjs), with the real answers.mjs and pi.mjs wired to it the
 // way sidekick.mjs wires them. The clock and the timers are made up, the overlay (which says when speech has finished
 // playing) and the voice helper (the microphone) are stand-ins, and pi is a script. No model is called.
+import { standFill } from '../standdown.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -64,7 +65,7 @@ const mic = { listens: [], cancels: [], windows: [] };
 const logs = [], hooks = [], told = [], enqueued = [], keptBlocks = [], endings = [];
 let busy = false;
 const flow = createFlow({
-  home, speak, timers, now: () => t,
+  home, speak, timers, now: () => t, fill: () => standFill({ name: 'Jarvis', address: 'sir' }), persona: () => ['jarvis', 'sir'],
   announce: (text) => { overlay.shown.push(text); return speak(text); },
   listen: (o) => mic.listens.push({ ...o, at: t }), cancel: () => mic.cancels.push(t),
   bubbles: () => [pi, answers],
@@ -131,9 +132,12 @@ const pendingNow = () => readState(dir).pending ?? [];
   // filler words: only at the start and the end
   assert.equal(unfilled('Um, and now send it, please.'), 'send it'); assert.equal(unfilled('Well, yes then, sir.'), 'yes'); assert.equal(unfilled('Jarvis, no.'), 'no');
   assert.equal(unfilled('yes and no'), 'yes and no'); assert.equal(unfilled('send it and then stop'), 'send it and then stop'); assert.equal(unfilled('please'), ''); assert.equal(unfilled('um, so, well'), '');
-  // closing phrases: alone (filler words around them don't count)
-  for (const w of ['thanks', 'Thanks.', 'Thank you!', 'thanks mate', "That's all.", 'Thanks, Jarvis.', 'thank you, that’s all', 'so, thanks']) assert.ok(isClosing(w), w);
-  for (const w of ['thanks for that, now open Zotero', 'thank you for the note', 'no thanks', 'that is all I need from pi', 'thanks but', '', 'please']) assert.ok(!isClosing(w), w);
+  // closing phrases: alone, with the small words every phrase answered by code shares (phrases.mjs, the owner,
+  // 2026-11-28 21:26; "so" is not one of them)
+  const jf = standFill({ name: 'Jarvis', address: 'sir' });
+  for (const w of ['thanks', 'Thanks.', 'Thank you!', 'thanks mate', "That's all.", 'Thanks, Jarvis.', 'thank you, that’s all', 'okay, thanks', 'uh thanks, sir']) assert.ok(isClosing(w, jf), w);
+  for (const w of ['thanks for that, now open Zotero', 'thank you for the note', 'no thanks', 'that is all I need from pi', 'thanks but', '', 'please', 'and thanks']) assert.ok(!isClosing(w, jf), w);
+  assert.ok(isClosing('so, thanks', jf), '"so" is a small word again (the owner, 2026-11-29)');
   assert.equal(heardLine('And send it.', 'send or no'), 'Heard "And send it.". Say send or no.');
   assert.equal(heardLine('x'.repeat(200), 'yes or no', 20).length, 'Heard "". Say yes or no.'.length + 20);
   assert.equal(briefly('Count the functions in segment.py', 200), 'Count the functions in segment.py');
@@ -845,7 +849,7 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.deepEqual(mic.listens, []);
   writeSettings(); await reset();
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
-  assert.match(side, /autoListenOn\(\) && endsWithQuestion\(lastReply\) && flow\.replyWindow\(replyDone\)/);
+  assert.match(side, /autoListenOn\(\) && endsWithQuestion\(lastReply\) && !courtesy && flow\.replyWindow\(replyDone\)/);
   assert.match(side, /\{ type: 'done' \} \}\);/); assert.ok(!/type: 'done', \.\.\.\(listen/.test(side), 'the overlay\'s own timer is no longer asked to open the microphone');
   // Where the microphone is opened without the talk keys: flow.mjs's window; the area snap (the owner's own shortcut,
   // upstream's); and the old auto_listen message, which nothing sends any more (autoTurn is never set).
@@ -857,7 +861,7 @@ const pendingNow = () => readState(dir).pending ?? [];
 {
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   // words from an answer window are judged by flow.mjs before anything else, and only 'request' goes on
-  assert.match(side, /async function onSpoken\(text, area, window = null\) \{\n(?:\s*\/\/[^\n]*\n)*\s*if \(isStandDown\(text, \.\.\.standPhrase\(\)\)\) \{ ui\(\{ kind: 'heard' \}\); standDownNow\('phrase'\); return; \}\n\s*if \(missionPhrase\(text, 'voice'\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}[^\n]*\n\s*if \(settingsGate\(true\)\) return;[^\n]*\n\s*if \(window == null\) standUp\('voice'\);\n(?:\s*\/\/[^\n]*\n)*\s*if \(window != null\) \{ if \(flow\.windowPhrase\(text, window\) !== 'request'\) \{ ui\(\{ kind: 'heard' \}\); return; \} \}\n(?:\s*\/\/[^\n]*\n)*\s*else if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}\n\s*(?:\/\/[^\n]*\n\s*)*if \(pi\.heard\(text\) \|\| answers\.heard\(text\)\)/);
+  assert.match(side, /async function onSpoken\(text, area, window = null\) \{\n(?:\s*\/\/[^\n]*\n)*\s*if \(isStandDown\(text, \.\.\.standPhrase\(\)\)\) \{ ui\(\{ kind: 'heard' \}\); standDownNow\('phrase'\); return; \}\n\s*if \(missionPhrase\(text, 'voice'\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}[^\n]*\n\s*if \(settingsGate\(true\)\) return;[^\n]*\n\s*if \(isFillerOnly\(text, personaWords\(\)\)\) \{ ui\(\{ kind: 'heard' \}\); if \(window != null\) flow\.windowPhrase\(text, window\); else logLine\('filler_dropped', \{ by: 'voice' \}\); return; \}[^\n]*\n\s*releaseCard\(\);[^\n]*\n\s*if \(isWake\(text, standPhrase\(\)\[1\]\)\) \{ ui\(\{ kind: 'heard' \}\); wakeAsked\(true\); return; \}[^\n]*\n\s*if \(window == null\) standUp\('voice'\);\n(?:\s*\/\/[^\n]*\n)*\s*if \(window != null\) \{ if \(flow\.windowPhrase\(text, window\) !== 'request'\) \{ ui\(\{ kind: 'heard' \}\); return; \} \}\n(?:\s*\/\/[^\n]*\n)*\s*else if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}\n\s*(?:\/\/[^\n]*\n\s*)*if \(pi\.heard\(text\) \|\| answers\.heard\(text\)\)/);
   assert.match(side, /onSpoken\(m\.text\.trim\(\), m\.area, m\.window \?\? null\)/);
   assert.match(side, /if \(m\.type === 'voice_state'\) flow\.voice\(voiceState, m\.window \?\? null\);/);
   assert.match(side, /m\.state === 'listening' && m\.window != null\) \{ \/\*/, 'the window\'s own listening interrupts nothing');
@@ -868,7 +872,7 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.match(side, /cancel: \(\) => send\(\{ type: 'listen_cancel' \}\),/);
   assert.match(side, /if \(interrupt && byVoice\) flow\.start\(\);/);
   assert.match(side, /\$\{b\.kind === 'morning' \? flow\.note\(\) : ''\}/, 'the morning briefing mentions what is pending');
-  assert.match(side, /\[\.\.\.notes\.tools, \.\.\.files\.tools, \.\.\.cal\.tools, \.\.\.flow\.tools, \.\.\.handover\.tools\]/); // feature 18: and the open items; feature 14: the file tools
+  assert.match(side, /\[\.\.\.notes\.tools, \.\.\.files\.tools, \.\.\.cal\.tools, \.\.\.flow\.tools, \.\.\.handover\.tools(?:, \.\.\.PHRASE_TOOLS)?\]/); // feature 18: and the open items; feature 14: the file tools
   const shell = fs.readFileSync(new URL('../../src-tauri/src/voice.rs', import.meta.url), 'utf8');
   assert.match(shell, /"type": "voice_state", "state": msg\.get\("state"\), "window": msg\.get\("window"\)/); assert.match(shell, /"via": msg\.get\("via"\), "window": msg\.get\("window"\)/);
   const helper = fs.readFileSync(new URL('../../src-tauri/voice/main.swift', import.meta.url), 'utf8');
@@ -915,7 +919,7 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.match(host, /else if \(m\.kind === 'ask_text'\) \{ if \(ask && !ask\.bar && ask\.choices\) ask\.h\.placeholder\?\.\(m\.text, m\.heard\); \}/);
   assert.match(host, /if \(ask\?\.choices\) return;/, 'a window opened, or reopened, over a bubble with buttons leaves it as it is'); assert.ok(!/sfx/.test(host), 'feature 21: no listening sound from the page')
   // a question between two things: the second button answers with what the sidecar gave (SECOND), and Y is not a yes there
-  assert.match(host, /const second = choices && typeof m\.second === 'string' && m\.second \? m\.second : null;\n\s*const third = second && typeof m\.third === 'string' && m\.third \? m\.third : null;\n\s*const pick = \(i\) => \(i === 0 \? 'yes' : i === 1 && second \? second : i === 2 && third \? third : null\);/, 'feature 25: a third button answers with what the sidecar gave it');
+  assert.match(host, /const second = choices && typeof m\.second === 'string' && m\.second \? m\.second : null;\n\s*const third = second && typeof m\.third === 'string' && m\.third \? m\.third : null;\n(?:\s*\/\/[^\n]*\n)*\s*const fourth = third && typeof m\.fourth === 'string' && m\.fourth \? m\.fourth : null;\n\s*const pick = \(i\) => \(i === 0 \? 'yes' : i === 1 && second \? second : i === 2 && third \? third : i === 3 && fourth \? fourth : null\);/, 'feature 25: a third button answers with what the sidecar gave it; the owner, 2026-11-29: a fourth too');
   assert.match(host, /onChoose: \(i\) => finishAsk\(pick\(i\)\)/); assert.match(host, /if \(key === 'y' && !ask\.second\) finishAsk\('yes'\);/); assert.match(host, /finishAsk\(ask\.pick\(ask\.sel\)\);/);
 }
 

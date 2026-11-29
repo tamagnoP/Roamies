@@ -37,7 +37,7 @@ import { createTools, expand, fitImage, frontLine, handsWithInput, imageBlock, r
 import { describeMarks } from './marks.mjs';
 import { faviconFor } from './draw.mjs';
 import { stripNote } from './intro.mjs'; // feature 21: the guide's chat, tour and showcase went; what notes the model may add is still taken out
-import { SpeechText, CueFilter, VOICE_CUES, endsWithQuestion } from './speech.mjs';
+import { SpeechText, CueFilter, VOICE_CUES, courtesyQuestion, endsWithQuestion, needsAnswer } from './speech.mjs';
 import { createSpeaker } from './speaker.mjs';
 import { createActivity } from './activity.mjs';
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
@@ -47,30 +47,34 @@ import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // th
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
 import { SHORT, leanTools } from './lean.mjs';
 import { createFind, foundLine, nothingLine, pickRow, WHICH_FILE } from './findany.mjs'; // Local-only build (feature 40): find a file anywhere, by code alone
-import { countTools, createLedger, isLeftAsk, signInFailed } from './ledger.mjs'; // Local-only build (feature 32): the ledger
+import { countTools, createLedger, isLeftAsk as leftPhrase, signInFailed } from './ledger.mjs'; // Local-only build (feature 32): the ledger
 import { createLocalRoute } from './localroute.mjs'; // Local-only build (feature 23): requests to the local model
 import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, off by default
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
-import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk, routeFor } from './route.mjs'; // feature 23, stage 4
+import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { readState, writeState } from './pi.mjs';
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, maskMessage, textKey, unmaskMessage } from './mask.mjs'; // Local-only build (feature 34): masking
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
 import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: settings.default.json and the start-up notice
 import { createNotes } from './notes.mjs';
 import { createFiles } from './files.mjs'; // Local-only build (feature 14): Roamies reads files at the owner's request
-import { createDaily, isReviewAsk } from './daily.mjs'; // Local-only build (feature 18): the daily note
+import { createDaily, isReviewAsk as reviewPhrase } from './daily.mjs'; // Local-only build (feature 18): the daily note
 import { PART_TWO_SECONDS, createHandover, handoverInput, handoverPrompt, isHandover, oneMoment, parsePartTwo } from './handover.mjs'; // and the handover
 import { WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, voiceFor as kokoroVoiceFor } from './kokorovoice.mjs'; // Local-only build (feature 16): the natural voice
 import { PERSONA_DEFAULT, addressRule, createAddressClock, nameRule, opening, personaText, restyle, unaddressed } from './persona.mjs'; // Local-only build (feature 21a): the personality
-import { createAnswers } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
+import { createAnswers, isFillerOnly } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
 import { createCalendar, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
-import { createStandDown, isStandDown, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
-import { createQuiet, isWaitingAsk } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
+import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
+import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
 import { createGuard } from './guard.mjs'; // local-only build: apps that are never looked at // local-only build: notes in an Obsidian vault // local-only build: file work goes to pi
 import { activityLogs, buildReport, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
-import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, isMissionClose, isMissionOpen, maskGroups } from './mission.mjs'; // feature 21, part b: Mission Control
+import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, maskGroups } from './mission.mjs';
+import { z } from 'zod';
+import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
+import { doneAsk, doneLine, isWhichNone, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
+import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs'; // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
 
 console.log = console.info = (...a) => console.error(...a);
 const send = (o) => process.stdout.write(JSON.stringify(o) + '\n');
@@ -675,7 +679,7 @@ async function calShow() {
     // Feature 31: the lines go through the speaking budget (kind "calendarLine"); stood down, they go to the quiet queue
     // and the questions stay on the pile until a quiet moment.
     if (cal.hasLines() || (calQuiet() && cal.hasHeld())) {
-      const { items, asks, offers, blocks } = cal.takeHeld({ linesOnly: !calQuiet() });
+      const { items, asks, offers, closeToo = [], blocks } = cal.takeHeld({ linesOnly: !calQuiet() });
       if (items.length) await unasked({ kind: 'calendarLine', lines: items });
       if (!calQuiet()) return;
       for (const a of asks) {
@@ -691,6 +695,12 @@ async function calShow() {
       for (const o of offers) {
         calAsking = true;
         try { await cal.askOffer(o).finally(() => { calAsking = false; }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+      }
+      // The owner, 2026-11-28 21:26: a to-do Roamies made, dropped here while its task is still open in the app: asked
+      // once, with buttons. Unanswered, flow.mjs keeps it and asks again.
+      for (const o of closeToo) {
+        calAsking = true;
+        try { const line = await cal.askCloseToo(o).finally(() => { calAsking = false; }); if (line) { say(line, 'happy'); if (flow.spoken() || noticesOn()) voiceLine(forVoice(line)); } } catch (e) { if (e?.name !== 'Unanswered') throw e; }
       }
       // A block kept while Super Productivity was closed, which overlaps something now that it is open: the usual
       // question. Unanswered, flow.mjs keeps it as a pending question.
@@ -736,6 +746,8 @@ const flow = createFlow({
   actions: () => cal.kept(), // blocks kept until Super Productivity is open: listed by show_pending and the morning briefing
   queue: { due: () => !!queue?.ready(), run: () => quietGive('exchange') }, // feature 31: the quiet queue first
   afterExchange: { due: () => daily.morningDue(), run: () => daily.ask('morning', dailyIO) }, // feature 18: no morning briefing: the first exchange's end asks
+  cardAsked: () => cardWords, // the owner, 2026-11-28 20:17: "never mind" drops the card he was just asked about
+  fill: () => standPhrase()[1], persona: () => personaWords(), // the owner, 2026-11-28 21:26: the small words; hesitation alone dropped
   ended: () => queue?.exchanged(), // features 31 and 33: what waits in the quiet queue is given at the end of the owner's next exchange
   log: (kind, data) => logLine(kind, data),
 });
@@ -752,7 +764,73 @@ pageRebuild = createPageRebuild({
   log: (kind, data) => logLine(kind, data),
 });
 setInterval(() => whenReadable('page rebuild', () => pageRebuild.tick()), 15_000);
-tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools])); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14)
+// ---- the owner, 2026-11-28 21:26 (item 1 of 20:17): "tick it off", "mark it done", "that's done", "<title> is done"
+// decided by code before any request, on Claude's route and the local route alike (donewords.mjs): the to-do is marked
+// done as a check-in's "Done" marks it (markDone: a block still to come is freed), its task in Super Productivity
+// follows, and a line worded here says so.
+// "It" and "that": the to-do a check-in has just asked about, then a block under way or ended in the last 30 minutes,
+// then what the last request's tools named or made; the first that gives exactly one wins, two or three are asked
+// about, none leaves the words to go on as before.
+const DONE_IT_MINUTES = 30;
+let reqSeq = 0, todoTouched = { seq: 0, ids: [] }, lastCheckIn = null, claimGateNow = null;
+function touchTodo(id) { if (!id || typeof id !== 'string') return; if (todoTouched.seq !== reqSeq) todoTouched = { seq: reqSeq, ids: [] }; if (!todoTouched.ids.includes(id)) todoTouched.ids.push(id); }
+/** The to-dos that can be marked done: the open ones, and those dropped here whose tasks are still open in the app. */
+function doneItems() { return [...openCommitments().map((c) => ({ id: c.id, title: c.text })), ...tryv(() => cal.droppedOpen(), [])]; }
+function itLevels(items) {
+  const by = new Map(items.map((i) => [i.id, i])), t = Date.now(), near = DONE_IT_MINUTES * 60_000, pick = (ids) => ids.map((id) => by.get(id)).filter(Boolean);
+  const checked = lastCheckIn && t - lastCheckIn.at <= near ? [lastCheckIn.id] : [];
+  const blocks = Object.entries(tryv(() => cal.blocks(), {}) ?? {}).filter(([, b]) => b && !b.kept && Number.isFinite(b.start) && b.start <= t && t - (b.start + (b.minutes ?? 0) * 60_000) <= near).map(([id]) => id);
+  return [pick(checked), pick(blocks), pick(todoTouched.seq === reqSeq ? todoTouched.ids : [])];
+}
+/** His words, when they are the done words: dealt with here, and true. Otherwise false (they go on as before). */
+function doneAsked(text, byVoice) {
+  let items, d;
+  try { items = doneItems(); d = doneAsk(text, { items, fill: standPhrase()[1] }); } catch { return false; }
+  if (!d) return false;
+  const target = d.it ? whichIt(itLevels(items)) : d;
+  if (!target) return false; // "it" with nothing to point at: the words go on as before
+  if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
+  logLine('done_by_code', { how: d.it ? 'it' : 'title', asked: !!target.which });
+  doneByCode(target).catch((e) => { console.error('done by code', e?.name ?? 'error'); aloud(sir('That couldn\'t be marked done; nothing was changed.'), 'concerned'); flow.settle(); });
+  return true;
+}
+async function doneByCode(target) {
+  let t = target;
+  if (t.which) {
+    const q = whichQuestion(t.which), rows = t.which.map((x) => ({ name: x.title }));
+    let a = null;
+    // The owner, 2026-11-29: a last button, "None of these", changes nothing and ends the exchange.
+    try { a = await answers.ask({ placeholder: q, spoken: q, choices: whichChoices(t.which), clicks: [...t.which.map((x, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "none of these"', parse: (s) => (isWhichNone(s, standPhrase()[1]) ? { kind: 'none' } : pickRow(s, rows, { persona: personaName() })) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    logLine('done_which', { picked: a?.kind === 'pick', ...(a?.kind === 'none' ? { none: true } : {}) });
+    if (a?.kind === 'none') { flow.endNow('none'); return; } // nothing is changed, nothing said
+    if (a?.kind !== 'pick') { flow.settle(); return; } // no answer: nothing is changed
+    t = t.which[a.row];
+  }
+  const linked = !!tryv(() => cal.state().links?.[t.id], null);
+  await markDone(t.id); // as a check-in's "Done": a block still to come is freed first, then Super Productivity follows
+  const r = linked ? await cal.sync('change').catch(() => ({ ok: false })) : null;
+  aloud(doneLine(t.title, !linked ? 'only' : r?.ok ? 'both' : 'here'), 'happy');
+  flow.settle();
+}
+// The owner, 2026-11-28 21:26: two tools with no arguments, so a misheard or unusual wording still ends in the thing
+// happening instead of a claim that it did. Each does exactly what its phrase does, and then ends the request it
+// belongs to, so no further request is made (guarantee 11: opening Mission Control makes none) and nothing more is said.
+const PHRASE_TOOLS = [
+  { name: 'stand_down', description: `Stand down: stop everything at once (speech, the microphone, this request, pi) and say nothing unasked until ${userName} next speaks to you. Call it whenever they ask you to stand down, however they word it; it does exactly what their stand-down phrase does. Never say you are standing down without calling it.`,
+    parameters: z.object({}), execute: async () => { logLine('phrase_tool', { tool: 'stand_down' }); claimGateNow?.tool('stand_down', true); standDownNow('tool'); return 'Stood down.'; } },
+  { name: 'open_mission_control', description: `Open the Mission Control window and bring it to the front, also when it is minimised. Call it whenever ${userName} asks to see, open or bring up Mission Control, however they word it. It ends this request, so say nothing after it. Never say Mission Control is open or coming up without calling it.`,
+    parameters: z.object({}), execute: async () => { logLine('mission_phrase', { open: true, by: 'tool' }); claimGateNow?.tool('open_mission_control', true); send({ type: 'mission_show' }); setImmediate(interruptQuietly); return 'Mission Control is open.'; } },
+];
+tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools, ...PHRASE_TOOLS])); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14); the owner, 2026-11-28 21:26: stand down and Mission Control
+// The owner, 2026-11-28 21:26: which to-dos a request's tools named or made, for "tick it off" after it (doneAsked).
+const TOUCHING = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority']);
+tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : { ...t, execute: async (args, ...rest) => {
+  const before = new Set(tryv(() => openCommitments().map((c) => c.id), []));
+  const out = await t.execute(args, ...rest);
+  touchTodo(args?.id ?? args?.todo);
+  for (const c of tryv(() => openCommitments(), [])) if (!before.has(c.id)) touchTodo(c.id); // one it made (a new to-do, a block's new task)
+  return out;
+} })));
 leanTools(tools, { describe: SHORT(userName) }); // Local-only build (feature 23, stage 1): short schemas for every model, our own descriptions in shorter words (lean.mjs)
 // Local-only build (feature 23): a tool's result for Claude never holds a private title or id (privacy.mjs). The local
 // route's calls carry { seePrivate: true } and get it whole.
@@ -776,8 +854,16 @@ for (const t of tools) {
 function standSettings() { try { const s = loadSettings(HOME); return { ...s.standDown, persona: s.persona }; } catch { return { ...settingsDefaults(HOME).standDown, persona: personaNow() }; } }
 /** [the phrase's words, the small words allowed around it]. */
 function standPhrase() { const s = standSettings(); return [standWords(s.phrase), standFill(s.persona)]; }
-/** What the shell is given: the shortcut, the phrase as words with the small words, and how long it must stand alone. */
-function standKeys() { const s = standSettings(), [phrase, fill] = standPhrase(); return { shortcut: s.shortcut, phrase, fill, wait: s.waitSeconds }; }
+/** The persona's name and form of address, as words: they may stand with hesitation that is never sent (isFillerOnly). */
+function personaWords() { const p = standSettings().persona ?? {}; return [...standWords(p.name), ...standWords(p.address)]; }
+// The owner, 2026-11-28 21:26: every phrase answered by code takes the same small words, the persona's among them.
+const isReviewAsk = (text) => reviewPhrase(text, standPhrase()[1]);
+const isWaitingAsk = (text) => waitingPhrase(text, standPhrase()[1]);
+const isLeftAsk = (text) => leftPhrase(text, standPhrase()[1]);
+const privateAsk = (text) => privatePhrase(text, standPhrase()[1]);
+/** What the shell is given: the shortcut, the phrase as words with the small words and pairs (smallwords.json), and how
+ *  long it must stand alone. */
+function standKeys() { const s = standSettings(), [phrase, fill] = standPhrase(); return { shortcut: s.shortcut, phrase, fill, pairs: SMALL_PAIRS, wait: s.waitSeconds }; }
 let standKeysSent = '';
 /** missionControl.hideFromSharing for the shell (the owner, 2026-11-28 17:53): true unless the file says false; while
  *  the file can't be used, true (the safe side). Sent at start and whenever it changes. */
@@ -794,10 +880,28 @@ function missionPhrase(text, by) {
   if (isMissionClose(text, fill)) { logLine('mission_phrase', { open: false, by }); send({ type: 'mission_hide' }); return true; }
   return false;
 }
+// The owner, 2026-11-28 20:17: a reply that asked him a question keeps its bubble (and an open list card) on screen
+// until the question is answered, dropped ("never mind", flow.mjs) or he asks something else: the next words he says
+// or types release it, and it then closes as before. cardWords: those words came while it was kept.
+let cardKept = false, cardWords = false;
+function keepCard(reply) { if (!needsAnswer(reply, personaWords())) return; cardKept = true; ui({ kind: 'keep', on: true }); } // the owner, 2026-11-28 21:26: not for a courtesy question
+function releaseCard() { cardWords = cardKept; if (!cardKept) return; cardKept = false; ui({ kind: 'keep', on: false }); }
+// The owner, 2026-11-28 20:17: "Jarvis, wake up" (standdown.mjs isWake) is answered here, never by a model. Stood
+// down, it ends and what was held is given, its summary first; nothing held, or not stood down, a short line.
+function wakeAsked(byVoice) {
+  const was = !!stood?.on();
+  if (byVoice) flow.start();
+  standUp(byVoice ? 'voice' : 'typed');
+  logLine('wake', { stood: was });
+  const line = () => { aloud(WAKE_LINE, 'happy'); flow.settle(); };
+  if (!was) return line();
+  quietGive('wake').then((gave) => { if (gave) flow.settle(); else line(); }, (e) => { console.error('quiet queue', e); line(); });
+}
 function standDownNow(by) {
   if (onboarding || !stood) return;
   const what = { speech: !!turnVoice || Date.now() < lineUntil, request: busy || queued > 0, pi: pi.busy(), window: !!flow.window() || micWindow, bubbles: pending.size > 0 || answers.open() || pi.bubble() };
   stood.start(by, what); // logged once; said again while it lasts, everything is stopped again and nothing else
+  cardKept = false; // the page takes everything down
   ui({ kind: 'stand', on: true, clear: true }); // the shell has told the page already; this is for the final words (onSpoken)
   autoTurn = null; send({ type: 'listen_cancel' });
   // Questions first: one closed now is unanswered, so it is kept (flow.mjs) before the request it belongs to ends,
@@ -899,7 +1003,7 @@ async function giveItem(item) {
   }
   if (item.kind === 'checkIn') {
     if (checks.stale(item)) return;
-    checking = true;
+    checking = true; lastCheckIn = { id: item.data?.id, at: Date.now() }; // the owner, 2026-11-28 21:26: "tick it off" after it
     try { await inSeries('checkIn', () => checks.ask(item, checkIO)); } finally { checking = false; }
     return;
   }
@@ -1573,7 +1677,7 @@ async function liftPrivate(title, byVoice) {
 let localLast = null;
 async function localPrompt(text, byVoice, why, priv) {
   localLast = null; brokeDuring = null;
-  busy = true; quiet = false; flow.activity(); menu();
+  busy = true; quiet = false; reqSeq++; flow.activity(); menu();
   controller = new AbortController();
   const ctl = controller, t0 = Date.now();
   let reply = '', mood = 'happy';
@@ -1595,6 +1699,7 @@ async function localPrompt(text, byVoice, why, priv) {
     timing.firstText(); timing.replied(); timing.done({ route: priv ? 'local-private' : 'local', tools: localLast?.calls?.map((c) => c.name) ?? [] });
     const full = [first, reply].filter(Boolean).join(' ');
     ui({ kind: 'say', text: sir(full), mood, tag: priv ? PRIVATE_TAG : LOCAL_TAG });
+    keepCard(full); // the owner, 2026-11-28 20:17
     if (byVoice || flow.spoken()) voiceLine(forVoice(full));
   } catch (e) {
     if (brokeDuring || (isSettingsProblem(e) && !ctl.signal.aborted)) refuse(brokeDuring ?? e, byVoice, 'during'); // the owner, 2026-11-28
@@ -1821,7 +1926,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (problem) { aloud(problem, 'concerned'); flow.settle(); return; } // Local-only build: said too, in an exchange started by voice; feature 31: its quiet time starts, so it ends (and the quiet queue is given)
   const mk = agentMasker?.active ? agentMasker : null; // Local-only build (feature 34): masking
   if (ownAsk && mk && agentRoute === 'api' && isWebAsk(text)) { logLine('web_off', {}); aloud(WEB_OFF, 'concerned'); flow.settle(); return; } // web search is off while the list has words
-  busy = true; quiet = false; autoTurn = null;
+  busy = true; quiet = false; reqSeq++; autoTurn = null;
   flow.activity(); // Local-only build (feature 22): the exchange's quiet time starts again after this reply
   let replyDone = null; // resolves when the overlay reports that this reply has finished playing
   if (!text.startsWith('(')) activity.asked(text);
@@ -1878,7 +1983,11 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     const sent = mk ? maskMessage({ role: 'user', content }, mk, { use: maskUse }).content : content;
     if (mk) agentPlain.set(textKey(sent), content);
     const unText = mk?.stream(maskUse), unThink = mk?.stream(null); // the words back in the reply as it streams
-    const toScreen = (raw) => { const t = echo.push(raw); reply.push(t); if (fresh) { lastReply = ''; fresh = false; } lastReply += t; };
+    // The owner, 2026-11-28 21:26 (claims.mjs): a sentence saying a to-do or the calendar was changed, that Roamies
+    // stood down or that Mission Control is open waits until a tool in this request has done it; never done, it is
+    // replaced by the app's own line when the request ends.
+    const claims = claimGateNow = createClaimGate({ emit: (t) => reply.push(t), titles: () => doneItems().map((i) => i.title), log: (kind, data) => logLine(kind, data), asked: text });
+    const toScreen = (raw) => { const t = echo.push(raw); claims.push(t); if (fresh) { lastReply = ''; fresh = false; } lastReply += t; };
     const heldBack = () => { const t = unText?.flush(); if (t) toScreen(t); };
     lastReply = ''; lastFailed = false; lastInput = null;
     let fresh = false; // the reply that matters is the last turn's text (after any tool calls)
@@ -1898,7 +2007,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         doneWriting();
         heldBack();
         fresh = true;
-        { const t = echo.flush(); reply.push(t); lastReply += t; }
+        { const t = echo.flush(); claims.push(t); claims.flush(); lastReply += t; }
         reply.endTurn();
         spoken?.flush();
         releaseBeat(false);
@@ -1935,6 +2044,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
       } else if (e.type === 'tool_call_end') {
         if (mk && typeof e.result === 'string') e.result = mk.back(e.result);
         activity.end(e.toolCallId, e.isError); mission();
+        claims.tool(toolNames.get(e.toolCallId) ?? '', !e.isError);
         logLine(e.isError ? 'tool_error' : 'tool_done', { turn, id: e.toolCallId, name: toolNames.get(e.toolCallId) ?? '', ms: e.durationMs, chars: resultLength(e.result) });
         if (e.isError && toolNames.get(e.toolCallId) !== 'plan_steps') trail.error(typeof e.result === 'string' ? e.result : '');
         if (process.env.ROAMIES_USAGE) console.error(`[tool_end] ${e.isError ? 'ERROR' : 'ok'} ${Date.now() - (toolT.get(e.toolCallId) ?? Date.now())}ms ${String(typeof e.result === 'string' ? e.result : JSON.stringify(e.result ?? '')).replace(/\s+/g, ' ').slice(0, 160)}`);
@@ -1947,7 +2057,8 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     if (brokeDuring) throw brokeDuring;
     doneWriting();
     heldBack();
-    { const t = echo.flush(); reply.push(t); lastReply += t; }
+    { const t = echo.flush(); claims.push(t); lastReply += t; }
+    claims.end(); claimGateNow = null;
     if (mk) { const left = mk.leftovers(lastReply); if (left) logLine('mask_leftover', { count: left }); } // feature 34: shaped like a stand-in, matched none
     // Feature 23: given a list or count of the to-dos with private ones left out, the app adds its own line after
     // the reply (Claude is never asked to say it, and it never goes into Claude's conversation).
@@ -1965,10 +2076,14 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // build: through flow.mjs's answer window, so it opens only on the overlay's report that the reply has finished
     // playing, lasts "limits.answerWindowSeconds", and is off when "autoListenQuestions" is false. The overlay's own
     // timer (the listen field of "done") is no longer used.
-    const listen = byVoice && !stalled && !controller.signal.aborted && autoListenOn() && endsWithQuestion(lastReply) && flow.replyWindow(replyDone);
+    // The owner, 2026-11-28 21:26: a courtesy question ("Anything else?") opens no window (speech.mjs courtesyQuestion).
+    const courtesy = courtesyQuestion(lastReply, personaWords());
+    const listen = byVoice && !stalled && !controller.signal.aborted && autoListenOn() && endsWithQuestion(lastReply) && !courtesy && flow.replyWindow(replyDone);
     if (listen) logLine('auto_listen', { turn });
+    else if (courtesy && byVoice && autoListenOn()) logLine('auto_listen_skipped', { turn, why: 'courtesy' });
     autoTurn = null;
     ui({ kind: 'agent', e: stalled ? { type: 'error', message: sir(stallMessage()) } : { type: 'done' } });
+    if (!stalled && !controller.signal.aborted) keepCard(lastReply); // the owner, 2026-11-28 20:17
     if (stalled && flow.spoken()) voiceLine(stallMessage()); // a failure is said too
     const { names, ...counted } = use;
     logUsage({ ...counted, ms: Date.now() - use.t });
@@ -1976,6 +2091,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     timing.replied(); timing.done({ route: 'claude', tools: names, tokens: { new: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out } });
     logLine('request_done', { turn, ms: Date.now() - use.t, calls: use.calls, tools: use.tools, in: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out });
   } catch (err) {
+    claimGateNow = null; // what was held goes with the request (claims.mjs)
     recordRequest(err); // feature 32: a request that failed went out all the same (one that failed at sign-in as its own kind)
     // Feature 23: no reply at all, and the provider can't be reached: this request goes to the local model.
     if (ownAsk && !lastReply && !controller.signal.aborted && !stalled && isNetworkError(err) && local.address && local.whenOffline) { logLine('switch_local', { why: 'network' }); running = running.then(() => localPrompt(text, byVoice, 'offline', false)).catch((e) => console.error('local request', e)); return; }
@@ -2219,7 +2335,7 @@ async function toggleItem(id) {
 }
 // Finished items stay struck through for the rest of the day; at midnight they're deleted.
 async function midnightClean() {
-  const n = await clearFinished().catch(() => 0);
+  const n = await clearFinished(Date.now(), (c) => c.status === 'dropped' && cal.droppedOpen().some((d) => d.id === c.id)).catch(() => 0); // the owner, 2026-11-28 21:26: still open in Super Productivity: kept
   if (n) { menu(); if (!stood?.on()) showList(); } // feature 33: not shown while stood down
   pruneLogs(); pruneUsage();
   const next = new Date(); next.setHours(24, 0, 5, 0);
@@ -2588,7 +2704,10 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim() && isStandDown(text, ...standPhrase())) { standDownNow('typed'); return; }
   if (text?.trim() && missionPhrase(text, 'typed')) return; // feature 21, part b: opens while stood down and while the settings can't be used
   if (text?.trim() && settingsGate(false)) return; // the owner, 2026-11-28: the settings can't be used
-  if (text?.trim()) { standUp('typed'); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
+  if (text?.trim() && isFillerOnly(text, personaWords())) { logLine('filler_dropped', { by: 'typed' }); return; } // the owner, 2026-11-28 21:26: never sent
+  if (text?.trim()) releaseCard(); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about
+  if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
+  if (text?.trim()) { standUp('typed'); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
   if (onboarding) return;
@@ -2690,6 +2809,9 @@ async function onSpoken(text, area, window = null) {
   if (isStandDown(text, ...standPhrase())) { ui({ kind: 'heard' }); standDownNow('phrase'); return; }
   if (missionPhrase(text, 'voice')) { ui({ kind: 'heard' }); return; } // feature 21, part b
   if (settingsGate(true)) return; // the owner, 2026-11-28: the settings can't be used
+  if (isFillerOnly(text, personaWords())) { ui({ kind: 'heard' }); if (window != null) flow.windowPhrase(text, window); else logLine('filler_dropped', { by: 'voice' }); return; } // the owner, 2026-11-28 21:26: never sent
+  releaseCard(); // the owner, 2026-11-28 20:17: what he says next settles the card he was asked about
+  if (isWake(text, standPhrase()[1])) { ui({ kind: 'heard' }); wakeAsked(true); return; } // the owner, 2026-11-28 20:17: answered by code
   if (window == null) standUp('voice');
   // Local-only build (feature 22). Heard in an answer window (the helper marks those words with the window's id):
   // flow.mjs judges them. Only the answer to the model's own question comes back as a request; everything else was
@@ -2709,6 +2831,8 @@ async function onSpoken(text, area, window = null) {
   if (!area?.file && isWaitingAsk(text)) { ui({ kind: 'heard' }); waitingAsked(true); return; }
   // Local-only build (feature 32): "what left the Mac today?" (ledger.mjs, said alone): answered by code from the ledger.
   if (!area?.file && isLeftAsk(text)) { ui({ kind: 'heard' }); flow.start(); leftAsked(); return; }
+  // The owner, 2026-11-28 21:26: "tick it off" and the other done words (donewords.mjs): by code, no model asked.
+  if (!area?.file && doneAsked(text, true)) return;
   // Local-only build (feature 40): "where is budget.xlsx?" and the like: answered by code from Spotlight, no model asked.
   const fq = area?.file ? null : finder.ask(text, personaName());
   if (fq) { ui({ kind: 'heard' }); flow.start(); findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); return; }

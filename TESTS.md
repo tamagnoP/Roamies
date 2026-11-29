@@ -27,6 +27,7 @@ checks, fixed since. Everything else is below.
 | Feature 21 (a): the orb and the bubbles | 1 to 17 | new; how it looks is yours to judge; 14 changed and 15 to 17 added at 14:09 |
 | Feature 21 (b): Mission Control (first build) | 1 to 17, and the memory steps | new, 2026-11-28; the old panel is deleted; 12 and 13 before anything claims the window is hidden from sharing |
 | Feature 21 (b): Anthropic and the local model only | 1 to 5 | new, 2026-11-28 (15:33); refusals are run tests, these check nothing else changed |
+| Fixes after installing `next` (2026-11-28 20:17 and 21:26) | 1 to 14 | 1 to 5 new at 20:39; 6 to 14 new at 21:26 (items 1, 6, R1 to R4 and the two tools) |
 
 ## Group 1: features 18, 33, 25 and 31
 
@@ -679,6 +680,75 @@ Nothing to run on my side. With `"measureRequests": true` in settings.json for t
 3. **Closed again:** close it (Esc), wait 1 minute, take the same screenshot.
 4. Note the clock time of each step. Afterwards I read the memory lines the log has for those minutes and report,
    per process: closed, open, after closing, against the 24 November numbers.
+
+### Fixes after installing `next` (2026-11-28 20:17)
+
+On branch `fixes-after-install`. Spoken replies on, Auto-Listen on.
+
+1. **Mission Control minimised (item 3).** Open Mission Control and minimise it (the yellow button). Then, one at a
+   time, minimising it again after each: say "bring up Mission Control"; click the tray icon; open Roamies again from
+   Finder (or Raycast).
+   You should see: each time the window comes out of the Dock and stands in front of the other apps' windows.
+2. **A card you were asked about (item 2).** Ask by voice "what to-dos do I have still open?" and wait for a reply
+   that ends with a question ("Which would you like booked?").
+   You should see: the reply's bubble stays while the microphone is open and after it closes, and the orb doesn't
+   step away. Then say "never mind": the bubble closes after a moment, nothing is said, and the log has
+   `exchange_end {"by":"dropped"}` and no `request` line for it. Ask again and this time answer: the bubble goes as
+   the answer starts. Ask once more and then ask something unrelated: it goes too.
+3. **"Jarvis, wake up" (item 4).** Stand down, wait a minute, then say "Jarvis, wake up".
+   You should see: stand down ends, "I'm here" (or the line about what happened meanwhile, if anything was held), and
+   no `request` line in the log for it. Not stood down, "Jarvis, are you there?" typed: "I'm here", no request.
+4. **Something that must still reach the model:** "remind me to wake up at seven tomorrow" and "never mind the
+   report, what's on Friday?".
+   You should see: both answered as ordinary requests.
+5. **Times said as words (item 5).** Ask "book test number two at 9 pm for 30 minutes", then "what's on today?".
+   You should see: the bubbles show "21:00" or "9:00 PM" as before; the voice says "nine pm" and "nine thirty pm",
+   never "nine zero zero".
+
+After your answers of 21:26 (use throwaway to-dos: "throwaway one", "throwaway two"):
+
+6. **"Tick it off" by code (item 1).** Ask "book throwaway one for later today for 30 minutes". Then say "Jarvis, can
+   you please tick it off? I won't manage it."
+   You should see: ""throwaway one" is done, here and in Super Productivity." (with or without "sir"), no `request`
+   line for it (the log has `done_by_code {"how":"it"}`), and in Super Productivity the task done and gone from Today.
+   Then "mark throwaway two as done" (made beforehand with "add a to-do: throwaway two"): the same, `"how":"title"`.
+7. **Check A (from the plan).** Book "throwaway three" for later today, then say "take throwaway three off the
+   calendar". Does the task still show in Super Productivity's Today? (Tell me: if it does, clearing its day goes
+   into the next fix.)
+8. **A dropped task (item 1).** Make "throwaway four", then ask "drop throwaway four, I won't do it" (so that Claude
+   drops it).
+   You should see, after the reply: a bubble ""throwaway four" is dropped here. Close it in Super Productivity too?"
+   with "Close it" and "Leave it". "Leave it": the line ending "Mark it done" closes it there too." Then say "mark
+   throwaway four as done": done in Super Productivity too.
+9. **A bare "no" and hesitation (item 6).** After a reply that asks you something, say "no".
+   You should see: "Very good, sir." (or without "sir"), and no `request` line. Then hold the keys and say only "so"
+   or "um": nothing said, no `request` (`filler_dropped` in the log).
+10. **Fewer questions (item 6).** Ask a few ordinary things by voice, as on turns 15 to 21 ("Jarvis, are you there?"
+    aside, which code answers). You should see: few replies end with a question; one ending with "Anything else?" or
+    "How can I help?" opens no microphone (`auto_listen_skipped {"why":"courtesy"}`).
+11. **Small words (R1 to R3).** Say "Jarvis, can you please stand down?" (it stands down), "Jarvis, uh, please bring
+    Mission Control." and "Bring mission control." (it opens; no `request`). With a missed task's question on screen
+    ("leave it" is one of its answers), say "leave it": the question takes it, not the card.
+12. **The two tools.** Say something the phrases don't match: "Jarvis, could you go quiet for a while?" and "can I see
+    the control room?". You should see: Roamies stands down (log `stand_down {"by":"tool"`), and Mission Control
+    opens (`mission_phrase {"open":true,"by":"tool"}`); one `request` line each, nothing said after.
+13. **A claim nothing backs.** Hard to make happen on purpose; if a reply ever says "Standing down", "Bringing up
+    Mission Control" or that a to-do was changed without it happening, you should see instead the app's line ("I
+    haven't stood down…", "Mission Control isn't open…", "Nothing was changed in that request…") and
+    `claim_replaced` in the log.
+14. **The pauses (R4).** Ask for a three-sentence answer ("tell me in three sentences what you do"). You should hear:
+    about a third of a second between sentences instead of most of a second; judge the voice and speed by ear.
+
+After your answers of 2026-11-29 (the queue, item 1):
+
+15. **"So", "well" and "just".** Say "So, Jarvis, stand down", then "wake up"; then "Well, just bring up Mission
+    Control". You should see: it stands down, wakes, and Mission Control opens; no `request` line for any of them.
+16. **"None of these".** Make two to-dos with the same title ("add a to-do: throwaway five", twice), then say "tick
+    off throwaway five". You should see: "Which one is done: …?" with the two titles and a last button "None of these".
+    Click it (or say "none of these"): nothing is marked, nothing is said, and the log has `done_which
+    {"picked":false,"none":true}` and `exchange_end {"by":"none"}`.
+17. **The list's outline.** Ask "what's on my list?". You should see: the numbers and today's plan, with no "Shall I
+    go through them?" at the end (the details are there if you ask).
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

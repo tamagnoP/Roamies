@@ -30,13 +30,15 @@ pub(crate) fn hide_from(msg: &Value) -> bool {
     msg.get("hide") != Some(&Value::Bool(false))
 }
 
-/// Opens Mission Control, or brings it to the front when it is open.
+/// Opens Mission Control, or brings it to the front when it is open: minimised too (the owner, 2026-11-28 20:17: the
+/// phrase was recognised but a minimised window stayed in the Dock). The phrase, the tray click, a second launch and
+/// reopening the app all come here.
 pub(crate) fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
-        crate::activate_window(app, LABEL);
+        bring_back(app);
         return;
     }
     let b = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("mission/index.html".into()))
@@ -62,6 +64,32 @@ pub(crate) fn show(app: &AppHandle) {
         }
         Err(e) => eprintln!("Mission Control failed to open: {e}"),
     }
+}
+
+/// macOS: Roamies lives in the menu bar (an accessory app), and a window minimised there is not brought back by
+/// tao's unminimize while the app isn't active. On the main thread, in this order: the app made active, the window
+/// taken out of the Dock if it is in it (deminiaturize), then made key and put in front of every other app's windows.
+fn bring_back(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    {
+        let ptr = app.get_webview_window(LABEL).and_then(|w| w.ns_window().ok()).map(|p| p as usize);
+        let _ = app.run_on_main_thread(move || unsafe {
+            use objc2::runtime::{AnyObject, Bool};
+            use objc2::{class, msg_send};
+            let ns_app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+            let _: () = msg_send![ns_app, activateIgnoringOtherApps: Bool::YES];
+            let Some(p) = ptr else { return };
+            let win = p as *mut AnyObject;
+            let mini: Bool = msg_send![win, isMiniaturized];
+            if mini.as_bool() {
+                let _: () = msg_send![win, deminiaturize: std::ptr::null::<AnyObject>()];
+            }
+            let _: () = msg_send![win, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
+            let _: () = msg_send![win, orderFrontRegardless];
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    crate::activate_window(app, LABEL);
 }
 
 /// Closes it for good: the window and its page are destroyed, not hidden.
@@ -129,6 +157,21 @@ mod tests {
         let src = include_str!("mission.rs");
         assert!(src.contains(".content_protected(HIDE.load(Ordering::SeqCst))"), "applied as the window is made");
         assert!(include_str!("main.rs").contains("Some(\"mission_sharing\") => mission::sharing(app, &msg)"));
+    }
+
+    #[test]
+    fn a_minimised_window_is_brought_back_by_every_way_in() {
+        let src = include_str!("mission.rs");
+        let show_fn = &src[src.find("pub(crate) fn show(").unwrap()..src.find("let b = WebviewWindowBuilder").unwrap()];
+        assert!(show_fn.contains("w.unminimize()") && show_fn.contains("bring_back(app);"), "the open window: unminimised and brought back");
+        let back = &src[src.find("fn bring_back(").unwrap()..src.find("/// Closes it for good").unwrap()];
+        let (act, deminiaturize, front) = (back.find("activateIgnoringOtherApps").unwrap(), back.find("deminiaturize:").unwrap(), back.find("makeKeyAndOrderFront:").unwrap());
+        assert!(act < deminiaturize && deminiaturize < front, "active first, then out of the Dock, then in front");
+        assert!(back.contains("isMiniaturized"));
+        let main = include_str!("main.rs");
+        for way in ["Some(\"mission_show\") => mission::show(app)", "mission::show(tray.app_handle())", "tauri::RunEvent::Reopen { .. } => mission::show(app)", "None => mission::show(app)"] {
+            assert!(main.contains(way), "{way}");
+        }
     }
 
     #[test]

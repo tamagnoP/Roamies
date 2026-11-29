@@ -24,8 +24,10 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   for (const s of t.fires) assert.ok(isStandDown(s, t.phrase, t.fill), `fires: ${s}`);
   for (const s of t.quiet) assert.ok(!isStandDown(s, t.phrase, t.fill), `does nothing: ${s}`);
   assert.deepEqual(standWords("Stand-down, JARVIS! ma'am"), ['stand', 'down', 'jarvis', 'maam']);
-  assert.deepEqual(STAND_FILL, ['please', 'now', 'okay', 'ok']);
-  assert.deepEqual(standFill({ name: 'Friday', address: '' }), ['please', 'now', 'okay', 'ok', 'friday'], 'another persona: its name, and no form of address');
+  assert.deepEqual(STAND_FILL, ['please', 'now', 'okay', 'ok', 'hey', 'hi', 'uh', 'um', 'so', 'well', 'just'], 'the one table (smallwords.json, the owner, 2026-11-28 21:26; "so", "well", "just" 2026-11-29)');
+  assert.deepEqual(STAND_FILL, JSON.parse(read('smallwords.json')).words);
+  assert.deepEqual(standFill({ name: 'Friday', address: '' }), ['please', 'now', 'okay', 'ok', 'hey', 'hi', 'uh', 'um', 'so', 'well', 'just', 'friday'], 'another persona: its name, and no form of address');
+  assert.ok(isStandDown('Jarvis, can you please stand down?', t.phrase, t.fill), 'the owner\'s case at 19:39:27');
   assert.ok(!isStandDown('jarvis stand down', 'stand down', standFill({ name: 'Friday', address: '' })), 'a name that is not the persona\'s is a word like any other');
   assert.ok(isStandDown('Friday, at ease', 'at ease', standFill({ name: 'Friday' })), 'another phrase');
   assert.ok(!isStandDown('stand down', [], STAND_FILL));
@@ -35,8 +37,9 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   // the wait: the setting's default and bounds are the shell's, sent with the keys, read by the shell, used by the take
   const w = STAND_DOWN.waitSeconds, ms = (n) => Number(rs.match(new RegExp(`pub const ${n}: u64 = (\\d+);`))[1]);
   assert.deepEqual([ms('WAIT_MS'), ms('WAIT_MIN_MS'), ms('WAIT_MAX_MS')], [w.default * 1000, w.min * 1000, w.max * 1000], 'the same wait and bounds');
-  assert.match(read('sidekick.mjs'), /return \{ shortcut: s\.shortcut, phrase, fill, wait: s\.waitSeconds \};/, 'sent with the keys');
-  assert.ok(fs.readFileSync(path.join(SRC, '..', 'src-tauri', 'src', 'main.rs'), 'utf8').includes('set_stand(words("phrase"), words("fill"), st.get("wait").and_then(Value::as_f64));'), 'read by the shell');
+  assert.match(read('sidekick.mjs'), /return \{ shortcut: s\.shortcut, phrase, fill, pairs: SMALL_PAIRS, wait: s\.waitSeconds \};/, 'sent with the keys, the pairs with them');
+  assert.ok(fs.readFileSync(path.join(SRC, '..', 'src-tauri', 'src', 'main.rs'), 'utf8').includes('set_stand(words("phrase"), words("fill"), pairs, st.get("wait").and_then(Value::as_f64));'), 'read by the shell');
+  assert.ok(rs.includes('include_str!("../../sidecar/smallwords.json")'), 'cargo test reads the one table of small words');
   assert.match(voice, /s\.wait_ms = crate::stand::wait_ms\(wait_seconds\);/); assert.match(voice, /thread::sleep\(Duration::from_millis\(wait\)\);/, 'and waited for');
   // what was heard is never logged: the shell sends only who stood it down
   assert.match(voice, /to_sidecar\(app, &json!\(\{ "type": "stand_down", "by": by \}\)\);/);
@@ -153,7 +156,7 @@ assert.equal(standSummary({ questions: 1, lines: 4, review: true }), 'While I st
   assert.match(side, /const ui = \(msg\) => \{\n\s*if \(standCatch\(msg\)\) return;/, 'everything for the page goes through the catch');
   assert.match(side, /const STAND_PASS = new Set\(\['list', 'esc', 'cancel_ask', 'ask_text', 'heard', 'hands', 'summon'\]\);/, 'what the owner asks for goes through');
   assert.match(side, /settingsNotice\(uiReady && !onboarding && \(!!config\.onboarded \|\| guideClosed\)\)/); assert.match(side, /kokoroSaid\(uiReady && !onboarding && \(!!config\.onboarded \|\| guideClosed\)\)/); assert.match(side, /kokoroSaid = heldNotice\(text, \(t\) => unasked\(\{ kind: 'notice', text: t, mood: 'concerned', voice: true \}\)\);/, 'feature 31: notices wait in the quiet queue');
-  assert.match(side, /if \(text\?\.trim\(\)\) \{ standUp\('typed'\); (?:if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) return; )?(?:foundDrop\(\); const fq = finder\.ask\(text, personaName\(\)\); )?(?:if \(isReviewAsk\(text\)\) reviewAsked\(false\); else )?if \(isWaitingAsk\(text\)\) waitingAsked\(false\); else (?:if \(isLeftAsk\(text\)\) leftAsked\(\); else )?(?:if \(fq\) findAsked\(fq\)[^;]*; else )?enqueue/, 'a typed request ends it'); assert.match(side, /if \(window == null\) standUp\('voice'\);/, 'and a spoken one');
+  assert.match(side, /if \(text\?\.trim\(\)\) \{ standUp\('typed'\); (?:if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) return; )?(?:foundDrop\(\); const fq = finder\.ask\(text, personaName\(\)\); )?(?:if \(doneAsked\(text, false\)\) return; )?(?:if \(isReviewAsk\(text\)\) reviewAsked\(false\); else )?if \(isWaitingAsk\(text\)\) waitingAsked\(false\); else (?:if \(isLeftAsk\(text\)\) leftAsked\(\); else )?(?:if \(fq\) findAsked\(fq\)[^;]*; else )?enqueue/, 'a typed request ends it'); assert.match(side, /if \(window == null\) standUp\('voice'\);/, 'and a spoken one');
   // questions are closed (and kept) before the request they belong to is cut off, which would take them down as no answer
   const body = side.slice(side.indexOf('function standDownNow('), side.indexOf('function standUp('));
   assert.ok(body.indexOf('flow.standDown()') < body.indexOf('interruptQuietly()') && body.indexOf('flow.standDown()') < body.indexOf('pending.delete(id)'), 'questions first');

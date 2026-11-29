@@ -125,7 +125,9 @@
     // Feature 25: a check-in's third button (m.third) answers with that.
     const second = choices && typeof m.second === 'string' && m.second ? m.second : null;
     const third = second && typeof m.third === 'string' && m.third ? m.third : null;
-    const pick = (i) => (i === 0 ? 'yes' : i === 1 && second ? second : i === 2 && third ? third : null);
+    // Local-only build (the owner, 2026-11-29): a fourth (m.fourth), for "which one?" with three titles and "None of these".
+    const fourth = third && typeof m.fourth === 'string' && m.fourth ? m.fourth : null;
+    const pick = (i) => (i === 0 ? 'yes' : i === 1 && second ? second : i === 2 && third ? third : i === 3 && fourth ? fourth : null);
     // Feature 21, part b: pi's Send bubble in the artboard's layout (send-card.js); the same answers and keys.
     const sendCard = choices && m.send && typeof m.send === 'object' && Roamie.sendCard ? m.send : null;
     const autoFrom = performance.now(), autoMs = sendCard ? Math.max(0, Number(sendCard.auto) || 0) * 1000 : 0;
@@ -375,6 +377,8 @@
       // (no window, or a key press that took the window over), it is a full ring.
       orb()?.setHearing?.(true, m.window != null && answerWin?.id === m.window ? answerWin : null);
       if (ask?.choices) return;
+      // The owner, 2026-11-28 20:17: the reply that asked him a question stays as it is while he answers (keep).
+      if (a.keptOpen) return;
       if (ask) finishAsk(null);
       endTalk();
       heard = null;
@@ -442,6 +446,7 @@
     if (m.kind === 'dial') { orb()?.setDial?.(m); return; }
     // An answer window the sidecar has asked the microphone for (its id, the seconds it has left, its whole length):
     // the listening ring drains with the time left when that window's listening starts (onVoice).
+    if (m.kind === 'keep') { getAgent()?.keepAsked?.(!!m.on); Roamie.ink?.keepAsked?.(!!m.on); return; } // the owner, 2026-11-28 20:17: a card he was asked about stays
     if (m.kind === 'answer_window') { answerWin = { id: m.id, end: performance.now() + Math.max(0, Number(m.seconds) || 0) * 1000, total: Math.max(0, Number(m.total) || 0) * 1000 }; return; }
     // Local-only build: where it rests in its default and small sizes (the "home" setting; home.js, agent.js).
     if (m.kind === 'home') { getAgent()?.setHome?.(m.home); return; }

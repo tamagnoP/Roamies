@@ -31,7 +31,8 @@
 // the model as the answer, as before.
 import os from 'node:os';
 import { z } from 'zod';
-import { heardShape, isClosing } from './answers.mjs';
+import { BARE_NO_LINE, heardShape, isBareNo, isClosing, isDismissal, isFillerOnly } from './answers.mjs';
+import { SMALL_WORDS } from './phrases.mjs';
 import { WINDOW, loadSettings, readState, writeState } from './pi.mjs';
 
 /** What makes two pending questions the same one, for each kind: the parts of its data that are compared. A kind
@@ -43,6 +44,7 @@ export const SAME = {
   adopt: () => [], // there is one: adding the app's open tasks to the to-do list
   deleted: (d) => [d.todo], // the same to-do
   offer: (d) => [d.todo], // "<title> is urgent and important and has no block. Book one?": the same to-do
+  closeToo: (d) => [d.todo], // "<title> is dropped here. Close it in Super Productivity too?" (the owner, 2026-11-28 21:26)
   overlap: (d) => [d.todo], // the same to-do: it has one block, so a newer time takes the older one's place
   plan: (d) => [d.date], // the same day
   sort: () => [], // there is one: the newest proposal takes the older one's place
@@ -55,6 +57,7 @@ const UNNAMED = {
   overlap: 'whether to place a block that overlaps something',
   deleted: 'whether a to-do goes too, now that its task was deleted in Super Productivity',
   offer: 'whether to book a block for an urgent and important to-do',
+  closeToo: 'whether to close in Super Productivity the task of a to-do dropped here',
   day: 'which of two days a block is for',
   same: 'whether a to-do that is already booked moves, or a second one is made',
   near: 'whether a block is for a to-do already on the list, or for a new task',
@@ -80,7 +83,7 @@ export const sameKey = (q) => `${q?.kind}:${JSON.stringify((SAME[q?.kind] ?? ((d
  * ended(by): an exchange started by voice has ended (feature 33: the line left by a stand down that ended at the day
  *   turn waits for it).
  */
-export function createFlow({ home = os.homedir(), settings = () => loadSettings(home), speak = async () => {}, announce = async () => {}, listen = () => {}, cancel = () => {}, bubbles = () => [], idle = () => true, onWindow = () => {}, onPending = () => {}, actions = () => [], queue = { due: () => false, run: async () => {} }, afterExchange = { due: () => false, run: async () => {} }, ended = () => {}, log = () => {}, now = () => Date.now(), timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) } } = {}) {
+export function createFlow({ home = os.homedir(), settings = () => loadSettings(home), speak = async () => {}, announce = async () => {}, listen = () => {}, cancel = () => {}, bubbles = () => [], idle = () => true, onWindow = () => {}, onPending = () => {}, actions = () => [], queue = { due: () => false, run: async () => {} }, afterExchange = { due: () => false, run: async () => {} }, ended = () => {}, cardAsked = () => false, fill = () => SMALL_WORDS, persona = () => [], log = () => {}, now = () => Date.now(), timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) } } = {}) {
   let ex = null; // the exchange started by voice, while it is open: { gen, timer }
   let raising = false; // a pending question is being asked again
   let replyQ = null; // the model's own question, until its reply has finished playing
@@ -240,13 +243,25 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     try { ended(by); } catch (e) { console.error('exchange end', e); }
     return skip;
   }
-  /** A closing phrase said alone ends the exchange here: a short spoken line, and nothing goes to the model. */
+  /** A closing phrase said alone ends the exchange here: a short spoken line, and nothing goes to the model. The owner,
+   *  2026-11-28 20:17: so does "never mind" (answers.mjs DISMISS_PHRASES) said while the reply that asked him a
+   *  question is on screen (cardAsked()), with nothing said: the card closes. The owner, 2026-11-28 21:26: a bare "no"
+   *  (answers.mjs BARE_NO_PHRASES) ends it too, with "Very good." and the form of address. fill(): the small words for
+   *  the persona (phrases.mjs smallFill). Only called when no question with buttons is open: those take the words first. */
   function closing(text) {
-    if (!isClosing(text)) return false;
+    const small = (() => { try { return fill(); } catch { return SMALL_WORDS; } })();
+    if (cardAsked() && isDismissal(text, small)) {
+      if (replyQ) { replyQ.open = false; replyQ = null; }
+      const skip = end('dropped');
+      raiseSoon(skip).catch((e) => console.error('pending question', e));
+      return true;
+    }
+    const no = !isClosing(text, small) && isBareNo(text, small);
+    if (!no && !isClosing(text, small)) return false;
     if (replyQ) { replyQ.open = false; replyQ = null; }
-    const skip = end('phrase');
-    let reply = '';
-    try { reply = settings().closingReply; } catch { /* nothing is said */ }
+    const skip = end(no ? 'no' : 'phrase');
+    let reply = no ? BARE_NO_LINE : '';
+    if (!no) try { reply = settings().closingReply; } catch { /* nothing is said */ }
     Promise.resolve(reply ? announce(reply, { closing: true }) : null).then(() => raiseSoon(skip), () => {}).catch((e) => console.error('pending question', e));
     return true;
   }
@@ -364,6 +379,8 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     if (!w || w.id !== window) { log('window_heard', { taken: false, late: true, ...heardShape(text) }); return 'kept'; }
     w.processing = false;
     const took = bubbles().some((b) => b.heard(text, { handsFree: true }));
+    // Hesitation alone ("so", "um") is never an answer: dropped, and the microphone opens again for the rest.
+    if (!took && isFillerOnly(text, persona())) { log('window_heard', { taken: false, filler: true, ...heardShape(text) }); if (win === w && w.expired) finish(w); return 'kept'; }
     if (!took && w.q.kind === 'reply') { closeWindow('answered'); return closing(text) ? 'closing' : 'request'; }
     if (!took) log('window_heard', { taken: false, ...heardShape(text) });
     if (win === w && w.expired) finish(w);
@@ -410,6 +427,8 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     /** A request was made by voice: the exchange is open. */
     start() { ex ??= { gen: 0, timer: null }; activity(); },
     activity, settle,
+    /** The exchange ends here and nothing is said (the owner, 2026-11-29: "None of these"). */
+    endNow(by) { if (!ex) return; if (replyQ) { replyQ.open = false; replyQ = null; } raiseSoon(end(by)).catch((e) => console.error('pending question', e)); },
     spoken: spokenNow,
     open: () => !!ex,
     window: () => (win ? { id: win.id, kind: win.q.kind, expired: win.expired } : null),

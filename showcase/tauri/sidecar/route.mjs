@@ -11,22 +11,22 @@
 //   - No automatic fallback otherwise: the local model failing never sends a request to the provider, and a reply
 //     the provider has begun is never taken over.
 //   - Asks for pi, the screen, drawing or clicking are refused on the local route by a code-worded line.
-import { only, plainNum, unfilled } from './answers.mjs';
+import { plainNum } from './answers.mjs';
+import { SMALL_WORDS, afterSmall, phraseWords, saidAlone } from './phrases.mjs';
 
 export const PRIVATE_PHRASES = ['keep this private', 'keep it private', 'this is private', 'private mode', 'go private', 'private mode on', 'privately'];
 export const BACK_PHRASES = ['back to claude', 'go back to claude', 'private mode off', 'end private mode', 'stop private mode', 'leave private mode'];
-const PRIVATE_ALONE = only(PRIVATE_PHRASES, plainNum), BACK = only(BACK_PHRASES, plainNum);
 const words = (t) => plainNum(t);
 /** What he said about private mode. → { mode: true } (a private phrase alone: the mode), { request: text } (one at
  *  the start of a request: that request is private; text: the rest, as he said it), { back: true } ("back to
- *  Claude" alone), or null. */
-export function privateAsk(text) {
-  const t = unfilled(text, plainNum);
-  if (PRIVATE_ALONE.test(t)) return { mode: true };
-  if (BACK.test(t)) return { back: true };
-  const raw = String(text ?? '').trim();
+ *  Claude" alone), or null. fill: the small words every phrase answered by code shares (phrases.mjs smallFill), which
+ *  may also come before a private phrase that opens a request. */
+export function privateAsk(text, fill = SMALL_WORDS) {
+  if (saidAlone(text, PRIVATE_PHRASES, fill, { repeat: true })) return { mode: true };
+  if (saidAlone(text, BACK_PHRASES, fill, { repeat: true })) return { back: true };
+  const raw = afterSmall(text, fill);
   for (const p of [...PRIVATE_PHRASES].sort((a, b) => b.length - a.length)) {
-    const re = new RegExp(`^(?:(?:please|ok|okay|um|so)[\\s,]+)*${p.split(' ').join('\\s+')}\\b[\\s,.:;!-]*`, 'i');
+    const re = new RegExp(`^${phraseWords(p).join('\\s+')}\\b[\\s,.:;!-]*`, 'i');
     const m = re.exec(raw);
     if (m && raw.slice(m[0].length).trim()) return { request: raw.slice(m[0].length).trim() };
   }

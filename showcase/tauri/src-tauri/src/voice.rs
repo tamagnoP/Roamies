@@ -22,11 +22,12 @@ static STAND_ID: AtomicU32 = AtomicU32::new(0);
 struct Stand {
     phrase: Vec<String>,
     fill: Vec<String>,
+    pairs: Vec<Vec<String>>,
     gen: u64,
     fired: bool,
     wait_ms: u64,
 }
-static STAND: Mutex<Stand> = Mutex::new(Stand { phrase: Vec::new(), fill: Vec::new(), gen: 0, fired: false, wait_ms: crate::stand::WAIT_MS });
+static STAND: Mutex<Stand> = Mutex::new(Stand { phrase: Vec::new(), fill: Vec::new(), pairs: Vec::new(), gen: 0, fired: false, wait_ms: crate::stand::WAIT_MS });
 
 thread_local! {
     // The hotkey manager must live on the main thread; it also owns the current show/hide hotkey.
@@ -252,10 +253,11 @@ pub(crate) fn set_esc(app: &AppHandle, label: &str, on: bool) {
 
 /// Feature 33: the phrase and its small words, as words, and the wait in seconds (the sidecar's standKeys). A wait
 /// that is missing or out of bounds keeps the default.
-pub(crate) fn set_stand(phrase: Vec<String>, fill: Vec<String>, wait_seconds: Option<f64>) {
+pub(crate) fn set_stand(phrase: Vec<String>, fill: Vec<String>, pairs: Vec<Vec<String>>, wait_seconds: Option<f64>) {
     let mut s = STAND.lock().unwrap();
     s.phrase = phrase;
     s.fill = fill;
+    s.pairs = pairs;
     s.wait_ms = crate::stand::wait_ms(wait_seconds);
 }
 
@@ -276,7 +278,7 @@ fn stand_heard(app: &AppHandle, text: &str) {
     let (gen, wait) = {
         let mut s = STAND.lock().unwrap();
         s.gen += 1;
-        if s.fired || !crate::stand::matches(text, &s.phrase, &s.fill) {
+        if s.fired || !crate::stand::matches(text, &s.phrase, &s.fill, &s.pairs) {
             return;
         }
         (s.gen, s.wait_ms)
@@ -352,7 +354,7 @@ fn handle_voice(app: &AppHandle, msg: Value) {
             let (fired, phrase) = {
                 let mut s = STAND.lock().unwrap();
                 s.gen += 1;
-                (s.fired, crate::stand::matches(text, &s.phrase, &s.fill))
+                (s.fired, crate::stand::matches(text, &s.phrase, &s.fill, &s.pairs))
             };
             if fired {
                 return;

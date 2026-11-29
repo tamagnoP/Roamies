@@ -392,6 +392,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       for (const [id, link] of Object.entries(cal.links)) {
         const t = byId.get(id);
         if (t) { link.was = t.status; link.title = t.text; }
+        if (t && link.droppedOpen) { delete link.droppedOpen; save(); } // marked done (or open) again here: synced as usual
         let remote = linked.get(link.task), gone = false;
         if (!remote) {
           // Not on the list: archived by the app (which counts as done), or deleted there.
@@ -406,6 +407,21 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
         // Taken off Roamies' list (dropped). A task Roamies made keeps its place in the app, without a time. A task
         // that came from the app is left exactly as it is, time included: it was the owner's before Roamies knew of
         // it, and Roamies only forgets it. Either way it is not adopted again (released), and nothing is deleted.
+        // The owner, 2026-11-28 21:26: a task Roamies made, dropped here while it is still open in the app, stays
+        // reachable ("dropped here, open in Super Productivity"): the tie is kept, its time cleared once, and the app
+        // asks once whether to close it there too (askCloseToo). It goes, without a word, once the task is done,
+        // archived or deleted in the app.
+        if (!t && link.was !== 'done' && link.droppedOpen) {
+          if (gone || remote.done) { delete cal.links[id]; save(); log('calendar_unlinked', { why: 'done in the app', from: 'roamies' }); }
+          continue;
+        }
+        if (!t && link.was !== 'done' && link.from !== 'app' && !gone && remote.done === false) {
+          if (remote.start !== null && await writeTask(link, { start: null }, link.local)) link.agreed.start = null;
+          link.local.start = null; link.droppedOpen = true; save();
+          log('calendar_dropped_open', {});
+          asks.push({ todo: id, title: link.title, closeToo: true });
+          continue;
+        }
         if (!t && link.was !== 'done') {
           const theirs = link.from === 'app';
           if (!theirs && !gone && remote.start !== null) await writeTask(link, { start: null }, link.local);
@@ -535,7 +551,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       // The reason of a failed step that names a to-do: the bubble has it, a tool is told only that there is one.
       if (!r.ok && r.named && from === 'tool') r.why = 'Super Productivity answered, but a step of the sync failed. The app tells them which, in a bubble of its own.';
       // A task deleted in the app, and a block offered for an urgent and important to-do: the app's own bubbles.
-      hold(r.asks.map((a) => (a.offer ? { offer: { todo: a.todo, title: a.title } } : { ask: a })));
+      hold(r.asks.map((a) => (a.offer ? { offer: { todo: a.todo, title: a.title } } : a.closeToo ? { closeToo: { todo: a.todo, title: a.title } } : { ask: a })));
       // A line that reports something done or lost on their behalf carries its short sentence: it is also said.
       hold(r.lines.map((text) => ({ text, ...(r.says[text] ? { say: r.says[text] } : {}), ...(Number.isFinite(ends[text]) ? { until: ends[text] } : {}) })));
       return { ...r, text: '' };
@@ -585,6 +601,30 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return !!yes;
   }
 
+  /** The owner, 2026-11-28 21:26: the to-dos dropped here whose tasks Roamies made are still open in the app. → [{ id, title }] */
+  const droppedOpen = () => Object.entries(get().links).filter(([, l]) => l.droppedOpen).map(([id, l]) => ({ id, title: l.title }));
+  const DROPPED_LINE = (name) => `${quote(name)} is off my list, but its task is still open in Super Productivity, without a time. "Mark it done" closes it there too.`;
+  /** Closes in the app the task of a to-do dropped here (droppedOpen). → true when it was written; the tie then goes. */
+  const closeThere = (id) => inTurn(async () => {
+    const link = get().links[id];
+    if (!link?.droppedOpen || !(await reach()).ok) return false;
+    if (!(await writeTask(link, { done: true }, link.local))) return false;
+    edit((cal) => { delete cal.links[id]; });
+    log('calendar_unlinked', { why: 'closed there', from: 'roamies' });
+    return true;
+  });
+  /** "Close it in Super Productivity too?", asked once for a to-do dropped here while its task is open there. Kept when
+   *  unanswered (flow.mjs). → the line to show, or '' when it no longer stands. */
+  async function askCloseToo(o, signal, kept = null) {
+    const link = get().links[o.todo];
+    if (!link?.droppedOpen) return '';
+    const name = link.title, question = `${quote(name)} is dropped here. Close it in Super Productivity too?`;
+    const yes = await yesTo({ placeholder: question, choices: ['Close it', 'Leave it'], spoken: question, always: true, pending: keep(kept, 'closeToo', question, { todo: o.todo }) }, signal);
+    log('calendar_close_too', { yes: !!yes });
+    if (!yes) return DROPPED_LINE(name);
+    return (await closeThere(o.todo)) ? `${quote(name)} is closed in Super Productivity too.` : `I couldn't reach Super Productivity, so ${quote(name)} is still open there. "Mark it done" closes it once the app is open.`;
+  }
+
   /** At start-up: a create that was begun and never finished is said once. */
   function startup() {
     return inTurn(() => edit((cal) => {
@@ -602,7 +642,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       const h = linesOnly ? cal.held.filter((x) => x.text) : cal.held;
       cal.held = linesOnly ? cal.held.filter((x) => !x.text) : [];
       const lines = h.filter((x) => x.text);
-      return { lines: lines.map((x) => x.text), notices: lines.filter((x) => x.say).map((x) => x.say), items: lines.map((x) => ({ text: x.text, ...(x.say ? { say: x.say } : {}), ...(Number.isFinite(x.until) ? { until: x.until } : {}) })), asks: h.filter((x) => x.ask).map((x) => x.ask), offers: h.filter((x) => x.offer).map((x) => x.offer), blocks: h.filter((x) => x.block).map((x) => x.block) };
+      return { lines: lines.map((x) => x.text), notices: lines.filter((x) => x.say).map((x) => x.say), items: lines.map((x) => ({ text: x.text, ...(x.say ? { say: x.say } : {}), ...(Number.isFinite(x.until) ? { until: x.until } : {}) })), asks: h.filter((x) => x.ask).map((x) => x.ask), offers: h.filter((x) => x.offer).map((x) => x.offer), blocks: h.filter((x) => x.block).map((x) => x.block), ...(h.some((x) => x.closeToo) ? { closeToo: h.filter((x) => x.closeToo).map((x) => x.closeToo) } : {}) };
     });
   }
   const hasHeld = () => get().held.length > 0;
@@ -692,6 +732,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
   /** The open to-do a block is for: of kind commitment. */
   async function openTodo(id) {
     const t = (await todos.all()).find((x) => x.id === id);
+    if (!t && get().links[id]?.droppedOpen) throw new Error(`${quote(get().links[id].title)} was dropped here: its block is already off the calendar, and its task is still open in Super Productivity. update_commitment with status done closes it there.`);
     if (!t) throw new Error(`There's no to-do ${id}. list_commitments shows the ids.`);
     if (t.kind !== 'commitment') throw new Error(`${quote(t.text)} is a reminder, and reminders aren't put on the calendar.`);
     if (t.status !== 'open') throw new Error(`${quote(t.text)} is already done.`);
@@ -1202,7 +1243,8 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       `To-do list, in outline: ${open.length} open: ${count('today')} due today, ${count('week')} due this week, ${count('overdue')} overdue, ${count('none')} without a date.${done ? ` ${done} done today.` : ''}`,
       plan.length ? `Planned for today: ${plan.map((b) => `${span(b)} ${quote(b.title)} [${b.todo}]${b.kept ? ' (slot kept, not booked yet)' : ''}`).join('; ')}.` : 'Nothing is planned for today.',
       ...(taken ? [`${taken} other stretch${taken === 1 ? '' : 'es'} of today ${taken === 1 ? 'is' : 'are'} taken in Super Productivity by tasks that aren't on the to-do list.`] : []),
-      'This outline is all you are given of the list: no other title is sent to you. When they ask what is open or how the list stands, say these numbers and today\'s plan first, and offer the details. A to-do\'s title or id comes from list_commitments with a filter (due, words, quadrant), and only when they ask about those to-dos or name one. The app reminds them itself when a to-do comes due, in its own words, and tells you nothing of it: when they answer such a reminder without naming the to-do ("done", "push it an hour"), find it with list_commitments, due "overdue" or "today".',
+      ...(droppedOpen().length ? [`${droppedOpen().length} to-do${droppedOpen().length === 1 ? ' was' : 's were'} dropped here but ${droppedOpen().length === 1 ? 'its task is' : 'their tasks are'} still open in Super Productivity (list_commitments with words finds ${droppedOpen().length === 1 ? 'it' : 'them'}).`] : []),
+      'This outline is all you are given of the list: no other title is sent to you. When they ask what is open or how the list stands, say these numbers and today\'s plan first; the details are there if they ask. A to-do\'s title or id comes from list_commitments with a filter (due, words, quadrant), and only when they ask about those to-dos or name one. The app reminds them itself when a to-do comes due, in its own words, and tells you nothing of it: when they answer such a reminder without naming the to-do ("done", "push it an hour"), find it with list_commitments, due "overdue" or "today".',
     ].join('\n');
   }
   /** For the morning briefing: the same outline, as a note for the model. */
@@ -1213,7 +1255,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
    *  picks, SP.titlesShown at most, then "and N more". */
   const listTool = {
     name: 'list_commitments',
-    description: `The to-do list. Without a filter: the outline (how many are open, due today, due this week, overdue, without a date, and today's planned blocks), which is what to say first when they ask what is open; then offer the details. With a filter, when they ask about those to-dos or name one: the open to-dos it picks, with their ids, ${SP.titlesShown} at most, then "and N more" (say how many more there are; skip: ${SP.titlesShown} gives the next ones when they ask for them). due: "today", "tomorrow", a weekday, YYYY-MM-DD, "this week", "overdue", or "none" for the ones without a date. words: words from the title (to find the id of a to-do they named). quadrant: a quadrant of the Eisenhower matrix, or "unsorted". Filters given together all have to fit. Never go through the list filter by filter to read it all.`,
+    description: `The to-do list. Without a filter: the outline (how many are open, due today, due this week, overdue, without a date, and today's planned blocks), which is what to say first when they ask what is open; the details are there if they ask. With a filter, when they ask about those to-dos or name one: the open to-dos it picks, with their ids, ${SP.titlesShown} at most, then "and N more" (say how many more there are; skip: ${SP.titlesShown} gives the next ones when they ask for them). due: "today", "tomorrow", a weekday, YYYY-MM-DD, "this week", "overdue", or "none" for the ones without a date. words: words from the title (to find the id of a to-do they named). quadrant: a quadrant of the Eisenhower matrix, or "unsorted". Filters given together all have to fit. Never go through the list filter by filter to read it all.`,
     parameters: z.object({ due: z.string().optional(), words: z.string().max(200).optional(), quadrant: z.enum([...Object.keys(QUADRANT_ARGS), 'unsorted']).optional(), skip: z.number().int().min(0).max(10_000).optional() }),
     execute: async ({ due, words, quadrant: q, skip = 0 } = {}, ctx) => {
       const said = [];
@@ -1244,9 +1286,13 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       picked.sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
       const cal = get(), n = now(), shown = picked.slice(skip, skip + SP.titlesShown), more = picked.length - skip - shown.length;
       log('calendar_listed', { filters: said.length, found: picked.length, shown: shown.length });
-      if (!picked.length) return `No open to-do is ${said.join(', and ')}.${unseen}`;
+      // The owner, 2026-11-28 21:26: to-dos dropped here whose tasks are still open in the app, apart, by their words.
+      const want = words !== undefined && String(words).trim() ? nameWords(words) : null;
+      const dropped = want ? droppedOpen().filter((d) => { const has = nameWords(d.title); return want.every((x) => has.some((h) => h === x || h.startsWith(x))); }) : [];
+      const apart = dropped.length ? `\nDropped here, still open in Super Productivity:\n${dropped.map((d) => `- ${d.id}: ${d.title}`).join('\n')}` : '';
+      if (!picked.length) return `No open to-do is ${said.join(', and ')}.${apart}${unseen}`;
       const line = (t) => { const l = cal.links[t.id]?.local, a = cal.actions.find((x) => x.todo === t.id); return `- ${t.id}: ${t.text}${t.kind === 'reminder' ? ' [reminder]' : ''}${t.due !== null ? ` (due ${dayName(new Date(t.due))}, ${hm(t.due)}${t.due < n ? ', OVERDUE' : ''})` : ''}${l && l.start !== null ? ` (on the calendar ${slot(l)})` : a ? ` (slot kept for ${slot(a)})` : ''}`; };
-      return [`${picked.length} open to-do${picked.length === 1 ? '' : 's'} ${said.join(', and ')}${skip ? `, from the ${nth(skip + 1)} on` : ''}:`, ...shown.map(line), ...(more > 0 ? [`and ${more} more`] : [])].join('\n') + unseen;
+      return [`${picked.length} open to-do${picked.length === 1 ? '' : 's'} ${said.join(', and ')}${skip ? `, from the ${nth(skip + 1)} on` : ''}:`, ...shown.map(line), ...(more > 0 ? [`and ${more} more`] : [])].join('\n') + apart + unseen;
     },
   };
 
@@ -1263,7 +1309,10 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       execute: async ({ kind, ...rest }, ...a) => {
         const was = kind === 'commitment' ? (await todos.all()).find((x) => x.id === rest.id) : null;
         if (was?.kind === 'reminder') { await todos.commit(rest.id); }
+        const link = rest.status === 'dropped' ? get().links[rest.id] : null;
         const said = await t.execute(rest, ...a);
+        // The owner, 2026-11-28 21:26: dropping a to-do whose task Roamies made never leaves that task open in the app unsaid.
+        if (link && link.from !== 'app' && !link.agreed?.done) return `${said} Its task is still open in Super Productivity: the app asks them itself whether to close it there too, so don't ask it or say it is gone there. It stays reachable: update_commitment with status done closes it there.`;
         return was?.kind === 'reminder' ? `${said} It is a to-do now, not a reminder: it stays open until they say it is done.` : was ? `${said} It already was a to-do.` : said;
       },
     };
@@ -1316,6 +1365,12 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       const { todo } = q.data ?? {};
       if ((await offerStands(todo)) === null) return DONE; // done, off the list, sorted elsewhere, or it has a block or a kept slot now
       return { ask: async () => { await askOffer({ todo }, undefined, q); return { say: '' }; } };
+    },
+    async closeToo(q) {
+      const { todo } = q.data ?? {};
+      if (!get().links[todo]?.droppedOpen) return DONE; // closed or gone in the app meanwhile, or marked done here
+      if (!(await up())) return { later: true };
+      return { ask: async () => ({ say: await askCloseToo({ todo }, undefined, q) }) };
     },
     async deleted(q) {
       const { todo } = q.data ?? {};
@@ -1443,5 +1498,5 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return (cal.started ? `- Super Productivity: ${n} to-do${n === 1 ? '' : 's'} mirrored there as tasks (kept in step by the app, both ways).${cal.adopt ? ' Every open task they have in the app is on the to-do list too, whoever made it; the app adds new ones itself.' : ''}` : '- Super Productivity: the to-do list isn\'t mirrored there yet (sync_todos offers it).') + how + waits;
   }
 
-  return { tools, wrap, sync, changed, setLocal, answered, askDeleted, placeKept, kept, blocks, todayArcs, reschedule, resume, dayNote, outline, startup, takeHeld, hasHeld, hasLines, free, askOffer, offerStart, firstRun, adoptable, offerAdopt, live, there, others: () => others, state: get };
+  return { tools, wrap, sync, changed, setLocal, answered, askDeleted, askCloseToo, closeThere, droppedOpen, placeKept, kept, blocks, todayArcs, reschedule, resume, dayNote, outline, startup, takeHeld, hasHeld, hasLines, free, askOffer, offerStart, firstRun, adoptable, offerAdopt, live, there, others: () => others, state: get };
 }

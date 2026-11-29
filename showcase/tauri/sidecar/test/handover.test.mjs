@@ -227,7 +227,7 @@ assert.match(side, /logLine\('handover_failed'[^\n]*\n\s*return false;/, 'part t
 assert.match(side, /freshSession\('day'\);\n\s*if \(msg\) session\.messages = \[\{ role: 'user', content: forClaude\(msg\) \}\];/, 'the new conversation starts with the handover (feature 23: with no private title); the old one gets the memory pass');
 assert.match(side, /!isSummary\(m\) && !isHandover\(m\)/, 'the memory pass skips the handover message');
 assert.ok(!/handoverPartOne[^\n]*session\.messages|content: [^\n]*handoverPartOne/.test(side), 'part one never goes into the conversation');
-assert.match(side, /\.\.\.flow\.tools, \.\.\.handover\.tools\]/, 'item_dealt_with is one of the tools');
+assert.match(side, /\.\.\.flow\.tools, \.\.\.handover\.tools(?:, \.\.\.PHRASE_TOOLS)?\]/, 'item_dealt_with is one of the tools');
 for (const n of ['item_dealt_with', 'link_note', 'notes_for']) assert.ok(codeReference().tools.allowedWhilePiWorks.includes(n), `${n} works while pi is busy, like the notes`);
 assert.match(side, /ownWords = briefing \|\| text\.startsWith\('\('\) \? '' : text;/, 'the owner\'s own words: never a note from the app, nor a briefing (feature 14)');
 assert.match(side, /handover\.checkDone\(todoItems\(\)\); handover\.checkTicks\(\); notes\.pages\.renames\(\);/);

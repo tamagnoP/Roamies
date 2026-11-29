@@ -19,7 +19,7 @@
 // Nothing here goes to the model: not the items, not the count, not the question or its answer. The log has kinds,
 // counts and the one-word reasons only, never text.
 import os from 'node:os';
-import { only, plainNum, unfilled } from './answers.mjs';
+import { SMALL_WORDS, saidAlone } from './phrases.mjs';
 import { SPEAKING_KINDS, loadSettings, readState, writeState } from './pi.mjs';
 import { STAND_CAUGHT, standSummary } from './standdown.mjs';
 
@@ -29,8 +29,8 @@ export const QUEUE_ORDER = ['caught', 'deadlineAtRisk', 'checkIn', 'review', 'ca
 export const WHY = ['stood', 'off', 'away', 'call', 'budget'];
 // Said alone (small words around it are fine), these ask for the queue. Checked here, never by the model.
 export const WAITING_PHRASES = ['anything waiting', 'is anything waiting', 'is there anything waiting', 'anything waiting for me', 'whats waiting', 'what is waiting', 'whats in the queue', 'what is in the queue', 'anything in the queue', 'what did i miss', 'did i miss anything'];
-const WAITING = only(WAITING_PHRASES, plainNum);
-export const isWaitingAsk = (text) => WAITING.test(unfilled(text, plainNum));
+/** Said alone, with the small words every phrase answered by code shares (phrases.mjs; fill: smallFill). */
+export const isWaitingAsk = (text, fill = SMALL_WORDS) => saidAlone(text, WAITING_PHRASES, fill, { repeat: true });
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const STALE_WORDS = { checkIn: ['check-in'], deadlineAtRisk: ['deadline warning'], briefing: ['briefing'], notice: ['notice'] };
