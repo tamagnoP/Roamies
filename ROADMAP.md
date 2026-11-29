@@ -2541,6 +2541,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   - While one isn't in the file: the stricter of its default and what the menu had (kept once in sidekick.json under
     `moved`), with one start-up line naming what to add. While the file can't be used: the strict side.
   - `shortcuts` (talk, typeToAsk, show, askAboutArea, list) in settings.json; the guide's keys step only shows them.
+- **2026-11-29, the owner's queue, item 6** (memory), on `memory-plan`: plan only, nothing built (report
+  `2026-11-29_1408_queue-item-6-memory-plan.md`). "the owner" on disk and the persona's name in the handover; facts
+  tied to a date or a to-do end, a correction retires the fact it corrects, nothing about testing Jarvis is saved,
+  `limits.factsPerRequest`, a monthly keep-or-forget list in Mission Control, nothing deleted without his yes. Waits
+  for his answers to eight questions (Keep in Mission Control would add a sentence to guarantee 11).
 
 ## 6. Still to test
 
