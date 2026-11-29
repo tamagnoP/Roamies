@@ -99,3 +99,12 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   throwaway home and read its error stream before the full run; and keep a module's first log or callback out of the
   caller's loading (after a microtask), as the code it replaces did.
 
+
+## A merge pushed while the full run was still going (the owner's queue, item 1, 2026-11-29)
+
+- **What went wrong:** `fixes-after-install` was fast-forwarded into `next` and pushed while `npm run test:all` was
+  still running in the background; it passed (EXIT 0) a few minutes later, on the same code.
+- **Why:** the run's log and `cargo test`'s were read together, and `cargo test`'s "EXIT 0" was taken for the full
+  run's.
+- **Do differently:** before a merge, wait for the full run's own "EXIT" line in its own log, and name the log file
+  and the commit it ran on in the report.
