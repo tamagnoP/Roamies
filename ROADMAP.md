@@ -2510,6 +2510,21 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 - **2026-11-29, the owner's queue, item 2**: `npm-download` accepted; yes to guarantee 12's new sentence and the line
   in guarantee 1 as written on that branch. `next` merged into `npm-download` (one conflict, in this file only: the
   19:24 and 19:41 entries and the 20:17 to 2026-11-29 entries, kept in date order), then fast-forwarded into `next`.
+- **2026-11-29, the owner's queue, item 3** (his Mission Control screenshots of 2026-11-28 20:40), on `mission-fixes`:
+  - **A, masking:** Safeguards was wrong. It read `masking` from settings.json alone, while Privacy also needed a word
+    on the list. Every state two pages show (masking, pi's sandbox, the local model, the voice) is now worded once in
+    `mission.mjs`, and a test builds every page for 324 combinations and checks that they agree.
+  - **B, the voice:** it showed `voiceFor`, a class. It now shows the settings' voice name.
+  - **C, "null" and "ready":**
+    - "null" came from `replaceChildren(null)` on the page. The same fault was in the top bar.
+    - The local model's "ready" meant nothing: a fallback for a `modelServer.state` that doesn't exist. Now it is
+      off, running, asleep or set up, worked out from the settings and the server Roamies starts, never by asking.
+  - **D, the working day:** clock times. The dials had fallen back to 09:00 to 18:00 with no lunch, because they read
+    "HH:MM" text while `loadSettings` keeps minutes.
+  - **E, hearing:** every way the microphone opens. A clap isn't one: feature 17 isn't built.
+  - **F, left this Mac today:** the line reworded. A call that ended in an error now adds no capture to the ledger.
+  - **G:** report only.
+  - **H, the window and the pill:** a transparent title bar in the dark theme, and the pill in the instrument colours.
 
 ## 6. Still to test
 

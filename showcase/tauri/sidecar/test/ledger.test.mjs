@@ -17,6 +17,12 @@ assert.deepEqual(KINDS, ['request', 'briefing', 'piSummary', 'piUpdate', 'fold',
 for (const [m, want] of [['/Users/office/.cache/huggingface/hub/models--mlx-community--gemma-4-e4b-it-4bit/snapshots/475b9088', 'gemma-4-e4b-it-4bit'], ['/Users/office/models/my-gemma', 'my-gemma'], ['~/m/x', 'x'], ['C:\\Users\\o\\m', 'm'], ['e4b', 'e4b'], ['mlx-community/gemma-4-e4b-it-4bit', 'mlx-community/gemma-4-e4b-it-4bit'], ['claude-sonnet-5-5', 'claude-sonnet-5-5']]) assert.equal(shortModel(m), want, m);
 assert.equal(ledgerLine({ kind: 'warmup', where: 'mac', model: '/Users/office/models/my-gemma' }).model, 'my-gemma');
 assert.deepEqual(countTools(['take_screenshot', 'read_window', 'see_photo', 'read_window', 'write_note']), { screenshots: 1, photos: 1, windowTexts: 2 });
+// A call that ended in an error carried nothing, so it isn't counted (the owner, 2026-11-29: 3 calls, one failed)
+assert.deepEqual(countTools(['take_screenshot', 'take_screenshot', 'take_screenshot', 'read_window'], ['take_screenshot', 'read_window']), { screenshots: 2, photos: 0, windowTexts: 0 });
+assert.deepEqual(countTools(['see_photo'], ['take_screenshot', '']), { screenshots: 0, photos: 1, windowTexts: 0 }, 'a failure of another tool takes nothing off');
+{ const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /if \(e\.isError\) use\.failed\.push\(toolNames\.get\(e\.toolCallId\) \?\? ''\);/, 'each failed call, by name, as it ends');
+  assert.match(side, /\.\.\.countTools\(u\.names, u\.failed\)/, 'and taken off the ledger line'); }
 
 // The file: appended, read back, pruned after limits.ledgerDays, never with content.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-')), file = path.join(dir, 'ledger.jsonl');

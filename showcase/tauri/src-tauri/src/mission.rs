@@ -41,7 +41,8 @@ pub(crate) fn show(app: &AppHandle) {
         bring_back(app);
         return;
     }
-    let b = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("mission/index.html".into()))
+    #[allow(unused_mut)]
+    let mut b = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("mission/index.html".into()))
         .title("Mission Control")
         .inner_size(W, H)
         .min_inner_size(900.0, 640.0)
@@ -49,7 +50,14 @@ pub(crate) fn show(app: &AppHandle) {
         .background_color(tauri::window::Color(6, 9, 15, 255))
         .content_protected(HIDE.load(Ordering::SeqCst))
         .visible(true)
-        .focused(true);
+        .focused(true)
+        .theme(Some(tauri::Theme::Dark));
+    // The owner, 2026-11-29: no white title bar over the dark page. Transparent, so the window's own colour (the
+    // page's ground) shows through, with the dark theme's title and buttons.
+    #[cfg(target_os = "macos")]
+    {
+        b = b.title_bar_style(tauri::TitleBarStyle::Transparent);
+    }
     match b.build() {
         Ok(w) => {
             TOLD.store(false, Ordering::SeqCst);
@@ -160,9 +168,20 @@ mod tests {
     }
 
     #[test]
+    fn the_title_bar_is_dark_like_the_page() {
+        let src = include_str!("mission.rs");
+        let build = &src[src.find("let mut b = WebviewWindowBuilder").unwrap()..src.find("match b.build()").unwrap()];
+        assert!(build.contains(".theme(Some(tauri::Theme::Dark))"), "the dark theme's title and buttons");
+        assert!(build.contains("b.title_bar_style(tauri::TitleBarStyle::Transparent)"), "transparent over the window's colour");
+        assert!(build.contains(".background_color(tauri::window::Color(6, 9, 15, 255))"), "which is the page's ground, #06090F");
+        let css = include_str!("../../../mission/mission.css");
+        assert!(css.contains("--ground: #06090F"), "the page's ground is the window's colour");
+    }
+
+    #[test]
     fn a_minimised_window_is_brought_back_by_every_way_in() {
         let src = include_str!("mission.rs");
-        let show_fn = &src[src.find("pub(crate) fn show(").unwrap()..src.find("let b = WebviewWindowBuilder").unwrap()];
+        let show_fn = &src[src.find("pub(crate) fn show(").unwrap()..src.find("let mut b = WebviewWindowBuilder").unwrap()];
         assert!(show_fn.contains("w.unminimize()") && show_fn.contains("bring_back(app);"), "the open window: unminimised and brought back");
         let back = &src[src.find("fn bring_back(").unwrap()..src.find("/// Closes it for good").unwrap()];
         let (act, deminiaturize, front) = (back.find("activateIgnoringOtherApps").unwrap(), back.find("deminiaturize:").unwrap(), back.find("makeKeyAndOrderFront:").unwrap());

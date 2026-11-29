@@ -1,9 +1,14 @@
-// The listening indicator: a small pixel pill of voice bars that rides beside the cursor while ⌃⌥ is
+// The listening indicator: a small box of voice bars that rides beside the cursor while ⌃⌥ is
 // talking, so nothing else pops up. Bars follow the mic level; after letting go they shrink to dots that
 // keep following and pulse until the sidekick starts answering (handoff), which then appears on that spot
 // and stays put. Never takes the mouse, follows the cursor across screens.
 import AppKit
 import QuartzCore
+
+// The owner, 2026-11-29: in the instrument colours of the orb and Mission Control (#06090F ground, #62D5F8 accent),
+// square-cornered and flat, no glow.
+private let ground = CGColor(srgbRed: 0x06 / 255, green: 0x09 / 255, blue: 0x0F / 255, alpha: 0.94)
+private let instrumentAccent = CGColor(srgbRed: 0x62 / 255, green: 0xD5 / 255, blue: 0xF8 / 255, alpha: 1)
 
 final class Wave {
     private static let w: CGFloat = 50, h: CGFloat = 24, barW: CGFloat = 3, gap: CGFloat = 2.5, minH: CGFloat = 4, maxH: CGFloat = 16
@@ -38,40 +43,21 @@ final class Wave {
         view.wantsLayer = true
         let root = view.layer!
         let pill = CAShapeLayer()
-        pill.path = Self.pixelPill(CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5))
-        pill.fillColor = CGColor(srgbRed: 0x05 / 255, green: 0x12 / 255, blue: 0x14 / 255, alpha: 0.94)
-        pill.strokeColor = CGColor(srgbRed: 0x4f / 255, green: 0xbf / 255, blue: 0xa9 / 255, alpha: 1)
+        pill.path = CGPath(rect: CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5), transform: nil)
+        pill.fillColor = ground
+        pill.strokeColor = instrumentAccent
         pill.lineWidth = 1
         root.addSublayer(pill)
         let host = CALayer()
         host.frame = root.bounds
-        host.shadowColor = CGColor(srgbRed: 0x78 / 255, green: 1, blue: 0xe2 / 255, alpha: 1)
-        host.shadowOpacity = 0.8
-        host.shadowRadius = 3
-        host.shadowOffset = .zero
         root.addSublayer(host)
         bars = (0 ..< Self.shape.count).map { _ in
             let b = CALayer()
-            b.backgroundColor = CGColor(srgbRed: 0x78 / 255, green: 1, blue: 0xe2 / 255, alpha: 1)
+            b.backgroundColor = instrumentAccent
             host.addSublayer(b)
             return b
         }
         panel.contentView = view
-    }
-
-    /// The Roamies pixel frame: corners cut in two 2-pt steps (same as the setup guide's .px boxes).
-    private static func pixelPill(_ r: CGRect) -> CGPath {
-        let s: CGFloat = 2, (x0, y0, x1, y1) = (r.minX, r.minY, r.maxX, r.maxY)
-        let pts: [(CGFloat, CGFloat)] = [
-            (x0 + 2 * s, y0), (x1 - 2 * s, y0), (x1 - 2 * s, y0 + s), (x1 - s, y0 + s), (x1 - s, y0 + 2 * s), (x1, y0 + 2 * s),
-            (x1, y1 - 2 * s), (x1 - s, y1 - 2 * s), (x1 - s, y1 - s), (x1 - 2 * s, y1 - s), (x1 - 2 * s, y1), (x0 + 2 * s, y1),
-            (x0 + 2 * s, y1 - s), (x0 + s, y1 - s), (x0 + s, y1 - 2 * s), (x0, y1 - 2 * s), (x0, y0 + 2 * s), (x0 + s, y0 + 2 * s),
-            (x0 + s, y0 + s), (x0 + 2 * s, y0 + s),
-        ]
-        let p = CGMutablePath()
-        p.addLines(between: pts.map { CGPoint(x: $0.0, y: $0.1) })
-        p.closeSubpath()
-        return p
     }
 
     func show() {

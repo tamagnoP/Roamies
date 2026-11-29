@@ -95,13 +95,13 @@
     $('nav').replaceChildren(...page.nav.map((n) => el('li', {}, el('button', { type: 'button', 'aria-current': n.id === page.id ? 'page' : null, onclick: () => go(n.id) }, n.title))));
     const h = page.header;
     $('brand-sub').textContent = `${h.name} · this Mac`;
-    $('top').replaceChildren(
+    $('top').replaceChildren(...[
       el('div', { class: 'who' }, el('span', { class: 'name' }, h.name), el('span', { class: `state tone-${h.tone}`, role: 'status' }, h.state)),
       el('p', { class: 'when' }, h.when), el('div', { class: 'spacer' }), h.unasked ? el('p', { class: 'unasked' }, h.unasked) : null,
-      h.standDown ? button(h.standDown) : null);
+      h.standDown ? button(h.standDown) : null].filter(Boolean)); // replaceChildren writes a null as the text "null"
     const cols = page.columns ?? [];
     const grid = el('div', { class: 'cols', style: `grid-template-columns: repeat(${Math.max(1, cols.length)}, minmax(0, 1fr))` }, cols.map((c) => el('div', { class: 'col' }, c.map(panel))));
-    $('page').replaceChildren(el('h1', { class: 'title' }, page.title), page.lead ? el('p', { class: 'lead' }, page.lead) : null, grid);
+    $('page').replaceChildren(...[el('h1', { class: 'title' }, page.title), page.lead ? el('p', { class: 'lead' }, page.lead) : null, grid].filter(Boolean));
     document.title = `Mission Control · ${page.title}`;
   }
 

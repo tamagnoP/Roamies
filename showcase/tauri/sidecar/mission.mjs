@@ -36,6 +36,54 @@ const dayOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad
 const clip = (s, n = 160) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const row = (k, v, o = {}) => ({ k, v: String(v ?? ''), ...o });
 const act = (a, label, o = {}) => ({ act: a, label, ...o });
+/** Minutes since midnight (as loadSettings keeps calendar times) or "HH:MM" → minutes, or null. */
+const minutesOf = (v) => { if (Number.isFinite(v)) return v; const x = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? '')); return x ? +x[1] * 60 + +x[2] : null; };
+/** A calendar time as a clock time: 540 → "09:00". */
+export const clock = (v) => { const m = minutesOf(v); return m == null ? '' : `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
+/** Settings' working day in clock times: "09:00 to 18:00 · lunch 12:30 to 13:30". */
+export const workingDay = (c) => (c ? `${clock(c.dayStart)} to ${clock(c.dayEnd)}${Array.isArray(c.lunch) && c.lunch.length === 2 ? ` · lunch ${clock(c.lunch[0])} to ${clock(c.lunch[1])}` : ''}` : '');
+
+// ---- states more than one page shows: each worded once, here, so no two pages can disagree (the owner, 2026-11-29)
+/** Masking: on only when it is on in settings.json and its list has a word that is used. s.masking: { setting (true,
+ *  false, or null when settings.json can't be read), groups: { people: n, … } (the usable entries, counted) }. */
+export function maskingState(s) {
+  const m = s.masking ?? {}, total = Object.values(m.groups ?? {}).reduce((a, n) => a + n, 0);
+  if (m.setting == null) return { on: null, word: '', words: '', line: '' };
+  if (m.setting === false) return { on: false, word: 'off', words: 'none used: masking is off in settings.json', line: 'off in settings.json' };
+  return total ? { on: true, word: 'on', words: plural(total, 'word'), line: `on, ${plural(total, 'word')}` } : { on: false, word: 'off', words: 'none listed', line: 'off, no words listed' };
+}
+/** pi's sandbox: s.sandbox true, false, or null when settings.json can't be read. */
+export const sandboxState = (s) => (s.sandbox == null ? { on: null, word: '' } : { on: !!s.sandbox, word: s.sandbox ? 'on' : 'off' });
+/** The voice that speaks: s.voice { engine, kokoro (its voice name), mac (the Mac voice's name) }. */
+export function voiceName(s) {
+  const v = s.voice ?? {};
+  if (v.engine === 'kokoro') return `Kokoro, ${v.kokoro || 'its voice'}`;
+  return `the Mac's voice${v.mac ? `, ${v.mac}` : ''}`;
+}
+/** The local model, from settings and the server Roamies starts, never by asking it (guarantee 11). s.local:
+ *  { address (local.address, '' when off), own (Roamies starts the server at that address), running (that server is
+ *  running), model (local.start.model when Roamies starts it, else local.model), last (ms of its last ledger line) }. */
+export function localState(s) {
+  const l = s.local ?? {};
+  if (!l.address) return { word: 'off', model: 'none', where: 'not set', means: 'Off: local.address in settings.json is empty, so no local model is used.' };
+  const model = l.model || "the server's first model";
+  if (l.own) return l.running
+    ? { word: 'running', model, where: l.address, means: 'Running: Roamies started its server, and it is up now.' }
+    : { word: 'asleep', model, where: l.address, means: 'Asleep: Roamies starts its server at the next request that needs it.' };
+  return { word: 'set up', model, where: l.address, means: "Set up: your own server at this address. Whether it is up isn't checked from here, since that would be a request to it." };
+}
+/** Every way the microphone can open, from the switches and settings that govern each (s.hearing). */
+export function hearingRows(s) {
+  const h = s.hearing ?? {}, secs = `${num(h.seconds ?? 10)} s`;
+  if (!h.keys) return [row('The microphone opens', 'never: Talk keys are off in the icon\'s menu')];
+  return [
+    row('Talk keys', `while you hold ${h.keys}`),
+    row('A question with buttons', `for ${secs} after it is said, when you asked by voice`),
+    row(`${s.name || 'Jarvis'}'s own question`, h.autoListen && h.questions ? `for ${secs} after it is said, when you asked by voice` : `off: needs ${[h.autoListen ? '' : 'Auto-listen in the icon\'s menu', h.questions ? '' : 'autoListenQuestions in settings.json'].filter(Boolean).join(' and ')}`),
+    ...(h.snap ? [row('Ask About an Area', `up to ${num(h.snapSeconds ?? 12)} s after ${h.snap}, for what goes with the picture`)] : []),
+    row('A clap', 'no: hands-free wake is not built'),
+  ];
+}
 
 /** The header every page shares: the name, the orb's state, the date and time, the speaking budget, Stand down. */
 export function header(s) {
@@ -142,9 +190,9 @@ function overview(s) {
         handoverPanel(s),
       ],
       [
-        { title: 'Systems', rows: [row('Answering', s.answering ?? ''), row('Local model', s.local?.state ?? ''), row('Voice', s.voice ?? ''), row('Pi', s.pi?.busy ? 'working' : 'idle'), row('Roamies itself', processRows(s), { mono: true })] },
+        { title: 'Systems', rows: [row('Answering', s.answering ?? ''), row('Local model', localState(s).word), row('Voice', voiceName(s)), row('Pi', s.pi?.busy ? 'working' : 'idle'), row('Roamies itself', processRows(s), { mono: true })] },
         { title: 'This Mac', rows: s.machine ? [row('Memory', `${gb(s.machine.used)} of ${gb(s.machine.total)}`, { mono: true }), row('Disk', s.machine.diskFree != null ? `${gb(s.machine.diskFree)} free` : '', { mono: true }), row('Swap', s.machine.swap ? gb(s.machine.swap) : 'none', { mono: true })] : [] },
-        { title: 'Left this Mac today', big: num(t.out.length), bigNote: `requests to ${s.providerLabel ?? 'Anthropic'} · ${num(t.sent)} tokens${t.caps ? ` · ${plural(t.caps, 'with a screen capture', 'with screen captures')}` : ''}`, rows: t.out.slice(-3).reverse().map((l) => row(hm(l.t), `${tokensOf(l)} tokens${(l.captures?.screenshots ?? 0) + (l.captures?.marked ?? 0) ? ' · screen capture' : ''}`, { mono: true })), note: 'Sizes and times only. Nothing else left the Mac.' },
+        { title: 'Left this Mac today', big: num(t.out.length), bigNote: `requests to ${s.providerLabel ?? 'Anthropic'} · ${num(t.sent)} tokens${t.caps ? ` · ${plural(t.caps, 'screen capture')}` : ''}`, rows: t.out.slice(-3).reverse().map((l) => row(hm(l.t), `${tokensOf(l)} tokens${(l.captures?.screenshots ?? 0) + (l.captures?.marked ?? 0) ? ' · screen capture' : ''}`, { mono: true })), note: 'This list shows only the time and size of each request, never what was in it.' },
         { title: 'Authority', groups: [{ title: 'Does when told', lines: ['reads, reminders, the calendar'] }, { title: 'Asks first', lines: ['edits through pi, a named note'] }, { title: 'Never', lines: ['deletes, the network, an app you didn\'t name'] }] },
       ],
     ],
@@ -153,7 +201,7 @@ function overview(s) {
 
 /** The dial: the working day from calendar.dayStart to dayEnd, its blocks and the now line (minutes since midnight). */
 export function dial(s) {
-  const c = s.calendar ?? {}, m = (hhmm) => { const x = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm ?? '')); return x ? +x[1] * 60 + +x[2] : null; };
+  const c = s.calendar ?? {}, m = minutesOf;
   const start = m(c.dayStart) ?? 540, end = m(c.dayEnd) ?? 1080, mins = (ms) => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
   const now = mins(s.now);
   return {
@@ -183,8 +231,8 @@ function privacy(s) {
   const t = ledgerTotals(s), today = todayLedger(s).slice().reverse();
   const p = s.privateItems ?? { todos: 0, notes: 0 };
   const shown = s.privateShown ?? null;
-  const masking = s.masking ?? { on: false, groups: {} };
-  const groups = Object.entries(masking.groups ?? {}).filter(([, n]) => n > 0).map(([g, n]) => `${num(n)} ${g}`);
+  const masking = maskingState(s);
+  const groups = Object.entries(s.masking?.groups ?? {}).filter(([, n]) => n > 0).map(([g, n]) => `${num(n)} ${g}`);
   return {
     lead: 'What left this Mac today, and what never does.',
     columns: [
@@ -203,7 +251,7 @@ function privacy(s) {
           note: `${plural(p.todos, 'private to-do')}, ${plural(p.notes, 'private note')}. Claude gets the count, never a title.`,
           ...(shown ? { items: shown.map((x) => ({ text: x })), actions: [act('hide_private', 'Hide them')] } : { actions: p.todos + p.notes ? [act('show_private', 'Show them here')] : [] }) },
         { title: 'Masking', chip: { text: masking.on ? 'On' : 'Off', tone: masking.on ? 'accent' : '' },
-          rows: [row('Words', groups.length ? `${num(Object.values(masking.groups).reduce((a, n) => a + n, 0))}: ${groups.join(', ')}` : 'none listed')],
+          rows: [row('Words', masking.on ? `${masking.words}: ${groups.join(', ')}` : masking.words)],
           note: `${t.swaps ? `Swapped for stand-ins ${plural(t.swaps, 'time')} in ${plural(t.masked, 'request')} today; ${num(t.back)} swapped back. ` : ''}Not masked: pictures, what pi sends, words not on your list, words misheard.` },
         { title: 'Files', note: "A file's contents go to a model only when you name it or say yes. Finding a file by name never asks a model." },
       ],
@@ -227,12 +275,12 @@ function models(s) {
     columns: [
       [
         { title: s.answering ?? 'Claude', rows: [row('Model', s.model ?? 'not signed in'), row('Reached through', s.reach ?? ''), row('Conversation', s.conversation ?? '', { mono: true })] },
-        { title: `Local model · ${s.local?.state ?? 'off'}`, rows: [row('Model', s.local?.model ?? ''), row('Where', s.local?.address ?? '', { mono: true }), row('Used when', 'Claude can\'t be reached, or private mode'), row('Last used', s.local?.last ? hm(s.local.last) : 'not today')] },
+        ((l) => ({ title: `Local model · ${l.word}`, rows: [row('Model', l.model), row('Where', l.where, { mono: true }), row('Used when', 'Claude can\'t be reached, or private mode'), row('Last used', s.local?.last && dayOf(s.local.last) === dayOf(s.now) ? hm(s.local.last) : 'not today')], note: l.means }))(localState(s)),
         ...(tm ? [lastRequest(tm)] : []),
       ],
       [
-        { title: 'Voice', rows: [row('Speaks with', s.voice ?? ''), row('Helper', s.voiceHelper ?? ''), row('If it fails', "the Mac's own voice")], actions: [act('test_line', 'Say a test line')] },
-        { title: 'Hearing', rows: [row('Recognised by', 'this Mac, never sent out'), row('The microphone opens', s.hearing ?? ''), row('Right now', s.mic ? 'open' : 'closed')] },
+        { title: 'Voice', rows: [row('Speaks with', voiceName(s)), row('Helper', s.voiceHelper ?? ''), row('If it fails', "the Mac's own voice")], actions: [act('test_line', 'Say a test line')] },
+        { title: 'Hearing', rows: [row('Recognised by', 'this Mac, never sent out'), ...hearingRows(s), row('Right now', s.mic ? 'open' : 'closed')] },
         { title: 'Answered by code, no model', words: s.phrases ?? [] },
       ],
     ],
@@ -252,8 +300,8 @@ function piPage(s) {
       ],
       [
         { title: 'Where it works', rows: [row('Project', p.project ?? '', { mono: true }), row('Other projects', plural(p.projects ?? 0, 'listed', 'listed')), row('Read-only folders', plural(p.readOnly ?? 0, 'listed', 'listed')), row('Time limit', p.maxMinutes ? `${num(p.maxMinutes)} minutes` : ''), row('Docker here', p.docker ? 'allowed' : 'not allowed')] },
-        { title: 'The sandbox', chip: { text: p.sandbox ? 'on' : 'off', tone: p.sandbox ? 'accent' : 'amber' },
-          note: p.sandbox ? "Pi may write only in the project. It can't read your keys, your settings or Roamies' own records. When pi stops, everything its commands started is ended. Not stopped by the sandbox: pi's commands can signal your other processes; Docker containers keep running." : 'The sandbox is off in settings.json: pi runs with your full access.' },
+        { title: 'The sandbox', chip: { text: sandboxState(s).word, tone: sandboxState(s).on ? 'accent' : 'amber' },
+          note: sandboxState(s).on === null ? "settings.json can't be read, so pi isn't started." : sandboxState(s).on ? "Pi may write only in the project. It can't read your keys, your settings or Roamies' own records. When pi stops, everything its commands started is ended. Not stopped by the sandbox: pi's commands can signal your other processes; Docker containers keep running." : 'The sandbox is off in settings.json: pi runs with your full access.' },
         { title: 'Stop', actions: [act('pi_stop', 'Stop pi now', { tone: 'amber', disabled: !p.busy })], note: p.busy ? 'Pi is working.' : 'Pi is idle.' },
       ],
     ],
@@ -290,7 +338,7 @@ export function guarantees(s) {
     { n: 6, text: 'Apps are opened by name only', sub: 'Clicks and typing happen only in the app in front, and only when asked.' },
     { n: 7, text: "pi never starts in the folder that holds your settings", sub: '' },
     { n: 8, text: 'The microphone opens by itself only to hear an answer', sub: `For ${num(g.answerWindow ?? 10)} seconds after a question. Anything that is not an answer is discarded.` },
-    { n: 9, text: 'Words on your masking list never go to the provider', sub: '', state: g.masking == null ? null : g.masking ? 'on' : 'off' },
+    { n: 9, text: 'Words on your masking list never go to the provider', sub: '', state: maskingState(s).word || null },
     { n: 10, text: "What Roamies says about pi's work never repeats a command", sub: 'And five events are always said: a package installed, a file deleted or moved, an unnamed file changed, the network reached, anything pushed.' },
     { n: 11, text: 'Mission Control only shows', sub: 'Opening it asks no model, sends nothing, adds no ledger line and writes no setting. Private titles stay in this window.' },
     { n: 12, text: `Roamies talks only to ${s.providerLabel ?? 'Anthropic'} and the local model`, sub: 'A sign-in, key or model for any other provider is refused before anything is stored. Below that, every connection Roamies opens is checked against Anthropic\'s API and this Mac; anything else is refused, logged and said once. The one exception: the claude program\'s download from registry.npmjs.org, at a sign-in, only after your yes.' },
@@ -305,7 +353,7 @@ function safeguards(s) {
       [{ title: 'The guarantees', list: guarantees(s).map((x) => ({ n: pad(x.n), text: x.text, sub: x.sub, state: x.state ?? null })) }],
       [
         { title: 'Never looked at', words: g.neverLookNames ?? [], note: 'Never captured, read or worked in, by name and by window.' },
-        { title: 'Checked now', rows: [row('pi\'s sandbox', g.sandbox == null ? '' : g.sandbox ? 'on' : 'off'), row('Masking', g.masking == null ? '' : g.masking ? 'on' : 'off'), row('settings.json', s.settingsProblem ? 'can\'t be used' : `${num((s.missing ?? []).length)} missing`)] },
+        { title: 'Checked now', rows: [row('pi\'s sandbox', sandboxState(s).word), row('Masking', maskingState(s).line), row('settings.json', s.settingsProblem ? 'can\'t be used' : `${num((s.missing ?? []).length)} missing`)] },
         { title: 'Not covered', note: "pi and the claude program are separate programs with their own connections; Roamies can't see what they send. Nor are the browser it opens links in, the natural voice's helper, the local model's server, or the app's own window." },
       ],
     ],

@@ -41,8 +41,12 @@ export function ledgerLine({ t = Date.now(), kind, where = 'provider', provider 
   const tok = { new: n(tokens.new), cacheRead: n(tokens.cacheRead), cacheWrite: n(tokens.cacheWrite), out: n(tokens.out) };
   return { t, kind, where: where === 'mac' ? 'mac' : 'provider', provider: String(provider).slice(0, 40), model: shortModel(model).slice(0, 80), tokens: tok, captures: { marked: n(marked), screenshots: n(screenshots), photos: n(photos) }, windowTexts: n(windowTexts), fileTexts: n(fileTexts), fileChars: n(fileChars), noteTexts: n(noteTexts), noteChars: n(noteChars), swaps: n(swaps), swapsBack: n(swapsBack), private: !!priv };
 }
-/** The captures and window texts in a request's tool calls (names only). → { screenshots, photos, windowTexts } */
-export function countTools(names = []) {
+/** The captures and window texts in a request's tool calls (names only), less the calls that ended in an error
+ *  (failed: their names, once per failed call), which carried nothing (the owner, 2026-11-29).
+ *  → { screenshots, photos, windowTexts } */
+export function countTools(all = [], failed = []) {
+  const names = [...all];
+  for (const f of failed) { const i = names.indexOf(f); if (i >= 0) names.splice(i, 1); }
   return { screenshots: names.filter((x) => x === 'take_screenshot').length, photos: names.filter((x) => x === 'see_photo').length, windowTexts: names.filter((x) => WINDOW_TOOLS.has(x)).length };
 }
 

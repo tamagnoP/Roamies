@@ -577,7 +577,7 @@ faces, hands, acts and sounds are deleted. The credit stays: "Based on Roamies b
   | State | What is drawn | Moves? |
   | --- | --- | --- |
   | At rest | the centre rings and the particles, still | no |
-  | Listening | a bright open ring; the particles ripple with the microphone's level. Opened by an answer window, the ring drains from the top with the window's time left, over a faint ring (a reopened window goes on from what it has left); opened by a clap or the talk keys, or taken over by a key press, it stays whole | yes |
+  | Listening | a bright open ring; the particles ripple with the microphone's level. Opened by an answer window, the ring drains from the top with the window's time left, over a faint ring (a reopened window goes on from what it has left); opened by the talk keys or Ask About an Area, or taken over by a key press, it stays whole | yes |
   | Thinking (a request, a tool call) | one arc travelling round a dotted ring | yes |
   | Speaking (the reply's words or voice) | five bars that follow the voice's loudness | yes |
   | Waiting on you | an amber half ring and the quiet queue's count ("9+" past nine) | no |
@@ -669,6 +669,32 @@ running behind it.
   with the route. `timing.mjs` keeps that one line in memory whether or not `measureRequests` is on; it is written
   to the log only while that is on, as before.
 - **Masking:** the Privacy page shows how many words each group has, never the words.
+- **One state, one wording** (the owner, 2026-11-29): a state shown on more than one page is worded once in
+  `mission.mjs`, so two pages can't disagree:
+  - **Masking** (Privacy, guarantee 09 on Safeguards, and its Checked now row) is on only when it is on in settings.json
+    *and* the list has a word that is used. On in settings with nothing listed shows "off, no words listed", since
+    nothing is masked.
+  - **pi's sandbox:** the Pi page and Safeguards.
+  - **The local model:** Overview and Models and voice. Its word comes from the settings and the server Roamies starts,
+    never by asking the server:
+    - "off": `local.address` is empty;
+    - "running": Roamies started its server and it is up;
+    - "asleep": Roamies starts it at the next request that needs it;
+    - "set up": your own server at that address, not checked from here.
+
+    Model and Where are always filled, and the panel says what its word means. Last used is the time of today's last
+    request answered on this Mac.
+  - **The voice:** Overview and Models and voice. It is the voice's name from the settings (`Kokoro, bm_george`, or
+    the Mac's voice and its name).
+- **The working day** on Settings and the dials is shown in clock times ("09:00 to 18:00 · lunch 12:30 to 13:30").
+- **Hearing,** on Models and voice, lists every way the microphone opens, each with the switch or setting it needs:
+  - the talk keys;
+  - a question with buttons, after it is said, when you asked by voice;
+  - Jarvis's own question, which needs Auto-listen in the icon's menu and `autoListenQuestions`;
+  - Ask About an Area, for up to 12 s for what goes with the picture.
+
+  A clap doesn't open it: hands-free wake (feature 17) isn't built. With Talk keys off it never opens.
+- **The title bar** is transparent over the window's own colour (the page's ground, #06090F), in the dark theme.
 - **Screenshots:** Roamies' own screenshots leave every Roamies window out, Mission Control included
   (`shared/shot.swift`, `isOurs`); the only window kept in one is the pen's panel when you ask about what you drew.
   On macOS 13, where ScreenCaptureKit isn't available, the fallback (`screencapture`) can't leave Roamies out, so
@@ -763,7 +789,8 @@ the pointer, followed it, and hopped out of its way; in these two sizes it now d
   rests. Esc closes what it is saying; it no longer sends the character away.
 - **The show/hide key** (⌃⌥S unless you changed it) still sends it away and brings it back; "Show …" in the menu
   brings it back too. Sent away, it also comes back for the next thing it has to say.
-- **Voice.** While you talk, the voice bars show beside the pointer as before; the answer appears at home.
+- **Voice.** While you talk, the voice bars show beside the pointer as before; the answer appears at home. They are in
+  the instrument colours (the owner, 2026-11-29): a square, flat box on the #06090F ground, with an #62D5F8 outline and bars.
 - **Type to ask** opens beside the pointer, as before.
 - **The cursor size** is unchanged: hidden until needed, beside the pointer, following it.
 - **Screenshots.** Nothing changes about when the screen is captured. Screenshots of the whole screen leave every
@@ -2019,7 +2046,7 @@ request fails with a network error before any reply; and in private mode. A slow
   a reply ("it defines split(threshold=0.6)") is not taken for one.
 - **The ledger.** One line per request to any model in `~/.gg/sidekick/ledger.jsonl`, beside `usage.jsonl`: when, the
   kind, where it went (the provider, or this Mac), the model, its tokens, how many screen captures and window texts it
-  carried, the file texts and note texts it carried with their characters (feature 14), the masking list's swaps
+  carried (a call that ended in an error carried none and isn't counted; the owner, 2026-11-29), the file texts and note texts it carried with their characters (feature 14), the masking list's swaps
   (feature 34, counts only), whether it was private.
   Never any content. Kept `limits.ledgerDays` (90) days. "What left the Mac today?"
   is answered from it by code and sent to no model, typed or spoken, like "review my day" and "anything waiting?";

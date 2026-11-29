@@ -750,6 +750,41 @@ After your answers of 2026-11-29 (the queue, item 1):
 17. **The list's outline.** Ask "what's on my list?". You should see: the numbers and today's plan, with no "Shall I
     go through them?" at the end (the details are there if you ask).
 
+### Mission Control after the screenshots of 2026-11-28 20:40 (queue item 3)
+
+1. **The title bar.** Open Mission Control. You should see: the title bar dark like the page (no white band), with
+   the usual coloured buttons and a light title.
+2. **No "null".** On the Overview you should see: no "null" under the heading or in the top bar. Stand down from
+   the header too: the top bar shows "Stood down" and no "null".
+3. **Masking (A).** With your masking list empty and `masking` true, you should see:
+   - Privacy: "Masking Off", Words "none listed";
+   - Safeguards: guarantee 09 "off", and Checked now "Masking off, no words listed".
+
+   Add one throwaway word to `mask.other` and reopen Mission Control. Both pages say "on" and "1 word". Take the word
+   out again afterwards.
+4. **The voice (B).** Overview → Systems → Voice, and Models and voice → Speaks with. You should see: "Kokoro,
+   bm_george" (or your voice's name) in both, and no source text.
+5. **The local model (C).** Models and voice → Local model. You should see:
+   - a word (off, running, asleep or set up), the same as on the Overview;
+   - Model and Where filled;
+   - a line saying what the word means.
+
+   With `local.address` empty it says "off".
+6. **The working day (D).** Settings → As they are now → Working day. You should see clock times, for example
+   "09:00 to 18:00 · lunch 12:30 to 13:30". The dials on Overview and Today begin and end at your own day's times,
+   with lunch shown.
+7. **Hearing (E).** Models and voice → Hearing. You should see one row each for:
+   - Talk keys;
+   - A question with buttons;
+   - Jarvis's own question (with what it needs when it is off);
+   - Ask About an Area;
+   - "A clap: no: hands-free wake is not built".
+8. **Left this Mac today (F).** Overview. The line under the list should read "This list shows only the time and size
+   of each request, never what was in it." Ask "what's on my screen?" while a never-look app fills the screen, so the
+   capture is refused. You should see: the request is counted, but no screen capture is added for it.
+9. **The listening pill (H).** Hold the talk keys. You should see: the bars beside the pointer in a square, flat,
+   dark box with a light-blue outline and light-blue bars (the orb's colours), with no green and no glow.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

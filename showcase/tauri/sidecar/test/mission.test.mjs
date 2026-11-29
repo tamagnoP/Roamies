@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ACTS, OPENABLE, PAGES, TIMED, TITLES, buildPage, dial, guarantees, maskGroups } from '../mission.mjs';
+import { ACTS, OPENABLE, PAGES, TIMED, TITLES, buildPage, clock, dial, guarantees, hearingRows, localState, maskGroups, maskingState, sandboxState, voiceName, workingDay } from '../mission.mjs';
 import { isMissionClose, isMissionOpen } from '../phrases.mjs';
 import { STAND_FILL, isStandDown } from '../standdown.mjs';
 
@@ -40,7 +40,7 @@ const fx = {
   recent: [{ kind: 'said', text: 'Epoch 40 of 60, sir.', at: at(14, 4) }, { kind: 'ask', text: 'How is the run going?', at: at(14, 4) }],
   approval: { prompt: 'Add a plot of Dice per epoch to report.md', mode: 'edit', project: '~/Projects/seg', followUp: false, auto: 0 },
   queue: [{ kind: 'checkin', text: 'Check-in: figure for panel 2' }],
-  calendar: { dayStart: '09:00', dayEnd: '18:00', lunch: ['12:30', '13:30'] },
+  calendar: { dayStart: 540, dayEnd: 1080, lunch: [750, 810] }, // as loadSettings keeps it: minutes since midnight
   blocks: [{ start: at(14, 0), end: at(15, 30), title: 'Retrain on plate 4', done: false }, { start: at(16, 0), end: at(17, 30), title: '[private]', done: false }, { start: at(9, 0), end: at(10, 30), title: 'State of the art', done: true }],
   dueItems: [{ title: 'Finish the state of the art', when: 'today 20:00', overdue: false }], due: { today: 1, overdue: 0 },
   pending: [{ brief: 'Send to pi: create flow.txt', at: at(13, 42) }],
@@ -53,14 +53,14 @@ const fx = {
     { t: at(14, 4), kind: 'request', where: 'provider', provider: 'anthropic', model: 'claude-haiku-5-5', tokens: { new: 1000, cacheRead: 30000, cacheWrite: 0, out: 204 }, captures: { marked: 0, screenshots: 0, photos: 0 }, windowTexts: 0, fileTexts: 0, fileChars: 0, swaps: 2, swapsBack: 1, private: false },
   ],
   answering: 'Claude Haiku 5.5', model: 'Claude Haiku 5.5', reach: 'your Claude subscription', conversation: 'since 09:02 · 12,400 of 40,000 tokens',
-  local: { state: 'asleep', model: 'gemma', address: 'http://127.0.0.1:8080', last: null }, voice: 'Kokoro, bm_george', voiceHelper: 'ready · 675 MB',
-  hearing: 'talk keys · a 10 s answer window', mic: false, phrases: ['stand down', 'bring up Mission Control'], timing: null,
+  local: { address: 'http://127.0.0.1:8080/v1', own: true, running: false, model: 'e4b', last: null }, voice: { engine: 'kokoro', kokoro: 'bm_george', mac: 'Daniel' }, voiceHelper: 'ready · 675 MB',
+  hearing: { keys: '⌃⌥', seconds: 10, questions: true, autoListen: false, snap: 'Control+Option+A', snapSeconds: 12 }, mic: false, phrases: ['stand down', 'bring up Mission Control'], timing: null,
   memory: { page: 86 * 2 ** 20, shell: 25 * 2 ** 20, sidecar: 62 * 2 ** 20 }, machine: { total: 16 * 2 ** 30, used: 11.2 * 2 ** 30, diskFree: 212 * 2 ** 30, swap: 0 },
   privateMode: false, privateItems: { todos: 1, notes: 0 }, privateShown: null,
-  masking: { on: true, groups: maskGroups({ people: ['Alice Example', 'Bob Example'], organisations: ['Acme Example'], projects: [] }) },
+  masking: { setting: true, groups: maskGroups({ people: ['Alice Example', 'Bob Example'], organisations: ['Acme Example'], projects: [] }) }, sandbox: true,
   facts: [{ id: 'f1', text: 'Figures go out as PDF' }], vault: '~/Documents/vault', dailyNote: 'Daily/2026-11-27',
   pi: { busy: false, today: [{ at: at(13, 20), task: 'Tidy the imports', mode: 'edit', status: 'done · 41 s' }], undo: { when: '13:20', command: 'git -C "/Users/x/p" restore --source=refs/roamies/2026-11-27_132000 --worktree -- .' }, project: '~/Projects/seg', projects: 3, readOnly: 2, maxMinutes: 60, docker: false, sandbox: true },
-  guards: { lastSnapshot: 'today, 13:20', neverLook: 6, neverLookNames: ['1Password', 'Messages'], answerWindow: 10, masking: true, sandbox: true },
+  guards: { lastSnapshot: 'today, 13:20', neverLook: 6, neverLookNames: ['1Password', 'Messages'], answerWindow: 10 },
   settingsProblem: null, missing: ['mask', 'limits.findMatches'], settings: { rows: [['Working day', '09:00 to 18:00', true]] }, keys: [['Talk', 'hold ⌃⌥']], build: '0.1.34',
 };
 assert.deepEqual(PAGES, ['overview', 'today', 'privacy', 'models', 'pi', 'memory', 'safeguards', 'settings'], 'the spec\'s order');
@@ -144,7 +144,7 @@ assert.match(side, /if \(text\?\.trim\(\) && missionPhrase\(text, 'typed'\)\) re
 assert.match(side, /if \(isStandDown\(text, \.\.\.standPhrase\(\)\)\) \{ ui\(\{ kind: 'heard' \}\); standDownNow\('phrase'\); return; \}\n  if \(missionPhrase\(text, 'voice'\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}/, 'said: the same');
 const ms = side.slice(side.indexOf('function missionSource('), side.indexOf('const tildeOf'));
 for (const bad of ['oneShot', 'enqueue(', 'ledger.record', 'saveConfig', 'writeState', 'writeFile', 'agent.', 'localRoute', 'send(']) assert.ok(!ms.includes(bad), `building a page never calls ${bad}`);
-assert.match(side, /groups: tryv\(\(\) => maskGroups\(set\?\.mask\), \{\}\)/, 'masking: counts only');
+assert.match(side, /groups: set && set\.masking !== false \? tryv\(\(\) => maskGroups\(Object\.groupBy\(cleanMask\(set\.mask, \{ maxEntries: set\.limits\.maskEntries \}\)\.entries, \(e\) => e\.group\)\), \{\}\) : \{\}/, 'masking: the usable entries, counted, never the words');
 assert.match(side, /const titleOf = \(id\) => \(privIds\.has\(id\) \? PRIVATE_WORD :/, 'a private to-do\'s block is shown as [private]');
 // The page: no network and no HTML from data
 const page = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'mission.js'), 'utf8'), html = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'index.html'), 'utf8');
@@ -190,4 +190,80 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.doesNotMatch(src, /measureRequests/, 'shown whether or not measuring is on');
   assert.match(fs.readFileSync(path.join(sidecar, 'sidekick.mjs'), 'utf8'), /^    timing: timing\.last\(\),$/m);
 }
+// ---- 8. the owner's screenshots of 2026-11-28 20:40
+{
+  // A: the pages can never disagree on a state they both show. Every state two pages show is worded once
+  // (maskingState, sandboxState, localState, voiceName), and every combination is checked here on every page.
+  const textOf = (page, title) => page.columns.flat().filter(Boolean).find((b) => b.title === title || b.title?.startsWith(`${title} ·`));
+  const rowOf = (box, k) => box?.rows?.find((r) => r.k === k)?.v;
+  const variants = [];
+  for (const setting of [true, false, null]) for (const groups of [{}, { people: 2 }, { other: 1, projects: 3 }]) for (const sandbox of [true, false, null])
+    for (const local of [{ address: '' }, { address: 'http://127.0.0.1:8080/v1', own: true, running: true, model: 'e4b' }, { address: 'http://127.0.0.1:8080/v1', own: true, running: false, model: 'e2b' }, { address: 'http://127.0.0.1:9000/v1', own: false, model: '' }])
+      for (const voice of [{ engine: 'kokoro', kokoro: 'bm_george' }, { engine: 'mac', mac: 'Daniel' }, { engine: 'kokoro', kokoro: '' }]) variants.push({ ...fx, masking: { setting, groups }, sandbox, local, voice });
+  for (const v of variants) {
+    const P = Object.fromEntries(PAGES.map((id) => [id, buildPage(id, v)]));
+    const m = maskingState(v), chip = textOf(P.privacy, 'Masking').chip.text.toLowerCase(), g9 = guarantees(v).find((x) => x.n === 9).state, checked = rowOf(textOf(P.safeguards, 'Checked now'), 'Masking');
+    if (m.on === null) { assert.equal(g9, null); assert.equal(checked, ''); }
+    else { assert.equal(g9, chip, `masking: Safeguards and Privacy agree (${JSON.stringify(v.masking)})`); assert.ok(checked.startsWith(chip), `masking: Checked now says ${chip} too`); }
+    assert.equal(P.safeguards.columns[0][0].list.find((x) => x.n === '09').state ?? null, g9);
+    if (m.on) assert.match(rowOf(textOf(P.privacy, 'Masking'), 'Words'), new RegExp(`^${m.words}: `)); else if (m.on === false) assert.ok(!/^\d/.test(rowOf(textOf(P.privacy, 'Masking'), 'Words')), 'off: no count of words in use');
+    const sb = textOf(P.pi, 'The sandbox').chip.text, sbRow = rowOf(textOf(P.safeguards, 'Checked now'), "pi's sandbox");
+    assert.equal(sb, sbRow, `sandbox: Pi and Safeguards agree (${v.sandbox})`); assert.equal(sb, sandboxState(v).word);
+    const lm = localState(v), modelsBox = textOf(P.models, 'Local model');
+    assert.equal(rowOf(textOf(P.overview, 'Systems'), 'Local model'), lm.word); assert.equal(modelsBox.title, `Local model · ${lm.word}`, 'local model: Overview and Models agree');
+    assert.ok(rowOf(modelsBox, 'Model') && rowOf(modelsBox, 'Where'), 'Model and Where are never blank');
+    assert.equal(rowOf(textOf(P.overview, 'Systems'), 'Voice'), rowOf(textOf(P.models, 'Voice'), 'Speaks with'), 'voice: Overview and Models agree');
+  }
+  assert.ok(variants.length >= 300, 'every combination');
+  assert.doesNotMatch(src, /g\.masking|g\.sandbox|p\.sandbox|guards\.masking|s\.local\?\.state|row\('Speaks with', s\.voice|row\('Voice', s\.voice|masking\.on \?\? |s\.masking\?\.on/, 'no page words one of these states by itself');
+  assert.equal(maskingState({ masking: { setting: true, groups: {} } }).line, 'off, no words listed', 'the screenshot\'s case: on in settings, nothing listed, so nothing is masked');
+  assert.equal(maskingState({ masking: { setting: false, groups: { people: 2 } } }).line, 'off in settings.json');
+  assert.equal(maskingState({ masking: { setting: true, groups: { people: 2, other: 1 } } }).line, 'on, 3 words');
+  // B: the voice's name, never source text
+  assert.equal(voiceName({ voice: { engine: 'kokoro', kokoro: 'bm_george' } }), 'Kokoro, bm_george');
+  assert.equal(voiceName({ voice: { engine: 'mac', mac: 'Daniel' } }), "the Mac's voice, Daniel");
+  for (const id of ['overview', 'models']) assert.doesNotMatch(JSON.stringify(buildPage(id, fx)), /class extends|constructor\(|=>/, `${id}: no source text`);
+  assert.match(side, /^    voice: \{ engine: set\?\.voiceEngine \?\? '', kokoro: set\?\.kokoro\?\.voice \?\? '', mac: set\?\.voice \?\? '' \},$/m, 'the voice from the settings, not from voiceFor (a class)');
+  const msrc = side.slice(side.indexOf('function missionSource('), side.indexOf('const tildeOf'));
+  assert.ok(!msrc.includes('kokoroVoiceFor'), 'voiceFor is never shown');
+  // C: what the local model's word means, Model and Where filled, from the settings and the server alone
+  assert.deepEqual(localState({ local: { address: '' } }), { word: 'off', model: 'none', where: 'not set', means: 'Off: local.address in settings.json is empty, so no local model is used.' });
+  assert.equal(localState({ local: { address: 'http://127.0.0.1:8080/v1', own: true, running: true, model: 'e4b' } }).word, 'running');
+  assert.equal(localState({ local: { address: 'http://127.0.0.1:8080/v1', own: true, running: false, model: 'e4b' } }).word, 'asleep');
+  assert.match(localState({ local: { address: 'http://127.0.0.1:9000/v1', own: false, model: '' } }).means, /isn't checked from here/);
+  assert.equal(localState({ local: { address: 'http://127.0.0.1:9000/v1', own: false, model: '' } }).model, "the server's first model");
+  assert.doesNotMatch(JSON.stringify(variants.map((v) => localState(v))), /ready/, 'no "ready" that means nothing');
+  assert.ok(!msrc.includes('modelServer.state') && !/probe\(|ensure\(/.test(msrc), 'never by asking the server');
+  { const box = buildPage('models', { ...fx, now: new Date(2026, 10, 27, 14, 5).getTime(), local: { ...fx.local, last: new Date(2026, 10, 27, 13, 41).getTime() } }).columns.flat().find((b) => b.title?.startsWith('Local model'));
+    assert.equal(box.rows.find((r) => r.k === 'Last used').v, '13:41'); assert.ok(box.note); }
+  // D: clock times
+  assert.equal(workingDay({ dayStart: 540, dayEnd: 1080, lunch: [750, 810] }), '09:00 to 18:00 · lunch 12:30 to 13:30');
+  assert.equal(workingDay({ dayStart: 480, dayEnd: 1020, lunch: null }), '08:00 to 17:00');
+  assert.equal(clock(5), '00:05'); assert.equal(clock('9:30'), '09:30');
+  assert.match(side, /\['Working day', workingDay\(set\.calendar\), true\]/);
+  { const dd = dial({ ...fx, calendar: { dayStart: 480, dayEnd: 1020, lunch: [720, 780] } }); assert.deepEqual([dd.start, dd.end, dd.lunch], [480, 1020, [720, 780]], 'the dial reads the minutes loadSettings keeps (it fell back to 09:00 to 18:00 and lost lunch)'); }
+  assert.deepEqual(dial({ ...fx, calendar: { dayStart: '08:00', dayEnd: '17:00', lunch: ['12:00', '13:00'] } }).lunch, [720, 780], 'and "HH:MM" still');
+  // E: every way the microphone opens
+  const hr = (h) => Object.fromEntries(hearingRows({ hearing: h }).map((r) => [r.k, r.v]));
+  assert.deepEqual(hr({ keys: '⌃⌥', seconds: 10, questions: true, autoListen: true, snap: 'Control+Option+A', snapSeconds: 12 }), {
+    'Talk keys': 'while you hold ⌃⌥', 'A question with buttons': 'for 10 s after it is said, when you asked by voice', "Jarvis's own question": 'for 10 s after it is said, when you asked by voice',
+    'Ask About an Area': 'up to 12 s after Control+Option+A, for what goes with the picture', 'A clap': 'no: hands-free wake is not built' });
+  assert.equal(hr({ keys: '⌃⌥', seconds: 10, questions: true, autoListen: false })["Jarvis's own question"], "off: needs Auto-listen in the icon's menu");
+  assert.equal(hr({ keys: '⌃⌥', seconds: 10, questions: false, autoListen: false })["Jarvis's own question"], "off: needs Auto-listen in the icon's menu and autoListenQuestions in settings.json");
+  assert.deepEqual(hr({ keys: null }), { 'The microphone opens': "never: Talk keys are off in the icon's menu" });
+  assert.match(side, /snap: SNAP_OK \? keyWords\(keys\(\)\.snap\) : null, snapSeconds: SNAP_LISTEN_SECONDS/); assert.match(side, /Date\.now\(\) - t0 < SNAP_LISTEN_SECONDS \* 1000/, 'the seconds shown are the ones it waits');
+  // F: the list shows times and sizes; captures counted as captures
+  const ovf = textOf(buildPage('overview', fx), 'Left this Mac today');
+  assert.equal(ovf.note, 'This list shows only the time and size of each request, never what was in it.');
+  { const shot = { ...fx.ledger[3], captures: { marked: 1, screenshots: 2, photos: 0 } }; assert.match(textOf(buildPage('overview', { ...fx, ledger: [...fx.ledger, shot] }), 'Left this Mac today').bigNote, / · 3 screen captures$/); }
+}
+// H: the listening pill in the instrument colours (the orb's and Mission Control's), square and flat
+{ const wave = fs.readFileSync(path.join(sidecar, '..', 'src-tauri', 'voice', 'wave.swift'), 'utf8');
+  assert.match(wave, /private let ground = CGColor\(srgbRed: 0x06 \/ 255, green: 0x09 \/ 255, blue: 0x0F \/ 255, alpha: 0\.94\)/);
+  assert.match(wave, /private let instrumentAccent = CGColor\(srgbRed: 0x62 \/ 255, green: 0xD5 \/ 255, blue: 0xF8 \/ 255, alpha: 1\)/);
+  assert.match(wave, /pill\.fillColor = ground\n\s+pill\.strokeColor = instrumentAccent/); assert.match(wave, /b\.backgroundColor = instrumentAccent/);
+  assert.doesNotMatch(wave, /0x78 \/ 255|0x4f \/ 255|shadowOpacity|pixelPill/, 'the old green, its glow and the pixel corners are gone');
+  const css = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'mission.css'), 'utf8'); assert.match(css, /--ground: #06090F;.*--accent: #62D5F8;/s, 'the same colours as Mission Control'); }
+// The page: a null is never written into it as the word "null" (C: the Overview showed "null" under its heading)
+assert.doesNotMatch(page, /replaceChildren\((?!\.\.\.\[[^;]*\]\.filter\(Boolean\)\)|\.\.\.page\.nav)/, 'replaceChildren is given no null');
 console.log('Mission Control tests: passed');

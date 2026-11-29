@@ -70,7 +70,8 @@ import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25)
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
 import { createGuard } from './guard.mjs'; // local-only build: apps that are never looked at // local-only build: notes in an Obsidian vault // local-only build: file work goes to pi
 import { activityLogs, buildReport, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
-import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, maskGroups } from './mission.mjs';
+import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, maskGroups, workingDay } from './mission.mjs';
+import { localAddress } from './local.mjs'; // Local-only build: Mission Control's local model state, from the settings
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
@@ -1772,7 +1773,7 @@ function recordRequest(err = null) {
   const l = ledgerUse; ledgerUse = null;
   if (!l) return;
   const u = l.use;
-  ledger.record({ kind: err && signInFailed(err) ? 'signInFailed' : l.kind, where: 'provider', provider: l.provider, model: u.model, tokens: { new: u.in, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, out: u.out }, marked: l.marked, ...countTools(u.names), ...(l.texts ?? {}), swaps: l.mask?.swaps ?? 0, swapsBack: l.mask?.swapsBack ?? 0 });
+  ledger.record({ kind: err && signInFailed(err) ? 'signInFailed' : l.kind, where: 'provider', provider: l.provider, model: u.model, tokens: { new: u.in, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, out: u.out }, marked: l.marked, ...countTools(u.names, u.failed), ...(l.texts ?? {}), swaps: l.mask?.swaps ?? 0, swapsBack: l.mask?.swapsBack ?? 0 });
 }
 /** Feature 14: a file's or a note's text given to the model in the request being made, counted for its ledger line. */
 function countText(kind, chars) {
@@ -1968,7 +1969,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     });
     const turn = nextTurn();
     logLine('request', { turn, model: config.model, chars: text.length, image: !!image, session: session?.id });
-    const use = { t: Date.now(), model: config.model, calls: 0, tools: 0, in: 0, cacheRead: 0, cacheWrite: 0, out: 0, names: [] };
+    const use = { t: Date.now(), model: config.model, calls: 0, tools: 0, in: 0, cacheRead: 0, cacheWrite: 0, out: 0, names: [], failed: [] }; // Local-only build: failed, the calls that ended in an error (the ledger counts no capture they didn't make)
     maskUse = { swaps: 0, swapsBack: 0 }; // feature 34: what this request swaps, for its ledger line
     ledgerUse = { use, kind: briefing ? 'briefing' : kind, marked: image ? 1 : 0, provider: agentRoute === 'claude-code' ? 'claude-code' : PROVIDER, mask: maskUse };
     const soon = frontSoon; frontSoon = null;
@@ -2044,6 +2045,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
       } else if (e.type === 'tool_call_end') {
         if (mk && typeof e.result === 'string') e.result = mk.back(e.result);
         activity.end(e.toolCallId, e.isError); mission();
+        if (e.isError) use.failed.push(toolNames.get(e.toolCallId) ?? '');
         claims.tool(toolNames.get(e.toolCallId) ?? '', !e.isError);
         logLine(e.isError ? 'tool_error' : 'tool_done', { turn, id: e.toolCallId, name: toolNames.get(e.toolCallId) ?? '', ms: e.durationMs, chars: resultLength(e.result) });
         if (e.isError && toolNames.get(e.toolCallId) !== 'plan_steps') trail.error(typeof e.result === 'string' ? e.result : '');
@@ -2529,26 +2531,33 @@ function missionSource() {
     answering: signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
     conversation: session ? `since ${new Date(session.startedAt ?? now).toTimeString().slice(0, 5)} · ${tryv(() => approxTokens(session.messages), 0).toLocaleString('en-GB')} of ${(lim.historyTokens ?? 0).toLocaleString('en-GB')} tokens` : 'none yet today',
-    local: { state: tryv(() => modelServer.state?.() ?? (set?.local?.enabled === false ? 'off' : 'ready'), 'off'), model: set?.local?.model ?? '', address: set?.local?.address ?? '', last: null },
-    voice: set?.voiceEngine === 'kokoro' ? `Kokoro, ${tryv(() => kokoroVoiceFor(set), '') || 'its voice'}` : `the Mac's voice${set?.voice ? `, ${set.voice}` : ''}`,
+    local: missionLocal(set),
+    voice: { engine: set?.voiceEngine ?? '', kokoro: set?.kokoro?.voice ?? '', mac: set?.voice ?? '' },
     voiceHelper: set?.voiceEngine === 'kokoro' ? `${kokoro.state}${kokoro.pid && procs.find((p) => p.pid === kokoro.pid) ? ` · ${Math.round(procs.find((p) => p.pid === kokoro.pid).mb)} MB` : ''}` : 'not used',
-    hearing: `talk keys · a ${lim.answerWindowSeconds ?? 10} s answer window`, mic: voiceState === 'listening' || micWindow,
+    hearing: { keys: VOICE_OK && config.voice ? talkSymbols() : null, seconds: lim.answerWindowSeconds ?? 10, questions: set ? set.autoListenQuestions !== false : false, autoListen: !!config.autoListen, snap: SNAP_OK ? keyWords(keys().snap) : null, snapSeconds: SNAP_LISTEN_SECONDS }, mic: voiceState === 'listening' || micWindow,
     phrases: [...standPhrase()[0].length ? [standPhrase()[0].join(' ')] : [], 'keep this private', 'back to Claude', 'anything waiting?', 'what left the Mac today?', 'review my day', 'where is the … file?', 'bring up Mission Control', 'close Mission Control'],
     timing: timing.last(),
     memory: missionMem ? { page: (missionMem.webkit ?? []).reduce((a, p) => a + mbOf(p), 0), shell: mbOf(procs.find((p) => p.pid === process.ppid)), sidecar: mbOf(procs.find((p) => p.pid === process.pid)) } : null,
     machine: { total: os.totalmem(), used: os.totalmem() - os.freemem(), diskFree: disk ? disk.bavail * disk.bsize : null, swap: missionMem?.swapMB ? missionMem.swapMB * 2 ** 20 : 0 },
     privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate,
-    masking: { on: !!(set?.masking ?? false) && agentMasker?.active !== false, groups: tryv(() => maskGroups(set?.mask), {}) },
+    masking: { setting: set ? set.masking !== false : null, groups: set && set.masking !== false ? tryv(() => maskGroups(Object.groupBy(cleanMask(set.mask, { maxEntries: set.limits.maskEntries }).entries, (e) => e.group)), {}) : {} }, sandbox: set ? set.sandbox !== false : null,
     facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: f.text })), []),
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
     pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
-    guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds, masking: set ? !!set.masking : null, sandbox: set ? set.sandbox !== false : null },
+    guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
     settingsProblem: problem, missing: set?.missing ?? [],
-    settings: { rows: set ? [['Name and address', `${set.persona?.name ?? ''} · "${set.persona?.address ?? ''}"`], ['Home on screen', String(config.home ?? 'bottom left').replace('-', ' ')], ['Working day', `${set.calendar?.dayStart} to ${set.calendar?.dayEnd}${Array.isArray(set.calendar?.lunch) && set.calendar.lunch.length === 2 ? ` · lunch ${set.calendar.lunch[0]} to ${set.calendar.lunch[1]}` : ''}`, true], ['Speaks unasked', `${set.speaking?.perHour} an hour`], ['File contents', String(set.fileContents ?? '')], ['Never looked at', `${set.neverLook?.length ?? 0} apps`], ['Sandbox', set.sandbox !== false ? 'on' : 'off'], ['Mission Control refresh', `every ${lim.missionRefreshSeconds} s`, true]] : [] },
+    settings: { rows: set ? [['Name and address', `${set.persona?.name ?? ''} · "${set.persona?.address ?? ''}"`], ['Home on screen', String(config.home ?? 'bottom left').replace('-', ' ')], ['Working day', workingDay(set.calendar), true], ['Speaks unasked', `${set.speaking?.perHour} an hour`], ['File contents', String(set.fileContents ?? '')], ['Never looked at', `${set.neverLook?.length ?? 0} apps`], ['Sandbox', set.sandbox !== false ? 'on' : 'off'], ['Mission Control refresh', `every ${lim.missionRefreshSeconds} s`, true]] : [] },
     switches: switches(),
     keys: [['Talk', `hold ${talkSymbols()}`], ['Stand down', standSettings().shortcut ?? ''], ['Mission Control', 'the tray icon, or say "bring up Mission Control"'], ['Close it', 'Esc']],
     build: `${VERSION}`,
   };
+}
+/** The local model for Mission Control, from the settings and the server Roamies starts; never by asking it. */
+function missionLocal(set) {
+  const l = set?.local, address = l ? localAddress(l.address) ?? '' : '';
+  const own = !!(address && l.start?.python && address === `http://127.0.0.1:${l.start.port}/v1`);
+  const last = tryv(() => ledger.lines().filter((x) => x.where === 'mac' && x.kind !== 'pi' && x.kind !== 'warmup').at(-1)?.t ?? null, null);
+  return { address, own, running: own && !!modelServer.running, model: own ? l.start.model : l?.model ?? '', last };
 }
 const tildeOf = (p) => (typeof p === 'string' && p.startsWith(HOME) ? `~${p.slice(HOME.length)}` : p ?? '');
 /** A control in Mission Control: the same as the bubble, phrase or tool it stands for, with the same checks. */
@@ -2772,6 +2781,7 @@ async function onMenu(id) {
 // ---------- area snap (⌃⌥A) ----------
 // The next question (typed in the bubble, or spoken with the talk keys) is sent with the picture.
 let snap = null;
+const SNAP_LISTEN_SECONDS = 12; // Local-only build: how long it listens after a snap, shown in Mission Control too
 async function areaSnap() {
   if (!SNAP_OK || snapping) return;
   snapping = true;
@@ -2787,7 +2797,7 @@ async function areaSnap() {
       snap.waitingVoice = true;
       send({ type: 'listen' });
       const t0 = Date.now();
-      while (snap && snap.waitingVoice && Date.now() - t0 < 12_000) await new Promise((r) => setTimeout(r, 150));
+      while (snap && snap.waitingVoice && Date.now() - t0 < SNAP_LISTEN_SECONDS * 1000) await new Promise((r) => setTimeout(r, 150));
       if (!snap) return; // sent with what was said
       snap.waitingVoice = false;
     }
