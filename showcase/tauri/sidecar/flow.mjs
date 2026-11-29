@@ -427,6 +427,8 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     /** A request was made by voice: the exchange is open. */
     start() { ex ??= { gen: 0, timer: null }; activity(); },
     activity, settle,
+    /** The exchange ends here and nothing is said (the owner, 2026-11-29: "None of these"). */
+    endNow(by) { if (!ex) return; if (replyQ) { replyQ.open = false; replyQ = null; } raiseSoon(end(by)).catch((e) => console.error('pending question', e)); },
     spoken: spokenNow,
     open: () => !!ex,
     window: () => (win ? { id: win.id, kind: win.q.kind, expired: win.expired } : null),

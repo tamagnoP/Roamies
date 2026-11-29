@@ -19,14 +19,15 @@ const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')
 const table = JSON.parse(read('smallwords.json'));
 
 // ---- 1. the table: his words, the pairs only as pairs, the persona's name and form of address added
-assert.deepEqual(SMALL_WORDS, ['please', 'now', 'okay', 'ok', 'hey', 'hi', 'uh', 'um']);
+assert.deepEqual(SMALL_WORDS, ['please', 'now', 'okay', 'ok', 'hey', 'hi', 'uh', 'um', 'so', 'well', 'just'], 'his words, with "so", "well" and "just" back (the owner, 2026-11-29)');
 assert.deepEqual(SMALL_WORDS, table.words); assert.deepEqual(SMALL_PAIRS, table.pairs);
 assert.deepEqual(SMALL_PAIRS, [['can', 'you'], ['could', 'you']]);
 const fill = smallFill({ name: 'Jarvis', address: 'sir' });
 assert.deepEqual(fill, [...SMALL_WORDS, 'jarvis', 'sir']);
 assert.deepEqual(smallFill({ name: 'Friday', address: "ma'am" }), [...SMALL_WORDS, 'friday', 'maam']);
 assert.ok(saidAlone('Hey Jarvis, can you stand down now, please', ['stand down'], fill));
-for (const t of ['can stand down', 'you stand down', 'could stand down', 'stand down you', 'so stand down', 'well, stand down', 'and stand down', 'stand down Roamies']) assert.ok(!saidAlone(t, ['stand down'], fill), `not: ${t}`);
+for (const t of ['So, Jarvis, stand down', 'so stand down', 'well, stand down', 'just stand down, please']) assert.ok(saidAlone(t, ['stand down'], fill), `the owner, 2026-11-29: ${t}`);
+for (const t of ['can stand down', 'you stand down', 'could stand down', 'stand down you', 'and stand down', 'then stand down', 'stand down Roamies']) assert.ok(!saidAlone(t, ['stand down'], fill), `not: ${t}`);
 assert.ok(!saidAlone('please', ['stand down'], fill) && !saidAlone('', ['stand down'], fill) && !saidAlone('can you', ['stand down'], fill), 'small words alone are nothing');
 assert.ok(!saidAlone('wake up wake up', [['wake', 'up']], fill), 'once, unless the phrase may repeat');
 assert.ok(saidAlone('thanks, thank you', CLOSING_PHRASES, fill, { repeat: true }));
@@ -37,11 +38,11 @@ assert.equal(afterSmall('remind me', fill), 'remind me');
 const families = {
   'stand down': [(t) => isStandDown(t, 'stand down', fill), ['Jarvis, can you please stand down?', 'hey jarvis stand down', 'uh, stand down, sir'], ['you can stand down', 'stand down the committee', 'can you stand down the committee']],
   'wake up': [(t) => isWake(t, fill), ['Hey, Jarvis, wake up.', 'okay, are you there?', 'could you wake up now'], ['wake up at 7', 'are you there yet']],
-  'Mission Control': [(t) => isMissionOpen(t, fill), ['Jarvis, uh, please bring mission control.', 'Bring mission control.', 'bring the mission control, sir', 'Jarvis, can you bring up Mission Control?', 'um, show me mission control'], ['bring mission control up', 'bring me should control', 'bring the mission control slides', 'so bring up mission control']],
+  'Mission Control': [(t) => isMissionOpen(t, fill), ['Jarvis, uh, please bring mission control.', 'Bring mission control.', 'bring the mission control, sir', 'Jarvis, can you bring up Mission Control?', 'um, show me mission control', 'so bring up mission control', 'So, Jarvis, just bring mission control'], ['bring mission control up', 'bring me should control', 'bring the mission control slides', 'and bring up mission control']],
   'close Mission Control': [(t) => isMissionClose(t, fill), ['uh, close mission control', 'hey, could you hide the Mission Control'], ['close mission control and the browser']],
   'private mode': [(t) => privateAsk(t, fill)?.mode === true, ['Jarvis, keep this private.', 'hey, can you go private', 'um, private mode'], ['is this private?', 'private schools']],
   'back to Claude': [(t) => privateAsk(t, fill)?.back === true, ['okay Jarvis, back to Claude', 'could you go back to Claude please'], ['back to Claude and ask it']],
-  closing: [(t) => isClosing(t, fill), ['thanks', 'okay, thank you, sir'], ['thanks for that, now open Zotero', 'no thanks']],
+  closing: [(t) => isClosing(t, fill), ['thanks', 'okay, thank you, sir', 'so, thanks', 'well, thank you'], ['thanks for that, now open Zotero', 'no thanks']],
   dismissal: [(t) => isDismissal(t, fill), ['hey, never mind', 'uh, forget it, Jarvis'], ['never mind the report, book the call']],
   'bare no': [(t) => isBareNo(t, fill), ['no', 'No.', 'no thanks', 'Nope.', 'nothing', 'no, Jarvis', 'uh, no thank you, sir', 'all good'], ['no, book it for Friday', 'not now', 'no idea', 'nothing on Friday?', 'know', "no that's wrong", '']],
   review: [(t) => isReviewAsk(t, fill), ['hey Jarvis, review my day'], ['review my day and book a call']],
@@ -53,7 +54,8 @@ for (const [name, [is, yes, no]] of Object.entries(families)) {
   for (const t of no) assert.ok(!is(t), `${name}, not: ${t}`);
 }
 assert.deepEqual(privateAsk('Jarvis, can you keep this private: remind me at 5 to call the doctor.', fill), { request: 'remind me at 5 to call the doctor.' }, 'a private request after the small words');
-assert.equal(privateAsk('so, keep this private: x', fill), null, '"so" is not one of the small words');
+assert.deepEqual(privateAsk('So, Jarvis, keep this private: x', fill), { request: 'x' }, '"so" is one of the small words again (the owner, 2026-11-29)');
+assert.equal(privateAsk('and keep this private: x', fill), null, '"and" is not one of them');
 
 // ---- 3. every phrase answered by code goes through the one matcher
 for (const [file, re] of [['standdown.mjs', /export const isStandDown = [^\n]*saidAlone\(/], ['standdown.mjs', /export const isWake = [^\n]*saidAlone\(/], ['phrases.mjs', /export const isMissionOpen = [^\n]*saidAlone\(/],

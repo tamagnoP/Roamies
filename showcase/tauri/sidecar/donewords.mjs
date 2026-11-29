@@ -6,7 +6,7 @@
 // Only the first clause is judged: for him "tick it off" means close it, whatever reason follows ("tick it off, I won't
 // manage it"), as long as what follows asks for nothing (no question, no request). "Done" said alone is not here: it
 // is the answer to a check-in (checkin.mjs), as before. Pure: no state and no I/O.
-import { SMALL_PAIRS, SMALL_WORDS, phraseWords } from './phrases.mjs';
+import { SMALL_PAIRS, SMALL_WORDS, phraseWords, saidAlone } from './phrases.mjs';
 
 export const DONE_WORDS = Object.freeze([
   'tick it off', 'tick that off', 'tick off <title>', 'tick <title> off', 'check it off', 'check that off', 'check off <title>', 'check <title> off',
@@ -128,3 +128,10 @@ export function doneLine(title, where) {
 }
 /** The question when more than one to-do could be meant. */
 export const whichQuestion = (list) => `Which one is done: ${list.map((x) => `"${x.title}"`).join(list.length > 2 ? ', ' : ' or ').replace(/, ([^,]*)$/, ' or $1')}?`;
+/** The owner, 2026-11-29: the "which one?" question's last button, which changes nothing and ends the exchange. */
+export const WHICH_NONE = 'None of these';
+/** The buttons of the "which one?" question: the titles, then "None of these". */
+export const whichChoices = (list) => [...list.map((x) => x.title), WHICH_NONE];
+/** Whether what was said to the "which one?" question is its last button, said: "none of these", "none", "neither"
+ *  and the like, alone with the small words. */
+export const isWhichNone = (text, fill = SMALL_WORDS) => saidAlone(text, ['none of these', 'none of them', 'neither of these', 'neither of them', 'none', 'neither'], fill);

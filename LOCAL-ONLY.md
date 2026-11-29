@@ -636,8 +636,9 @@ running behind it.
 - **Closing it:** Esc, its Close button, the window's own close, or "close Mission Control".
 - **Claude's tool** (the owner, 2026-11-28 21:26): `open_mission_control`, with no arguments, for a wording the phrase
   doesn't match. It does exactly what the phrase does (logged `mission_phrase {open: true, by: "tool"}`) and ends the
-  request at once, so no request follows the opening (guarantee 11) and no more ledger lines than the request that
-  called it, which was made for his words anyway.
+  request at once, so no request follows the opening and no more ledger lines than the request that called it, which
+  was made for his words anyway. Guarantee 11 says so (the owner, 2026-11-29): "Claude's `open_mission_control` tool
+  opens it as the phrase does and ends the request it was called in."
 - **The pages,** in this order: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards, Settings. Each is
   built by code (`mission.mjs`) from what Roamies already has: the ledger, state.json, memory, the calendar, pi's
   records, the settings, and the memory per process the shell reads (`memory.rs`). Today's dial is the working day
@@ -808,13 +809,14 @@ the rest of it. "Okay" and "please" alone are not hesitation: they can be answer
 
 **Small words** (the owner, 2026-11-28 21:26). Every phrase Roamies answers by code counts only when it is all you
 said or typed, with nothing around it but one table of small words: "please", "now", "okay", "ok", "hey", "hi",
-"uh", "um", the persona's name and form of address, and "can you" or "could you" as a pair (a lone "can" or "you"
+"uh", "um", "so", "well", "just", the persona's name and form of address, and "can you" or "could you" as a pair (a lone "can" or "you"
 doesn't count). The table is `showcase/tauri/sidecar/smallwords.json`; the sidecar reads it (`phrases.mjs`) and sends
 it to the shell with the stand-down phrase, and the shell's tests read the same file. It is used by stand down (in
 the sidecar and in the shell), wake up, opening and closing Mission Control, private mode and "back to Claude", the
 closing phrases, the dismissals, the bare "no", the done words, "review my day", "anything waiting?" and "what left
-the Mac today?" (`smallWordsForPhrases` under `reference`). "So", "well", "and", "just" and "then", which used to be
-allowed at the ends of some of these, no longer are. Not sharing it, by their nature: the answers to a question with
+the Mac today?" (`smallWordsForPhrases` under `reference`). "So", "well" and "just" are back in it (the owner,
+2026-11-29: he often starts with "So, Jarvis"), so "So, Jarvis, stand down" stands down; "and" and "then" are not.
+Not sharing it, by their nature: the answers to a question with
 buttons (yes, no, send, save, keep, the check-in's answers; they keep `fillerWords`, at the ends only, because an
 answer that approves something mustn't stretch), and the requests answered by code that carry a name or a time
 ("where is budget.xlsx?", "lift the private mark from …", the done words' titles), whose words around the name are
@@ -1609,7 +1611,9 @@ ways like a to-do of its own.
   number one that we had scheduled for today"). "It" and "that" are worked out by code: the to-do a check-in has just
   asked about (in the last 30 minutes), then a block under way or ended in the last 30 minutes, then what the last
   request's tools named or made; the first that gives exactly one wins, two or three are asked about with buttons,
-  and with none the words go on to the model as before. It is marked done as a check-in's "Done" marks it (a block
+  and with none the words go on to the model as before. The "which one?" question's last button is "None of these"
+  (the owner, 2026-11-29; said: "none of these", "none", "neither"): nothing is changed, nothing is said, and the
+  exchange ends (`done_which {picked: false, none: true}`). With three titles it is the fourth button. It is marked done as a check-in's "Done" marks it (a block
   still to come is freed), Super Productivity follows, and one line worded by code says so: ""<title>" is done, here
   and in Super Productivity.", "… is done here; Super Productivity gets it when it's open." or ""<title>" is done."
   Log: `done_by_code {how, asked}`, never the words.

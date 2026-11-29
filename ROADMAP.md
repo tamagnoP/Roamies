@@ -2439,6 +2439,19 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
     backs them and otherwise replaced (`claims.mjs`); Claude's `stand_down` and `open_mission_control`, each doing what
     its phrase does and ending the request (`test/donewords.test.mjs`, `test/claims.test.mjs`,
     `test/questions-run.test.mjs`). TESTS.md: "Fixes after installing next", checks 6 to 14.
+- **2026-11-29, the owner's queue, item 1** (`~/Documents/roamies-reports/QUEUE.md`): the 22:05 report accepted as
+  built, deviations included; his hand checks 1 to 14 come with his next install. Answers: (1) guarantee 11 gets the
+  sentence "Claude's `open_mission_control` tool opens it as the phrase does and ends the request it was called in";
+  (2) "offer the details" becomes "the details are there if they ask" in the three places (the outline,
+  `list_commitments`, its short form); (3) "so", "well" and "just" back in `smallwords.json`, the answers to questions
+  with buttons keeping their strict list; (4) check A is a yes: when Roamies takes a block off, the task's day is
+  cleared too, only if Roamies set it, after checking the field against Super Productivity's API; (5) merge
+  `fixes-after-install` into `next` when that is in and the tests pass. Added: the "which one?" question gets a last
+  button, "None of these", which changes nothing and ends the exchange.
+  - (1), (2), (3) and "None of these" built on `fixes-after-install` (a fourth button on the page, `FOURTH` in
+    `answers.mjs`, for three titles; `flow.endNow`). TESTS.md: "Fixes after installing next", checks 15 to 17.
+  - (4) built apart, on `clear-day`, unmerged: it reads and writes a field guarantee 1 doesn't list (`dueDay`), so the
+    guarantee's wording waits for his yes.
 
 ## 6. Still to test
 

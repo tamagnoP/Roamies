@@ -222,7 +222,7 @@ assert.equal(out[0], `To-do list, in outline: ${open().length} open: ${counts.to
 assert.equal(out[1], `Planned for today: 10:00 to 10:15 "Stand-up" [${todoOf(standup).id}].`, 'today\'s planned blocks, in full');
 assert.equal(out[2], '1 other stretch of today is taken in Super Productivity by tasks that aren\'t on the to-do list.', '(the sub-task)');
 assert.equal(out[3], '1 to-do was dropped here but its task is still open in Super Productivity (list_commitments with words finds it).', '"Write report", dropped above while its task is open (the owner, 2026-11-28 21:26): counted, not named');
-assert.match(out[4], /^This outline is all you are given of the list: no other title is sent to you\. When they ask what is open or how the list stands, say these numbers and today's plan first, and offer the details\./);
+assert.match(out[4], /^This outline is all you are given of the list: no other title is sent to you\. When they ask what is open or how the list stands, say these numbers and today's plan first; the details are there if they ask\./);
 assert.equal(out.length, 5);
 for (const c of open()) if (c.id !== todoOf(standup).id) assert.ok(!cal.outline().includes(c.text), `${c.text}: no title outside today's plan`);
 assert.ok(!cal.live().includes('Stand-up') && open().every((c) => !cal.live().includes(c.text)), 'nor in the calendar\'s line of the live state');
@@ -235,7 +235,7 @@ assert.match(cal.outline().split('\n')[1], new RegExp(`; 19:00 to 19:20 "Buy oat
 await cal.sync('timer'); cal.takeHeld();
 // list_commitments: the outline without a filter; with one, ten at most, then "and N more"
 assert.equal(L.name, 'list_commitments'); assert.equal(await L.execute({}), cal.outline(), 'no filter: the outline, not the list'); assert.notEqual(await L.execute({}), 'THE WHOLE LIST');
-assert.match(L.description, /Without a filter: the outline .*which is what to say first when they ask what is open; then offer the details\. With a filter, when they ask about those to-dos or name one: the open to-dos it picks, with their ids, 10 at most, then "and N more"/);
+assert.match(L.description, /Without a filter: the outline .*which is what to say first when they ask what is open; the details are there if they ask\. With a filter, when they ask about those to-dos or name one: the open to-dos it picks, with their ids, 10 at most, then "and N more"/);
 assert.deepEqual(Object.keys(L.parameters.shape), ['due', 'words', 'quadrant', 'skip']);
 let rows = (await L.execute({ due: 'none' })).split('\n');
 assert.equal(rows[0], `${counts.none} open to-dos without a date:`); assert.equal(rows.length, 12); assert.equal(rows[11], `and ${counts.none - 10} more`); assert.ok(rows.slice(1, 11).every((l) => /^- c\d+: /.test(l)));

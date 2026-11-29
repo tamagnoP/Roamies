@@ -125,7 +125,9 @@
     // Feature 25: a check-in's third button (m.third) answers with that.
     const second = choices && typeof m.second === 'string' && m.second ? m.second : null;
     const third = second && typeof m.third === 'string' && m.third ? m.third : null;
-    const pick = (i) => (i === 0 ? 'yes' : i === 1 && second ? second : i === 2 && third ? third : null);
+    // Local-only build (the owner, 2026-11-29): a fourth (m.fourth), for "which one?" with three titles and "None of these".
+    const fourth = third && typeof m.fourth === 'string' && m.fourth ? m.fourth : null;
+    const pick = (i) => (i === 0 ? 'yes' : i === 1 && second ? second : i === 2 && third ? third : i === 3 && fourth ? fourth : null);
     // Feature 21, part b: pi's Send bubble in the artboard's layout (send-card.js); the same answers and keys.
     const sendCard = choices && m.send && typeof m.send === 'object' && Roamie.sendCard ? m.send : null;
     const autoFrom = performance.now(), autoMs = sendCard ? Math.max(0, Number(sendCard.auto) || 0) * 1000 : 0;

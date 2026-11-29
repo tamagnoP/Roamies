@@ -136,7 +136,8 @@ const pendingNow = () => readState(dir).pending ?? [];
   // 2026-11-28 21:26; "so" is not one of them)
   const jf = standFill({ name: 'Jarvis', address: 'sir' });
   for (const w of ['thanks', 'Thanks.', 'Thank you!', 'thanks mate', "That's all.", 'Thanks, Jarvis.', 'thank you, that’s all', 'okay, thanks', 'uh thanks, sir']) assert.ok(isClosing(w, jf), w);
-  for (const w of ['thanks for that, now open Zotero', 'thank you for the note', 'no thanks', 'that is all I need from pi', 'thanks but', '', 'please', 'so, thanks']) assert.ok(!isClosing(w, jf), w);
+  for (const w of ['thanks for that, now open Zotero', 'thank you for the note', 'no thanks', 'that is all I need from pi', 'thanks but', '', 'please', 'and thanks']) assert.ok(!isClosing(w, jf), w);
+  assert.ok(isClosing('so, thanks', jf), '"so" is a small word again (the owner, 2026-11-29)');
   assert.equal(heardLine('And send it.', 'send or no'), 'Heard "And send it.". Say send or no.');
   assert.equal(heardLine('x'.repeat(200), 'yes or no', 20).length, 'Heard "". Say yes or no.'.length + 20);
   assert.equal(briefly('Count the functions in segment.py', 200), 'Count the functions in segment.py');
@@ -918,7 +919,7 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.match(host, /else if \(m\.kind === 'ask_text'\) \{ if \(ask && !ask\.bar && ask\.choices\) ask\.h\.placeholder\?\.\(m\.text, m\.heard\); \}/);
   assert.match(host, /if \(ask\?\.choices\) return;/, 'a window opened, or reopened, over a bubble with buttons leaves it as it is'); assert.ok(!/sfx/.test(host), 'feature 21: no listening sound from the page')
   // a question between two things: the second button answers with what the sidecar gave (SECOND), and Y is not a yes there
-  assert.match(host, /const second = choices && typeof m\.second === 'string' && m\.second \? m\.second : null;\n\s*const third = second && typeof m\.third === 'string' && m\.third \? m\.third : null;\n\s*const pick = \(i\) => \(i === 0 \? 'yes' : i === 1 && second \? second : i === 2 && third \? third : null\);/, 'feature 25: a third button answers with what the sidecar gave it');
+  assert.match(host, /const second = choices && typeof m\.second === 'string' && m\.second \? m\.second : null;\n\s*const third = second && typeof m\.third === 'string' && m\.third \? m\.third : null;\n(?:\s*\/\/[^\n]*\n)*\s*const fourth = third && typeof m\.fourth === 'string' && m\.fourth \? m\.fourth : null;\n\s*const pick = \(i\) => \(i === 0 \? 'yes' : i === 1 && second \? second : i === 2 && third \? third : i === 3 && fourth \? fourth : null\);/, 'feature 25: a third button answers with what the sidecar gave it; the owner, 2026-11-29: a fourth too');
   assert.match(host, /onChoose: \(i\) => finishAsk\(pick\(i\)\)/); assert.match(host, /if \(key === 'y' && !ask\.second\) finishAsk\('yes'\);/); assert.match(host, /finishAsk\(ask\.pick\(ask\.sel\)\);/);
 }
 

@@ -730,6 +730,17 @@ After your answers of 21:26 (use throwaway to-dos: "throwaway one", "throwaway t
 14. **The pauses (R4).** Ask for a three-sentence answer ("tell me in three sentences what you do"). You should hear:
     about a third of a second between sentences instead of most of a second; judge the voice and speed by ear.
 
+After your answers of 2026-11-29 (the queue, item 1):
+
+15. **"So", "well" and "just".** Say "So, Jarvis, stand down", then "wake up"; then "Well, just bring up Mission
+    Control". You should see: it stands down, wakes, and Mission Control opens; no `request` line for any of them.
+16. **"None of these".** Make two to-dos with the same title ("add a to-do: throwaway five", twice), then say "tick
+    off throwaway five". You should see: "Which one is done: …?" with the two titles and a last button "None of these".
+    Click it (or say "none of these"): nothing is marked, nothing is said, and the log has `done_which
+    {"picked":false,"none":true}` and `exchange_end {"by":"none"}`.
+17. **The list's outline.** Ask "what's on my list?". You should see: the numbers and today's plan, with no "Shall I
+    go through them?" at the end (the details are there if you ask).
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

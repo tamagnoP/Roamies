@@ -2,7 +2,12 @@
 // first clause when what follows asks for nothing; "it" by code (check-in, block, last tool); the small words shared.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { DONE_WORDS, asksNothing, doneAsk, doneLine, firstClause, whichIt, whichQuestion } from '../donewords.mjs';
+import { DONE_WORDS, WHICH_NONE, asksNothing, doneAsk, doneLine, firstClause, isWhichNone, whichChoices, whichIt, whichQuestion } from '../donewords.mjs';
+import { FOURTH, THIRD, createAnswers } from '../answers.mjs';
+import { createFlow } from '../flow.mjs';
+import { settingsDefaults } from '../pi.mjs';
+import os from 'node:os';
+import path from 'node:path';
 import { smallFill } from '../phrases.mjs';
 
 const fill = smallFill({ name: 'Jarvis', address: 'sir' });
@@ -12,7 +17,7 @@ const ask = (t) => doneAsk(t, { items, fill });
 // ---- 1. the words he accepted, each form, with the small words around them
 assert.equal(DONE_WORDS.length, 25);
 for (const t of ['tick it off', 'tick that off', 'check it off', 'cross that off', 'mark it done', 'mark it as done', 'mark that done', "that's done", "it's done", "that one's done", "I'm done with it", "I'm done with that",
-  'Jarvis, tick it off, please', 'hey, can you tick it off', 'um, mark it as done, sir', 'okay, that\'s done', 'could you check that off now'])
+  'Jarvis, tick it off, please', 'hey, can you tick it off', 'um, mark it as done, sir', 'okay, that\'s done', 'could you check that off now', 'so tick it off', 'well, that\'s done', 'So, Jarvis, just tick it off'])
   assert.deepEqual(ask(t), { it: true }, t);
 for (const [t, id] of [['tick off the report', 'c2'], ['tick the report off', 'c2'], ['check off Call the bank', 'c3'], ['cross off report', 'c2'], ['mark the report done', 'c2'], ['mark Report as done', 'c2'],
   ['Report is done', 'c2'], ['the report is done', 'c2'], ["I've finished the report", 'c2'], ['I have finished call the bank', 'c3'], ["I'm done with the report", 'c2'], ['Jarvis, can you please mark call the bank as done?', 'c3']])
@@ -24,7 +29,7 @@ for (const t of ["Tick it off, I won't manage it.", 'tick it off - no time today
 // ---- 2. what must not pass: other things, questions, more requests, "done" alone, words outside the table
 for (const t of ['done', 'Done.', 'all done', 'tick off the box in the form', 'is the report done?', 'is it done?', "mark the plot's axes", 'mark the report', 'cross the road', 'the report is due',
   'tick it off and book a call', 'tick it off, then remind me at 5', 'tick it off. Can you book the next one?', 'tick it off, and what is next?', 'tick it off, please book another for Friday', 'the report is done, so what is next?',
-  'so tick it off', 'well, that\'s done', 'tick off the report and the slides', 'check off my emails', 'I have finished reading', "I'm done with this conversation", 'report done', ''])
+  'and tick it off', 'tick off the report and the slides', 'check off my emails', 'I have finished reading', "I'm done with this conversation", 'report done', ''])
   assert.equal(ask(t), null, `not: ${t}`);
 // two to-dos with the title: which one
 assert.deepEqual(doneAsk('tick off the report', { items: [...items, { id: 'c9', title: 'report' }], fill }), { which: [{ id: 'c2', title: 'Report' }, { id: 'c9', title: 'report' }] });
@@ -64,5 +69,36 @@ assert.match(side, /await markDone\(t\.id\);/, 'marked done as a check-in\'s "Do
 assert.match(side, /const TOUCHING = new Set\(\['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority'\]\);/);
 
 assert.match(side, /for \(const c of tryv\(\(\) => openCommitments\(\), \[\]\)\) if \(!before\.has\(c\.id\)\) touchTodo\(c\.id\);/, 'a to-do a tool made (a block\'s new task) counts as touched');
+
+// ---- 7. the owner, 2026-11-29: "which one?" gets a last button, "None of these": nothing changed, the exchange ends
+assert.equal(WHICH_NONE, 'None of these');
+assert.deepEqual(whichChoices([A, B]), ['A', 'B', 'None of these']);
+assert.deepEqual(whichChoices([A, B, C]), ['A', 'B', 'C', 'None of these']);
+for (const t of ['none of these', 'None of these, Jarvis.', 'uh, neither', 'none', 'neither of them, sir', 'so, none of these']) assert.ok(isWhichNone(t, fill), t);
+for (const t of ['none of these is done', 'the first', 'A', 'neither A nor B', '']) assert.ok(!isWhichNone(t, fill), `not: ${t}`);
+// by position: two titles and None (three buttons), three titles and None (four: the page's fourth answers with FOURTH)
+for (const list of [[A, B], [A, B, C]]) {
+  const clicks = [...list.map((x, row) => ({ kind: 'pick', row })), { kind: 'none' }];
+  const answers = ['yes', 'second', THIRD, FOURTH].slice(0, clicks.length);
+  for (const [i, click] of answers.entries()) {
+    let shown = null;
+    const a = await createAnswers({ ask: async (o) => { shown = o; return click; } }).ask({ placeholder: whichQuestion(list), choices: whichChoices(list), clicks, parse: () => null, hint: 'x' });
+    assert.deepEqual(a, clicks[i], `${list.length} titles, button ${i + 1}`);
+    assert.equal(shown.fourth, list.length === 3 ? FOURTH : undefined, 'a fourth only with four buttons');
+  }
+}
+assert.match(side, /choices: whichChoices\(t\.which\), clicks: \[\.\.\.t\.which\.map\(\(x, row\) => \(\{ kind: 'pick', row \}\)\), \{ kind: 'none' \}\]/, 'the question\'s buttons');
+assert.match(side, /parse: \(s\) => \(isWhichNone\(s, standPhrase\(\)\[1\]\) \? \{ kind: 'none' \} : pickRow\(s, rows, \{ persona: personaName\(\) \}\)\)/, 'said: "none of these"');
+assert.match(side, /if \(a\?\.kind === 'none'\) \{ flow\.endNow\('none'\); return; \}[^\n]*\n\s*if \(a\?\.kind !== 'pick'\) \{ flow\.settle\(\); return; \}[^\n]*\n\s*t = t\.which\[a\.row\];/, 'None of these: nothing marked, the exchange ended');
+{
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'which-none-')));
+  const logs = [];
+  const flow = createFlow({ home, settings: () => settingsDefaults(home), announce: async () => {}, log: (k, d) => logs.push([k, d]) });
+  flow.endNow('none'); assert.equal(logs.filter(([k]) => k === 'exchange_end').length, 0, 'no exchange open: nothing to end');
+  flow.start(); assert.equal(flow.open(), true);
+  flow.endNow('none');
+  assert.equal(flow.open(), false); assert.deepEqual(logs.find(([k]) => k === 'exchange_end'), ['exchange_end', { by: 'none' }]);
+  fs.rmSync(home, { recursive: true, force: true });
+}
 
 console.log('the done words by code: passed');

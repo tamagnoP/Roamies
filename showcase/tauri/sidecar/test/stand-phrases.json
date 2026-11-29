@@ -10,6 +10,9 @@
     "hi",
     "uh",
     "um",
+    "so",
+    "well",
+    "just",
     "jarvis",
     "sir"
   ],
@@ -29,7 +32,10 @@
     "Jarvis, can you please stand down?",
     "Jarvis, could you stand down",
     "uh, stand down",
-    "Hi Jarvis, stand down now"
+    "Hi Jarvis, stand down now",
+    "So, Jarvis, stand down",
+    "well stand down",
+    "just stand down, please"
   ],
   "quiet": [
     "take a note: the committee will stand down in March",
@@ -48,7 +54,7 @@
     "you stand down",
     "could you stand down the committee",
     "stand down can",
-    "so stand down",
-    "well stand down"
+    "and stand down",
+    "stand down then"
   ]
 }

@@ -95,7 +95,9 @@ These are the reasons the fork exists. A change that weakens one needs the owner
 11. **Mission Control only shows** (the owner, 2026-11-28 12:06; `mission.mjs`, `showcase/mission/`). Mission Control
    shows only what Roamies already has on the Mac. Opening it, or any page of it, makes no request to any model, sends
    nothing anywhere, adds no line to the ledger and writes no setting. A control in it does exactly what the existing
-   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Private titles are
+   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Claude's
+   `open_mission_control` tool opens it as the phrase does and ends the request it was called in (the owner, 2026-11-29).
+   Private titles are
    shown only after the owner asks, only in that window, and never reach a model, the conversation, the log or the
    ledger.
 12. **Roamies talks only to the AI providers on the fixed list in `providers.mjs` (`ALLOWED`; today Anthropic

@@ -72,7 +72,7 @@ import { activityLogs, buildReport, reportDir, reportName, reveal, run, scrubCon
 import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, maskGroups } from './mission.mjs';
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
-import { doneAsk, doneLine, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
+import { doneAsk, doneLine, isWhichNone, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs'; // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
 
 console.log = console.info = (...a) => console.error(...a);
@@ -771,9 +771,11 @@ async function doneByCode(target) {
   if (t.which) {
     const q = whichQuestion(t.which), rows = t.which.map((x) => ({ name: x.title }));
     let a = null;
-    try { a = await answers.ask({ placeholder: q, spoken: q, choices: t.which.map((x) => x.title), clicks: t.which.map((x, row) => ({ kind: 'pick', row })), hint: '"the first", or its name', parse: (s) => pickRow(s, rows, { persona: personaName() }) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
-    logLine('done_which', { picked: a?.kind === 'pick' });
-    if (a?.kind !== 'pick') { flow.settle(); return; } // no answer, or none of them: nothing is changed
+    // The owner, 2026-11-29: a last button, "None of these", changes nothing and ends the exchange.
+    try { a = await answers.ask({ placeholder: q, spoken: q, choices: whichChoices(t.which), clicks: [...t.which.map((x, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "none of these"', parse: (s) => (isWhichNone(s, standPhrase()[1]) ? { kind: 'none' } : pickRow(s, rows, { persona: personaName() })) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    logLine('done_which', { picked: a?.kind === 'pick', ...(a?.kind === 'none' ? { none: true } : {}) });
+    if (a?.kind === 'none') { flow.endNow('none'); return; } // nothing is changed, nothing said
+    if (a?.kind !== 'pick') { flow.settle(); return; } // no answer: nothing is changed
     t = t.which[a.row];
   }
   const linked = !!tryv(() => cal.state().links?.[t.id], null);

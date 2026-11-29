@@ -30,6 +30,8 @@ export const FIRST = 'yes';
 export const SECOND = 'second';
 // Feature 25: the third button of a question judged by the caller's code with three buttons (a check-in).
 export const THIRD = 'third';
+// The owner, 2026-11-29: the fourth, for a "which one?" question with three titles and "None of these" (donewords.mjs).
+export const FOURTH = 'fourth';
 /** The answer to a question between two things, by which button it was: FIRST, SECOND, or null for neither. */
 export const whichButton = (answer, choices = []) => (firstButton(answer, choices) ? FIRST : answer === SECOND || (typeof answer === 'string' && choices.length > 1 && answer === choices[1]) ? SECOND : null);
 export const firstButton = (answer, choices = []) => answer === FIRST || (typeof answer === 'string' && choices.length > 0 && answer === choices[0]);
@@ -149,7 +151,7 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
     const closing = new AbortController();
     const inner = signal ? AbortSignal.any([signal, closing.signal]) : closing.signal;
     const { spoken, pending, which = null, always = false, parse = null, clicks = [], hint = '', ...shown } = opts;
-    const button = (a) => { const w = whichButton(a, opts.choices); return w === FIRST ? clicks[0] ?? null : w === SECOND ? clicks[1] ?? null : a === THIRD ? clicks[2] ?? null : null; };
+    const button = (a) => { const w = whichButton(a, opts.choices); return w === FIRST ? clicks[0] ?? null : w === SECOND ? clicks[1] ?? null : a === THIRD ? clicks[2] ?? null : a === FOURTH ? clicks[3] ?? null : null; };
     return new Promise((resolve, reject) => {
       const entry = {
         settle(answer, by) {
@@ -182,7 +184,7 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
       waiting.push(entry);
       entry.window = question?.({ brief: spoken ?? briefOf(opts.placeholder), pending: pending ?? null, always, onTimeout: () => entry.unanswered() }) ?? null;
       // which: the overlay answers the second button with SECOND instead of nothing (host.js).
-      Promise.resolve(ask({ ...shown, ...(which || parse ? { second: SECOND } : {}), ...(parse && clicks.length > 2 ? { third: THIRD } : {}), placeholder: `${opts.placeholder}\n${which ? `Say ${which.hint}, or click.` : parse ? `Say ${hint}, or click.` : SPOKEN_HINT}` }, inner)).then((a) => entry.settle(parse ? button(a) : which ? whichButton(a, opts.choices) : firstButton(a, opts.choices) ? FIRST : null, 'click'), () => entry.settle(null, 'click'));
+      Promise.resolve(ask({ ...shown, ...(which || parse ? { second: SECOND } : {}), ...(parse && clicks.length > 2 ? { third: THIRD } : {}), ...(parse && clicks.length > 3 ? { fourth: FOURTH } : {}), placeholder: `${opts.placeholder}\n${which ? `Say ${which.hint}, or click.` : parse ? `Say ${hint}, or click.` : SPOKEN_HINT}` }, inner)).then((a) => entry.settle(parse ? button(a) : which ? whichButton(a, opts.choices) : firstButton(a, opts.choices) ? FIRST : null, 'click'), () => entry.settle(null, 'click'));
     });
   }
   return {
