@@ -2450,6 +2450,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   button, "None of these", which changes nothing and ends the exchange.
   - (1), (2), (3) and "None of these" built on `fixes-after-install` (a fourth button on the page, `FOURTH` in
     `answers.mjs`, for three titles; `flow.endNow`). TESTS.md: "Fixes after installing next", checks 15 to 17.
+  - `test:all` passed on `eb01eb8`, `cargo test` 29 passed; `fixes-after-install` fast-forwarded into `next` and pushed.
   - (4) built apart, on `clear-day`, unmerged: it reads and writes a field guarantee 1 doesn't list (`dueDay`), so the
     guarantee's wording waits for his yes.
 
