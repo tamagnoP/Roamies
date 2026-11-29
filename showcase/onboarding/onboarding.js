@@ -247,13 +247,10 @@
           el('div', {}, el('h2', { textContent: r.title }), el('p', { textContent: r.desc, title: r.desc, className: r.bad || (r.id === 'voice' && state.voiceModel.status === 'error') ? 'bad' : '' })), side);
         return li;
       }));
-      // Not an OS permission, but the agent's other half: settle it here too.
-      const sw = el('button', { className: 'px switch', type: 'button', role: 'switch' });
-      sw.setAttribute('aria-checked', String(!!state?.actions));
-      sw.setAttribute('aria-label', 'Let me edit files and run commands');
-      sw.onclick = () => { const on = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(on)); send({ type: 'set_actions', on }); if (on) { quip("I'll be careful!"); } };
-      list.append(el('li', { className: 'px row' },
-        el('div', {}, el('h2', { textContent: 'Edit files and run commands' }), el('p', { textContent: 'Off: I can look, never change.' })), sw));
+      // Not an OS permission, but the agent's other half. Local-only build (queue item 5): set in settings.json only,
+      // so the guide shows it and changes nothing.
+      list.append(el('li', { className: 'px row', id: 'actions-row' },
+        el('div', {}, el('h2', { textContent: 'Edit files and run commands' }), el('p', { textContent: state?.actions ? 'On. Set in settings.json ("allowActions").' : 'Off. To allow them, set "allowActions": true in settings.json.' }))));
       // Only an installed copy can start at login, so the row is hidden otherwise (login is null).
       if (state?.login != null) {
         const ls = el('button', { className: 'px switch', type: 'button', role: 'switch' });
@@ -509,11 +506,6 @@
   });
 
   // ---------------------------------------------------------------- step 4: shortcuts
-  const MAC_CHORDS = [['control', 'option'], ['option', 'command'], ['control', 'command'], ['control', 'shift'], ['option', 'shift']];
-  // Windows: no Win key (letting go of it opens Start) and no Alt+Shift (it switches keyboard layout).
-  const PC_CHORDS = [['control', 'option'], ['control', 'shift']];
-  const chords = () => (isMac() ? MAC_CHORDS : PC_CHORDS);
-  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
   const voice = {
     level: 0, target: 0, bars: [], listening: false,
     drawMeter(dt) {
@@ -553,36 +545,24 @@
   };
   // Recorder for the two letter-key shortcuts: 'summon' (show/hide) and 'snap' (ask about an area).
   const keys = {
-    recording: null, heard: false, drew: false,
+    heard: false, drew: false,
     render() {
       const k = state?.keys; if (!k) return;
       $('talk-row').hidden = !state.voice;
       const b = bind();
       $('bind-row').hidden = !b; $('hotkey-row').hidden = !!b; $('chords').hidden = !!b;
       $('talk-hint').textContent = b ? 'Press your talk key, talk, then press it again (or pause) to send.' : 'Hold to talk. Tap to listen hands-free.';
-      $('keys-lead').textContent = b ? 'Pick keys for these, and they work from anywhere.' : 'These work from anywhere. Change them if you like.';
+      // Local-only build (queue item 5): the shortcuts are set in settings.json ("shortcuts"); shown here, not changed.
+      $('keys-lead').textContent = b ? 'Pick keys for these, and they work from anywhere.' : 'These work from anywhere. To change them, edit "shortcuts" in settings.json.';
       if (b) keys.renderBind(b);
-      $('chords').replaceChildren(...chords().map((c) => {
-        const on = same(c, k.talk);
-        const b = el('button', { className: 'px chord', type: 'button', role: 'radio', tabIndex: on ? 0 : -1 }, capsEl(capsFor(c)));
-        b.setAttribute('aria-checked', String(on));
-        b.setAttribute('aria-label', `Hold ${c.map((x) => (isMac() ? x[0].toUpperCase() + x.slice(1) : PC_MOD[x])).join(' and ')}`);
-        b.onclick = () => { if (!on) { send({ type: 'set_keys', talk: c }); quip('Ooh, fancy.'); } };
-        return b;
-      }));
-      // Type to me: a quick tap of a pair. Picking the pair the other shortcut has swaps the two (the sidecar does it).
-      $('write-chords').replaceChildren(...chords().map((c) => {
-        const on = !!k.write && same(c, k.write);
-        const b = el('button', { className: 'px chord', type: 'button', role: 'radio', tabIndex: on ? 0 : -1 }, capsEl(capsFor(c)));
-        b.setAttribute('aria-checked', String(on));
-        b.setAttribute('aria-label', `Tap ${c.map((x) => (isMac() ? x[0].toUpperCase() + x.slice(1) : PC_MOD[x])).join(' and ')}`);
-        b.onclick = () => { if (!on) { send({ type: 'set_keys', write: c }); quip('Tap, tap.'); } };
-        return b;
-      }));
+      // Local-only build (queue item 5): the pairs in use, with the setting that sets each; nothing to pick here.
+      const pair = (c, verb) => { const b = el('span', { className: 'px chord', role: 'img' }, capsEl(capsFor(c))); b.setAttribute('aria-label', `${verb} ${c.map((x) => (isMac() ? x[0].toUpperCase() + x.slice(1) : PC_MOD[x])).join(' and ')}`); return b; };
+      $('chords').replaceChildren(pair(k.talk, 'Hold'), el('code', { className: 'setting-name', textContent: 'shortcuts.talk' }));
+      $('write-chords').replaceChildren(...(k.write ? [pair(k.write, 'Tap')] : []), el('code', { className: 'setting-name', textContent: 'shortcuts.typeToAsk' }));
       keys.tryLabel();
       $('snap-line').hidden = !canSnap() || !k.snap;
       $('draw-tip').hidden = !canCircle();
-      for (const w of ['summon', 'snap']) if (keys.recording !== w && k[w]) fillCaps($(`${w}-caps`), accelCaps(k[w]));
+      for (const w of ['summon', 'snap']) if (k[w]) fillCaps($(`${w}-caps`), accelCaps(k[w]));
       nav();
     },
     // Wayland: one line per command, with a Copy button (drawn again only when the commands change, so focus stays).
@@ -609,24 +589,8 @@
       else if (bind()) tl.replaceChildren('Try it: ', el('button', { className: 'px btn ghost', type: 'button', textContent: voice.listening ? 'Send' : 'Talk', onclick: () => send({ type: 'cli', action: 'talk' }) }), voice.listening ? '' : ' and say hi');
       else tl.replaceChildren('Try it: hold ', capsEl(capsFor(k.talk)), ' and say hi');
     },
-    record(which) {
-      if (keys.recording) keys.stop();
-      keys.recording = which;
-      $('keys-error').hidden = true;
-      $(`${which}-caps`).textContent = 'Press keys…';
-      $(`${which}-caps`).parentElement.classList.add('recording');
-      $(`${which}-change`).textContent = 'Cancel';
-      poseFn = POSE.wait(); quip('Press your new combo');
-    },
-    stop() {
-      const w = keys.recording;
-      keys.recording = null;
-      if (w) { $(`${w}-caps`).parentElement.classList.remove('recording'); $(`${w}-change`).textContent = 'Change'; }
-      poseFn = null;
-      keys.render();
-    },
     enter() { keys.render(); aim($('chords')); setTimeout(() => at('keys') && quip(state?.voice ? 'Try talking to me!' : 'Your shortcuts'), 700); },
-    leave() { if (keys.recording) keys.stop(); poseFn = null; voice.listening = false; },
+    leave() { poseFn = null; voice.listening = false; },
   };
   // Drawing, shown not told: a cursor holding the talk keys circles Roamie and the loop snaps shut, like the
   // real pen. It loops while the step is open, pauses while they try talking or record a shortcut, and holds
@@ -634,7 +598,7 @@
   const penDemo = {
     t: 0, eye: null, keysFor: '',
     LOOP: 6, START: 0.4, DRAW: 1.7,
-    on: () => at('keys') && canCircle() && !!state?.voice && !keys.recording && !voice.listening && !sidekick.hidden,
+    on: () => at('keys') && canCircle() && !!state?.voice && !voice.listening && !sidekick.hidden,
     // A hand-drawn loop: starts top left, goes clockwise, a little wobbly, and overlaps its start before it closes.
     points(r) {
       const pts = [], a0 = -2.3, span = Math.PI * 2 + 0.35, n = 80;
@@ -691,20 +655,7 @@
     const n = (i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length;
     btns[n].click(); requestAnimationFrame(() => $(id).children[n]?.focus());
   });
-  for (const w of ['summon', 'snap']) $(`${w}-change`).addEventListener('click', () => (keys.recording === w ? keys.stop() : keys.record(w)));
-  addEventListener('keydown', (e) => {
-    if (!keys.recording) return;
-    e.preventDefault(); e.stopPropagation();
-    if (e.key === 'Escape') return keys.stop();
-    if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return;
-    const mods = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Command'].filter(Boolean);
-    if (!mods.some((x) => x !== 'Shift')) { $('keys-error').hidden = false; $('keys-error').textContent = isMac() ? 'Hold Control, Option or Command too.' : 'Hold Ctrl or Alt too.'; return; }
-    if (!/^(Key[A-Z]|Digit\d|F\d{1,2}|Space|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash)$/.test(e.code)) return;
-    const which = keys.recording;
-    keys.stop();
-    send({ type: 'set_keys', [which]: [...mods, e.code].join('+') });
-    quip('Got it!');
-  }, true);
+  for (const w of ['summon', 'snap']) $(`${w}-change`).replaceWith(el('code', { className: 'setting-name', textContent: w === 'summon' ? 'shortcuts.show' : 'shortcuts.askAboutArea' })); // Local-only build (queue item 5): no Change button
 
   // ---------------------------------------------------------------- step 5: find me
   const find = {
@@ -898,15 +849,6 @@
           window.__onboard?.({ kind: 'login', provider: m.provider, phase: 'done' }); window.__onboard?.({ ...st });
         }, 900);
       } else if (m.type === 'ob_replies') { st.replies = m.mode; reply({ ...st }); reply({ kind: 'say', text: m.mode === 'voice' ? 'Voice is on!' : 'Text only from now on.' }, 50); }
-      else if (m.type === 'set_keys') {
-        // As the sidecar does: talk and type never share a pair, so picking the other one's pair swaps them.
-        const k = st.keys, both = (a, b) => a.every((x) => b.includes(x));
-        if (m.talk) { if (both(m.talk, k.write)) k.write = k.talk; k.talk = m.talk; }
-        if (m.write) { if (both(m.write, k.talk)) k.talk = k.write; k.write = m.write; }
-        if (m.summon) k.summon = m.summon; if (m.snap) k.snap = m.snap;
-        reply({ kind: 'keys', keys: k });
-      }
-      else if (m.type === 'set_actions') { st.actions = m.on; }
       else if (m.type === 'set_login') { st.login = m.on; }
       else if (m.type === 'ob_voice_model' && st.voiceModel) {
         const vm = st.voiceModel; Object.assign(vm, { status: 'downloading', done: 0, error: null });

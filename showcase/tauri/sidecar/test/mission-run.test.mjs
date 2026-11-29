@@ -61,7 +61,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   import { settingsDefaults } from './pi.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
-  d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.limits.missionRefreshSeconds = 1;
+  d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.limits.missionRefreshSeconds = 1; d.talkKeys = false;
   d.mask = { people: ['Alice Example'], organisations: [], projects: ['Project Zebra'], other: [] }; d.masking = true;
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
@@ -188,20 +188,36 @@ try {
   from = await typed('close Mission Control');
   await waitFor(() => told(from, 'mission_hide') === 1, 3000, 'told to close');
 
-  // ---- the switches: in the icon's menu (the panel is gone), shown read-only on the Settings page
+  // ---- the switches. Queue item 5 (the owner, 2026-11-29): the four that protect something are set in settings.json,
+  // greyed in the menu, and change nothing when clicked; the Settings page shows them in their own box.
   { const menuNow = () => out.filter((m) => m.type === 'menu' && Array.isArray(m.items)).at(-1).items;
     const ids = menuNow().map((i) => i.id).filter(Boolean);
-    for (const id of ['mission', 'models', 'setup', 'replies', 'actions', 'sound', 'logs', 'diagnostics', 'quit']) assert.ok(ids.includes(id), `the menu has ${id}`);
+    for (const id of ['mission', 'models', 'setup', 'replies', 'moved_head', 'actions', 'sound', 'logs', 'diagnostics', 'quit']) assert.ok(ids.includes(id), `the menu has ${id}`);
     assert.ok(!ids.includes('panel'), 'no Open Panel…');
+    assert.deepEqual(menuNow().find((i) => i.id === 'moved_head'), { id: 'moved_head', label: 'Set in settings.json', enabled: false });
+    assert.ok(ids.indexOf('moved_head') > ids.indexOf('sound') && ids.indexOf('actions') > ids.indexOf('moved_head'), 'under the heading, after the menu\'s own switches');
     assert.deepEqual(menuNow().find((i) => i.id === 'models').items.map((i) => [i.id, i.checked]).find(([id]) => id === 'model:anthropic:claude-haiku-5-5'), ['model:anthropic:claude-haiku-5-5', true], 'Claude\'s models, the current one ticked');
-    assert.equal(menuNow().find((i) => i.id === 'actions').checked, false);
+    assert.deepEqual(menuNow().find((i) => i.id === 'actions'), { id: 'actions', label: 'Allow File Edits & Commands', checked: false, enabled: false });
     const f = out.length; tell({ type: 'mission_page', page: 'settings' });
     await waitFor(() => pages(f).length > 0, 3000, 'the Settings page');
-    const sw = pages(f).at(-1).columns.flat().find((b) => b.title === 'Switches');
-    assert.ok(sw && !sw.actions, 'shown, with no controls'); assert.match(JSON.stringify(sw.rows), /File edits and commands[^\]]*off/);
-    tell({ type: 'menu', id: 'actions' }); await waitFor(() => menuNow().find((i) => i.id === 'actions').checked === true, 3000, 'the switch, from the menu');
-    await waitFor(() => /File edits and commands[^\]]*allowed/.test(JSON.stringify(pages(f).at(-1))), 3000, 'and Mission Control shows it');
-    tell({ type: 'menu', id: 'actions' }); await waitFor(() => menuNow().find((i) => i.id === 'actions').checked === false, 3000, 'off again');
+    const box = (t) => pages(f).at(-1).columns.flat().find((b) => b.title === t);
+    assert.ok(box('In settings.json') && !box('In settings.json').actions && box('In the menu') && !box('In the menu').actions, 'two boxes, with no controls');
+    assert.match(JSON.stringify(box('In settings.json').rows), /allowActions[^\]]*off/); assert.match(JSON.stringify(box('In the menu').rows), /Sound cues/);
+    const sk = fs.readFileSync(configFile, 'utf8');
+    for (const id of ['actions', 'autolisten', 'mutetalk', 'voice']) tell({ type: 'menu', id });
+    tell({ type: 'set_actions', on: true }); tell({ type: 'set_keys', summon: 'Control+Alt+KeyQ' });
+    await waitFor(() => (logText().match(/switch_refused/g) ?? []).length === 6, 3000, 'each refused, and logged');
+    assert.equal(fs.readFileSync(configFile, 'utf8'), sk, 'sidekick.json unchanged'); assert.equal(menuNow().find((i) => i.id === 'actions').checked, false, 'still off');
+    assert.match(JSON.stringify(pages(f).at(-1)), /allowActions[^\]]*off/);
+    // set in settings.json: shown at the next look, and the tools follow at the next use
+    fs.writeFileSync(settingsFile, good.replace('"allowActions": false', '"allowActions": true'));
+    const g = out.length; tell({ type: 'mission_page', page: 'settings' });
+    await waitFor(() => pages(g).length > 0 && /allowActions[^\]]*allowed/.test(JSON.stringify(pages(g).at(-1))), 3000, 'Mission Control shows it');
+    // while settings.json can't be used: the strict side (file edits off), whatever the file said
+    fs.writeFileSync(settingsFile, good.replace('"allowActions": false', '"allowActions": true').replace('{', '{ oops'));
+    const h = out.length; tell({ type: 'mission_page', page: 'settings' });
+    await waitFor(() => pages(h).length > 0 && /allowActions[^\]]*off/.test(JSON.stringify(pages(h).at(-1))), 3000, 'the strict side while the file is broken');
+    fs.writeFileSync(settingsFile, good); await sleep(1200);
     from = out.length; tell({ type: 'menu', id: 'mission' }); await waitFor(() => told(from, 'mission_show') === 1, 3000, 'Open Mission Control in the menu'); }
 
   // ---- closed: nothing more is sent

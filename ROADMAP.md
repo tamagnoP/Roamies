@@ -2533,6 +2533,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   - A voice that isn't on the Mac: refused before the helper starts, said in one bubble, and the Mac's voice speaks.
   - Measured on an M3 against one voice: the same time to first sound (within 50 ms) and the same memory (within
     10 MB). He chooses between bm_george with bm_daniel and bm_daniel with bm_lewis in use, at speed 1.10.
+- **2026-11-29, the owner's queue, item 5** (the tray menu's switches), on `tray-switches`:
+  - `allowActions`, `muteWhileTalking` and `talkKeys` are new settings; Auto-Listen is folded into
+    `autoListenQuestions`, now off by default. All four are on the protecting list.
+  - The menu shows them greyed under "Set in settings.json"; clicking them, or the guide's old messages, changes
+    nothing (`switch_refused`).
+  - While one isn't in the file: the stricter of its default and what the menu had (kept once in sidekick.json under
+    `moved`), with one start-up line naming what to add. While the file can't be used: the strict side.
+  - `shortcuts` (talk, typeToAsk, show, askAboutArea, list) in settings.json; the guide's keys step only shows them.
 
 ## 6. Still to test
 

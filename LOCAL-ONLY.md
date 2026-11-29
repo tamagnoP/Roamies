@@ -10,7 +10,7 @@ agent) after you approve it. Roamies reads files in your project folders itself,
 | --- | --- |
 | Look at the screen or a window | Only when your message refers to what's on screen |
 | Open an app by name (Zotero, Inkscape) | Only when you name it. No websites, files or folders |
-| Click and type in an app | Only when you ask, only in the app in front, and only with "Allow File Edits & Commands" on |
+| Click and type in an app | Only when you ask, only in the app in front, and only with `"allowActions": true` in settings.json |
 | Keep the to-do list and reminders | As before |
 | Keep notes in your Obsidian vault | Writes only when you ask; can add to a note, and change one you name once you have seen the change and said save (the old version kept); never deletes one |
 | Read, list, find and search files in your project folders | Only in a request you type or speak; a file's text goes to the model only when your words name the file or you say yes to a bubble naming it (feature 14) |
@@ -280,7 +280,7 @@ characters, has no letter, has a quotation mark, is a stand-in's own word, an un
 list, an `also` that isn't a list or has such a form, more entries than `limits.maskEntries`), `masking`, `neverLook`,
 `sandbox`, `readOnly`, `toolFoldersOff`, `findLeaveOut`, `files`, `fileContents`, `findAnywhere`, `findDrives`,
 `autoSendReadOnly`, every part of `local` and `local.start`, every part of `standDown`, `piUpdates`, `maxMinutes`,
-`keepLogsDays`, `autoListenQuestions`, `limits.maskEntries`, `limits.fileReadChars`, `limits.localFileChars`,
+`keepLogsDays`, `autoListenQuestions`, `allowActions`, `muteWhileTalking`, `talkKeys`, `limits.maskEntries`, `limits.fileReadChars`, `limits.localFileChars`,
 `limits.filesPerRequest`, `limits.piReplyChars`, `limits.piStatements`, `limits.piStatementChars`, and `limits` itself
 when it isn't an object. In a list among them, one entry that can't be used refuses the file. A duplicate on the
 masking list (the first is masked) or an `exactCase` that isn't true or false (taken as false, which masks more) is
@@ -314,7 +314,11 @@ wrong value gets a notice and its default.
   "orb": { "size": 100 },
   "vault": "~/Documents/roamies-vault",
   "dailyFolder": "Daily",
-  "autoListenQuestions": true,
+  "autoListenQuestions": false,
+  "allowActions": false,
+  "muteWhileTalking": true,
+  "talkKeys": true,
+  "shortcuts": { "talk": ["control", "option"], "typeToAsk": ["option", "command"], "show": "Control+Alt+KeyS", "askAboutArea": "Control+Alt+KeyA", "list": "Control+Alt+KeyL" },
   "closingReply": "Any time.",
   "speakNotices": true,
   "measurePageRebuild": false,
@@ -414,8 +418,52 @@ wrong value gets a notice and its default.
 - `orb`: the orb (feature 21). `size`: how wide it is on screen, in points, 80 to 140 (whole), default 100. The rest
   of its design is fixed in the app and shown under `reference.orb` in settings.default.json. It replaces the size
   picked in the panel (Default, Small or Cursor), which is gone.
-- `autoListenQuestions`: `true` or `false`. With Auto Listen on, whether the microphone opens after a reply of
-  Roamies' own that ends in a question. `false` switches that off; the answer windows of bubbles are not affected.
+- `autoListenQuestions`: `true` or `false`, default `false`. Whether the microphone opens after a reply of Roamies'
+  own that ends in a question (Auto-Listen). It replaces the menu's Auto-Listen switch (the owner's queue, item 5,
+  2026-11-29): before, both had to be on. The answer windows of bubbles are not affected.
+- `allowActions`: `true` or `false`, default `false`. On Claude's route, whether the model may use `write_file`,
+  `run_command`, `act_in_app` when it clicks or types, and `draw`'s buttons that type into an app. Each still goes
+  through `safety.mjs`. It replaces the menu's Allow File Edits & Commands switch.
+- `muteWhileTalking`: `true` or `false`, default `true`. While the microphone is open, the Mac's sound output is
+  muted, so other sound doesn't reach the transcript. It replaces the menu's Mute Mac While Talking switch.
+- `talkKeys`: `true` or `false`, default `true`. Whether the voice helper runs: holding the talk keys opens the
+  microphone, and the answer windows can open. `false`: the microphone is never opened. It replaces the menu's
+  Talk Keys switch.
+
+  **The four switches moved from the menu** (the owner's queue, item 5, 2026-11-29). The four settings above protect
+  something, so they are on the protecting list: a wrong value refuses requests until it is fixed.
+  - **Changed only in settings.json.** The menu shows them greyed, under the heading "Set in settings.json", and
+    clicking one changes nothing (logged as `switch_refused`). So does the setup guide's old message for file
+    edits and for the keys.
+  - **While one isn't in the file yet:** the stricter of its default and what the menu had is used, so nothing gets
+    looser. What the menu had was kept in sidekick.json under `moved` when this build first started, and is never
+    changed.
+  - **`autoListenQuestions` was already in the file,** where it needed the menu's Auto-Listen as well. What the menu
+    had for Auto-Listen still caps it until the other three are in the file.
+  - **One start-up line** names what to add: "Four switches moved to settings.json, where only you change them:
+    allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add them, the stricter value is used."
+  - **While settings.json can't be used,** the strict side holds: file edits off, Auto-Listen off, mute on, talk
+    keys off.
+  - **A change to the file** counts at the next use. The voice helper is told about `talkKeys` and
+    `muteWhileTalking` within 30 seconds, and the menu follows.
+- `shortcuts`: the keys that work from anywhere, moved from the setup guide's keys step (queue item 5). The guide
+  now only shows them, with each one's setting name.
+
+  | Part | Default (Mac) | Allowed |
+  | --- | --- | --- |
+  | `talk` | `["control", "option"]` | a pair of modifier keys, one of the pairs the guide offered: `["control", "option"]`, `["option", "command"]`, `["control", "command"]`, `["control", "shift"]`, `["option", "shift"]` |
+  | `typeToAsk` | `["option", "command"]` | the same, and not the pair of `talk` |
+  | `show` | `"Control+Alt+KeyS"` | at least one of Control, Alt or Command, then one key, written as `standDown.shortcut` is |
+  | `askAboutArea` | `"Control+Alt+KeyA"` | the same |
+  | `list` | `"Control+Alt+KeyL"` | the same |
+
+  - **What is checked:** no two are the same, and none is the same as `standDown.shortcut`. Of two that are the
+    same, the later one takes its default.
+  - **A wrong value:** that shortcut takes its default, and the start-up bubble names it and says why.
+  - **While one isn't in the file:** the one set before in the setup guide is used. One start-up line says so.
+  - **Another app holding one:** a bubble names the setting ("Change "shortcuts.show" in settings.json.").
+  - **On Windows,** `show`, `askAboutArea` and `list` default to Control+Shift, and `talk` and `typeToAsk` take the
+    pairs offered there.
 - `closingReply`: what Roamies says when you end an exchange with a closing phrase ("thanks"). The default is
   "Any time.".
 - `speakNotices`: `true` or `false`. Whether a notice from a sync (something Roamies did or lost for you: a kept
@@ -706,10 +754,10 @@ running behind it.
 - **Hearing,** on Models and voice, lists every way the microphone opens, each with the switch or setting it needs:
   - the talk keys;
   - a question with buttons, after it is said, when you asked by voice;
-  - Jarvis's own question, which needs Auto-listen in the icon's menu and `autoListenQuestions`;
+  - Jarvis's own question, which needs `autoListenQuestions` in settings.json;
   - Ask About an Area, for up to 12 s for what goes with the picture.
 
-  A clap doesn't open it: hands-free wake (feature 17) isn't built. With Talk keys off it never opens.
+  A clap doesn't open it: hands-free wake (feature 17) isn't built. With `talkKeys` off it never opens.
 - **The title bar** is transparent over the window's own colour (the page's ground, #06090F), in the dark theme.
 - **Screenshots:** Roamies' own screenshots leave every Roamies window out, Mission Control included
   (`shared/shot.swift`, `isOurs`); the only window kept in one is the pen's panel when you ask about what you drew.
@@ -732,18 +780,21 @@ and the panel never exist side by side.
   |---|---|
   | Basics | Open Mission Control, Show, Ask…, Ask About an Area…, Show List, New Chat, Stop |
   | Claude | Claude Model (Claude's models, the one in use ticked), Sign In… (the setup guide: Claude's sign-in or an Anthropic API key) |
-  | Switches (ticked when on) | Spoken Replies, Talk Keys, Mute Mac While Talking, Auto-Listen, Allow File Edits & Commands, Sound Cues, Open at Login |
+  | Switches (ticked when on) | Spoken Replies, Sound Cues, Open at Login |
+  | Set in settings.json (greyed, ticked when on; queue item 5) | Talk Keys, Mute Mac While Talking, Auto-Listen, Allow File Edits & Commands |
   | The rest | Show Logs, Save Diagnostics…, the update item when one is out, Quit Roamies |
 
-  The switches write `sidekick.json`, as they did from the panel; nothing writes `settings.json`.
-- **Mission Control's Settings page** shows the switches' values under Switches, with no controls.
+  The menu's own switches write `sidekick.json`, as they did from the panel; nothing writes `settings.json`. The
+  greyed four are set in settings.json only (see `talkKeys`).
+- **Mission Control's Settings page** shows the switches' values in two boxes, "In settings.json" and "In the
+  menu", with no controls. While one of the four isn't in the file yet, the first box says which.
 - **API keys still used:** Anthropic's only (Claude's sign-in or a Console key, in `~/.gg/auth.json`, added in the
   setup guide). Every other key and its switch is gone: the other providers' (15:33 and 16:15) and Fish Audio's
   (feature 21, part a). Super Productivity's token is read from its own file on each request, never stored.
 - **Gone with the panel:** its Home page (what Mission Control's Overview shows), Memory with Forget Everything
   without typing FORGET (the menu's `forgetall:yes`, which skipped the question, is deleted; Mission Control's
-  Memory forgets one fact after a yes), the key field, the shortcut editor (the shortcuts stay as set in
-  `sidekick.json`; Mission Control's Settings page shows the talk and stand-down keys), the size picker (already
+  Memory forgets one fact after a yes), the key field, the shortcut editor (the shortcuts are in settings.json, `shortcuts`, since queue item 5;
+  Mission Control's Settings page shows the talk and stand-down keys), the size picker (already
   gone), the Ken Kai links (the credit is in Mission Control's About) and the Wayland Copy buttons (the setup guide
   still has them; Linux is not worked on).
 - **The words Roamies says** about where things are now point to the menu or the setup guide ("Sign in again in
@@ -816,11 +867,11 @@ the pointer, followed it, and hopped out of its way; in these two sizes it now d
 
 ## Talking with it
 
-- **Answering without a key.** With "Auto-Listen" on (the icon's menu), the microphone opens by
+- **Answering without a key.** With `"autoListenQuestions": true` in settings.json, the microphone opens by
   itself after a reply of Roamies' own that ends in a question. That includes questions pi sends back: Roamies ends
   its spoken gist with pi's question and listens for your answer. It is bounded like the answer window below: it
   opens only when the reply has finished playing, lasts `limits.answerWindowSeconds`, and closes by the same three
-  stops. What you say goes to the model as your answer. `"autoListenQuestions": false` switches it off.
+  stops. What you say goes to the model as your answer. It is off by default.
   A courtesy question opens no window and keeps no card (the owner, 2026-11-28 21:26), matched by code on the reply's
   last question (`speech.mjs` `COURTESY_QUESTIONS`): "anything else", "is there anything else", "how can I help",
   "what shall/should we check/do/look at next", "does that help", "how is it going", "how are … going", "did … in the

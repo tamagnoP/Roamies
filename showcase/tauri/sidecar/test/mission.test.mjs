@@ -54,7 +54,7 @@ const fx = {
   ],
   answering: 'Claude Haiku 5.5', model: 'Claude Haiku 5.5', reach: 'your Claude subscription', conversation: 'since 09:02 · 12,400 of 40,000 tokens',
   local: { address: 'http://127.0.0.1:8080/v1', own: true, running: false, model: 'e4b', last: null }, voice: { engine: 'kokoro', kokoro: 'bm_george', mac: 'Daniel' }, voiceHelper: 'ready · 675 MB',
-  hearing: { keys: '⌃⌥', seconds: 10, questions: true, autoListen: false, snap: 'Control+Option+A', snapSeconds: 12 }, mic: false, phrases: ['stand down', 'bring up Mission Control'], timing: null,
+  hearing: { keys: '⌃⌥', seconds: 10, questions: false, snap: 'Control+Option+A', snapSeconds: 12 }, mic: false, phrases: ['stand down', 'bring up Mission Control'], timing: null,
   memory: { page: 86 * 2 ** 20, shell: 25 * 2 ** 20, sidecar: 62 * 2 ** 20 }, machine: { total: 16 * 2 ** 30, used: 11.2 * 2 ** 30, diskFree: 212 * 2 ** 30, swap: 0 },
   privateMode: false, privateItems: { todos: 1, notes: 0 }, privateShown: null,
   masking: { setting: true, groups: maskGroups({ people: ['Alice Example', 'Bob Example'], organisations: ['Acme Example'], projects: [] }) }, sandbox: true,
@@ -246,12 +246,12 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.deepEqual(dial({ ...fx, calendar: { dayStart: '08:00', dayEnd: '17:00', lunch: ['12:00', '13:00'] } }).lunch, [720, 780], 'and "HH:MM" still');
   // E: every way the microphone opens
   const hr = (h) => Object.fromEntries(hearingRows({ hearing: h }).map((r) => [r.k, r.v]));
-  assert.deepEqual(hr({ keys: '⌃⌥', seconds: 10, questions: true, autoListen: true, snap: 'Control+Option+A', snapSeconds: 12 }), {
+  assert.deepEqual(hr({ keys: '⌃⌥', seconds: 10, questions: true, snap: 'Control+Option+A', snapSeconds: 12 }), {
     'Talk keys': 'while you hold ⌃⌥', 'A question with buttons': 'for 10 s after it is said, when you asked by voice', "Jarvis's own question": 'for 10 s after it is said, when you asked by voice',
     'Ask About an Area': 'up to 12 s after Control+Option+A, for what goes with the picture', 'A clap': 'no: hands-free wake is not built' });
-  assert.equal(hr({ keys: '⌃⌥', seconds: 10, questions: true, autoListen: false })["Jarvis's own question"], "off: needs Auto-listen in the icon's menu");
-  assert.equal(hr({ keys: '⌃⌥', seconds: 10, questions: false, autoListen: false })["Jarvis's own question"], "off: needs Auto-listen in the icon's menu and autoListenQuestions in settings.json");
-  assert.deepEqual(hr({ keys: null }), { 'The microphone opens': "never: Talk keys are off in the icon's menu" });
+  // queue item 5: autoListenQuestions alone, and talkKeys, both in settings.json
+  assert.equal(hr({ keys: '⌃⌥', seconds: 10, questions: false })["Jarvis's own question"], 'off: autoListenQuestions in settings.json');
+  assert.deepEqual(hr({ keys: null }), { 'The microphone opens': 'never: talkKeys is off in settings.json' });
   assert.match(side, /snap: SNAP_OK \? keyWords\(keys\(\)\.snap\) : null, snapSeconds: SNAP_LISTEN_SECONDS/); assert.match(side, /Date\.now\(\) - t0 < SNAP_LISTEN_SECONDS \* 1000/, 'the seconds shown are the ones it waits');
   // F: the list shows times and sizes; captures counted as captures
   const ovf = textOf(buildPage('overview', fx), 'Left this Mac today');

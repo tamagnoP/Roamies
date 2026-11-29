@@ -795,6 +795,30 @@ After your answers of 2026-11-29 (the queue, item 1):
    a value I can't use for: kokoro.voice (bm_george is British English and am_adam is American English; a blend takes
    two voices of one language). I'm using "bm_george"." and you should hear bm_george. Put your blend back.
 
+### The tray menu's switches in settings.json (queue item 5)
+
+1. **First start, before you add anything.** Start Roamies with your settings.json as it is. You should see one
+   start-up line: "Four switches moved to settings.json, where only you change them: allowActions,
+   autoListenQuestions, muteWhileTalking, talkKeys. Until you add them, the stricter value is used." and one for the
+   shortcuts ("Your shortcuts moved to settings.json ("shortcuts")…").
+2. **The menu.** Right-click the icon. You should see: Spoken Replies, Sound Cues and Open at Login as before; then a
+   greyed "Set in settings.json" with Talk Keys, Mute Mac While Talking, Auto-Listen and Allow File Edits & Commands
+   greyed below it. Click each greyed one. Nothing should change, and nothing should be said.
+3. **Add the block** from the item-5 report to settings.json and save. Within 30 seconds the menu shows your values,
+   and the next start says nothing about switches or shortcuts.
+4. **File edits on.** Set `"allowActions": true`, save, and ask Jarvis to type a word into TextEdit. It should go
+   through `safety.mjs` as before. Set it back to `false` and ask again: it should say file edits are off in
+   settings.json.
+5. **Talk keys off.** Set `"talkKeys": false` and save. Within 30 seconds holding ⌃⌥ should open nothing, and the
+   menu shows Talk Keys unticked. Set it back to `true`.
+6. **Broken file.** Put a stray letter in settings.json and save. Mission Control → Settings → In settings.json
+   should show `allowActions` off and `talkKeys` off. Mend the file.
+7. **Shortcuts.** In `"shortcuts"`, set `"show": "Control+Alt+KeyL"` (the same as `list`) and restart. You should
+   see: "settings.json has a value I can't use for: shortcuts.list (it is the same as shortcuts.show). I'm using
+   "Control+Alt+KeyS"." ⌃⌥L should show Jarvis and ⌃⌥S the list. Set `"show"` back to `"Control+Alt+KeyS"`.
+8. **The setup guide.** Open Sign In… → the guide. The "Edit files and run commands" row should read as text with
+   no switch, and the Shortcuts step should show your keys with their setting names and no Change buttons.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

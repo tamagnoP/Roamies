@@ -506,7 +506,7 @@ export function checkDrawAction({ kind, url, text, action } = {}, { allowActions
     case 'open': return checkLink(url);
     case 'photo': case 'favicon': return checkUrl(url);
     case 'type':
-      if (!allowActions) return verdict(BLOCK, 'Typing into apps is switched off (Allow File Edits & Commands).');
+      if (!allowActions) return verdict(BLOCK, 'Typing into apps is switched off ("allowActions" in settings.json).');
       if (!String(text ?? '').length || String(text).length > 2000) return verdict(BLOCK, 'Nothing (or far too much) to type.');
       return verdict(SAFE);
     case 'copy': return String(text ?? '').length && String(text).length <= 10_000 ? verdict(SAFE) : verdict(BLOCK, 'Nothing (or far too much) to copy.');

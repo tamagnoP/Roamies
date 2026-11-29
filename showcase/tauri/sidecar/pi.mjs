@@ -28,6 +28,8 @@ import { MISSION_CLOSE_PHRASES, MISSION_OPEN_PHRASES, SMALL_PAIRS, SMALL_WORDS }
 import { BACK_PHRASES, PRIVATE_PHRASES } from './route.mjs';
 import { QUEUE_ORDER, WAITING_PHRASES, WHY } from './quiet.mjs'; // feature 31: shown in settings.default.json
 import { CHECK_AGAIN_TIMES, DONE_WORDS as CHECK_DONE_WORDS, NOT_YET_WORDS, SKIP_BEFORE_START_MINUTES, STILL_WORDS } from './checkin.mjs'; // feature 25: shown in settings.default.json
+import { samePair, writeChords } from './platform.mjs'; // queue item 5: the shortcuts in settings.json
+import { MOVED, STRICT } from './switches.mjs';
 import { localAddress } from './local.mjs'; // feature 23: the one address the local model may have
 import { GROUPS as MASK_GROUPS, LABELS as MASK_LABELS, MASK_NOTE, WEB_OFF, cleanMask, listedCount } from './mask.mjs'; // feature 34: masking
 import { SettingsProblem, isSettingsProblem, jsonError, placeOf, readWhy } from './settingsproblem.mjs'; // the owner, 2026-11-28: a settings file that can't be used
@@ -434,17 +436,32 @@ export const LOCAL = {
   confirmChanges: { default: true, ok: (v) => typeof v === 'boolean' },
   start: { default: null, ok: (v) => v !== null && typeof v === 'object' && !Array.isArray(v) },
 };
+/** The owner's queue, item 5 (2026-11-29): the shortcuts, in settings.json. talk and typeToAsk: a pair of modifier
+ *  keys from the pairs offered (writeChords), not the same pair; show, askAboutArea and list: at least one of
+ *  Control, Alt or Command plus one key, as the shell takes them ("Control+Alt+KeyS"), none the same as another or
+ *  as standDown.shortcut. A part settings.json lacks is the one set before in the setup guide (switches.mjs). */
+const DEFAULT_SHORTCUTS = process.platform === 'win32' ? { show: 'Control+Shift+KeyS', askAboutArea: 'Control+Shift+KeyA', list: 'Control+Shift+KeyL' } : { show: 'Control+Alt+KeyS', askAboutArea: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' };
+const PAIR_WHY = (v) => (Array.isArray(v) && writeChords(process.platform).some((c) => samePair(c, v)) ? '' : `it should be one of the pairs ${writeChords(process.platform).map((c) => JSON.stringify(c)).join(', ')}`);
+export const ACCEL_OK = (v) => typeof v === 'string' && v.length <= 60 && /^((Control|Alt|Shift|Command)\+)+[A-Za-z0-9]+$/.test(v) && /(Control|Alt|Command)\+/.test(v);
+const ACCEL_WHY = (v) => (ACCEL_OK(v) ? '' : 'it should be at least one of Control, Alt or Command, then one key, like "Control+Alt+KeyS"');
+export const SHORTCUTS = {
+  talk: { default: ['control', 'option'], ok: (v) => !PAIR_WHY(v), why: PAIR_WHY },
+  typeToAsk: { default: [...writeChords(process.platform)[0]], ok: (v) => !PAIR_WHY(v), why: PAIR_WHY },
+  show: { default: DEFAULT_SHORTCUTS.show, ok: ACCEL_OK, why: ACCEL_WHY },
+  askAboutArea: { default: DEFAULT_SHORTCUTS.askAboutArea, ok: ACCEL_OK, why: ACCEL_WHY },
+  list: { default: DEFAULT_SHORTCUTS.list, ok: ACCEL_OK, why: ACCEL_WHY },
+};
 function partDefaults(table) { return Object.fromEntries(Object.entries(table).map(([k, v]) => [k, Array.isArray(v.default) ? [...v.default] : table === LOCAL && k === 'start' ? partDefaults(LOCAL_START) : v.default])); }
 const limitDefaults = () => Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, v.default]));
 const limitOk = (name, v) => typeof v === 'number' && Number.isFinite(v) && v >= LIMITS[name].min && v <= LIMITS[name].max && (!LIMITS[name].whole || Number.isInteger(v));
 // pi's own folder is a subfolder, so the settings file isn't in the folder pi is started in. "projects" is empty
 // because the current project is always on the list, whatever it holds.
-const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, progressSeconds: 90, piUpdates: UPDATE_MODES[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: '~/Documents/roamies-vault', dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: true, closingReply: 'Any time.', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
+const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, progressSeconds: 90, piUpdates: UPDATE_MODES[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: '~/Documents/roamies-vault', dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: false, allowActions: false, muteWhileTalking: true, talkKeys: true, shortcuts: partDefaults(SHORTCUTS), closingReply: 'Any time.', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
 /** The owner, 2026-11-28: the settings that protect something. A wrong value in one of these (or in a part of one) is
  *  treated like a file that can't be read: requests are refused until it is fixed (SettingsProblem). A wrong value in
  *  any other setting gets a notice and that setting's default, as before. "limits" itself, when it isn't an object,
  *  counts too: it holds the protecting limits. */
-export const PROTECTING = ['mask', 'masking', 'neverLook', 'sandbox', 'readOnly', 'toolFoldersOff', 'findLeaveOut', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'autoSendReadOnly', 'local', 'standDown', 'missionControl', 'piUpdates', 'maxMinutes', 'keepLogsDays', 'autoListenQuestions', 'limits.maskEntries', 'limits.fileReadChars', 'limits.localFileChars', 'limits.filesPerRequest', 'limits.piReplyChars', 'limits.piStatements', 'limits.piStatementChars'];
+export const PROTECTING = ['mask', 'masking', 'neverLook', 'sandbox', 'readOnly', 'toolFoldersOff', 'findLeaveOut', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'autoSendReadOnly', 'local', 'standDown', 'missionControl', 'piUpdates', 'maxMinutes', 'keepLogsDays', 'autoListenQuestions', 'allowActions', 'muteWhileTalking', 'talkKeys', 'limits.maskEntries', 'limits.fileReadChars', 'limits.localFileChars', 'limits.filesPerRequest', 'limits.piReplyChars', 'limits.piStatements', 'limits.piStatementChars'];
 export const protects = (name) => name === 'limits' || PROTECTING.some((p) => name === p || name.startsWith(`${p}.`));
 const BOOL = 'should be true or false', FOLDERS = 'should be a list of folders, each in quotes', OBJ = 'should be an object, in { }';
 const range = (t, whole = true) => `should be a ${whole ? 'whole ' : ''}number from ${t.min} to ${t.max}`;
@@ -455,7 +472,7 @@ export const SHOULD = {
   readOnly: FOLDERS, toolFoldersOff: FOLDERS, findLeaveOut: FOLDERS,
   files: BOOL, fileContents: `should be ${FILE_CONTENTS.map((v) => `"${v}"`).join(' or ')}`, findAnywhere: BOOL, findDrives: BOOL,
   autoSendReadOnly: 'should be a number of seconds, 0 or more', get piUpdates() { return `should be ${UPDATE_MODES.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`; }, // read when used: piwatch.mjs may still be loading
-  maxMinutes: 'should be a number of minutes above 0', keepLogsDays: 'should be a number of days, 0 or more', autoListenQuestions: BOOL,
+  maxMinutes: 'should be a number of minutes above 0', keepLogsDays: 'should be a number of days, 0 or more', autoListenQuestions: BOOL, allowActions: BOOL, muteWhileTalking: BOOL, talkKeys: BOOL,
   local: OBJ, standDown: OBJ, limits: OBJ, 'local.start': OBJ, missionControl: OBJ, 'missionControl.hideFromSharing': BOOL,
   'local.address': 'should be "" or http://127.0.0.1:<port>/v1', 'local.model': 'should be "" or the model\'s id as its server lists it',
   'local.whenOffline': BOOL, 'local.confirmChanges': BOOL, 'local.historyExchanges': range(LOCAL.historyExchanges), 'local.maxSteps': range(LOCAL.maxSteps),
@@ -521,6 +538,10 @@ const CLEAN = {
   readOnly: list, toolFolders: list, toolFoldersOff: list, docker: list,
   home: when((v) => (isStr(v) && HOME_CORNERS.includes(v.trim().toLowerCase())) || (isObj(v) && typeof v.x === 'number' && typeof v.y === 'number' && Number.isFinite(v.x) && Number.isFinite(v.y))),
   autoListenQuestions: when((v) => typeof v === 'boolean'),
+  allowActions: when((v) => typeof v === 'boolean'), // queue item 5: the switches that protect something, from the menu
+  muteWhileTalking: when((v) => typeof v === 'boolean'),
+  talkKeys: when((v) => typeof v === 'boolean'),
+  shortcuts: when(isObj),
   closingReply: when(full),
   speakNotices: when((v) => typeof v === 'boolean'),
   files: when((v) => typeof v === 'boolean'), // feature 14: Roamies' own file reading, on or off
@@ -624,7 +645,7 @@ export function loadSettings(home) {
   }
   // kokoro, persona, standDown (feature 33) and speaking (features 25 and 31): part by part, the same way.
   const parts = {};
-  for (const [group, given, table] of [['kokoro', set.kokoro, KOKORO], ['orb', set.orb, ORB], ['missionControl', set.missionControl, MISSION_CONTROL], ['persona', set.persona, PERSONA], ['standDown', set.standDown, STAND_DOWN], ['speaking', set.speaking, SPEAKING], ['local', set.local, LOCAL]]) {
+  for (const [group, given, table] of [['kokoro', set.kokoro, KOKORO], ['orb', set.orb, ORB], ['missionControl', set.missionControl, MISSION_CONTROL], ['persona', set.persona, PERSONA], ['standDown', set.standDown, STAND_DOWN], ['speaking', set.speaking, SPEAKING], ['local', set.local, LOCAL], ['shortcuts', set.shortcuts, SHORTCUTS]]) {
     parts[group] = partDefaults(table);
     if (given === defaults[group]) continue;
     for (const name of Object.keys(table)) {
@@ -635,6 +656,22 @@ export function loadSettings(home) {
   }
   parts.kokoro.python = parts.kokoro.python.trim(); // as written: it is used only if it is a full path (kokorovoice.mjs)
   parts.kokoro.voice = voiceNames(parts.kokoro.voice).join(','); // "bm_george, bm_daniel" as the helper takes it
+  // Queue item 5: two shortcuts written the same, or one written as the stand-down shortcut: the later one takes its default.
+  if (set.shortcuts !== defaults.shortcuts) {
+    const k = parts.shortcuts, written = (n) => Object.hasOwn(set.shortcuts, n) && !invalid.some((i) => i.name === `shortcuts.${n}`);
+    if (written('talk') && written('typeToAsk') && samePair(k.talk, k.typeToAsk)) { k.typeToAsk = [...writeChords(process.platform).find((c) => !samePair(c, k.talk))]; invalid.push({ name: 'shortcuts.typeToAsk', using: k.typeToAsk, why: 'it is the same pair as shortcuts.talk' }); }
+    // It takes the first of the three defaults no other shortcut has; none free (all three taken): no shortcut.
+    const keyed = ['show', 'askAboutArea', 'list'], low = (a) => String(a).toLowerCase(), seen = [['standDown.shortcut', parts.standDown.shortcut]];
+    for (const n of keyed) {
+      const same = written(n) && seen.find(([, a]) => low(a) === low(k[n]));
+      if (same) {
+        const taken = [parts.standDown.shortcut, ...keyed.filter((o) => o !== n).map((o) => k[o])].map(low);
+        k[n] = [n, ...keyed.filter((o) => o !== n)].map((o) => SHORTCUTS[o].default).find((d) => !taken.includes(low(d))) ?? null;
+        invalid.push({ name: `shortcuts.${n}`, using: k[n] ?? 'no shortcut', why: `it is the same as ${same[0]}` });
+      }
+      seen.push([`shortcuts.${n}`, k[n]]);
+    }
+  }
   // Feature 23: local.start, part by part, the same way; local.address as the one form it may take.
   { const given = parts.local.start, start = partDefaults(LOCAL_START);
     if (set.local !== defaults.local && given !== null && typeof given === 'object') {
@@ -679,7 +716,7 @@ export function loadSettings(home) {
   // home: where the character rests on the desktop in its default and small sizes (the overlay's home.js): a corner,
   // or { x, y } in screen points.
   const homeSpot = isObj(set.home) ? { x: set.home.x, y: set.home.y } : set.home.trim().toLowerCase();
-  return { dir, file, raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local };
+  return { dir, file, raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local, allowActions: set.allowActions, muteWhileTalking: set.muteWhileTalking, talkKeys: set.talkKeys, shortcuts: parts.shortcuts };
 }
 
 /** The owner, 2026-11-28: why settings.json can't be used now (a SettingsProblem: its message is the line shown, its
@@ -1331,6 +1368,9 @@ export function codeReference() {
     // size on screen is a setting (orb.size).
     orb: { design: { ...ORB_DESIGN }, size: { min: ORB.size.min, max: ORB.size.max, unit: 'points across' }, stillAtRest: true, framesPerSecondAtMost: 30, dial: 'the working day, calendar.dayStart to calendar.dayEnd, redrawn every five minutes and when a block starts or ends' },
     localRanges: { address: '"" (off) or http://127.0.0.1:<port>/v1 (port 1024 to 65535); no other host, name or https', model: 'the id the server lists, or "" for the first one', historyExchanges: { min: LOCAL.historyExchanges.min, max: LOCAL.historyExchanges.max, wholeNumber: true }, maxSteps: { min: LOCAL.maxSteps.min, max: LOCAL.maxSteps.max, wholeNumber: true }, confirmChanges: 'true: a change the local model chose is shown as a question and saved only on a yes; what code decided from fixed words is saved at once either way', start: { python: 'a full path to the Python that has mlx-vlm, or "" (Roamies starts no server)', model: [...LOCAL_MODELS], port: { min: LOCAL_START.port.min, max: LOCAL_START.port.max, wholeNumber: true }, sleepAfterMinutes: { min: 0, max: LOCAL_START.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps' }, draft: 'the pinned drafter, when its files are on this Mac; never downloaded', waitSeconds: { min: LOCAL_START.waitSeconds.min, max: LOCAL_START.waitSeconds.max, wholeNumber: true, means: 'how long a start may take to load the model and answer; then the request gets "The local model could not start, so nothing was sent."' } } },
+    // Queue item 5 (the owner, 2026-11-29): the switches that protect something and the shortcuts, moved from the menu.
+    movedSwitches: { settings: [...MOVED], menu: 'shown greyed under "Set in settings.json"; clicking one changes nothing', whileMissing: 'the stricter of the default and what the menu had when this build first started; autoListenQuestions too, while any of the other three is missing; one start-up line names what to add', whenUnusable: STRICT, applies: 'at the next use; talkKeys and muteWhileTalking reach the voice helper within 30 seconds' },
+    shortcutsRanges: { talk: `a pair of modifier keys, one of ${writeChords(process.platform).map((c) => JSON.stringify(c)).join(', ')}`, typeToAsk: 'the same, and not the pair of talk', show: 'at least one of Control, Alt or Command, then one key, like "Control+Alt+KeyS"', askAboutArea: 'the same', list: 'the same', rule: 'no two the same, and none the same as standDown.shortcut', whileMissing: 'the one set before in the setup guide', takenByAnotherApp: 'a bubble names the setting' },
     calendarRanges: { dayStart: 'HH:MM', dayEnd: 'HH:MM, after dayStart', lunch: '["HH:MM", "HH:MM"], or [] or null for no break', gapMinutes: { min: CALENDAR.gapMinutes.min, max: CALENDAR.gapMinutes.max, wholeNumber: true }, syncSeconds: { min: CALENDAR.syncSeconds.min, max: CALENDAR.syncSeconds.max }, dayTurnsAt: 'HH:MM, not after dayStart: when one day\'s note ends and the next one\'s starts', reviewAt: 'HH:MM, or "" for only when asked; when it is missing it is dayEnd\'s value' },
     superProductivity: {
       address: `http://${SP.host}:${SP.port}`, tokenFile: `${h}/${SP.tokenFile}`, tokenKept: 'read from that file for each request; never stored, logged or shown',

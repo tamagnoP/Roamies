@@ -104,7 +104,7 @@ const pendingNow = () => readState(dir).pending ?? [];
 // ================= rule 5: the settings and the word lists are in the reference
 {
   const d = settingsDefaults(home), ref = codeReference();
-  assert.deepEqual([d.limits.answerWindowSeconds, d.limits.exchangeEndSeconds, d.limits.pendingKeepHours, d.autoListenQuestions, d.closingReply], [10, 20, 24, true, 'Any time.']);
+  assert.deepEqual([d.limits.answerWindowSeconds, d.limits.exchangeEndSeconds, d.limits.pendingKeepHours, d.autoListenQuestions, d.closingReply], [10, 20, 24, false, 'Any time.']); // queue item 5: off by default
   assert.deepEqual([LIMITS.answerWindowSeconds.min, LIMITS.answerWindowSeconds.max], [3, 30]);
   assert.ok(d.limits.spokenQuestionChars > 0 && d.limits.heardLineChars > 0);
   assert.deepEqual(ref.fillerWords, ['and', 'um', 'uh', 'now', 'so', 'well', 'just', 'please', 'then', 'sir', 'jarvis', 'roamies']); assert.deepEqual(ref.fillerWords, FILLER_WORDS);
@@ -116,7 +116,7 @@ const pendingNow = () => readState(dir).pending ?? [];
   for (const bad of [2, 31, '10']) { writeSettings({ limits: { answerWindowSeconds: bad } }); const s = loadSettings(home); assert.equal(s.limits.answerWindowSeconds, 10); assert.ok(s.invalid.some((i) => i.name === 'limits.answerWindowSeconds')); }
   writeSettings({ limits: { answerWindowSeconds: 3 }, closingReply: '  ' });
   const s = loadSettings(home);
-  assert.equal(s.limits.answerWindowSeconds, 3); assert.equal(s.autoListenQuestions, true); assert.equal(s.closingReply, 'Any time.');
+  assert.equal(s.limits.answerWindowSeconds, 3); assert.equal(s.autoListenQuestions, false); assert.equal(s.closingReply, 'Any time.');
   assert.deepEqual(s.invalid.map((i) => i.name).sort(), ['closingReply']);
   // the owner, 2026-11-28: autoListenQuestions protects something (the microphone), so a wrong value refuses the file
   writeSettings({ autoListenQuestions: 'no' });
@@ -807,6 +807,7 @@ const pendingNow = () => readState(dir).pending ?? [];
 }
 
 // ================= Q2: the model's own question (Auto Listen), bounded by the same window
+writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; this setting alone switches it on now
 {
   await exchange('which file do you mean');
   busy = true; flow.activity(); busy = false;

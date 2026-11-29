@@ -42,7 +42,7 @@ import { createSpeaker } from './speaker.mjs';
 import { createActivity } from './activity.mjs';
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
-import { createPi, tellResult, forVoice, gateTools, homeFor, limitsFor, loadSettings, settingsDefaults, settingsFolder, settingsPath, settingsProblem, referenceFile, macVoice } from './pi.mjs';
+import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, limitsFor, loadSettings, settingsDefaults, settingsFolder, settingsPath, settingsProblem, referenceFile, macVoice } from './pi.mjs';
 import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: settings.json that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
 import { SHORT, leanTools } from './lean.mjs';
@@ -55,6 +55,7 @@ import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocall
 import { readState, writeState } from './pi.mjs';
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, maskMessage, textKey, unmaskMessage } from './mask.mjs'; // Local-only build (feature 34): masking
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
+import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spokenFor, undecided } from './switches.mjs'; // Local-only build (queue item 5): the switches that protect something, and the shortcuts, in settings.json
 import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: settings.default.json and the start-up notice
 import { createNotes } from './notes.mjs';
 import { createFiles } from './files.mjs'; // Local-only build (feature 14): Roamies reads files at the owner's request
@@ -178,10 +179,13 @@ const anthropicModels = () => getModelsForProvider(PROVIDER).filter((m) => m.pro
 const DEFAULT_KEYS = process.platform === 'win32'
   ? { talk: ['control', 'option'], summon: 'Control+Shift+KeyS', snap: 'Control+Shift+KeyA', list: 'Control+Shift+KeyL' }
   : { talk: ['control', 'option'], summon: 'Control+Alt+KeyS', snap: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' };
+// Local-only build (queue item 5, the owner, 2026-11-29): allowActions, voice (Talk Keys), muteWhileTalking, autoListen
+// and keys moved to settings.json (switches.mjs). "moved" keeps what the menu had, once, for the stricter-of rule.
 const DEFAULTS = {
-  model: null, sound: true, allowActions: false, voice: true,
-  onboarded: false, onboardStep: 0, filesAsked: false, keys: DEFAULT_KEYS, muteWhileTalking: true, autoListen: false, setupVersion: 0,
+  model: null, sound: true,
+  onboarded: false, onboardStep: 0, filesAsked: false, setupVersion: 0,
   replies: 'text', // 'voice': spoken (the Mac's voice or the natural one) as well as shown
+  moved: null,
 };
 const LINUX = process.platform === 'linux';
 // Linux: "x11" or "wayland" (the app says which). Wayland keeps apps from seeing the pointer over other apps and
@@ -204,6 +208,7 @@ const voiceModel = { status: !NEEDS_MODEL || isReady(MODEL_DIR) ? 'ready' : 'mis
 const voiceReady = () => voiceModel.status === 'ready';
 let config = { ...DEFAULTS };
 let leftProvider = false; // sidekick.json named another provider's model at start-up
+let keptMoved = false; // Local-only build (queue item 5): what the menu had was kept at this start
 let diagnosing = false; // a diagnostics file is being made (diagnostics.mjs)
 let shellInfo = null; // resolves the shell's reply to it: screens, tray, Mission Control, helpers, permissions, microphones
 {
@@ -214,8 +219,11 @@ let shellInfo = null; // resolves the shell's reply to it: screens, tray, Missio
   if (saved && typeof saved === 'object' && !Array.isArray(saved)) config = { ...DEFAULTS, ...Object.fromEntries(Object.entries(saved).filter(([k]) => KNOWN.has(k))) };
   // The owner, 2026-11-28 15:33: a model that isn't Anthropic's is not kept; Claude's is picked (ensureModel), and said once.
   if (config.model != null && !isModel(config.model, anthropicModels())) { config.model = null; leftProvider = true; }
+  // Local-only build (queue item 5): what the menu had, from the file as it was read, kept once and never changed.
+  if (!config.moved || typeof config.moved !== 'object' || Array.isArray(config.moved)) { config.moved = { ...menuHad(saved), keptAt: new Date().toISOString() }; keptMoved = !!saved; }
 }
 const saveConfig = () => writeJson(CONFIG_PATH, config, { backup: true });
+if (keptMoved) saveConfig(); // Local-only build (queue item 5): the old switches go from sidekick.json, kept under "moved"
 
 // ---------- local-only build ----------
 // Claude Code (the Anthropic sign-in route) inherits this process's environment. These switch off its usage metrics,
@@ -327,7 +335,19 @@ const MOD_WORD = process.platform === 'darwin'
   ? { control: 'Control', option: 'Option', shift: 'Shift', command: 'Command' }
   : { control: 'Ctrl', option: 'Alt', shift: 'Shift', command: LINUX ? 'Super' : 'Win' };
 // write: the type-to-ask pair (a quick tap of two modifier keys), never the same pair as talk (platform.mjs).
-const keys = () => { const k = { ...DEFAULT_KEYS, ...(config.keys ?? {}) }; return { ...k, write: writeChord(process.platform, k.talk, k.write) }; };
+// Local-only build (queue item 5): the shortcuts come from settings.json ("shortcuts"); a part it lacks is the one set
+// before. While the file can't be used, the last ones read stay (a shortcut isn't changed to its default meanwhile).
+const SHORTCUT_OK = Object.fromEntries(Object.entries(SHORTCUTS).map(([n, t]) => [n, t.ok]));
+let keysKept = null;
+const keys = () => {
+  if (!trouble()) { try { const s = settingsNow(); keysKept = appliedKeys(s, config.moved?.keys, { ok: SHORTCUT_OK, platform: process.platform, stand: s.standDown.shortcut }); } catch { /* the last ones read */ } }
+  if (keysKept) return keysKept;
+  const k = { ...DEFAULT_KEYS, ...(config.moved?.keys ?? {}) };
+  return { ...k, write: writeChord(process.platform, k.talk, k.write) };
+};
+/** Local-only build (queue item 5): allowActions, autoListenQuestions, muteWhileTalking and talkKeys as they apply now
+ *  (switches.mjs); the strict side while settings.json can't be used. */
+const moved = () => { if (trouble()) return { ...STRICT }; try { return applied(settingsNow(), config.moved?.switches); } catch { return { ...STRICT }; } };
 const sortMods = (m) => [...m].sort((a, b) => MOD_ORDER.indexOf(a) - MOD_ORDER.indexOf(b));
 const talkSymbols = () => (process.platform === 'darwin' ? sortMods(keys().talk).map((m) => MOD_SYMBOL[m]).join('') : talkWords());
 const talkWords = () => sortMods(keys().talk).map((m) => MOD_WORD[m]).join('+');
@@ -337,7 +357,8 @@ const validTalk = (t) => Array.isArray(t) && t.length === 2 && new Set(t).size =
 // Accelerators look like "Control+Alt+KeyS": at least one of Control/Alt/Command, then one key code.
 const validSummon = (a) => typeof a === 'string' && /^((Control|Alt|Shift|Command)\+)+[A-Za-z0-9]+$/.test(a) && /(Control|Alt|Command)\+/.test(a);
 // The shell watches for the type-to-ask tap itself; on Wayland it can't see the keys, so it gets no pair.
-const sendKeys = () => { const stand = standKeys(); standKeysSent = JSON.stringify(stand); send({ type: 'keybinds', ...keys(), write: HOTKEYS_OK ? keys().write : undefined, stand }); }; // Local-only build (feature 33): stand: the stand-down shortcut and phrase
+let keysSent = '';
+const sendKeys = () => { const stand = standKeys(); standKeysSent = JSON.stringify(stand); keysSent = JSON.stringify(keys()); send({ type: 'keybinds', ...keys(), write: HOTKEYS_OK ? keys().write : undefined, stand }); }; // Local-only build (feature 33): stand: the stand-down shortcut and phrase
 // How to talk, in a sentence: hold the keys, or on Wayland (where no app can watch the keyboard) press the shortcut
 // they bound to `roamies --talk`, which starts listening and sends on a second press or a pause.
 const talkHow = () => (HOTKEYS_OK ? `Hold ${talkWords().replace('+', ' and ')}` : 'Press your talk shortcut');
@@ -354,7 +375,7 @@ const HANDS_OK = hasHands(process.platform, process.env.ROAMIES_HANDS);
 const SNAP_OK = canSnap(process.platform, process.env.ROAMIES_HANDS);
 const CIRCLE_OK = canCircle(process.platform);
 // A shortcut as people on this computer say it: "Control+Option+S" on a Mac, "Ctrl+Alt+S" on Windows.
-const keyWords = (accel) => accel.replace(/Key|Digit/g, '').split('+')
+const keyWords = (accel) => (accel == null ? 'no shortcut' : accel).replace(/Key|Digit/g, '').split('+') // Local-only build (queue item 5): null when settings.json leaves none free
   .map((p) => (MAC ? { Alt: 'Option' }[p] ?? p : { Control: 'Ctrl', Command: LINUX ? 'Super' : 'Win' }[p] ?? p)).join('+');
 const TRAY = MAC ? 'menu bar' : 'system tray';
 // Feature 21, part b (the owner, 2026-11-28 12:06): the panel is gone. The switches are in the icon's menu (right
@@ -431,7 +452,7 @@ async function quietAgain() {
   }
 }
 const { tools, hands, ink, nextTurn } = createTools({ // Local-only build: whereNow is not used here; whereFront takes its place
-  allowActions: () => config.allowActions, ui, ask, openUrl, userName,
+  allowActions: () => moved().allowActions, ui, ask, openUrl, userName,
   speak: (line) => { if (!turnVoice) return false; turnVoice.say(line); return true; },
   onHandoff: (task) => { activity.handoff(task); mission(); },
   commitmentsText: () => cal.outline(), // Local-only build: the list is never handed to the model whole (list_commitments is calendar.mjs's)
@@ -739,7 +760,7 @@ const flow = createFlow({
   speak: (text) => lineDone(text),
   // closing: the reply to "thanks" carries the form of address whatever the clock says
   announce: (text, { closing = false } = {}) => { addressClock.allow(closing); try { say(text, 'happy'); return lineDone(forVoice(text)); } finally { addressClock.allow(false); } },
-  listen: ({ seconds, window, again }) => { if (VOICE_OK && config.voice && voiceReady() && !onboarding && !stood?.on()) { kokoro.wake('answer window'); send({ type: 'listen', seconds, window, again }); ui({ kind: 'answer_window', id: window, seconds, total: windowLength(seconds) }); } }, // feature 24: the natural voice wakes for the answer; feature 21: the orb's ring drains with the time left
+  listen: ({ seconds, window, again }) => { if (VOICE_OK && moved().talkKeys && voiceReady() && !onboarding && !stood?.on()) { kokoro.wake('answer window'); send({ type: 'listen', seconds, window, again }); ui({ kind: 'answer_window', id: window, seconds, total: windowLength(seconds) }); } }, // feature 24: the natural voice wakes for the answer; feature 21: the orb's ring drains with the time left
   cancel: () => send({ type: 'listen_cancel' }),
   bubbles: () => [pi, answers],
   idle: () => calQuiet() && !pi.bubble() && !answers.open(),
@@ -872,6 +893,14 @@ let sharingSent = null;
 function sendSharing() {
   const hide = tryv(() => settingsNow().missionControl.hideFromSharing !== false, true);
   if (hide !== sharingSent) { sharingSent = hide; send({ type: 'mission_sharing', hide }); }
+}
+/** Local-only build (queue item 5): when the four switches in settings.json change, the voice helper is told again
+ *  (talkKeys, muteWhileTalking) and the menu shows them; checked with the sharing setting, every 30 seconds. */
+let movedSent = null;
+function followMoved() {
+  const now = JSON.stringify(moved());
+  if (movedSent === null) { movedSent = now; return; }
+  if (now !== movedSent) { movedSent = now; voiceConfig(); menu(); }
 }
 let piStood = false; // pi was stopped by stand down: its "Stopped pi." waits for the line said at the end
 /** "bring up Mission Control" / "close Mission Control", said or typed alone: the shell opens or closes the window. */
@@ -1206,7 +1235,7 @@ Before anything slow (reading a file, looking at the screen, acting in an app, r
 `;
 // Local-only build (feature 21a): who is speaking, and how, comes from the persona (persona.mjs), not from the look.
 const stablePrompt = () => `${opening(personaNow(), userName)} You live in Roamies, a desktop app by Ken Kai (Mac, Windows and Linux) that puts little companions on your screen; this is Roamies ${VERSION}. ${nameRule(personaNow())}
-About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac, page by page: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards and Settings. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Claude Model list, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay)${VOICE_OK ? `, Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question)` : ''}, Allow File Edits & Commands, Sound Cues and Open at Login; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
+About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac, page by page: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards and Settings. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Claude Model list, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
 ${replyStyle()}Your body does the acting: to act out a feeling, start your reply with one tag, which is never shown: ${EMOTES.map((e) => `[${e}]`).join(' ')}. hype marks a real win, remind goes with a reminder, wave is hello or goodbye; upset and motivate are not used. Most replies need no tag.
 Lead with the answer: the fact, number, pick or result they asked for, then only the context that makes it useful, then stop. A count or total gathered over several pages, files or results: note each one's count in a few words as you go ("Page 1: two."), add those up, and check the total you lead with against the items you then name. No opener about checking, looking or searching ("Let me see…", "I found…").
 After using a tool, never repeat what you already said; only add what's new.
@@ -1254,8 +1283,8 @@ const livePrompt = (context = '') => {
     ['pi', pi.live()],
     ['notes', notes.live()],
     ['calendar', cal.live()],
-    ['actions', `- Clicking and typing in other apps: ${config.allowActions ? 'ALLOWED' : `switched OFF (tell the user to turn on "Allow File Edits & Commands" in ${MENU_AT} if they want it)`}.`],
-    ['voice', `${VOICE_OK ? `- Voice: ${!config.voice ? 'off' : voiceReady() ? `on; ${HOTKEYS_OK ? `${userName} holds ${talkWords()} to talk` : `${userName} presses the key they bound to ${BIND.talk} to start talking and again to send (a pause sends too)`}${config.autoListen ? '. Auto-listen is on: when your reply to a spoken question ends with a question, the mic opens by itself for their answer' : ''}` : `on, but the speech model isn't downloaded yet (${voiceModel.status === 'downloading' ? 'downloading now' : `Download the Speech Model in ${MENU_AT}`})`}.` : ''}`],
+    ['actions', `- Clicking and typing in other apps: ${moved().allowActions ? 'ALLOWED' : 'switched OFF in settings.json ("allowActions"; tell the user they can switch it on there if they want it)'}.`],
+    ['voice', `${VOICE_OK ? `- Voice: ${!moved().talkKeys ? 'off' : voiceReady() ? `on; ${HOTKEYS_OK ? `${userName} holds ${talkWords()} to talk` : `${userName} presses the key they bound to ${BIND.talk} to start talking and again to send (a pause sends too)`}${moved().autoListenQuestions ? '. Auto-listen is on: when your reply to a spoken question ends with a question, the mic opens by itself for their answer' : ''}` : `on, but the speech model isn't downloaded yet (${voiceModel.status === 'downloading' ? 'downloading now' : `Download the Speech Model in ${MENU_AT}`})`}.` : ''}`],
     ['shortcuts', `- Shortcuts: ${HOTKEYS_OK ? `type a question to you: a quick tap of ${writeWords()} (press both and let go), which opens a text field beside the cursor (Enter sends, Shift+Enter adds a line, Esc or another tap closes it); show or hide you ${keyWords(keys().summon)}` : `on this Wayland desktop no app can have global shortcuts, so ${userName} binds keys to these commands in their desktop's keyboard settings: ${BIND.summon} (show or hide you), ${BIND.ask} (ask you), ${BIND.list} (the list), ${BIND.talk} (talk) and ${BIND.panel} (Mission Control)`}${SNAP_OK ? `; ask about an area ${keyWords(keys().snap)}` : ''}${CIRCLE_OK ? "; while holding the talk keys, moving the cursor round something circles it (no clicking; it snaps shut with a click when the circle closes, and loose lines don't count) and you'll see what they circled" : ''}${HOTKEYS_OK ? `; show the list ${keyWords(keys().list)}` : ''}.${HANDS_OK ? '' : ' Asking about an area, reading app windows, finding things on screen by their words and working other apps need the Roamies app, which isn\'t running here; draw there with x, y from a screenshot.'}`],
   ];
   // Local-only build (2026-11-19): the to-do list goes to the model as an outline, never as the list (calendar.mjs).
@@ -1849,7 +1878,7 @@ async function whereFront() {
 let frontSoon = null;
 // Auto-listen: the turn whose reply ended on a question, until the overlay says it's been typed out and said.
 let autoTurn = null;
-const autoListenOn = () => VOICE_OK && !!config.voice && !!config.autoListen && voiceReady();
+const autoListenOn = () => { const m = moved(); return VOICE_OK && m.talkKeys && m.autoListenQuestions && voiceReady(); };
 // Local-only build (feature 18): the first request of a new day (handover.mjs). The conversation that ends is handed
 // over: part one written by code in its last day's daily note, part two by one model request (the fold's route),
 // while a "one moment" line worded by code is shown (and said, in an exchange started by voice). Then a new
@@ -2374,7 +2403,7 @@ async function saveDiagnostics() {
     const app = {
       version: VERSION, provider: PROVIDER, model: config.model, signedIn: signedIn ? [PROVIDER] : [],
       busy, sidecarUpMinutes: Math.round(process.uptime() / 6) / 10,
-      voice: { on: VOICE_OK && config.voice !== false, needsModel: NEEDS_MODEL, model: { status: voiceModel.status, error: voiceModel.error ?? undefined }, hotkeys: HOTKEYS_OK, keys: keys() },
+      voice: { on: VOICE_OK && moved().talkKeys, needsModel: NEEDS_MODEL, model: { status: voiceModel.status, error: voiceModel.error ?? undefined }, hotkeys: HOTKEYS_OK, keys: keys() },
       replies: config.replies, canSpeak: speech.on, hands: hasHands(process.platform, process.env.ROAMIES_HANDS), handsPath: process.env.ROAMIES_HANDS ? 'set' : 'none',
       update: { available: update.available, result: update.result }, onboarded: config.onboarded, orbSize: orbSize(),
     };
@@ -2404,23 +2433,29 @@ async function saveDiagnostics() {
 // The icon's menu (right click; a left click opens Mission Control): the basics and the switches. The owner,
 // 2026-11-28 12:06: the panel's switches moved here and its sign-in to the setup guide; Mission Control shows their
 // values, read-only. The keys still used: Anthropic's (an API key, in the setup guide); no other.
-/** The switches' values, as the menu shows them: for Mission Control's Settings page, read-only. */
+/** The switches' values, for Mission Control's Settings page, read-only: those in settings.json (queue item 5) and
+ *  those in the menu. */
 function switches() {
-  const current = getModel(config.model);
-  return [
-    ['Claude model', current ? current.name : 'not signed in'],
-    ['Spoken replies', config.replies === 'voice' ? 'on' : 'off'],
-    ...(VOICE_OK ? [['Talk keys', config.voice ? 'on' : 'off'], ...(MAC ? [['Mute Mac while talking', config.muteWhileTalking !== false ? 'on' : 'off']] : []), ['Auto-listen', config.autoListen ? 'on' : 'off']] : []),
-    ['File edits and commands', config.allowActions ? 'allowed' : 'off'],
-    ['Sound cues', config.sound ? 'on' : 'off'],
-    ...(login.supported ? [['Open at login', login.on ? 'on' : 'off']] : []),
-  ];
+  const current = getModel(config.model), m = moved();
+  return {
+    undecided: tryv(() => (trouble() ? [] : undecided(settingsNow())), []),
+    settings: [
+      ...(VOICE_OK ? [['talkKeys', m.talkKeys ? 'on' : 'off'], ...(MAC ? [['muteWhileTalking', m.muteWhileTalking ? 'on' : 'off']] : []), ['autoListenQuestions', m.autoListenQuestions ? 'on' : 'off']] : []),
+      ['allowActions', m.allowActions ? 'allowed' : 'off'],
+    ],
+    menu: [
+      ['Claude model', current ? current.name : 'not signed in'],
+      ['Spoken replies', config.replies === 'voice' ? 'on' : 'off'],
+      ['Sound cues', config.sound ? 'on' : 'off'],
+      ...(login.supported ? [['Open at login', login.on ? 'on' : 'off']] : []),
+    ],
+  };
 }
 function menu() {
   const current = getModel(config.model);
   const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : current ? `${current.name} · ${LABEL}` : 'Not signed in';
   const check = (id, label, on, more = {}) => ({ id, label, checked: !!on, ...more });
-  const models = signedIn ? runnable() : [];
+  const models = signedIn ? runnable() : [], m = moved();
   const items = [
     { id: 'status', label: status, enabled: false },
     { sep: true },
@@ -2436,15 +2471,18 @@ function menu() {
     { id: 'setup', label: signedIn ? 'Sign In Again or Add a Key…' : 'Sign In…' },
     { sep: true },
     check('replies', 'Spoken Replies', config.replies === 'voice', { enabled: speech.on }),
-    ...(VOICE_OK ? [
-      check('voice', HOTKEYS_OK ? `Talk Keys (hold ${talkSymbols()})` : 'Talk Keys', config.voice),
-      ...(NEEDS_MODEL && config.voice && !voiceReady() && voiceModel.status !== 'downloading' ? [{ id: 'voicedl', label: voiceModel.status === 'error' ? 'Retry the Speech Model Download' : `Download the Speech Model (${sizeLabel()})` }] : []),
-      ...(MAC ? [check('mutetalk', 'Mute Mac While Talking', config.muteWhileTalking !== false)] : []),
-      check('autolisten', 'Auto-Listen', config.autoListen, { enabled: !!config.voice }),
-    ] : []),
-    check('actions', 'Allow File Edits & Commands', config.allowActions),
+    ...(VOICE_OK && NEEDS_MODEL && m.talkKeys && !voiceReady() && voiceModel.status !== 'downloading' ? [{ id: 'voicedl', label: voiceModel.status === 'error' ? 'Retry the Speech Model Download' : `Download the Speech Model (${sizeLabel()})` }] : []),
     check('sound', 'Sound Cues', config.sound),
     ...(login.supported ? [check('login', 'Open at Login', login.on)] : []),
+    // Local-only build (queue item 5): the four that protect something are set in settings.json; shown greyed.
+    { sep: true },
+    { id: 'moved_head', label: 'Set in settings.json', enabled: false },
+    ...(VOICE_OK ? [
+      check('voice', HOTKEYS_OK ? `Talk Keys (hold ${talkSymbols()})` : 'Talk Keys', m.talkKeys, { enabled: false }),
+      ...(MAC ? [check('mutetalk', 'Mute Mac While Talking', m.muteWhileTalking, { enabled: false })] : []),
+      check('autolisten', 'Auto-Listen', m.autoListenQuestions, { enabled: false }),
+    ] : []),
+    check('actions', 'Allow File Edits & Commands', m.allowActions, { enabled: false }),
     { sep: true },
     { id: 'logs', label: 'Show Logs' },
     { id: 'diagnostics', label: 'Save Diagnostics…', enabled: !diagnosing },
@@ -2534,7 +2572,7 @@ function missionSource() {
     local: missionLocal(set),
     voice: { engine: set?.voiceEngine ?? '', kokoro: set?.kokoro?.voice ?? '', mac: set?.voice ?? '' },
     voiceHelper: set?.voiceEngine === 'kokoro' ? `${kokoro.state}${kokoro.pid && procs.find((p) => p.pid === kokoro.pid) ? ` · ${Math.round(procs.find((p) => p.pid === kokoro.pid).mb)} MB` : ''}` : 'not used',
-    hearing: { keys: VOICE_OK && config.voice ? talkSymbols() : null, seconds: lim.answerWindowSeconds ?? 10, questions: set ? set.autoListenQuestions !== false : false, autoListen: !!config.autoListen, snap: SNAP_OK ? keyWords(keys().snap) : null, snapSeconds: SNAP_LISTEN_SECONDS }, mic: voiceState === 'listening' || micWindow,
+    hearing: { keys: VOICE_OK && moved().talkKeys ? talkSymbols() : null, seconds: lim.answerWindowSeconds ?? 10, questions: moved().autoListenQuestions, snap: SNAP_OK ? keyWords(keys().snap) : null, snapSeconds: SNAP_LISTEN_SECONDS }, mic: voiceState === 'listening' || micWindow,
     phrases: [...standPhrase()[0].length ? [standPhrase()[0].join(' ')] : [], 'keep this private', 'back to Claude', 'anything waiting?', 'what left the Mac today?', 'review my day', 'where is the … file?', 'bring up Mission Control', 'close Mission Control'],
     timing: timing.last(),
     memory: missionMem ? { page: (missionMem.webkit ?? []).reduce((a, p) => a + mbOf(p), 0), shell: mbOf(procs.find((p) => p.pid === process.ppid)), sidecar: mbOf(procs.find((p) => p.pid === process.pid)) } : null,
@@ -2545,7 +2583,7 @@ function missionSource() {
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
     pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
-    settingsProblem: problem, missing: set?.missing ?? [],
+    settingsProblem: problem, missing: (set?.missing ?? []).filter((n) => !spokenFor(n)), // queue item 5: the moved ones are noted in their own box
     settings: { rows: set ? [['Name and address', `${set.persona?.name ?? ''} · "${set.persona?.address ?? ''}"`], ['Home on screen', String(config.home ?? 'bottom left').replace('-', ' ')], ['Working day', workingDay(set.calendar), true], ['Speaks unasked', `${set.speaking?.perHour} an hour`], ['File contents', String(set.fileContents ?? '')], ['Never looked at', `${set.neverLook?.length ?? 0} apps`], ['Sandbox', set.sandbox !== false ? 'on' : 'off'], ['Mission Control refresh', `every ${lim.missionRefreshSeconds} s`, true]] : [] },
     switches: switches(),
     keys: [['Talk', `hold ${talkSymbols()}`], ['Stand down', standSettings().shortcut ?? ''], ['Mission Control', 'the tray icon, or say "bring up Mission Control"'], ['Close it', 'Esc']],
@@ -2588,7 +2626,7 @@ function missionOpenFile(id) {
 /** LOCAL-ONLY.md, shipped beside the bundled sidecar (bundle.sh); in a checkout, at the top of the repository. */
 const LOCAL_ONLY_DOC = [path.join(path.dirname(fileURLToPath(import.meta.url)), 'LOCAL-ONLY.md'), path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'LOCAL-ONLY.md')].find((p) => existsSync(p)) ?? '';
 
-const voiceConfig = () => send({ type: 'voice_config', enabled: VOICE_OK && config.voice && voiceReady(), mute: config.muteWhileTalking !== false, sound: !!config.sound, ...(NEEDS_MODEL ? { model: MODEL_DIR } : {}) });
+const voiceConfig = () => { const m = moved(); send({ type: 'voice_config', enabled: VOICE_OK && m.talkKeys && voiceReady(), mute: m.muteWhileTalking, sound: !!config.sound, ...(NEEDS_MODEL ? { model: MODEL_DIR } : {}) }); };
 
 // Progress goes to the setup guide often and to the tray menu now and then.
 let modelShownAt = 0, modelMenuAt = 0;
@@ -2610,7 +2648,7 @@ async function getVoiceModel() {
     voiceModel.status = 'ready';
     logLine('voice_model', { phase: 'ready' });
     voiceConfig();
-    if (!onboarding && config.voice) say(`My voice is ready. ${talkHow()} to talk to me.`, 'happy');
+    if (!onboarding && moved().talkKeys) say(`My voice is ready. ${talkHow()} to talk to me.`, 'happy');
   } catch (e) {
     voiceModel.status = 'error';
     // Short: it's one line in the setup guide's row.
@@ -2678,7 +2716,7 @@ async function onCli(action) {
   if (action === 'list') return showList({ seconds: 20, toggle: true });
   if (action === 'ask') return onMenu('ask');
   if (action !== 'talk' || !VOICE_OK) return;
-  if (!config.voice) return say(`Voice is off. Switch on Talk Keys in ${MENU_AT}.`, 'happy');
+  if (!moved().talkKeys) return say('Voice is off. To switch it on, set "talkKeys": true in settings.json.', 'happy'); // Local-only build (queue item 5)
   if (!voiceReady()) return startVoiceDownload();
   send({ type: 'talk_toggle' });
 }
@@ -2757,10 +2795,8 @@ async function onMenu(id) {
   else if (id === 'replies:voice') setReplies('voice');
   else if (id === 'replies') setReplies(config.replies === 'voice' ? 'text' : 'voice'); // the menu's Spoken Replies switch
   else if (id === 'sound') { config.sound = !config.sound; saveConfig(); voiceConfig(); menu(); } // the voice helper's own cues (the page has no sounds since feature 21)
-  else if (id === 'actions') {
-    config.allowActions = !config.allowActions; saveConfig(); menu(); // live section picks this up
-    say(config.allowActions ? 'File edits and commands are on. I promise to be careful.' : 'File edits and commands are off. Hands to myself!', config.allowActions ? 'determined' : 'happy');
-  } else if (id === 'update') checkUpdates(true);
+  else if (REFUSED_MENU.includes(id)) logLine('switch_refused', { id }); // Local-only build (queue item 5): set in settings.json only
+  else if (id === 'update') checkUpdates(true);
   else if (id === 'install_update') installUpdate();
   else if (id === 'login') setLogin(!login.on);
   else if (id === 'logs') fs.mkdir(LOG_DIR, { recursive: true, mode: 0o700 }).then(() => openUrl(LOG_DIR)).catch(() => {});
@@ -2768,14 +2804,7 @@ async function onMenu(id) {
   else if (id === 'setup') send({ type: 'onboarding' });
   else if (id === 'snap') areaSnap();
   else if (id === 'list') showList({ seconds: 20 });
-  else if (id === 'mutetalk') { config.muteWhileTalking = config.muteWhileTalking === false; saveConfig(); voiceConfig(); menu(); }
-  else if (id === 'autolisten') { config.autoListen = !config.autoListen; saveConfig(); menu(); }
   else if (id === 'voicedl') startVoiceDownload();
-  else if (id === 'voice') {
-    config.voice = !config.voice; saveConfig(); voiceConfig(); menu();
-    if (config.voice && !voiceReady()) return startVoiceDownload();
-    say(config.voice ? `Voice is on. ${talkHow()} to talk to me.` : `Voice is off. You can still ask me from my ${TRAY} icon.`, 'happy');
-  }
 }
 
 // ---------- area snap (⌃⌥A) ----------
@@ -2791,7 +2820,7 @@ async function areaSnap() {
     if (res.cancelled) return;
     await fitImage(file);
     snap = { image: await imageBlock(file, 'image/png'), at: Date.now() };
-    if (VOICE_OK && config.voice) {
+    if (VOICE_OK && moved().talkKeys) {
       // Snap, then just talk: start listening straight away (hands-free, ends when you pause).
       // Whatever is heard goes out with the picture. If nothing is said, ask by typing instead.
       snap.waitingVoice = true;
@@ -2881,10 +2910,11 @@ function obState() {
     apikey: keyCards(keyOn),
     connected: current && signedIn ? { provider: LABEL, model: current.name } : null,
     keys: keys(),
-    actions: config.allowActions,
+    actions: moved().allowActions, // Local-only build (queue item 5): shown read-only, with the settings' names
+    shortcutNames: Object.keys(SHORTCUTS).map((n) => `shortcuts.${n}`),
     login: login.supported ? login.on : null,
     sound: config.sound,
-    voice: VOICE_OK && config.voice,
+    voice: VOICE_OK && moved().talkKeys,
     voiceModel: NEEDS_MODEL ? { status: voiceModel.status, done: voiceModel.done, total: voiceModel.total, error: voiceModel.error, size: sizeLabel() } : null,
     filesAsked: config.filesAsked,
     replies: config.replies === 'voice' ? 'voice' : 'text',
@@ -2907,7 +2937,19 @@ async function filesStatus(request) {
   return out;
 }
 
-let keysBefore = null;
+/** Local-only build (queue item 5): another app holds a shortcut from settings.json. Said once for each one, naming
+ *  the setting; the setup guide shows it too. */
+const takenSaid = new Set();
+function shortcutTaken(m) {
+  const name = { summon: 'shortcuts.show', snap: 'shortcuts.askAboutArea', list: 'shortcuts.list' }[m.which];
+  if (!name) return;
+  const accel = String(m.accel ?? '').slice(0, 60);
+  logLine('shortcut_taken', { which: name });
+  ob({ kind: 'keys', keys: keys(), error: `Another app already uses ${keyWords(accel)}. Change "${name}" in settings.json.` });
+  if (takenSaid.has(`${name}=${accel}`)) return;
+  takenSaid.add(`${name}=${accel}`);
+  unasked({ kind: 'notice', text: `I couldn't set ${keyWords(accel)} for ${name}: another app or another Roamies shortcut has it. Change "${name}" in settings.json.`, mood: 'concerned' });
+}
 async function onGuide(m) {
   if (m.type === 'ob_hello') { onboarding = true; await refreshAuth(); obState(); }
   else if (m.type === 'ob_closed') { onboarding = false; guideClosed = true; offerSettingsNotice(); offerKokoroNotice(); } // Local-only build: the held settings notice, and the natural voice's
@@ -2918,36 +2960,11 @@ async function onGuide(m) {
   else if (m.type === 'ob_login_cancel') cancelLogin(typeof m.id === 'string' ? m.id : undefined);
   else if (m.type === 'ob_apikey') apiKeyLogin(String(m.provider ?? ''), String(m.key ?? ''), 'guide').catch((e) => ob({ kind: 'login', provider: m.provider, phase: 'error', error: String(e?.message ?? e).slice(0, 120) }));
   else if (m.type === 'ob_files') ob({ kind: 'files', status: await filesStatus(!!m.request) });
-  else if (m.type === 'set_actions') { config.allowActions = !!m.on; saveConfig(); menu(); obState(); }
+  else if (REFUSED_GUIDE.includes(m.type)) { logLine('switch_refused', { id: m.type }); obState(); } // Local-only build (queue item 5): set in settings.json only
   else if (m.type === 'set_login') setLogin(!!m.on);
   else if (m.type === 'ob_voice_model') getVoiceModel();
-  else if (m.type === 'set_keys') {
-    const now = keys(), next = { ...now };
-    // Talk and type-to-ask never share a pair: picking the pair the other one has swaps the two.
-    if (m.talk !== undefined) {
-      if (!validTalk(m.talk)) return ob({ kind: 'keys', keys: keys(), error: 'Pick two different modifier keys.' });
-      if (samePair(m.talk, now.write)) next.write = now.talk;
-      next.talk = m.talk;
-    }
-    if (m.write !== undefined) {
-      if (!writeChords(process.platform).some((c) => samePair(c, m.write))) return ob({ kind: 'keys', keys: keys(), error: 'Pick one of the pairs shown.' });
-      if (samePair(m.write, next.talk)) next.talk = now.write;
-      next.write = m.write;
-    }
-    for (const which of ['summon', 'snap', 'list']) {
-      if (m[which] === undefined) continue;
-      if (!validSummon(m[which])) return ob({ kind: 'keys', keys: keys(), error: 'Use at least one of Control, Option or Command, plus a key.' });
-      if (['summon', 'snap', 'list'].some((o) => o !== which && m[which] === next[o])) return ob({ kind: 'keys', keys: keys(), error: 'That shortcut is already used for something else here.' });
-      next[which] = m[which];
-    }
-    keysBefore = keys();
-    config.keys = next; saveConfig(); sendKeys(); menu();
-    ob({ kind: 'keys', keys: keys() });
-  } else if (m.type === 'keybind_error') {
-    // The OS refused the new show/hide shortcut (another app owns it): put the old one back.
-    if (keysBefore && ['summon', 'snap', 'list'].includes(m.which)) { config.keys = { ...keys(), [m.which]: keysBefore[m.which] }; saveConfig(); sendKeys(); menu(); }
-    ob({ kind: 'keys', keys: keys(), error: 'Another app already uses that shortcut. Try a different one.' });
-  } else if (m.type === 'ob_done') {
+  else if (m.type === 'keybind_error') shortcutTaken(m);
+  else if (m.type === 'ob_done') {
     config.onboarded = true; config.onboardStep = 0; config.setupVersion = SETUP_VERSION; saveConfig();
   }
 }
@@ -2988,7 +3005,7 @@ function shellMessage(m) {
   else if (m.type === 'speech_first') timing.firstSound(); // feature 23, stage 5: the reply's first sound played (voice-out.js)
   else if (m.type === 'presence') presenceSeen(m); // Local-only build (feature 31): idle seconds and the microphone, from the shell
   else if (m.type === 'keybind_error' && m.which === 'stand') standKeyNotice(m);
-  else if (m.type?.startsWith('ob_') || m.type === 'set_keys' || m.type === 'set_actions' || m.type === 'set_login' || m.type === 'keybind_error') onGuide(m).catch((e) => console.error('guide', e));
+  else if (m.type?.startsWith('ob_') || REFUSED_GUIDE.includes(m.type) || m.type === 'set_login' || m.type === 'keybind_error') onGuide(m).catch((e) => console.error('guide', e));
   else if (m.type?.startsWith('voice')) onVoice(m);
   else if (m.type === 'snap') areaSnap();
   else if (m.type === 'write_tap') onWriteTap();
@@ -3199,7 +3216,7 @@ setInterval(() => whenReadable('daily', () => {
 }), 30_000);
 // Local-only build (feature 33): stand down ends by itself at the day turn ("standDown.endsAtDayTurn"), saying nothing
 // aloud; and the shortcut and phrase follow settings.json when it changes.
-setInterval(() => { try { if (stood.turned()) standUp('day'); } catch (e) { failed('stand down', e); } if (!trouble() && JSON.stringify(standKeys()) !== standKeysSent) sendKeys(); sendSharing(); }, 30_000); // the owner, 2026-11-28: the shortcut isn't changed to the default while the file can't be used
+setInterval(() => { try { if (stood.turned()) standUp('day'); } catch (e) { failed('stand down', e); } if (!trouble() && (JSON.stringify(standKeys()) !== standKeysSent || JSON.stringify(keys()) !== keysSent)) sendKeys(); sendSharing(); followMoved(); }, 30_000); // the owner, 2026-11-28: the shortcut isn't changed to the default while the file can't be used
 
 // The owner, 2026-11-28: settings.json is watched. Its size, time and file are looked at every SETTINGS_WATCH_MS (a
 // look, not a read: an editor that saves by replacing the file is seen too); after a save, a file that can't be used

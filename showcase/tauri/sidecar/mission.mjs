@@ -75,11 +75,11 @@ export function localState(s) {
 /** Every way the microphone can open, from the switches and settings that govern each (s.hearing). */
 export function hearingRows(s) {
   const h = s.hearing ?? {}, secs = `${num(h.seconds ?? 10)} s`;
-  if (!h.keys) return [row('The microphone opens', 'never: Talk keys are off in the icon\'s menu')];
+  if (!h.keys) return [row('The microphone opens', 'never: talkKeys is off in settings.json')];
   return [
     row('Talk keys', `while you hold ${h.keys}`),
     row('A question with buttons', `for ${secs} after it is said, when you asked by voice`),
-    row(`${s.name || 'Jarvis'}'s own question`, h.autoListen && h.questions ? `for ${secs} after it is said, when you asked by voice` : `off: needs ${[h.autoListen ? '' : 'Auto-listen in the icon\'s menu', h.questions ? '' : 'autoListenQuestions in settings.json'].filter(Boolean).join(' and ')}`),
+    row(`${s.name || 'Jarvis'}'s own question`, h.questions ? `for ${secs} after it is said, when you asked by voice` : 'off: autoListenQuestions in settings.json'),
     ...(h.snap ? [row('Ask About an Area', `up to ${num(h.snapSeconds ?? 12)} s after ${h.snap}, for what goes with the picture`)] : []),
     row('A clap', 'no: hands-free wake is not built'),
   ];
@@ -373,7 +373,8 @@ function settingsPage(s) {
         { title: 'As they are now', rows: (st.rows ?? []).map((r) => row(r[0], r[1], { mono: !!r[2] })) },
       ],
       [
-        { title: 'Switches', note: 'Set in the icon\'s menu (right click); shown here only.', rows: (s.switches ?? []).map((r) => row(r[0], r[1])) },
+        { title: 'In settings.json', note: s.switches?.undecided?.length ? `Not in settings.json yet: ${s.switches.undecided.join(', ')}. The stricter value is used until you add ${s.switches.undecided.length > 1 ? 'them' : 'it'}.` : 'Changed only in settings.json; shown here and, greyed, in the icon\'s menu.', rows: (s.switches?.settings ?? []).map((r) => row(r[0], r[1], { mono: true })) },
+        { title: 'In the menu', note: 'Set in the icon\'s menu (right click); shown here only.', rows: (s.switches?.menu ?? []).map((r) => row(r[0], r[1])) },
         { title: 'Keys', rows: (s.keys ?? []).map((r) => row(r[0], r[1], { mono: true })) },
         { title: 'About', groups: [{ title: `${s.name || 'Jarvis'}, a local-only build of Roamies`, lines: ['Built for privacy, security and efficiency, running local.', 'Based on Roamies by Ken Kai, AGPL-3.0.'] }],
           rows: [row('This build', s.build ?? '', { mono: true })], actions: [act('open', 'Open LOCAL-ONLY.md', { id: 'local-only' }), act('open', 'Open the logs folder', { id: 'logs' })] },

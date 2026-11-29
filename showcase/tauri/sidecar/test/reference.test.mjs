@@ -42,6 +42,7 @@ wrote.length = 0; read.length = 0;
 
 const { LIMITS, codeReference, createPi, limitsFor, loadSettings, sandboxProfile, settingsDefaults, TOOL_FOLDERS, NEVER_LOOK, PROTECTING, SHOULD, protects } = await import('../pi.mjs');
 const { isSettingsProblem } = await import('../settingsproblem.mjs');
+const { MOVED } = await import('../switches.mjs');
 const LINE = (names) => `Your settings file has ${names.length === 1 ? 'a wrong value' : 'wrong values'}, in ~/Documents/roamies-pi/settings.json: ${names.map((n) => `${n} ${SHOULD[n]}`).join('; ')}. I won't act on requests until it's fixed.`;
 const refused = (names, what) => { assert.throws(() => loadSettings(home), (e) => isSettingsProblem(e) && e.problem.kind === 'value' && e.message === LINE(names) && !e.spoken.includes('settings.json'), what); assert.equal(settingsNotice(home), LINE(names), what); };
 const { heldNotice, settingsNotice, settingsReference, startupSettings, writeReference } = await import('../reference.mjs');
@@ -123,7 +124,10 @@ for (const name of Object.keys(made)) {
   const s = loadSettings(home);
   assert.deepEqual(s.missing, [name], `${name}: missing, and only it`); assert.deepEqual(s.invalid, []);
   assert.deepEqual(quiet(s), whole, `${name}: its reference value is used`);
-  assert.equal(settingsNotice(home), `settings.json doesn't have: ${name}. I'm using the values in settings.default.json until you add them.`);
+  // queue item 5: the moved switches and the shortcuts have their own line (switches.mjs)
+  if (MOVED.includes(name)) assert.equal(settingsNotice(home), `Four switches moved to settings.json, where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add ${MOVED.filter((n) => n === name || n === 'autoListenQuestions').join(' and ')}, the stricter value is used.`, 'the one missing, and autoListenQuestions with it');
+  else if (name === 'shortcuts') assert.equal(settingsNotice(home), 'Your shortcuts moved to settings.json ("shortcuts"). Until you add them, the ones you set before are used.');
+  else assert.equal(settingsNotice(home), `settings.json doesn't have: ${name}. I'm using the values in settings.default.json until you add them.`);
   put({ ...made, [name]: null });
   if (protects(name)) { refused([name], `${name}: null refuses the file`); continue; }
   const t = loadSettings(home);
@@ -134,7 +138,9 @@ for (const name of Object.keys(made)) {
 // several at once: one line for what's missing, then one line for each value that can't be used
 put({ project: '~/Documents/roamies-pi/workspace', progressSeconds: -1, vault: '', pi: '' });
 assert.deepEqual(settingsNotice(home).split('\n'), [
-  `settings.json doesn't have: ${Object.keys(made).filter((k) => !['project', 'progressSeconds', 'vault', 'pi'].includes(k)).join(', ')}. I'm using the values in settings.default.json until you add them.`,
+  `settings.json doesn't have: ${Object.keys(made).filter((k) => !['project', 'progressSeconds', 'vault', 'pi', ...MOVED, 'shortcuts'].includes(k)).join(', ')}. I'm using the values in settings.default.json until you add them.`,
+  'Four switches moved to settings.json, where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add them, the stricter value is used.',
+  'Your shortcuts moved to settings.json ("shortcuts"). Until you add them, the ones you set before are used.',
   'settings.json has a value I can\'t use for: pi. I\'m using "pi".',
   'settings.json has a value I can\'t use for: progressSeconds. I\'m using 90.',
   'settings.json has a value I can\'t use for: vault. I\'m using "~/Documents/roamies-vault".',

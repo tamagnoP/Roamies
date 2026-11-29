@@ -10,6 +10,7 @@ import os from 'node:os';
 import { codeReference, loadSettings, protects, readState, referenceFile, settingsDefaults, writeState } from './pi.mjs';
 import { cleanMask, everydayForms, everydayLine } from './mask.mjs'; // feature 34
 import { RATE, SAY } from './localvoice.mjs';
+import { MOVED, movedLine, shortcutsLine, spokenFor } from './switches.mjs'; // queue item 5
 
 const ABOUT = 'Written by Roamies each time it starts, for you to read and copy from. Roamies never reads this file: your settings are in settings.json, and an edit here changes nothing. Everything above "reference" is a setting with its default; a setting that settings.json lacks uses the value shown here. Everything under "reference" is fixed in the app and is shown so you can see it; it cannot be changed from settings.json.';
 
@@ -35,7 +36,9 @@ export function settingsNotice(home = os.homedir()) {
   let s;
   try { s = loadSettings(home); } catch (e) { return e.message; }
   const lines = [];
-  if (s.missing.length) lines.push(`settings.json doesn't have: ${s.missing.join(', ')}. I'm using the values in settings.default.json until you add them.`);
+  const missing = s.missing.filter((n) => !spokenFor(n)); // queue item 5: the moved switches and shortcuts have their own lines
+  if (missing.length) lines.push(`settings.json doesn't have: ${missing.join(', ')}. I'm using the values in settings.default.json until you add them.`);
+  for (const line of [movedLine(s), shortcutsLine(s)]) if (line) lines.push(line);
   for (const { name, using, why } of s.invalid) lines.push(`settings.json has a value I can't use for: ${name}${why ? ` (${why})` : ''}. I'm using ${shown(using)}.`);
   // Feature 21: one look, so one voice: "voices" is no longer read (the owner, 2026-11-28).
   if (Object.hasOwn(s.raw, 'voices')) lines.push(voicesLine(s.raw.voices, s.voice, Object.hasOwn(s.raw, 'voice')));
@@ -65,7 +68,7 @@ function defaultWords(name, value) {
  *  default. */
 export function removedNotice(names, home = os.homedir()) {
   const d = settingsDefaults(home);
-  return names.map((n) => `${n} was taken out of settings.json, so it now takes its default: ${defaultWords(n, valueAt(d, n))}.`).join('\n');
+  return names.map((n) => (MOVED.includes(n) ? `${n} was taken out of settings.json, so the stricter of its default and what the menu had is used until you add it again.` : `${n} was taken out of settings.json, so it now takes its default: ${defaultWords(n, valueAt(d, n))}.`)).join('\n');
 }
 
 /** The notice for a settings file that still has "voices": it is no longer read, and the line to add for the voice it
