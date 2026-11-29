@@ -8,7 +8,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KokoroVoice, OFFLINE, QUIT_KILL_MS, SANDBOX_EXEC, WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, helperEnv, kokoroProfile, modelPlace, pythonProblem, splitLong, voiceFor } from '../kokorovoice.mjs';
+import { BLEND_MAX, KokoroVoice, OFFLINE, QUIT_KILL_MS, SANDBOX_EXEC, WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, helperEnv, kokoroProfile, modelPlace, pythonProblem, splitLong, voiceFor, voiceMissing, voiceNames, voiceProblem, voicesIn } from '../kokorovoice.mjs';
 import { createSpeaker } from '../speaker.mjs';
 import { LocalVoice } from '../localvoice.mjs';
 import { KOKORO, LIMITS, VOICE_ENGINES, loadSettings, settingsDefaults } from '../pi.mjs';
@@ -316,10 +316,60 @@ for (const [mode, why] of [['nostart', /it stopped \(7\)/], ['noload', /couldn't
   e.k.start();
   assert.equal(e.spawns.length, 0); assert.match(e.downs[0], /the model is not on this Mac/);
 }
-{ // 1.7: a voice the model doesn't have
-  const e = engine('', (s) => { s.kokoro.voice = 'zz_nobody'; return s; }); e.k.start(); await until(() => e.k.ready);
+{ // 1.7: a voice the model doesn't have: said plainly, nothing started, the macOS voice speaks (the owner, 2026-11-29: refused before the helper is started)
+  const e = engine('', (s) => { s.kokoro.voice = 'zz_nobody'; return s; }); e.k.start();
+  assert.equal(e.spawns.length, 0, 'nothing started');
+  assert.equal(e.downs[0], "kokoro.voice names zz_nobody, which the Kokoro model on this Mac doesn't have");
+  const r = voice(e); r.v.say('Hello.'); r.v.end(); await r.done;
+  assert.equal(heard(r.got), 'Hello.');
+}
+{ // and the helper's own check stays, if it is asked for a voice it lacks all the same
+  const e = engine(); e.k.start(); await until(() => e.k.ready); e.st.kokoro.voice = 'zz_nobody';
   const r = voice(e); r.v.say('Hello.'); r.v.end(); await r.done;
   assert.equal(heard(r.got), 'Hello.'); assert.match(e.downs[0], /no voice named zz_nobody/);
+}
+
+// ---- the owner, 2026-11-29: two voices of one language, blended equally
+assert.equal(BLEND_MAX, 2);
+assert.equal(voiceProblem('bm_george'), ''); assert.equal(voiceProblem('bm_george,bm_daniel'), ''); assert.equal(voiceProblem('bm_daniel, bm_lewis'), '');
+assert.deepEqual(voiceNames('bm_daniel, bm_lewis'), ['bm_daniel', 'bm_lewis']); assert.deepEqual(voiceNames('bm_george'), ['bm_george']);
+assert.equal(voiceProblem('bm_george,bm_daniel,bm_lewis'), 'it names 3 voices; it takes one, or two to blend equally');
+assert.equal(voiceProblem('bm_george,am_adam'), 'bm_george is British English and am_adam is American English; a blend takes two voices of one language');
+assert.equal(voiceProblem('bm_george,jf_alpha'), 'bm_george is British English and jf_alpha is Japanese; a blend takes two voices of one language');
+assert.equal(voiceProblem('bm_george,bm_george'), 'it names bm_george twice; a blend takes two different voices');
+assert.equal(voiceProblem('bm_george,'), 'a name is missing beside the comma');
+assert.equal(voiceProblem('George'), '"George" isn\'t a voice\'s name (such as bm_george)');
+assert.equal(voiceProblem('bm_george+bm_daniel'), '"bm_george+bm_daniel" isn\'t a voice\'s name (such as bm_george)');
+for (const v of ['', ' ', null, 7, ['bm_george']]) { assert.match(voiceProblem(v), /it is empty; it takes a voice's name/); assert.equal(voiceNames(v), null); }
+{ // the voices on this Mac, found where the helper looks for them
+  fs.writeFileSync(path.join(modelDir, 'snapshots', 'abc', 'voices', 'bm_daniel.safetensors'), '');
+  fs.writeFileSync(path.join(modelDir, 'snapshots', 'abc', 'voices', 'am_adam.safetensors'), '');
+  assert.deepEqual([...voicesIn(modelDir)].sort(), ['am_adam', 'bm_daniel', 'bm_george']);
+  assert.deepEqual([...voicesIn(path.join(dir, 'nowhere'))], []);
+  assert.equal(voiceMissing('bm_george,bm_daniel', modelDir), '');
+  assert.equal(voiceMissing('bm_george,bm_lewis', modelDir), "kokoro.voice names bm_lewis, which the Kokoro model on this Mac doesn't have");
+  assert.equal(voiceMissing('bm_fable,bm_lewis', modelDir), "kokoro.voice names bm_fable and bm_lewis, which the Kokoro model on this Mac doesn't have");
+  assert.match(voiceMissing('bm_george,am_adam', modelDir), /^kokoro\.voice can't be used: bm_george is British English and am_adam is American English/, 'on the Mac, but two languages');
+  // a blend on the Mac: started with it, warmed up with it, and each sentence asks for it as it is written
+  const e = engine('', (s) => { s.kokoro.voice = 'bm_george,bm_daniel'; s.kokoro.speed = 1.1; return s; }); e.k.start(); await until(() => e.k.ready);
+  assert.equal(e.spawns[0].args[9], 'bm_george,bm_daniel', 'the warm-up voice is the blend');
+  const r = voice(e); r.v.say('Blended.'); r.v.end(); await r.done;
+  assert.equal(heard(r.got), 'Blended.'); assert.equal(e.downs.length, 0); assert.equal(e.spawns.length, 1);
+  e.k.stop();
+  // one of the two not on the Mac: refused, said plainly, the macOS voice speaks
+  const m = engine('', (s) => { s.kokoro.voice = 'bm_george,bm_lewis'; return s; }); m.k.start();
+  assert.equal(m.spawns.length, 0); assert.equal(m.downs[0], "kokoro.voice names bm_lewis, which the Kokoro model on this Mac doesn't have");
+  // two languages, should one reach it by another way than the settings: refused the same way
+  const l = engine('', (s) => { s.kokoro.voice = 'bm_george,am_adam'; return s; }); l.k.start();
+  assert.equal(l.spawns.length, 0); assert.match(l.downs[0], /a blend takes two voices of one language/);
+  fs.rmSync(path.join(modelDir, 'snapshots', 'abc', 'voices', 'bm_daniel.safetensors')); fs.rmSync(path.join(modelDir, 'snapshots', 'abc', 'voices', 'am_adam.safetensors'));
+}
+{ // what the helper is sent for each sentence: the blend, written as one name list, and the speed
+  const e = engine('', (s) => { s.kokoro.voice = 'bm_george'; s.kokoro.speed = 1.1; return s; });
+  e.k.start(); await until(() => e.k.ready);
+  e.st.kokoro.voice = 'bm_george,bm_daniel';
+  const got = await e.k.make('Hi.', { voice: e.st.kokoro.voice, speed: e.st.kokoro.speed });
+  assert.ok(got.pcm.length > 0, 'the stand-in helper answers a blend as it does one voice'); e.k.stop();
 }
 
 // ---- 1.6. no orphans
@@ -349,7 +399,9 @@ for (const [mode, why] of [['nostart', /it stopped \(7\)/], ['noload', /couldn't
   assert.match(code, /if os\.getppid\(\) != PARENT:\s*os\._exit\(0\)/, 'it ends when its parent is gone');
   assert.match(code, /for line in sys\.stdin:/, 'and when its input closes');
   assert.match(code, /VOICE_NAME = re\.compile\(r"\^\[a-z\]\{2\}_\[a-z0-9\]\{1,32\}\$"\)/);
-  assert.match(code, /not VOICE_NAME\.match\(voice\) or voice not in voices/, 'a voice is used only if it ships with the model');
+  assert.match(code, /if not usable\(voice, voices\):\n\s+send\(\{"id": rid, "error": "UnknownVoice"\}\)/, 'a voice is used only if it ships with the model');
+  assert.match(code, /return \(1 <= len\(names\) <= 2 and all\(VOICE_NAME\.match\(n\) and n in voices for n in names\)\n\s+and len\(set\(names\)\) == len\(names\) and len\(\{n\[0\] for n in names\}\) == 1\)/, 'each voice of a blend ships with the model; two at most, different, of one language');
+  assert.match(code, /warm = sys\.argv\[4\] if len\(sys\.argv\) > 4 and usable\(sys\.argv\[4\], voices\) else sorted\(voices\)\[0\]/, 'warmed up with the voice it will speak in, blend included');
   assert.ok(!/ref_audio|ref_text|clone|\.wav|speaker_wav/.test(code), 'nothing takes a recording of a voice');
   assert.match(code, /os\.dup2\(2, 1\)/, 'what a library prints cannot land among the audio');
   // Feature 24: the limits are MLX's before the model is loaded. The script itself, run with stand-ins for its
@@ -385,6 +437,26 @@ for (const [mode, why] of [['nostart', /it stopped \(7\)/], ['noload', /couldn't
     assert.match(start(['16384', '16384']).error, /highest 3843 MB/, 'the limits are what bounds it: without them, 3.8 GB');
     assert.match(start(['0', '16384']).error, /highest 2273 MB/, 'the cache limit alone is not enough');
     assert.equal(start([]).ready, false, 'no limits given: it does not start');
+    { // the owner, 2026-11-29: the script itself, asked for a blend and for what it refuses (its generate stand-in says which voice it got)
+      fs.writeFileSync(path.join(modelDir2, 'voices', 'bm_daniel.safetensors'), ''); fs.writeFileSync(path.join(modelDir2, 'voices', 'am_adam.safetensors'), '');
+      const lib2 = fs.mkdtempSync(path.join(dir, 'standin2-')); fs.cpSync(lib, lib2, { recursive: true });
+      fs.writeFileSync(path.join(lib2, 'numpy.py'), 'float32 = "f"\nclass A(list):\n    def reshape(self, n): return self\ndef asarray(x, dtype=None): return A(x)\ndef concatenate(p): return Z(sum(p, []))\ndef zeros(n, dtype=None): return Z([])\ndef clip(a, lo, hi): return a\nclass Z(list):\n    def __mul__(self, k): return self\n    def astype(self, t): return self\n    def tobytes(self): return bytes(2 * len(self))\n');
+      fs.writeFileSync(path.join(lib2, 'mlx_audio', 'tts', 'utils.py'), ['import mlx.core as mx', 'heard = []', 'class R:', '    def __init__(self, n): self.audio = [0.0] * n',
+        'class Model:', '    sample_rate = 24000', '    def generate(self, text, voice, speed, lang_code):', '        heard.append(voice)', '        yield R(len(voice) if text != "Ready." else 1)',
+        'def load(name):', '    return Model()', ''].join('\n'));
+      const ask = (warm, voices) => {
+        const input = voices.map((v, i) => JSON.stringify({ id: i + 1, text: 'Hi.', voice: v, speed: 1.1 })).join('\n') + '\n';
+        const r = spawnSync(py3, ['-u', path.join(here, '..', 'kokoro_server.py'), 'm', modelDir2, 'b', warm, '0', '400'], { env: { PYTHONPATH: lib2, PATH: '/usr/bin:/bin' }, input, timeout: 20_000 });
+        const out = []; let b = r.stdout;
+        while (b.length >= 4) { const n = b.readUInt32BE(0); const h = JSON.parse(b.subarray(4, 4 + n).toString('utf8')); out.push(h); b = b.subarray(4 + n + (h.bytes ?? 0)); }
+        return out;
+      };
+      const got = ask('bm_george,bm_daniel', ['bm_george,bm_daniel', 'bm_daniel', 'bm_george,bm_daniel,am_adam', 'bm_george,am_adam', 'bm_george,bm_george', 'bm_george,bm_lewis', 'bm_george,', 'bm_george, bm_daniel']);
+      assert.equal(got[0].ready, true);
+      assert.deepEqual(got.slice(1).map((h) => h.error ?? h.bytes), [2 * 'bm_george,bm_daniel'.length, 2 * 'bm_daniel'.length, 'UnknownVoice', 'UnknownVoice', 'UnknownVoice', 'UnknownVoice', 'UnknownVoice', 'UnknownVoice'],
+        'a blend reaches generate as written; three voices, two languages, one twice, one not shipped, a gap or a space: refused');
+      fs.rmSync(path.join(modelDir2, 'voices', 'bm_daniel.safetensors')); fs.rmSync(path.join(modelDir2, 'voices', 'am_adam.safetensors'));
+    }
   }
   // bundle.sh ships it
   assert.match(fs.readFileSync(path.join(here, '..', 'bundle.sh'), 'utf8'), /cp kokoro_server\.py "\$OUT\/"/); assert.match(fs.readFileSync(path.join(here, '..', 'bundle.sh'), 'utf8'), /^OUT="\$\{OUT:-dist\}"$/m);

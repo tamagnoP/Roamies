@@ -57,7 +57,7 @@ export const sandboxState = (s) => (s.sandbox == null ? { on: null, word: '' } :
 /** The voice that speaks: s.voice { engine, kokoro (its voice name), mac (the Mac voice's name) }. */
 export function voiceName(s) {
   const v = s.voice ?? {};
-  if (v.engine === 'kokoro') return `Kokoro, ${v.kokoro || 'its voice'}`;
+  if (v.engine === 'kokoro') return `Kokoro, ${v.kokoro ? v.kokoro.split(',').join(' and ') + (v.kokoro.includes(',') ? ', blended' : '') : 'its voice'}`;
   return `the Mac's voice${v.mac ? `, ${v.mac}` : ''}`;
 }
 /** The local model, from settings and the server Roamies starts, never by asking it (guarantee 11). s.local:

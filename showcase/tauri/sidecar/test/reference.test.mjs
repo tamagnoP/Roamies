@@ -282,5 +282,21 @@ assert.deepEqual([...writer.matchAll(/fs\.(\w+)\(/g)].map((m) => m[1]), ['rmSync
 assert.deepEqual([...refSrc.matchAll(/fs\.(\w+)\(/g)].map((m) => m[1]), ['rmSync', 'writeFileSync'], 'and reference.mjs touches no other file');
 assert.equal(refSrc.match(/referenceFile\(/g).length, 1); assert.equal(piSrc.match(/referenceFile\b/g).length, 1, 'the path is handed to the writer alone');
 
+// ---- the owner, 2026-11-29: kokoro.voice takes one voice, or two of one language blended equally; anything else is
+// refused with a plain line saying why, and the default voice speaks
+{ const withVoice = (v) => { put({ ...made, kokoro: { ...made.kokoro, voice: v } }); return loadSettings(home); };
+  assert.equal(withVoice('bm_george,bm_daniel').kokoro.voice, 'bm_george,bm_daniel'); assert.deepEqual(loadSettings(home).invalid, []);
+  assert.equal(withVoice('bm_daniel, bm_lewis').kokoro.voice, 'bm_daniel,bm_lewis', 'as the helper takes it, with no space');
+  assert.equal(withVoice('bm_lewis').kokoro.voice, 'bm_lewis', 'one name still works');
+  for (const [v, why] of [['bm_george,bm_daniel,bm_lewis', 'it names 3 voices; it takes one, or two to blend equally'],
+    ['bm_george,am_adam', 'bm_george is British English and am_adam is American English; a blend takes two voices of one language'],
+    ['bm_george,bm_george', 'it names bm_george twice; a blend takes two different voices']]) {
+    const t = withVoice(v);
+    assert.equal(t.kokoro.voice, 'bm_george', `${v}: the default voice speaks`); assert.deepEqual(t.invalid, [{ name: 'kokoro.voice', using: 'bm_george', why }]);
+    assert.equal(settingsNotice(home), `settings.json has a value I can't use for: kokoro.voice (${why}). I'm using "bm_george".`);
+  }
+  assert.match(JSON.stringify(settingsReference(home).reference.kokoroRanges.voice), /or two of one language joined by a comma, blended equally, such as \\"bm_george,bm_daniel\\"/);
+  put(made); }
+
 fs.rmSync(home, { recursive: true, force: true });
 console.log('settings reference tests: passed');

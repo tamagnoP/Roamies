@@ -222,6 +222,7 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   // B: the voice's name, never source text
   assert.equal(voiceName({ voice: { engine: 'kokoro', kokoro: 'bm_george' } }), 'Kokoro, bm_george');
   assert.equal(voiceName({ voice: { engine: 'mac', mac: 'Daniel' } }), "the Mac's voice, Daniel");
+  assert.equal(voiceName({ voice: { engine: 'kokoro', kokoro: 'bm_george,bm_daniel' } }), 'Kokoro, bm_george and bm_daniel, blended', 'the owner, 2026-11-29: a blend');
   for (const id of ['overview', 'models']) assert.doesNotMatch(JSON.stringify(buildPage(id, fx)), /class extends|constructor\(|=>/, `${id}: no source text`);
   assert.match(side, /^    voice: \{ engine: set\?\.voiceEngine \?\? '', kokoro: set\?\.kokoro\?\.voice \?\? '', mac: set\?\.voice \?\? '' \},$/m, 'the voice from the settings, not from voiceFor (a class)');
   const msrc = side.slice(side.indexOf('function missionSource('), side.indexOf('const tildeOf'));

@@ -2525,6 +2525,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   - **F, left this Mac today:** the line reworded. A call that ended in an error now adds no capture to the ledger.
   - **G:** report only.
   - **H, the window and the pill:** a transparent title bar in the dark theme, and the pill in the instrument colours.
+- **2026-11-29, the owner's queue, item 4** (the voice), on `voice-blend`:
+  - `kokoro.voice` takes two voices of one language joined by a comma, blended equally by `mlx_audio`. One name still
+    works.
+  - More than two names, the same twice, or two languages mixed: refused in settings.json with a plain line, and
+    `bm_george` speaks.
+  - A voice that isn't on the Mac: refused before the helper starts, said in one bubble, and the Mac's voice speaks.
+  - Measured on an M3 against one voice: the same time to first sound (within 50 ms) and the same memory (within
+    10 MB). He chooses between bm_george with bm_daniel and bm_daniel with bm_lewis in use, at speed 1.10.
 
 ## 6. Still to test
 

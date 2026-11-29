@@ -2,6 +2,7 @@
 # settings.json, inside a sandbox with no network. It loads Kokoro once and then turns sentences into audio.
 #
 # In, on standard input, one JSON object per line:  {"id": 7, "text": "...", "voice": "bm_george", "speed": 1.05}
+#   "voice" may be two voices of one language joined by a comma ("bm_george,bm_daniel"): mlx_audio blends them equally.
 # Out, on the pipe that was standard output, one block per answer:
 #   4 bytes (big-endian length of the header), the header as JSON, then `bytes` bytes of 16-bit mono samples.
 #   {"ready": true, "rate": 24000, "voices": 54}        once, when the model is loaded
@@ -12,7 +13,7 @@
 # Rules this file keeps (test/kokorovoice.test.mjs reads it):
 # - It never writes, prints or logs the text it is given, and no failure message carries it.
 # - It opens no socket and listens on nothing. It starts no other process.
-# - A voice is used only if a file of that name ships in the model's own "voices" folder. Nothing here takes a
+# - A voice (each voice of a blend) is used only if a file of that name ships in the model's own "voices" folder. Nothing here takes a
 #   recording of a voice or a voice file from anywhere else.
 # - It ends when its input closes or its parent is gone.
 # - MLX's cache and memory limits are set from the settings before the model is loaded.
@@ -54,6 +55,13 @@ def voices_in(model_dir):
     return names
 
 
+def usable(voice, voices):
+    # One voice that ships with the model, or two different ones of one language (the owner, 2026-11-29).
+    names = voice.split(",") if isinstance(voice, str) else []
+    return (1 <= len(names) <= 2 and all(VOICE_NAME.match(n) and n in voices for n in names)
+            and len(set(names)) == len(names) and len({n[0] for n in names}) == 1)
+
+
 def main():
     model_name, model_dir, lang = sys.argv[1], sys.argv[2], sys.argv[3]
     threading.Thread(target=watch_parent, daemon=True).start()
@@ -73,7 +81,7 @@ def main():
         model = load(model_name)
         rate = int(model.sample_rate)
         # One short line made now, so the first real sentence doesn't pay for the warm-up.
-        warm = sys.argv[4] if len(sys.argv) > 4 and VOICE_NAME.match(sys.argv[4]) and sys.argv[4] in voices else sorted(voices)[0]
+        warm = sys.argv[4] if len(sys.argv) > 4 and usable(sys.argv[4], voices) else sorted(voices)[0]
         for _ in model.generate(text="Ready.", voice=warm, speed=1.0, lang_code=lang):
             pass
     except BaseException as e:  # nothing has been given to say yet, so the message can't hold a sentence
@@ -87,7 +95,7 @@ def main():
             req = json.loads(line)
             rid = req.get("id")
             voice = req.get("voice")
-            if not isinstance(voice, str) or not VOICE_NAME.match(voice) or voice not in voices:
+            if not usable(voice, voices):
                 send({"id": rid, "error": "UnknownVoice"})
                 continue
             speed = min(2.0, max(0.5, float(req.get("speed", 1.0))))

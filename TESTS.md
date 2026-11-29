@@ -785,6 +785,16 @@ After your answers of 2026-11-29 (the queue, item 1):
 9. **The listening pill (H).** Hold the talk keys. You should see: the bars beside the pointer in a square, flat,
    dark box with a light-blue outline and light-blue bars (the orb's colours), with no green and no glow.
 
+### The voice blend (queue item 4)
+
+1. **Blend A.** Put `"voice": "bm_george,bm_daniel"` and `"speed": 1.1` under `kokoro` in settings.json, then restart
+   Roamies. Ask something by voice. You should hear: the reply in the blended voice, a little faster than before, with
+   no bubble. Mission Control → Models and voice → Speaks with: "Kokoro, bm_george and bm_daniel, blended".
+2. **Blend B.** The same with `"voice": "bm_daniel,bm_lewis"`.
+3. **Refused.** Put `"voice": "bm_george,am_adam"` and restart. You should see: the start-up bubble "settings.json has
+   a value I can't use for: kokoro.voice (bm_george is British English and am_adam is American English; a blend takes
+   two voices of one language). I'm using "bm_george"." and you should hear bm_george. Put your blend back.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

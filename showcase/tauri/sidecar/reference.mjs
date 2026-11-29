@@ -36,7 +36,7 @@ export function settingsNotice(home = os.homedir()) {
   try { s = loadSettings(home); } catch (e) { return e.message; }
   const lines = [];
   if (s.missing.length) lines.push(`settings.json doesn't have: ${s.missing.join(', ')}. I'm using the values in settings.default.json until you add them.`);
-  for (const { name, using } of s.invalid) lines.push(`settings.json has a value I can't use for: ${name}. I'm using ${shown(using)}.`);
+  for (const { name, using, why } of s.invalid) lines.push(`settings.json has a value I can't use for: ${name}${why ? ` (${why})` : ''}. I'm using ${shown(using)}.`);
   // Feature 21: one look, so one voice: "voices" is no longer read (the owner, 2026-11-28).
   if (Object.hasOwn(s.raw, 'voices')) lines.push(voicesLine(s.raw.voices, s.voice, Object.hasOwn(s.raw, 'voice')));
   // Feature 34: what on the masking list can't be used (these lines name words: shown, never logged).

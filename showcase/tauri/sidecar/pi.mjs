@@ -16,7 +16,7 @@
 // between listed projects, after a yes; that choice is kept beside it, in state.json.
 // While pi is working, Roamies' other tools are refused (gateTools): it can talk, keep the to-do list, or stop pi.
 import { BARE_NO_LINE, BARE_NO_PHRASES, CLOSING_PHRASES, DISMISS_PHRASES, FILLER_ONLY_WORDS, FILLER_WORDS, MOVE_WORDS, NEW_WORDS, NO_WORDS, SECOND_WORDS, THAT_WORDS, Unanswered, YES_WORDS, firstButton, heardLine, heardShape, only, plain, unfilled } from './answers.mjs';
-import { WAKE_BEFORE_BRIEFING_MINUTES } from './kokorovoice.mjs'; // feature 24: shown in settings.default.json
+import { WAKE_BEFORE_BRIEFING_MINUTES, voiceNames, voiceProblem } from './kokorovoice.mjs'; // feature 24: shown in settings.default.json; the owner, 2026-11-29: a blend of two voices
 import { MEASURE_SECONDS, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // feature 24, fix 6: shown in settings.default.json
 import { CHFLAGS, EXTENSION, PS, PS_ARGS, RECORD, START_SLACK, endedNotice, offNotice, prepareLeftovers } from './leftovers.mjs'; // feature 24
 import { COMING_DAYS, DROP_WORDS, KEEP_DAYS, LEAVE_WORDS, REVIEW_PHRASES } from './daily.mjs';
@@ -349,7 +349,8 @@ const text = (max) => (v) => typeof v === 'string' && !!v.trim() && v.length <= 
 export const KOKORO = {
   python: { default: '/opt/homebrew/anaconda3/envs/localai/bin/python', ok: text(1000) },
   model: { default: 'mlx-community/Kokoro-82M-bf16', ok: (v) => text(300)(v) && (/^[\w.-]+\/[\w.-]+$/.test(v) || v.startsWith('/') || v.startsWith('~/')) },
-  voice: { default: 'bm_george', ok: (v) => typeof v === 'string' && /^[a-z]{2}_[a-z0-9]{1,32}$/.test(v) },
+  // One voice, or two of one language joined by a comma, blended equally (the owner, 2026-11-29); why: the plain line.
+  voice: { default: 'bm_george', ok: (v) => !voiceProblem(v), why: voiceProblem },
   lang: { default: 'b', ok: (v) => typeof v === 'string' && /^[a-z]$/.test(v) },
   speed: { default: 1.05, min: 0.5, max: 2, ok: (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0.5 && v <= 2 },
   // Feature 24: what the helper tells MLX when it starts. cacheMB: freed memory MLX keeps for reuse (0: none).
@@ -628,11 +629,12 @@ export function loadSettings(home) {
     if (given === defaults[group]) continue;
     for (const name of Object.keys(table)) {
       if (!Object.hasOwn(given, name)) missing.push(`${group}.${name}`);
-      else if (!table[name].ok(given[name])) invalid.push({ name: `${group}.${name}`, using: table[name].default });
+      else if (!table[name].ok(given[name])) invalid.push({ name: `${group}.${name}`, using: table[name].default, ...(table[name].why ? { why: table[name].why(given[name]) } : {}) });
       else parts[group][name] = Array.isArray(given[name]) ? [...given[name]] : given[name];
     }
   }
   parts.kokoro.python = parts.kokoro.python.trim(); // as written: it is used only if it is a full path (kokorovoice.mjs)
+  parts.kokoro.voice = voiceNames(parts.kokoro.voice).join(','); // "bm_george, bm_daniel" as the helper takes it
   // Feature 23: local.start, part by part, the same way; local.address as the one form it may take.
   { const given = parts.local.start, start = partDefaults(LOCAL_START);
     if (set.local !== defaults.local && given !== null && typeof given === 'object') {
@@ -1322,7 +1324,7 @@ export function codeReference() {
   return {
     refusedWhenWrong: { settings: [...PROTECTING, 'limits (when it isn\'t an object)', 'an entry on the masking list that would leave a word unmasked (while masking is on)'], what: 'a wrong value in one of these is treated like a file that can\'t be read: every request gets one line saying which setting and what it should be, and nothing else, until it is fixed; a wrong value in any other setting gets a notice and its default' },
     limitRanges: Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, { min: v.min, max: v.max, ...(v.whole ? { wholeNumber: true } : {}), ...(v.zero ? { zero: v.zero } : {}) }])),
-    kokoroRanges: { python: 'a full path to a program that exists; started directly, never through a shell', model: 'a name as downloaded ("owner/name"), or a folder', voice: 'a voice that ships with the model, such as bm_george', lang: 'one letter', speed: { min: KOKORO.speed.min, max: KOKORO.speed.max }, cacheMB: { min: KOKORO.cacheMB.min, max: KOKORO.cacheMB.max, wholeNumber: true, zero: 'MLX keeps no freed memory for reuse' }, memoryMB: { min: KOKORO.memoryMB.min, max: KOKORO.memoryMB.max, wholeNumber: true }, memory: 'read when the helper starts', sleepAfterMinutes: { min: KOKORO.sleepAfterMinutes.min, max: KOKORO.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps', wakes: `on the talk key, an answer window, a spoken request, and ${WAKE_BEFORE_BRIEFING_MINUTES} minutes before a briefing; meanwhile the Mac's voice speaks` } },
+    kokoroRanges: { python: 'a full path to a program that exists; started directly, never through a shell', model: 'a name as downloaded ("owner/name"), or a folder', voice: 'a voice that ships with the model, such as bm_george, or two of one language joined by a comma, blended equally, such as "bm_george,bm_daniel"', lang: 'one letter', speed: { min: KOKORO.speed.min, max: KOKORO.speed.max }, cacheMB: { min: KOKORO.cacheMB.min, max: KOKORO.cacheMB.max, wholeNumber: true, zero: 'MLX keeps no freed memory for reuse' }, memoryMB: { min: KOKORO.memoryMB.min, max: KOKORO.memoryMB.max, wholeNumber: true }, memory: 'read when the helper starts', sleepAfterMinutes: { min: KOKORO.sleepAfterMinutes.min, max: KOKORO.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps', wakes: `on the talk key, an answer window, a spoken request, and ${WAKE_BEFORE_BRIEFING_MINUTES} minutes before a briefing; meanwhile the Mac's voice speaks` } },
     personaRanges: { name: 'up to 40 characters', address: 'up to 30 letters, or "" for none', manner: 'up to 200 characters', humour: 'up to 100 characters', maxSentences: { min: PERSONA.maxSentences.min, max: PERSONA.maxSentences.max, wholeNumber: true }, beats: 'one to forty short lines', addressEverySeconds: { min: PERSONA.addressEverySeconds.min, max: PERSONA.addressEverySeconds.max, wholeNumber: true, zero: 'the form of address is used every time' }, rule: 'the persona changes how Roamies speaks and nothing about what it may do' },
     voiceEngines: [...VOICE_ENGINES],
     // Feature 21: the orb's design, fixed in the app (orb.js, which test/orb.test.mjs checks against this); only its

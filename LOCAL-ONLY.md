@@ -455,13 +455,29 @@ wrong value gets a notice and its default.
   | --- | --- | --- | --- |
   | `python` | `/opt/homebrew/anaconda3/envs/localai/bin/python` | a full path to a program that exists | The Python that has `mlx_audio`. Anything else (a bare name, a path with `~`, a folder, a file that can't be run): a bubble says so and the Mac's voice speaks. Read at start. |
   | `model` | `mlx-community/Kokoro-82M-bf16` | a name as downloaded (`owner/name`), or a folder | The model, which must already be on the Mac. Read at start. |
-  | `voice` | `bm_george` | a voice that ships with the model | Read for each reply. |
+  | `voice` | `bm_george` | a voice that ships with the model, or two of one language joined by a comma (`"bm_george,bm_daniel"`) | Two names are blended equally (the owner, 2026-11-29). Read for each reply; checked against the model's voices on the Mac when the helper starts. |
   | `lang` | `b` | one letter | The model's language letter. Read at start. |
   | `speed` | 1.05 | 0.5 to 2 | 1 is the voice's own pace. Read for each reply. |
   | `cacheMB` | 0 | 0 to 16384, whole | MB of freed memory MLX keeps for reuse while it makes a sentence. 0: none. Read at start. |
   | `memoryMB` | 400 | 100 to 16384, whole | MB MLX aims to stay under while it makes a sentence. It goes over when one step needs more. Below about 400 sentences take longer and the helper gets no smaller. Read at start. |
   | `sleepAfterMinutes` | 0 | 0 to 1440, whole | Quiet minutes after which the helper is ended to give its memory back (see "The voice"). 0: never. Read at each check. |
   | `waitAtStartSeconds` | 8 | 0 to 30 | How long a reply ready while the helper is still loading at start waits for it before the Mac's voice speaks it. 0: no wait. |
+
+  **A blend of two voices** (the owner, 2026-11-29). `kokoro.voice` may name two voices of one language, joined by a
+  comma, and `mlx_audio` blends them equally. A space after the comma is allowed and dropped. Anything else is refused
+  with a plain line:
+  - **Three or more names, the same voice twice, or two languages mixed**, such as `bm_george,am_adam`: the start-up
+    bubble says why ("settings.json has a value I can't use for: kokoro.voice (bm_george is British English and
+    am_adam is American English; a blend takes two voices of one language). I'm using "bm_george".") and `bm_george`
+    speaks.
+  - **A voice the model on the Mac doesn't have:** the helper isn't started. One bubble says so ("My natural voice
+    isn't working (kokoro.voice names bm_lewis, which the Kokoro model on this Mac doesn't have), so I'm using the
+    Mac's voice until you restart me.") and the Mac's voice speaks.
+
+  The helper warms up with the blend, so the first sentence doesn't pay for mixing it. Measured on an M3, against
+  bm_george alone at speed 1.10:
+  - the time to the first sound is the same within 50 ms;
+  - the helper's memory is the same within 10 MB.
 - `persona`: how Roamies speaks (see "The manner"). It changes nothing about what Roamies may do. Read for each
   request, so an edit counts from the next one. Each part that is missing or can't be used takes its default and is
   named in the start-up bubble.
@@ -684,8 +700,8 @@ running behind it.
 
     Model and Where are always filled, and the panel says what its word means. Last used is the time of today's last
     request answered on this Mac.
-  - **The voice:** Overview and Models and voice. It is the voice's name from the settings (`Kokoro, bm_george`, or
-    the Mac's voice and its name).
+  - **The voice:** Overview and Models and voice. It is the voice's name from the settings (`Kokoro, bm_george`, a
+    blend as `Kokoro, bm_george and bm_daniel, blended`, or the Mac's voice and its name).
 - **The working day** on Settings and the dials is shown in clock times ("09:00 to 18:00 · lunch 12:30 to 13:30").
 - **Hearing,** on Models and voice, lists every way the microphone opens, each with the switch or setting it needs:
   - the talk keys;
@@ -2221,7 +2237,7 @@ and reopen Roamies.
 
 **The natural voice.** With `"voiceEngine": "kokoro"` replies are spoken by Kokoro (`bm_george` by default), which
 runs on the Mac. No cloud voice is used and no voice is cloned: a voice is used only if its file is in the model's
-own `voices` folder.
+own `voices` folder (each voice of a blend; see `kokoro.voice`).
 
 - Roamies starts one helper at start-up and keeps it loaded (`kokoro.startWith`, which could put the start off to
   the first spoken reply, was taken out again on 2026-11-28: the helper already started with the app): the Python at `kokoro.python`, running

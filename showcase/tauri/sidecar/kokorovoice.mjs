@@ -51,6 +51,45 @@ export function pythonProblem(p) {
   return '';
 }
 
+// The owner, 2026-11-29: "kokoro.voice" is one voice, or two of one language joined by a comma, which mlx_audio blends
+// equally ("bm_george,bm_daniel"). Anything else is refused with a plain line saying why.
+const VOICE_NAME = /^[a-z]{2}_[a-z0-9]{1,32}$/;
+export const BLEND_MAX = 2;
+const LANGUAGES = { a: 'American English', b: 'British English', e: 'Spanish', f: 'French', h: 'Hindi', i: 'Italian', j: 'Japanese', p: 'Brazilian Portuguese', z: 'Mandarin Chinese' };
+const languageOf = (name) => LANGUAGES[name[0]] ?? `language "${name[0]}"`;
+
+/** Why "kokoro.voice" can't be used, in a plain line, or '' when it can. */
+export function voiceProblem(v) {
+  if (typeof v !== 'string' || !v.trim()) return "it is empty; it takes a voice's name, such as bm_george";
+  const names = v.split(',').map((n) => n.trim());
+  if (names.length > BLEND_MAX) return `it names ${names.length} voices; it takes one, or two to blend equally`;
+  const bad = names.find((n) => !VOICE_NAME.test(n));
+  if (bad !== undefined) return bad ? `"${bad.slice(0, 40)}" isn't a voice's name (such as bm_george)` : 'a name is missing beside the comma';
+  if (names.length === 2 && names[0] === names[1]) return `it names ${names[0]} twice; a blend takes two different voices`;
+  if (names.length === 2 && names[0][0] !== names[1][0]) return `${names[0]} is ${languageOf(names[0])} and ${names[1]} is ${languageOf(names[1])}; a blend takes two voices of one language`;
+  return '';
+}
+
+/** The voice's names (one, or the two blended), or null when it can't be used. */
+export const voiceNames = (v) => (voiceProblem(v) ? null : v.split(',').map((n) => n.trim()));
+
+/** The voices that ship in the model's folder on this Mac, found where kokoro_server.py looks for them. */
+export function voicesIn(dir) {
+  const names = new Set();
+  const take = (d) => { try { for (const f of fs.readdirSync(d)) if (f.endsWith('.safetensors')) names.add(f.slice(0, -'.safetensors'.length)); } catch { /* not there */ } };
+  take(path.join(dir, 'voices'));
+  try { for (const s of fs.readdirSync(path.join(dir, 'snapshots'))) take(path.join(dir, 'snapshots', s, 'voices')); } catch { /* not there */ }
+  return names;
+}
+
+/** Why the voice can't be used with the model on this Mac (a name it doesn't have), or ''. */
+export function voiceMissing(v, dir) {
+  const names = voiceNames(v);
+  if (!names) return `kokoro.voice can't be used: ${voiceProblem(v)}`;
+  const have = voicesIn(dir), gone = names.filter((n) => !have.has(n));
+  return gone.length ? `kokoro.voice names ${gone.join(' and ')}, which the Kokoro model on this Mac doesn't have` : '';
+}
+
 /** Where the model is on disk, and the name the helper loads it by. "owner/name" is the copy already downloaded. */
 export function modelPlace(model, home) {
   const hub = path.join(home, '.cache', 'huggingface', 'hub');
@@ -246,6 +285,8 @@ export function createKokoro({ settings, home = os.homedir(), script = path.join
     if (problem) return down(problem);
     const place = modelPlace(k.model, home);
     if (!fs.existsSync(place.dir)) return down('the model is not on this Mac');
+    const missing = voiceMissing(k.voice, place.dir);
+    if (missing) return down(missing);
     state = 'starting'; t0 = Date.now(); loads++;
     try {
       tmp = fs.realpathSync(fs.mkdtempSync(path.join(tmpRoot, 'roamies-kokoro-'))); // owner-only (0700)
