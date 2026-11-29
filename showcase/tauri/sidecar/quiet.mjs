@@ -17,6 +17,7 @@
 //     to-do was done or moved, a deadline whose time passed, a briefing whose window closed, a block's laying-out line
 //     once it starts); one line worded here says
 //     so, with what stand down stopped, before the rest.
+//   - Welcome back (feature 43) is never queued: spend() gives it now or says why not, and it is dropped.
 //   - Reminders the owner set never come here: they always speak (after a stand down, late) and are never counted.
 //     What the owner asked for (a reply, pi's result) isn't unasked either; stand down alone holds it ("caught").
 //
@@ -104,6 +105,15 @@ export function createQuiet({ home = os.homedir(), settings = () => loadSettings
     save();
     return true;
   }
+  /** A line that is never queued (welcome back, feature 43): → null when it is to be given now (one from the hour's
+   *  budget is spent), else why it can't be (one of WHY); nothing is put in the queue. */
+  function spend(kind) {
+    const why = reason(kind);
+    if (why) return why;
+    cur.hour = [...lastHour(), now()];
+    save();
+    return null;
+  }
   const gone = (item, line = null) => { const u = (line ?? item).until; if (Number.isFinite(u) && u <= now()) return true; try { return !!stale(item, line); } catch { return false; } };
   /** Drops what went out of date, counted by kind (a line at a time for items made of lines). */
   function prune() {
@@ -125,7 +135,7 @@ export function createQuiet({ home = os.homedir(), settings = () => loadSettings
   }
   const anything = () => cur.items.length > 0 || Object.keys(cur.stale).length > 0 || !!cur.stood;
   return {
-    reason, offer, hold, prune, count,
+    reason, offer, hold, spend, prune, count,
     has: (fn) => cur.items.some(fn),
     /** Stand down has ended: what it stopped is said with the queue. */
     stoodDown(counts = {}) {

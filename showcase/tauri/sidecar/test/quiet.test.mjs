@@ -135,7 +135,7 @@ const put = (o) => fs.writeFileSync(file, JSON.stringify(o));
 // ---- sidekick.mjs: one gate for everything said unasked
 {
   const side = read('sidekick.mjs');
-  assert.match(side, /function unasked\(item\) \{ return queue\.offer\(item\) \? giveItem\(item\)/);
+  assert.match(side, /function unasked\(item\) \{ (?:if \(welcomeWaiting\) \{ queue\.hold\(item, 'gap'\); return Promise\.resolve\(\); \} )?return queue\.offer\(item\) \? giveItem\(item\)/);
   for (const k of ['notice', 'calendarLine', 'review', 'briefing']) assert.ok(side.includes(`kind: '${k}'`), `${k} goes through it`);
   assert.match(side, /if \(due\.length\) \{ const item = dailyDo\('checkins', \(\) => checks\.mark\(due\[0\]\)\); if \(item\) \{ logLine\('checkin_due', \{ how: due\[0\]\.how \}\); unasked\(item\); return; \} \}/, 'a check-in');
   assert.match(side, /const risk = dailyDo\('checkins', \(\) => checks\.atRisk\(\)\);\n\s*if \(risk\) unasked\(risk\);/, 'a deadline at risk');

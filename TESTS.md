@@ -838,6 +838,24 @@ Spoken replies on (the icon's menu), the natural voice or the Mac's.
 8. **Off.** Say "we're alone again". You should hear "Very good. Back to normal." The mark goes, and the next reply
    is spoken in full.
 
+### Welcome back (feature 43, queue item 8d; on the `welcome-back` branch, not merged)
+
+Before you start: for a quicker check, set `"welcomeBack": { "on": true, "afterMinutes": 5 }` in settings.json and
+restart Roamies.
+
+1. **A reminder meanwhile.** Ask for a reminder in 3 minutes, then leave the keyboard and mouse alone for 6 minutes
+   (the reminder speaks to the empty room). Move the mouse. About 10 seconds later you should see and hear "Welcome
+   back. While you were away, a reminder came due at HH:MM (<title>)."
+2. **Nothing meanwhile.** Leave the Mac for 6 minutes again, with nothing due. Move the mouse: nothing is said.
+3. **Talking at once.** As check 1, but start talking to Jarvis as soon as you are back: no greeting.
+4. **Stood down.** Stand down, leave for 6 minutes with a reminder due, come back and say "stand up": stand down's
+   own line, no greeting.
+5. **Company.** Say "we have company", then as check 1: you hear "Welcome back. Some things for you on screen.", and
+   the bubble shows the full line.
+6. **pi.** Hand pi a short read-only task and leave for 6 minutes: the greeting says "pi finished".
+
+Afterwards, put `afterMinutes` back to 30 (or remove the block).
+
 ### Laying things out (feature 45, queue item 8c; on the `laying-out` branch, not merged)
 
 Before you start: a to-do with a note linked to it (ask Jarvis "link the note <title> to <to-do>"), and a block for it

@@ -1568,6 +1568,9 @@ The owner, 2026-11-28 19:24 (with 42): when he returns after a real absence (no 
 again), one greeting with what happened meanwhile: what pi finished, how many things wait in the quiet queue, a
 reminder that came due. Nothing if nothing happened. Not after stand down, not in a call, once per return.
 
+Built 2026-11-29 on `welcome-back` (queue item 8d, not merged): see the decisions log and LOCAL-ONLY.md, "Welcome
+back".
+
 ### 44. Company
 
 The owner, 2026-11-28 19:24 (with 42): "Jarvis, we have company" (matched by code): until "we're alone again", Roamies
@@ -2569,12 +2572,18 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   15 minutes) and 6 (titles only, on a card; a pick shows the note in Finder; nothing opened). The card is feature
   40's, so a pick goes through the same `checkReveal` and `reveal`. The plan's third skip (the second of two blocks of
   one to-do in a row) isn't built: a to-do has one block at most. `layingOut` in settings.json, not protecting.
+- **2026-11-29, the owner's queue, item 8d** (feature 43, welcome back), on `welcome-back` (built on `laying-out`), not
+  merged: the plan of 2026-11-28 19:41 with his answer 4 (dropped, never queued; `quiet.mjs` gets `spend`). The
+  greeting waits 10 seconds after the return, and what else is due meanwhile goes to the queue, so it comes first.
+  "Things waiting" counts what came to the queue during the absence, not everything in it. Memory only.
+  `welcomeBack` in settings.json, not protecting.
 
 ## 6. Still to test
 
 - [ ] Feature 44 on `company`: the checks in `TESTS.md` ("Company").
 - [ ] Feature 42 on `self-check`: the checks in `TESTS.md` ("Self-check").
 - [ ] Feature 45 on `laying-out`: the checks in `TESTS.md` ("Laying things out").
+- [ ] Feature 43 on `welcome-back`: the checks in `TESTS.md` ("Welcome back").
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).
 - [ ] Feature 40 (in `next`): checks 1 to 12 in `TESTS.md` (group 2).

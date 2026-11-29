@@ -67,6 +67,7 @@ import { createAnswers, firstButton, isFillerOnly } from './answers.mjs'; // Loc
 import { createCalendar, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
 import { COMPANY_OFF_LINE, COMPANY_ON_LINE, COMPANY_STILL_LINE, companyAsk, createCompany } from './company.mjs'; // Local-only build (feature 44): company
 import { createLayingOut, layLine, SHOW_CHOICES } from './layingout.mjs'; // Local-only build (feature 45): laying things out
+import { SETTLE_SECONDS, createWelcome, welcomeLine } from './welcome.mjs'; // Local-only build (feature 43): welcome back
 import { START_SECONDS as CHECK_START_SECONDS, createSelfCheck, isCheckAsk as checkPhrase } from './selfcheck.mjs'; // Local-only build (feature 42): the self-check
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
@@ -514,6 +515,7 @@ const pi = createPi({
   // pi has finished. With spoken replies on, Roamies first says the gist in its own voice (a short turn of its own);
   // then pi's full reply goes on screen, word for word, and stays there. In text mode the full reply is the answer.
   onDone: async (r) => {
+    welcome.piDone(r.status); // Local-only build (feature 43): how it ended, in memory, for the greeting on his return
     // Local-only build (feature 33): stopped by stand down: said in the line given when it ends, not now.
     if (r.status === 'stopped' && piStood) { piStood = false; stood.add({ pi: true, processes: r.ended ?? 0 }); return; }
     if (stood?.on()) { queue.hold({ kind: 'caught', text: String(r.shown ?? '').slice(0, 2000), mood: r.status === 'error' ? 'concerned' : 'happy' }, 'stood'); return; } // finished as it began: shown when it ends
@@ -1034,6 +1036,7 @@ function standUp(by) {
   const ended = stood.end(by, queue.count() + due);
   ui({ kind: 'stand', on: false });
   if (ended) queue.stoodDown(ended.counts);
+  welcome.standEnded(); // feature 43: its own line covers an absence it ended in
   queueCount();
   menu();
 }
@@ -1065,6 +1068,8 @@ function presenceSeen(m) {
   presence = { idle: Number.isFinite(m.idle) ? Math.max(0, m.idle) : null, mic: m.mic === true, net: typeof m.net === 'boolean' ? m.net : null, at: Date.now() };
   const now_ = JSON.stringify({ away: awayNow(), call: callNow() });
   if (now_ !== presenceLogged) { presenceLogged = now_; logLine('presence', JSON.parse(now_)); } // true/false only, when it changes
+  const back = welcome.idle(presence.idle); // feature 43: input again after an absence
+  if (back) welcomeReturn(back);
   // Feature 21, part b (the owner, 2026-11-28): private titles shown in Mission Control hide again when a call starts,
   // by the microphone check quietInCalls uses, whether or not that setting is on.
   if (missionPrivate && micInCall()) { missionPrivate = null; logLine('mission_private_hidden', { why: 'call' }); mission(); }
@@ -1138,8 +1143,33 @@ async function giveItem(item) {
   }
   if (item.kind === 'briefing') { const b = pi.briefing(); if (b?.kind === item.data?.kind && !busy && !queued && !briefingWaiting) runBriefing(b); }
 }
+// Local-only build (feature 43, queue item 8d): welcome back (welcome.mjs). On his return after an absence, the
+// greeting waits SETTLE_SECONDS; meanwhile what else is due goes to the queue (gap), so the greeting comes first and
+// counts it. Never queued: when it can't be given it is dropped, with one word in the log.
+const welcome = createWelcome({ settings: settingsNow, log: (kind, data) => logLine(kind, data) });
+let welcomeWaiting = null;
+function welcomeReturn(back) {
+  if (welcomeWaiting) return;
+  const turn = ownTurn;
+  welcomeWaiting = setTimeout(() => { welcomeWaiting = null; try { welcomeGive(back, turn); } catch (e) { failed('welcome back', e); } }, SETTLE_SECONDS * 1000);
+}
+function welcomeGive(back, turn) {
+  if (trouble()) return; // the settings line says itself
+  queue.prune(); // what went out of date is dropped (and said with the queue) before what waits is counted
+  const got = welcome.gather(back), waiting = queue.state().items.filter((i) => i.at >= back.since).length; // what came to the queue meanwhile
+  const l = welcomeLine({ pi: got.pi, reminders: got.reminders, queued: waiting });
+  const skip = (why) => { logLine('welcome_skipped', { why }); };
+  if (!l) return skip('nothing');
+  if (stood?.on() || got.stood) return skip('stood');
+  if (ownTurn !== turn || busy || queued || loggingIn || onboarding || voiceState !== 'idle' || pi.bubble() || answers.open() || flow.open() || flow.window()) return skip('busy');
+  const why = queue.spend('welcomeBack');
+  if (why) return skip(why);
+  logLine('welcome_back', { pi: got.pi.length, reminders: got.reminders.length, queued: waiting });
+  say(l.shown, 'happy');
+  lineDone(noticesOn() || flow.spoken() ? forVoice(l.said) : null, 'welcome').catch((e) => console.error('welcome back', e));
+}
 /** Something unasked, ready now: given, or put in the quiet queue. */
-function unasked(item) { return queue.offer(item) ? giveItem(item).catch((e) => console.error('unasked', e)) : Promise.resolve(); }
+function unasked(item) { if (welcomeWaiting) { queue.hold(item, 'gap'); return Promise.resolve(); } return queue.offer(item) ? giveItem(item).catch((e) => console.error('unasked', e)) : Promise.resolve(); }
 /** The quiet queue, given (by: 'exchange' | 'asked'): one line worded by the app for what stand down stopped and what
  *  went out of date (said too when speakNotices is on), with what was caught on its way to the screen; then the rest,
  *  most urgent first, at most limits.queueGiveMost; one line says how many still wait. → whether there was anything. */
@@ -3225,6 +3255,7 @@ async function remindTick() {
   try { menu(); showList({ flash: due[0].id, seconds: 6 }); } catch (e) { failed('reminder list', e); }
   const line = nudgeLine(due);
   for (const c of due) layout.namedText(c.text); // feature 45
+  welcome.reminded(due); // feature 43: in memory, for the greeting on his return
   logLine('nudge', { todos: due.length, chars: line.length });
   ui({ kind: 'agent', e: { type: 'emote', action: 'remind' } });
   // The owner, 2026-11-28: while the settings can't be used, a reminder still comes, at its time: shown and said by
