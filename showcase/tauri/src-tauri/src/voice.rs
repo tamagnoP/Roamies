@@ -65,6 +65,7 @@ pub(crate) fn start_voice(app: &AppHandle) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("voice helper failed to start: {e}");
+            to_sidecar(app, &json!({ "type": "voice_stopped" })); // Local-only build (feature 42): the self-check says so
             return;
         }
     };
@@ -102,6 +103,9 @@ pub(crate) fn start_voice(app: &AppHandle) {
             thread::sleep(Duration::from_secs(1));
             let app2 = app.clone();
             let _ = app.run_on_main_thread(move || start_voice(&app2));
+        } else if ours {
+            // Local-only build (feature 42): it stopped after its retries; the self-check says so.
+            to_sidecar(&app, &json!({ "type": "voice_stopped" }));
         }
     });
 }

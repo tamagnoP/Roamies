@@ -115,7 +115,10 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    runs, after the owner's yes to a bubble naming the host (`netguard.allowDownload`); it is checked against gg-core's
    pinned SHA-512 and gets a ledger line. **Not covered, and said so:** the claude program and pi, which are separate programs
    with their own connections (pi talks to the provider in its own settings; for the claude program, its machine-wide
-   policy file, which Roamies doesn't read; its other settings aren't loaded); the other programs Roamies starts (the
+   policy file, `/Library/Application Support/ClaudeCode/managed-settings.json`, from which Roamies reads only four
+   values, `env.ANTHROPIC_BASE_URL` and the switches `env.CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and
+   `CLAUDE_CODE_USE_FOUNDRY`, only at the self-check, to warn if one is set, and keeps and logs nothing else of that
+   file (the owner, 2026-11-29, feature 42); its other settings aren't loaded); the other programs Roamies starts (the
    browser for links, the Kokoro helper, the local model's server); and the app's shell and its pages. The other
    providers' code is still inside gg-core and gg-ai in the bundle, and the guard stops it (the owner, 2026-11-28
    17:53).
@@ -146,6 +149,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/flow.mjs` | Ours. Conversation flow: the exchange, the answer window, pending questions. |
 | `showcase/tauri/sidecar/standdown.mjs` | Ours. Feature 33: stand down: the phrase said alone, the state kept in `state.json`, the line said when it ends. The shell's half is `src-tauri/src/stand.rs` (the phrase) and `voice.rs` (the shortcut). |
 | `showcase/tauri/sidecar/quiet.mjs` | Ours. Feature 31: the speaking budget and the quiet queue: one gate for everything said unasked, the reasons, what goes out of date, "anything waiting?". Stand down holds through it. The shell's half is `src-tauri/src/presence.rs` (idle seconds, microphone in use). |
+| `showcase/tauri/sidecar/selfcheck.mjs` | Ours. Feature 42: the self-check: what is already known about Roamies' own parts in one list, the line said unasked, "is everything all right?", the claude program's policy file (four values only). |
 | `showcase/tauri/sidecar/checkin.mjs` | Ours. Feature 25: check-ins ("Is it done?") and deadlines at risk: when, the answers, what each does. |
 | `showcase/tauri/sidecar/store.mjs` | Upstream's storage (sessions, to-dos, memory). Marked edits of ours: `renameCommitment`, `makeCommitment`, `reminded` in `addCommitment`, and `doneAt` and `createdAt` in `listItems`. |
 | `showcase/tauri/sidecar/reference.mjs` | Ours. Writes `settings.default.json`; the start-up bubble for missing or unusable settings. |

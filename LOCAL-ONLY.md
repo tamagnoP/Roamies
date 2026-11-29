@@ -332,6 +332,7 @@ wrong value gets a notice and its default.
                "addressEverySeconds": 180 },
   "standDown": { "phrase": "stand down", "shortcut": "Control+Alt+Period", "endsAtDayTurn": true, "waitSeconds": 1.5 },
   "company": { "on": true },
+  "selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 },
   "limits": {
     "approvalBubbleChars": 600,
     "promptChars": 8000,
@@ -616,7 +617,8 @@ that moment, so a later edit of yours is noticed), the days the
 briefings were given, under `pending` the questions nobody answered (see "Conversation flow"; a pending hand-off's
 prompt is kept there as plain text), and under `calendar` which to-do goes with which Super Productivity task, with the values both
 had after the last sync, and under `standDown` whether Roamies is stood down and what it has to say when that ends
-(see "Standing down"), and under `company` whether you have company, since when, and the day it last said so (see
+(see "Standing down"), under `selfCheck` which kinds of problem were said on which day, the permissions once given and the
+folders once seen (see "Self-check"), and under `company` whether you have company, since when, and the day it last said so (see
 "Company"). Deleting it is safe for the first two, and forgets the pending questions; without `calendar`, Roamies no longer knows which
 tasks are its own: it asks again before putting the list in the app, and the tasks already there would be made a
 second time.
@@ -1178,11 +1180,13 @@ Everything Roamies says or shows unasked goes through one gate (`quiet.mjs`). It
 2. its kind is switched on (`speaking.briefing`, `review`, `checkIn`, `deadlineAtRisk`, `calendarLine`, `notice`);
 3. you are not away: there has been keyboard or mouse input in the last `speaking.awayMinutes` (10; 0 is off);
 4. no other app is using a microphone, with `speaking.quietInCalls` on;
-5. fewer than `speaking.perHour` (3) things were given unasked in the last hour, spoken or shown.
+5. fewer than `speaking.perHour` (3) things were given unasked in the last hour, spoken or shown;
+6. nothing was given unasked in the last minute (the owner, queue item 8, answer 7): one unasked line a minute.
+   Anything else due in that minute waits. Reminders you set are never delayed by it.
 
 Anything else waits in the **quiet queue**: nothing is said, nothing is shown, and the character carries a small
 count (hidden while stood down). The log says which rule held it back, as one word: `quiet_queued {kind, why}` with
-`why` one of `stood`, `off`, `away`, `call`, `budget`, checked in that order.
+`why` one of `stood`, `off`, `away`, `call`, `budget`, `gap`, checked in that order.
 
 **Reminders you set** never go through it: they always speak (after a stand down, late) and are not counted. Neither
 does what you asked for (a reply, pi's result).
@@ -1190,12 +1194,12 @@ does what you asked for (a reply, pi's result).
 **The queue is given** at the end of your next exchange (a typed request once its reply is done, a spoken one when
 the exchange ends), before the morning questions and any pending question; or when you say or type "anything
 waiting?" alone, which the app answers ("Nothing is waiting." when nothing is). Most urgent first: deadlines at risk,
-check-ins, the review, calendar lines, briefings, notices. At most `limits.queueGiveMost` (3) at a time; one line says
+check-ins, the self-check's line, the review, calendar lines, briefings, notices. At most `limits.queueGiveMost` (3) at a time; one line says
 how many still wait. Giving the queue doesn't count against the budget.
 
 **Out of date.** A calendar line whose block has ended, a check-in whose to-do was done or moved (or the review has
 run, or the day turned), a deadline that passed or got a block, a briefing whose window closed, a review line from
-another day: each is dropped and counted, and one line worded by the app says so before the rest ("Dropped as out of
+another day, a self-check line whose problems have all gone: each is dropped and counted, and one line worded by the app says so before the rest ("Dropped as out of
 date: 2 calendar lines and 1 check-in."). After a stand down that line is stand down's.
 
 **Away and in a call.** Every 5 seconds the shell reads two numbers and sends them to the sidecar: the seconds since
@@ -1217,6 +1221,69 @@ false only.
 - `quietInCalls`: `true` or `false`.
 
 Nothing of the queue reaches the model: not its items, its count, "anything waiting?" or the answer.
+
+## Self-check
+
+(Feature 42, queue item 8b; the owner, 2026-11-28 19:24 and his answers in the queue.) A minute after Roamies starts,
+and every `selfCheck.everyMinutes` (15) after that, it gathers what it already knows about its own parts into one
+list. Nothing is started to find out, and no model or server is asked. (`selfcheck.mjs`.)
+
+| Check | Where it comes from | Counts as a problem |
+|---|---|---|
+| Settings | settings.json can't be used (the settings gate) | while it can't be used |
+| Super Productivity | the last sync | it was closed at the last sync, once the to-do list has been put in it |
+| Claude's sign-in | the last Claude request | it failed at sign-in; the next one that works clears it. Never checked by itself (answer 2) |
+| Local model | the model server's own start | its last start failed; the next one that is ready clears it. Never started to check |
+| Voice helper | the shell (`voice.rs`) | it stopped after its three retries, or couldn't start |
+| Screen Recording, Accessibility, Microphone, Speech Recognition | the shell reads them as the setup guide does (the voice helper's `--perms`, the hands helper's `trusted`) at each check | once given, no longer given. Speech Recognition only where it is needed (before macOS 26) |
+| A shortcut | the shell, when it sets the shortcuts | another app holds it; cleared when it is set |
+| The vault | Obsidian's folder (`.obsidian`) in it | once seen there, gone (Roamies makes the vault folder again when it writes a note, so the folder alone says nothing) |
+| The project, and each folder in `projects` | the folder | the project: once seen, gone; a folder in `projects`: not there |
+| The disk | free space on the home folder's disk | below `selfCheck.diskFreeGB` (10) GB |
+| The claude program's policy file | `/Library/Application Support/ClaudeCode/managed-settings.json` | it sets an address other than Anthropic's, Bedrock, Vertex or Foundry |
+
+**The policy file** (guarantee 12): only four values are read from it, `env.ANTHROPIC_BASE_URL` and the three
+switches `env.CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and `CLAUDE_CODE_USE_FOUNDRY`, and only at the
+self-check. Only whether each is set is kept, in memory, for the line; the address itself is not kept, and nothing is
+logged but the kind.
+
+**When something needs you**, one line, unasked, through the speaking budget (kind `selfCheck`):
+- one problem: its line, with what to do ("Super Productivity isn't running, so the plan can't sync. Opening it puts
+  that right.");
+- two or more: "Two things need you: Super Productivity isn't running, and the vault isn't where it was. Ask "is
+  everything all right?" for what to do." The bubble lists each with its remedy.
+- A path is shown, never said. Shown always; spoken by the `speakNotices` rule.
+- Each kind of problem is said once a day at most (`calendar.dayTurnsAt`), even if it goes and comes back. Kept in
+  `state.json` under `selfCheck` by kind and day only, with the permissions once given and the folders once seen.
+- The settings, the local model and a taken shortcut already say themselves when they happen: the self-check lists
+  them and doesn't say them again.
+- In the queue, it comes after check-ins; when it is given it is worded again from what is still there, and dropped
+  when nothing is.
+
+**"Jarvis, is everything all right?"** said or typed alone ("is everything ok", "everything all right", "are we all
+right", "all systems go", with the small words) is answered by code, never by the model, from a check made then (the
+folders, the disk and the policy file read again; the rest as last known). "Is everything all right with the
+report?", "is everything all right at home" and "everything all right, I think" go to the model as usual. While
+settings.json can't be used, the settings gate answers instead.
+- All well: "All well. The settings, Super Productivity, Claude, voice, permissions, shortcuts, folders and the disk
+  are fine." (what isn't set up is left out: Super Productivity before the list is put in it; the local model is named
+  when `local.start` is set).
+- One problem: its line. More: "Three things need you: Super Productivity isn't running, and more on screen.", the
+  bubble listing them all.
+
+**Mission Control**, Overview: a Self-check box beside Systems, "All well" or each problem with its remedy, and when
+it was checked. Opening the page checks nothing (guarantee 11).
+
+**Recorded** as kinds and counts only: `self_check {n, kinds}`, `self_check_said {kinds}`, `self_check_asked {typed,
+n}`, `voice_stopped`.
+
+```json
+"selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 }
+```
+
+- `on`: `true` or `false`. `false`: nothing is said unasked; Mission Control and the question still work.
+- `everyMinutes`: 5 to 240, whole minutes.
+- `diskFreeGB`: 1 to 500.
 
 ## What goes with each request
 
@@ -2038,7 +2105,9 @@ Venice.ai by API key (feature 46, planned after part (b); nothing built for it y
   Claude's models and one account row, Anthropic (Sign in with Claude, or Add key).
 - **Not covered, and said so:**
   - pi talks to the provider set in its own settings, with its own sign-in;
-  - the claude program: its machine-wide policy file, which Roamies doesn't read; its other settings aren't loaded;
+  - the claude program: its machine-wide policy file, from which Roamies reads only four values (the address and the
+    three provider switches), only at the self-check, to warn if one is set, keeping and logging nothing else of it
+    (see "Self-check"); its other settings aren't loaded;
   - the other providers' code is still in the bundle, inside gg-core's and gg-ai's own files, which are left
     unpatched. The OpenAI library itself is not: `bundle.sh` swaps it for a stub that throws if anything constructs
     it (`stubs/openai.mjs`; the owner, 2026-11-28 17:53). The bundle is 974 KB smaller (6,949 KB to 5,976 KB) and the
@@ -2211,6 +2280,12 @@ request fails with a network error before any reply; and in private mode. A slow
   40). `safety.mjs`: `checkReveal`. `tools.mjs`: `handsWithInput`, a hands command with its request on stdin.
   `src-tauri/hands/main.swift`: the `find` (Spotlight, `NSMetadataQuery`) and `reveal` (Finder) commands, macOS only.
   `roamies/ink.js` and `host.js`: the card of found files.
+- `showcase/tauri/sidecar/selfcheck.mjs` (new): the self-check (feature 42): the checks, the lines, the policy file's
+  four values, once a day per kind, "is everything all right?". `quiet.mjs`: the kind `selfCheck`, one unasked line a
+  minute (`gap`). `sidekick.mjs`: what it is told (sign-in, model server, the shell's messages), the timer, the phrase,
+  the queue. `calendar.mjs`: `closedSince`. `pi.mjs`: the `selfCheck` setting, `reference.selfCheck`.
+  `mission.mjs`: the Self-check box. `src-tauri/src/main.rs`: `perms_check` and `keybind_ok`; `voice.rs`:
+  `voice_stopped`. Tests: `selfcheck`, `selfcheck-run`, `quiet`.
 - `showcase/tauri/sidecar/company.mjs` (new): company (feature 44): the phrases, the neutral lines, the 30-second
   rule, the state in `state.json`, the still-on line. `speaker.mjs`: `screen(kind)`, asked for each sentence of a
   reply's voice (the beats never). `sidekick.mjs`: the phrase before the settings gate, the kinds given to each spoken

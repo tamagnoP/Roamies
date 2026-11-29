@@ -191,12 +191,24 @@ function overview(s) {
       ],
       [
         { title: 'Systems', rows: [row('Answering', s.answering ?? ''), row('Local model', localState(s).word), row('Voice', voiceName(s)), row('Pi', s.pi?.busy ? 'working' : 'idle'), row('Roamies itself', processRows(s), { mono: true })] },
+        selfCheckPanel(s),
         { title: 'This Mac', rows: s.machine ? [row('Memory', `${gb(s.machine.used)} of ${gb(s.machine.total)}`, { mono: true }), row('Disk', s.machine.diskFree != null ? `${gb(s.machine.diskFree)} free` : '', { mono: true }), row('Swap', s.machine.swap ? gb(s.machine.swap) : 'none', { mono: true })] : [] },
         { title: 'Left this Mac today', big: num(t.out.length), bigNote: `requests to ${s.providerLabel ?? 'Anthropic'} · ${num(t.sent)} tokens${t.caps ? ` · ${plural(t.caps, 'screen capture')}` : ''}`, rows: t.out.slice(-3).reverse().map((l) => row(hm(l.t), `${tokensOf(l)} tokens${(l.captures?.screenshots ?? 0) + (l.captures?.marked ?? 0) ? ' · screen capture' : ''}`, { mono: true })), note: 'This list shows only the time and size of each request, never what was in it.' },
         { title: 'Authority', groups: [{ title: 'Does when told', lines: ['reads, reminders, the calendar'] }, { title: 'Asks first', lines: ['edits through pi, a named note'] }, { title: 'Never', lines: ['deletes, the network, an app you didn\'t name'] }] },
       ],
     ],
   };
+}
+
+/** Feature 42: the self-check's last result (s.selfCheck: { at, problems: [{ kind, text }] }), as it was: opening the page
+ *  checks nothing. */
+export function selfCheckPanel(s) {
+  const c = s.selfCheck ?? {};
+  if (!Number.isFinite(c.at)) return { title: 'Self-check', items: [], note: 'Not checked yet: the first check is a minute after Roamies starts.' };
+  const when = `checked ${hm(c.at)}`;
+  const ps = c.problems ?? [];
+  if (!ps.length) return { title: 'Self-check', chip: { text: 'All well', tone: 'accent' }, items: [{ text: 'All well', sub: when }] };
+  return { title: 'Self-check', tone: 'amber', chip: { text: `${num(ps.length)} need${ps.length === 1 ? 's' : ''} you`, tone: 'amber' }, items: ps.map((p) => ({ text: clip(p.text, 300), sub: when, tone: 'amber' })) };
 }
 
 /** The dial: the working day from calendar.dayStart to dayEnd, its blocks and the now line (minutes since midnight). */

@@ -60,7 +60,7 @@ assert.equal(whichQuestion([A, B, C]), 'Which one is done: "A", "B" or "C"?');
 
 // ---- 6. where it is used: before any request, typed and spoken, on both routes; "it" from the three places
 const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
-assert.match(side, /if \(!area\?\.file && isLeftAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*if \(!area\?\.file && doneAsked\(text, true\)\) return;\n(?:\s*\/\/[^\n]*\n)*\s*const fq = area\?\.file \? null : finder\.ask/, 'spoken: before the request is made (either route)');
+assert.match(side, /if \(!area\?\.file && isLeftAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)*(?:\s*if \(!area\?\.file && isCheckAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)*)?\s*if \(!area\?\.file && doneAsked\(text, true\)\) return;\n(?:\s*\/\/[^\n]*\n)*\s*const fq = area\?\.file \? null : finder\.ask/, 'spoken: before the request is made (either route)');
 assert.match(side, /const fq = finder\.ask\(text, personaName\(\)\); if \(doneAsked\(text, false\)\) return; if \(isReviewAsk\(text\)\)/, 'typed: the same');
 assert.match(side, /const checked = lastCheckIn && t - lastCheckIn\.at <= near \? \[lastCheckIn\.id\] : \[\];/);
 assert.match(side, /checking = true; lastCheckIn = \{ id: item\.data\?\.id, at: Date\.now\(\) \};/, 'the check-in asked is noted');

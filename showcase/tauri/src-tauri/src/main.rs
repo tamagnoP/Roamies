@@ -645,6 +645,17 @@ fn accessibility(prompt: bool) -> &'static str {
     if ok { "granted" } else { "unknown" }
 }
 
+/// Local-only build (feature 42): the permissions as perm_status reads them, for the self-check: macOS adds
+/// Accessibility from the hands helper; elsewhere what the voice helper says.
+fn perm_reading() -> Value {
+    let mut v = helper_perms(&["--perms"]);
+    if cfg!(target_os = "macos") {
+        v["accessibility"] = json!(accessibility(false));
+    }
+    v["type"] = json!("perms");
+    v
+}
+
 #[tauri::command]
 async fn perm_status() -> Value {
     // Windows: only the microphone privacy switch, read by the voice helper. Linux has no switch: the helper says
@@ -1525,6 +1536,11 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
             let app = app.clone();
             thread::spawn(move || to_sidecar(&app, &diagnostics(&app)));
         }
+        // Local-only build (feature 42): the self-check's permission reading, as the setup guide reads it (perm_status).
+        Some("perms_check") => {
+            let app = app.clone();
+            thread::spawn(move || to_sidecar(&app, &perm_reading()));
+        }
         // A drawing is on a window (or isn't any more): the voice helper reports clicks there that change the screen.
         Some("watch_clicks") => to_voice(app, &json!({ "cmd": "watch_clicks", "on": msg.get("on").and_then(Value::as_bool) == Some(true) })),
         Some("quit") => app.exit(0),
@@ -1542,6 +1558,8 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
                     if let Err(e) = set_hotkey(slot, accel) {
                         eprintln!("{which} shortcut {accel}: {e}");
                         to_sidecar(app, &json!({ "type": "keybind_error", "which": which, "accel": accel, "error": e }));
+                    } else {
+                        to_sidecar(app, &json!({ "type": "keybind_ok", "which": which })); // Local-only build (feature 42)
                     }
                 }
             }
@@ -1561,6 +1579,8 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
                     if let Err(e) = set_hotkey(3, accel) {
                         eprintln!("stand-down shortcut {accel}: {e}");
                         to_sidecar(app, &json!({ "type": "keybind_error", "which": "stand", "accel": accel, "error": e }));
+                    } else {
+                        to_sidecar(app, &json!({ "type": "keybind_ok", "which": "stand" })); // Local-only build (feature 42)
                     }
                 }
             }
