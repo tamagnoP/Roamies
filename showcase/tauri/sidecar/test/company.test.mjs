@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { COMPANY_OFF_LINE, COMPANY_ON_LINE, COMPANY_STILL_LINE, NEUTRAL, PRIVATE_REFUSED, REPEAT_SECONDS, companyAsk, createCompany, dayKey } from '../company.mjs';
 import { createSpeaker } from '../speaker.mjs';
-import { COMPANY, PROTECTING, SHOULD, STAND_DOWN, protects, settingsDefaults } from '../pi.mjs';
+import { COMPANY, PROTECTING, SHOULD, STAND_DOWN, loadSettings, protects, settingsDefaults } from '../pi.mjs';
 import { buildPage as pageFor } from '../mission.mjs';
 import { smallFill } from '../phrases.mjs';
 
@@ -15,17 +17,21 @@ for (const t of ['we have company coming tomorrow', 'we have company coming on F
   'which company is it', 'are we alone again?', 'are we alone again tomorrow?', 'are we alone again', 'alone again?', 'we have company?', 'we have a company',
   'our company is growing', 'leave me alone again', '', 'company']) assert.equal(companyAsk(t, fill), null, t);
 
-// ---- 2. The day key turns at calendar.dayTurnsAt ("HH:MM")
+// ---- 2. The day key turns at calendar.dayTurnsAt (minutes since midnight from loadSettings, or "HH:MM")
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
 assert.equal(dayKey(at(29, 3, 59), '04:00'), '2026-11-28', 'before the turn it is still the day before');
 assert.equal(dayKey(at(29, 4), '04:00'), '2026-11-29');
 assert.equal(dayKey(at(29, 0, 30), '00:00'), '2026-11-29');
+// loadSettings gives the time in minutes since midnight (the owner's settings: 240 for "04:00")
+assert.equal(dayKey(at(29, 3, 59), 240), '2026-11-28', 'minutes, as loadSettings gives them');
+assert.equal(dayKey(at(29, 4), 240), '2026-11-29');
+{ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-turn-'))); const t = loadSettings(home).calendar.dayTurnsAt; assert.equal(t, 240); assert.equal(dayKey(at(29, 2), t), '2026-11-28', 'the default day turn, as it reaches company'); fs.rmSync(home, { recursive: true, force: true }); }
 
 // ---- 3. On and off, kept across a restart, the switch, the neutral lines, the 30 s rule, the still-on line
 {
   let state, now = at(29, 10), enabled = true;
   const logs = [];
-  const make = () => createCompany({ read: () => state, write: (c) => { state = c; }, enabled: () => enabled, dayTurnsAt: () => '04:00', log: (k, d) => logs.push([k, d]), now: () => now });
+  const make = () => createCompany({ read: () => state, write: (c) => { state = c; }, enabled: () => enabled, dayTurnsAt: () => 240, log: (k, d) => logs.push([k, d]), now: () => now }); // minutes, as loadSettings gives it
   let c = make();
   assert.equal(c.on(), false);
   assert.equal(c.neutral('reply'), undefined, 'off: everything is said as it is');

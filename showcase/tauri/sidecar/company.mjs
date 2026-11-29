@@ -37,8 +37,10 @@ export function companyAsk(text, fill = SMALL_WORDS) {
   return null;
 }
 
-const minutesOf = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? '').trim()); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : 0; };
-/** The day a moment belongs to, the day turning at dayTurnsAt ("HH:MM"): "YYYY-MM-DD". */
+/** loadSettings gives calendar.dayTurnsAt in minutes since midnight (240); "HH:MM" is taken too. */
+const minutesOf = (v) => { if (Number.isInteger(v) && v >= 0 && v < 1440) return v; const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? '').trim()); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : 0; };
+/** The day a moment belongs to, the day turning at dayTurnsAt (minutes since midnight, as loadSettings gives it, or
+ *  "HH:MM"): "YYYY-MM-DD". */
 export function dayKey(ms, dayTurnsAt = '00:00') {
   const d = new Date(ms);
   if (d.getHours() * 60 + d.getMinutes() < minutesOf(dayTurnsAt)) d.setDate(d.getDate() - 1);
