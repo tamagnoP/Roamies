@@ -333,6 +333,7 @@ wrong value gets a notice and its default.
   "standDown": { "phrase": "stand down", "shortcut": "Control+Alt+Period", "endsAtDayTurn": true, "waitSeconds": 1.5 },
   "company": { "on": true },
   "selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 },
+  "layingOut": { "on": true, "minutesBefore": 5, "spokeMinutes": 15 },
   "limits": {
     "approvalBubbleChars": 600,
     "promptChars": 8000,
@@ -618,7 +619,8 @@ briefings were given, under `pending` the questions nobody answered (see "Conver
 prompt is kept there as plain text), and under `calendar` which to-do goes with which Super Productivity task, with the values both
 had after the last sync, and under `standDown` whether Roamies is stood down and what it has to say when that ends
 (see "Standing down"), under `selfCheck` which kinds of problem were said on which day, the permissions once given and the
-folders once seen (see "Self-check"), and under `company` whether you have company, since when, and the day it last said so (see
+folders once seen (see "Self-check"), under `layingOut` the to-do id and start of each block laid out that day (see
+"Laying things out"), and under `company` whether you have company, since when, and the day it last said so (see
 "Company"). Deleting it is safe for the first two, and forgets the pending questions; without `calendar`, Roamies no longer knows which
 tasks are its own: it asks again before putting the list in the app, and the tasks already there would be made a
 second time.
@@ -1194,12 +1196,13 @@ does what you asked for (a reply, pi's result).
 **The queue is given** at the end of your next exchange (a typed request once its reply is done, a spoken one when
 the exchange ends), before the morning questions and any pending question; or when you say or type "anything
 waiting?" alone, which the app answers ("Nothing is waiting." when nothing is). Most urgent first: deadlines at risk,
-check-ins, the self-check's line, the review, calendar lines, briefings, notices. At most `limits.queueGiveMost` (3) at a time; one line says
+check-ins, laying-out lines, the self-check's line, the review, calendar lines, briefings, notices. At most `limits.queueGiveMost` (3) at a time; one line says
 how many still wait. Giving the queue doesn't count against the budget.
 
 **Out of date.** A calendar line whose block has ended, a check-in whose to-do was done or moved (or the review has
 run, or the day turned), a deadline that passed or got a block, a briefing whose window closed, a review line from
-another day, a self-check line whose problems have all gone: each is dropped and counted, and one line worded by the app says so before the rest ("Dropped as out of
+another day, a self-check line whose problems have all gone, a laying-out line whose block has started, moved or
+whose to-do is done: each is dropped and counted, and one line worded by the app says so before the rest ("Dropped as out of
 date: 2 calendar lines and 1 check-in."). After a stand down that line is stand down's.
 
 **Away and in a call.** Every 5 seconds the shell reads two numbers and sends them to the sidecar: the seconds since
@@ -1284,6 +1287,43 @@ n}`, `voice_stopped`.
 - `on`: `true` or `false`. `false`: nothing is said unasked; Mission Control and the question still work.
 - `everyMinutes`: 5 to 240, whole minutes.
 - `diskFreeGB`: 1 to 500.
+
+## Laying things out
+
+(Feature 45, queue item 8c; the owner, 2026-11-28 19:24 and his answers in the queue.) `layingOut.minutesBefore` (5)
+minutes before each of today's blocks starts (an open to-do's block in Super Productivity, or a slot kept for one),
+one line, worded by code (`layingout.mjs`). Nothing goes to a model.
+
+- No notes linked: "Grant budget starts at 14:00."
+- Notes linked: "Grant budget starts at 14:00. 2 notes are linked to it. Shall I show them?", with **Show** and **Not
+  now**, and an answer window when it is spoken. Only the count is said. The notes are the ones `notes_for` finds: on
+  the to-do's task page, or linking to it (links added by hand count too).
+- **Show** puts their titles on the card of found files (feature 40's card; at most `limits.findMatches`, each with
+  its folder in the vault). A pick shows that note in Finder, selected, through the same check as a found file
+  (`checkReveal`); nothing is opened or read aloud (answer 6).
+- **A private to-do's block** is said as "A private block starts at 14:00."; the bubble shows its title. While there
+  is company, the bubble and the card say "a private block" too, and private notes stay off the card.
+- **Skipped**, logged with one word:
+  - `started`: the block is already under way (for example, Roamies started late);
+  - `spoke`: its to-do was named in the last `layingOut.spokeMinutes` (15): in his own words, typed or said (the
+    title's words in full and in order), by a check-in about it, a reminder or a briefing. What was named is kept
+    in memory only, never written or logged.
+- It goes through the speaking budget as `layingOut`: while stood down, away, in a call, over the hour's budget or
+  within the minute of another unasked line, it waits in the quiet queue, after check-ins, and is dropped as out of
+  date once the block starts, moves, or its to-do is done.
+- Spoken by the `speakNotices` rule; with company, the neutral lines (feature 44).
+- **Kept** in `state.json` under `layingOut`: the to-do id and start time of each block laid out or skipped, for a
+  day. No title.
+- **Recorded**: `laying_out {notes}` (a count), `laying_out_show {show}`, `laying_out_skipped {why}`; a pick on the card
+  is `find_pick {row, by}`, as for a found file.
+
+```json
+"layingOut": { "on": true, "minutesBefore": 5, "spokeMinutes": 15 }
+```
+
+- `on`: `true` or `false`.
+- `minutesBefore`: 1 to 60, whole minutes.
+- `spokeMinutes`: 0 to 120, whole minutes. 0: a block is never skipped for having been named.
 
 ## What goes with each request
 
@@ -2280,6 +2320,10 @@ request fails with a network error before any reply; and in private mode. A slow
   40). `safety.mjs`: `checkReveal`. `tools.mjs`: `handsWithInput`, a hands command with its request on stdin.
   `src-tauri/hands/main.swift`: the `find` (Spotlight, `NSMetadataQuery`) and `reveal` (Finder) commands, macOS only.
   `roamies/ink.js` and `host.js`: the card of found files.
+- `showcase/tauri/sidecar/layingout.mjs` (new): laying things out (feature 45): when, the line, the skips, what is kept.
+  `notes.mjs`: `linkedNotes`, the notes about a to-do, shared by `notes_for` and laying out. `quiet.mjs`: the kind
+  `layingOut`. `sidekick.mjs`: the timer, the line and its Show question, the notes on the card, what named a to-do.
+  `pi.mjs`: the `layingOut` setting, `reference.layingOut`. Tests: `layingout`, `layingout-run`, `notes`, `quiet`.
 - `showcase/tauri/sidecar/selfcheck.mjs` (new): the self-check (feature 42): the checks, the lines, the policy file's
   four values, once a day per kind, "is everything all right?". `quiet.mjs`: the kind `selfCheck`, one unasked line a
   minute (`gap`). `sidekick.mjs`: what it is told (sign-in, model server, the shell's messages), the timer, the phrase,
