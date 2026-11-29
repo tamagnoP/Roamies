@@ -1339,6 +1339,7 @@ export function codeReference() {
       readFromAnAdoptedTask: ['title', 'done', 'start time', 'length', 'urgent', 'important', 'due time (the app\'s deadline)', 'whether it repeats (not the rule)'],
       neverRead: ['notes', 'attachments', 'other tags', 'the project', 'sub-tasks', 'the repeat rule'],
       written: 'only linked tasks, only the seven synced fields, only what was changed in Roamies; a task is never deleted, and none is created for an adopted to-do',
+      dayCleared: 'the owner, 2026-11-29: when Roamies takes a block off a task it made, the task\'s day (dueDay) is cleared too, if it is still the day the app gave the task when Roamies made it (kept in state.json until then); a day changed since, and any task from the app, are left',
       takenOffRoamiesList: 'a task that came from the app stays there exactly as it is, time included, and is not adopted again while it stays open; a task Roamies made loses its time and stays',
       fromTasksWithoutAToDo: ['title', 'start time', 'length', 'done'],
       titlesShown: SP.titlesShown,

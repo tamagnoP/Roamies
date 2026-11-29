@@ -1586,6 +1586,14 @@ ways like a to-do of its own.
   repeats. The repeat rule is never read or changed. A daily task therefore adds a to-do a day.
 - Roamies writes to a task only what you changed in Roamies: its title, done, the block (start and length), the due
   time, urgent, important. It creates no task for an adopted to-do, and never deletes one.
+- **A block taken off takes the task's day with it** (the owner, 2026-11-29, check A). Super Productivity gives a new
+  task today's day (`dueDay`) when its Today view is open, and placing or clearing a block's time doesn't change it, so
+  a task whose block Roamies took off stayed in Today. Roamies now keeps the day the app gave a task it made (from the
+  app's answer to the create, as `madeDay` in `state.json`), and when it takes that task's block off (taking it off the
+  calendar, dropping the to-do, or a change in Roamies), it clears the day in the same request if it is still that
+  day. A day changed since, by you in the app, is left; so is any task that came from the app, and a task made before
+  this change (no day was kept for it, so whose it is can't be told). The task stays in its project (Inbox). The day
+  is never written otherwise. Log: `calendar_day_cleared`, `calendar_to_app {fields, day: true}`.
 - A to-do that came from the app, taken off Roamies' list: its task stays in the app exactly as it is, time
   included. Roamies only forgets it, and says so in one line. It is not brought back while it stays open in the
   app, and it still counts as taken time. (It was yours before Roamies knew of it; taking it off Roamies' list

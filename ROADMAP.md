@@ -2451,6 +2451,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   - (1), (2), (3) and "None of these" built on `fixes-after-install` (a fourth button on the page, `FOURTH` in
     `answers.mjs`, for three titles; `flow.endNow`). TESTS.md: "Fixes after installing next", checks 15 to 17.
   - `test:all` passed on `eb01eb8`, `cargo test` 29 passed; `fixes-after-install` fast-forwarded into `next` and pushed.
+  - (4) on `clear-day` (off `next`): checked against the installed Super Productivity 20.2.0 (its own code in the app
+    bundle; the API page itself is not on this Mac): a new task gets today's `dueDay` when the app's Today view is
+    open, `PATCH dueWithTime` leaves `dueDay` as it is, and Today follows `dueDay`. Roamies keeps the day the app gave
+    a task it made (`madeDay`) and clears it with the block when it is still that day; his own day and tasks from the
+    app are left. Guarantee 1's new sentence waits for his yes; the branch is not merged.
   - (4) built apart, on `clear-day`, unmerged: it reads and writes a field guarantee 1 doesn't list (`dueDay`), so the
     guarantee's wording waits for his yes.
 
