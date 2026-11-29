@@ -85,7 +85,7 @@ assert.ok(voiceStyle.includes('Say at most two sentences unless Tiago asks for a
 assert.ok(voiceStyle.includes('say nothing first and call the tool: the app says a short line by itself'), 'the model is not asked for a beat');
 assert.ok(voiceStyle.includes('An explanation is spoken too, in a few sentences'), 'the rest of upstream\'s style stands');
 assert.ok(textStyle.includes('keep replies short: at most two sentences unless Tiago asks for an explanation, a list or a story.') && textStyle.includes('No emoji. ') && !textStyle.includes('An emoji now and then'));
-assert.match(side, /const replyStyle = \(\) => restyle\(VOICE_ON\(\) \? VOICE_STYLE : TEXT_STYLE, personaNow\(\), userName\);/);
+assert.match(side, /const replyStyle = \(\) => restyle\(VOICE_ON\(\) && !company\.on\(\) \? VOICE_STYLE : TEXT_STYLE, personaNow\(\), userName\);/);
 
 // ---- 2.7. no rebuild: the persona is read from settings.json each time it is used
 assert.match(side, /function personaNow\(\) \{ try \{ return loadSettings\(HOME\)\.persona; \} catch \{ return PERSONA_DEFAULT; \} \}/);

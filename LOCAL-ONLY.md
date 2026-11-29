@@ -279,7 +279,7 @@ something, is not run on defaults. Until it is fixed:
 characters, has no letter, has a quotation mark, is a stand-in's own word, an unknown group, a group that isn't a
 list, an `also` that isn't a list or has such a form, more entries than `limits.maskEntries`), `masking`, `neverLook`,
 `sandbox`, `readOnly`, `toolFoldersOff`, `findLeaveOut`, `files`, `fileContents`, `findAnywhere`, `findDrives`,
-`autoSendReadOnly`, every part of `local` and `local.start`, every part of `standDown`, `piUpdates`, `maxMinutes`,
+`autoSendReadOnly`, every part of `local` and `local.start`, every part of `standDown`, `company` and `company.on`, `piUpdates`, `maxMinutes`,
 `keepLogsDays`, `autoListenQuestions`, `allowActions`, `muteWhileTalking`, `talkKeys`, `limits.maskEntries`, `limits.fileReadChars`, `limits.localFileChars`,
 `limits.filesPerRequest`, `limits.piReplyChars`, `limits.piStatements`, `limits.piStatementChars`, and `limits` itself
 when it isn't an object. In a list among them, one entry that can't be used refuses the file. A duplicate on the
@@ -331,6 +331,7 @@ wrong value gets a notice and its default.
                "beats": ["One moment, sir.", "Checking now, sir.", "Right away, sir."],
                "addressEverySeconds": 180 },
   "standDown": { "phrase": "stand down", "shortcut": "Control+Alt+Period", "endsAtDayTurn": true, "waitSeconds": 1.5 },
+  "company": { "on": true },
   "limits": {
     "approvalBubbleChars": 600,
     "promptChars": 8000,
@@ -615,7 +616,8 @@ that moment, so a later edit of yours is noticed), the days the
 briefings were given, under `pending` the questions nobody answered (see "Conversation flow"; a pending hand-off's
 prompt is kept there as plain text), and under `calendar` which to-do goes with which Super Productivity task, with the values both
 had after the last sync, and under `standDown` whether Roamies is stood down and what it has to say when that ends
-(see "Standing down"). Deleting it is safe for the first two, and forgets the pending questions; without `calendar`, Roamies no longer knows which
+(see "Standing down"), and under `company` whether you have company, since when, and the day it last said so (see
+"Company"). Deleting it is safe for the first two, and forgets the pending questions; without `calendar`, Roamies no longer knows which
 tasks are its own: it asks again before putting the list in the app, and the tasks already there would be made a
 second time.
 
@@ -1075,6 +1077,58 @@ reached the screen). Nothing goes in the daily note.
 - `endsAtDayTurn`: `true` or `false`.
 - `waitSeconds`: 0.5 to 3. How long the words heard so far must have been the phrase alone before it counts. Shorter
   acts sooner; longer leaves more time to go on past it (a pause after "stand down" in a longer sentence).
+
+## Company
+
+(Feature 44, queue item 8a; the owner, 2026-11-28 19:24 and his answers in the queue.) Say or type "Jarvis, we have
+company" and, until "we're alone again", Roamies still works and answers, but speaks only neutral lines. Everything
+it would have said is shown in its bubble as usual. Code decides it; the model is never asked. (`company.mjs`.)
+
+**The phrases.** On: "we have company", "we've got company". Off: "we're alone again", "we are alone again", "alone
+again". Each counts only when it is all you said or typed, with the small words, the persona's name and its form of
+address around it (see "Small words"). A question never switches it: "do we have company?", "are we alone again?" and
+"are we alone again tomorrow?" do nothing, and neither do "we have company coming on Friday", "remind me we have
+company at six" or "which company is it". Like the Mission Control phrase, it is matched before the settings gate, so
+it works while settings.json can't be used, and while stood down (then only the mark changes).
+
+**What is said.** On: "Understood." Off: "Very good. Back to normal." Shown, and said in an exchange you started by
+voice, in one breath, not counted against the speaking budget.
+
+**While it is on**, in place of what would be spoken:
+
+| What would be spoken | Spoken instead |
+|---|---|
+| A reply (any route), an answer worded by code, a notice, a calendar line, a briefing, the review, a deadline at risk | "Something for you on screen." |
+| A reminder's nudge | "A reminder for you on screen." |
+| pi's result | "pi has finished; the details are on screen." |
+| A question with buttons (pi's Send, a check-in, a calendar question, the download) | "A question for you on screen." Its answer window still opens, so "send" or "no" still work |
+| The persona's beats ("One moment, sir.") | said as they are |
+
+- The form of address is added as to any line of the app's, when its clock allows.
+- The same neutral line is not spoken again within 30 seconds; later ones are shown only.
+- Replies are written for the screen: the request is given the written style, as with spoken replies switched off
+  (the same switch, not a new instruction). It applies from the next request.
+- The orb shows COMPANY underneath, or PRIVATE · COMPANY with private mode.
+
+**It never ends by itself.** It is kept in `state.json` under `company` across a restart and the day turn. Stand down
+silences everything; when stand down ends, company is still on. At the first request of a new day
+(`calendar.dayTurnsAt`) while it is on, "Company mode is still on." is shown, and spoken before the next neutral line.
+
+**Mission Control** opens and works as usual, because it makes no sound. Private titles shown there hide when company
+starts; while it is on, "Show them here" is replaced by "Not while you have company." (and the control is refused if
+it comes anyway). The Privacy page has a Company box: On, Off, or Switched off.
+
+**Recorded** as log lines with true/false only: `company {on, by}` (`by`: `typed` or `voice`), `company_still` at the
+first request of a new day, and `mission_private_refused {why: "company"}`. What was said is never logged.
+
+```json
+"company": { "on": true }
+```
+
+- `on`: `true` or `false`. `false`: the phrases aren't matched (they go to the model like any sentence), and company
+  kept from before is ignored. It is a protecting setting: a wrong value refuses requests, because the phrase not
+  working could let something be said aloud that you meant to keep quiet. While settings.json can't be used, it
+  counts as `true`.
 
 ## Check-ins
 
@@ -2157,6 +2211,12 @@ request fails with a network error before any reply; and in private mode. A slow
   40). `safety.mjs`: `checkReveal`. `tools.mjs`: `handsWithInput`, a hands command with its request on stdin.
   `src-tauri/hands/main.swift`: the `find` (Spotlight, `NSMetadataQuery`) and `reveal` (Finder) commands, macOS only.
   `roamies/ink.js` and `host.js`: the card of found files.
+- `showcase/tauri/sidecar/company.mjs` (new): company (feature 44): the phrases, the neutral lines, the 30-second
+  rule, the state in `state.json`, the still-on line. `speaker.mjs`: `screen(kind)`, asked for each sentence of a
+  reply's voice (the beats never). `sidekick.mjs`: the phrase before the settings gate, the kinds given to each spoken
+  line, the written style while it is on, the mark, Mission Control's private titles. `flow.mjs`: a question's brief
+  spoken as kind `question`. `pi.mjs`: the `company` setting (protecting), `reference.company`. `mission.mjs`: the
+  Company box. `roamies/host.js`: COMPANY under the orb. Tests: `company`, `company-run`.
 - `showcase/tauri/sidecar/piwatch.mjs` (new): pi's updates in plain words (feature 41): commands read by code, the
   five events, the digest, the checks, code's lines, the update ticks. `pi.mjs`: events fed to it, the updates in
   place of the code-worded progress lines, `GIT` by its full path, `compareSnapshot`, the settings `piUpdates`,
