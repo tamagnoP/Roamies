@@ -12,8 +12,11 @@
 //     them and doesn't say them again.
 //   - "Jarvis, is everything all right?" (said or typed alone) is answered here, by code, from the last check, with
 //     the folders, the disk and the policy file read again.
-//   - The vault counts as gone once Obsidian's folder (.obsidian) was seen in it and isn't any more; the project once
-//     it was seen; each folder in "projects" always.
+//   - The vault (the owner, 2026-11-30): the folder set in settings.json, whether or not Obsidian ever opened it
+//     (.obsidian is not looked at). It counts as gone when the folder, once seen, isn't there, or when it is there but
+//     what Roamies wrote in it is missing: the daily-note folder, once a daily note (YYYY-MM-DD.md) was seen in it. An
+//     empty or brand-new vault is not a problem. The project counts as gone once it was seen; each folder in
+//     "projects" always.
 //
 // The policy file (guarantee 12): only four values are read from it, env.ANTHROPIC_BASE_URL and the three
 // CLAUDE_CODE_USE_* switches, and only whether each is set is kept, for the self-check's line. Nothing else of it is
@@ -31,6 +34,7 @@ export const POLICY_FILE = '/Library/Application Support/ClaudeCode/managed-sett
 export const POLICY_KEYS = Object.freeze(['ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY']);
 export const ANTHROPIC_ADDRESS = 'https://api.anthropic.com';
 /** Every kind of problem, in the order they are listed. */
+const DATED = /^\d{4}-\d{2}-\d{2}\.md$/;
 export const KINDS = Object.freeze(['settings', 'superProductivity', 'signIn', 'localModel', 'voiceHelper', 'screen', 'accessibility', 'microphone', 'speech', 'shortcut', 'vault', 'project', 'projects', 'disk', 'policy']);
 /** Kinds that say themselves when they happen (settingsproblem, modelserver, the shortcut notice): listed, not said. */
 export const SAID_ELSEWHERE = Object.freeze(['settings', 'localModel', 'shortcut']);
@@ -125,14 +129,14 @@ export function readPolicy(file = POLICY_FILE, read = (f) => fs.readFileSync(f, 
  * settings(): loadSettings (throws while settings.json can't be used). trouble(): that problem, or null. read() /
  * write(entry): the "selfCheck" entry of state.json ({ said: { kind: day }, granted: { perm: true }, seen: { vault,
  * project } }). calendar(): { linked, closed }. offer(item): quiet.mjs's gate (via sidekick.mjs's unasked). parts():
- * what is set up, for the all-well sentence. log(kind, data). fsx: { exists(path), free(path) } for the folders and
- * the disk; policy(): readPolicy().
+ * what is set up, for the all-well sentence. log(kind, data). fsx: { exists(path), free(path), dated(dir) } for the
+ * folders and the disk (dated: a daily note, YYYY-MM-DD.md, is in it); policy(): readPolicy().
  * → { note(kind, problem|null), perms(reading), check(by), answer(), current(), state(), give(kinds) }
  */
 export function createSelfCheck({
   settings, trouble = () => null, read = () => undefined, write = () => {}, calendar = () => ({ linked: false, closed: false }),
   offer = () => {}, parts = () => ({}), log = () => {}, now = () => Date.now(), signInWhere = undefined,
-  fsx = { exists: (p) => fs.existsSync(p), free: (p) => { const s = fs.statfsSync(p); return s.bavail * s.bsize; } },
+  fsx = { exists: (p) => fs.existsSync(p), free: (p) => { const s = fs.statfsSync(p); return s.bavail * s.bsize; }, dated: (d) => { try { return fs.readdirSync(d).some((f) => DATED.test(f)); } catch { return false; } } },
   policy = () => readPolicy(), home = '/',
 } = {}) {
   const blank = () => ({ said: {}, granted: {}, seen: {} });
@@ -146,10 +150,16 @@ export function createSelfCheck({
   /** The folders, the disk and the policy file: read now. */
   function cheap(s) {
     const out = [];
-    // there: what shows it is the folder it was. The vault: Obsidian's own folder in it (Roamies makes the vault folder
-    // again when it writes a note, so the folder alone says nothing). The project: the folder itself.
+    // there: what shows it is the folder it was. The vault: the folder itself, and the daily-note folder once a daily
+    // note was seen in it (Roamies makes both again when it writes a note, so a vault moved away shows first as its
+    // daily-note folder missing). The project: the folder itself.
     const seen = (key, p, there) => { if (fsx.exists(there)) { if (kept.seen[key] !== p) { kept.seen[key] = p; save(); } return true; } return kept.seen[key] !== p; };
-    if (s.vault && !seen('vault', s.vault, path.join(s.vault, '.obsidian'))) out.push({ kind: 'vault', path: s.vault });
+    if (s.vault) {
+      const daily = path.join(s.vault, s.dailyFolder ?? 'Daily');
+      if (kept.seen.daily !== daily && fsx.exists(daily) && fsx.dated?.(daily)) { kept.seen.daily = daily; save(); }
+      const folder = seen('vault', s.vault, s.vault), notes = kept.seen.daily !== daily || fsx.exists(daily);
+      if (!folder || !notes) out.push({ kind: 'vault', path: s.vault });
+    }
     if (s.project && !seen('project', s.project, s.project)) out.push({ kind: 'project', path: s.project });
     const gone = (s.projects ?? []).map((p) => (typeof p === 'string' ? p : p?.dir)).filter((p) => p && p !== s.project && !fsx.exists(p));
     if (gone.length) out.push({ kind: 'projects', paths: gone });

@@ -1247,7 +1247,7 @@ list. Nothing is started to find out, and no model or server is asked. (`selfche
 | Voice helper | the shell (`voice.rs`) | it stopped after its three retries, or couldn't start |
 | Screen Recording, Accessibility, Microphone, Speech Recognition | the shell reads them as the setup guide does (the voice helper's `--perms`, the hands helper's `trusted`) at each check | once given, no longer given. Speech Recognition only where it is needed (before macOS 26) |
 | A shortcut | the shell, when it sets the shortcuts | another app holds it; cleared when it is set |
-| The vault | Obsidian's folder (`.obsidian`) in it | once seen there, gone (Roamies makes the vault folder again when it writes a note, so the folder alone says nothing) |
+| The vault | the folder set as `vault` in settings.json, whether or not Obsidian ever opened it (`.obsidian` is not looked at), and its daily-note folder (`dailyFolder`) | the folder, once seen, gone; or the folder there but its daily-note folder gone, once a daily note (`YYYY-MM-DD.md`) was seen in it. An empty or brand-new vault is not a problem (the owner, 2026-11-30) |
 | The project, and each folder in `projects` | the folder | the project: once seen, gone; a folder in `projects`: not there |
 | The disk | free space on the home folder's disk | below `selfCheck.diskFreeGB` (10) GB |
 | The claude program's policy file | `/Library/Application Support/ClaudeCode/managed-settings.json` | it sets an address other than Anthropic's, Bedrock, Vertex or Foundry |

@@ -839,7 +839,7 @@ After your answers of 2026-11-29 (the queue, item 1):
 5. **A private to-do on a fresh setup** (only with a throwaway home, never yours): the first-time question shows
    "1 private to-do", never its title, and says only the count.
 
-### Company (feature 44, queue item 8a; on the `company` branch, not merged)
+### Company (feature 44, queue item 8a; merged into `next` 2026-11-30)
 
 Spoken replies on (the icon's menu), the natural voice or the Mac's.
 
@@ -858,7 +858,7 @@ Spoken replies on (the icon's menu), the natural voice or the Mac's.
 8. **Off.** Say "we're alone again". You should hear "Very good. Back to normal." The mark goes, and the next reply
    is spoken in full.
 
-### Welcome back (feature 43, queue item 8d; on the `welcome-back` branch, not merged)
+### Welcome back (feature 43, queue item 8d; merged into `next` 2026-11-30)
 
 Before you start: for a quicker check, set `"welcomeBack": { "on": true, "afterMinutes": 5 }` in settings.json and
 restart Roamies.
@@ -876,7 +876,7 @@ restart Roamies.
 
 Afterwards, put `afterMinutes` back to 30 (or remove the block).
 
-### Laying things out (feature 45, queue item 8c; on the `laying-out` branch, not merged)
+### Laying things out (feature 45, queue item 8c; merged into `next` 2026-11-30)
 
 Before you start: a to-do with a note linked to it (ask Jarvis "link the note <title> to <to-do>"), and a block for it
 about 8 minutes from now ("put <to-do> on the calendar at HH:MM for half an hour").
@@ -893,10 +893,11 @@ about 8 minutes from now ("put <to-do> on the calendar at HH:MM for half an hour
 6. **Stand down.** Stand down 6 minutes before a block, and say "stand up" before it starts: the line comes with the
    queue. Stand up after it starts: it is dropped ("Dropped as out of date: 1 laying-out line.").
 
-### Self-check (feature 42, queue item 8b; on the `self-check` branch, not merged)
+### Self-check (feature 42, queue item 8b; merged into `next` 2026-11-30)
 
 1. **All well.** A few minutes after starting, type "Jarvis, is everything all right?". You should see "All well. The
-   settings, Super Productivity, Claude, voice, permissions, shortcuts, folders and the disk are fine." No reply is
+   settings, Super Productivity, Claude, voice, permissions, shortcuts, folders and the disk are fine." ("the local
+   model" is named too when `local.start` is set in settings.json.) No reply is
    asked of Claude (Mission Control → Overview, "Left this Mac today", has no new request).
 2. **Super Productivity closed.** Quit Super Productivity and wait up to 16 minutes (one sync, then the next check).
    You should see and hear "Super Productivity isn't running, so the plan can't sync. Opening it puts that right."
@@ -905,6 +906,8 @@ about 8 minutes from now ("put <to-do> on the calendar at HH:MM for half an hour
 4. **The vault.** Rename the vault folder (in Finder) and wait for the next check. You should see "The vault isn't
    where it was, so notes can't be read or written there. Put it back, or change "vault" in settings.json." with the
    path, and hear it without the path. Name it back.
+   Then rename only the vault's daily-note folder (`Daily`, or your `dailyFolder`): the same line at the next check.
+   Name it back. Your vault has no `.obsidian` folder; that is not a problem.
 5. **Spoken.** Hold ⌃⌥ and say "Jarvis, is everything all right?". The answer is spoken.
 6. **Must not.** Say "is everything all right with the report?": it goes to Jarvis as an ordinary question.
 7. **Mission Control.** Overview: the Self-check box beside Systems, with "checked HH:MM". Opening it changes nothing

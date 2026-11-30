@@ -92,24 +92,43 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
 }
 
 // ---- the check: once a day per kind across the day turn; what says itself; the switch; folders once seen;
+// the owner, 2026-11-30 (Q8): the vault folder itself gone, once seen; a folder never seen is not a problem
+{
+  const there = new Set(['/v']); let state;
+  const mk = (vault) => createSelfCheck({ settings: () => ({ vault, dailyFolder: 'Notes', projects: [], selfCheck: { on: true, everyMinutes: 15, diskFreeGB: 0 }, calendar: { dayTurnsAt: 240 } }),
+    read: () => state, write: (v) => { state = v; }, fsx: { exists: (p) => there.has(p), free: () => Infinity, dated: () => true }, policy: () => null });
+  assert.deepEqual(mk('/never').check('timer'), [], 'never seen: brand-new, not gone');
+  const c = mk('/v'); assert.deepEqual(c.check('timer'), []);
+  there.delete('/v'); assert.deepEqual(c.check('timer').map((p) => p.kind), ['vault'], 'the folder gone');
+  there.add('/v'); there.add('/v/Notes'); assert.deepEqual(c.check('timer'), []); assert.equal(state.seen.daily, '/v/Notes', 'the dailyFolder setting decides the folder');
+  there.delete('/v/Notes'); assert.deepEqual(c.check('timer').map((p) => p.kind), ['vault'], 'the folder there, what Roamies wrote in it gone');
+}
+
 // permissions once given; the log has kinds and counts only
 {
   let t = new Date(2026, 10, 29, 10, 0).getTime();
   const base = { vault: '/home/v', project: '/home/p', projects: ['/home/x'], selfCheck: { on: true, everyMinutes: 15, diskFreeGB: 10 }, calendar: { dayTurnsAt: 240 } }; // minutes, as loadSettings gives it
   let set = { ...base }, broken = null, state, free = 50 * GB, pol = null, cal = { linked: true, closed: false };
-  const there = new Set(['/home/v', '/home/v/.obsidian', '/home/p', '/home/x']);
+  const there = new Set(['/home/v', '/home/p', '/home/x']), dated = new Set(), asked = [];
   const offered = [], logs = [];
   const make = () => createSelfCheck({
     settings: () => { if (broken) throw new Error('broken'); return set; }, trouble: () => broken,
     read: () => state, write: (v) => { state = v; }, calendar: () => cal, offer: (i) => offered.push(i), log: (k, d) => logs.push([k, d]), now: () => t,
-    fsx: { exists: (p) => there.has(p), free: () => free }, policy: () => pol,
+    fsx: { exists: (p) => { asked.push(p); return there.has(p); }, free: () => free, dated: (d) => dated.has(d) }, policy: () => pol,
   });
   let c = make();
   assert.deepEqual(c.check('start'), [], 'all well');
   assert.deepEqual(state.seen, { vault: '/home/v', project: '/home/p' }, 'the folders seen, kept');
   assert.equal(offered.length, 0);
+  // the owner, 2026-11-30 (Q8): a brand-new vault (no daily-note folder yet, no .obsidian) is well; .obsidian is never
+  // looked at; the daily-note folder counts once a daily note was seen in it
+  assert.ok(!asked.some((p) => p.includes('.obsidian')), '.obsidian is not looked at');
+  there.add('/home/v/Daily'); assert.deepEqual(c.check('timer'), [], 'a daily-note folder with no note yet: well');
+  assert.equal(state.seen.daily, undefined, 'not counted before a note is in it');
+  dated.add('/home/v/Daily'); assert.deepEqual(c.check('timer'), []);
+  assert.equal(state.seen.daily, '/home/v/Daily', 'a daily note seen: the folder counts from now');
   // a folder gone that was there; the disk low; Super Productivity closed: one item, three kinds
-  there.delete('/home/v/.obsidian'); free = 3 * GB; // the vault renamed; Roamies made the folder again: Obsidian's folder is gone
+  there.delete('/home/v/Daily'); free = 3 * GB; // the vault renamed; Roamies made the vault folder again: its daily-note folder is gone
   cal = { linked: true, closed: true };
   t += 15 * 60_000;
   assert.deepEqual(c.check('timer').map((p) => p.kind), ['superProductivity', 'vault', 'disk']);
@@ -130,7 +149,7 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   t = new Date(2026, 10, 30, 4, 1).getTime(); c.check('timer'); assert.equal(offered.length, 3, 'after it');
   assert.deepEqual(offered[2].data.kinds, ['superProductivity', 'vault', 'disk', 'policy']);
   // give: worded again from what is still there; stale when none is
-  there.add('/home/v/.obsidian'); free = 50 * GB;
+  there.add('/home/v/Daily'); free = 50 * GB;
   assert.deepEqual(c.give(['vault', 'disk']), null, 'both gone: nothing to give');
   assert.equal(c.give(['vault', 'superProductivity']).said, words({ kind: 'superProductivity' }).line);
   c.check('timer');
