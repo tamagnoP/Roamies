@@ -66,6 +66,7 @@ import { PERSONA_DEFAULT, addressRule, createAddressClock, nameRule, opening, pe
 import { createAnswers, isFillerOnly } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
 import { createCalendar, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
 import { COMPANY_OFF_LINE, COMPANY_ON_LINE, COMPANY_STILL_LINE, companyAsk, createCompany } from './company.mjs'; // Local-only build (feature 44): company
+import { START_SECONDS as CHECK_START_SECONDS, createSelfCheck, isCheckAsk as checkPhrase } from './selfcheck.mjs'; // Local-only build (feature 42): the self-check
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
@@ -631,6 +632,29 @@ const cal = createCalendar({
     adopt: async (text, due) => { const c = await addCommitment(text, due, 'commitment', { reminded: due !== null && due <= Date.now() }); menu(); scheduleReminders(); return c; }, // a task taken over from Super Productivity: added without the list being put on screen
   },
 });
+// Local-only build (feature 42): the self-check (selfcheck.mjs): what is already known about Roamies' own parts, in one
+// list; said unasked through the speaking budget, answered when asked "is everything all right?", shown in Mission
+// Control. Kept in state.json by kind only.
+let localNotice = '';
+const selfCheck = createSelfCheck({
+  settings: settingsNow, trouble, home: HOME, signInWhere: `Sign In… in ${MENU_AT}`,
+  read: () => readState(DIR).selfCheck,
+  write: (v) => { const st = readState(DIR); st.selfCheck = v; writeState(DIR, st); },
+  calendar: () => ({ linked: !!cal.state().started, closed: cal.closedSince() != null }),
+  offer: (item) => unasked(item),
+  parts: () => ({ superProductivity: tryv(() => !!cal.state().started, false), localModel: tryv(() => !!settingsNow().local.start, false), voice: VOICE_OK, permissions: process.platform === 'darwin' }),
+  log: (kind, data) => logLine(kind, data),
+});
+let permsWait = null; // the shell's permission reading, asked for each check (main.rs, perms_check)
+function selfCheckNow(by) {
+  const read = new Promise((resolve) => { permsWait = resolve; setTimeout(resolve, 5000); });
+  send({ type: 'perms_check' });
+  return read.then(() => { permsWait = null; return selfCheck.check(by); });
+}
+(function selfCheckTick(first = true) {
+  let every = 15; try { every = settingsNow().selfCheck.everyMinutes; } catch { /* the default */ }
+  setTimeout(() => { selfCheckNow(first ? 'start' : 'timer').catch((e) => console.error('self-check', e)).finally(() => selfCheckTick(false)); }, first ? CHECK_START_SECONDS * 1000 : every * 60_000);
+})();
 // Local-only build (feature 18): the daily note (daily.mjs). It reads the to-do list (with when each was finished) and
 // the blocks the calendar side knows; it never makes a request to the model.
 function todoItems() {
@@ -892,6 +916,7 @@ function personaWords() { const p = standSettings().persona ?? {}; return [...st
 const isReviewAsk = (text) => reviewPhrase(text, standPhrase()[1]);
 const isWaitingAsk = (text) => waitingPhrase(text, standPhrase()[1]);
 const isLeftAsk = (text) => leftPhrase(text, standPhrase()[1]);
+const isCheckAsk = (text) => checkPhrase(text, standPhrase()[1]);
 const privateAsk = (text) => privatePhrase(text, standPhrase()[1]);
 /** What the shell is given: the shortcut, the phrase as words with the small words and pairs (smallwords.json), and how
  *  long it must stand alone. */
@@ -1070,6 +1095,13 @@ async function giveItem(item) {
     try { await inSeries('checkIn', () => checks.ask(item, checkIO)); } finally { checking = false; }
     return;
   }
+  if (item.kind === 'selfCheck') { // feature 42: worded again from what is still there
+    const t = selfCheck.give(item.data?.kinds ?? []);
+    if (!t) return;
+    say(t.shown, 'concerned');
+    await lineDone(noticesOn() || flow.spoken() ? forVoice(t.said) : null);
+    return;
+  }
   if (item.kind === 'briefing') { const b = pi.briefing(); if (b?.kind === item.data?.kind && !busy && !queued && !briefingWaiting) runBriefing(b); }
 }
 /** Something unasked, ready now: given, or put in the quiet queue. */
@@ -1161,6 +1193,16 @@ function reviewAsked(byVoice) {
   if (byVoice) flow.start();
   logLine('review_asked', { typed: !byVoice });
   dayReview('asked').catch((e) => console.error('daily review', e));
+}
+/** Feature 42: "is everything all right?", answered by code from a check made now (the folders, the disk and the policy
+ *  file read again; the rest as last known). Never sent to a model. */
+function checkAsked(byVoice) {
+  if (byVoice) flow.start();
+  const a = selfCheck.answer();
+  logLine('self_check_asked', { typed: !byVoice, n: a.n });
+  say(a.shown, a.n ? 'concerned' : 'happy');
+  if (flow.spoken()) voiceLine(forVoice(a.said));
+  flow.settle();
 }
 function waitingAsked(byVoice) {
   if (byVoice) flow.start();
@@ -1584,7 +1626,7 @@ stood = createStandDown({ home: HOME, dir: () => DIR, log: (kind, data) => logLi
 // (checkin.mjs), a deadline at risk, a briefing whose window has closed, a review whose day has turned.
 queue = createQuiet({
   home: HOME, dir: () => DIR, log: (kind, data) => logLine(kind, data), stood: () => !!stood?.on(), away: awayNow, call: callNow, onCount: () => queueCount(),
-  stale: (item, line) => (item.kind === 'checkIn' ? checks.stale(item) : item.kind === 'deadlineAtRisk' ? !!line && checks.riskStale(line) : item.kind === 'briefing' ? !pi.briefing.open(item.data?.kind) : item.kind === 'review' ? item.data?.key !== dailyDo('review', () => daily.today().key) : false),
+  stale: (item, line) => (item.kind === 'selfCheck' ? selfCheck.stale(item.data?.kinds ?? []) : item.kind === 'checkIn' ? checks.stale(item) : item.kind === 'deadlineAtRisk' ? !!line && checks.riskStale(line) : item.kind === 'briefing' ? !pi.briefing.open(item.data?.kind) : item.kind === 'review' ? item.data?.key !== dailyDo('review', () => daily.today().key) : false),
 });
 async function pruneLogs() {
   const cutoff = Date.now() - 7 * 864e5;
@@ -1691,7 +1733,14 @@ const ownUse = (e) => { if (e.type === 'own_usage') for (const [model, tokens] o
 // answer window, never kept when unanswered), and a ledger line for each call, "this Mac".
 // Stage 6: the model server, when it is Roamies' to start (local.start.python, at local.start.port): on first need,
 // asleep after local.start.sleepAfterMinutes, stopped at quit.
-const modelServer = createModelServer({ settings: settingsNow, home: HOME, log: (kind, data) => logLine(kind, data), onNotice: (text) => unasked({ kind: 'notice', text, mood: 'concerned' }) });
+const modelServer = createModelServer({
+  settings: settingsNow, home: HOME,
+  log: (kind, data) => { // feature 42: a start that failed is a problem for the self-check until one works
+    logLine(kind, data);
+    if (kind === 'model_server_problem') selfCheck.note('localModel', { text: localNotice }); else if (kind === 'model_server_failed') selfCheck.note('localModel', {}); else if (kind === 'model_server_ready') selfCheck.note('localModel', null);
+  },
+  onNotice: (text) => { localNotice = text; unasked({ kind: 'notice', text, mood: 'concerned' }); },
+});
 function modelServerPid() { return modelServer.pid; }
 process.on('exit', () => { try { modelServer.stop('quit'); } catch { /* not running */ } });
 const localRoute = createLocalRoute({
@@ -1835,6 +1884,7 @@ function recordRequest(err = null) {
   const l = ledgerUse; ledgerUse = null;
   if (!l) return;
   const u = l.use;
+  if (err && signInFailed(err)) selfCheck.note('signIn', {}); else if (!err) selfCheck.note('signIn', null); // feature 42: cleared by the next request that works
   ledger.record({ kind: err && signInFailed(err) ? 'signInFailed' : l.kind, where: 'provider', provider: l.provider, model: u.model, tokens: { new: u.in, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, out: u.out }, marked: l.marked, ...countTools(u.names, u.failed), ...(l.texts ?? {}), swaps: l.mask?.swaps ?? 0, swapsBack: l.mask?.swapsBack ?? 0 });
 }
 /** Feature 14: a file's or a note's text given to the model in the request being made, counted for its ledger line. */
@@ -2610,7 +2660,7 @@ function missionSource() {
     timing: timing.last(),
     memory: missionMem ? { page: (missionMem.webkit ?? []).reduce((a, p) => a + mbOf(p), 0), shell: mbOf(procs.find((p) => p.pid === process.ppid)), sidecar: mbOf(procs.find((p) => p.pid === process.pid)) } : null,
     machine: { total: os.totalmem(), used: os.totalmem() - os.freemem(), diskFree: disk ? disk.bavail * disk.bsize : null, swap: missionMem?.swapMB ? missionMem.swapMB * 2 ** 20 : 0 },
-    privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate, company: company.on(), companyEnabled: company.enabled(),
+    privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate, company: company.on(), companyEnabled: company.enabled(), selfCheck: selfCheck.state(),
     masking: { setting: set ? set.masking !== false : null, groups: set && set.masking !== false ? tryv(() => maskGroups(Object.groupBy(cleanMask(set.mask, { maxEntries: set.limits.maskEntries }).entries, (e) => e.group)), {}) : {} }, sandbox: set ? set.sandbox !== false : null,
     facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: f.text })), []),
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
@@ -2789,7 +2839,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim() && isFillerOnly(text, personaWords())) { logLine('filler_dropped', { by: 'typed' }); return; } // the owner, 2026-11-28 21:26: never sent
   if (text?.trim()) releaseCard(); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
-  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
+  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
   if (onboarding) return;
@@ -2906,6 +2956,8 @@ async function onSpoken(text, area, window = null) {
   if (!area?.file && isWaitingAsk(text)) { ui({ kind: 'heard' }); waitingAsked(true); return; }
   // Local-only build (feature 32): "what left the Mac today?" (ledger.mjs, said alone): answered by code from the ledger.
   if (!area?.file && isLeftAsk(text)) { ui({ kind: 'heard' }); flow.start(); leftAsked(); return; }
+  // Local-only build (feature 42): "is everything all right?" (selfcheck.mjs, said alone): answered by code from a check.
+  if (!area?.file && isCheckAsk(text)) { ui({ kind: 'heard' }); checkAsked(true); return; }
   // The owner, 2026-11-28 21:26: "tick it off" and the other done words (donewords.mjs): by code, no model asked.
   if (!area?.file && doneAsked(text, true)) return;
   // Local-only build (feature 40): "where is budget.xlsx?" and the like: answered by code from Spotlight, no model asked.
@@ -2986,6 +3038,11 @@ function shortcutTaken(m) {
   takenSaid.add(`${name}=${accel}`);
   unasked({ kind: 'notice', text: `I couldn't set ${keyWords(accel)} for ${name}: another app or another Roamies shortcut has it. Change "${name}" in settings.json.`, mood: 'concerned' });
 }
+/** Feature 42: a shortcut another app holds, for the self-check's list (said by shortcutTaken or standKeyNotice). */
+function shortcutNoted(m) {
+  const which = String(m.which ?? ''), setting = { summon: 'shortcuts.show', snap: 'shortcuts.askAboutArea', list: 'shortcuts.list', stand: 'standDown.shortcut' }[which];
+  if (setting) selfCheck.note('shortcut', { which, setting, keys: keyWords(String(m.accel ?? '').slice(0, 60)) }, which);
+}
 async function onGuide(m) {
   if (m.type === 'ob_hello') { onboarding = true; await refreshAuth(); obState(); }
   else if (m.type === 'ob_closed') { onboarding = false; guideClosed = true; offerSettingsNotice(); offerKokoroNotice(); } // Local-only build: the held settings notice, and the natural voice's
@@ -2999,7 +3056,7 @@ async function onGuide(m) {
   else if (REFUSED_GUIDE.includes(m.type)) { logLine('switch_refused', { id: m.type }); obState(); } // Local-only build (queue item 5): set in settings.json only
   else if (m.type === 'set_login') setLogin(!!m.on);
   else if (m.type === 'ob_voice_model') getVoiceModel();
-  else if (m.type === 'keybind_error') shortcutTaken(m);
+  else if (m.type === 'keybind_error') { shortcutNoted(m); shortcutTaken(m); }
   else if (m.type === 'ob_done') {
     config.onboarded = true; config.onboardStep = 0; config.setupVersion = SETUP_VERSION; saveConfig();
   }
@@ -3041,9 +3098,12 @@ function shellMessage(m) {
   else if (m.type === 'memory') { if (m.asked === 'mission') { if (missionOn) { missionMem = m; mission(); } } else timing.memory(m); } // feature 23, stage 5: the shell's memory reading (memory.rs)
   else if (m.type === 'speech_first') timing.firstSound(); // feature 23, stage 5: the reply's first sound played (voice-out.js)
   else if (m.type === 'presence') presenceSeen(m); // Local-only build (feature 31): idle seconds and the microphone, from the shell
-  else if (m.type === 'keybind_error' && m.which === 'stand') standKeyNotice(m);
+  else if (m.type === 'perms') { selfCheck.perms(m); permsWait?.(); } // feature 42: the shell's permission reading
+  else if (m.type === 'voice_stopped') { logLine('voice_stopped', {}); selfCheck.note('voiceHelper', {}); } // feature 42: the voice helper gave up after its retries (voice.rs)
+  else if (m.type === 'keybind_ok') selfCheck.note('shortcut', null, String(m.which ?? '')); // feature 42: a shortcut set (main.rs)
+  else if (m.type === 'keybind_error' && m.which === 'stand') { shortcutNoted(m); standKeyNotice(m); }
   else if (m.type?.startsWith('ob_') || REFUSED_GUIDE.includes(m.type) || m.type === 'set_login' || m.type === 'keybind_error') onGuide(m).catch((e) => console.error('guide', e));
-  else if (m.type?.startsWith('voice')) onVoice(m);
+  else if (m.type?.startsWith('voice')) { if (m.type === 'voice_state') selfCheck.note('voiceHelper', null); onVoice(m); }
   else if (m.type === 'snap') areaSnap();
   else if (m.type === 'write_tap') onWriteTap();
   // Local-only build (feature 22): the overlay reports that everything before this mark has finished playing.

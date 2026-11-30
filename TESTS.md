@@ -858,6 +858,25 @@ Spoken replies on (the icon's menu), the natural voice or the Mac's.
 8. **Off.** Say "we're alone again". You should hear "Very good. Back to normal." The mark goes, and the next reply
    is spoken in full.
 
+### Self-check (feature 42, queue item 8b; on the `self-check` branch, not merged)
+
+1. **All well.** A few minutes after starting, type "Jarvis, is everything all right?". You should see "All well. The
+   settings, Super Productivity, Claude, voice, permissions, shortcuts, folders and the disk are fine." No reply is
+   asked of Claude (Mission Control → Overview, "Left this Mac today", has no new request).
+2. **Super Productivity closed.** Quit Super Productivity and wait up to 16 minutes (one sync, then the next check).
+   You should see and hear "Super Productivity isn't running, so the plan can't sync. Opening it puts that right."
+   Open it again; Mission Control → Overview's Self-check box shows "All well" after the next check.
+3. **Said once a day.** Quit Super Productivity again the same day: nothing more is said; Mission Control lists it.
+4. **The vault.** Rename the vault folder (in Finder) and wait for the next check. You should see "The vault isn't
+   where it was, so notes can't be read or written there. Put it back, or change "vault" in settings.json." with the
+   path, and hear it without the path. Name it back.
+5. **Spoken.** Hold ⌃⌥ and say "Jarvis, is everything all right?". The answer is spoken.
+6. **Must not.** Say "is everything all right with the report?": it goes to Jarvis as an ordinary question.
+7. **Mission Control.** Overview: the Self-check box beside Systems, with "checked HH:MM". Opening it changes nothing
+   in the log but `mission_open`.
+8. **Two at once.** Quit Super Productivity and rename the vault before the same check (on a new day): one line,
+   "Two things need you: …", and the bubble lists both with what to do.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

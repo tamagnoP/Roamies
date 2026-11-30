@@ -1560,6 +1560,8 @@ The item recorded earlier (the owner, 2026-11-28 17:53): the self-check reads on
 `/Library/Application Support/ClaudeCode/managed-settings.json`, and warns if one is set. It keeps and logs nothing
 else from the file.
 
+Built 2026-11-29 on `self-check` (queue item 8b, not merged): see the decisions log and LOCAL-ONLY.md, "Self-check".
+
 ### 43. Welcome back
 
 The owner, 2026-11-28 19:24 (with 42): when he returns after a real absence (no input for a set time, then input
@@ -2554,6 +2556,16 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   written style while it is on; kept in state.json across a restart and the day turn, with "Company mode is still
   on." at the first request of a new day; COMPANY under the orb; private titles in Mission Control hidden and refused.
   `company.on` in settings.json, protecting, default true.
+- **2026-11-29, the owner's queue, item 8a, a fix found while building 8b:** company's day key read
+  `calendar.dayTurnsAt` as "HH:MM"; `loadSettings` gives minutes, so company's day turned at midnight. Fixed on
+  `company` (it takes minutes, or "HH:MM"). The `noteDay` fault named in the 8a report doesn't exist: those callers
+  get minutes too.
+- **2026-11-29, the owner's queue, item 8b** (feature 42, the self-check), on `self-check` (built on `company`), not
+  merged: the plan of 2026-11-28 19:41 with his answers 1 (disk 10 GB), 2 (sign-in only from a failed request), 3
+  (microphone and speech recognition too), 7 (one unasked line a minute, `gap`; reminders never delayed) and 8
+  (guarantee 12's new wording, merged with the feature after his review). The vault counts as gone by its `.obsidian`
+  folder, because Roamies makes the vault folder again when it writes a note. Each kind said once a day at most, even
+  if it goes and comes back. `selfCheck` in settings.json, not protecting.
 
 - **2026-11-30, the owner's second queue, item 1** (small things, on `small-things`, merged into `next`): `clear-day`
   merged with guarantee 1's `dueDay` sentence (his yes, Q1); `show_matrix` no longer offers the details (Q5);
@@ -2566,6 +2578,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 ## 6. Still to test
 
 - [ ] Feature 44 on `company`: the checks in `TESTS.md` ("Company").
+- [ ] Feature 42 on `self-check`: the checks in `TESTS.md` ("Self-check").
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).
 - [ ] Feature 40 (in `next`): checks 1 to 12 in `TESTS.md` (group 2).

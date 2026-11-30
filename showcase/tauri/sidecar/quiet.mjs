@@ -6,7 +6,10 @@
 //   - Anything else waits here, in the quiet queue: nothing is said, nothing is shown, and the character carries a
 //     small count. It waits too while Roamies is stood down (feature 33: this queue is what stand down holds), while the
 //     owner is away ("speaking.awayMinutes" without keyboard or mouse input), and while another app uses the
-//     microphone ("speaking.quietInCalls"). Why each thing waited is logged as one word: stood, off, away, call, budget.
+//     microphone ("speaking.quietInCalls"). Why each thing waited is logged as one word: stood, off, away, call, budget,
+//     gap.
+//   - One unasked line a minute (the owner, queue item 8, answer 7): anything else due within GAP_SECONDS of the last
+//     one given waits here too (gap). Reminders never come here, so they are never delayed by it.
 //   - The queue is given at the end of the owner's next exchange (a typed request's reply, or a spoken exchange's end),
 //     most urgent first (QUEUE_ORDER), at most "limits.queueGiveMost" each time, or when the owner asks "anything
 //     waiting?" (said alone, answered by the app). Giving it doesn't count against the budget.
@@ -24,16 +27,18 @@ import { SPEAKING_KINDS, loadSettings, readState, writeState } from './pi.mjs';
 import { STAND_CAUGHT, standSummary } from './standdown.mjs';
 
 /** Most urgent first. "caught": lines on their way to the screen while stood down (what the owner had asked for). */
-export const QUEUE_ORDER = ['caught', 'deadlineAtRisk', 'checkIn', 'review', 'calendarLine', 'briefing', 'notice'];
+export const QUEUE_ORDER = ['caught', 'deadlineAtRisk', 'checkIn', 'selfCheck', 'review', 'calendarLine', 'briefing', 'notice'];
 /** Why something waited, in the order the rules are looked at. */
-export const WHY = ['stood', 'off', 'away', 'call', 'budget'];
+export const WHY = ['stood', 'off', 'away', 'call', 'budget', 'gap'];
+/** At most one unasked line in this many seconds (feature 42 and the ones after it share it). */
+export const GAP_SECONDS = 60;
 // Said alone (small words around it are fine), these ask for the queue. Checked here, never by the model.
 export const WAITING_PHRASES = ['anything waiting', 'is anything waiting', 'is there anything waiting', 'anything waiting for me', 'whats waiting', 'what is waiting', 'whats in the queue', 'what is in the queue', 'anything in the queue', 'what did i miss', 'did i miss anything'];
 /** Said alone, with the small words every phrase answered by code shares (phrases.mjs; fill: smallFill). */
 export const isWaitingAsk = (text, fill = SMALL_WORDS) => saidAlone(text, WAITING_PHRASES, fill, { repeat: true });
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const STALE_WORDS = { checkIn: ['check-in'], deadlineAtRisk: ['deadline warning'], briefing: ['briefing'], notice: ['notice'] };
+const STALE_WORDS = { checkIn: ['check-in'], deadlineAtRisk: ['deadline warning'], selfCheck: ['self-check line'], briefing: ['briefing'], notice: ['notice'] };
 /** The one line said before what the queue gives: what stand down stopped (stood: its counts), and what went out of
  *  date meanwhile (stale: { kind: count }). '' when there is nothing to say. */
 export function quietSummary({ stood = null, stale = {} } = {}) {
@@ -77,7 +82,9 @@ export function createQuiet({ home = os.homedir(), settings = () => loadSettings
     if (SPEAKING_KINDS.includes(kind) && s[kind] === false) return 'off';
     if (away()) return 'away';
     if (call()) return 'call';
-    if (lastHour().length >= s.perHour) return 'budget';
+    const hour = lastHour();
+    if (hour.length >= s.perHour) return 'budget';
+    if (hour.length && now() - Math.max(...hour) < GAP_SECONDS * 1000) return 'gap';
     return null;
   }
   /** Puts an item in the queue (why: one of WHY). Lines caught while stood down are kept up to STAND_CAUGHT. */

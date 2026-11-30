@@ -22,6 +22,7 @@ import readline from 'node:readline';
 import { startFakeLocal } from './fakelocal.mjs';
 import { answerFor } from './mask-script.mjs';
 import { MASK_NOTE, WEB_OFF } from '../mask.mjs';
+import { everydayNotice } from '../reference.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -94,7 +95,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.local.address = '${local.address}';
-  d.project = '~/Projects/halyard'; d.projects = ['~/Projects/halyard']; d.briefings = { evening: '00:00' };
+  d.project = '~/Projects/halyard'; d.projects = ['~/Projects/halyard']; d.briefings = { evening: '00:00' }; d.selfCheck.on = false;
   d.mask = { people: [${JSON.stringify(me)}, { name: 'Zorbina Quell', also: ['Zorbina'] }], organisations: ['Fennick Labs'], projects: ['Halyard'], other: ['Quellium'] };
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
   const s = newSession('anthropic', 'claude-haiku-5-5'), old = Date.now() - 2 * 864e5;
@@ -103,6 +104,9 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   fs.writeFileSync(path.join(os.homedir(), '.gg', 'sidekick', 'sessions', s.id + '.json'), JSON.stringify(s));
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
+// The masking list's everyday-words notice, as already given for this list: a start-up notice would hold the briefing
+// for a minute (one unasked line a minute, feature 42), and this run is about masking.
+everydayNotice(home);
 fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, commitments: [], facts: [{ id: 'f1', text: `${me} works with Zorbina Quell at Fennick Labs.`, createdAt: Date.now() }] }));
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
 

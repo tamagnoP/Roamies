@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { QUEUE_ORDER, WAITING_PHRASES, WHY, createQuiet, isWaitingAsk, quietSummary } from '../quiet.mjs';
+import { GAP_SECONDS, QUEUE_ORDER, WAITING_PHRASES, WHY, createQuiet, isWaitingAsk, quietSummary } from '../quiet.mjs';
 import { SPEAKING, SPEAKING_KINDS, STAND_RESERVED, codeReference, loadSettings, readState, settingsDefaults } from '../pi.mjs';
 import { STAND_CAUGHT } from '../standdown.mjs';
 
@@ -147,7 +147,7 @@ const put = (o) => fs.writeFileSync(file, JSON.stringify(o));
   assert.match(side, /queue: \{ due: \(\) => !!queue\?\.ready\(\), run: \(\) => quietGive\('exchange'\) \}/);
   assert.match(side, /if \(own && !flow\.spoken\(\)\) queue\?\.exchanged\(\);/);
   assert.match(side, /if \(!area\?\.file && isWaitingAsk\(text\)\) \{ ui\(\{ kind: 'heard' \}\); waitingAsked\(true\); return; \}/, '"anything waiting?" spoken: the app answers');
-  assert.match(side, /if \(isWaitingAsk\(text\)\) waitingAsked\(false\); else (?:if \(isLeftAsk\(text\)\) leftAsked\(\); else )?(?:if \(fq\) findAsked\(fq\)[^;]*; else )?enqueue/, 'and typed');
+  assert.match(side, /if \(isWaitingAsk\(text\)\) waitingAsked\(false\); else (?:if \(isLeftAsk\(text\)\) leftAsked\(\); else )?(?:if \(isCheckAsk\(text\)\) checkAsked\(false\); else )?(?:if \(fq\) findAsked\(fq\)[^;]*; else )?enqueue/, 'and typed');
   assert.match(side, /quietGive\('asked'\)\.then\(\(gave\) => \{ if \(!gave\) aloud\('Nothing is waiting\.', 'happy'\); \}/);
   // away and on a call: the shell's two numbers only; Roamies' own listening is not a call
   assert.match(side, /else if \(m\.type === 'presence'\) presenceSeen\(m\);/);
@@ -164,6 +164,31 @@ const put = (o) => fs.writeFileSync(file, JSON.stringify(o));
   const rs = fs.readFileSync(path.join(SRC, '..', 'src-tauri', 'src', 'presence.rs'), 'utf8');
   assert.match(rs, /json!\(\{ "type": "presence", "idle": idle\.map\(\|s\| s\.floor\(\) as u64\), "mic": mic\.unwrap_or\(false\), "net": net \}\)/);
   assert.match(fs.readFileSync(path.join(SRC, '..', 'src-tauri', 'src', 'main.rs'), 'utf8'), /presence::start\(app\.handle\(\)\.clone\(\)\);/);
+}
+
+// ---- one unasked line a minute (the owner, queue item 8, answer 7): the next within GAP_SECONDS waits, reason "gap";
+// after the gap it is given; the budget is looked at first; a self-check line comes after check-ins in the queue
+{
+  let t = new Date(2026, 10, 27, 10, 0).getTime();
+  const logs = [];
+  const q = createQuiet({ home, log: (k, d) => logs.push([k, d]), now: () => t });
+  put(made);
+  q.take(99); // empty from the blocks above
+  assert.equal(GAP_SECONDS, 60); assert.deepEqual(WHY.at(-1), 'gap');
+  assert.equal(q.offer({ kind: 'notice', text: 'First.' }), true);
+  t += 59_000;
+  assert.equal(q.reason('notice'), 'gap'); assert.equal(q.offer({ kind: 'selfCheck', text: 'Second.', data: { kinds: ['disk'] } }), false, 'within the minute: waits');
+  assert.deepEqual(logs.at(-1), ['quiet_queued', { kind: 'selfCheck', why: 'gap' }]);
+  t += 1_000;
+  assert.equal(q.reason('notice'), null, 'a minute after: given'); assert.equal(q.offer({ kind: 'notice', text: 'Third.' }), true);
+  t += 60_000; assert.equal(q.offer({ kind: 'notice', text: 'Fourth.' }), true);
+  t += 10_000;
+  assert.equal(q.reason('notice'), 'budget', 'three this hour: the budget comes first');
+  q.hold({ kind: 'checkIn', data: { name: 'c' } }, 'budget');
+  assert.deepEqual(QUEUE_ORDER.slice(0, 5), ['caught', 'deadlineAtRisk', 'checkIn', 'selfCheck', 'review']);
+  q.exchanged();
+  assert.deepEqual(q.take(5).items.map((i) => i.kind), ['checkIn', 'selfCheck'], 'a check-in first, then the self-check');
+  assert.equal(quietSummary({ stale: { selfCheck: 2 } }), 'Dropped as out of date: 2 self-check lines.');
 }
 
 fs.rmSync(home, { recursive: true, force: true });
