@@ -64,6 +64,7 @@ assert.equal(dayKey(at(29, 4), 240), '2026-11-29');
   assert.deepEqual(logs.at(-1), ['company_still', {}]);
   assert.equal(c.newDay(), false, 'once a day');
   assert.equal(c.neutral('reply'), `${COMPANY_STILL_LINE} ${NEUTRAL.reply}`, 'spoken before the next neutral line');
+  assert.equal(COMPANY_STILL_LINE, 'Still on screen only.'); assert.doesNotMatch(COMPANY_STILL_LINE, /company/i, 'the owner, 2026-11-30 (Q7): never "company" aloud');
   now += 60_000;
   assert.equal(c.neutral('reply'), NEUTRAL.reply, 'and only once');
   // the switch in settings.json

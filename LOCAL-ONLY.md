@@ -1118,7 +1118,8 @@ voice, in one breath, not counted against the speaking budget.
 
 **It never ends by itself.** It is kept in `state.json` under `company` across a restart and the day turn. Stand down
 silences everything; when stand down ends, company is still on. At the first request of a new day
-(`calendar.dayTurnsAt`) while it is on, "Company mode is still on." is shown, and spoken before the next neutral line.
+(`calendar.dayTurnsAt`) while it is on, "Still on screen only." is shown, and spoken before the next neutral line; it
+never says "company" aloud (the owner, 2026-11-30).
 
 **Mission Control** opens and works as usual, because it makes no sound. Private titles shown there hide when company
 starts; while it is on, "Show them here" is replaced by "Not while you have company." (and the control is refused if
