@@ -21,6 +21,7 @@ import os from 'node:os';
 import nodePath from 'node:path';
 import { NO_WORDS, YES_WORDS, only, plainNum, unfilled } from './answers.mjs';
 import { SKIPPED_FOLDERS } from './files.mjs';
+import { VERB_CLASSES } from './meaning.mjs';
 import { blockedPaths, loadSettings } from './pi.mjs';
 import { checkRead } from './safety.mjs';
 
@@ -49,8 +50,11 @@ const AROUND = new Set(['and', 'um', 'uh', 'now', 'so', 'well', 'just', 'please'
 const ASKING = ['can you', 'could you', 'would you', 'will you', 'can you please', 'could you please', 'do you know', 'tell me'];
 // The frames. WHERE needs a name that looks like a file or a folder; FIND needs a type word or an extension; WHICH
 // is always a search.
-const WHERE = /^(?:where(?:'s| is| are| was| were)|where did i (?:put|save|leave|keep)|where have i (?:put|saved|left|kept)|where can i find|where do i (?:keep|have)) (.+)$/;
-const FIND = /^find (?:me )?(.+)$/;
+// The owner's second queue, item 5 (39a): the verbs by meaning, from meanings.json's classes (putWords, putWordsPast,
+// findWords); the name in the slot is as he said it, and never goes to a model.
+const PUT = VERB_CLASSES.putWords.join('|'), PUT_PAST = VERB_CLASSES.putWordsPast.join('|'), FIND_VERBS = VERB_CLASSES.findWords.join('|');
+const WHERE = new RegExp(`^(?:where(?:'s| is| are| was| were)|where did i (?:${PUT})|where have i (?:${PUT_PAST})|where can i (?:${FIND_VERBS})|where do i (?:keep|have|store)) (.+)$`);
+const FIND = new RegExp(`^(?:${FIND_VERBS}) (?:me )?(.+)$`);
 const WHICH = /^(?:in )?(?:which|what) (?:folder|directory) (?:is|are|was|has|holds|contains|did i (?:put|save)) (.+?)(?: (?:in|kept in|saved in|stored in))?$/;
 // Package folders whose insides are never listed (the package itself can be): apps, libraries, bundles.
 const PACKAGE = /\.(app|appex|bundle|framework|plugin|kext|xpc|photoslibrary|musiclibrary|tvlibrary|imovielibrary|fcpbundle|lrlibrary|lrdata|logicx|band|sparsebundle|xcarchive|xcodeproj|xcworkspace|rtfd|pages|numbers|key|docset|qlgenerator|prefpane|saver|component|vst3?|aaxplugin)$/i;

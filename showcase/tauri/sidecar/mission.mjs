@@ -14,7 +14,7 @@ export const TITLES = Object.freeze({ overview: 'Overview', today: 'Today', priv
 export const TIMED = Object.freeze(new Set(['overview', 'today', 'models']));
 export const TEST_LINE = 'This is how I sound. Mission Control asked for a test line.';
 /** Controls that change something; everything else only shows, copies or opens. */
-export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'test_line', 'show_private', 'hide_private', 'open']);
+export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'wording_forget', 'test_line', 'show_private', 'hide_private', 'open']);
 /** What "Open …" may open: Roamies' own files and folders only, by name (the page never sends a path). */
 export const OPENABLE = Object.freeze(['settings', 'reference', 'logs', 'records', 'local-only', 'daily']);
 
@@ -391,11 +391,20 @@ function settingsPage(s) {
         { title: 'In settings.json', note: s.switches?.undecided?.length ? `Not in settings.json yet: ${s.switches.undecided.join(', ')}. The stricter value is used until you add ${s.switches.undecided.length > 1 ? 'them' : 'it'}.` : 'Changed only in settings.json; shown here and, greyed, in the icon\'s menu.', rows: (s.switches?.settings ?? []).map((r) => row(r[0], r[1], { mono: true })) },
         { title: 'In the menu', note: 'Set in the icon\'s menu (right click); shown here only.', rows: (s.switches?.menu ?? []).map((r) => row(r[0], r[1])) },
         { title: 'Keys', rows: (s.keys ?? []).map((r) => row(r[0], r[1], { mono: true })) },
+        wordingsPanel(s),
         { title: 'About', groups: [{ title: `${s.name || 'Jarvis'}, a local-only build of Roamies`, lines: ['Built for privacy, security and efficiency, running local.', 'Based on Roamies by Ken Kai, AGPL-3.0.'] }],
           rows: [row('This build', s.build ?? '', { mono: true })], actions: [act('open', 'Open LOCAL-ONLY.md', { id: 'local-only' }), act('open', 'Open the logs folder', { id: 'logs' })] },
       ],
     ],
   };
+}
+
+/** The owner's second queue, item 5 (39a): the wordings Jarvis has learned (state.json), each with Forget. */
+export function wordingsPanel(s) {
+  const l = s.wordings ?? [], name = s.name || 'Jarvis';
+  const how = s.learn === 'off' ? 'Learning is off (understanding.learn in settings.json).' : s.learn === 'quiet' ? `When ${name} acts on a new wording through the model, he takes it from then on (understanding.learn "quiet").` : `When ${name} acts on a new wording through the model, he asks whether to take it from then on.`;
+  return { title: `Your wordings · ${num(l.length)}`, items: l.map((w) => ({ text: `"${clip(w.words, 120)}"`, sub: [w.action, w.learned ? `learned ${new Date(w.learned).toISOString().slice(0, 10)}` : '', `used ${plural(w.used ?? 0, 'time')}`].filter(Boolean).join(' · '), actions: [act('wording_forget', 'Forget', { id: w.id, ask: `Forget the wording "${clip(w.words, 80)}"?` })] })),
+    note: l.length ? `Matched only when said or typed alone, word for word. ${how}` : `None learned yet. ${how}` };
 }
 
 const GROUPS = ['people', 'organisations', 'projects', 'other'];

@@ -80,7 +80,8 @@ import { localAddress } from './local.mjs'; // Local-only build: Mission Control
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
-import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs'; // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
+import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
+import { ACTIONS as MEANING_ACTIONS, ACTION_OF_TOOL, LEARN, addWording, learnable, understand, usedWording, wordingKey } from './meaning.mjs'; // Local-only build (the owner's second queue, item 5, 39a): understanding what he means // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
 
 console.log = console.info = (...a) => console.error(...a);
 const send = (o) => process.stdout.write(JSON.stringify(o) + '\n');
@@ -895,8 +896,32 @@ const PHRASE_TOOLS = [
   { name: 'stand_down', description: `Stand down: stop everything at once (speech, the microphone, this request, pi) and say nothing unasked until ${userName} next speaks to you. Call it whenever they ask you to stand down, however they word it; it does exactly what their stand-down phrase does. Never say you are standing down without calling it.`,
     parameters: z.object({}), execute: async () => { logLine('phrase_tool', { tool: 'stand_down' }); claimGateNow?.tool('stand_down', true); standDownNow('tool'); return 'Stood down.'; } },
   { name: 'open_mission_control', description: `Open the Mission Control window and bring it to the front, also when it is minimised. Call it whenever ${userName} asks to see, open or bring up Mission Control, however they word it. It ends this request, so say nothing after it. Never say Mission Control is open or coming up without calling it.`,
-    parameters: z.object({}), execute: async () => { logLine('mission_phrase', { open: true, by: 'tool' }); claimGateNow?.tool('open_mission_control', true); send({ type: 'mission_show' }); setImmediate(interruptQuietly); return 'Mission Control is open.'; } },
+    parameters: z.object({}), execute: async () => { logLine('mission_phrase', { open: true, by: 'tool' }); claimGateNow?.tool('open_mission_control', true); send({ type: 'mission_show' }); setImmediate(interruptQuietly); if (askNow) askNow.ran = 'missionOpen'; return 'Mission Control is open.'; } },
+  // The owner's second queue, item 5 (39a): one tool for each other harmless action answered by code, for a wording
+  // code isn't sure of. No arguments, and a result that holds nothing (no item, count or title: guarantee 1); each ends
+  // the request it belongs to, and code then does what the phrase does, worded as the phrase's answer.
+  { name: 'close_mission_control', description: `Close the Mission Control window. Call it whenever ${userName} asks to close, hide or put away Mission Control, however they word it, also when the name is misheard. It ends this request, so say nothing after it. Never say Mission Control is closed without calling it.`,
+    parameters: z.object({}), execute: async () => actionTool('close_mission_control', 'missionClose', () => send({ type: 'mission_hide' }), 'Mission Control is closed.') },
+  { name: 'review_day', description: `Review the day with ${userName}: the app gives the day's review itself, and asks its own questions. Call it whenever they ask to review their day or how their day went, however they word it, also when a word is misheard. It ends this request, so say nothing after it. Never say the review is done or running without calling it.`,
+    parameters: z.object({}), execute: async () => actionTool('review_day', 'review', null, 'The app gives the review itself.') },
+  { name: 'whats_waiting', description: `What is waiting for ${userName}: the app gives what it held back (questions, check-ins, lines it didn't say), or says nothing is waiting. Call it whenever they ask what is waiting, what they missed or what is in the queue, however they word it. It ends this request, so say nothing after it. You can't see the queue: never say what is or isn't waiting without calling it.`,
+    parameters: z.object({}), execute: async () => actionTool('whats_waiting', 'waiting', null, 'The app gives what is waiting itself.') },
+  { name: 'what_left', description: `What left this Mac today: the app says, from its own ledger, what was sent to the AI provider. Call it whenever ${userName} asks what left the Mac, what was sent or what went to the provider today, however they word it. It ends this request, so say nothing after it. You can't see the ledger: never say what was or wasn't sent without calling it.`,
+    parameters: z.object({}), execute: async () => actionTool('what_left', 'left', null, 'The app says what left the Mac itself.') },
+  { name: 'self_check', description: `Whether everything in Roamies is all right: the app checks its own parts now and says what needs ${userName}. Call it whenever they ask if everything is all right, working or in order, however they word it. It ends this request, so say nothing after it. You can't see the check: never say everything is fine without calling it.`,
+    parameters: z.object({}), execute: async () => actionTool('self_check', 'check', null, 'The app gives the check itself.') },
 ];
+/** The owner's second queue, item 5 (39a): an action tool. now: what is done at once (closing Mission Control); the
+ *  others are done by code once the request has ended (afterRun), as the phrase does them. */
+function actionTool(name, action, now, result) {
+  logLine('phrase_tool', { tool: name });
+  claimGateNow?.tool(name, true);
+  const byVoice = !!askNow?.byVoice;
+  if (askNow) askNow.ran = action;
+  if (now) now(); else afterRun = () => actionDone(action, byVoice);
+  setImmediate(interruptQuietly);
+  return result;
+}
 tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools, ...PHRASE_TOOLS])); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14); the owner, 2026-11-28 21:26: stand down and Mission Control
 // The owner, 2026-11-28 21:26: which to-dos a request's tools named or made, for "tick it off" after it (doneAsked).
 const TOUCHING = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority']);
@@ -1284,6 +1309,78 @@ function waitingAsked(byVoice) {
   logLine('queue_asked', { items: queue.count() });
   quietGive('asked').then((gave) => { if (!gave) aloud('Nothing is waiting.', 'happy'); }, (e) => console.error('quiet queue', e));
 }
+// ---------- local-only build (the owner's second queue, item 5, 39a): understanding what he means (meaning.mjs) ----------
+const wordingsNow = () => tryv(() => { const l = readState(DIR).wordings; return Array.isArray(l) ? l.filter((x) => x && Array.isArray(x.words) && MEANING_ACTIONS[x.action]) : []; }, []);
+const setWordings = (list) => { try { writeState(DIR, { ...readState(DIR), wordings: list }); } catch (e) { console.error('wordings', e?.name ?? 'error'); } };
+/** The keys (never the words) of the wordings asked about in the last 30 days. */
+const wordingsAskedNow = () => tryv(() => { const o = readState(DIR).wordingsAsked ?? {}, cut = Date.now() - LEARN.askAgainDays * 864e5; return Object.fromEntries(Object.entries(o).filter(([, at]) => Number(at) > cut)); }, {});
+/** What he means by text, past today's tables (understanding in settings.json). → understand()'s answer, or null. */
+function meaningNow(text, alts = []) {
+  let u;
+  try { u = settingsNow().understanding; } catch { return null; }
+  const m = understand(text, { alts, wordings: wordingsNow(), fill: standPhrase()[1], on: u.on, nearly: u.nearly });
+  if (m && !m.action) logLine('meaning_unsure', { why: m.unsure });
+  return m;
+}
+/** text, typed or said, is one of the actions by meaning: done here, as its phrase does it. */
+function meaningTaken(text, byVoice, alts = []) {
+  const m = meaningNow(text, alts);
+  if (!m?.action) return false;
+  logLine('meaning', { action: m.action, by: m.by });
+  if (m.wording) { setWordings(usedWording(wordingsNow(), m.wording.id)); logLine('wording_used', { action: m.action }); }
+  if (byVoice) ui({ kind: 'heard' });
+  if (m.action === 'wake') wakeAsked(byVoice);
+  else if (m.action === 'missionOpen' || m.action === 'missionClose') { const open = m.action === 'missionOpen'; logLine('mission_phrase', { open, by: byVoice ? 'voice' : 'typed' }); send({ type: open ? 'mission_show' : 'mission_hide' }); }
+  else actionDone(m.action, byVoice);
+  return true;
+}
+/** review, waiting, left, check: what each phrase does. */
+function actionDone(action, byVoice) {
+  if (action === 'review') reviewAsked(byVoice);
+  else if (action === 'waiting') waitingAsked(byVoice);
+  else if (action === 'left') { if (byVoice) flow.start(); leftAsked(); }
+  else if (action === 'check') checkAsked(byVoice);
+}
+/** One of the fixed phrases, which are never learned: stand down, company, private mode, back to Claude. */
+const fixedPhrase = (text) => isStandDown(text, ...standPhrase()) || !!companyAsk(text, standPhrase()[1]) || !!privateAsk(text);
+const maskedWords = () => tryv(() => { const s = settingsNow(); return cleanMask(s.mask, { maxEntries: s.limits.maskEntries }).entries.flatMap((e) => [e.name, ...(e.forms ?? [])]).filter((x) => typeof x === 'string'); }, []);
+const keepWording = (words, action) => { setWordings(addWording(wordingsNow(), words, action)); logLine('wording_learned', { action }); };
+/** After a request in which the model's one tool did an action: the wording he used may be learned ("ask": after his yes
+ *  to a bubble; "quiet": at once). Only his own words, typed or said (no picture, no marked area, not an answer in a
+ *  question's window); the rules on the words are learnable()'s. Not asked with company or stood down; a wording asked
+ *  about is not asked again for 30 days, and only a key of it is kept. */
+async function offerWording(done) {
+  try {
+    if (!done?.ran || !done.own || done.image || done.note || done.answer) return;
+    if (done.called.length !== 1 || ACTION_OF_TOOL[done.called[0]] !== done.ran) return;
+    const u = settingsNow().understanding;
+    if (!u.on || u.learn === 'off') return;
+    const fill = standPhrase()[1], words = learnable(done.text, done.ran, { fill, titles: tryv(() => todoItems().map((t) => t.title), []), masked: maskedWords(), fixed: fixedPhrase, wordings: wordingsNow() });
+    if (!words) return;
+    const key = wordingKey(words), asked = wordingsAskedNow();
+    if (asked[key]) return;
+    if (u.learn === 'quiet') { keepWording(words, done.ran); return; }
+    if (company.on() || stood?.on()) return;
+    await whenPlayed(speech.mark()); // the action's own answer first
+    const free = () => !busy && !answers.open() && !pi.bubble() && !reviewing && !flow.window();
+    for (let i = 0; i < 360 && !free(); i++) await new Promise((r) => setTimeout(r, 500));
+    if (!free() || company.on() || stood?.on() || trouble()) return;
+    try { writeState(DIR, { ...readState(DIR), wordingsAsked: { ...wordingsAskedNow(), [key]: Date.now() } }); } catch (e) { console.error('wordings', e?.name ?? 'error'); return; }
+    const q = `Shall I take "${words.join(' ')}" as "${MEANING_ACTIONS[done.ran].label}" from now on?`, choices = ['Yes', 'No'];
+    if (done.byVoice) flow.start();
+    let yes = false;
+    try { yes = firstButton(await answers.ask({ placeholder: q, choices }), choices); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    logLine('wording_asked', { action: done.ran, yes });
+    if (yes) { keepWording(words, done.ran); aloud('Done. I\'ll take it that way from now on.', 'happy'); }
+    flow.settle();
+  } catch (e) { console.error('wording', e?.name ?? 'error'); }
+}
+function forgetWording(id) {
+  const l = wordingsNow(), w = l.find((x) => x.id === id);
+  if (!w) return;
+  setWordings(l.filter((x) => x.id !== id));
+  logLine('wording_forgotten', { action: w.action });
+}
 /** Check-ins due now (one at a time) and deadlines at risk, when nothing else is going on. Stood down, away or on a
  *  call they are marked and go to the queue. */
 function checkTick() {
@@ -1550,12 +1647,16 @@ let credsBaseUrl;
 let queued = 0;
 let briefingWaiting = false; // feature 33: a briefing chosen, on its way to its request
 // Local-only build (feature 33): briefing: { kind, given } for a briefing's request, given set once it is made.
-function enqueue(text, { interrupt = false, image = null, note = '', byVoice = false, briefing = null, kind = 'request' } = {}) { // kind: the ledger's (feature 32)
+// The owner's second queue, item 5 (39a): the request being made (his words, how, which tools it called, the action a
+// tool did), for learning a wording after it; afterRun: what code does once the request has ended (an action tool's
+// answer); nextAnswer: the request about to be made was an answer heard in a question's window.
+let askNow = null, afterRun = null, nextAnswer = false;
+function enqueue(text, { interrupt = false, image = null, note = '', byVoice = false, briefing = null, kind = 'request', answer = false } = {}) { // kind: the ledger's (feature 32)
   if (interrupt && busy) interruptQuietly();
   if (interrupt && byVoice) flow.start(); // Local-only build (feature 22): a request made by voice opens the exchange
   queued++;
   const own = !text.startsWith('('); // feature 33: the owner's own request, typed or spoken
-  running = running.then(() => prompt(text, image, note, byVoice, briefing, kind)).catch((e) => { if (!isSettingsProblem(e)) return console.error('prompt', e); if (own) refuse(e, byVoice); else skipped(kind); flow.settle(); })
+  running = running.then(() => { nextAnswer = answer; return prompt(text, image, note, byVoice, briefing, kind); }).catch((e) => { if (!isSettingsProblem(e)) return console.error('prompt', e); if (own) refuse(e, byVoice); else skipped(kind); flow.settle(); })
     .finally(() => {
       if (briefing) briefingWaiting = false;
       // Features 31 and 33: a typed request's reply is an exchange of the owner's (a spoken one ends in flow.mjs,
@@ -2115,6 +2216,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   const mk = agentMasker?.active ? agentMasker : null; // Local-only build (feature 34): masking
   if (ownAsk && mk && agentRoute === 'api' && isWebAsk(text)) { logLine('web_off', {}); aloud(WEB_OFF, 'concerned'); flow.settle(); return; } // web search is off while the list has words
   busy = true; quiet = false; reqSeq++; autoTurn = null;
+  askNow = { text, byVoice, own: ownAsk && !briefing && kind === 'request', image: !!image, note: !!note, answer: nextAnswer, called: [], ran: null }; nextAnswer = false; // the owner's second queue, item 5 (39a)
   flow.activity(); // Local-only build (feature 22): the exchange's quiet time starts again after this reply
   let replyDone = null; // resolves when the overlay reports that this reply has finished playing
   if (!text.startsWith('(')) activity.asked(text);
@@ -2224,6 +2326,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         releaseBeat(true);
         if (SLOW_TOOLS.has(e.name)) voice?.beat(); // nothing said yet: "One sec." so it's never silent
         use.tools++; use.names.push(e.name);
+        askNow?.called.push(e.name); // the owner's second queue, item 5 (39a): a wording is learned only after one action tool and nothing else
         logLine('tool', { turn, id: e.toolCallId, name: e.name, args: argLengths(e.args ?? {}) }); // the owner, 2026-11-26: names and lengths only
         toolNames.set(e.toolCallId, e.name);
         if (process.env.ROAMIES_USAGE) { toolT.set(e.toolCallId, Date.now()); console.error(`[tool] ${e.name} ${JSON.stringify(e.args ?? {}).slice(0, 160)}`); }
@@ -2317,6 +2420,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // No usage reported: estimate what the last call sent.
     if (!lastInput && session) lastInput = { session: session.id, tokens: approxTokens(session.messages) + Math.round(system().length / 3.6), measured: false };
     menu();
+    { const then = afterRun, done = askNow; afterRun = null; askNow = null; if (then || done?.ran) setImmediate(() => { then?.(); offerWording(done); }); } // the owner's second queue, item 5 (39a)
   }
 }
 const STALL_MS = 120_000;
@@ -2739,6 +2843,7 @@ function missionSource() {
     privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate, company: company.on(), companyEnabled: company.enabled(), selfCheck: selfCheck.state(),
     masking: { setting: set ? set.masking !== false : null, groups: set && set.masking !== false ? tryv(() => maskGroups(Object.groupBy(cleanMask(set.mask, { maxEntries: set.limits.maskEntries }).entries, (e) => e.group)), {}) : {} }, sandbox: set ? set.sandbox !== false : null,
     facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: f.text })), []),
+    wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
     pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
@@ -2767,6 +2872,7 @@ async function missionAct(m) {
   else if (a === 'pi_stop') { if (pi.busy()) pi.stop(); }
   else if (a === 'item_dealt' || a === 'item_go') handover.close(id, a === 'item_go' ? 'go' : 'click');
   else if (a === 'fact_forget') { if (m.confirmed === true && id) await forgetFact(id); }
+  else if (a === 'wording_forget') { if (m.confirmed === true && id) forgetWording(id); } // the owner's second queue, item 5 (39a)
   else if (a === 'test_line') { say(TEST_LINE, 'happy'); voiceLine(TEST_LINE); }
   else if (a === 'show_private' && company.on()) logLine('mission_private_refused', { why: 'company' }); // feature 44: not while there is company
   else if (a === 'show_private') { missionPrivate = [...tryv(() => openCommitments().filter((c) => c.private).map((c) => c.text), []), ...tryv(() => privateNotes(), [])].slice(0, 50); }
@@ -2786,7 +2892,9 @@ function missionOpenFile(id) {
 /** LOCAL-ONLY.md, shipped beside the bundled sidecar (bundle.sh); in a checkout, at the top of the repository. */
 const LOCAL_ONLY_DOC = [path.join(path.dirname(fileURLToPath(import.meta.url)), 'LOCAL-ONLY.md'), path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'LOCAL-ONLY.md')].find((p) => existsSync(p)) ?? '';
 
-const voiceConfig = () => { const m = moved(); send({ type: 'voice_config', enabled: VOICE_OK && m.talkKeys && voiceReady(), mute: m.muteWhileTalking, sound: !!config.sound, ...(NEEDS_MODEL ? { model: MODEL_DIR } : {}) }); };
+const voiceConfig = () => { const m = moved(); send({ type: 'voice_config', enabled: VOICE_OK && m.talkKeys && voiceReady(), mute: m.muteWhileTalking, sound: !!config.sound, context: voiceContext(), ...(NEEDS_MODEL ? { model: MODEL_DIR } : {}) }); };
+/** The owner's second queue, item 5 (39a): the words the recogniser is told to expect (voice/main.swift). */
+const voiceContext = () => [...new Set(['Mission Control', 'Super Productivity', ...(personaName() ? [personaName()] : [])])];
 
 // Progress goes to the setup guide often and to the tray menu now and then.
 let modelShownAt = 0, modelMenuAt = 0;
@@ -2842,7 +2950,7 @@ function onVoice(m) {
   else if (m.type === 'voice' && m.text?.trim()) {
     // Key release to the words arriving (mic tail and the recogniser finishing), to see what that step costs.
     if (typeof m.ms === 'number') logLine('voice_final', { ms: m.ms, via: String(m.via ?? ''), chars: m.text.trim().length });
-    onSpoken(m.text.trim(), m.area, m.window ?? null);
+    onSpoken(m.text.trim(), m.area, m.window ?? null, Array.isArray(m.alts) ? m.alts.filter((a) => typeof a === 'string').slice(0, 10) : []); // alts: the recogniser's alternatives, for matching only (never sent, logged or kept)
   }
   else if (m.type === 'voice_state' && m.state === 'idle' && (pi.unheard() || answers.unheard())) { /* local-only build: nothing was heard for the bubble that is open: nothing is sent or answered, and it stays open */ }
   else if (m.type === 'voice_state' && m.state === 'idle' && snap?.waitingVoice) snap.waitingVoice = false;
@@ -2915,7 +3023,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim() && isFillerOnly(text, personaWords())) { logLine('filler_dropped', { by: 'typed' }); return; } // the owner, 2026-11-28 21:26: never sent
   if (text?.trim()) releaseCard(); if (text?.trim()) layout.heard(text); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about; feature 45: a block whose to-do he named isn't laid out soon after (memory only)
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
-  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
+  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
   if (onboarding) return;
@@ -3003,7 +3111,7 @@ async function areaSnap() {
 }
 let snapping = false;
 // Words said while ⌃⌥ was held, maybe with an area marked by drawing on the screen at the same time.
-async function onSpoken(text, area, window = null) {
+async function onSpoken(text, area, window = null, alts = []) {
   // Local-only build (feature 33): the stand-down phrase said alone. The shell acts on it first (stand.rs) and these
   // words never come; this is in case they do. Anything else said with the talk keys is a request, which ends it.
   if (isStandDown(text, ...standPhrase())) { ui({ kind: 'heard' }); standDownNow('phrase'); return; }
@@ -3034,12 +3142,15 @@ async function onSpoken(text, area, window = null) {
   if (!area?.file && isLeftAsk(text)) { ui({ kind: 'heard' }); flow.start(); leftAsked(); return; }
   // Local-only build (feature 42): "is everything all right?" (selfcheck.mjs, said alone): answered by code from a check.
   if (!area?.file && isCheckAsk(text)) { ui({ kind: 'heard' }); checkAsked(true); return; }
+  // The owner's second queue, item 5 (39a): what he means, past the tables: a wording he taught, the table by meaning,
+  // near words, the recogniser's alternatives (used here only). Not sure: it goes on, to the model as before.
+  if (!area?.file && meaningTaken(text, true, alts)) return;
   // The owner, 2026-11-28 21:26: "tick it off" and the other done words (donewords.mjs): by code, no model asked.
   if (!area?.file && doneAsked(text, true)) return;
   // Local-only build (feature 40): "where is budget.xlsx?" and the like: answered by code from Spotlight, no model asked.
   const fq = area?.file ? null : finder.ask(text, personaName());
   if (fq) { ui({ kind: 'heard' }); flow.start(); findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); return; }
-  if (!area?.file) return enqueue(text, { interrupt: true, image: takeSnap(), byVoice: true });
+  if (!area?.file) return enqueue(text, { interrupt: true, image: takeSnap(), byVoice: true, answer: window != null });
   try {
     await fitImage(area.file);
     const image = await imageBlock(area.file, 'image/png');

@@ -1,0 +1,79 @@
+{
+  "about": "Queue item 10's plan (39a), built in the owner's second queue, item 5 (2026-11-30): the harmless actions answered by code, each written as what it needs (a target, a verb, the words that may stand around them, the words that refuse it), not as sentences. meaning.mjs reads it; settings.default.json shows it under reference.understanding. A sentence matches an action when every word of it is accounted for: the target (once), at most one verb of the action, its frame words, the small words (smallwords.json) and the persona's name and form of address. A word left over, a must-not word or two actions: code isn't sure, and the sentence goes to the model as an ordinary request, which has a tool for each action. Near words (one target word heard exactly, the other near) only for the parts a target lists under near (by place, from 0). The three fixed phrases (stand down, company, private mode and back to Claude), the closing words, the dismissals and the bare no are not here: they stay lists. The mark and find rows keep their frames; their verbs are the classes at the end.",
+  "actions": {
+    "wake": {
+      "label": "wake up",
+      "targets": [
+        { "parts": [["wake"], ["up"]] },
+        { "parts": [["you"], ["there", "awake", "up"]], "gap": true }
+      ],
+      "verbs": [],
+      "frame": ["are", "still", "hello", "now"],
+      "mustNot": ["not", "dont", "never", "me", "at", "when", "him", "her", "them", "the"]
+    },
+    "missionOpen": {
+      "label": "open Mission Control",
+      "targets": [{ "parts": [["mission"], ["control"]], "near": [0, 1] }],
+      "default": true,
+      "verbs": ["show", "show me", "open", "open up", "bring", "bring up", "bring me", "see", "have", "get", "get me", "pull", "pull up", "display", "put … up", "view", "give me"],
+      "frame": ["i", "me", "could", "can", "lets", "let", "we", "us", "up", "for", "a", "the", "now", "please", "would", "like", "want", "to", "may", "on", "screen"],
+      "mustNot": ["what", "why", "how", "does", "is", "was", "explain", "tell", "about", "dont", "not", "never", "no", "opened", "showed", "closed", "she", "he", "they", "and"]
+    },
+    "missionClose": {
+      "label": "close Mission Control",
+      "targets": [{ "parts": [["mission"], ["control"]], "near": [0, 1] }],
+      "needsVerb": true,
+      "verbs": ["close", "close up", "hide", "shut", "dismiss", "put … away", "take … down", "take … away", "get rid of"],
+      "frame": ["i", "me", "could", "can", "lets", "let", "we", "us", "for", "a", "the", "now", "please", "would", "like", "want", "to", "may"],
+      "mustNot": ["what", "why", "how", "does", "is", "was", "explain", "tell", "about", "dont", "not", "never", "no", "opened", "showed", "closed", "she", "he", "they", "and"]
+    },
+    "review": {
+      "label": "review my day",
+      "targets": [
+        { "parts": [["review"]] },
+        { "parts": [["how"], ["did"], ["my day", "the day", "today"], ["go"]] },
+        { "parts": [["how"], ["was"], ["my day", "today"]] }
+      ],
+      "verbs": ["do", "run", "start", "give me"],
+      "frame": ["my", "the", "day", "days", "today", "todays", "daily", "evening", "end", "of", "this", "lets", "let", "us", "we", "can", "could", "shall", "please", "now", "i", "want", "to", "would", "like"],
+      "mustNot": ["and", "not", "dont", "never", "yesterday", "tomorrow", "your", "his", "her", "their"]
+    },
+    "waiting": {
+      "label": "anything waiting?",
+      "targets": [
+        { "parts": [["waiting"]] },
+        { "parts": [["queue"]] },
+        { "parts": [["miss", "missed"]] }
+      ],
+      "verbs": [],
+      "frame": ["anything", "is", "there", "what", "whats", "for", "me", "in", "the", "my", "did", "i", "have", "ive", "any", "something", "has", "been"],
+      "mustNot": ["not", "dont", "never", "you", "he", "she", "they", "we"]
+    },
+    "left": {
+      "label": "what left the Mac today?",
+      "targets": [{ "parts": [["left", "leave", "sent", "send", "went", "gone"]], "needs": ["mac", "provider", "today", "out", "claude", "anthropic"] }],
+      "verbs": [],
+      "frame": ["what", "has", "have", "did", "you", "the", "this", "my", "today", "out", "to", "from", "was", "were", "been", "of", "so", "far", "anything", "show", "me", "tell", "mac", "provider", "claude", "anthropic"],
+      "mustNot": ["i", "we", "he", "she", "they", "not", "dont", "never", "email", "emails", "message", "messages"]
+    },
+    "check": {
+      "label": "is everything all right?",
+      "targets": [
+        { "parts": [["everything"], ["all right", "alright", "ok", "okay", "fine", "good", "working", "running", "in order"]], "gap": true, "near": [0] },
+        { "parts": [["we"], ["all right", "alright", "ok", "okay"]], "gap": true },
+        { "parts": [["all systems go"]] }
+      ],
+      "verbs": [],
+      "frame": ["is", "are", "still", "with", "you", "your", "now"],
+      "mustNot": ["not", "dont", "never", "isnt", "arent", "he", "she", "they", "if"]
+    }
+  },
+  "neverNear": ["version control", "remote control", "climate control", "quality control", "ground control", "self control", "cruise control", "control panel", "control centre", "control center", "control room", "mission statement", "mission impossible"],
+  "verbClasses": {
+    "markOff": ["tick", "check", "cross", "strike"],
+    "doneWords": ["done", "finished", "complete", "completed"],
+    "putWords": ["put", "save", "leave", "keep", "store", "stick"],
+    "putWordsPast": ["put", "saved", "left", "kept", "stored", "stuck"],
+    "findWords": ["find", "locate"]
+  }
+}

@@ -1,0 +1,200 @@
+// The owner's second queue, item 5 (39a, queue item 10's plan): understanding what he means, with the real sidecar
+// signed in to a stand-in Anthropic on this Mac; the shell and the page played by this test. Run: npm run test:all
+// (about a minute). Clock-driven settings are off (LESSONS.md). No real model request is made.
+//   - A wording the table takes by meaning ("could I see mission control"): Mission Control opens, no request.
+//   - Said, misheard ("bring me should control"), with the recogniser's alternative "bring me mission control": opens,
+//     no request; the alternatives are nowhere in the log.
+//   - Not sure ("make mission control go away"): the model's close_mission_control closes it, one call; then the
+//     question "Shall I take … from now on?"; yes: learned. The same sentence again: no request. Forget in Mission
+//     Control (after its confirmation): a request again, and the question isn't asked again (30 days).
+//   - whats_waiting: code gives "Nothing is waiting."; the question; no: nothing kept, only a key.
+//   - Two tools in one call: nothing is learned. A claim the app alone can make, with no tool: replaced.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+
+const SIDECAR = new URL('..', import.meta.url).pathname;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function standIn() {
+  const bodies = [];
+  const answer = (j) => {
+    const sys = JSON.stringify(j.system ?? ''), last = j.messages?.at(-1);
+    const parts = Array.isArray(last?.content) ? last.content : [{ type: 'text', text: String(last?.content ?? '') }];
+    const said = parts.filter((p) => p.type === 'text').map((p) => p.text).at(-1) ?? '';
+    if (/pick out what to remember/.test(sys)) return { side: true, text: '{"facts": []}' };
+    if (/You compress the older part/.test(sys)) return { side: true, text: '{"summary": "A short talk.", "facts": []}' };
+    if (parts.some((p) => p.type === 'tool_result')) return { text: 'Done.' };
+    if (/make mission control go away/.test(said)) return { tools: [['close_mission_control', {}]] };
+    if (/is there stuff for me/.test(said)) return { tools: [['whats_waiting', {}]] };
+    if (/shut that window then show my list/.test(said)) return { tools: [['close_mission_control', {}], ['show_list', {}]] };
+    if (/anything for me then/.test(said)) return { text: 'Nothing is waiting, sir.' };
+    return { text: 'Noted.' };
+  };
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => { raw += d; }).on('end', () => {
+      let j = {}; try { j = JSON.parse(raw); } catch { /* not JSON */ }
+      const a = answer(j);
+      if (!a.side) bodies.push(raw);
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+      ev('message_start', { message: { id: `msg_${bodies.length}`, type: 'message', role: 'assistant', model: j.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 100, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } });
+      let index = 0;
+      if (a.text) { ev('content_block_start', { index, content_block: { type: 'text', text: '' } }); ev('content_block_delta', { index, delta: { type: 'text_delta', text: a.text } }); ev('content_block_stop', { index }); index++; }
+      for (const [name, input] of a.tools ?? []) {
+        ev('content_block_start', { index, content_block: { type: 'tool_use', id: `toolu_${bodies.length}_${index}`, name, input: {} } });
+        ev('content_block_delta', { index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } });
+        ev('content_block_stop', { index }); index++;
+      }
+      ev('message_delta', { delta: { stop_reason: a.tools ? 'tool_use' : 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } });
+      ev('message_stop', {});
+      res.end();
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { server, bodies, port: server.address().port };
+}
+
+const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'understanding-run-')));
+const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0' };
+const anthropic = await standIn();
+const dir = path.join(home, 'Documents', 'roamies-pi'), sideDir = path.join(home, '.gg', 'sidekick');
+fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(path.join(dir, 'log'), { recursive: true });
+execFileSync(process.execPath, ['--input-type=module', '-e', `
+  import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+  import { AuthStorage } from '@kenkaiiii/gg-core';
+  import { settingsDefaults } from './pi.mjs';
+  await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
+  const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
+  d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.talkKeys = false; d.briefings = {}; // clock-driven, off (LESSONS.md)
+  d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false;
+  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+`], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
+fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
+fs.writeFileSync(path.join(sideDir, 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [] }));
+fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+
+const out = [];
+const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
+const side = spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', process.env.SHOW_ERR ? 'inherit' : 'ignore'] });
+readline.createInterface({ input: side.stdout }).on('line', (l) => {
+  let m; try { m = JSON.parse(l); } catch { return; }
+  out.push(m);
+  if (m.type === 'ui' && m.msg?.kind === 'speech' && m.msg.mark) tell({ type: 'speech_mark', mark: m.msg.mark });
+});
+const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
+const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
+const shell = (from, type) => out.slice(from).filter((o) => o.type === type);
+const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
+const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
+const asks = (from) => page(from).filter((m) => m.kind === 'ask' && !m.bar);
+const logText = () => { const d = path.join(sideDir, 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-10).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 140)).join(' | ')})`); };
+async function typed(text) {
+  const from = out.length;
+  tell({ type: 'menu', id: 'ask' });
+  await waitFor(() => page(from).some((m) => m.kind === 'ask' && m.bar), 3000, 'the ask field');
+  tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
+  return from;
+}
+let timer = null;
+try {
+  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await sleep(1000);
+
+  // ---- by meaning: the table takes it, no request
+  let from = await typed('could I see mission control');
+  await waitFor(() => shell(from, 'mission_show').length === 1, 5000, 'Mission Control opened');
+  assert.match(logText(), / meaning \{"action":"missionOpen","by":"exact"\}/);
+  assert.equal(anthropic.bodies.length, 0, 'no request');
+
+  // ---- said and misheard, with the recogniser's alternative: no request; the alternatives logged nowhere
+  from = out.length;
+  tell({ type: 'voice', text: 'bring me should control', alts: ['bring me mission control', 42], ms: 300, via: 'recognizer' });
+  await waitFor(() => shell(from, 'mission_show').length === 1, 5000, 'opened from the alternative');
+  assert.match(logText(), / meaning \{"action":"missionOpen","by":"alternative"\}/);
+  assert.equal(anthropic.bodies.length, 0, 'no request');
+
+  // ---- not sure: the model's tool closes it in one call; the question; yes: learned
+  from = await typed('make mission control go away');
+  await waitFor(() => shell(from, 'mission_hide').length === 1, 10_000, 'closed by the tool');
+  assert.equal(anthropic.bodies.length, 1, 'one call: the tool ends the request');
+  assert.ok(JSON.parse(anthropic.bodies[0]).tools.some((t) => t.name === 'close_mission_control'), 'the model has the tool');
+  await waitFor(() => asks(from).some((m) => /Shall I take "make mission control go away" as "close Mission Control" from now on\?/.test(m.placeholder ?? '')), 10_000, 'the question');
+  let q = asks(from).find((m) => /Shall I take/.test(m.placeholder ?? ''));
+  tell({ type: 'answer', id: q.id, text: 'yes' });
+  await waitFor(() => (state().wordings ?? []).length === 1, 5000, 'learned');
+  assert.deepEqual(state().wordings[0].words, ['make', 'mission', 'control', 'go', 'away']);
+  assert.equal(state().wordings[0].action, 'missionClose');
+  assert.match(logText(), / wording_learned \{"action":"missionClose"\}/);
+
+  // ---- the same sentence again: by the learned wording, no request
+  from = await typed('Jarvis, make mission control go away');
+  await waitFor(() => shell(from, 'mission_hide').length === 1, 5000, 'closed by the learned wording');
+  assert.equal(anthropic.bodies.length, 1, 'no request');
+  assert.match(logText(), / meaning \{"action":"missionClose","by":"learned"\}/); assert.match(logText(), / wording_used \{"action":"missionClose"\}/);
+  assert.equal(state().wordings[0].used, 1);
+
+  // ---- Mission Control: listed with Forget; Forget after the confirmation
+  from = out.length;
+  tell({ type: 'mission_open', page: 'settings' });
+  await waitFor(() => shell(from, 'mission').some((m) => JSON.stringify(m).includes('Your wordings · 1')), 5000, 'the list');
+  const pg = JSON.stringify(shell(from, 'mission').at(-1));
+  assert.ok(pg.includes('\\"make mission control go away\\"') && pg.includes('wording_forget'));
+  const id = state().wordings[0].id;
+  tell({ type: 'mission_act', act: 'wording_forget', id, confirmed: false }); await sleep(500);
+  assert.equal(state().wordings.length, 1, 'not without the confirmation');
+  tell({ type: 'mission_act', act: 'wording_forget', id, confirmed: true });
+  await waitFor(() => (state().wordings ?? []).length === 0, 5000, 'forgotten');
+  assert.match(logText(), / wording_forgotten \{"action":"missionClose"\}/);
+  assert.equal(anthropic.bodies.length, 1, 'Mission Control made no request (guarantee 11)');
+
+  // ---- forgotten: a request again; the question isn't asked again within 30 days
+  from = await typed('make mission control go away');
+  await waitFor(() => shell(from, 'mission_hide').length === 1, 10_000, 'closed by the tool again');
+  assert.equal(anthropic.bodies.length, 2);
+  await sleep(2500);
+  assert.ok(!asks(from).some((m) => /Shall I take/.test(m.placeholder ?? '')), 'not asked again');
+
+  // ---- whats_waiting: code's answer, then the question; no: nothing kept but a key
+  from = await typed('is there stuff for me');
+  await waitFor(() => said(from).includes('Nothing is waiting.'), 10_000, 'code\'s answer');
+  assert.equal(anthropic.bodies.length, 3, 'one call');
+  assert.doesNotMatch(anthropic.bodies[2].split('"tool_result"')[1] ?? '', /Nothing is waiting/, 'nothing of the queue reaches the model');
+  await waitFor(() => asks(from).some((m) => /Shall I take "is there stuff for me" as "anything waiting\?"/.test(m.placeholder ?? '')), 10_000, 'the question');
+  q = asks(from).find((m) => /Shall I take/.test(m.placeholder ?? ''));
+  tell({ type: 'answer', id: q.id, text: null });
+  await waitFor(() => / wording_asked \{"action":"waiting","yes":false\}/.test(logText()), 5000, 'no');
+  assert.equal((state().wordings ?? []).length, 0);
+  assert.equal(Object.keys(state().wordingsAsked).length, 2, 'two keys');
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'), /stuff/, 'his words aren\'t kept');
+
+  // ---- two tools in one call: nothing learned
+  from = await typed('shut that window then show my list');
+  await waitFor(() => shell(from, 'mission_hide').length === 1, 10_000, 'closed');
+  await sleep(2500);
+  assert.ok(!asks(from).some((m) => /Shall I take/.test(m.placeholder ?? '')), 'not asked');
+
+  // ---- a claim only the app can make, with no tool: replaced
+  const n = anthropic.bodies.length;
+  from = await typed('anything for me then');
+  await waitFor(() => anthropic.bodies.length === n + 1 && / request_done /.test(logText().split('\n').slice(-6).join('\n')), 10_000, 'the reply');
+  await waitFor(() => /I can't see what is waiting from here\./.test(shown(from)), 5000, 'replaced');
+  assert.doesNotMatch(shown(from), /Nothing is waiting/);
+
+  const log = logText();
+  for (const w of ['should control', 'stuff', 'go away', 'bring me mission control']) assert.ok(!log.includes(w), `not in the log: ${w}`);
+  console.log('understanding what he means, the sidecar run: passed');
+} finally {
+  clearInterval(timer);
+  side.stdin.end(); await sleep(500); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  anthropic.server.close();
+  fs.rmSync(home, { recursive: true, force: true });
+}

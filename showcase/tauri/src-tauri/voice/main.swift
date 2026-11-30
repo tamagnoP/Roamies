@@ -70,6 +70,34 @@ protocol Recognizer: AnyObject {
     func append(_ buffer: AVAudioPCMBuffer)
     func end()
     func cancel()
+    /// Local-only build (the owner's second queue, item 5): what else the words may have been, whole, best first; sent
+    /// with the final words for the sidecar to match against, never shown.
+    func alternatives() -> [String]
+}
+
+/// Local-only build (the owner's second queue, item 5): the words the recogniser is told to expect ("Mission Control",
+/// the persona's name, "Super Productivity"), from the sidecar ({"cmd":"context"}).
+enum Context {
+    static var words: [String] = []
+    static func set(_ v: Any?) {
+        guard let a = v as? [Any] else { return }
+        words = Array(a.compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0.count <= 60 }.prefix(20))
+    }
+    /// The whole text with one final segment swapped for each of its alternatives, at most `most`, without repeats.
+    static func wholeAlternatives(_ segments: [(text: String, alts: [String])], join: (String, String) -> String, most: Int = 5) -> [String] {
+        let top = segments.map(\.text).reduce("", join).trimmingCharacters(in: .whitespaces)
+        var out: [String] = []
+        for (i, seg) in segments.enumerated() {
+            for alt in seg.alts where alt != seg.text {
+                var parts = segments.map(\.text)
+                parts[i] = alt
+                let whole = parts.reduce("", join).trimmingCharacters(in: .whitespaces)
+                if whole != top && !whole.isEmpty && !out.contains(whole) { out.append(whole) }
+                if out.count >= most { return out }
+            }
+        }
+        return out
+    }
 }
 struct RecognizerCallbacks {
     let onText: (String) -> Void
@@ -82,6 +110,9 @@ struct RecognizerCallbacks {
 @available(macOS 26, *)
 final class AnalyzerRecognizer: Recognizer {
     private static var prepared: Task<(Locale, AVAudioFormat?), Error>?
+    /// Local-only build (the owner's second queue, item 5): the alternatives are asked for only when the speech model
+    /// for them is already on the Mac; nothing more is ever downloaded for them (the request below is the one it was).
+    private static var altsReady = false
     static func prepare() -> Task<(Locale, AVAudioFormat?), Error> {
         if let p = prepared { return p }
         let t = Task { () throws -> (Locale, AVAudioFormat?) in
@@ -94,6 +125,8 @@ final class AnalyzerRecognizer: Recognizer {
                 log("downloading speech model for \(resolved.identifier)")
                 try await req.downloadAndInstall()
             }
+            altsReady = await AssetInventory.status(forModules: [SpeechTranscriber(locale: resolved, preset: withAlternatives)]) == .installed
+            log("alternatives: \(altsReady ? "on" : "off (their model isn't on this Mac)")")
             let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [probe])
             log("speech analyzer ready: \(resolved.identifier) \(format.map { "\($0.sampleRate)Hz" } ?? "native")")
             return (resolved, format)
@@ -102,9 +135,20 @@ final class AnalyzerRecognizer: Recognizer {
         return t
     }
 
+    /// Local-only build (the owner's second queue, item 5): progressive, with the alternatives reported when their
+    /// model is on the Mac (altsReady), else progressive as before.
+    static var withAlternatives: SpeechTranscriber.Preset {
+        var p = SpeechTranscriber.Preset.progressiveTranscription
+        p.reportingOptions.insert(.alternativeTranscriptions)
+        return p
+    }
+    static var preset: SpeechTranscriber.Preset { altsReady ? withAlternatives : .progressiveTranscription }
+
     private let raw: AsyncStream<AVAudioPCMBuffer>.Continuation
     private var work: Task<Void, Never>?
     private var finalized = "", volatile = ""
+    private var segments: [(text: String, alts: [String])] = []
+    func alternatives() -> [String] { Context.wholeAlternatives(segments, join: Self.join) }
 
     init(_ cb: RecognizerCallbacks) {
         let (stream, cont) = AsyncStream<AVAudioPCMBuffer>.makeStream()
@@ -112,8 +156,16 @@ final class AnalyzerRecognizer: Recognizer {
         work = Task { [weak self] in
             do {
                 let (locale, format) = try await Self.prepare().value
-                let tr = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+                let tr = SpeechTranscriber(locale: locale, preset: Self.preset)
                 let analyzer = SpeechAnalyzer(modules: [tr])
+                // Local-only build (the owner's second queue, item 5): the words to expect. A context that can't be set
+                // leaves the session as it was.
+                let words = await MainActor.run { Context.words }
+                if !words.isEmpty {
+                    let ctx = AnalysisContext()
+                    ctx.contextualStrings[.general] = words
+                    do { try await analyzer.setContext(ctx) } catch { log("context words not set: \(error.localizedDescription)") }
+                }
                 var converter: AVAudioConverter?
                 let inputs = AsyncStream<AnalyzerInput> { out in
                     Task {
@@ -133,7 +185,7 @@ final class AnalyzerRecognizer: Recognizer {
                     for try await r in tr.results {
                         let text = String(r.text.characters)
                         guard let self else { return }
-                        if r.isFinal { self.finalized = Self.join(self.finalized, text); self.volatile = "" } else { self.volatile = text }
+                        if r.isFinal { self.finalized = Self.join(self.finalized, text); self.volatile = ""; self.segments.append((text, r.alternatives.map { String($0.characters) })) } else { self.volatile = text }
                         let shown = Self.join(self.finalized, self.volatile).trimmingCharacters(in: .whitespaces)
                         DispatchQueue.main.async { cb.onText(shown) }
                     }
@@ -191,6 +243,8 @@ final class AnalyzerRecognizer: Recognizer {
 final class LegacyRecognizer: Recognizer {
     private let req = SFSpeechAudioBufferRecognitionRequest()
     private var task: SFSpeechRecognitionTask?
+    private var alts: [String] = []
+    func alternatives() -> [String] { alts }
 
     init?(_ cb: RecognizerCallbacks) {
         guard let rec = SFSpeechRecognizer() ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")), rec.isAvailable else { return nil }
@@ -198,11 +252,12 @@ final class LegacyRecognizer: Recognizer {
         if rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
         if #available(macOS 13, *) { req.addsPunctuation = true }
         req.taskHint = .dictation
-        req.contextualStrings = ["Roamies", "Roamie", "JARVIS"]
-        task = rec.recognitionTask(with: req) { result, error in
+        req.contextualStrings = ["Roamies", "Roamie", "JARVIS"] + Context.words
+        task = rec.recognitionTask(with: req) { [weak self] result, error in
             DispatchQueue.main.async {
                 if let result {
                     cb.onText(result.bestTranscription.formattedString)
+                    self?.alts = Array(result.transcriptions.map(\.formattedString).filter { $0 != result.bestTranscription.formattedString }.prefix(5))
                     if result.isFinal { cb.onDone() }
                 }
                 if let error { cb.onError(error) }
@@ -521,6 +576,7 @@ final class Voice {
     private func finalize() {
         guard phase == .finishing else { return }
         finishTimer?.invalidate(); finishTimer = nil
+        let alts = rec?.alternatives() ?? [] // local-only build (the owner's second queue, item 5)
         rec?.cancel(); rec = nil
         phase = .idle
         let win = windowId // local-only build: what this session heard is marked with its answer window
@@ -550,6 +606,7 @@ final class Voice {
             var msg: [String: Any] = ["type": "final", "text": text, "ms": Int(((uptime() - self.finishedAt) * 1000).rounded()), "via": self.endedVia]
             if let area { msg["area"] = area }
             if let win { msg["window"] = win }
+            if !alts.isEmpty { msg["alts"] = alts }
             log("sent what was said\(area == nil ? "" : ", with the circled area")")
             emit(msg)
             rest()
@@ -805,6 +862,22 @@ if args.contains("--test-clicks") {
     check("a link inside a list still counts", ClickTarget.acts(roles: ["AXLink", "AXCell", "AXRow", "AXTable"], count: 1))
     exit(bad == 0 ? 0 : 1)
 }
+// Local-only build (the owner's second queue, item 5). --test-alternatives: the whole texts made from each final
+// segment's alternatives, and the context words taken; exits 1 on a failure.
+if args.contains("--test-alternatives") {
+    var bad = 0
+    func check(_ name: String, _ ok: Bool) { print("\(ok ? "ok" : "FAIL") \(name)"); if !ok { bad += 1 } }
+    let join: (String, String) -> String = { a, b in a.isEmpty ? b : b.isEmpty ? a : a + " " + b }
+    check("one segment: its alternatives, the top text left out", Context.wholeAlternatives([("bring me should control", ["bring me should control", "bring me mission control"])], join: join) == ["bring me mission control"])
+    check("two segments: each swapped in turn", Context.wholeAlternatives([("Jarvis,", ["Travis,"]), ("open mission control", ["open mission controls"])], join: join) == ["Travis, open mission control", "Jarvis, open mission controls"])
+    check("no alternatives: none", Context.wholeAlternatives([("hello", [])], join: join).isEmpty)
+    check("at most five, no repeats", Context.wholeAlternatives([("a", ["b", "c", "d", "e", "f", "g", "b"])], join: join) == ["b", "c", "d", "e", "f"])
+    Context.set(["Mission Control", "  ", 3, "Jarvis", String(repeating: "x", count: 61)])
+    check("context words: strings only, trimmed, not empty, not too long", Context.words == ["Mission Control", "Jarvis"])
+    Context.set("not a list")
+    check("context words: anything else leaves them", Context.words == ["Mission Control", "Jarvis"])
+    exit(bad == 0 ? 0 : 1)
+}
 if args.contains("--perms") { emit(permStatus()); exit(0) }
 if let i = args.firstIndex(of: "--request"), i + 1 < args.count {
     let done = DispatchSemaphore(value: 0)
@@ -839,6 +912,7 @@ Thread.detachNewThread {
         case "buddy_alpha": if let a = msg["a"] as? Double { DispatchQueue.main.async { voice.buddy.setHidden(a < 0.5) } }
         case "chord": if let mods = msg["mods"] as? [String] { DispatchQueue.main.async { voice.setChord(mods) } }
         case "watch_clicks": let on = msg["on"] as? Bool == true; DispatchQueue.main.async { voice.watchClicks = on }
+        case "context": let words = msg["words"]; DispatchQueue.main.async { Context.set(words) } // local-only build (the owner's second queue, item 5)
         case "sound": if let on = msg["on"] as? Bool { DispatchQueue.main.async { SnapCue.soundOn = on } }
         case "mute": if let on = msg["on"] as? Bool { DispatchQueue.main.async { OutputMute.enabled = on; if !on { OutputMute.end() } } }
         default: break

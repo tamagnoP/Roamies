@@ -6,6 +6,7 @@
 // Only the first clause is judged: for him "tick it off" means close it, whatever reason follows ("tick it off, I won't
 // manage it"), as long as what follows asks for nothing (no question, no request). "Done" said alone is not here: it
 // is the answer to a check-in (checkin.mjs), as before. Pure: no state and no I/O.
+import { VERB_CLASSES } from './meaning.mjs';
 import { SMALL_PAIRS, SMALL_WORDS, phraseWords, saidAlone } from './phrases.mjs';
 
 export const DONE_WORDS = Object.freeze([
@@ -14,17 +15,20 @@ export const DONE_WORDS = Object.freeze([
   "that's done", "it's done", "that one's done", '<title> is done', "I've finished <title>", "I'm done with it", "I'm done with that", "I'm done with <title>",
 ]);
 const IT = new Set(['it', 'that', 'that one']);
+// The owner's second queue, item 5 (39a): the verbs by meaning, from meanings.json's classes (markOff: tick, check,
+// cross, strike; doneWords: done, finished, complete, completed); the title in the slot stays exact.
+const OFF = VERB_CLASSES.markOff.join('|'), DONE = VERB_CLASSES.doneWords.join('|'), HAVE_DONE = VERB_CLASSES.doneWords.filter((w) => w !== 'complete').join('|');
 const FRAMES = [
-  /^(?:tick|check|cross) (?<it>it|that) off$/,
-  /^(?:tick|check|cross) off (?<slot>.+)$/,
-  /^(?:tick|check|cross) (?<slot>.+) off$/,
-  /^mark (?<it>it|that) (?:as )?done$/,
-  /^mark (?<slot>.+?) (?:as )?done$/,
-  /^(?<it>thats|its|that ones) done$/,
-  /^(?<slot>.+) is done$/,
-  /^(?:ive|i have) finished (?<slot>.+)$/,
-  /^(?:im|i am) done with (?<it>it|that)$/,
-  /^(?:im|i am) done with (?<slot>.+)$/,
+  new RegExp(`^(?:${OFF}) (?<it>it|that) off$`),
+  new RegExp(`^(?:${OFF}) off (?<slot>.+)$`),
+  new RegExp(`^(?:${OFF}) (?<slot>.+) off$`),
+  new RegExp(`^mark (?<it>it|that) (?:as )?(?:${DONE})$`),
+  new RegExp(`^mark (?<slot>.+?) (?:as )?(?:${DONE})$`),
+  new RegExp(`^(?<it>thats|its|that ones) (?:${DONE})$`),
+  new RegExp(`^(?<slot>.+) is (?:${DONE})$`),
+  new RegExp(`^(?:ive|i have) (?:${HAVE_DONE}) (?<slot>.+)$`),
+  new RegExp(`^(?:im|i am) (?:done|finished) with (?<it>it|that)$`),
+  new RegExp(`^(?:im|i am) (?:done|finished) with (?<slot>.+)$`),
 ];
 // What may follow a title in the slot without making it another thing: a description of it ("the test number one that
 // we had scheduled for today"), or the day.
@@ -62,7 +66,7 @@ export function firstClause(text, fill = SMALL_WORDS) {
     i = m.index + tok.length;
   }
   const after = raw.slice(i);
-  const cut = /[.?!;]|,\s|\s(?:because|cause|since)\s|\sas\s(?!done\b)|\s[-–—]\s/iu.exec(after);
+  const cut = new RegExp(`[.?!;]|,\\s|\\s(?:because|cause|since)\\s|\\sas\\s(?!(?:${DONE})\\b)|\\s[-–—]\\s`, 'iu').exec(after); // "as done" (and the other done words) doesn't end it
   return cut ? [raw.slice(0, i + cut.index), after.slice(cut.index).replace(/^[\s.?!;,:–—-]+/u, '')] : [raw, ''];
 }
 /** Whether what follows the first clause asks for nothing: no question mark, no request said to him, and no clause of

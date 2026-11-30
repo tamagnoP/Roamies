@@ -1622,6 +1622,10 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
                 to_voice(app, &json!({ "cmd": "mute", "on": mute }));
                 let sound = msg.get("sound").and_then(Value::as_bool).unwrap_or(true);
                 to_voice(app, &json!({ "cmd": "sound", "on": sound }));
+                // Local-only build (the owner's second queue, item 5): the words the recogniser is told to expect.
+                if let Some(words) = msg.get("context").filter(|v| v.is_array()) {
+                    to_voice(app, &json!({ "cmd": "context", "words": words }));
+                }
             } else {
                 stop_voice(app);
             }

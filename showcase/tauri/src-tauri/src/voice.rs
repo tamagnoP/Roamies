@@ -306,6 +306,11 @@ fn stand_heard(app: &AppHandle, text: &str) {
 fn handle_voice(app: &AppHandle, msg: Value) {
     let mut ui = msg.clone();
     ui["kind"] = json!("voice");
+    // Local-only build (the owner's second queue, item 5): the recogniser's alternatives go to the sidecar only, for
+    // matching what he meant; no page is given them.
+    if let Some(o) = ui.as_object_mut() {
+        o.remove("alts");
+    }
     if msg.get("type").and_then(Value::as_str) == Some("buddy") {
         to_sidekick_buddy(app, &msg);
         return;
@@ -369,7 +374,7 @@ fn handle_voice(app: &AppHandle, msg: Value) {
             }
             to_overlays(app, &ui);
             // area: the part of the screen marked with the pen while talking (a PNG, its rect and the strokes).
-            to_sidecar(app, &json!({ "type": "voice", "text": msg.get("text"), "area": msg.get("area"), "ms": msg.get("ms"), "via": msg.get("via"), "window": msg.get("window") }));
+            to_sidecar(app, &json!({ "type": "voice", "text": msg.get("text"), "area": msg.get("area"), "ms": msg.get("ms"), "via": msg.get("via"), "window": msg.get("window"), "alts": msg.get("alts") }));
         }
         Some("error") => {
             let mut m = msg.clone();
