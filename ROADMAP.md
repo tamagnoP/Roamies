@@ -2556,6 +2556,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   - While one isn't in the file: the stricter of its default and what the menu had (kept once in sidekick.json under
     `moved`), with one start-up line naming what to add. While the file can't be used: the strict side.
   - `shortcuts` (talk, typeToAsk, show, askAboutArea, list) in settings.json; the guide's keys step only shows them.
+- **2026-11-29, the owner's queue, item 7** (tokens), on `tokens-report`: report only, nothing built (report
+  `2026-11-29_1432_queue-item-7-tokens-report.md`). Measured with the stand-in claude program: instructions about
+  4,800 tokens, tool definitions about 8,900 (draw 3,600), first live block about 1,450, handover about 250; the
+  per-request list of 2026-11-28 waits for his yes to read the ledger.
 - **2026-11-29, the owner's queue, item 8a** (feature 44, company), on `company`, not merged (waits for his review with
   8b to 8d): the plan of 2026-11-28 19:41 with his answer 5. Matched by code before the settings gate; neutral lines by
   kind of line, at the speaker (`screen`), the beats as they are; the same line not again within 30 s; replies in the
@@ -2598,10 +2602,6 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   "named lately" the whole title only (Q11); the Show question closes when the block starts (Q12); welcome back spoken
   and naming its reminder (Q13, Q14); the welcome-back edge case can happen with real input and is fixed (only stand
   down ending by itself counts in an absence).
-- **2026-11-29, the owner's queue, item 7** (tokens), on `tokens-report`: report only, nothing built (report
-  `2026-11-29_1432_queue-item-7-tokens-report.md`). Measured with the stand-in claude program: instructions about
-  4,800 tokens, tool definitions about 8,900 (draw 3,600), first live block about 1,450, handover about 250; the
-  per-request list of 2026-11-28 waits for his yes to read the ledger.
 
 ## 6. Still to test
 
