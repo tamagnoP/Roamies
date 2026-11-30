@@ -9,7 +9,9 @@
 //     microphone ("speaking.quietInCalls"). Why each thing waited is logged as one word: stood, off, away, call, budget,
 //     gap.
 //   - One unasked line a minute (the owner, queue item 8, answer 7): anything else due within GAP_SECONDS of the last
-//     one given waits here too (gap). Reminders never come here, so they are never delayed by it.
+//     one given waits here too (gap). Reminders never come here, so they are never delayed by it. What waits for the gap
+//     alone comes by itself once the minute has passed, one at a time, most urgent first, when nothing else holds it
+//     (the owner, 2026-11-30, Q10: gapFree, asked every few seconds by sidekick.mjs).
 //   - The queue is given at the end of the owner's next exchange (a typed request's reply, or a spoken exchange's end),
 //     most urgent first (QUEUE_ORDER), at most "limits.queueGiveMost" each time, or when the owner asks "anything
 //     waiting?" (said alone, answered by the app). Giving it doesn't count against the budget.
@@ -134,8 +136,23 @@ export function createQuiet({ home = os.homedir(), settings = () => loadSettings
     return n;
   }
   const anything = () => cur.items.length > 0 || Object.keys(cur.stale).length > 0 || !!cur.stood;
+  /** The owner, 2026-11-30 (Q10): the most urgent item that waited for the one-a-minute gap only, once nothing holds
+   *  it any more (the minute passed, and no other reason applies now), taken out of the queue with one from the
+   *  hour's budget spent. → the item, or null. What went out of date is dropped first, as when the queue is given. */
+  function gapFree() {
+    if (!cur.items.some((i) => i.why === 'gap')) return null;
+    prune();
+    const order = (i) => QUEUE_ORDER.indexOf(i.kind);
+    const item = cur.items.filter((i) => i.why === 'gap').sort((a, b) => order(a) - order(b) || a.at - b.at)[0];
+    if (!item || reason(item.kind)) return null;
+    cur.items = cur.items.filter((i) => i !== item);
+    cur.hour = [...lastHour(), now()];
+    save();
+    log('quiet_gap_given', { kind: item.kind });
+    return item;
+  }
   return {
-    reason, offer, hold, spend, prune, count,
+    reason, offer, hold, spend, prune, count, gapFree,
     has: (fn) => cur.items.some(fn),
     /** Stand down has ended: what it stopped is said with the queue. */
     stoodDown(counts = {}) {

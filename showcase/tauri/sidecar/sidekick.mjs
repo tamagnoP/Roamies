@@ -3381,6 +3381,9 @@ if (startTrouble) skipped('calendar'); else calStart();
 // comes before the calendar's lines.
 const queueIdle = () => calQuiet() && !pi.bubble() && !answers.open() && !flow.open() && !flow.window() && !reviewing && !checking;
 setInterval(() => whenReadable('quiet queue', () => (queue.ready() && queueIdle() ? quietGive('exchange') : Promise.resolve(false)).then((gave) => { if (!gave) return calShow(); })), 3000);
+// Local-only build (the owner, 2026-11-30, Q10): what waited for the one-a-minute gap alone comes by itself once the
+// minute has passed and nothing else holds it (quiet.mjs gapFree); not while welcome back settles or the queue is given.
+setInterval(() => whenReadable('quiet queue', () => { if (welcomeWaiting || quietGiving || !queueIdle()) return; const i = queue.gapFree(); if (i) return giveItem(i).catch((e) => console.error('quiet queue', e)).finally(() => queueCount()); }), 3000);
 // Local-only build (feature 18): to-dos finished since the last check get their Done line in the daily note.
 // The open items whose to-do is done, or whose box was ticked in a recent daily note, are closed.
 // Feature 25: a to-do whose box was ticked in the Plan is marked done; then the check-ins and deadlines at risk.

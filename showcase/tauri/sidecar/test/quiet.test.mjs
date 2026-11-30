@@ -196,5 +196,37 @@ const put = (o) => fs.writeFileSync(file, JSON.stringify(o));
   assert.equal(quietSummary({ stale: { selfCheck: 2 } }), 'Dropped as out of date: 2 self-check lines.');
 }
 
+// the owner, 2026-11-30 (Q10): what waits for the gap alone comes by itself once the minute has passed, one at a time,
+// most urgent first, only when nothing else holds it; what waits for another reason doesn't
+{
+  let t = new Date(2026, 10, 28, 10, 0).getTime();
+  const logs = [], flags = { stood: false };
+  const q = createQuiet({ home, log: (k, d) => logs.push([k, d]), now: () => t, stood: () => flags.stood });
+  put(made); q.take(99);
+  assert.equal(q.gapFree(), null, 'nothing waits');
+  assert.equal(q.offer({ kind: 'notice', text: 'First.' }), true);
+  t += 10_000; assert.equal(q.offer({ kind: 'notice', text: 'Second.' }), false);
+  t += 5_000; assert.equal(q.offer({ kind: 'checkIn', data: { name: 'c' } }), false);
+  assert.equal(q.gapFree(), null, 'within the minute: still waits');
+  t += 46_000;
+  flags.stood = true; assert.equal(q.gapFree(), null, 'stood down: held'); flags.stood = false;
+  const one = q.gapFree();
+  assert.equal(one.kind, 'checkIn', 'the most urgent first'); assert.deepEqual(logs.at(-1), ['quiet_gap_given', { kind: 'checkIn' }]);
+  assert.equal(q.count(), 1); assert.equal(q.gapFree(), null, 'the next waits for its own minute');
+  t += 30_000; assert.equal(q.offer({ kind: 'notice', text: 'Third.' }), false);
+  t += 31_000;
+  assert.equal(q.gapFree().text, 'Second.', 'a minute later, the next, oldest first within a kind');
+  t += 61_000;
+  assert.equal(q.reason('notice'), 'budget', 'three given this hour');
+  assert.equal(q.gapFree(), null, 'held by the budget now: it stays for the next exchange');
+  assert.equal(q.count(), 1);
+  t += 3600_000;
+  q.hold({ kind: 'review', data: {} }, 'budget');
+  assert.equal(q.gapFree().text, 'Third.', 'the budget free again: the gap item comes');
+  assert.equal(q.gapFree(), null, 'what waited for the budget is never taken by it'); assert.equal(q.count(), 1);
+  const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /if \(welcomeWaiting \|\| quietGiving \|\| !queueIdle\(\)\) return; const i = queue\.gapFree\(\); if \(i\) return giveItem\(i\)/, 'asked every few seconds, not while welcome back settles or the queue is given');
+}
+
 fs.rmSync(home, { recursive: true, force: true });
 console.log('quiet queue tests: passed');

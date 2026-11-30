@@ -1187,7 +1187,10 @@ Everything Roamies says or shows unasked goes through one gate (`quiet.mjs`). It
 4. no other app is using a microphone, with `speaking.quietInCalls` on;
 5. fewer than `speaking.perHour` (3) things were given unasked in the last hour, spoken or shown;
 6. nothing was given unasked in the last minute (the owner, queue item 8, answer 7): one unasked line a minute.
-   Anything else due in that minute waits. Reminders you set are never delayed by it.
+   Anything else due in that minute waits. Reminders you set are never delayed by it. What waited for this rule
+   alone comes by itself once the minute has passed, one thing at a time, most urgent first, when none of the other
+   rules holds it then (the owner, 2026-11-30); logged `quiet_gap_given {kind}`. Held by another rule, it waits for
+   your next exchange or "anything waiting?" as before.
 
 Anything else waits in the **quiet queue**: nothing is said, nothing is shown, and the character carries a small
 count (hidden while stood down). The log says which rule held it back, as one word: `quiet_queued {kind, why}` with
