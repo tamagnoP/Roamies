@@ -827,6 +827,18 @@ After your answers of 2026-11-29 (the queue, item 1):
 8. **The setup guide.** Open Sign In… → the guide. The "Edit files and run commands" row should read as text with
    no switch, and the Shortcuts step should show your keys with their setting names and no Change buttons.
 
+### Small things on `next` (the owner's second queue, item 1, 2026-11-30)
+
+1. **An early edit.** Start Roamies, and within 20 seconds set `"muteWhileTalking"` to the other value and save.
+   Within 30 seconds of the save the menu shows the new value (item 9's failure 2).
+2. **Auto-Listen alone.** With `"autoListenQuestions": true` in settings.json, ask by voice something Jarvis answers
+   with a question. The microphone opens for the answer whatever the menu's old Auto-Listen had.
+3. **"Half past four" at night.** After 16:30, say "Remind me at half past four to pick up the parcel." You should
+   see "… tomorrow at 16:30.". Say "Remind me at half past four in the morning to …": 04:30.
+4. **The matrix.** Ask "How do my to-dos sort in the matrix?". Jarvis says the numbers and doesn't offer the details.
+5. **A private to-do on a fresh setup** (only with a throwaway home, never yours): the first-time question shows
+   "1 private to-do", never its title, and says only the count.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.
