@@ -518,7 +518,8 @@ cp ~/Documents/roamies-pi/settings.json ~/Documents/roamies-pi/settings.backup.j
     You should see: nothing said. Requests are answered. At the next start, the usual notice names `closingReply`.
     Set it back.
 11. **A protecting setting taken out:** delete the `"findDrives"` line (mind the comma before it) and save.
-    You should see, once: "findDrives was taken out of settings.json, so it now takes its default: true." Requests
+    You should see, once: "findDrives was taken out of settings.json, so it now takes its default: true." (within a
+    minute, when something else was said unasked just before: one unasked line a minute). Requests
     are answered. Put the line back: nothing is said.
 12. **The log, then clean up.** In the activity log, `~/.gg/sidekick/logs/<today>.log`: `settings_refused`,
     `settings_reminder`, one `settings_unreadable` for each kind skipped, and no `uncaught`, `error prompt`,
