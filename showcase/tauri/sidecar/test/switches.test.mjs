@@ -145,6 +145,7 @@ assert.match(side, /allowActions: \(\) => moved\(\)\.allowActions,/, 'the tools 
 assert.match(side, /enabled: VOICE_OK && m\.talkKeys && voiceReady\(\), mute: m\.muteWhileTalking,/, 'the voice helper is told both');
 assert.match(side, /sendSharing\(\); followMoved\(\); \}, 30_000\)/, 'and again within 30 s of a change, with the sharing setting');
 assert.match(side, /if \(now !== movedSent\) \{ movedSent = now; voiceConfig\(\); menu\(\); \}/);
+assert.match(side, /^voiceConfig\(\); followMoved\(\);/m, 'the first reading is taken at start, so an edit in the first 30 s is seen (the owner, 2026-11-30)');
 assert.match(side, /JSON\.stringify\(keys\(\)\) !== keysSent\)\) sendKeys\(\)/, 'shortcuts changed in the file reach the shell');
 assert.match(side, /'Voice is off\. To switch it on, set "talkKeys": true in settings\.json\.'/);
 assert.match(side, /switched OFF in settings\.json \("allowActions"; tell the user they can switch it on there if they want it\)/);

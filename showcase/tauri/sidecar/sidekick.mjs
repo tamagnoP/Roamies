@@ -895,7 +895,8 @@ function sendSharing() {
   if (hide !== sharingSent) { sharingSent = hide; send({ type: 'mission_sharing', hide }); }
 }
 /** Local-only build (queue item 5): when the four switches in settings.json change, the voice helper is told again
- *  (talkKeys, muteWhileTalking) and the menu shows them; checked with the sharing setting, every 30 seconds. */
+ *  (talkKeys, muteWhileTalking) and the menu shows them; checked with the sharing setting, every 30 seconds. The first
+ *  call, at start, takes the first reading (the owner, 2026-11-30). */
 let movedSent = null;
 function followMoved() {
   const now = JSON.stringify(moved());
@@ -3133,7 +3134,7 @@ logLine('start', { version: VERSION, platform: process.platform, ...(LINUX ? { s
 pruneLogs(); pruneUsage();
 midnightClean();
 // Local-only build: no update checks.
-voiceConfig();
+voiceConfig(); followMoved(); // Local-only build (the owner, 2026-11-30): the four switches' first reading is taken at start, so an edit in the first 30 s is followed
 // First run (or setup never finished): open the guide.
 // v2 added the "Control apps" (Accessibility) permission: people who finished setup before that
 // get the guide once more, on the permissions step.
