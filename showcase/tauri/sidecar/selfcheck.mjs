@@ -14,8 +14,9 @@
 //     the folders, the disk and the policy file read again.
 //   - The vault (the owner, 2026-11-30): the folder set in settings.json, whether or not Obsidian ever opened it
 //     (.obsidian is not looked at). It counts as gone when the folder, once seen, isn't there, or when it is there but
-//     what Roamies wrote in it is missing: the daily-note folder, once a daily note (YYYY-MM-DD.md) was seen in it. An
-//     empty or brand-new vault is not a problem. The project counts as gone once it was seen; each folder in
+//     what Roamies wrote in it is missing: its daily-note folder holds no daily note (YYYY-MM-DD.md) from before today,
+//     once one was seen there. Roamies writes today's note again in a vault folder made anew, so today's doesn't count.
+//     An empty or brand-new vault is not a problem. The project counts as gone once it was seen; each folder in
 //     "projects" always.
 //
 // The policy file (guarantee 12): only four values are read from it, env.ANTHROPIC_BASE_URL and the three
@@ -130,13 +131,14 @@ export function readPolicy(file = POLICY_FILE, read = (f) => fs.readFileSync(f, 
  * write(entry): the "selfCheck" entry of state.json ({ said: { kind: day }, granted: { perm: true }, seen: { vault,
  * project } }). calendar(): { linked, closed }. offer(item): quiet.mjs's gate (via sidekick.mjs's unasked). parts():
  * what is set up, for the all-well sentence. log(kind, data). fsx: { exists(path), free(path), dated(dir) } for the
- * folders and the disk (dated: a daily note, YYYY-MM-DD.md, is in it); policy(): readPolicy().
+ * folders and the disk (dated: the names of the daily notes, YYYY-MM-DD.md, in it; [] when there are none or it isn't
+ * there); policy(): readPolicy().
  * → { note(kind, problem|null), perms(reading), check(by), answer(), current(), state(), give(kinds) }
  */
 export function createSelfCheck({
   settings, trouble = () => null, read = () => undefined, write = () => {}, calendar = () => ({ linked: false, closed: false }),
   offer = () => {}, parts = () => ({}), log = () => {}, now = () => Date.now(), signInWhere = undefined,
-  fsx = { exists: (p) => fs.existsSync(p), free: (p) => { const s = fs.statfsSync(p); return s.bavail * s.bsize; }, dated: (d) => { try { return fs.readdirSync(d).some((f) => DATED.test(f)); } catch { return false; } } },
+  fsx = { exists: (p) => fs.existsSync(p), free: (p) => { const s = fs.statfsSync(p); return s.bavail * s.bsize; }, dated: (d) => { try { return fs.readdirSync(d).filter((f) => DATED.test(f)); } catch { return []; } } },
   policy = () => readPolicy(), home = '/',
 } = {}) {
   const blank = () => ({ said: {}, granted: {}, seen: {} });
@@ -150,14 +152,15 @@ export function createSelfCheck({
   /** The folders, the disk and the policy file: read now. */
   function cheap(s) {
     const out = [];
-    // there: what shows it is the folder it was. The vault: the folder itself, and the daily-note folder once a daily
-    // note was seen in it (Roamies makes both again when it writes a note, so a vault moved away shows first as its
-    // daily-note folder missing). The project: the folder itself.
+    // there: what shows it is the folder it was. The vault: the folder itself, and the daily notes before today once
+    // one was seen (Roamies makes the folders again, with today's note, when it writes it, so a vault moved away shows
+    // as those notes missing). The project: the folder itself.
     const seen = (key, p, there) => { if (fsx.exists(there)) { if (kept.seen[key] !== p) { kept.seen[key] = p; save(); } return true; } return kept.seen[key] !== p; };
     if (s.vault) {
-      const daily = path.join(s.vault, s.dailyFolder ?? 'Daily');
-      if (kept.seen.daily !== daily && fsx.exists(daily) && fsx.dated?.(daily)) { kept.seen.daily = daily; save(); }
-      const folder = seen('vault', s.vault, s.vault), notes = kept.seen.daily !== daily || fsx.exists(daily);
+      const daily = path.join(s.vault, s.dailyFolder ?? 'Daily'), today = `${dayKey(now(), turn())}.md`;
+      const before = (() => { try { return (fsx.dated?.(daily) ?? []).filter((f) => f < today).length; } catch { return 0; } })();
+      if (before && kept.seen.daily !== daily) { kept.seen.daily = daily; save(); }
+      const folder = seen('vault', s.vault, s.vault), notes = kept.seen.daily !== daily || before > 0;
       if (!folder || !notes) out.push({ kind: 'vault', path: s.vault });
     }
     if (s.project && !seen('project', s.project, s.project)) out.push({ kind: 'project', path: s.project });

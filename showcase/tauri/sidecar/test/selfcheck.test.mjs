@@ -94,14 +94,17 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
 // ---- the check: once a day per kind across the day turn; what says itself; the switch; folders once seen;
 // the owner, 2026-11-30 (Q8): the vault folder itself gone, once seen; a folder never seen is not a problem
 {
-  const there = new Set(['/v']); let state;
-  const mk = (vault) => createSelfCheck({ settings: () => ({ vault, dailyFolder: 'Notes', projects: [], selfCheck: { on: true, everyMinutes: 15, diskFreeGB: 0 }, calendar: { dayTurnsAt: 240 } }),
-    read: () => state, write: (v) => { state = v; }, fsx: { exists: (p) => there.has(p), free: () => Infinity, dated: () => true }, policy: () => null });
+  const there = new Set(['/v']); let state, t = new Date(2026, 10, 29, 12, 0).getTime(), notes = ['2026-11-28.md'];
+  const mk = (vault) => createSelfCheck({ now: () => t, settings: () => ({ vault, dailyFolder: 'Notes', projects: [], selfCheck: { on: true, everyMinutes: 15, diskFreeGB: 0 }, calendar: { dayTurnsAt: 240 } }),
+    read: () => state, write: (v) => { state = v; }, fsx: { exists: (p) => there.has(p), free: () => Infinity, dated: (d) => (there.has(d) ? notes : []) }, policy: () => null });
   assert.deepEqual(mk('/never').check('timer'), [], 'never seen: brand-new, not gone');
   const c = mk('/v'); assert.deepEqual(c.check('timer'), []);
   there.delete('/v'); assert.deepEqual(c.check('timer').map((p) => p.kind), ['vault'], 'the folder gone');
   there.add('/v'); there.add('/v/Notes'); assert.deepEqual(c.check('timer'), []); assert.equal(state.seen.daily, '/v/Notes', 'the dailyFolder setting decides the folder');
   there.delete('/v/Notes'); assert.deepEqual(c.check('timer').map((p) => p.kind), ['vault'], 'the folder there, what Roamies wrote in it gone');
+  there.add('/v/Notes'); notes = ['2026-11-29.md']; assert.deepEqual(c.check('timer').map((p) => p.kind), ['vault'], 'made anew with today\'s note only: gone');
+  t += 864e5; notes = ['2026-11-29.md', '2026-11-30.md'];
+  assert.deepEqual(c.check('timer'), [], 'known limit: the next day, the note Roamies wrote the day before in the folder made anew counts');
 }
 
 // permissions once given; the log has kinds and counts only
@@ -109,12 +112,12 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   let t = new Date(2026, 10, 29, 10, 0).getTime();
   const base = { vault: '/home/v', project: '/home/p', projects: ['/home/x'], selfCheck: { on: true, everyMinutes: 15, diskFreeGB: 10 }, calendar: { dayTurnsAt: 240 } }; // minutes, as loadSettings gives it
   let set = { ...base }, broken = null, state, free = 50 * GB, pol = null, cal = { linked: true, closed: false };
-  const there = new Set(['/home/v', '/home/p', '/home/x']), dated = new Set(), asked = [];
+  const there = new Set(['/home/v', '/home/p', '/home/x']), notes = new Map(), asked = [];
   const offered = [], logs = [];
   const make = () => createSelfCheck({
     settings: () => { if (broken) throw new Error('broken'); return set; }, trouble: () => broken,
     read: () => state, write: (v) => { state = v; }, calendar: () => cal, offer: (i) => offered.push(i), log: (k, d) => logs.push([k, d]), now: () => t,
-    fsx: { exists: (p) => { asked.push(p); return there.has(p); }, free: () => free, dated: (d) => dated.has(d) }, policy: () => pol,
+    fsx: { exists: (p) => { asked.push(p); return there.has(p); }, free: () => free, dated: (d) => (there.has(d) ? notes.get(d) ?? [] : []) }, policy: () => pol,
   });
   let c = make();
   assert.deepEqual(c.check('start'), [], 'all well');
@@ -124,11 +127,12 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   // looked at; the daily-note folder counts once a daily note was seen in it
   assert.ok(!asked.some((p) => p.includes('.obsidian')), '.obsidian is not looked at');
   there.add('/home/v/Daily'); assert.deepEqual(c.check('timer'), [], 'a daily-note folder with no note yet: well');
-  assert.equal(state.seen.daily, undefined, 'not counted before a note is in it');
-  dated.add('/home/v/Daily'); assert.deepEqual(c.check('timer'), []);
-  assert.equal(state.seen.daily, '/home/v/Daily', 'a daily note seen: the folder counts from now');
+  notes.set('/home/v/Daily', ['2026-11-29.md', 'Ideas.md']); assert.deepEqual(c.check('timer'), []);
+  assert.equal(state.seen.daily, undefined, 'today\'s note alone (and other notes) doesn\'t count');
+  notes.set('/home/v/Daily', ['2026-11-28.md', '2026-11-29.md']); assert.deepEqual(c.check('timer'), []);
+  assert.equal(state.seen.daily, '/home/v/Daily', 'a daily note from before today seen: the folder counts from now');
   // a folder gone that was there; the disk low; Super Productivity closed: one item, three kinds
-  there.delete('/home/v/Daily'); free = 3 * GB; // the vault renamed; Roamies made the vault folder again: its daily-note folder is gone
+  notes.set('/home/v/Daily', ['2026-11-29.md']); free = 3 * GB; // the vault renamed; Roamies made it again with today's note: the earlier notes are gone
   cal = { linked: true, closed: true };
   t += 15 * 60_000;
   assert.deepEqual(c.check('timer').map((p) => p.kind), ['superProductivity', 'vault', 'disk']);
@@ -146,10 +150,11 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   assert.equal(offered.length, 2, 'not again after a restart');
   // the day turns at 04:00 (not midnight): at 01:00 it is still the same day; at 04:01, said again
   t = new Date(2026, 10, 30, 1, 0).getTime(); c.check('timer'); assert.equal(offered.length, 2, 'before the day turn');
-  t = new Date(2026, 10, 30, 4, 1).getTime(); c.check('timer'); assert.equal(offered.length, 3, 'after it');
+  t = new Date(2026, 10, 30, 4, 1).getTime(); notes.set('/home/v/Daily', ['2026-11-30.md']); // made anew again today
+  c.check('timer'); assert.equal(offered.length, 3, 'after it');
   assert.deepEqual(offered[2].data.kinds, ['superProductivity', 'vault', 'disk', 'policy']);
   // give: worded again from what is still there; stale when none is
-  there.add('/home/v/Daily'); free = 50 * GB;
+  notes.set('/home/v/Daily', ['2026-11-28.md', '2026-11-30.md']); free = 50 * GB;
   assert.deepEqual(c.give(['vault', 'disk']), null, 'both gone: nothing to give');
   assert.equal(c.give(['vault', 'superProductivity']).said, words({ kind: 'superProductivity' }).line);
   c.check('timer');

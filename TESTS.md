@@ -906,8 +906,8 @@ about 8 minutes from now ("put <to-do> on the calendar at HH:MM for half an hour
 4. **The vault.** Rename the vault folder (in Finder) and wait for the next check. You should see "The vault isn't
    where it was, so notes can't be read or written there. Put it back, or change "vault" in settings.json." with the
    path, and hear it without the path. Name it back.
-   Then rename only the vault's daily-note folder (`Daily`, or your `dailyFolder`): the same line at the next check.
-   Name it back. Your vault has no `.obsidian` folder; that is not a problem.
+   Then rename only the vault's daily-note folder (`Daily`, or your `dailyFolder`): the same line at the next check
+   (on a new day, or it was said already today). Name it back. Your vault has no `.obsidian` folder; that is not a problem.
 5. **Spoken.** Hold ⌃⌥ and say "Jarvis, is everything all right?". The answer is spoken.
 6. **Must not.** Say "is everything all right with the report?": it goes to Jarvis as an ordinary question.
 7. **Mission Control.** Overview: the Self-check box beside Systems, with "checked HH:MM". Opening it changes nothing

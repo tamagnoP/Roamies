@@ -41,8 +41,9 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 const file = path.join(dir, 'settings.json'), good = fs.readFileSync(file, 'utf8');
-// Seen before: the vault folder (now gone) and Screen Recording (now not given).
-fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ selfCheck: { said: {}, granted: { screen: true, accessibility: true, microphone: true }, seen: { vault } } }));
+// Seen before: the vault folder with earlier daily notes in it (now gone; Roamies makes it again with today's note) and
+// Screen Recording (now not given).
+fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ selfCheck: { said: {}, granted: { screen: true, accessibility: true, microphone: true }, seen: { vault, daily: path.join(vault, 'Daily') } } })); // the owner, 2026-11-30 (Q8): earlier daily notes had been seen in it
 fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [] }));
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'voice' }));
 const PERMS = { type: 'perms', mic: 'granted', speech: 'granted', speechNeeded: true, screen: 'unknown', accessibility: 'granted' };
