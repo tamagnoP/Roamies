@@ -1655,6 +1655,7 @@ Every numbered feature still to build is in section 3. What is left here is park
 | Never-look list by window title | Idea | Would cover a password manager or bank opened as a web page. Less reliable than app names. |
 | Write access to more than one project per task | Not needed | Writes stay in the current project and its subfolders. |
 | Local model for Roamies | Set aside as the everyday model; viable offline | The large model was too slow (decisions log, 2026-11-11), and Claude stays. A small model was measured from 2026-11-16; Gemma 4 E4B with the code check is the choice for offline mode (23) since 2026-11-26 (E2B from 2026-11-19). |
+| Code chooses the model per request | Idea (the owner, 2026-11-30; second queue, item 6, point 7) | A plain question to a faster Claude model, a hard one to the stronger. Recorded only: to weigh once the one bench for both models (point 6 of the same plan) exists. Not planned, not built. |
 | Hard lock on `settings.json` (`chflags uchg`) | Known, not used | Optional extra; the code change and sandbox are the real protection. |
 | Hardening: pi's signals limited to what pi started | Not built; to be designed together (the owner, 2026-11-24) | The sandbox (`(allow default)`, no `signal` rule) doesn't stop pi's commands from signalling the owner's other processes, Roamies' included. A rule limiting signals to what pi started would fix that, but then the leftovers record (`leftovers.mjs`), which pi's commands can append to, would be a way round it, and the watcher's script (`WATCH_SCRIPT` in `pi.mjs`) would need the same exclusions as the sidecar (it does not leave Roamies' own groups alone). |
 
@@ -2598,6 +2599,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   "named lately" the whole title only (Q11); the Show question closes when the block starts (Q12); welcome back spoken
   and naming its reminder (Q13, Q14); the welcome-back edge case can happen with real input and is fixed (only stand
   down ending by itself counts in an absence).
+- **2026-11-30, the owner's second queue, item 6** (plan only, on `catalogue-plan`; nothing built): the tool
+  catalogue, the local model first, and six ways for code to help both models, planned on top of queue item 10's
+  plan (`~/Documents/roamies-reports/2026-11-30_2258_queue2-item-6-catalogue-plan.md`). Measured for it: 46 tools on
+  `understanding` (41 on `next`), 37,827 characters, about 9,500 tokens a call, `draw` alone 14,411 characters; a
+  proposed core of 26 tools is 12,480 characters (about 3,100 tokens). The local route's opening is 14 tools, about
+  1,100 tokens with its prompt. Point 7 (code choosing the model) is recorded under "Later and parked" only.
 
 ## 6. Still to test
 
