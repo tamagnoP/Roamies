@@ -154,6 +154,14 @@ assert.equal(await cal.offerStart(), false);
 assert.match(asked.at(-1), /^Put my to-do list in Super Productivity\? 2 to-dos, each as a task there:\n- Write the paper @tomorrow #urgent \+work\n- Answer Ana$/, 'the count and the titles; the reminder isn\'t one of them');
 assert.deepEqual(writes(), []); assert.equal(state()?.started ?? false, false);
 assert.equal(await cal.tools.find((t) => t.name === 'sync_todos').execute({}), 'They didn\'t say yes, so nothing was added to Super Productivity.');
+// the owner, 2026-11-30 (item 9, Q3): a private to-do is counted, never named, shown or spoken
+{ const secret = add('Dr Lee'); secret.private = true;
+  await cal.offerStart();
+  assert.match(asked.at(-1), /^Put my to-do list in Super Productivity\? 3 to-dos, each as a task there:\n- Write the paper @tomorrow #urgent \+work\n- Answer Ana\n1 private to-do$/);
+  assert.ok(!askedFull.at(-1).placeholder.includes('Dr Lee') && !String(askedFull.at(-1).spoken).includes('Dr Lee'), 'not shown, not spoken');
+  const two = add('Dr Lee again'); two.private = true;
+  await cal.offerStart(); assert.match(asked.at(-1), /\n2 private to-dos$/);
+  list.splice(list.indexOf(secret), 1); list.splice(list.indexOf(two), 1); }
 answer = 'yes';
 assert.equal(await cal.offerStart(), true);
 assert.equal(state().started, true);

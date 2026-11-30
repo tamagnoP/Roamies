@@ -2101,7 +2101,8 @@ request fails with a network error before any reply; and in private mode. A slow
   a list or a count of the to-dos (a list tool, or a reply that counts them) the app adds one line of its own: how
   many private to-dos or reminders there are, and that only the local model can show them. Private exchanges are summarised by the local model only, into the
   daily note with a mark Claude's note tools leave out. You lift the mark by asking ("lift the private mark from
-  ..."), with a yes.
+  ..."), with a yes. The first-time question about putting the to-do list in Super Productivity
+  counts a private to-do ("1 private to-do") and never shows or says its title (the owner, 2026-11-30).
 - **What the local model can do.** Your to-dos and reminders, the calendar, notes, today's daily note when you ask,
   reading and finding a file in your project folders (feature 14, see "Reading your files"), and opening an app by
   name. A change it chooses is shown as a question and saved only on your yes

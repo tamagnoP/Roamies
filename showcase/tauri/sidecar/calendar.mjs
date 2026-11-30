@@ -673,19 +673,22 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return true;
   }));
 
-  /** The first time: the to-dos that would be put in the app, or null when that's settled or the app isn't there. */
+  /** The first time: the to-dos that would be put in the app ({ text, private }), or null when that's settled or the
+   *  app isn't there. */
   async function firstRun() {
     if (get().started || !(await there())) return null;
     const open = (await todos.all()).filter((t) => t.status === 'open' && t.kind === 'commitment');
     if (!open.length) { await inTurn(() => edit((cal) => { cal.started = true; })); return null; }
-    return open.map((t) => t.text);
+    return open.map((t) => ({ text: t.text, private: !!t.private }));
   }
-  /** Shows the count and the titles, and waits for a yes. Nothing is created before it. → true when it's on. */
+  /** Shows the count and the titles, and waits for a yes. Nothing is created before it. A private to-do is counted,
+   *  never named, shown or spoken (the owner, 2026-11-30: "1 private to-do"). → true when it's on. */
   async function offerStart(signal, kept = null) {
     const titles = await firstRun();
     if (get().started) return true;
     if (!titles) return false;
-    const a = await yesTo({ placeholder: `Put my to-do list in Super Productivity? ${titles.length} to-do${titles.length === 1 ? '' : 's'}, each as a task there:\n${titles.map((t) => `- ${t}`).join('\n')}`, choices: ['Add them', 'Not now'], spoken: `Put my to-do list in Super Productivity? ${titles.length} to-do${titles.length === 1 ? '' : 's'}.`, pending: keep(kept, 'start', 'Put the to-do list in Super Productivity?', {}) }, signal);
+    const named = titles.filter((t) => !t.private).map((t) => `- ${t.text}`), hidden = titles.length - named.length;
+    const a = await yesTo({ placeholder: `Put my to-do list in Super Productivity? ${titles.length} to-do${titles.length === 1 ? '' : 's'}, each as a task there:\n${[...named, ...(hidden ? [`${hidden} private to-do${hidden === 1 ? '' : 's'}`] : [])].join('\n')}`, choices: ['Add them', 'Not now'], spoken: `Put my to-do list in Super Productivity? ${titles.length} to-do${titles.length === 1 ? '' : 's'}.`, pending: keep(kept, 'start', 'Put the to-do list in Super Productivity?', {}) }, signal);
     if (!a) return false;
     await inTurn(() => edit((cal) => { cal.started = true; }));
     log('calendar_started', { todos: titles.length });
