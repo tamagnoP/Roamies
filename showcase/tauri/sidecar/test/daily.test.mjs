@@ -181,6 +181,19 @@ for (const [said, want] of [
   ['leave it', 'leave'], ['Not now.', 'leave'], ['drop it', 'drop'], ['let it go', 'drop'],
   ['today at 9', null], ['next friday', 'next'], ['next week', null], ['banana', null], ['tomorrow at 25', null], ['', null], ['delete it', null], ['mark it done', null],
 ]) assert.equal(when(said), want, said);
+// The owner, 2026-11-30 (item 9, Q2): an hour from 1 to 6 with no am, pm, "in the morning" or "tonight" is the afternoon,
+// whatever the working day; tomorrow afternoon when it has passed today. At 23:39, with a working day of 00:05 to 23:59
+// (item 9's run), "half past four" was 04:30.
+{ const at2339 = at(26, 23, 39), early = (text, dayStart = 5, dayEnd = 1439, now = at2339) => { const r = parseWhen(text, { now, dayStart, dayEnd }); return r?.kind === 'at' ? new Date(r.start).toString().slice(0, 21) : r; };
+  assert.equal(early('half past four'), 'Fri Nov 27 2026 16:30', 'said at night: tomorrow afternoon');
+  assert.equal(early('at 1'), 'Fri Nov 27 2026 13:00'); assert.equal(early('six thirty'), 'Fri Nov 27 2026 18:30'); assert.equal(early('quarter to six'), 'Fri Nov 27 2026 17:45');
+  assert.equal(early('half past four', 5, 1439, at(26, 10, 0)), 'Thu Nov 26 2026 16:30', 'in the morning: this afternoon');
+  assert.equal(early('half past four in the morning'), 'Fri Nov 27 2026 04:30', '"in the morning" is the morning');
+  assert.equal(early('4:30 am'), 'Fri Nov 27 2026 04:30'); assert.equal(early('at 5am'), 'Fri Nov 27 2026 05:00');
+  assert.equal(early('at 6', 360, 1080, at(26, 5, 0)), 'Thu Nov 26 2026 18:00', 'a working day from 06:00: "at 6" is still 18:00');
+  assert.equal(early('at 7'), 'Fri Nov 27 2026 07:00', '7 to 12: inside the working day, as before');
+  assert.equal(early('at 7', 540, 1080), 'Fri Nov 27 2026 07:00', '7 with neither inside the day: the morning, as before');
+  assert.equal(early('16:30'), 'Fri Nov 27 2026 16:30'); }
 
 // ---- the bubble: a click answers by position, what is said by parse()
 {

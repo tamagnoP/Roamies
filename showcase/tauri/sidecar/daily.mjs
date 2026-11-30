@@ -150,15 +150,17 @@ function timePart(str) {
   }
   return null;
 }
-/** The minutes after midnight a time means. Without am or pm, an hour from 1 to 12 is the one inside the working day
- *  (dayStart to dayEnd); when neither is, before 7 means the afternoon. */
+/** The minutes after midnight a time means. Without am, pm, "in the morning", "tonight" and the like, an hour from 1
+ *  to 6 is the afternoon (the owner, 2026-11-30: "half past four" said at night is 16:30, tomorrow when it has passed
+ *  today), whatever the working day; an hour from 7 to 12 is the one inside the working day (dayStart to dayEnd), and
+ *  when neither is, the morning. */
 function minutesOf({ h, m, mer }, pm, dayStart, dayEnd) {
   if (h > 23 || m > 59) return null;
   if (mer) { if (h < 1 || h > 12) return null; return ((h % 12) + (mer === 'pm' ? 12 : 0)) * 60 + m; }
   if (h === 0 || h > 12) return h * 60 + m;
   if (h === 12) return 12 * 60 + m;
   const am = h * 60 + m, later = (h + 12) * 60 + m;
-  if (pm) return later;
+  if (pm || h <= 6) return later;
   if (am >= dayStart && am < dayEnd) return am;
   if (later >= dayStart && later < dayEnd) return later;
   return h < 7 ? later : am;
