@@ -2547,6 +2547,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
     `moved`), with one start-up line naming what to add. While the file can't be used: the strict side.
   - `shortcuts` (talk, typeToAsk, show, askAboutArea, list) in settings.json; the guide's keys step only shows them.
 
+- **2026-11-30, the owner's second queue, item 1** (small things, on `small-things`, merged into `next`): `clear-day`
+  merged with guarantee 1's `dueDay` sentence (his yes, Q1); `show_matrix` no longer offers the details (Q5);
+  `autoListenQuestions` decides alone (Q6); the four switches' first reading is taken at start (item 9, failure 2);
+  `standdown-run` starts two day turns back (LESSONS); an hour from 1 to 6 said without am, pm, morning or tonight is
+  the afternoon (item 9, Q2); the first-time Super Productivity question counts private to-dos (item 9, Q3); five
+  TESTS.md places brought up to date (the sixth, self-check check 1, comes with item 2). Ledger and log of 2026-11-28
+  read once, for counts: 5 captures = 2 earlier + 3 around 20:03 (one failed); 31 requests, 44 calls.
+
 ## 6. Still to test
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).
