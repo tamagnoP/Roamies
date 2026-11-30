@@ -1037,7 +1037,7 @@ function standUp(by) {
   const ended = stood.end(by, queue.count() + due);
   ui({ kind: 'stand', on: false });
   if (ended) queue.stoodDown(ended.counts);
-  welcome.standEnded(); // feature 43: its own line covers an absence it ended in
+  welcome.standEnded(by); // feature 43: its own line covers an absence it ended in (by itself; the owner's own end is his input)
   queueCount();
   menu();
 }

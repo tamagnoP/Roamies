@@ -2,7 +2,7 @@
 // "welcomeBack.afterMinutes", by the shell's idle reading, presence.rs), when input comes again, one line worded by code
 // says what happened meanwhile: what pi finished, the reminders that came due, and how many things wait in the quiet
 // queue. Nothing happened: nothing is said. It is never queued (the owner, queue item 8, answer 4): when it can't be
-// given (stood down, stand down ended during the absence, a call, a request begun within SETTLE_SECONDS of the return,
+// given (stood down, stand down ended by itself during the absence, a call, a request begun within SETTLE_SECONDS of the return,
 // the hour's budget, the one-a-minute gap), it is dropped, and what it would have named stays where it was.
 // What it gathers is kept in memory only, never written; the log gets counts and one-word reasons, never a title.
 
@@ -62,7 +62,10 @@ export function createWelcome({ settings = () => ({}), log = () => {}, now = () 
     },
     piDone(status) { keep(pis, { at: now(), status: ['done', 'error', 'stopped'].includes(status) ? status : 'error' }); },
     reminded(list) { for (const c of list ?? []) keep(reminders, { at: now(), due: Number.isFinite(c?.due) ? c.due : null, text: String(c?.text ?? ''), private: !!c?.private }); },
-    standEnded() { keep(stands, now()); },
+    /** Stand down ended (by: 'voice' | 'typed' | 'day'). Only an end by itself (the day turn) can fall in an absence:
+     *  one by the owner's own words is his input, and the sidecar notes it a moment after the key or the last word, so
+     *  it could land just inside the absence that follows and drop its greeting (the owner, 2026-11-30). */
+    standEnded(by = 'day') { if (by !== 'voice' && by !== 'typed') keep(stands, now()); },
     /** What happened between the last input before the absence and the return. */
     gather(back) {
       const within = (t) => t >= back.since && t <= back.at;

@@ -51,9 +51,14 @@ const conf = (o = {}) => () => ({ welcomeBack: { ...settingsDefaults(os.tmpdir()
   assert.deepEqual(w.gather({ since: at(14, 59), at: at(16, 0) }).pi, ['done', 'error'], 'the window decides');
   assert.ok(!JSON.stringify(logs).includes('clinic'), 'never a title in the log');
   // a stand down that ended in it
-  t = at(16, 20); w.standEnded(); t = at(16, 40); w.idle(31 * 60); t = at(16, 45);
+  t = at(16, 20); w.standEnded('day'); t = at(16, 40); w.idle(31 * 60); t = at(16, 45);
   const b2 = w.idle(0);
   assert.equal(w.gather(b2).stood, true);
+  // the owner, 2026-11-30: ended by his own words (noted a moment after his last input, so inside the next absence):
+  // not counted, and the greeting of that absence isn't dropped
+  { const w2 = createWelcome({ settings: () => ({ welcomeBack: { on: true, afterMinutes: 30 } }), now: () => t }); const t0 = t;
+    w2.idle(0); t = t0 + 800; w2.standEnded('voice'); w2.standEnded('typed'); t = t0 + 31 * 60_000; w2.idle(31 * 60); t += 60_000;
+    assert.equal(w2.gather(w2.idle(0)).stood, false, 'his own end is not an end in his absence'); t = at(16, 45); }
   assert.deepEqual(w.gather(b2).pi, [], 'pi\'s results of the first absence are not counted again');
   // an idle reading longer than the time since the last return (it can't be, but): the absence starts at that return
   t = at(17, 30); w.idle(90 * 60); t = at(17, 35); assert.equal(w.idle(0).since, at(16, 45));
@@ -116,7 +121,7 @@ const conf = (o = {}) => () => ({ welcomeBack: { ...settingsDefaults(os.tmpdir()
   const src = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   assert.match(src, /const back = welcome\.idle\(presence\.idle\);[^\n]*\n\s*if \(back\) welcomeReturn\(back\);/, 'from the shell\'s idle reading');
   assert.match(src, /function unasked\(item\) \{ if \(welcomeWaiting\) \{ queue\.hold\(item, 'gap'\);/, 'while the greeting waits, the rest goes to the queue');
-  assert.match(src, /welcome\.reminded\(due\);/); assert.match(src, /welcome\.standEnded\(\);/); assert.match(src, /onDone: async \(r\) => \{\n\s*welcome\.piDone\(r\.status\);/);
+  assert.match(src, /welcome\.reminded\(due\);/); assert.match(src, /welcome\.standEnded\(by\);/); assert.match(src, /onDone: async \(r\) => \{\n\s*welcome\.piDone\(r\.status\);/);
   const give = src.slice(src.indexOf('function welcomeGive('), src.indexOf('/** Something unasked, ready now'));
   assert.match(give, /if \(!l\) return skip\('nothing'\);\n\s*if \(stood\?\.on\(\) \|\| got\.stood\) return skip\('stood'\);\n\s*if \(ownTurn !== turn \|\|[^\n]*\) return skip\('busy'\);\n\s*const why = queue\.spend\('welcomeBack'\);\n\s*if \(why\) return skip\(why\);/, 'the order of the skips; never queued');
   assert.match(give, /logLine\('welcome_back', \{ pi: got\.pi\.length, reminders: got\.reminders\.length, queued: waiting \}\)/, 'counts only');

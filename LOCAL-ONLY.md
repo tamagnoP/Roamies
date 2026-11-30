@@ -1317,7 +1317,9 @@ Some things for you on screen." is spoken and the full line shown.
 **It is never queued.** It is dropped, logged with one word, when:
 
 - `nothing`: nothing happened;
-- `stood`: you are stood down, or stand down ended during the absence (its own line covers it);
+- `stood`: you are stood down, or stand down ended by itself (the day turn) during the absence (its own line covers
+  it). Ended by your own words it doesn't count: that is your input, even when noted a moment after it (the owner,
+  2026-11-30);
 - `busy`: you started a request or started talking within the 10 seconds, or a question is open;
 - `away`, `call`, `budget`, `gap`: the speaking budget's own rules (it counts against `speaking.perHour` and the one
   line a minute, like every unasked line).
