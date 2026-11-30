@@ -200,7 +200,7 @@ async function run(route) {
     clearInterval(timer);
     try { side.kill('SIGKILL'); } catch { /* gone */ }
     server.close();
-    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // the killed sidecar's voice may still be writing its audio files
   }
 }
 await run('api');

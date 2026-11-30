@@ -127,3 +127,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   00:00 and 04:00 it hasn't: the clock of the run decided the result, not the code.
 - **Do differently:** a run test that needs a day turn behind it starts two day turns back (the evening before
   yesterday), never "yesterday"; and the full run goes in the daytime, with the Mac kept awake (`caffeinate -i`).
+
+## A day turn read as the wrong type, and a fault reported that wasn't one (the owner's queue, item 8a, 2026-11-29)
+
+- **What went wrong:** company's day key read `calendar.dayTurnsAt` as "HH:MM", but `loadSettings` gives it in
+  minutes since midnight (240), so company's day turned at midnight; and the item-8a report named a fault in
+  `noteDay` (daily note, handover, stand down) that doesn't exist, because those callers get minutes too.
+- **Why:** the setting's form in settings.json was taken for the form `loadSettings` returns, without reading
+  `loadSettings`; the unit test passed "04:00" by hand instead of the value the sidecar really passes.
+- **Do differently:** before using a setting's value, read what `loadSettings` returns for it; in a unit test, feed
+  the function the value `loadSettings` gives (one call in a throwaway home), not a literal of the file's form.

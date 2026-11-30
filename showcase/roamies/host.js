@@ -6,6 +6,7 @@
   const invoke = window.__TAURI__?.core?.invoke;
   if (!invoke) return;
   const send = (msg) => invoke('sidecar_send', { msg }).catch(() => {});
+  const marks = { private: false, company: false }; // the marks under the orb (features 23 and 44)
   const typing = (on) => invoke('set_typing', { on }).catch(() => {});
   // Drawings (ink.js) talk to the sidecar (started, waits done, buttons, closed cards) and arm the shell's click watch.
   if (Roamie.ink) { Roamie.ink.send = send; Roamie.ink.invoke = (cmd, args) => invoke(cmd, args).catch(() => {}); }
@@ -438,7 +439,12 @@
     if (m.kind === 'speech') { if (Roamie.voiceOut && !Roamie.voiceOut.onFirst) Roamie.voiceOut.onFirst = () => send({ type: 'speech_first' }); /* feature 23: its first sound played */ if (Roamie.voiceOut && !Roamie.voiceOut.onMark) Roamie.voiceOut.onMark = (mark) => send({ type: 'speech_mark', mark }); Roamie.voiceOut?.handle(m); return; } // plays on, even while it changes screens
     if (m.kind === 'stand') { standDown(m); return; } // Local-only build (feature 33): at once, even while it changes screens
     if (m.kind === 'queue') { for (const t of Roamie.tiles ?? []) t.creature.setQueued?.(m.n); Roamie.wake?.(); return; } // feature 31: the quiet queue's count
-    if (m.kind === 'private') { for (const t of Roamie.tiles ?? []) t.creature.setMark?.(m.on ? 'private' : ''); Roamie.wake?.(); return; } // feature 23: private mode's mark
+    if (m.kind === 'private' || m.kind === 'company') { // feature 23: private mode's mark; feature 44: company's, beside it
+      marks[m.kind] = !!m.on;
+      const mark = [marks.private && 'private', marks.company && 'company'].filter(Boolean).join(' · ');
+      for (const t of Roamie.tiles ?? []) t.creature.setMark?.(mark);
+      Roamie.wake?.(); return;
+    }
     if (held) { held.q.push(m); return; }
     // Feature 21: the orb's size on screen in points (orb.size), pi working, and the working day with today's blocks.
     if (m.kind === 'orb') { orb()?.setSize?.(m.size); return; }

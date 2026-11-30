@@ -1573,6 +1573,8 @@ speaks only neutral lines ("Something for you on screen, sir") and puts every na
 in a bubble. It still works and answers; unlike stand down it is not silent. A mark on the orb shows it is on. It does
 not end by itself. The plan says how it treats Mission Control and private titles.
 
+Built 2026-11-29 on `company` (queue item 8a, not merged): see the decisions log and LOCAL-ONLY.md, "Company".
+
 ### 45. Laying things out
 
 The owner, 2026-11-28 19:24 (with 42): a set number of minutes before a block starts, one line: the block, when it
@@ -2546,6 +2548,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   - While one isn't in the file: the stricter of its default and what the menu had (kept once in sidekick.json under
     `moved`), with one start-up line naming what to add. While the file can't be used: the strict side.
   - `shortcuts` (talk, typeToAsk, show, askAboutArea, list) in settings.json; the guide's keys step only shows them.
+- **2026-11-29, the owner's queue, item 8a** (feature 44, company), on `company`, not merged (waits for his review with
+  8b to 8d): the plan of 2026-11-28 19:41 with his answer 5. Matched by code before the settings gate; neutral lines by
+  kind of line, at the speaker (`screen`), the beats as they are; the same line not again within 30 s; replies in the
+  written style while it is on; kept in state.json across a restart and the day turn, with "Company mode is still
+  on." at the first request of a new day; COMPANY under the orb; private titles in Mission Control hidden and refused.
+  `company.on` in settings.json, protecting, default true.
 
 - **2026-11-30, the owner's second queue, item 1** (small things, on `small-things`, merged into `next`): `clear-day`
   merged with guarantee 1's `dueDay` sentence (his yes, Q1); `show_matrix` no longer offers the details (Q5);
@@ -2556,6 +2564,8 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   read once, for counts: 5 captures = 2 earlier + 3 around 20:03 (one failed); 31 requests, 44 calls.
 
 ## 6. Still to test
+
+- [ ] Feature 44 on `company`: the checks in `TESTS.md` ("Company").
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).
 - [ ] Feature 40 (in `next`): checks 1 to 12 in `TESTS.md` (group 2).

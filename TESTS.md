@@ -839,6 +839,25 @@ After your answers of 2026-11-29 (the queue, item 1):
 5. **A private to-do on a fresh setup** (only with a throwaway home, never yours): the first-time question shows
    "1 private to-do", never its title, and says only the count.
 
+### Company (feature 44, queue item 8a; on the `company` branch, not merged)
+
+Spoken replies on (the icon's menu), the natural voice or the Mac's.
+
+1. **On.** Hold ⌃⌥ and say "Jarvis, we have company". You should hear "Understood." and see COMPANY under the orb.
+2. **A request.** Ask by voice "what's on my plan today?". The bubble shows the full answer; you should hear only
+   "Something for you on screen, sir." (or without "sir"). Ask a second thing within 30 seconds: nothing is spoken.
+3. **A reminder.** Ask Jarvis to remind you of something in two minutes, then wait. The bubble shows the title; you
+   should hear "A reminder for you on screen."
+4. **pi.** Ask by voice for a small read-only task for pi. You should hear "A question for you on screen." and the
+   answer window should open: say "send". When pi finishes: "pi has finished; the details are on screen."
+5. **Mission Control.** Open it. Privacy → the Company box reads On, and Private mode reads "Not while you have
+   company." instead of "Show them here".
+6. **Quit and reopen Roamies.** COMPANY is still under the orb.
+7. **Must not switch.** Say "we have company coming on Friday" and "are we alone again tomorrow?". Both go to Jarvis
+   as ordinary questions; the mark stays.
+8. **Off.** Say "we're alone again". You should hear "Very good. Back to normal." The mark goes, and the next reply
+   is spoken in full.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

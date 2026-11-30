@@ -140,7 +140,7 @@ assert.match(side, /else if \(a === 'open' && OPENABLE\.includes\(id\)\) mission
 assert.match(side, /else if \(a === 'fact_forget'\) \{ if \(m\.confirmed === true && id\) await forgetFact\(id\); \}/, 'Forget after the yes');
 assert.match(side, /if \(a === 'stand_down'\) standDownNow\('mission'\);/, 'the same as the phrase');
 assert.match(side, /else if \(a === 'pi_stop'\) \{ if \(pi\.busy\(\)\) pi\.stop\(\); \}/);
-assert.match(side, /if \(text\?\.trim\(\) && missionPhrase\(text, 'typed'\)\) return; \/\/ [^\n]*\n  if \(text\?\.trim\(\) && settingsGate\(false\)\) return;/, 'typed: before the settings gate and before stand down ends');
+assert.match(side, /if \(text\?\.trim\(\) && missionPhrase\(text, 'typed'\)\) return; \/\/ [^\n]*\n  if \(text\?\.trim\(\) && companyPhrase\(text, 'typed'\)\) return; \/\/ [^\n]*\n  if \(text\?\.trim\(\) && settingsGate\(false\)\) return;/, 'typed: before the settings gate and before stand down ends');
 assert.match(side, /if \(isStandDown\(text, \.\.\.standPhrase\(\)\)\) \{ ui\(\{ kind: 'heard' \}\); standDownNow\('phrase'\); return; \}\n  if \(missionPhrase\(text, 'voice'\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}/, 'said: the same');
 const ms = side.slice(side.indexOf('function missionSource('), side.indexOf('const tildeOf'));
 for (const bad of ['oneShot', 'enqueue(', 'ledger.record', 'saveConfig', 'writeState', 'writeFile', 'agent.', 'localRoute', 'send(']) assert.ok(!ms.includes(bad), `building a page never calls ${bad}`);

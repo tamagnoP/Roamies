@@ -31,7 +31,7 @@ assert.deepEqual(codeReference().dueNudge, { for: 'reminders; a to-do whose due 
 // sidekick.mjs: the nudge is shown and spoken, and no request is made for it
 const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
 const tick = side.slice(side.indexOf('async function remindTick()'), side.indexOf('function reminderRetry()'));
-assert.ok(tick.length > 100 && tick.includes('const line = nudgeLine(due);') && tick.includes("say(line, 'concerned');") && tick.includes('voiceLine(forVoice(line));'));
+assert.ok(tick.length > 100 && tick.includes('const line = nudgeLine(due);') && tick.includes("say(line, 'concerned');") && tick.includes("voiceLine(forVoice(line), false, false, 'reminder');"));
 assert.ok(!tick.includes('enqueue') && !tick.includes('cal.state'), 'nothing is queued for the model, and where the to-do came from makes no difference');
 assert.ok(tick.includes("logLine('nudge', { todos: due.length, chars: line.length });"), 'the log has how many, never a title');
 assert.ok(!side.includes('these commitments are due now') && !side.includes('Nudge ${userName}'), 'the note that asked the model to word a nudge is gone');

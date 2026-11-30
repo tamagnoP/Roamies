@@ -66,7 +66,7 @@ const UNNAMED = {
 export const sameKey = (q) => `${q?.kind}:${JSON.stringify((SAME[q?.kind] ?? ((d) => [d]))(q?.data ?? {}))}`;
 
 /**
- * speak(text | null): says a line when replies are spoken, and resolves when the overlay reports that everything
+ * speak(text | null, kind?): says a line when replies are spoken (kind 'question' for a question's brief, feature 44), and resolves when the overlay reports that everything
  *   handed over has finished playing (with null: when nothing is playing). It never resolves on a guess.
  * announce(text): the same for a line that is also shown in a bubble.
  * listen({ seconds, window, again }) opens the microphone hands-free for that long; cancel() closes it.
@@ -323,7 +323,7 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     asked.add(q);
     activity();
     if (voiced || always) {
-      const done = Promise.resolve(speak(brief || null));
+      const done = Promise.resolve(speak(brief || null, 'question')); // feature 44: with company, "A question for you on screen."
       if (voiced) done.then(() => { if (q.open) openWindow(q); }, () => {});
     }
     return {

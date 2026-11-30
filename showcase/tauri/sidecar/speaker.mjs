@@ -7,6 +7,8 @@
 // - Beats: when something slow starts (a web search, a page, the screen) and the model hasn't said anything,
 //   a short line ("One sec.", "On it." and 32 more, picked at random) plays so it's never silent. They're made once
 //   in the voice and kept, so they play instantly.
+// - Company (feature 44): screen(kind), when given, is asked for every sentence a reply's voice is handed; undefined
+//   says it as it is, '' drops it, and a line is said instead (once per reply). The beats are never screened.
 import { LocalVoice, RATE } from './localvoice.mjs';
 
 // One or two words each, so a beat never sounds canned; any of them must fit before a search, a page, the screen or a drawing.
@@ -19,7 +21,7 @@ export const BEATS = [
 const RECENT = 8; // a beat isn't picked again until this many others have played
 const TRIES = 3; // a reply's voice opened at most this many times before any audio
 
-export function createSpeaker({ emit, onProblem = () => {}, log = () => {}, MacVoice: FixedVoice = LocalVoice, pickVoice = null, beatPhrases = BEATS }) {
+export function createSpeaker({ emit, onProblem = () => {}, log = () => {}, MacVoice: FixedVoice = LocalVoice, pickVoice = null, beatPhrases = BEATS, screen = null }) {
   // Local-only build (feature 16): which voice a reply uses is asked when it is made (pickVoice: the natural voice
   // while its helper is up, else nothing, which means the macOS voice), and the audio's rate comes from the voice.
   const voiceImpl = (o) => pickVoice?.(o) ?? FixedVoice;
@@ -72,22 +74,30 @@ export function createSpeaker({ emit, onProblem = () => {}, log = () => {}, MacV
     emit({ kind: 'speech', stop: true });
   }
 
-  /** A new reply's voice, opened now. say(sentence) as they come, then end(). */
-  function start() {
+  /** A new reply's voice, opened now. say(sentence) as they come, then end(). kind: what it says, for screen (company). */
+  function start(kind = 'reply') {
     if (!on) return null;
     stopAll();
     const id = `s${++seq}`, said = [];
     let ended = false, tries = 0, v = null, heard = false, done = false, beat = false, t0 = Date.now(), Impl = null;
+    const screened = new Set();
+    const put = (s) => { said.push(s); v.say(s); };
     const me = {
       id,
-      say(s) { if (done) return; said.push(s); v.say(s); },
+      say(s, k = kind) {
+        if (done) return;
+        const n = screen ? screen(k) : undefined;
+        if (n == null) return put(s);
+        if (!n || screened.has(n)) return;
+        screened.add(n); put(n);
+      },
       /** Something slow is starting: a short beat, unless it's already said something. */
       beat() {
         if (done || beat || said.length || heard) return false;
         beat = true;
         // Local-only build (feature 24): a beat kept in another voice than this reply's is said in this one instead.
         const phrase = pickBeat(), kept = beats.get(phrase), chunks = kept && (!beatVoice.has(phrase) || beatVoice.get(phrase) === Impl) ? kept : null;
-        if (!chunks) { me.say(phrase); return true; }
+        if (!chunks) { put(phrase); return true; }
         log('speech_beat', { id, ms: Date.now() - t0 });
         for (const pcm of chunks) emit({ kind: 'speech', id, rate: beatRate.get(phrase) ?? RATE, pcm });
         return true;

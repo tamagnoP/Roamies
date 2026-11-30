@@ -65,6 +65,7 @@ import { WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, voiceFor as kokoroVoiceFor 
 import { PERSONA_DEFAULT, addressRule, createAddressClock, nameRule, opening, personaText, restyle, unaddressed } from './persona.mjs'; // Local-only build (feature 21a): the personality
 import { createAnswers, isFillerOnly } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
 import { createCalendar, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
+import { COMPANY_OFF_LINE, COMPANY_ON_LINE, COMPANY_STILL_LINE, companyAsk, createCompany } from './company.mjs'; // Local-only build (feature 44): company
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
@@ -96,7 +97,7 @@ function releaseSpeech(drop) {
 // Local-only build (feature 24, fix 6): the overlay page's rebuild after a quiet stretch (rebuild.mjs), made below.
 // What is sent to the page counts as something shown or spoken, except its settings.
 let pageRebuild = null;
-const PAGE_SETTINGS = new Set(['orb', 'home', 'settle', 'stand', 'queue', 'dial', 'pi']); // feature 21: the orb's size, the working day and pi working
+const PAGE_SETTINGS = new Set(['orb', 'home', 'settle', 'stand', 'queue', 'dial', 'pi', 'company']); // feature 21: the orb's size, the working day and pi working
 // Local-only build (feature 33): stand down (standdown.mjs), made once the activity log is (logLine). While it lasts,
 // what is on its way to the page unasked stops here, whatever sent it: a line for a bubble is kept in the quiet queue
 // (feature 31, kind "caught") to be shown when it ends, speech is dropped (what waits for it to finish is answered, so
@@ -243,6 +244,14 @@ const settingsNow = () => loadSettings(HOME);
 // one that mends it says so.
 const DIR = settingsFolder(HOME); // where state.json is: known without reading the settings
 const trouble = () => settingsProblem(HOME); // the problem, or null; never throws
+// Local-only build (feature 44): company, kept in state.json; "company.on" switches the feature (on while the file can't be used).
+const company = createCompany({
+  read: () => readState(DIR).company,
+  write: (c) => { const st = readState(DIR); if (c) st.company = c; else delete st.company; writeState(DIR, st); },
+  enabled: () => { try { return settingsNow().company.on; } catch { return true; } },
+  dayTurnsAt: () => settingsNow().calendar.dayTurnsAt,
+  log: (kind, data) => logLine(kind, data),
+});
 let settingsBad = false; // the owner was told it can't be used, and not yet that it can be again
 const skippedFrom = new Set();
 function skipped(from) { if (skippedFrom.has(from)) return; skippedFrom.add(from); logLine('settings_unreadable', { from }); }
@@ -256,13 +265,13 @@ function whenReadable(from, fn) {
  *  Mac's own voice with its default, whatever the settings would choose, whenever this computer has that voice. */
 // One after another: a line (a reminder's among them) isn't cut off by the next one.
 let settingsSpeech = Promise.resolve();
-function settingsSay(shown, spoken, mood = 'concerned') {
+function settingsSay(shown, spoken, mood = 'concerned', kind = 'reply') {
   sayAsIs(shown, mood);
   if (!spoken || !speech.on) return;
   settingsSpeech = settingsSpeech.then(() => {
     lineUntil = Date.now() + 1500 + spoken.length * 75;
     speech.setVoice('');
-    const v = speech.start();
+    const v = speech.start(kind);
     for (const part of spoken.match(/[^.!?\n]+[.!?]*\s*/g) ?? [spoken]) v.say(part);
     const mark = v.mark();
     v.end();
@@ -317,6 +326,7 @@ const speech = createSpeaker({
   beatPhrases: beatsNow(),
   emit: (m) => ui(m),
   log: (kind, data) => logLine(kind, data),
+  screen: (kind) => { const n = company.neutral(kind); return n ? sir(n, { said: true }) : n; }, // feature 44: only neutral lines are spoken while there is company
   // Once in a while, not on every reply: the text is there either way.
   onProblem: (what) => {
     if (Date.now() - voiceProblemAt < 10 * 60_000) return;
@@ -470,14 +480,14 @@ const { tools, hands, ink, nextTurn } = createTools({ // Local-only build: where
 // A line read aloud by the app itself: in the reply's own voice while a reply is being made, else in a voice of its own.
 // Feature 22: with mark it returns a mark's name: the overlay reports that name when the line has finished playing
 // (null when replies aren't spoken). A reply's voice that was ended or stopped is not used.
-function voiceLine(text, mark = false, asIs = false) {
+function voiceLine(text, mark = false, asIs = false, kind = 'reply') { // kind: for company (company.mjs), 'neutral' said as it is
   if (!text || !VOICE_ON()) return null;
   if (!asIs) text = sir(text, { said: true }); // feature 21a: a line worded by the app carries the form of address, when the clock allows
   const parts = String(text).match(/[^.!?\n]+[.!?]*\s*/g) ?? [String(text)];
-  if (turnVoice && !turnVoice.done) { for (const p of parts) turnVoice.say(p); return mark ? turnVoice.mark() : null; }
+  if (turnVoice && !turnVoice.done) { for (const p of parts) turnVoice.say(p, kind); return mark ? turnVoice.mark() : null; }
   lineUntil = Date.now() + 1500 + String(text).length * 75; // roughly how long it takes to say: sync lines wait for it (calQuiet)
   speech.setVoice(voiceNow());
-  const v = speech.start();
+  const v = speech.start(kind);
   for (const p of parts) v.say(p);
   const name = mark ? v.mark() : null;
   v.end();
@@ -488,7 +498,7 @@ function voiceLine(text, mark = false, asIs = false) {
 const played = new Map(); // a mark's name → what waits for it
 const whenPlayed = (mark) => new Promise((resolve) => { played.set(mark, resolve); if (played.size > 200) played.delete(played.keys().next().value); }); // one never answered (no overlay) just never resolves
 /** Says a line when replies are spoken, and resolves once the overlay reports that nothing of it is still playing. */
-const lineDone = (text) => whenPlayed((text && voiceLine(text, true)) || speech.mark());
+const lineDone = (text, kind = 'reply') => whenPlayed((text && voiceLine(text, true, false, kind)) || speech.mark());
 /** In an exchange started by voice, what is shown is also said. */
 const aloud = (text, mood) => { say(text, mood); if (flow.spoken()) voiceLine(forVoice(text)); };
 const pi = createPi({
@@ -505,7 +515,7 @@ const pi = createPi({
     // Local-only build (feature 33): stopped by stand down: said in the line given when it ends, not now.
     if (r.status === 'stopped' && piStood) { piStood = false; stood.add({ pi: true, processes: r.ended ?? 0 }); return; }
     if (stood?.on()) { queue.hold({ kind: 'caught', text: String(r.shown ?? '').slice(0, 2000), mood: r.status === 'error' ? 'concerned' : 'happy' }, 'stood'); return; } // finished as it began: shown when it ends
-    if (r.status === 'stopped') { say(r.shown); voiceLine(r.shown); return; }
+    if (r.status === 'stopped') { say(r.shown); voiceLine(r.shown, false, false, 'pi'); return; }
     // The owner, 2026-11-28: a task approved before the settings broke runs on. Its summary isn't requested: the settings
     // line, then code's lines for the events and pi's reply word for word, as with text replies.
     const broken = trouble();
@@ -520,7 +530,7 @@ const pi = createPi({
         const out = await piWords(r.watch, { status: r.status, problem: r.problem, reply: r.reply });
         pi.told(out.text);
         say(out.text, r.status === 'error' ? 'concerned' : 'happy');
-        const done = lineDone(out.text);
+        const done = lineDone(out.text, 'pi');
         if (asks && autoListenOn() && flow.replyWindow(done)) logLine('auto_listen', { turn: 'pi' });
       },
       plainLines: (res) => (res.watch ? codeLines(res.watch.digest({ status: res.status, problem: res.problem, reply: res.reply }).toTell, '', { own: (() => { try { return settingsNow().piUpdatesOwnWork; } catch { return true; } })(), max: limitsFor(HOME).piNamesSaid }).join(' ') : ''), // feature 41: spoken replies off
@@ -757,7 +767,7 @@ const guard = createGuard({ windows: async () => (await hands('windows')).window
 function windowLength(seconds) { try { return Math.max(seconds, settingsNow().limits.answerWindowSeconds); } catch { return seconds; } }
 const flow = createFlow({
   home: HOME,
-  speak: (text) => lineDone(text),
+  speak: (text, kind) => lineDone(text, kind), // kind 'question' from flow.question (feature 44)
   // closing: the reply to "thanks" carries the form of address whatever the clock says
   announce: (text, { closing = false } = {}) => { addressClock.allow(closing); try { say(text, 'happy'); return lineDone(forVoice(text)); } finally { addressClock.allow(false); } },
   listen: ({ seconds, window, again }) => { if (VOICE_OK && moved().talkKeys && voiceReady() && !onboarding && !stood?.on()) { kokoro.wake('answer window'); send({ type: 'listen', seconds, window, again }); ui({ kind: 'answer_window', id: window, seconds, total: windowLength(seconds) }); } }, // feature 24: the natural voice wakes for the answer; feature 21: the orb's ring drains with the time left
@@ -911,6 +921,28 @@ function missionPhrase(text, by) {
   if (isMissionClose(text, fill)) { logLine('mission_phrase', { open: false, by }); send({ type: 'mission_hide' }); return true; }
   return false;
 }
+// Local-only build (feature 44): "we have company" and "we're alone again", said or typed alone (company.mjs): matched
+// before the settings gate, like the Mission Control phrase, and never sent to a model. The mark goes on the orb, the
+// replies are written for the screen (a new agent), private titles shown in Mission Control hide. Stood down, only the
+// mark changes; otherwise its line is shown, and said in an exchange started by voice.
+function companyPhrase(text, by) {
+  const ask = companyAsk(text, standPhrase()[1]);
+  if (!ask || !company.enabled()) return false;
+  if (company.set(ask === 'on', by)) agentStale = true;
+  if (company.on() && missionPrivate) { missionPrivate = null; logLine('mission_private_hidden', { why: 'company' }); }
+  ui({ kind: 'company', on: company.on() });
+  if (missionOn) mission();
+  if (stood?.on()) return true;
+  if (by === 'voice') flow.start();
+  const line = ask === 'on' ? COMPANY_ON_LINE : COMPANY_OFF_LINE;
+  say(line, 'happy');
+  if (flow.spoken()) voiceLine(forVoice(line), false, false, 'neutral');
+  flow.settle();
+  return true;
+}
+/** At a request of the owner's: on the first of a new day while there is company, one line says it is still on (shown;
+ *  spoken before the next neutral line). */
+function companyDay() { if (company.newDay()) say(COMPANY_STILL_LINE, 'happy'); }
 // The owner, 2026-11-28 20:17: a reply that asked him a question keeps its bubble (and an open list card) on screen
 // until the question is answered, dropped ("never mind", flow.mjs) or he asks something else: the next words he says
 // or types release it, and it then closes as before. cardWords: those words came while it was kept.
@@ -1228,7 +1260,7 @@ function anim(name, args = {}) {
 const SLOW_TOOLS = new Set(['fetch_url', 'see_photo', 'take_screenshot', 'read_window', 'act_in_app', 'run_command', 'search_files', 'list_windows']);
 // How replies are written: for bubbles (text only), or for the ear (spoken, details on screen).
 const VOICE_ON = () => config.replies === 'voice' && speech.on;
-const replyStyle = () => restyle(VOICE_ON() ? VOICE_STYLE : TEXT_STYLE, personaNow(), userName); // local-only build (feature 21a): the persona's length and manner
+const replyStyle = () => restyle(VOICE_ON() && !company.on() ? VOICE_STYLE : TEXT_STYLE, personaNow(), userName); // feature 44: written for the screen while there is company // local-only build (feature 21a): the persona's length and manner
 const TEXT_STYLE = `You talk through small speech bubbles, so keep replies short: one to three sentences unless asked for detail. Light markdown shows properly (**bold** for the key word, \`code\` for commands and file names, [links](https://…)), but skip headings and tables in a bubble, and never narrate actions like *waves*. One exception: when you search the web or fetch a page, or the answer is genuinely a list, it shows on a card beside you instead of a bubble. Then start with a one-sentence answer, follow with 3 to 6 short points as "- " lines (one fact each, under 20 words), and if you used the web this turn, end with a line "Sources: " and the site names as [name](url) links. Markdown renders on the card (bold, \`code\`, links, headings, tables, code blocks), so use what helps, but no preamble. Everything else stays a short bubble with no "- " lines. Amounts, a comparison, a place, dates, a process and maths are drawn, not listed: for those use draw (see "Show, don't just tell") and write no "- " lines. An emoji now and then is fine; the bubbles show them. `;
 const VOICE_STYLE = `You talk out loud: what you write is spoken in your voice and shown in a small bubble, so write for the ear. Say one to three short sentences, the way you'd talk to a friend: plain words, contractions, about 6 to 20 words each. What you say has no markdown, emoji, links, file paths or code; name the site, file or app instead. Say numbers, times and money the way people say them. Anything to read rather than hear goes below what you say and is never read out: "- " lines for points, options or steps (3 to 6, one fact each, under 20 words), "> " lines for a draft they'll send or copy (an email, message or post), and a \`\`\` block for code. What they asked to hear (a story, a joke, advice) is spoken, not put on screen: say it, short (a story in 4 to 6 sentences). An explanation is spoken too, in a few sentences, with a drawing beside it when a picture carries it (see "Show, don't just tell"). An answer from the web is said like any other: a quick fact (a score, a date, the weather, who someone is) is just your sentences, no points and no sources. Only when the answer is genuinely a list, steps or a breakdown that's easier to read than hear, say it in one or two sentences, then the "- " points, then, if you used the web, a line "Sources: " with the site names as [name](url) links: those show on a card beside you and only your sentences are spoken. Amounts, a comparison, a place, dates, a process and maths are drawn, not listed: for those use draw (see "Show, don't just tell") and write no "- " lines. Never say "here's a list" or read out what's on screen; a few words pointing to it are enough ("the steps are on screen").
 Your voice carries feeling: start a sentence with a cue in square brackets when the moment calls for it, and it's performed, never shown or read out. Moods: ${VOICE_CUES.emotions.join(', ')}; soften or strengthen one with slightly, very or extremely ("[slightly sad]"), or pair two ("[warm and curious]"). How it's said, placed right before the words: ${VOICE_CUES.tones.join(', ')} ("It's [emphasis] today."). Sounds, followed by the sound in words: ${VOICE_CUES.sounds.join(', ')} ("[chuckling] Heh, fair enough.", "[sighing] Long day."). Pauses and background: ${VOICE_CUES.effects.join(', ')}. You can also describe the delivery in a few plain words when no single cue fits ("[quietly, a little embarrassed]", "[bright and bouncy]"). Act it: your voice really performs these, so let the feeling show. Match what's really happening: laugh at something funny, go gentle with bad news, whisper a secret, hurry when they're in a rush, light up at good news. Most replies want a cue somewhere, often on the first sentence, but at most one mood and one sound per sentence, never stack three, never use one just to fill, and keep shouting, screaming, sobbing and the background effects for when they truly fit.
@@ -2578,7 +2610,7 @@ function missionSource() {
     timing: timing.last(),
     memory: missionMem ? { page: (missionMem.webkit ?? []).reduce((a, p) => a + mbOf(p), 0), shell: mbOf(procs.find((p) => p.pid === process.ppid)), sidecar: mbOf(procs.find((p) => p.pid === process.pid)) } : null,
     machine: { total: os.totalmem(), used: os.totalmem() - os.freemem(), diskFree: disk ? disk.bavail * disk.bsize : null, swap: missionMem?.swapMB ? missionMem.swapMB * 2 ** 20 : 0 },
-    privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate,
+    privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate, company: company.on(), companyEnabled: company.enabled(),
     masking: { setting: set ? set.masking !== false : null, groups: set && set.masking !== false ? tryv(() => maskGroups(Object.groupBy(cleanMask(set.mask, { maxEntries: set.limits.maskEntries }).entries, (e) => e.group)), {}) : {} }, sandbox: set ? set.sandbox !== false : null,
     facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: f.text })), []),
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
@@ -2610,6 +2642,7 @@ async function missionAct(m) {
   else if (a === 'item_dealt' || a === 'item_go') handover.close(id, a === 'item_go' ? 'go' : 'click');
   else if (a === 'fact_forget') { if (m.confirmed === true && id) await forgetFact(id); }
   else if (a === 'test_line') { say(TEST_LINE, 'happy'); voiceLine(TEST_LINE); }
+  else if (a === 'show_private' && company.on()) logLine('mission_private_refused', { why: 'company' }); // feature 44: not while there is company
   else if (a === 'show_private') { missionPrivate = [...tryv(() => openCommitments().filter((c) => c.private).map((c) => c.text), []), ...tryv(() => privateNotes(), [])].slice(0, 50); }
   else if (a === 'hide_private') missionPrivate = null;
   else if (a === 'open' && OPENABLE.includes(id)) missionOpenFile(id);
@@ -2751,11 +2784,12 @@ async function typeToAsk({ interrupt = false } = {}) {
   // The stand-down phrase and a closing phrase ("thanks") typed alone are taken as said (the owner, 2026-11-26).
   if (text?.trim() && isStandDown(text, ...standPhrase())) { standDownNow('typed'); return; }
   if (text?.trim() && missionPhrase(text, 'typed')) return; // feature 21, part b: opens while stood down and while the settings can't be used
+  if (text?.trim() && companyPhrase(text, 'typed')) return; // feature 44: the same
   if (text?.trim() && settingsGate(false)) return; // the owner, 2026-11-28: the settings can't be used
   if (text?.trim() && isFillerOnly(text, personaWords())) { logLine('filler_dropped', { by: 'typed' }); return; } // the owner, 2026-11-28 21:26: never sent
   if (text?.trim()) releaseCard(); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
-  if (text?.trim()) { standUp('typed'); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
+  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
   if (onboarding) return;
@@ -2848,11 +2882,12 @@ async function onSpoken(text, area, window = null) {
   // words never come; this is in case they do. Anything else said with the talk keys is a request, which ends it.
   if (isStandDown(text, ...standPhrase())) { ui({ kind: 'heard' }); standDownNow('phrase'); return; }
   if (missionPhrase(text, 'voice')) { ui({ kind: 'heard' }); return; } // feature 21, part b
+  if (companyPhrase(text, 'voice')) { ui({ kind: 'heard' }); return; } // feature 44
   if (settingsGate(true)) return; // the owner, 2026-11-28: the settings can't be used
   if (isFillerOnly(text, personaWords())) { ui({ kind: 'heard' }); if (window != null) flow.windowPhrase(text, window); else logLine('filler_dropped', { by: 'voice' }); return; } // the owner, 2026-11-28 21:26: never sent
   releaseCard(); // the owner, 2026-11-28 20:17: what he says next settles the card he was asked about
   if (isWake(text, standPhrase()[1])) { ui({ kind: 'heard' }); wakeAsked(true); return; } // the owner, 2026-11-28 20:17: answered by code
-  if (window == null) standUp('voice');
+  if (window == null) { standUp('voice'); companyDay(); }
   // Local-only build (feature 22). Heard in an answer window (the helper marks those words with the window's id):
   // flow.mjs judges them. Only the answer to the model's own question comes back as a request; everything else was
   // an answer to the open question or is dropped there, and never goes further.
@@ -2998,6 +3033,7 @@ function shellMessage(m) {
     whenReadable('dial', () => pageDial(true)); piShown = pi.busy(); ui({ kind: 'pi', on: piShown }); // feature 21: the working day and today's blocks, and pi working
     if (stood?.on()) ui({ kind: 'stand', on: true }); // Local-only build (feature 33): a new page (a rebuild, a restart) keeps the stood-down look
     if (privateMode()) ui({ kind: 'private', on: true }); // feature 23: and private mode's mark (it never ends by itself)
+    if (company.on()) ui({ kind: 'company', on: true }); // feature 44: and company's
     queueCount(); // feature 31: and the quiet queue's count
     if (keep) ui({ kind: 'settle', hold: SETTLE_HOLD_SECONDS, ...(Number.isFinite(keep.spin) ? { spin: keep.spin } : {}) });
     uiReady = true; offerSettingsNotice(); offerKokoroNotice(); offerStandKeyNotice(); // Local-only build: what settings.json lacks, said once per start-up
@@ -3089,9 +3125,9 @@ async function remindTick() {
   // The owner, 2026-11-28: while the settings can't be used, a reminder still comes, at its time: shown and said by
   // code in the Mac's own voice with its default, followed by the settings line.
   const p = trouble();
-  if (p) { settingsBad = true; logLine('settings_reminder', { todos: due.length }); settingsSay(`${line}\n${p.message}`, `${forVoice(line)} ${p.spoken}`); return; }
+  if (p) { settingsBad = true; logLine('settings_reminder', { todos: due.length }); settingsSay(`${line}\n${p.message}`, `${forVoice(line)} ${p.spoken}`, 'concerned', 'reminder'); return; }
   say(line, 'concerned');
-  voiceLine(forVoice(line));
+  voiceLine(forVoice(line), false, false, 'reminder');
 }
 function reminderRetry() { setTimeout(() => remindTick().catch(() => {}), 2000); }
 // Sleeps until the next due reminder (to the second), not a once-a-minute poll. A long sleep is capped
