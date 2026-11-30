@@ -334,6 +334,7 @@ wrong value gets a notice and its default.
   "company": { "on": true },
   "selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 },
   "layingOut": { "on": true, "minutesBefore": 5, "spokeMinutes": 15 },
+  "welcomeBack": { "on": true, "afterMinutes": 30 },
   "limits": {
     "approvalBubbleChars": 600,
     "promptChars": 8000,
@@ -1192,7 +1193,8 @@ count (hidden while stood down). The log says which rule held it back, as one wo
 `why` one of `stood`, `off`, `away`, `call`, `budget`, `gap`, checked in that order.
 
 **Reminders you set** never go through it: they always speak (after a stand down, late) and are not counted. Neither
-does what you asked for (a reply, pi's result).
+does what you asked for (a reply, pi's result). **Welcome back** (feature 43) never waits in it either: when a rule
+above would hold it, it is dropped (see "Welcome back").
 
 **The queue is given** at the end of your next exchange (a typed request once its reply is done, a spoken one when
 the exchange ends), before the morning questions and any pending question; or when you say or type "anything
@@ -1288,6 +1290,43 @@ n}`, `voice_stopped`.
 - `on`: `true` or `false`. `false`: nothing is said unasked; Mission Control and the question still work.
 - `everyMinutes`: 5 to 240, whole minutes.
 - `diskFreeGB`: 1 to 500.
+
+## Welcome back
+
+(Feature 43, queue item 8d; the owner, 2026-11-28 19:24 and his answer 4 in the queue.) After `welcomeBack.afterMinutes`
+(30) without keyboard or mouse input, by the shell's idle reading (the same number the speaking budget uses), the
+first input again is a return. 10 seconds later, one line worded by code (`welcome.mjs`) says what happened while you
+were away, from the last input before the absence until the return:
+
+- "Welcome back. While you were away, pi finished, a reminder came due at 14:05 (Call the clinic), and 3 things are
+  waiting."
+- pi: "pi finished", "pi stopped with a problem", "pi finished 2 tasks", "pi finished 3 tasks (1 with a problem)".
+- Reminders: one is named with its time; a private one is "a private reminder" with no title; more than one is "3
+  reminders came due".
+- Waiting: what came to the quiet queue in that time (what has gone out of date is dropped first).
+- **Nothing happened: nothing is said.**
+
+During those 10 seconds anything else unasked goes to the quiet queue (`gap`), so the greeting comes first and counts
+it. Nothing goes to a model. It is spoken by the `speakNotices` rule; with company, the neutral line "Welcome back.
+Some things for you on screen." is spoken and the full line shown.
+
+**It is never queued.** It is dropped, logged with one word, when:
+
+- `nothing`: nothing happened;
+- `stood`: you are stood down, or stand down ended during the absence (its own line covers it);
+- `busy`: you started a request or started talking within the 10 seconds, or a question is open;
+- `away`, `call`, `budget`, `gap`: the speaking budget's own rules (it counts against `speaking.perHour` and the one
+  line a minute, like every unasked line).
+
+Once per return. What it gathers is kept in memory only: nothing in `state.json`, nothing after a restart.
+**Recorded:** `away_seen {}`, `welcome_back {pi, reminders, queued}` (counts), `welcome_skipped {why}`.
+
+```json
+"welcomeBack": { "on": true, "afterMinutes": 30 }
+```
+
+- `on`: `true` or `false`.
+- `afterMinutes`: 5 to 480, whole minutes.
 
 ## Laying things out
 
@@ -2332,6 +2371,10 @@ request fails with a network error before any reply; and in private mode. A slow
   40). `safety.mjs`: `checkReveal`. `tools.mjs`: `handsWithInput`, a hands command with its request on stdin.
   `src-tauri/hands/main.swift`: the `find` (Spotlight, `NSMetadataQuery`) and `reveal` (Finder) commands, macOS only.
   `roamies/ink.js` and `host.js`: the card of found files.
+- `showcase/tauri/sidecar/welcome.mjs` (new): welcome back (feature 43): the absence and the return, what happened
+  meanwhile, the line. `quiet.mjs`: `spend`, for a line that is never queued. `sidekick.mjs`: the idle reading, the
+  10 seconds, the skips, pi's results, reminders and stand down's end noted in memory. `pi.mjs`: the `welcomeBack`
+  setting, `reference.welcomeBack`. Tests: `welcome`, `welcome-run`, `quiet`.
 - `showcase/tauri/sidecar/layingout.mjs` (new): laying things out (feature 45): when, the line, the skips, what is kept.
   `notes.mjs`: `linkedNotes`, the notes about a to-do, shared by `notes_for` and laying out. `quiet.mjs`: the kind
   `layingOut`. `sidekick.mjs`: the timer, the line and its Show question, the notes on the card, what named a to-do.
