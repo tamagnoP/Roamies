@@ -122,10 +122,12 @@ try {
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === true));
   assert.doesNotMatch(logText(), /dentist|Jarvis, stand down/i, 'no words in the log');
 
-  // the day turn (calendar.dayTurnsAt, 04:00): stood down since yesterday evening, with two calendar lines gone by
+  // the day turn (calendar.dayTurnsAt, 04:00): stood down since the evening before yesterday, with two calendar lines
+  // gone by. Two evenings back, so a day turn has passed whatever the time of the run (the owner, 2026-11-30: from
+  // yesterday 22:00, a run between 00:00 and 04:00 had no day turn since, and failed).
   const saidLines = () => (logText().match(/ stand_down_said /g) ?? []).length, saidBefore = saidLines();
   await stop();
-  const since = new Date(); since.setDate(since.getDate() - 1); since.setHours(22, 0, 0, 0);
+  const since = new Date(); since.setDate(since.getDate() - 2); since.setHours(22, 0, 0, 0);
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), standDown: { ...state().standDown, since: since.toISOString(), counts: { lines: 2 } } }));
   start(); await sleep(3000);
   tell({ type: 'ui_ready' }); await sleep(1500);

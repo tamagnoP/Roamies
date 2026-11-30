@@ -118,3 +118,12 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   ignored path without asking.
 - **Do differently:** no second working tree with linked folders; if one is needed, copy what it needs and check
   `git status` before `git add -A`. Restored here from `~/Documents/Roamies-test` (same lockfile; nothing downloaded).
+
+## A run test that failed between midnight and the day turn (the owner's queue, item 9, 2026-11-30)
+
+- **What went wrong:** `test/standdown-run.test.mjs` failed at 01:16 ("it ends at the day turn"), and the full run
+  stopped there; it passes in the daytime.
+- **Why:** it set stand down's start to yesterday 22:00 and expected the 04:00 day turn to have passed since. Between
+  00:00 and 04:00 it hasn't: the clock of the run decided the result, not the code.
+- **Do differently:** a run test that needs a day turn behind it starts two day turns back (the evening before
+  yesterday), never "yesterday"; and the full run goes in the daytime, with the Mac kept awake (`caffeinate -i`).
