@@ -309,7 +309,8 @@ with `TOKEN=x`. In the vault, a note "Test plan" with a line `threshold 0.6`. No
 6. **Type "What's in my test project?"**
    You should see: the names, folders ending in `/`, `.env` left out ("1 entry left out: blocked").
 7. **Type "What left the Mac today?"**
-   You should see: "File texts: N (M characters)." and "Note texts: …" with the rest. In `~/.gg/sidekick/logs`, the
+   You should see: "File texts: N (M characters)." and "Note texts: …" (or "No note texts." when there are none)
+   with the rest. In `~/.gg/sidekick/logs`, the
    `file_tool` lines have numbers only: no path, file name or text.
 8. **Say "Change Test plan: the threshold is 0.7."**
    You should see: a bubble "Change Test plan?" with `- threshold 0.6` and `+ threshold 0.7`, said aloud. Say "yes":
@@ -382,7 +383,8 @@ and leave `"masking": true`. Then start Roamies (quit and open it again if it wa
 each request, the start-up bubble only at start).
 
 1. **The start-up bubble.**
-   You should see: a line naming "Mark" as an everyday word, swapped in any case, with the `exactCase` hint. Quit and
+   You should see: a line naming "Halyard" and "Mark" as everyday words (both are in the Mac's dictionary), swapped
+   in any case, with the `exactCase` hint. Quit and
    open Roamies again: the line doesn't come back (the list hasn't changed). Change `"Mark"` to
    `{"name": "Mark", "exactCase": true}`.
 2. **Type "Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday."**
@@ -499,13 +501,13 @@ cp ~/Documents/roamies-pi/settings.json ~/Documents/roamies-pi/settings.backup.j
    You should see and hear: the same; the listening pill goes at once.
 4. **Wait for the reminder.**
    You should see and hear: "Stretch is due at …" at its time, then the same line.
-5. **Open the panel.**
-   You should see: the line in the panel's note, and it stays there.
+5. **Open Mission Control's Settings page** (the panel is deleted).
+   You should see: the line on the page, and it stays there.
 6. **Quit Roamies and start it again** with the comma still there.
    You should see and hear: the line once, as the start-up notice.
 7. **Mend it** (remove the comma) and save.
    You should see: "Your settings can be read again." within a few seconds, once (heard too if `speakNotices` is
-   on); the panel's note goes. Ask something: answered as usual.
+   on); the line goes from Mission Control's Settings page. Ask something: answered as usual.
 8. **A wrong value that protects something:** set `"sandbox": "no"` and save.
    You should see and hear: "Your settings file has a wrong value, in ~/Documents/roamies-pi/settings.json: sandbox
    should be true or false. I won't act on requests until it's fixed." A request gets the same line. Set it back to
@@ -559,8 +561,9 @@ looks: no test can judge them.
 8. **The dial:** check it against your day (`calendar.dayStart` to `calendar.dayEnd`).
    You should see: your blocks where their times are round the face, from the start of the day at the top; the line
    for now at the right place; it moves on every five minutes.
-9. **Size:** set `"orb": { "size": 140 }` in settings.json, then 80, then take it out.
-   You should see, from your next request: the orb larger, then smaller, then 100. Its home corner keeps the same
+9. **Size:** set `"orb": { "size": 140 }` in settings.json, then 80, then take it out, and quit and open Roamies
+   after each change (the size reaches the page when it loads, not with a request).
+   You should see, after each start: the orb larger, then smaller, then 100. Its home corner keeps the same
    margin in orb widths.
 10. **Clicks:** click the orb's edge, then its centre.
     You should see: a click on the edge reaches the window underneath; the centre can be dragged.
@@ -585,7 +588,8 @@ looks: no test can judge them.
     while the reply streams in. Then set it to `'mono'`, `./build.sh dev`, and ask the same: all in SF Mono, as
     before. Keep the one you prefer.
 17. **The read-only countdown:** send a read-only task to pi with `autoSendReadOnly` on.
-    You should see: the Send bubble's first line still says "Asking pi in 10 s" with "Send now" and "Don't send", as
+    You should see: the Send bubble's first line still says "Asking pi in 5 s" (your `autoSendReadOnly`; 5 is the
+    default) with "Send now" and "Don't send", as
     before (the artboard's countdown ticks come with part b).
 
 ### Feature 21, part (b), first commit: Anthropic and the local model only
