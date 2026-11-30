@@ -137,3 +137,11 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   `loadSettings`; the unit test passed "04:00" by hand instead of the value the sidecar really passes.
 - **Do differently:** before using a setting's value, read what `loadSettings` returns for it; in a unit test, feed
   the function the value `loadSettings` gives (one call in a throwaway home), not a literal of the file's form.
+
+## A workflow file in a branch that can't be pushed (the owner's second queue, item 5, 2026-11-30)
+
+- **What went wrong:** the branch's first push was refused: one commit changed `.github/workflows/ci.yml` (a line to run
+  the voice helper's new `--test-alternatives`), and the token here has no `workflow` scope.
+- **Why:** I treated the CI file like any other file of the change.
+- **Do differently:** keep workflow files out of the branch; put the line for CI in the report for the owner to add,
+  and run the check by hand here.
