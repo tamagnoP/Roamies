@@ -730,6 +730,7 @@ running behind it.
   | Stop pi now | the same as Stop |
   | Dealt with, Let go | closes an open item, one ticked line in today's note, as today |
   | Forget | removes one remembered fact, after a yes in the window |
+  | Keep | on the old facts' box: brings a fact set aside back, or keeps a lasting one off the list for 90 days; writes memory.json only (the owner, 2026-11-30; guarantee 11's one control of its own, see "Memory") |
   | Say a test line | says one fixed line ("This is how I sound. …") |
   | Show them here | shows the private to-dos' and notes' titles in this window only; hidden again on Hide them, when the window closes, or when a call starts (the microphone check `quietInCalls` uses, whether or not that setting is on) |
   | Open …, Show in Finder | Roamies' own files by name only, through `checkOwnOpen` in safety.mjs: settings.json and the reference (opened in their app), LOCAL-ONLY.md (shipped beside the sidecar), the logs and pi's records folders and the day's note (shown in Finder only) |
@@ -1371,6 +1372,66 @@ one line, worded by code (`layingout.mjs`). Nothing goes to a model.
 - `on`: `true` or `false`.
 - `minutesBefore`: 1 to 60, whole minutes.
 - `spokeMinutes`: 0 to 120, whole minutes. 0: a block is never skipped for having been named.
+
+## Memory (the owner's second queue, item 3, 2026-11-30)
+
+What Roamies remembers about you (facts, in `~/.gg/sidekick/memory.json`) and the handover's open items follow rules
+decided by code (`facts.mjs`). Nothing here makes a request or sends anything.
+
+- **Your name.** The prompts call you `ownerName` from settings.json (read when Roamies starts; default `""`, which is
+  "the owner"). The Mac account's name is no longer put into any prompt. The memory, fold and handover requests say
+  "a conversation between the owner and Jarvis, his assistant" (the persona's name), and label the lines "The owner:"
+  and "Jarvis:".
+- **On disk, "the owner".** After a fact, a line of part two or a new open item comes back from the model, code
+  changes the account's name (and `ownerName`, when set; whole words, only as a proper name, not "Microsoft Office"
+  or "Office 365") to "the owner", and "the companion", "the assistant", "his/their (desktop) companion" to the
+  persona's name.
+- **Shown with your form of address.** Mission Control's Memory page shows "the owner" as `persona.address`: "Sir
+  prefers short replies.", "sir's". With no form of address it stays "the owner". The daily note keeps "the owner".
+- **What is already on disk** was rewritten once, at the first start of this build: first a copy of memory.json
+  beside it (`memory.json.before-names`, made once and never overwritten) and of the handover inside state.json
+  (`handoverBeforeNames`); then the names, the ties below, and what is about testing set aside (facts) or marked
+  (open items). Nothing is deleted. state.json's `memoryNames` says it was done (with counts only); the log has
+  `memory_rewrite`.
+- **Set aside, never deleted by code.** A fact can be set aside ("retired", with a reason): it is never sent to a
+  model again, never deleted by code, and listed in Mission Control for Keep or Forget. Only your own Forget (Mission
+  Control, the icon's menu, Forget Everything) deletes.
+- **A fact tied to a date ends when the date passes.** A date in its text (23 November, Nov 23, 2026-11-23, a
+  weekday, today, tonight, tomorrow, this week, next week) on or after the day it was saved ties it; it ends at the
+  end of the day after. A date before that day is history and ties nothing; so do birthdays, anniversaries, "since",
+  "founded", anything repeating ("every", "each", "weekly", "on Mondays") and a month or a year alone. A date with no
+  year is this year's, or next year's when this year's is over a month gone.
+- **A fact tied to a to-do ends when the to-do is done or dropped.** It is tied when it shares at least 2 content
+  words with an open to-do's title, and at least 60 % of the title's. The titles stay on the Mac.
+- **A new fact replaces the one it corrects.** The model's "replaces", or code: the two share at least half their
+  content words and both are tied to a date or both hold a state word (due, submitted, sent, done, finished,
+  cancelled, postponed, moved, booked, confirmed, deadline). The older one is set aside ("replaced by: …").
+  Look-alikes without the second condition are only listed side by side; both are still sent.
+- **Nothing about testing Jarvis is kept.** A fact or a new "Left open" line that names one of Roamies' tools (a name
+  with an underscore, like `ask_pi`), or names the persona, Roamies, Mission Control, pi, the app, the assistant or
+  the companion together with test, tests, testing, tested, trial, try out, trying out, tried out, debug, debugging
+  or bug, is dropped (`fact_dropped {why: "testing", n}`; the handover's `handover_items` counts `testing`). The memory
+  and handover prompts also say so.
+- **`limits.factsPerRequest`** (0 to 40, default 15; it protects what leaves the Mac): the facts sent with each
+  request: the 5 newest, then those sharing words with your request, then the recently used. Never one set aside.
+  Past 150 facts, the oldest unused one is set aside ("old"), not deleted.
+- **The model's `forget_fact`** (narrowed in `gateTools`) sets a fact aside at once only when your own words in that
+  request say forget ("forget that", "forget it", "that's wrong", "delete that", …; not after "don't" or "never", not
+  in a question). Otherwise a bubble asks "Forget "…"?" with **Forget it** and **Keep it**. Logged
+  `fact_set_aside {how}` and `fact_forget_asked {answer}`.
+- **Old facts: keep or forget?** A box on Mission Control's Memory page, shown only, never said: the facts set aside
+  (with the reason: "its date, 23 November, has passed", "replaced by: …", "about testing Jarvis or the app", "set
+  aside when you asked to forget it", "its to-do is done or dropped", "the oldest unused one when there were too
+  many"), the facts saved over 60 days ago and not sent for 60 days, and look-alike pairs. It shows from the 1st of
+  each month, or 30 days after it was last gone through (nothing left on it), and at once the first time. **Keep**
+  brings a fact set aside back, without its tie; a kept fact isn't listed again for 90 days. It writes memory.json
+  only, sends nothing and makes no request (guarantee 11's one control of its own). **Forget** deletes for good, after
+  a yes in the window.
+- **Open items** get the same rules: the names on disk, no new one about testing, and an existing one about testing
+  marked (not handed over; asked about at the next evening review, Keep it or Let it go). An item whose date has
+  passed is asked about at the next evening review without waiting `limits.openItemAskDays`; nothing is closed by
+  itself.
+- The log has counts and one-word reasons only, never a fact or an item.
 
 ## What goes with each request
 
@@ -2378,6 +2439,9 @@ request fails with a network error before any reply; and in private mode. A slow
   40). `safety.mjs`: `checkReveal`. `tools.mjs`: `handsWithInput`, a hands command with its request on stdin.
   `src-tauri/hands/main.swift`: the `find` (Spotlight, `NSMetadataQuery`) and `reveal` (Finder) commands, macOS only.
   `roamies/ink.js` and `host.js`: the card of found files.
+- `showcase/tauri/sidecar/facts.mjs` (new): memory (the owner's second queue, item 3): the names on disk and as
+  shown, the ties to a date or a to-do, corrections and look-alikes, the testing filter, forget_fact's words and its
+  question, the old facts' list. `store.mjs` (marked edits) sets facts aside instead of deleting them.
 - `showcase/tauri/sidecar/welcome.mjs` (new): welcome back (feature 43): the absence and the return, what happened
   meanwhile, the line. `quiet.mjs`: `spend`, for a line that is never queued. `sidekick.mjs`: the idle reading, the
   10 seconds, the skips, pi's results, reminders and stand down's end noted in memory. `pi.mjs`: the `welcomeBack`

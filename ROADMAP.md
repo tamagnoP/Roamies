@@ -2603,6 +2603,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   "named lately" the whole title only (Q11); the Show question closes when the block starts (Q12); welcome back spoken
   and naming its reminder (Q13, Q14); the welcome-back edge case can happen with real input and is fixed (only stand
   down ending by itself counts in an absence).
+- **2026-11-30, the owner's second queue, item 3** (memory, the plan of queue item 6, on `memory`): his answers Q3
+  (guarantee 11's Keep sentence, word for word), Q15 (`ownerName`), Q16 ("Sir prefers short replies."), Q17 (the
+  one-time rewrite, copies first), Q18 (set aside instead of deleted, `forget_fact` included; his own Forget deletes),
+  Q19 (`limits.factsPerRequest` 15, protecting), Q20 (the list shown only) and Q21 (open items: the testing filter,
+  a passed date asked at the next review). `facts.mjs`; nothing new leaves the Mac.
 
 ## 6. Still to test
 
@@ -2610,6 +2615,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 - [ ] Feature 42 in `next`: the checks in `TESTS.md` ("Self-check").
 - [ ] Feature 45 in `next`: the checks in `TESTS.md` ("Laying things out").
 - [ ] Feature 43 in `next`: the checks in `TESTS.md` ("Welcome back").
+- [ ] Memory (second queue, item 3): the checks in `TESTS.md` ("Memory").
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).
 - [ ] Feature 40 (in `next`): checks 1 to 12 in `TESTS.md` (group 2).

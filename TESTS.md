@@ -918,6 +918,34 @@ about 8 minutes from now ("put <to-do> on the calendar at HH:MM for half an hour
 8. **Two at once.** Quit Super Productivity and rename the vault before the same check (on a new day): one line,
    "Two things need you: …", and the bubble lists both with what to do.
 
+### Memory (the owner's second queue, item 3, 2026-11-30)
+
+Before you start, make a copy of `~/.gg/sidekick/memory.json` if you want one of your own (Roamies keeps
+`memory.json.before-names` beside it; that copy is made once and never overwritten).
+
+1. **The rewrite.** Start Roamies. Mission Control → Memory: your facts read "Sir …" (your form of address), never
+   "Office". If any were about testing Jarvis (like the ask_pi one), they are in the box "Old facts: keep or forget?"
+   with "about testing Jarvis or the app"; a fact whose date has passed has "its date, …, has passed". The box shows
+   at once this first time. `~/.gg/sidekick/memory.json.before-names` is there.
+2. **Keep.** Click Keep on one fact in the box: it moves to "Facts it remembers". Nothing new under "Left this Mac
+   today" on the Overview.
+3. **Forget.** Click Forget on one in the box and say yes: it is gone from the page (deleted for good).
+4. **Gone through.** Keep or forget everything in the box: the box goes, and comes back on the 1st of next month if
+   something is on it then.
+5. **A date.** Tell Jarvis "my talk at the institute is next Tuesday" and start a new conversation (the icon's menu,
+   New Chat). The Wednesday after that talk, the fact is in the box with "its date, …, has passed".
+6. **A correction.** Tell Jarvis "the grant is due on Friday", start a new conversation; then "I submitted the grant
+   today", and start another. In the box: the first fact, "replaced by: Sir's grant was submitted …" (or close).
+7. **Testing.** Say "Jarvis, I'm just testing your voice", start a new conversation: no new fact about it.
+8. **Forget by words.** Say "forget that my sister lives in Rome" (or any fact you see on the page): no question; the
+   fact moves to the box with "set aside when you asked to forget it".
+9. **Forget, asked.** Say "my sister moved, I think": if Jarvis wants to forget that fact, a bubble asks "Forget "…"?"
+   with Forget it and Keep it. Keep it: it stays.
+10. **Your name.** Add `"ownerName": "Tiago"` (or your name) to settings.json and restart: Jarvis calls you by it
+    when he names you; the facts on the page still read "Sir …".
+11. **Open items.** If an open item was about testing, Mission Control → Memory shows it with "about testing: not
+    handed over, asked about at the evening review". At the evening review: "Keep it open?". Keep it: the note goes.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.
