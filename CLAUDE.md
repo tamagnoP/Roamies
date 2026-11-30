@@ -26,7 +26,10 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    text; never part one, the daily note or the list. A nudge for a due reminder is worded by code (`nudgeLine`), shown
    and spoken, and makes no request. Check-ins, deadlines at risk and the quiet queue (features 25 and 31,
    `checkin.mjs`, `quiet.mjs`) are worded, read and given by code: no question, answer, item, count or "anything
-   waiting?" reaches the model. The shell sends the sidecar two numbers for them and nothing else (`presence.rs`):
+   waiting?" reaches the model. A wording of "anything waiting?", or of another action answered by code, that code
+   isn't sure of goes to the model as his own sentence, as any request does; the model's tool for it (`whats_waiting`
+   and the others in `meanings.json`) takes no arguments, its result holds no item, count or title, and code gives the
+   answer after the request has ended (the owner, 2026-11-30). The shell sends the sidecar two numbers for them and nothing else (`presence.rs`):
    the seconds since the last keyboard or mouse input, and whether any input device is running; nothing is recorded,
    and no app is named. What a sync has to say goes to a bubble, never into a tool's result. From a task in the app only title, done,
    start, length, deadline and the two matrix tags are read (and whether it repeats); only linked tasks are
@@ -99,7 +102,9 @@ These are the reasons the fork exists. A change that weakens one needs the owner
 11. **Mission Control only shows** (the owner, 2026-11-28 12:06; `mission.mjs`, `showcase/mission/`). Mission Control
    shows only what Roamies already has on the Mac. Opening it, or any page of it, makes no request to any model, sends
    nothing anywhere, adds no line to the ledger and writes no setting. A control in it does exactly what the existing
-   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Claude's
+   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. One control is its
+   own: Forget, on a wording Jarvis learned (the Settings page), takes that wording out of `state.json` after the
+   page's confirmation; it sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30). Claude's
    `open_mission_control` tool opens it as the phrase does and ends the request it was called in (the owner, 2026-11-29).
    Private titles are
    shown only after the owner asks, only in that window, and never reach a model, the conversation, the log or the
@@ -152,6 +157,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/flow.mjs` | Ours. Conversation flow: the exchange, the answer window, pending questions. |
 | `showcase/tauri/sidecar/standdown.mjs` | Ours. Feature 33: stand down: the phrase said alone, the state kept in `state.json`, the line said when it ends. The shell's half is `src-tauri/src/stand.rs` (the phrase) and `voice.rs` (the shortcut). |
 | `showcase/tauri/sidecar/quiet.mjs` | Ours. Feature 31: the speaking budget and the quiet queue: one gate for everything said unasked, the reasons, what goes out of date, "anything waiting?". Stand down holds through it. The shell's half is `src-tauri/src/presence.rs` (idle seconds, microphone in use). |
+| `showcase/tauri/sidecar/meaning.mjs`, `meanings.json` | Ours. The owner's second queue, item 5 (39a): the harmless actions answered by code matched by meaning (slots, near words, the recogniser's alternatives) and the wordings he taught; the five action tools are in `sidekick.mjs`. |
 | `showcase/tauri/sidecar/welcome.mjs` | Ours. Feature 43: welcome back: one line on his return after an absence, with what pi finished, the reminders that came due and what waits; worded by code, never queued. |
 | `showcase/tauri/sidecar/layingout.mjs` | Ours. Feature 45: laying things out: one line before each of today's blocks, the linked notes' count, their titles on the card when he says show; worded by code. |
 | `showcase/tauri/sidecar/selfcheck.mjs` | Ours. Feature 42: the self-check: what is already known about Roamies' own parts in one list, the line said unasked, "is everything all right?", the claude program's policy file (four values only). |

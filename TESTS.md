@@ -918,6 +918,34 @@ about 8 minutes from now ("put <to-do> on the calendar at HH:MM for half an hour
 8. **Two at once.** Quit Super Productivity and rename the vault before the same check (on a new day): one line,
    "Two things need you: …", and the bubble lists both with what to do.
 
+### Understanding what you mean (the owner's second queue, item 5, 2026-11-30)
+
+The app needs a rebuild and reinstall for checks 3 and 4 (the voice helper changed). Mission Control → Overview,
+"Left this Mac today", counts the requests.
+
+1. **By meaning.** Type "could I see mission control": it opens, with no request. Type "let's have mission control
+   up", then "put mission control away": it opens, then closes. No request.
+2. **Not taken.** Type "what is mission control?": Jarvis answers it in his own words (a request); the window doesn't
+   open.
+3. **Said.** Hold the talk keys and say "Jarvis, could I see Mission Control?": it opens, no request. Say it a few
+   times, quickly or mumbled. The log (`~/.gg/sidekick/logs`) shows `meaning {"action":"missionOpen","by":…}`: "exact",
+   "near" or "alternative" says which layer took it.
+4. **Misheard.** Say "bring me Mission Control" until the bubble shows something else ("should control", "mission
+   patrol"…). Either it opens with no request, or Jarvis is asked (one request) and opens it with his tool.
+5. **The model's tool.** Type "make mission control go away": it closes (one request), and the question comes:
+   "Shall I take "make mission control go away" as "close Mission Control" from now on?". Click Yes.
+6. **Learned.** Open Mission Control, then type "make mission control go away" again: it closes, with no request.
+7. **Forget.** Mission Control → Settings → "Your wordings": the wording, "close Mission Control", learned today, used
+   once. Forget → confirm: it goes. Type it again: a request again, and no question (not asked again for 30 days).
+8. **No.** Type "is there stuff for me": "Nothing is waiting." (or what waits), then the question. Click No. Nothing is
+   listed in "Your wordings".
+9. **The others.** Type "how did the day go for me" (a request, the review given by the app), "what has gone out to
+   Anthropic so far" (by meaning, no request), "is every thing all right" (near), "are you awake" (by meaning).
+10. **Marked done and found.** "mark <a to-do> as complete" and "where did I store <a file>.xlsx": done and found by
+    code, as "mark it done" and "where is" are.
+11. **Off.** Add `"understanding": { "on": false, "nearly": true, "learn": "ask" }` to settings.json: "could I see
+    mission control" is a request again; "bring up Mission Control" still opens it. Put it back.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

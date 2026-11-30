@@ -2606,6 +2606,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   changes; the three fixed phrases unchanged; his wordings learned after the model's tool call, asked first,
   matched whole, kept in `state.json`, with Forget in Mission Control. The front part of feature 39. Waits for his
   answers: `~/Documents/roamies-reports/2026-11-30_0835_queue-item-10-understanding-plan.md`.
+- **2026-11-30, the owner's second queue, item 5** (39a, understanding what he means, on `understanding`, with
+  `meaning-plan` merged into it): queue item 10's plan built with his answers (ask first; "bring me should control"
+  reached by the alternatives, the model or a learned wording; the five tools; guarantee 1 and 11 sentences, his yes;
+  `understanding.learn` protecting; the voice helper's context words and alternatives). His own wordings
+  (`my-wordings.md`) weren't there: the should set is mine and unseeded, and "nearly" is not tuned. The recogniser
+  bench didn't run: outside Roamies the speech model counts as not installed, and reserving it could download.
 
 ## 6. Still to test
 
@@ -2613,6 +2619,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 - [ ] Feature 42 in `next`: the checks in `TESTS.md` ("Self-check").
 - [ ] Feature 45 in `next`: the checks in `TESTS.md` ("Laying things out").
 - [ ] Feature 43 in `next`: the checks in `TESTS.md` ("Welcome back").
+- [ ] Understanding (second queue, item 5): the checks in `TESTS.md` ("Understanding what you mean").
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).
 - [ ] Feature 40 (in `next`): checks 1 to 12 in `TESTS.md` (group 2).

@@ -335,6 +335,7 @@ wrong value gets a notice and its default.
   "selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 },
   "layingOut": { "on": true, "minutesBefore": 5, "spokeMinutes": 15 },
   "welcomeBack": { "on": true, "afterMinutes": 30 },
+  "understanding": { "on": true, "nearly": true, "learn": "ask" },
   "limits": {
     "approvalBubbleChars": 600,
     "promptChars": 8000,
@@ -1333,6 +1334,71 @@ Once per return. What it gathers is kept in memory only: nothing in `state.json`
 
 - `on`: `true` or `false`.
 - `afterMinutes`: 5 to 480, whole minutes.
+
+## Understanding what you mean (the owner's second queue, item 5, 2026-11-30)
+
+(Queue item 10's plan, "39a", built with his answers.) The harmless actions Roamies answers by code are matched by
+what they need, not by a list of sentences: wake up, open and close Mission Control, review my day, anything waiting?,
+what left the Mac today? and is everything all right?. Each is written in `showcase/tauri/sidecar/meanings.json` as a
+target ("mission control"), the verbs that fit it (show, open, bring, see, have, get, pull, display, put … up; close,
+hide, shut, put … away, take … down, get rid of), the words that may stand around them ("could I", "let's", "up",
+"please"…) and the words that refuse it (a question about it, "don't", "she", "and"…). A sentence typed or said alone
+counts when every word of it is accounted for: the target once, at most one verb, those words, the small words and
+the persona's name. So "Mission Control, please", "could I see mission control" and "let's have mission control up"
+open it; "bring the mission control slides" (a word left over), "what is mission control?" (a question) and "and
+bring up mission control" don't. Every sentence the old lists matched is still matched; one sentence the old list
+refused is now taken: "bring mission control up".
+
+Unchanged, on purpose: stand down, "we have company" / "we're alone again", "keep this private" / "back to Claude",
+"thanks", "never mind" and the bare "no" stay lists. The mark row ("mark it done") and "where is …" keep their
+frames; only their verbs widen (tick, check, cross, strike … off; done, finished, complete, completed; put, save,
+leave, keep, store, stick; find, locate). The to-do's title and the file's name are matched as said, never near.
+
+**Misheard.** Three ways, cheapest first:
+- The voice helper tells the Mac's recogniser to expect "Mission Control", the persona's name and "Super
+  Productivity", and sends its alternatives with the words it heard (only when the recogniser's model for them is
+  already on the Mac: nothing is downloaded for them). The alternatives are tried for matching only: never sent,
+  shown, logged or kept.
+- Near words, in code (`understanding.nearly`): one word of the target heard exactly, the other near: a single word
+  one letter off (5 to 7 letters) or two (8 or more), or one to three heard words that sound like it (a sound key,
+  in the style of Metaphone). "mix shop and control" opens Mission Control. Never both words near, never with a word
+  that refuses it, and never for "remote control", "version control", "control room" and the other phrases on
+  `neverNear`. "bring me should control" is not taken this way (it would take "remote control" too); it is reached by
+  the recogniser's alternatives, by the model, or by a wording you taught.
+- The model: when code isn't sure (a word left over, two actions, a refusing word), the sentence goes to the model as
+  an ordinary request, and the model has a tool for each action: `close_mission_control`, `review_day`,
+  `whats_waiting`, `what_left` and `self_check` (with `open_mission_control` and `stand_down`, as before). Each takes
+  no arguments, its result holds nothing (no item, count or title), it ends the request, and code then gives the
+  answer the phrase gives. A reply that claims one of these without the tool ("Nothing is waiting.", "Everything is
+  fine.") is replaced by a line saying to ask (the claim check). The five tools add about 400 tokens to each request,
+  mostly read from the cache.
+
+**Wordings you teach.** When the model's one tool did one of these actions in a request you typed or said (no
+picture, no marked area, not an answer to a question), Roamies asks once: "Shall I take "show me the control room" as
+"open Mission Control" from now on?" Yes: it is kept, and from then on that wording, said or typed alone, is answered
+by code with no request. No, or no answer: nothing is kept, and the same wording isn't asked about again for 30 days
+(only a key made from it is kept, never the words). Never asked with company, nor stood down. A wording is at most 8
+words (the small words aside), with no number, no to-do title, no word on the masking list, nothing that refuses the
+action, not another action's words and not one of the fixed phrases; wake up has no tool, so it is never learned.
+Learned wordings are matched only whole, after the lists and before the table, so they never take a sentence the lists
+take. At most 50 are kept, the oldest unused dropped first.
+
+- **Where:** `state.json`, `"wordings"`: the words, the action, when learned, how often used; `"wordingsAsked"`: the
+  keys of the wordings asked about in the last 30 days.
+- **Mission Control:** Settings → "Your wordings", each with Forget (asked first). That control has no bubble, phrase
+  or tool for a twin: it takes the wording out of `state.json` and does nothing else (guarantee 11).
+- **Recorded:** `meaning {action, by}` (by: exact, near, alternative, learned), `meaning_unsure {why}`,
+  `phrase_tool {tool}`, `wording_asked {action, yes}`, `wording_learned {action}`, `wording_used {action}`,
+  `wording_forgotten {action}`. Never the words.
+
+```json
+"understanding": { "on": true, "nearly": true, "learn": "ask" }
+```
+
+- `on`: `true` or `false`. `false`: the lists alone, as before; no wording is used or learned (the tools stay).
+- `nearly`: `true` or `false`: near words.
+- `learn`: `"ask"`, `"quiet"` (learned without asking) or `"off"`. It protects what is kept on the Mac: a wrong value
+  refuses requests until it is fixed.
 
 ## Laying things out
 
@@ -2378,6 +2444,13 @@ request fails with a network error before any reply; and in private mode. A slow
   40). `safety.mjs`: `checkReveal`. `tools.mjs`: `handsWithInput`, a hands command with its request on stdin.
   `src-tauri/hands/main.swift`: the `find` (Spotlight, `NSMetadataQuery`) and `reveal` (Finder) commands, macOS only.
   `roamies/ink.js` and `host.js`: the card of found files.
+- `showcase/tauri/sidecar/meaning.mjs`, `meanings.json` (new): understanding what you mean (the owner's second queue,
+  item 5). `sidekick.mjs`: `meaningTaken` in the typed and spoken paths after the lists, the five action tools
+  (`actionTool`, `afterRun`), learning (`offerWording`), Forget. `claims.mjs`: their claims. `donewords.mjs`,
+  `findany.mjs`: the verbs from the table's classes. `mission.mjs`: "Your wordings". `pi.mjs`: `understanding`,
+  `reference.understanding`. `src-tauri/voice/main.swift`: the context words, the alternatives, `--test-alternatives`;
+  `src/voice.rs`, `src/main.rs`: the alternatives to the sidecar only, the context words to the helper. Tests:
+  `meaning`, `understanding-run`, `test/meaning-sets.json` (the bench's sets).
 - `showcase/tauri/sidecar/welcome.mjs` (new): welcome back (feature 43): the absence and the return, what happened
   meanwhile, the line. `quiet.mjs`: `spend`, for a line that is never queued. `sidekick.mjs`: the idle reading, the
   10 seconds, the skips, pi's results, reminders and stand down's end noted in memory. `pi.mjs`: the `welcomeBack`
