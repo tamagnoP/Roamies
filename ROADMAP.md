@@ -2582,6 +2582,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   greeting waits 10 seconds after the return, and what else is due meanwhile goes to the queue, so it comes first.
   "Things waiting" counts what came to the queue during the absence, not everything in it. Memory only.
   `welcomeBack` in settings.json, not protecting.
+- **2026-11-29, the owner's queue, item 6** (memory), on `memory-plan`: plan only, nothing built (report
+  `2026-11-29_1408_queue-item-6-memory-plan.md`). "the owner" on disk and the persona's name in the handover; facts
+  tied to a date or a to-do end, a correction retires the fact it corrects, nothing about testing Jarvis is saved,
+  `limits.factsPerRequest`, a monthly keep-or-forget list in Mission Control, nothing deleted without his yes. Waits
+  for his answers to eight questions (Keep in Mission Control would add a sentence to guarantee 11).
 
 - **2026-11-30, the owner's second queue, item 1** (small things, on `small-things`, merged into `next`): `clear-day`
   merged with guarantee 1's `dueDay` sentence (his yes, Q1); `show_matrix` no longer offers the details (Q5);
