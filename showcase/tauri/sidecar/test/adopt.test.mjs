@@ -237,6 +237,7 @@ await cal.sync('timer'); cal.takeHeld();
 assert.equal(L.name, 'list_commitments'); assert.equal(await L.execute({}), cal.outline(), 'no filter: the outline, not the list'); assert.notEqual(await L.execute({}), 'THE WHOLE LIST');
 assert.match(L.description, /Without a filter: the outline .*which is what to say first when they ask what is open; the details are there if they ask\. With a filter, when they ask about those to-dos or name one: the open to-dos it picks, with their ids, 10 at most, then "and N more"/);
 assert.deepEqual(Object.keys(L.parameters.shape), ['due', 'words', 'quadrant', 'skip']);
+assert.match(T('show_matrix').description, /Say the numbers briefly; the details are there if they ask: /, 'show_matrix no longer offers the details (the owner, 2026-11-30, Q5)'); assert.doesNotMatch(T('show_matrix').description, /offer/);
 let rows = (await L.execute({ due: 'none' })).split('\n');
 assert.equal(rows[0], `${counts.none} open to-dos without a date:`); assert.equal(rows.length, 12); assert.equal(rows[11], `and ${counts.none - 10} more`); assert.ok(rows.slice(1, 11).every((l) => /^- c\d+: /.test(l)));
 rows = (await L.execute({ due: 'none', skip: 10 })).split('\n');

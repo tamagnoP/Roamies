@@ -1210,7 +1210,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     },
     {
       name: 'show_matrix',
-      description: 'The Eisenhower matrix of their open to-dos, in numbers: how many are in each of the four quadrants, and how many are not sorted yet. It names no to-do. Say the numbers briefly and offer the details; the to-dos of one quadrant come from list_commitments with quadrant, when they ask for them.',
+      description: 'The Eisenhower matrix of their open to-dos, in numbers: how many are in each of the four quadrants, and how many are not sorted yet. It names no to-do. Say the numbers briefly; the details are there if they ask: the to-dos of one quadrant come from list_commitments with quadrant, when they ask for them.',
       parameters: z.object({}),
       execute: async () => {
         const pre = await mirrored();
