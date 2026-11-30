@@ -25,7 +25,9 @@ import {
   addCommitment, addFact, applyFold, approxTokens, archiveFolded, clearFacts, clearFinished, compactTrigger, fitContext, flushWrites, forgetFact, isSummary, listItems, listFacts, makeCommitment, nextDue, pickFacts, planFold,
   touchFacts, forDisk, forProvider, loadLatestSession, newSession, openCommitments, pruneSessions, readJson, renameCommitment, saveSession, takeDueReminders, updateCommitment, writeJson,
   setCommitmentPrivate, setPrivateContext,
+  copyMemory, editFacts, endFacts, keepFact, memoryWritable, oldListDoneAt, retireFact, setOldListDone, // Local-only build (the owner's second queue, item 3)
 } from './store.mjs';
+import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, shown, todoTie } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
 import { matchTitle } from './checks.mjs'; // Local-only build (feature 23): the private mark
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
@@ -439,15 +441,16 @@ function refuseOther(via, what, id) {
   else say(REFUSED, 'concerned');
 }
 
-const userName = (() => {
-  try {
-    if (process.platform === 'darwin') {
-      const full = String(execFileSync('id', ['-F'])).trim();
-      if (full) return full.split(/\s+/)[0];
-    }
-  } catch {}
-  return os.userInfo().username;
+// Local-only build (the owner's second queue, item 3, Q15): the Mac account's name is no longer put into the prompts.
+// It is kept only to be taken out of what is remembered (facts.mjs backstop). The prompts call him ownerName from
+// settings.json (read when Roamies starts), or "the owner".
+const accountNames = (() => {
+  const out = [];
+  try { if (process.platform === 'darwin') { const full = String(execFileSync('id', ['-F'])).trim(); if (full) out.push(full.split(/\s+/)[0]); } } catch {}
+  try { const u = os.userInfo().username; if (u) out.push(u.charAt(0).toUpperCase() + u.slice(1)); } catch {}
+  return out;
 })();
+const userName = (() => { try { return loadSettings(HOME).ownerName || OWNER; } catch { return OWNER; } })();
 
 // ---------- tools ----------
 // The open request's voice, if replies are spoken: draw's beat lines are said on it, in order with the reply.
@@ -688,6 +691,7 @@ let ownTurn = 0; // feature 14: a new mark with each request, so a file tool's "
 const handover = createHandover({
   home: HOME, userName, log: (kind, data) => logLine(kind, data), note: (lines) => daily.logged(lines), heard: () => ownWords, ask: (opts) => answers.ask(opts),
   say: (text) => { say(text, 'happy'); if (flow.spoken()) voiceLine(forVoice(text)); },
+  tidy: { line: (t) => backstop(t, factNames()), testing: (t) => aboutTesting(t, factNames()), until: (t, day) => dateTie(t, day)?.until ?? null }, // the owner's second queue, item 3
 });
 // A failure of the daily note is logged once for each reason, never with a title, and never stops anything else.
 let dailyFailed = '';
@@ -897,7 +901,12 @@ const PHRASE_TOOLS = [
   { name: 'open_mission_control', description: `Open the Mission Control window and bring it to the front, also when it is minimised. Call it whenever ${userName} asks to see, open or bring up Mission Control, however they word it. It ends this request, so say nothing after it. Never say Mission Control is open or coming up without calling it.`,
     parameters: z.object({}), execute: async () => { logLine('mission_phrase', { open: true, by: 'tool' }); claimGateNow?.tool('open_mission_control', true); send({ type: 'mission_show' }); setImmediate(interruptQuietly); return 'Mission Control is open.'; } },
 ];
-tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools, ...PHRASE_TOOLS])); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14); the owner, 2026-11-28 21:26: stand down and Mission Control
+// The owner's second queue, item 3 (K7, Q18): the model's forget_fact sets a fact aside, never deletes (facts.mjs).
+const forgetTool = createForget({
+  find: (id) => listFacts().find((f) => f.id === id), retire: (id, how) => retireFact(id, 'forget', { how }).then(() => menu()),
+  heard: () => ownWords, ask: (o) => answers.ask(o), show: (t) => shown(t, personaNow()?.address), log: (kind, data) => logLine(kind, data), userName,
+});
+tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools, ...PHRASE_TOOLS], { forgetFact: forgetTool })); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14); the owner, 2026-11-28 21:26: stand down and Mission Control
 // The owner, 2026-11-28 21:26: which to-dos a request's tools named or made, for "tick it off" after it (doneAsked).
 const TOUCHING = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority']);
 tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : { ...t, execute: async (args, ...rest) => {
@@ -907,6 +916,7 @@ tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : {
   for (const c of tryv(() => openCommitments(), [])) if (!before.has(c.id)) touchTodo(c.id); // one it made (a new to-do, a block's new task)
   return out;
 } })));
+const ourTools = tools.map((t) => t.name); // the owner's second queue, item 3: a fact naming one of them is about testing
 leanTools(tools, { describe: SHORT(userName) }); // Local-only build (feature 23, stage 1): short schemas for every model, our own descriptions in shorter words (lean.mjs)
 // Local-only build (feature 23): a tool's result for Claude never holds a private title or id (privacy.mjs). The local
 // route's calls carry { seePrivate: true } and get it whole.
@@ -1424,7 +1434,8 @@ let frontNow = ''; // set just before each request (whereFront)
 let addressNow = false; // set just before each request: whether this reply carries the form of address (addressClock)
 const addressLine = () => addressRule(personaNow(), userName, addressNow) ?? ''; // local-only build
 const livePrompt = (context = '') => {
-  const facts = pickFacts(agentMasker?.active ? agentMasker.back(context) : context, 40), total = listFacts().length; // feature 34: picked by his words
+  factsEnd(); // the owner's second queue, item 3: what has ended is set aside before the pick
+  const facts = pickFacts(agentMasker?.active ? agentMasker.back(context) : context, limitsFor(HOME).factsPerRequest ?? 15), total = listFacts().length; // feature 34: picked by his words; limits.factsPerRequest
   lastFactIds = facts.map((f) => f.id);
   // Feature 24: the live state as named parts, so a request carries only the parts that changed (live.mjs).
   const parts = [
@@ -1439,7 +1450,7 @@ const livePrompt = (context = '') => {
   ];
   // Local-only build (2026-11-19): the to-do list goes to the model as an outline, never as the list (calendar.mjs).
   const memory = `${cal.outline()}
-${facts.length ? `What you know about ${userName}${total > facts.length ? ` (${facts.length} most relevant of ${total})` : ''}:\n${facts.map((f) => `- ${f.id}: ${f.text}`).join('\n')}` : `You don't know anything lasting about ${userName} yet.`}`;
+${facts.length ? `What you know about ${userName}${total > facts.length ? ` (${facts.length} most relevant of ${total})` : ''}${userName === OWNER ? '' : ` (in these, "${OWNER}" is ${userName})`}:\n${facts.map((f) => `- ${f.id}: ${f.text}`).join('\n')}` : `You don't know anything lasting about ${userName} yet.`}`;
   parts.push(['memory', `Memory (the to-do list in outline and what you remember; it may be a relevant selection rather than everything):\n${memory}`]);
   // Local-only build (feature 23): no private title or id reaches Claude; a count says what it can't see.
   const hidden = privateCount(openCommitments().filter((c) => c.private).length, privateNotes().length);
@@ -1623,7 +1634,7 @@ function maybeCompact() {
   compacting = (async () => {
     try {
       const facts = listFacts();
-      const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('fold'), system: foldPrompt(userName), text: forClaude(foldInput({ facts, summary: plan.summary, turns: transcript(plan.folded, userName, stripNote), name: userName })) });
+      const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('fold'), system: foldPrompt(OWNER, selfName()), text: forClaude(foldInput({ facts, summary: plan.summary, turns: transcript(plan.folded, OWNER_LABEL, stripNote, selfName()), name: OWNER })) }); // the owner's second queue, item 3: "the owner" and the persona's name
       const out = parseBrain(text, { knownIds: facts.map((f) => f.id), wantSummary: true });
       const learned = await learnFacts(out.facts);
       if (s !== session) { logLine('compact_dropped', { session: s.id, why: 'new conversation' }); return; }
@@ -1652,23 +1663,70 @@ function applyPendingFold() {
 async function sideRoute() {
   return { provider: PROVIDER, model: config.model, cc: await claudeCodeRoute(), credsFor: (m) => credsFor(m), cwd: HOME, chatThinking: CHAT_THINKING };
 }
+// Local-only build (the owner's second queue, item 3; facts.mjs): each fact gets the names on disk; one about testing
+// Jarvis or the app is dropped; a date or an open to-do it is tied to is kept with it; the fact it replaces (the
+// model's "replaces", or one it corrects) is set aside, never deleted.
+const OWNER_LABEL = 'The owner';
+const selfName = () => personaName() || 'Jarvis';
+const factNames = () => ({ names: [...accountNames, ...(userName !== OWNER ? [userName] : [])], self: selfName(), tools: ourTools });
+const openTodos = () => openCommitments().filter((c) => (c.kind ?? 'commitment') === 'commitment');
 async function learnFacts(facts) {
-  const added = [];
+  const added = [], ctx = factNames();
+  let dropped = 0, replaced = 0;
   for (const f of facts) {
-    if (f.replaces) await forgetFact(f.replaces);
-    added.push(await addFact(f.text));
+    const text = backstop(f.text, ctx);
+    if (aboutTesting(text, ctx)) { dropped++; continue; }
+    const tie = dateTie(text, Date.now()), todo = tie ? null : todoTie(text, openTodos());
+    const fact = await addFact(text, { until: tie?.until, dateText: tie?.date, todo });
+    added.push(fact);
+    if (fact.retired) continue;
+    if (f.replaces && f.replaces !== fact.id && await retireFact(f.replaces, 'replaced', { by: fact.id })) replaced++;
+    for (const old of listFacts()) if (old.id !== fact.id && (old.createdAt ?? 0) <= fact.createdAt && corrects(fact, old) && await retireFact(old.id, 'replaced', { by: fact.id, how: 'code' })) replaced++;
   }
-  if (added.length) menu();
+  if (dropped) logLine('fact_dropped', { why: 'testing', n: dropped });
+  if (replaced) logLine('fact_replaced', { n: replaced });
+  if (added.length || replaced) menu();
   return added;
+}
+/** What has ended is set aside: a date passed, a to-do no longer open. Its change is in memory at once (saved after). */
+function factsEnd() {
+  const open = new Set(openCommitments().map((c) => c.id));
+  endFacts(Date.now(), (id) => open.has(id)).then((n) => { if (n) logLine('facts_ended', { n }); }).catch((e) => console.error('[facts] end', e.message));
+}
+/** The one-time rewrite of what is remembered (the owner's second queue, item 3, Q17): a copy of memory.json is kept
+ *  beside it (memory.json.before-names) and of the handover in state.json ("handoverBeforeNames"); then the names on
+ *  disk, the ties, and what is about testing set aside (facts) or marked (open items). Nothing is deleted. Once:
+ *  state.json "memoryNames". */
+async function memoryRewrite() {
+  const dir = DIR;
+  if (readState(dir).memoryNames || !memoryWritable()) return;
+  if (listFacts({ all: true }).length && !await copyMemory('before-names')) return;
+  const ctx = factNames(), open = openTodos(), counts = { names: 0, tied: 0, testing: 0 };
+  await editFacts((f) => {
+    let changed = false;
+    const t = backstop(f.text, ctx);
+    if (t !== f.text) { f.text = t; counts.names++; changed = true; }
+    if (f.retired || f.keptAt) return changed;
+    if (aboutTesting(f.text, ctx)) { f.retired = { why: 'testing', at: Date.now() }; counts.testing++; return true; }
+    if (f.until == null && !f.todo) {
+      const tie = dateTie(f.text, f.createdAt ?? Date.now()), todo = tie ? null : todoTie(f.text, open);
+      if (tie) { f.until = tie.until; f.dateText = tie.date; counts.tied++; changed = true; } else if (todo) { f.todo = todo; counts.tied++; changed = true; }
+    }
+    return changed;
+  });
+  const items = handover.rewrite();
+  writeState(dir, { ...readState(dir), memoryNames: { at: Date.now(), ...counts, items: items.items, itemsMarked: items.marked } });
+  logLine('memory_rewrite', { ...counts, items: items.items, itemsMarked: items.marked });
+  factsEnd();
 }
 async function memoryPass(s, why) {
   if (trouble()) { skipped('memory pass'); if (memoryLater.length < 5) { memoryLater.push({ s, why }); logLine('memory_later', { why }); } return []; } // the owner, 2026-11-28: done once the settings can be used
-  const turns = transcript(s.messages.filter((m) => !isSummary(m) && !isHandover(m)), userName, stripNote); // Local-only build (feature 18): nor the handover
+  const turns = transcript(s.messages.filter((m) => !isSummary(m) && !isHandover(m)), OWNER_LABEL, stripNote, selfName()); // Local-only build (feature 18): nor the handover; the owner's second queue, item 3: the labels
   if (!turns.trim() || !config.model) return [];
   const t0 = Date.now();
   try {
     const facts = listFacts();
-    const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('memory'), system: memoryPrompt(userName), text: forClaude(memoryInput({ facts, turns })) });
+    const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('memory'), system: memoryPrompt(OWNER, selfName()), text: forClaude(memoryInput({ facts, turns })) }); // the owner's second queue, item 3
     const out = parseBrain(text, { knownIds: facts.map((f) => f.id) });
     const learned = await learnFacts(out.facts);
     logLine('memory', { why, session: s.id, model, ms: Date.now() - t0, facts: learned.length, replaced: out.facts.filter((f) => f.replaces).length });
@@ -1914,10 +1972,10 @@ async function localDayTurn() {
   let two;
   try {
     const known = new Set(todoItems().map((t) => t.id));
-    const mine = localRoute.history().filter((h) => !h.private).map((h) => `${userName}: ${h.said}\nYou: ${h.reply}`).join('\n');
-    const theirs = transcript(old.messages.filter((m) => !isHandover(m)), userName, stripNote);
+    const mine = localRoute.history().filter((h) => !h.private).map((h) => `${OWNER_LABEL}: ${h.said}\n${selfName()}: ${h.reply}`).join('\n');
+    const theirs = transcript(old.messages.filter((m) => !isHandover(m)), OWNER_LABEL, stripNote, selfName());
     const turns = [theirs.slice(-Math.max(0, LOCAL_PART_TWO_CHARS - mine.length)), mine].filter(Boolean).join('\n');
-    two = parsePartTwo(await localRoute.oneShot({ kind: 'handover', system: handoverPrompt(userName), text: handoverInput({ turns, items: handover.openItems() }), maxTokens: 600 }), { known: (id) => known.has(id) });
+    two = parsePartTwo(await localRoute.oneShot({ kind: 'handover', system: handoverPrompt(OWNER, selfName()), text: handoverInput({ turns, items: handover.openItems() }), maxTokens: 600 }), { known: (id) => known.has(id) });
   } catch (e) { logLine('handover_failed', { by: 'local', ms: Date.now() - t0, error: String(e?.message ?? e).slice(0, 200) }); return; }
   const msg = handover.finish(key, two);
   dailyDo('handover', () => daily.handoverPartTwo(key, { decided: two.decided, items: handover.openItems(), remember: two.remember, by: 'local' }));
@@ -1930,8 +1988,8 @@ async function localDayTurn() {
 async function summarisePrivate(key) {
   const dir = DIR, since = Number(readState(dir).privateSummarisedAt) || 0, list = localRoute.privateSince(since);
   if (!list.length) return;
-  const text = list.map((h) => `${userName}: ${h.said}\nYou: ${h.reply}`).join('\n');
-  const out = await localRoute.oneShot({ kind: 'handover', private: true, system: `Summarise these private exchanges between ${userName} and their companion in at most three short plain lines, one per line, without dashes: what was decided or asked. Nothing else.`, text, maxTokens: 200 });
+  const text = list.map((h) => `${OWNER_LABEL}: ${h.said}\n${selfName()}: ${h.reply}`).join('\n');
+  const out = await localRoute.oneShot({ kind: 'handover', private: true, system: `Summarise these private exchanges between ${OWNER} and ${selfName()}, his assistant, in at most three short plain lines, one per line, without dashes: what was decided or asked. Nothing else.`, text, maxTokens: 200 });
   const lines = out.split('\n').map((l) => l.replace(/^[-*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 3);
   dailyDo('private', () => daily.privateLines(key, lines));
   writeState(dir, { ...readState(dir), privateSummarisedAt: list.at(-1).at });
@@ -2062,7 +2120,7 @@ async function dayTurn(byVoice) {
   let two, model;
   try {
     const known = new Set(todoItems().map((t) => t.id));
-    const r = await sideShot({ ...(await sideRoute()), onUsage: sideUse('handover'), signal: AbortSignal.timeout(PART_TWO_SECONDS * 1000), system: handoverPrompt(userName), text: forClaude(handoverInput({ turns: transcript(old.messages.filter((m) => !isHandover(m)), userName, stripNote), items: handover.openItems() })) });
+    const r = await sideShot({ ...(await sideRoute()), onUsage: sideUse('handover'), signal: AbortSignal.timeout(PART_TWO_SECONDS * 1000), system: handoverPrompt(OWNER, selfName()), text: forClaude(handoverInput({ turns: transcript(old.messages.filter((m) => !isHandover(m)), OWNER_LABEL, stripNote, selfName()), items: handover.openItems() })) });
     two = parsePartTwo(r.text, { known: (id) => known.has(id) }); model = r.model;
   } catch (e) {
     logLine('handover_failed', { ms: Date.now() - t0, error: String(e?.message ?? e).slice(0, 300) });
@@ -2712,7 +2770,8 @@ function missionSource() {
   const dueItems = L.today.filter((i) => !i.done && i.due != null).map((i) => ({ title: privIds.has(i.id) ? PRIVATE_WORD : i.text, when: fmtWhen(i.due), overdue: i.overdue }));
   const procs = missionMem?.processes ?? [], mbOf = (p) => (p?.mb ?? 0) * 2 ** 20;
   const cur = getModel(config.model);
-  const hs = tryv(() => handover.state(), null);
+  const hs = tryv(() => handover.state(), null), address = set?.persona?.address ?? ''; // address: the owner's second queue, item 3
+  if (hs) factsEnd();
   const hands = set ? missionHandoffs(set, now) : [];
   const lastUndo = hands.filter((h) => h.undo).at(-1);
   const disk = tryv(() => statfsSync(HOME), null);
@@ -2723,7 +2782,7 @@ function missionSource() {
     approval: tryv(() => pi.waiting(), null), queue: tryv(() => queue.state().items, []),
     calendar: set?.calendar ?? null, blocks, dueItems, due: { today: L.today.filter((i) => !i.done && i.due != null && !i.overdue).length, overdue: L.today.filter((i) => i.overdue).length },
     pending: tryv(() => flow.pending(), []),
-    openItems: tryv(() => handover.openItems(), []), handover: hs?.last ?? null,
+    openItems: tryv(() => handover.openItems().map((i) => ({ ...i, text: shown(i.text, address) })), []), handover: hs?.last ? { ...hs.last, decided: (hs.last.decided ?? []).map((t) => shown(t, address)), remember: (hs.last.remember ?? []).map((t) => shown(t, address)) } : null, // the owner's second queue, item 3: "the owner" shown with his form of address
     ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
     answering: signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
@@ -2738,7 +2797,8 @@ function missionSource() {
     machine: { total: os.totalmem(), used: os.totalmem() - os.freemem(), diskFree: disk ? disk.bavail * disk.bsize : null, swap: missionMem?.swapMB ? missionMem.swapMB * 2 ** 20 : 0 },
     privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate, company: company.on(), companyEnabled: company.enabled(), selfCheck: selfCheck.state(),
     masking: { setting: set ? set.masking !== false : null, groups: set && set.masking !== false ? tryv(() => maskGroups(Object.groupBy(cleanMask(set.mask, { maxEntries: set.limits.maskEntries }).entries, (e) => e.group)), {}) : {} }, sandbox: set ? set.sandbox !== false : null,
-    facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: f.text })), []),
+    facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: shown(f.text, address) })), []),
+    oldFacts: tryv(() => oldFacts(listFacts({ all: true }), { now, address, doneAt: oldListDoneAt() }), { due: false, items: [] }), // the owner's second queue, item 3 (K6): shown only, never said
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
     pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
@@ -2757,6 +2817,9 @@ function missionLocal(set) {
   return { address, own, running: own && !!modelServer.running, model: own ? l.start.model : l?.model ?? '', last };
 }
 const tildeOf = (p) => (typeof p === 'string' && p.startsWith(HOME) ? `~${p.slice(HOME.length)}` : p ?? '');
+// The owner's second queue, item 3 (K6): the list of old facts counts as gone through once nothing is left on it.
+const oldDue = () => tryv(() => oldFacts(listFacts({ all: true }), { doneAt: oldListDoneAt() }).due, false);
+async function oldGoneThrough(was) { if (was && !tryv(() => oldFacts(listFacts({ all: true }), { doneAt: oldListDoneAt() }).items.length, 1)) await setOldListDone(); }
 /** A control in Mission Control: the same as the bubble, phrase or tool it stands for, with the same checks. */
 async function missionAct(m) {
   const a = String(m.act ?? ''), id = typeof m.id === 'string' ? m.id.slice(0, 80) : '';
@@ -2766,7 +2829,8 @@ async function missionAct(m) {
   else if (a === 'pi_send' || a === 'pi_dont') pi.decide(a === 'pi_send');
   else if (a === 'pi_stop') { if (pi.busy()) pi.stop(); }
   else if (a === 'item_dealt' || a === 'item_go') handover.close(id, a === 'item_go' ? 'go' : 'click');
-  else if (a === 'fact_forget') { if (m.confirmed === true && id) await forgetFact(id); }
+  else if (a === 'fact_forget') { if (m.confirmed === true && id) { const was = oldDue(); await forgetFact(id); await oldGoneThrough(was); } }
+  else if (a === 'fact_keep') { if (id) { const was = oldDue(); await keepFact(id); await oldGoneThrough(was); } } // the owner's second queue, item 3 (guarantee 11's one control of its own): memory.json only
   else if (a === 'test_line') { say(TEST_LINE, 'happy'); voiceLine(TEST_LINE); }
   else if (a === 'show_private' && company.on()) logLine('mission_private_refused', { why: 'company' }); // feature 44: not while there is company
   else if (a === 'show_private') { missionPrivate = [...tryv(() => openCommitments().filter((c) => c.private).map((c) => c.text), []), ...tryv(() => privateNotes(), [])].slice(0, 50); }
@@ -3308,6 +3372,10 @@ logLine('start', { version: VERSION, platform: process.platform, ...(LINUX ? { s
 pruneLogs(); pruneUsage();
 midnightClean();
 // Local-only build: no update checks.
+// The owner's second queue, item 3: the one-time rewrite of what is remembered, once the settings can be used.
+let memoryRewritten = false;
+const memoryRewriteOnce = () => { if (!memoryRewritten) whenReadable('memory', () => memoryRewrite().then(() => { memoryRewritten = true; })); };
+memoryRewriteOnce(); setInterval(memoryRewriteOnce, 60_000).unref?.();
 voiceConfig(); followMoved(); // Local-only build (the owner, 2026-11-30): the four switches' first reading is taken at start, so an edit in the first 30 s is followed
 // First run (or setup never finished): open the guide.
 // v2 added the "Control apps" (Accessibility) permission: people who finished setup before that

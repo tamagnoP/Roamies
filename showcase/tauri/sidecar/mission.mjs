@@ -14,7 +14,7 @@ export const TITLES = Object.freeze({ overview: 'Overview', today: 'Today', priv
 export const TIMED = Object.freeze(new Set(['overview', 'today', 'models']));
 export const TEST_LINE = 'This is how I sound. Mission Control asked for a test line.';
 /** Controls that change something; everything else only shows, copies or opens. */
-export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'test_line', 'show_private', 'hide_private', 'open']);
+export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'test_line', 'show_private', 'hide_private', 'open']);
 /** What "Open …" may open: Roamies' own files and folders only, by name (the page never sends a path). */
 export const OPENABLE = Object.freeze(['settings', 'reference', 'logs', 'records', 'local-only', 'daily']);
 
@@ -150,7 +150,7 @@ function blockRows(s, max = 99) {
 }
 function openItemRows(s, controls) {
   return (s.openItems ?? []).map((i) => ({
-    text: clip(i.text, 200), sub: [`open since ${shortDay(i.day) || 'earlier'}`, i.notes ? plural(i.notes, 'note') : ''].filter(Boolean).join(' · '),
+    text: clip(i.text, 200), sub: [`open since ${shortDay(i.day) || 'earlier'}`, i.notes ? plural(i.notes, 'note') : '', i.testing ? 'about testing: not handed over, asked about at the evening review' : ''].filter(Boolean).join(' · '),
     ...(controls ? { actions: [act('item_dealt', 'Dealt with', { id: i.id }), act('item_go', 'Let go', { id: i.id })] } : {}),
   }));
 }
@@ -324,7 +324,7 @@ function piPage(s) {
 }
 
 function memoryPage(s) {
-  const facts = s.facts ?? [];
+  const facts = s.facts ?? [], old = s.oldFacts ?? { due: false, items: [] };
   return {
     lead: 'What Jarvis carries from one day to the next. All of it is on this Mac and yours to read.',
     columns: [
@@ -333,6 +333,7 @@ function memoryPage(s) {
         handoverPanel(s),
       ],
       [
+        ...(old.due ? [{ title: `Old facts: keep or forget? · ${num(old.items.length)}`, items: old.items.map((f) => ({ text: clip(f.text, 200), sub: clip(f.why, 240), actions: [act('fact_keep', 'Keep', { id: f.id }), act('fact_forget', 'Forget', { id: f.id, ask: `Forget "${clip(f.text, 80)}" for good?` })] })), note: 'Set aside: not given to Jarvis, and never deleted unless you say Forget. Keep brings one back; a kept fact isn\'t listed again for 90 days.' }] : []), // the owner's second queue, item 3 (K6; guarantee 11)
         { title: `Facts it remembers · ${num(facts.length)}`, items: facts.map((f) => ({ text: clip(f.text, 200), actions: [act('fact_forget', 'Forget', { id: f.id, ask: `Forget "${clip(f.text, 80)}"?` })] })), note: facts.length ? '' : 'Nothing remembered yet.' },
         { title: 'In the vault', rows: [row('Vault', s.vault ?? 'none set', { mono: true }), row("Today's note", s.dailyNote ?? '', { mono: true })],
           note: 'Notes are only ever added to. A note you name is changed after you see the change and say save. Nothing is deleted.', actions: s.dailyNote ? [act('open', "Show today's note in Finder", { id: 'daily' })] : [] },
