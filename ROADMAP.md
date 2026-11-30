@@ -59,10 +59,10 @@ Last updated: 2026-11-25.
 | 37 | Lessons: three lines after each mistake found in review or testing, read at the start of each feature | Started 2026-11-26 (`LESSONS.md`, rule in `CLAUDE.md`) | `next` |
 | 40 | Find a file anywhere (Spotlight, by name) and show its folder in Finder, by code alone | In `next` (review accepted 2026-11-27 with the choices in the report); `TESTS.md` group 2, checks 1 to 12 | `47335b9`, `bc7e500`, `fee1f7a` |
 | 46 | A third model option: Venice.ai by API key | Planned, not started (recorded 2026-11-28); plan first, after 21 (b) | |
-| 42 | Self-check: Roamies checks its own parts and gathers what is wrong into one answer, by code | Plan written 2026-11-28 19:41 (with 43 to 45), waiting for his answers | |
-| 43 | Welcome back: one greeting after a real absence with what happened meanwhile | Plan written 2026-11-28 19:41, with 42 | |
-| 44 | Company: neutral spoken lines and details in bubbles until "we're alone again" | Plan written 2026-11-28 19:41, with 42 | |
-| 45 | Laying things out: one line a set time before a block, with its linked notes offered | Plan written 2026-11-28 19:41, with 42 | |
+| 42 | Self-check: Roamies checks its own parts and gathers what is wrong into one answer, by code | In `next` (review accepted 2026-11-30 with his changes, second queue item 2); `TESTS.md` "Self-check" | `accepted-chain` |
+| 43 | Welcome back: one greeting after a real absence with what happened meanwhile | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Welcome back" | `accepted-chain` |
+| 44 | Company: neutral spoken lines and details in bubbles until "we're alone again" | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Company" | `accepted-chain` |
+| 45 | Laying things out: one line a set time before a block, with its linked notes offered | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Laying things out" | `accepted-chain` |
 
 Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27.
 
@@ -1560,7 +1560,7 @@ The item recorded earlier (the owner, 2026-11-28 17:53): the self-check reads on
 `/Library/Application Support/ClaudeCode/managed-settings.json`, and warns if one is set. It keeps and logs nothing
 else from the file.
 
-Built 2026-11-29 on `self-check` (queue item 8b, not merged): see the decisions log and LOCAL-ONLY.md, "Self-check".
+Built 2026-11-29 on `self-check` (queue item 8b); review accepted 2026-11-30 with his changes and merged into `next` (second queue, item 2): see the decisions log and LOCAL-ONLY.md, "Self-check".
 
 ### 43. Welcome back
 
@@ -1568,7 +1568,7 @@ The owner, 2026-11-28 19:24 (with 42): when he returns after a real absence (no 
 again), one greeting with what happened meanwhile: what pi finished, how many things wait in the quiet queue, a
 reminder that came due. Nothing if nothing happened. Not after stand down, not in a call, once per return.
 
-Built 2026-11-29 on `welcome-back` (queue item 8d, not merged): see the decisions log and LOCAL-ONLY.md, "Welcome
+Built 2026-11-29 on `welcome-back` (queue item 8d); review accepted 2026-11-30 and merged into `next` (second queue, item 2): see the decisions log and LOCAL-ONLY.md, "Welcome
 back".
 
 ### 44. Company
@@ -1578,7 +1578,7 @@ speaks only neutral lines ("Something for you on screen, sir") and puts every na
 in a bubble. It still works and answers; unlike stand down it is not silent. A mark on the orb shows it is on. It does
 not end by itself. The plan says how it treats Mission Control and private titles.
 
-Built 2026-11-29 on `company` (queue item 8a, not merged): see the decisions log and LOCAL-ONLY.md, "Company".
+Built 2026-11-29 on `company` (queue item 8a); review accepted 2026-11-30 and merged into `next` (second queue, item 2): see the decisions log and LOCAL-ONLY.md, "Company".
 
 ### 45. Laying things out
 
@@ -1586,7 +1586,7 @@ The owner, 2026-11-28 19:24 (with 42): a set number of minutes before a block st
 starts, and that notes are linked to it if there are any, with an offer to show them. The notes are not read aloud and
 nothing goes to a model. Skipped for a block already under way or one he just spoke about.
 
-Built 2026-11-29 on `laying-out` (queue item 8c, not merged): see the decisions log and LOCAL-ONLY.md, "Laying things
+Built 2026-11-29 on `laying-out` (queue item 8c); review accepted 2026-11-30 and merged into `next` (second queue, item 2): see the decisions log and LOCAL-ONLY.md, "Laying things
 out".
 
 ### 17. Double clap, then "Jarvis", then speak
@@ -2590,13 +2590,21 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   the afternoon (item 9, Q2); the first-time Super Productivity question counts private to-dos (item 9, Q3); five
   TESTS.md places brought up to date (the sixth, self-check check 1, comes with item 2). Ledger and log of 2026-11-28
   read once, for counts: 5 captures = 2 earlier + 3 around 20:03 (one failed); 31 requests, 44 calls.
+- **2026-11-30, the owner's second queue, item 2** (features 44, 42, 45, 43 reviewed and accepted; merged into `next`
+  in that order on `accepted-chain`): guarantee 12's policy-file clause as written (Q2); company's new-day line is
+  "Still on screen only." (Q7); the self-check's vault is the folder in settings.json, gone when it, or its daily notes
+  from before today (once seen), are missing, `.obsidian` not looked at (Q8); once a day per kind (Q9); what waits
+  for the one-a-minute gap alone comes by itself once the minute has passed (Q10; settings check 11 rerun: passed);
+  "named lately" the whole title only (Q11); the Show question closes when the block starts (Q12); welcome back spoken
+  and naming its reminder (Q13, Q14); the welcome-back edge case can happen with real input and is fixed (only stand
+  down ending by itself counts in an absence).
 
 ## 6. Still to test
 
-- [ ] Feature 44 on `company`: the checks in `TESTS.md` ("Company").
-- [ ] Feature 42 on `self-check`: the checks in `TESTS.md` ("Self-check").
-- [ ] Feature 45 on `laying-out`: the checks in `TESTS.md` ("Laying things out").
-- [ ] Feature 43 on `welcome-back`: the checks in `TESTS.md` ("Welcome back").
+- [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").
+- [ ] Feature 42 in `next`: the checks in `TESTS.md` ("Self-check").
+- [ ] Feature 45 in `next`: the checks in `TESTS.md` ("Laying things out").
+- [ ] Feature 43 in `next`: the checks in `TESTS.md` ("Welcome back").
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).
 - [ ] Feature 40 (in `next`): checks 1 to 12 in `TESTS.md` (group 2).
