@@ -75,14 +75,15 @@ export async function oneShot(o) {
 const textOf = (c) => (typeof c === 'string' ? c : (c ?? []).map((p) => (p.type === 'text' ? p.text : p.type === 'image' ? '[image]' : '')).join(' '));
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
-/** The turns as plain text for a side call: what was said, which tools ran, and the start of their results. */
-export function transcript(messages, name = 'User', clean = (t) => t) {
+/** The turns as plain text for a side call: what was said, which tools ran, and the start of their results.
+ *  Local-only build (the owner's second queue, item 3): `self` labels the assistant's lines (the persona's name). */
+export function transcript(messages, name = 'User', clean = (t) => t, self = 'Assistant') {
   const lines = [];
   for (const m of messages) {
     if (m.role === 'user') { const t = clean(textOf(m.content)).trim(); if (t) lines.push(`${name}: ${t}`); }
     else if (m.role === 'assistant') {
       const parts = typeof m.content === 'string' ? [m.content] : m.content.map((p) => (p.type === 'text' ? p.text : p.type === 'tool_call' ? `[used ${p.name} ${clip(JSON.stringify(p.args ?? {}), 200)}]` : '')).filter(Boolean);
-      if (parts.length) lines.push(`Assistant: ${parts.join(' ')}`);
+      if (parts.length) lines.push(`${self}: ${parts.join(' ')}`);
     } else if (m.role === 'tool') {
       for (const r of m.content) lines.push(`[${r.isError ? 'tool error' : 'tool result'}] ${clip(textOf(r.content).replace(/\s+/g, ' '), 300)}`);
     }
@@ -95,17 +96,21 @@ const FACT_RULES = (name) => `Facts are lasting things about ${name} worth knowi
 - Not small talk, passing moods, questions they asked, one-off tasks, or anything tied to a date or time (reminders and commitments are kept elsewhere).
 - Never secrets: no passwords, keys, codes, card, bank or account numbers.
 - Skip anything ${name} asked to forget or said was wrong.
+- Nothing about trying out, testing or fixing the assistant or the app.
 - One short sentence each, naming ${name}, under 200 characters.
 - Return only facts that are new, or that change a current fact: then set "replaces" to that fact's id. Already known: leave it out. Nothing new: an empty list.`;
 
 const knownFacts = (facts) => (facts.length ? facts.map((f) => `- ${f.id}: ${f.text}`).join('\n') : '(none yet)');
 
-export const foldPrompt = (name) => `You compress the older part of a conversation between ${name} and their desktop companion, so the conversation can carry on without it. You never talk to ${name}; you only write JSON.
+// Local-only build (the owner's second queue, item 3): with `self` (the persona's name), "between the owner and Jarvis,
+// his assistant"; the facts are then written naming "the owner" (sidekick.mjs passes OWNER).
+const between = (name, self) => (self ? `${name} and ${self}, his assistant` : `${name} and their desktop companion`);
+export const foldPrompt = (name, self) => `You compress the older part of a conversation between ${between(name, self)}, so the conversation can carry on without it. You never talk to ${name}; you only write JSON.
 Reply with one JSON object and nothing else: {"summary": "...", "facts": [{"text": "...", "replaces": "f123"}]}.
 summary: what a companion needs to carry on as if it remembered: what ${name} asked for and what was done (files, apps, pages, results, numbers, names), decisions and preferences stated, anything left open or promised. Merge the earlier summary in if there is one. Plain sentences, oldest first, past tense, at most about 400 words; no greetings, no commentary.
 facts: ${FACT_RULES(name)}`;
 
-export const memoryPrompt = (name) => `You read a conversation between ${name} and their desktop companion and pick out what to remember about ${name}. You never talk to ${name}; you only write JSON.
+export const memoryPrompt = (name, self) => `You read a conversation between ${between(name, self)}, and pick out what to remember about ${name}. You never talk to ${name}; you only write JSON.
 Reply with one JSON object and nothing else: {"facts": [{"text": "...", "replaces": "f123"}]}.
 ${FACT_RULES(name)}`;
 

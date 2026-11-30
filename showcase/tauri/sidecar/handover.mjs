@@ -75,7 +75,8 @@ export function oneMoment(key, todayKey) {
   return `One moment: I'm wrapping up ${key === ymd(y) ? 'yesterday' : dayLong(key)}.`;
 }
 
-export const handoverPrompt = (name) => `You write the end-of-day handover for a conversation between ${name} and their desktop companion: what the companion needs in a fresh conversation tomorrow to carry on. You never talk to ${name}; you only write the handover.
+// Local-only build (the owner's second queue, item 3): with `self`, "between the owner and Jarvis, his assistant".
+export const handoverPrompt = (name, self) => `You write the end-of-day handover for a conversation between ${self ? `${name} and ${self}, his assistant` : `${name} and their desktop companion`}: what the companion needs in a fresh conversation tomorrow to carry on. You never talk to ${name}; you only write the handover.
 Reply with exactly these three headings, in this order, each on a line of its own and followed by its lines, and nothing else:
 Decided:
 Left open:
@@ -84,7 +85,7 @@ Each line starts with "- " and is one short plain sentence, under ${LINE_CHARS} 
 Decided: what ${name} decided or settled in this conversation.
 Left open: what ${name} still means to do, answer or decide, that came up in this conversation and isn't finished. Only new ones: leave out anything in the list of items already open. When a line is about one of the to-dos whose id appears in the conversation in square brackets (like [c123]), end the line with that id in square brackets.
 Worth remembering: what matters for the next few days. Not lasting facts about ${name} (they are kept elsewhere), not the to-do list (it is kept elsewhere).
-Only what was said or done in the conversation: nothing guessed or invented, nothing the companion did on its own initiative, no greetings, no commentary. Never secrets: no passwords, keys, codes, card, bank or account numbers.`;
+Only what was said or done in the conversation: nothing guessed or invented, nothing the companion did on its own initiative, no greetings, no commentary. Nothing about trying out, testing or fixing the assistant or the app. Never secrets: no passwords, keys, codes, card, bank or account numbers.`;
 
 export function handoverInput({ turns, items = [] }) {
   return `Items already open (don't repeat them):\n${items.length ? items.map((i) => `- ${oneLine(i.text)}`).join('\n') : '(none)'}\n\nConversation, oldest first:\n${turns}\n\nWrite the handover now.`;
@@ -160,9 +161,12 @@ export function handoverMessage({ day = null, decided = [], remember = [], items
  *   partOne: { session id: day }, the conversations whose part one is written;
  *   last: { day, decided, remember }, the most recent part two; given: the day a conversation last started with it.
  */
-export function createHandover({ home = os.homedir(), userName = 'the user', log = () => {}, now = () => Date.now(), newId = () => `oi-${randomBytes(3).toString('hex')}`, note = () => {}, heard = () => '', ask = async () => null, say = async () => {} } = {}) {
+export function createHandover({ home = os.homedir(), userName = 'the user', log = () => {}, now = () => Date.now(), newId = () => `oi-${randomBytes(3).toString('hex')}`, note = () => {}, heard = () => '', ask = async () => null, say = async () => {}, tidy = {} } = {}) {
   // note(lines): lines for today's Log (daily.mjs). heard(): the owner's own words in the message being answered
   // ('' for a note from the app). ask(opts): the app's bubble (answers.mjs). say(text): a line said by the app.
+  // tidy (the owner's second queue, item 3; facts.mjs): line(text) → the names on disk; testing(text) → whether a line
+  // is about testing Jarvis or the app; until(text, dayMs) → when an item's date has passed, or null.
+  const line = tidy.line ?? ((t) => t), testing = tidy.testing ?? (() => false), until = tidy.until ?? (() => null);
   const settings = () => loadSettings(home);
   const vault = createVault({ home, userName });
   const blank = () => ({ items: [], partOne: {}, last: null, given: null });
@@ -202,6 +206,12 @@ export function createHandover({ home = os.homedir(), userName = 'the user', log
   /** Part two has come: its new "Left open" lines become open items (one matching an open item makes nothing), it
    *  is kept as the most recent handover, and the new conversation's first message is returned. */
   function finish(key, two) {
+    // the owner's second queue, item 3: part two's lines with the names on disk (in place, so the daily note gets
+    // them too), and no new "Left open" line about testing Jarvis or the app
+    two.decided = two.decided.map(line); two.remember = two.remember.map(line);
+    const all = two.open.map((o) => ({ ...o, text: line(o.text) }));
+    two.open = all.filter((o) => !testing(o.text));
+    const dropped = all.length - two.open.length;
     const made = edit((h) => {
       const fresh = [];
       for (const o of two.open) {
@@ -213,13 +223,13 @@ export function createHandover({ home = os.homedir(), userName = 'the user', log
       h.given = todayKey();
       return fresh.length;
     });
-    log('handover_items', { new: made, matched: two.open.length - made, open: get().items.length });
+    log('handover_items', { new: made, matched: two.open.length - made, open: get().items.length, ...(dropped ? { testing: dropped } : {}) });
     return message();
   }
   /** The most recent handover with the items open now, for a new conversation. */
   function message() {
     const h = get();
-    return handoverMessage({ day: h.last?.day ?? null, decided: h.last?.decided ?? [], remember: h.last?.remember ?? [], items: openItems() });
+    return handoverMessage({ day: h.last?.day ?? null, decided: h.last?.decided ?? [], remember: h.last?.remember ?? [], items: openItems().filter((i) => !i.testing) }); // an item about testing isn't handed over
   }
   const given = () => edit((h) => { h.given = todayKey(); });
 
@@ -256,10 +266,17 @@ export function createHandover({ home = os.homedir(), userName = 'the user', log
     return n;
   }
 
-  /** The items open for limits.openItemAskDays days or more, and not asked about for as long: oldest first. */
+  /** The items open for limits.openItemAskDays days or more, and not asked about for as long: oldest first. The
+   *  owner's second queue, item 3: also, without waiting, an item whose date has passed (not asked since), and one
+   *  marked as about testing (until he keeps it). */
   function stale() {
-    const days = limitsFor(home).openItemAskDays, today = dateOf(todayKey()).getTime();
-    return openItems().filter((i) => (today - dateOf(i.day).getTime()) / 864e5 >= days && (typeof i.askedAt !== 'number' || now() - i.askedAt >= days * 864e5));
+    const days = limitsFor(home).openItemAskDays, today = dateOf(todayKey()).getTime(), t = now();
+    return openItems().filter((i) => {
+      if ((today - dateOf(i.day).getTime()) / 864e5 >= days && (typeof i.askedAt !== 'number' || t - i.askedAt >= days * 864e5)) return true;
+      if (i.testing) return true;
+      const end = until(i.text, dateOf(i.day).getTime());
+      return Number.isFinite(end) && end <= t && !(typeof i.askedAt === 'number' && i.askedAt >= end);
+    });
   }
   /** At the evening review: each stale item is asked about, at most limits.reviewQuestions, oldest first. Keep it:
    *  asked again after as many days; let it go: closed, with a "Let go" line. The first left unanswered ends the
@@ -273,7 +290,7 @@ export function createHandover({ home = os.homedir(), userName = 'the user', log
       try { a = await io.ask({ placeholder: q, spoken: q, choices: ['Keep it', 'Let it go'], clicks: [{ kind: 'keep' }, { kind: 'go' }], hint: '"keep it" or "let it go"', parse: (t) => { const p = unfilled(t); return KEEP.test(p) ? { kind: 'keep' } : GO.test(p) ? { kind: 'go' } : null; } }); } catch (e) { if (e?.name !== 'Unanswered') throw e; ended = 'unanswered'; asked++; break; }
       asked++;
       if (!a) { ended = 'closed'; break; }
-      if (a.kind === 'keep') { edit((h) => { const x = h.items.find((y) => y.id === i.id); if (x) x.askedAt = now(); }); counts.kept++; continue; }
+      if (a.kind === 'keep') { edit((h) => { const x = h.items.find((y) => y.id === i.id); if (x) { x.askedAt = now(); if (x.testing) { delete x.testing; x.keptAt = now(); } } }); counts.kept++; continue; }
       if (close(i.id, 'go')) { counts.go++; await io.say(`I've let go of "${oneLine(i.text)}".`); }
     }
     log('open_items_asked', { total: all.length, asked, ...counts, ...(ended ? { ended } : {}) });
@@ -303,5 +320,24 @@ export function createHandover({ home = os.homedir(), userName = 'the user', log
     },
   }];
 
-  return { needed, partOneDone, markPartOne, openItems, finish, message, given, todayKey, close, checkDone, checkTicks, stale, askStale, tools, state: get };
+  /** The owner's second queue, item 3: the one-time rewrite of what is kept. A copy of the handover as it was goes into
+   *  state.json first ("handoverBeforeNames", once); then the open items and the last part two get the names on disk,
+   *  and an open item about testing is marked (not handed over, asked about at the next evening review; nothing is
+   *  closed). → { items, marked }. */
+  function rewrite() {
+    const dir = settings().dir, st = readState(dir);
+    if (st.handover && !st.handoverBeforeNames) writeState(dir, { ...st, handoverBeforeNames: st.handover });
+    return edit((h) => {
+      let items = 0, marked = 0;
+      for (const i of h.items) {
+        const t = line(i.text);
+        if (t !== i.text) { i.text = t; items++; }
+        if (!i.testing && !i.keptAt && testing(i.text)) { i.testing = true; marked++; }
+      }
+      if (h.last) { h.last.decided = (h.last.decided ?? []).map(line); h.last.remember = (h.last.remember ?? []).map(line); }
+      return { items, marked };
+    });
+  }
+
+  return { needed, partOneDone, markPartOne, openItems, finish, message, given, todayKey, close, checkDone, checkTicks, stale, askStale, rewrite, tools, state: get };
 }
