@@ -303,6 +303,7 @@ wrong value gets a notice and its default.
   "piWatch": { "installs": [], "network": [], "pushes": [] },
   "routines": { "start a research session": ["open Zotero", "switch project to cell-segmentation", "ask pi to read TODO.md and tell me where I left off"] },
   "briefings": { "morning": "09:00", "evening": "18:30" },
+  "briefingWords": "plain",
   "neverLook": ["1Password", "Bitwarden", "KeePassXC", "Keychain Access", "Passwords", "Messages"],
   "sandbox": true,
   "readOnly": ["~/Documents/papers"],
@@ -397,6 +398,11 @@ wrong value gets a notice and its default.
   to-dos that need a new time (without naming them) and is followed by the questions about them; the evening one
   first writes the day's review when there is a review time and today has none yet. Each is given once a day, when Roamies is idle: the
   morning one within four hours of its time (`limits.morningBriefingWindowHours`), the evening one any time after it. Leave a time out to switch it off.
+  Since the owner's second queue, item 4 (2026-11-30), they are worded by code and make no request (see "Briefings
+  and one call").
+- `briefingWords`: `"plain"` (default): the briefings are worded by code, with no request; `"worded"`: the model
+  words them from the outline in one request, as before (the local model in private mode or offline). It protects
+  what leaves the Mac: a wrong value refuses requests until it is fixed.
 - `sandbox`: `true` unless you write `false`. Switch it off only if it breaks pi; the Send bubble then warns on
   every hand-off (see "The sandbox pi runs in").
 - `readOnly`: folders pi may read but never write, in every project. Default: none.
@@ -1372,7 +1378,39 @@ one line, worded by code (`layingout.mjs`). Nothing goes to a model.
 - `minutesBefore`: 1 to 60, whole minutes.
 - `spokeMinutes`: 0 to 120, whole minutes. 0: a block is never skipped for having been named.
 
-## What goes with each request
+## Briefings and one call (the owner's second queue, item 4, 2026-11-30)
+
+Two changes from the tokens report of queue item 7, each with the owner's yes (Q22 and Q23). Neither sends anything
+new; both send less.
+
+- **The briefings are worded by code, with no request** (`briefing.mjs`). The morning one says, in a few short
+  sentences: good morning; how many to-dos are open, due today and overdue; today's plan (each block's title and
+  time, "a private block" for a private one, six at most and then how many more; a slot not booked yet says so); the
+  stretches Super Productivity has taken by tasks of your own; what pi had yesterday, counted by how it ended; how
+  many to-dos need a new time (the app then asks about each, as before); how many questions wait for your answer and
+  how many blocks wait for Super Productivity. The evening one says what pi was asked today, counted by how it ended;
+  the day's review and its counts are said by the app on their own, as before. Each sentence has a few wordings,
+  in the persona's manner (calm, brief, exact), chosen by the day: the same all day, different the next. Your form
+  of address is added by the app's own rule. They sound the same with Claude, the local model or no network.
+  Everything else is as before: when they are given, the speaking budget and the quiet queue, stand down holding
+  them, the Plan written by the morning one, the review written first by the evening one. The log has `briefing
+  {kind, words: "plain"}`; no ledger line, since nothing leaves the Mac. `"briefingWords": "worded"` goes back to the
+  model's wording.
+- **One call instead of two** (`onecall.mjs`). A request that uses a tool makes a second call to the model to word
+  the reply after the tool's result, and each call sends everything again. Now the request ends after the tool, with
+  a line worded by code shown and said as the reply, when the model's call has that one tool and the tool's result has
+  a fixed shape: one of the shapes in `onecall.mjs` (for example `"Grant slides" is on the calendar Monday 1
+  December, 10:00 to 11:00.`, `Saved: "Call the bank", due Fri 5 Dec, 09:00.`, `Your list is on screen.`), with
+  nothing more in it (no line a sync added, no question, no instruction for the model) and no private title or id.
+  The tools: open, show_list, remember_commitment, update_commitment, schedule_block, move_block, show_day,
+  unschedule_block, set_priority, show_matrix, show_pending, item_dealt_with, write_note, link_note, undo_note_edit,
+  forget_fact, stop_pi, switch_project and ask_pi. Anything else goes on as before: the model reads the result and
+  words the reply. A request whose call has two tools or more is never ended this way, so "add the reminder and write
+  a note" still works when the model calls both at once; when it calls them one after the other, the second is not
+  made. The tool's result stays in the conversation, so the next request goes on from it. On the API route the agent
+  loop ends the request itself; on Claude's route the request is ended once the tool has reported back to the claude
+  program (as `open_mission_control` already did). Logged `one_call {tool, ended}`; listed under `reference.oneCall`.
+
 
 Every request to the AI provider carries the instructions, the tool definitions (together about 16,000 tokens)
 and the conversation so far. Two things keep that from growing without end.
@@ -1436,7 +1474,8 @@ provider. They do when you ask about them, not with every request:
 
 - With every request goes an outline: how many to-dos are open, how many are due today, due this week, overdue and
   without a date, how many were done today, and today's planned blocks in full (time, title). Nothing else of the
-  list is in it. The morning briefing uses the same outline.
+  list is in it. The morning briefing uses the same outline (worded by code since the second queue's item 4, so it
+  isn't sent unless `briefingWords` is `"worded"`).
 - A title outside today's plan is sent only when you ask: "what's due this week?", "what's overdue?", "which have
   no date?", "what's in urgent and important?", or naming a to-do ("move the flow test"). The app then hands over
   the to-dos that fit, ten at most, and says how many more there are; you can ask for the next ten.
@@ -2378,6 +2417,12 @@ request fails with a network error before any reply; and in private mode. A slow
   40). `safety.mjs`: `checkReveal`. `tools.mjs`: `handsWithInput`, a hands command with its request on stdin.
   `src-tauri/hands/main.swift`: the `find` (Spotlight, `NSMetadataQuery`) and `reveal` (Finder) commands, macOS only.
   `roamies/ink.js` and `host.js`: the card of found files.
+- `showcase/tauri/sidecar/briefing.mjs` (new), `onecall.mjs` (new): the owner's second queue, item 4: the briefings
+  worded by code, and one call after a tool with a fixed-shape result. `sidekick.mjs`: `plainBriefing`, `endsHere`,
+  the loop's ending. `calendar.mjs`: `briefingFacts`, the lines `schedule_block`, `move_block` and `show_day` make for
+  the owner (`said`). `daily.mjs`: `morningCount`. `flow.mjs`: `counts`. `claudecode.mjs` (marked edit): `turn_end`
+  names its message's tool calls. `pi.mjs`: `briefingWords`, `reference.oneCall`, `reference.briefingWords`. Tests:
+  `onecall`, `briefing`, `onecall-run`, `claudecode`.
 - `showcase/tauri/sidecar/welcome.mjs` (new): welcome back (feature 43): the absence and the return, what happened
   meanwhile, the line. `quiet.mjs`: `spend`, for a line that is never queued. `sidekick.mjs`: the idle reading, the
   10 seconds, the skips, pi's results, reminders and stand down's end noted in memory. `pi.mjs`: the `welcomeBack`

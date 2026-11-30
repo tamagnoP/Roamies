@@ -918,6 +918,28 @@ about 8 minutes from now ("put <to-do> on the calendar at HH:MM for half an hour
 8. **Two at once.** Quit Super Productivity and rename the vault before the same check (on a new day): one line,
    "Two things need you: …", and the bubble lists both with what to do.
 
+### Briefings and one call (the owner's second queue, item 4, 2026-11-30)
+
+1. **The morning briefing.** With `"briefings": { "morning": "HH:MM" }` a minute or two ahead, wait for it. You
+   should see and hear "Good morning, sir." and a few short sentences: the to-dos open, due today and overdue; today's
+   plan with times ("a private block" for a private one); what pi had yesterday; the questions waiting. Mission
+   Control → Overview, "Left this Mac today": no new request. The log has `briefing {"kind":"morning","words":"plain"}`.
+2. **The evening briefing.** The same with `"evening"`: "Good evening, sir." (or "That is the day.") and what pi was
+   asked today. The day's review, if due, is said first, as before.
+3. **A different day.** The next day's briefing is worded differently (the same within a day).
+4. **The model's wording.** Add `"briefingWords": "worded"` to settings.json, set a briefing a minute ahead: it is
+   worded by the model, as before, and Mission Control shows one request. Take the line out again.
+5. **One call.** Say "show my list". You should see the list and "Your list is on screen." (after anything Jarvis
+   said first). Mission Control → Overview, "Left this Mac today": one request. The log has
+   `one_call {"tool":"show_list","ended":true}` and `request_done` with `"calls":1`.
+6. **Booked in one call.** Say "put the grant slides on the calendar tomorrow from 10 to 11": you should see
+   ""Grant slides" is on the calendar …, 10:00 to 11:00." and the block in Super Productivity; one call.
+7. **Still two.** Say "what's due this week?": Jarvis reads the list and answers in his own words (two calls).
+8. **Two things at once.** Say "add a reminder to call the bank tomorrow at nine and show my list": if Jarvis calls
+   both tools at once, both are done and he answers in his own words. If he calls them one after the other, only the
+   first is done (the known limit, said in LOCAL-ONLY.md); say the second again.
+9. **After one call.** Right after check 5, say "what did you just do?": Jarvis knows he showed the list.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

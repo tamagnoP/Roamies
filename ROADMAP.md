@@ -2602,6 +2602,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   "named lately" the whole title only (Q11); the Show question closes when the block starts (Q12); welcome back spoken
   and naming its reminder (Q13, Q14); the welcome-back edge case can happen with real input and is fixed (only stand
   down ending by itself counts in an absence).
+- **2026-11-30, the owner's second queue, item 4** (tokens, on `tokens`, with `tokens-report` merged into it): his
+  yes to Q22 (one call: a request ends after a tool, with a line worded by code, when the model's call has that one
+  tool and its result has a fixed shape; `onecall.mjs`, 19 tools) and Q23 (the briefings worded by code, no request,
+  a few wordings each; `briefing.mjs`; `briefingWords` "plain" or "worded", protecting). On his 2026-11-28, 5 of the
+  12 two-call requests would have been one (item 1's Q4 count).
 
 ## 6. Still to test
 
@@ -2609,6 +2614,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 - [ ] Feature 42 in `next`: the checks in `TESTS.md` ("Self-check").
 - [ ] Feature 45 in `next`: the checks in `TESTS.md` ("Laying things out").
 - [ ] Feature 43 in `next`: the checks in `TESTS.md` ("Welcome back").
+- [ ] Tokens (second queue, item 4): the checks in `TESTS.md` ("Briefings and one call").
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).
 - [ ] Feature 40 (in `next`): checks 1 to 12 in `TESTS.md` (group 2).
