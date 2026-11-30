@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => {
     if (req.method === 'POST' && url.pathname === '/tasks') {
       app.onPost?.(body);
       // as the app does: without the flag, short syntax is read out of the title
-      const t = { id: `sp${++app.seq}`, title: body.isIgnoreShortSyntax === true ? body.title.trim() : body.title.replace(/[@#+]\S+/g, '').trim(), isDone: false, timeEstimate: 0, tagIds: [], projectId: 'INBOX_PROJECT', notes: '', created: Date.now(), dueDay: '2026-11-14' };
+      const t = { id: `sp${++app.seq}`, title: body.isIgnoreShortSyntax === true ? body.title.trim() : body.title.replace(/[@#+]\S+/g, '').trim(), isDone: false, timeEstimate: 0, tagIds: [], projectId: 'INBOX_PROJECT', notes: '', created: Date.now(), ...(app.noDay ? {} : { dueDay: '2026-11-14' }) }; // noDay: as when its Today view isn't open
       if (typeof body.deadlineWithTime === 'number') t.deadlineWithTime = body.deadlineWithTime;
       app.tasks.set(t.id, t);
       return send(201, t);
@@ -197,7 +197,8 @@ assert.deepEqual(x.w, [{ tagIds: ['PERSONAL', 'KANBAN_IN_PROGRESS', 'EM_IMPORTAN
 x = await sent(() => cal.setLocal(paper.id, { important: false }));
 assert.deepEqual(x.w, [{ tagIds: ['PERSONAL', 'KANBAN_IN_PROGRESS'] }]); await twice();
 x = await sent(() => cal.setLocal(paper.id, { start: null }));
-assert.deepEqual(x.w, [{ dueWithTime: null }]); await twice();
+// the owner, 2026-11-29 (check A): the day the app gave the task Roamies made goes with the block (section 4b)
+assert.deepEqual(x.w, [{ dueWithTime: null, dueDay: null }]); assert.equal(taskOf(paper).dueDay, null); await twice();
 
 // ---- 5. each field, from the app to Roamies, and nothing written back
 const got = async (fn) => { const from = app.log.length; fn(); const out = await cal.sync('timer'); assert.deepEqual(writes(from), [], 'what was read is not written back'); return out; };
@@ -273,7 +274,7 @@ const droppedTask = state().links[gone.id].task;
 assert.equal(app.tasks.get(droppedTask).dueWithTime, at(19, 10)); assert.equal(app.tasks.get(droppedTask).remindAt, at(19, 10), '(the app\'s own reminder, as 20.0.0 adds it)');
 gone.status = 'dropped'; mark = app.log.length;
 await cal.changed(gone);
-assert.deepEqual(writes(mark).map((w) => [w.method, w.path, w.body]), [['PATCH', `/tasks/${droppedTask}`, { dueWithTime: null }]]);
+assert.deepEqual(writes(mark).map((w) => [w.method, w.path, w.body]), [['PATCH', `/tasks/${droppedTask}`, { dueWithTime: null, dueDay: null }]], 'its time, and the day the app gave it (check A)');
 assert.ok(app.tasks.has(droppedTask), 'the task is still there'); assert.equal(app.tasks.get(droppedTask).isDone, false);
 assert.equal(state().links[gone.id].droppedOpen, true, 'the tie is kept'); assert.equal(state().links[gone.id].local.start, null);
 assert.deepEqual(cal.droppedOpen(), [{ id: gone.id, title: 'Delete me' }]);
@@ -525,8 +526,38 @@ assert.deepEqual(writes(mark).map((w) => w.body), [{ dueWithTime: at(26, 14) }])
 mark = app.log.length;
 out = await T('unschedule_block').execute({ todo: third.id });
 assert.equal(out, '"Book room D" is off the calendar. It is still on the to-do list.');
-assert.deepEqual(writes(mark).map((w) => w.body), [{ dueWithTime: null }]); assert.equal(third.status, 'open'); assert.ok(app.tasks.has(linkOf(third).task));
+// the owner, 2026-11-29 (check A): the day the app gave the task when Roamies made it goes with the block, so the task
+// leaves Today; it is kept only as that day (madeDay) until then
+assert.deepEqual(writes(mark).map((w) => w.body), [{ dueWithTime: null, dueDay: null }]); assert.equal(third.status, 'open'); assert.ok(app.tasks.has(linkOf(third).task));
+assert.equal(app.tasks.get(linkOf(third).task).dueDay, null); assert.equal(linkOf(third).madeDay, undefined, 'nothing of the day is kept after');
+assert.ok(logged.some((l) => l.kind === 'calendar_day_cleared'));
 assert.equal(linkOf(third).local.minutes, 20, 'the length is kept');
+{
+  // a task Roamies makes: the day the app gave it is kept, and nothing else of the answer
+  const dayA = add('Check A: one'); await cal.sync('timer');
+  assert.equal(linkOf(dayA).madeDay, '2026-11-14', 'the day the stand-in app gives a new task, as its Today view does');
+  assert.equal(Object.keys(linkOf(dayA)).filter((k) => !['task', 'title', 'was', 'madeDay', 'local', 'agreed'].includes(k)).length, 0);
+  // a day he changed in the app since: the block comes off, his day stays
+  await T('schedule_block').execute({ todo: dayA.id, date: '2026-11-23', start: '11:00', minutes: 30 });
+  app.tasks.get(linkOf(dayA).task).dueDay = '2026-11-20'; await cal.sync('timer');
+  mark = app.log.length; await T('unschedule_block').execute({ todo: dayA.id });
+  assert.deepEqual(writes(mark).map((w) => w.body), [{ dueWithTime: null }], 'a day changed in the app is his: left');
+  assert.equal(app.tasks.get(linkOf(dayA).task).dueDay, '2026-11-20');
+  // a task made before this (no madeDay kept): which day is whose can't be told, so it is left
+  const dayB = add('Check A: two'); await cal.sync('timer');
+  const st = JSON.parse(fs.readFileSync(stateFile, 'utf8')); delete st.calendar.links[dayB.id].madeDay; fs.writeFileSync(stateFile, JSON.stringify(st));
+  await T('schedule_block').execute({ todo: dayB.id, date: '2026-11-23', start: '11:30', minutes: 30 });
+  mark = app.log.length; await T('unschedule_block').execute({ todo: dayB.id });
+  assert.deepEqual(writes(mark).map((w) => w.body), [{ dueWithTime: null }], 'no day recorded: left');
+  // the app gave no day (its Today view wasn't open): nothing is kept, nothing cleared
+  app.noDay = true; const dayC = add('Check A: three'); await cal.sync('timer'); app.noDay = false;
+  assert.equal(linkOf(dayC).madeDay, undefined);
+  await T('schedule_block').execute({ todo: dayC.id, date: '2026-11-23', start: '12:00', minutes: 15 });
+  mark = app.log.length; await T('unschedule_block').execute({ todo: dayC.id });
+  assert.deepEqual(writes(mark).map((w) => w.body), [{ dueWithTime: null }]);
+  // a day is never written otherwise: not when a block is placed or moved, not when a task is made
+  assert.ok(writes().every((w) => !('dueDay' in w.body) || (w.body.dueDay === null && w.body.dueWithTime === null && w.method === 'PATCH')), 'dueDay only ever cleared, and only with the block');
+}
 assert.equal(await T('unschedule_block').execute({ todo: third.id }), '"Book room D" has no block on the calendar.');
 await assert.rejects(T('move_block').execute({ todo: third.id, start: '09:00' }), /has no block to move/);
 // Feature 18: with no block, a day and a time set its due time; a day alone, that day at dayEnd. Nothing else changes.
@@ -1479,7 +1510,7 @@ assert.ok(fs.readFileSync(path.join(home, 'data', 'sidekick', 'memory.json'), 'u
 assert.ok(!app.log.some((q) => q.method === 'DELETE'), 'no DELETE was ever sent');
 assert.ok(app.log.every((q) => ['GET', 'POST', 'PATCH'].includes(q.method)));
 const bodies = writes().map((w) => w.body);
-assert.ok(bodies.every((b) => !('deadlineRemindAt' in b) && !('notes' in b) && !('projectId' in b) && !('subTaskIds' in b) && !('dueDay' in b)));
+assert.ok(bodies.every((b) => !('deadlineRemindAt' in b) && !('notes' in b) && !('projectId' in b) && !('subTaskIds' in b) && (!('dueDay' in b) || (b.dueDay === null && b.dueWithTime === null))), 'the day only ever cleared, with the block (check A)');
 assert.ok(writes().filter((w) => w.method === 'POST').every((w) => w.body.isIgnoreShortSyntax === true), 'every create asks for its title to be taken as written');
 assert.ok(writes().filter((w) => 'title' in w.body && w.method === 'PATCH').every((w) => Object.keys(w.body).sort().join() === 'isIgnoreShortSyntax,title'));
 // (the stand-in numbers what was made through POST sp…, and what the owner made by hand hand…)
@@ -1503,6 +1534,13 @@ assert.equal(fs.readFileSync(settingsFile, 'utf8'), settingsBytes, 'and settings
 }
 
 assert.deepEqual(FIELDS, ['title', 'done', 'start', 'minutes', 'urgent', 'important', 'due']);
+// check A: the day is read from a linked task and the app's answer to a create only, kept as madeDay at the create only
+{
+  const src = fs.readFileSync(new URL('../calendar.mjs', import.meta.url), 'utf8');
+  assert.equal((src.match(/\.\.\.\(madeDay \? \{ madeDay \} : \{\}\)/g) ?? []).length, 1, 'set in one place: the link made for a task Roamies created');
+  assert.equal((src.match(/dayField\(/g) ?? []).length, 2, 'read for a linked task and from the create\'s answer, nowhere else');
+  assert.match(codeReference().superProductivity.dayCleared, /if it is still the day the app gave the task when Roamies made it/);
+}
 assert.deepEqual(Object.keys(codeReference().superProductivity.synced).length, 7);
 
 server.close(); server.closeAllConnections();

@@ -30,7 +30,10 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    the seconds since the last keyboard or mouse input, and whether any input device is running; nothing is recorded,
    and no app is named. What a sync has to say goes to a bubble, never into a tool's result. From a task in the app only title, done,
    start, length, deadline and the two matrix tags are read (and whether it repeats); only linked tasks are
-   written to, only those fields; none is ever deleted.
+   written to, only those fields; none is ever deleted. One more field, for a task Roamies made only (the owner,
+   2026-11-29): its day (`dueDay`), read from the app's answer when Roamies makes the task and from the task when its
+   block is taken off, kept in `state.json` only as the day the app gave it, and written only as cleared, with the
+   block, when it is still that day.
 2. **Roamies runs no command on the owner's behalf.** It reads files only at the owner's request, in a request he
    typed or spoke, in the current project and the folders listed under `projects` and `readOnly`, never on the
    sandbox's blocked list, and never writes, moves or deletes them (`files.mjs`); file work is handed to pi (`pi.mjs`). By

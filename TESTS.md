@@ -714,7 +714,11 @@ After your answers of 21:26 (use throwaway to-dos: "throwaway one", "throwaway t
    Then "mark throwaway two as done" (made beforehand with "add a to-do: throwaway two"): the same, `"how":"title"`.
 7. **Check A (from the plan).** Book "throwaway three" for later today, then say "take throwaway three off the
    calendar". Does the task still show in Super Productivity's Today? (Tell me: if it does, clearing its day goes
-   into the next fix.)
+   into the next fix.) On `clear-day` (2026-11-29): with Super Productivity's Today view open, ask "add a to-do:
+   throwaway six", then "book throwaway six for later today for 30 minutes", then "take throwaway six off the
+   calendar". You should see: the task leaves Today and stays in Inbox, open, without a time; the log has
+   `calendar_day_cleared`. Then give "throwaway seven" a day by hand in Super Productivity (another day), book it and
+   take it off: its day stays.
 8. **A dropped task (item 1).** Make "throwaway four", then ask "drop throwaway four, I won't do it" (so that Claude
    drops it).
    You should see, after the reply: a bubble ""throwaway four" is dropped here. Close it in Super Productivity too?"

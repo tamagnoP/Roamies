@@ -45,7 +45,7 @@ export const KIND_RULE = {
   remember: 'Save a to-do or a reminder for them, so that they are reminded at the right moment. The word they use decides the kind, and nothing else does. "To-do" or "task" ("add a to-do", "new task", "put it on my tasks") is kind \'commitment\', even when its time is only minutes away. "Remind me" is kind \'reminder\'. With neither word, something they say they will do or finish ("I\'ll finish the slides by Friday") is a \'commitment\', which is also the default. Never choose the kind by how soon it is due. A commitment stays open until they say it is done; a reminder clears itself once the nudge is given, and needs a time (without one it is kept as a commitment). due: a relative time like "in 90s", "in 5m", "in 1h30m" or "in 2 days" (best for short timers), or a local time YYYY-MM-DDTHH:mm:ss, YYYY-MM-DDTHH:mm, or YYYY-MM-DD if only the day is known; omit if there is no time at all. Resolve words like "Thursday", "at 2" or "tonight" from the timestamp on their message.',
   update: 'Mark a saved to-do or reminder done or dropped, change its due time (same format as remember_commitment; use "none" to clear it), or turn a reminder into a to-do. When they say "make that a to-do" or "make that a task" about a reminder, call this with its id and kind \'commitment\': it keeps its text and its time, and from then on stays open until they say it is done. Never save it a second time with remember_commitment for that. A to-do is not turned back into a reminder.',
 };
-const WORDS = { title: 'the title', done: 'whether it\'s done', start: 'the start time', minutes: 'the length', urgent: 'urgent', important: 'important', due: 'the due time' };
+const WORDS = { title: 'the title', done: 'whether it\'s done', start: 'the start time', minutes: 'the length', urgent: 'urgent', important: 'important', due: 'the due time', day: 'the day' };
 const HOW = 'Open Super Productivity, and check that Settings > Misc > Enable local REST API is on.';
 
 /** The app can't be reached, or won't let Roamies in. `message` is plain words for the owner. */
@@ -289,6 +289,13 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return { id: String(t.id), title: title(t.title), done: !!t.isDone, start: stamp(t.dueWithTime), minutes: minutes(t.timeEstimate), urgent: tags.includes(SP.urgentTag), important: tags.includes(SP.importantTag), due: dueOf(t, dayEnd) };
   };
   const other = (t) => ({ title: title(t.title), start: stamp(t.dueWithTime), minutes: minutes(t.timeEstimate), done: !!t.isDone });
+  // The owner, 2026-11-29 (check A): a task's day (dueDay, "YYYY-MM-DD"), read only from a linked task and from the app's
+  // answer to a task Roamies made, and kept only as the day the app gave that task (link.madeDay). Super Productivity
+  // gives a new task today's day when its Today view is open, and a block's time doesn't change it, so a task whose
+  // block came off stayed in Today. When Roamies takes a block off, the day goes too, if it is still the one the app
+  // gave the task Roamies made; a day changed since (his) is left, and a task from the app is never touched.
+  const dayField = (t) => (typeof t.dueDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDay) ? t.dueDay : null);
+  const dayIsOurs = (link, remote) => link.from !== 'app' && !!link.madeDay && remote?.day === link.madeDay;
   const seven = (o) => Object.fromEntries(FIELDS.map((f) => [f, o[f]]));
 
   /** One request. `doing` is what it is for, in plain words: a refusal is said as that, with the app's own reason. */
@@ -308,7 +315,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     for (const t of list) {
       if (!t) continue;
       const id = String(t.id);
-      if (mine.has(id)) { linked.set(id, own(t, dayEnd)); continue; }
+      if (mine.has(id)) { linked.set(id, { ...own(t, dayEnd), day: dayField(t) }); continue; }
       rest.push({ id, fact: other(t) });
       if (!t.isDone && !t.parentId && title(t.title)) open.push({ ...own(t, dayEnd), repeats: !!t.repeatCfgId });
     }
@@ -332,6 +339,10 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
   const there = async () => (await reach()).ok;
 
   // ---- writing a link's changes to the app
+  /** What taking a block off writes: its time, and its day when that is the one the app gave the task Roamies made. */
+  const takeOff = (link, remote) => (dayIsOurs(link, remote) ? { start: null, day: null } : { start: null });
+  /** After a write that cleared the day: nothing of it is kept. */
+  const dayGone = (link, remote) => { if (dayIsOurs(link, remote)) { delete link.madeDay; log('calendar_day_cleared', {}); } };
   async function writeTask(link, changes, local) {
     const id = encodeURIComponent(link.task);
     // The title goes alone, marked to be taken as written: any other way the app reads it for its short syntax.
@@ -342,7 +353,8 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     if ('start' in changes) body.dueWithTime = changes.start;
     if ('minutes' in changes) body.timeEstimate = changes.minutes * 60_000;
     if ('due' in changes) Object.assign(body, changes.due === null ? { deadlineDay: null, deadlineWithTime: null } : { deadlineWithTime: changes.due });
-    if (Object.keys(body).length) { const r = await call('PATCH', `/tasks/${id}`, body, `change ${['done', 'start', 'minutes', 'due'].filter((f) => f in changes).map((f) => WORDS[f]).join(' and ')} of ${name}`); if (r.status === 404) return false; }
+    if (changes.day === null && changes.start === null) body.dueDay = null; // only with the block, and only to clear it (dayIsOurs)
+    if (Object.keys(body).length) { const r = await call('PATCH', `/tasks/${id}`, body, `change ${['done', 'start', 'minutes', 'due', 'day'].filter((f) => f in changes && (f !== 'day' || 'dueDay' in body)).map((f) => WORDS[f]).join(' and ')} of ${name}`); if (r.status === 404) return false; }
     if ('urgent' in changes || 'important' in changes) {
       // The task's tags as they are this moment: the two matrix tags are set, every other tag goes back untouched.
       const r = await call('GET', `/tasks/${id}`, undefined, `give me the tags of ${name}`);
@@ -416,7 +428,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
           continue;
         }
         if (!t && link.was !== 'done' && link.from !== 'app' && !gone && remote.done === false) {
-          if (remote.start !== null && await writeTask(link, { start: null }, link.local)) link.agreed.start = null;
+          if (remote.start !== null && await writeTask(link, takeOff(link, remote), link.local)) { link.agreed.start = null; dayGone(link, remote); }
           link.local.start = null; link.droppedOpen = true; save();
           log('calendar_dropped_open', {});
           asks.push({ todo: id, title: link.title, closeToo: true });
@@ -424,7 +436,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
         }
         if (!t && link.was !== 'done') {
           const theirs = link.from === 'app';
-          if (!theirs && !gone && remote.start !== null) await writeTask(link, { start: null }, link.local);
+          if (!theirs && !gone && remote.start !== null) await writeTask(link, takeOff(link, remote), link.local);
           delete cal.links[id]; if (cal.adopt && !gone) { cal.released[link.task] = true; openIds.add(link.task); } save();
           log('calendar_unlinked', { why: 'removed here', from: theirs ? 'app' : 'roamies' });
           lines.push(theirs ? `${quote(link.title)} is off my list. Its task stays in Super Productivity as it is (I never delete there), and I won't bring it back.` : `${quote(link.title)} is off my list. Its task is still in Super Productivity, without a time: delete it there if you don't want it.${cal.adopt ? ' I won\'t bring it back.' : ''}`);
@@ -455,7 +467,8 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
         if (both.length) { lines.push(`${quote(link.title)}: ${both.map((f) => WORDS[f]).join(' and ')} changed both here and in Super Productivity. I kept what the app has.`); says[lines.at(-1)] = `${quote(link.title)} changed both here and in Super Productivity, and I kept what the app has.`; }
         // Then Roamies' changes go there. An archived task takes none.
         if (Object.keys(toApp).length && !gone) {
-          if (await writeTask(link, toApp, local)) { for (const f of Object.keys(toApp)) link.agreed[f] = toApp[f]; save(); log('calendar_to_app', { fields: Object.keys(toApp) }); }
+          const off = toApp.start === null && dayIsOurs(link, remote); // the block comes off: its day too, if the app gave it to the task Roamies made
+          if (await writeTask(link, off ? { ...toApp, day: null } : toApp, local)) { for (const f of Object.keys(toApp)) link.agreed[f] = toApp[f]; if (off) dayGone(link, remote); save(); log('calendar_to_app', { fields: Object.keys(toApp), ...(off ? { day: true } : {}) }); }
         }
         // Urgent and important, and not on the calendar: a block is offered, once for each to-do, as a question
         // of the app's own (askOffer), never as a line for the model.
@@ -503,7 +516,8 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
         const r = await call('POST', '/tasks', { title: title(t.text), isIgnoreShortSyntax: true, ...(t.due ? { deadlineWithTime: t.due } : {}) }, `make a task for ${quote(t.text)}`);
         const made = r.status !== 404 && r.body.data && typeof r.body.data.id === 'string' ? own(r.body.data, dayEnd) : null;
         if (!made) throw new Down(`Super Productivity answered the new task for ${quote(t.text)} without saying which task it made (HTTP ${r.status}), so I can't tell it apart from the others. A task with that title may now be in the app.`);
-        cal.links[t.id] = { task: made.id, title: t.text, was: 'open', local: { start: made.start, minutes: made.minutes, urgent: made.urgent, important: made.important }, agreed: { ...seven(made), title: title(t.text), due: t.due ?? null } };
+        const madeDay = dayField(r.body.data); // the owner, 2026-11-29: the day the app gave it (its Today view), cleared with its block
+        cal.links[t.id] = { task: made.id, title: t.text, was: 'open', ...(madeDay ? { madeDay } : {}), local: { start: made.start, minutes: made.minutes, urgent: made.urgent, important: made.important }, agreed: { ...seven(made), title: title(t.text), due: t.due ?? null } };
         cal.intents = cal.intents.filter((i) => i.todo !== t.id);
         save();
         log('calendar_mirrored', {});

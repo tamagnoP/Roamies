@@ -108,3 +108,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   run's.
 - **Do differently:** before a merge, wait for the full run's own "EXIT" line in its own log, and name the log file
   and the commit it ran on in the report.
+
+## A symlink committed as node_modules, which then replaced the real one (the owner's queue, item 1, 2026-11-29)
+
+- **What went wrong:** for a second working tree I linked `sidecar/node_modules` to the main one; `git add -A` there
+  committed the link (`f59cd16`, pushed), and checking that branch out in the main tree replaced the real
+  `node_modules` folder with a link to itself.
+- **Why:** `.gitignore` has `node_modules/`, which matches a folder and not a link of that name; and git overwrites an
+  ignored path without asking.
+- **Do differently:** no second working tree with linked folders; if one is needed, copy what it needs and check
+  `git status` before `git add -A`. Restored here from `~/Documents/Roamies-test` (same lockfile; nothing downloaded).
