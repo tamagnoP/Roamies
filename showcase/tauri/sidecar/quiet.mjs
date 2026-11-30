@@ -14,7 +14,8 @@
 //     most urgent first (QUEUE_ORDER), at most "limits.queueGiveMost" each time, or when the owner asks "anything
 //     waiting?" (said alone, answered by the app). Giving it doesn't count against the budget.
 //   - What has gone out of date meanwhile is dropped and counted (a calendar line whose block ended, a check-in whose
-//     to-do was done or moved, a deadline whose time passed, a briefing whose window closed); one line worded here says
+//     to-do was done or moved, a deadline whose time passed, a briefing whose window closed, a block's laying-out line
+//     once it starts); one line worded here says
 //     so, with what stand down stopped, before the rest.
 //   - Reminders the owner set never come here: they always speak (after a stand down, late) and are never counted.
 //     What the owner asked for (a reply, pi's result) isn't unasked either; stand down alone holds it ("caught").
@@ -27,7 +28,7 @@ import { SPEAKING_KINDS, loadSettings, readState, writeState } from './pi.mjs';
 import { STAND_CAUGHT, standSummary } from './standdown.mjs';
 
 /** Most urgent first. "caught": lines on their way to the screen while stood down (what the owner had asked for). */
-export const QUEUE_ORDER = ['caught', 'deadlineAtRisk', 'checkIn', 'selfCheck', 'review', 'calendarLine', 'briefing', 'notice'];
+export const QUEUE_ORDER = ['caught', 'deadlineAtRisk', 'checkIn', 'layingOut', 'selfCheck', 'review', 'calendarLine', 'briefing', 'notice'];
 /** Why something waited, in the order the rules are looked at. */
 export const WHY = ['stood', 'off', 'away', 'call', 'budget', 'gap'];
 /** At most one unasked line in this many seconds (feature 42 and the ones after it share it). */
@@ -38,7 +39,7 @@ export const WAITING_PHRASES = ['anything waiting', 'is anything waiting', 'is t
 export const isWaitingAsk = (text, fill = SMALL_WORDS) => saidAlone(text, WAITING_PHRASES, fill, { repeat: true });
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const STALE_WORDS = { checkIn: ['check-in'], deadlineAtRisk: ['deadline warning'], selfCheck: ['self-check line'], briefing: ['briefing'], notice: ['notice'] };
+const STALE_WORDS = { checkIn: ['check-in'], deadlineAtRisk: ['deadline warning'], layingOut: ['laying-out line'], selfCheck: ['self-check line'], briefing: ['briefing'], notice: ['notice'] };
 /** The one line said before what the queue gives: what stand down stopped (stood: its counts), and what went out of
  *  date meanwhile (stale: { kind: count }). '' when there is nothing to say. */
 export function quietSummary({ stood = null, stale = {} } = {}) {

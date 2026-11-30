@@ -156,6 +156,13 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   assert.match(for1, /^3 notes about that to-do:\n/); for (const t of ['Slide ideas', 'Other', 'Random forest features']) assert.ok(for1.includes(`- ${t}\n`) || for1.endsWith(`- ${t}`), t);
   assert.ok(!for1.includes('2026-11-12'), 'a daily note is not one of the notes');
   assert.match(for2, /^3 notes about that to-do:\n/); for (const t of ['By hand', 'Cellpose thresholds', 'Stringer 2021 (in Papers)']) assert.ok(for2.includes(`- ${t}`), t);
+  // Feature 45: the same notes, from the one shared function laying out uses; private ones only when asked for
+  assert.deepEqual(n3.linkedNotes('c1').map((n) => n.title).sort(), ['Other', 'Random forest features', 'Slide ideas']);
+  assert.deepEqual(n3.linkedNotes('c2').map((n) => n.rel).sort(), ['By hand.md', 'Cellpose thresholds.md', path.join('Papers', 'Stringer 2021.md')]);
+  fs.writeFileSync(path.join(vault, 'Secret plan.md'), '---\nprivate: true\n---\n\nSee [[Tasks/Send slides]].\n');
+  assert.equal(n3.linkedNotes('c1').length, 3, 'a private note is left out'); assert.equal(n3.linkedNotes('c1', { seePrivate: true }).length, 4);
+  fs.rmSync(path.join(vault, 'Secret plan.md'));
+  assert.deepEqual(n3.linkedNotes('c9'), [], 'no page: none');
   // A page deleted by hand is made again at the next link, named for the title it has now.
   fs.rmSync(path.join(vault, 'Tasks', 'Send slides.md'));
   assert.equal(await t3('notes_for').execute({ task: 'c1' }), 'No note is linked to that to-do yet.');

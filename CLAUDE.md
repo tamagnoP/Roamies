@@ -152,6 +152,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/flow.mjs` | Ours. Conversation flow: the exchange, the answer window, pending questions. |
 | `showcase/tauri/sidecar/standdown.mjs` | Ours. Feature 33: stand down: the phrase said alone, the state kept in `state.json`, the line said when it ends. The shell's half is `src-tauri/src/stand.rs` (the phrase) and `voice.rs` (the shortcut). |
 | `showcase/tauri/sidecar/quiet.mjs` | Ours. Feature 31: the speaking budget and the quiet queue: one gate for everything said unasked, the reasons, what goes out of date, "anything waiting?". Stand down holds through it. The shell's half is `src-tauri/src/presence.rs` (idle seconds, microphone in use). |
+| `showcase/tauri/sidecar/layingout.mjs` | Ours. Feature 45: laying things out: one line before each of today's blocks, the linked notes' count, their titles on the card when he says show; worded by code. |
 | `showcase/tauri/sidecar/selfcheck.mjs` | Ours. Feature 42: the self-check: what is already known about Roamies' own parts in one list, the line said unasked, "is everything all right?", the claude program's policy file (four values only). |
 | `showcase/tauri/sidecar/checkin.mjs` | Ours. Feature 25: check-ins ("Is it done?") and deadlines at risk: when, the answers, what each does. |
 | `showcase/tauri/sidecar/store.mjs` | Upstream's storage (sessions, to-dos, memory). Marked edits of ours: `renameCommitment`, `makeCommitment`, `reminded` in `addCommitment`, and `doneAt` and `createdAt` in `listItems`. |

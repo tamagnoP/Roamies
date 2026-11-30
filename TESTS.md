@@ -858,6 +858,23 @@ Spoken replies on (the icon's menu), the natural voice or the Mac's.
 8. **Off.** Say "we're alone again". You should hear "Very good. Back to normal." The mark goes, and the next reply
    is spoken in full.
 
+### Laying things out (feature 45, queue item 8c; on the `laying-out` branch, not merged)
+
+Before you start: a to-do with a note linked to it (ask Jarvis "link the note <title> to <to-do>"), and a block for it
+about 8 minutes from now ("put <to-do> on the calendar at HH:MM for half an hour").
+
+1. **The line.** Don't mention the to-do. 5 minutes before the block, you should see and hear "<to-do> starts at
+   HH:MM. 1 note is linked to it. Shall I show it?", with Show and Not now.
+2. **Show.** Click Show. A card lists the note's title (no text of it). Click the title: Finder opens with the note
+   selected. Nothing opens in Obsidian or any other app.
+3. **Spoken about.** Make another block 8 minutes ahead and, within 3 minutes, ask something that names its to-do
+   ("how long will <to-do> take?"). At 5 minutes before, nothing is said.
+4. **Private.** A private to-do's block (made in private mode): you hear "A private block starts at HH:MM."; the
+   bubble shows its title.
+5. **Late start.** Quit Roamies, and open it again after a block has started: nothing is said for that block.
+6. **Stand down.** Stand down 6 minutes before a block, and say "stand up" before it starts: the line comes with the
+   queue. Stand up after it starts: it is dropped ("Dropped as out of date: 1 laying-out line.").
+
 ### Self-check (feature 42, queue item 8b; on the `self-check` branch, not merged)
 
 1. **All well.** A few minutes after starting, type "Jarvis, is everything all right?". You should see "All well. The

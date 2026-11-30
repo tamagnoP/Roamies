@@ -185,9 +185,14 @@ const put = (o) => fs.writeFileSync(file, JSON.stringify(o));
   t += 10_000;
   assert.equal(q.reason('notice'), 'budget', 'three this hour: the budget comes first');
   q.hold({ kind: 'checkIn', data: { name: 'c' } }, 'budget');
-  assert.deepEqual(QUEUE_ORDER.slice(0, 5), ['caught', 'deadlineAtRisk', 'checkIn', 'selfCheck', 'review']);
+  q.hold({ kind: 'layingOut', until: t + 600_000, data: { id: 'c9', start: t + 600_000 } }, 'budget'); // feature 45
+  q.hold({ kind: 'layingOut', until: t + 1000, data: { id: 'c8', start: t + 1000 } }, 'budget');
+  assert.deepEqual(QUEUE_ORDER.slice(0, 6), ['caught', 'deadlineAtRisk', 'checkIn', 'layingOut', 'selfCheck', 'review']);
   q.exchanged();
-  assert.deepEqual(q.take(5).items.map((i) => i.kind), ['checkIn', 'selfCheck'], 'a check-in first, then the self-check');
+  t += 2000; // the second block has started: its line is out of date
+  const g = q.take(5);
+  assert.deepEqual(g.items.map((i) => i.kind), ['checkIn', 'layingOut', 'selfCheck'], 'a check-in first, then laying out, then the self-check');
+  assert.equal(g.summary, 'Dropped as out of date: 1 laying-out line.');
   assert.equal(quietSummary({ stale: { selfCheck: 2 } }), 'Dropped as out of date: 2 self-check lines.');
 }
 

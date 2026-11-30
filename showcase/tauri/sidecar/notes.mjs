@@ -291,6 +291,24 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
   // Feature 23: for Claude's calls, a line from a private exchange (the daily note's PRIVATE_LINE) is not there.
   const seen = (body, ctx) => (ctx?.seePrivate ? body : body.split('\n').filter((l) => !l.includes(PRIVATE_LINE)).join('\n'));
 
+  /** The notes about a to-do (feature 18's notes_for; feature 45 too): the ones on its page and the ones linking to
+   *  the page (links added by hand count too), newest first: [{ title, file, rel, mtime }]. Private ones only with
+   *  seePrivate. Never throws: [] when there is no page or no vault. */
+  function linkedNotes(todoId, { seePrivate = false } = {}) {
+    try {
+      const page = pages.pageOf(todoId);
+      if (!page) return [];
+      const notes = all(vault()).filter((n) => !kept(n) && (seePrivate || !privateFile(n.file))), byTitle = new Map(notes.map((n) => [n.title.toLowerCase(), n]));
+      const found = new Map();
+      for (const t of pages.listed(todoId)) { const n = byTitle.get(t.toLowerCase()); if (n) found.set(n.title.toLowerCase(), n); }
+      // A link to the page by its bare name counts only when no note outside the pages has that name.
+      const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const to = new RegExp(`\\[\\[(?:${esc(TASKS_FOLDER)}/${esc(page)}${byTitle.has(page.toLowerCase()) ? '' : `|${esc(page)}`})(?:[|#\\]])`, 'i');
+      for (const n of notes) if (!found.has(n.title.toLowerCase()) && to.test(text(n))) found.set(n.title.toLowerCase(), n);
+      return [...found.values()].sort((a, b) => b.mtime - a.mtime);
+    } catch { return []; }
+  }
+
   const tools = [
     {
       name: 'write_note',
@@ -398,18 +416,9 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
       execute: async ({ task }, ctx) => {
         const todoId = checkTask(task);
         if (!todoId) throw new Error('Which to-do? Give its id (list_commitments has them).');
-        const page = pages.pageOf(todoId);
-        if (!page) return 'No note is linked to that to-do yet.';
-        const notes = all(vault()).filter((n) => !kept(n) && (ctx?.seePrivate || !privateFile(n.file))), byTitle = new Map(notes.map((n) => [n.title.toLowerCase(), n]));
-        const found = new Map();
-        for (const t of pages.listed(todoId)) { const n = byTitle.get(t.toLowerCase()); if (n) found.set(n.title.toLowerCase(), n); }
-        // A link to the page by its bare name counts only when no note outside the pages has that name.
-        const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const to = new RegExp(`\\[\\[(?:${esc(TASKS_FOLDER)}/${esc(page)}${byTitle.has(page.toLowerCase()) ? '' : `|${esc(page)}`})(?:[|#\\]])`, 'i');
-        for (const n of notes) if (!found.has(n.title.toLowerCase()) && to.test(text(n))) found.set(n.title.toLowerCase(), n);
-        log('notes_for', { notes: found.size });
-        if (!found.size) return 'No note is linked to that to-do yet.';
-        const list = [...found.values()].sort((a, b) => b.mtime - a.mtime);
+        const list = linkedNotes(todoId, { seePrivate: !!ctx?.seePrivate });
+        log('notes_for', { notes: list.length });
+        if (!list.length) return 'No note is linked to that to-do yet.';
         return `${list.length} note${list.length === 1 ? '' : 's'} about that to-do:\n${list.slice(0, 20).map((n) => `- ${n.title}${path.dirname(n.rel) === '.' ? '' : ` (in ${path.dirname(n.rel)})`}`).join('\n')}${list.length > 20 ? `\n…and ${list.length - 20} more.` : ''}`;
       },
     },
@@ -555,5 +564,5 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     try { const dir = vault(); const n = all(dir).length; return `- Notes vault: ${tilde(dir, fs.realpathSync(home))} (${n} note${n === 1 ? '' : 's'}).`; } catch (e) { return `- Notes vault: not usable (${e.message}).`; }
   }
 
-  return { tools, live, pages };
+  return { tools, live, pages, linkedNotes };
 }

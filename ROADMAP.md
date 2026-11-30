@@ -1583,6 +1583,9 @@ The owner, 2026-11-28 19:24 (with 42): a set number of minutes before a block st
 starts, and that notes are linked to it if there are any, with an offer to show them. The notes are not read aloud and
 nothing goes to a model. Skipped for a block already under way or one he just spoke about.
 
+Built 2026-11-29 on `laying-out` (queue item 8c, not merged): see the decisions log and LOCAL-ONLY.md, "Laying things
+out".
+
 ### 17. Double clap, then "Jarvis", then speak
 
 The hands-free way to start talking to Roamies: a double clap opens the microphone, and what is said next is the request. Speech alone never starts a conversation; without the clap, nothing is recognised. The microphone stays open, but until a double clap only loudness is measured: no audio is recognised, stored or sent. If nothing is said within a few seconds of the clap, listening closes again. A clap only ever starts listening; it never runs anything that changes files. New Swift code in the Mac voice helper, written fresh. Replaces the earlier wake-word idea. After the double clap, the first word must be the wake name, "Jarvis" by default (a setting), and the request follows it. If the first word is anything else, what was said is discarded and listening closes. The name is matched loosely, since speech recognition may hear it as a similar word.
@@ -2566,6 +2569,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   (guarantee 12's new wording, merged with the feature after his review). The vault counts as gone by its `.obsidian`
   folder, because Roamies makes the vault folder again when it writes a note. Each kind said once a day at most, even
   if it goes and comes back. `selfCheck` in settings.json, not protecting.
+- **2026-11-29, the owner's queue, item 8c** (feature 45, laying things out), on `laying-out` (built on
+  `self-check`), not merged: the plan of 2026-11-28 19:41 with his answers 1 (5 minutes before; "just spoke about" is
+  15 minutes) and 6 (titles only, on a card; a pick shows the note in Finder; nothing opened). The card is feature
+  40's, so a pick goes through the same `checkReveal` and `reveal`. The plan's third skip (the second of two blocks of
+  one to-do in a row) isn't built: a to-do has one block at most. `layingOut` in settings.json, not protecting.
 
 - **2026-11-30, the owner's second queue, item 1** (small things, on `small-things`, merged into `next`): `clear-day`
   merged with guarantee 1's `dueDay` sentence (his yes, Q1); `show_matrix` no longer offers the details (Q5);
@@ -2579,6 +2587,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 
 - [ ] Feature 44 on `company`: the checks in `TESTS.md` ("Company").
 - [ ] Feature 42 on `self-check`: the checks in `TESTS.md` ("Self-check").
+- [ ] Feature 45 on `laying-out`: the checks in `TESTS.md` ("Laying things out").
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).
 - [ ] Feature 40 (in `next`): checks 1 to 12 in `TESTS.md` (group 2).

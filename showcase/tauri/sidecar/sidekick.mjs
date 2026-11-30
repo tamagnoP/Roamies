@@ -63,9 +63,10 @@ import { createDaily, isReviewAsk as reviewPhrase } from './daily.mjs'; // Local
 import { PART_TWO_SECONDS, createHandover, handoverInput, handoverPrompt, isHandover, oneMoment, parsePartTwo } from './handover.mjs'; // and the handover
 import { WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, voiceFor as kokoroVoiceFor } from './kokorovoice.mjs'; // Local-only build (feature 16): the natural voice
 import { PERSONA_DEFAULT, addressRule, createAddressClock, nameRule, opening, personaText, restyle, unaddressed } from './persona.mjs'; // Local-only build (feature 21a): the personality
-import { createAnswers, isFillerOnly } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
+import { createAnswers, firstButton, isFillerOnly } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
 import { createCalendar, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
 import { COMPANY_OFF_LINE, COMPANY_ON_LINE, COMPANY_STILL_LINE, companyAsk, createCompany } from './company.mjs'; // Local-only build (feature 44): company
+import { createLayingOut, layLine, SHOW_CHOICES } from './layingout.mjs'; // Local-only build (feature 45): laying things out
 import { START_SECONDS as CHECK_START_SECONDS, createSelfCheck, isCheckAsk as checkPhrase } from './selfcheck.mjs'; // Local-only build (feature 42): the self-check
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
@@ -655,6 +656,23 @@ function selfCheckNow(by) {
   let every = 15; try { every = settingsNow().selfCheck.everyMinutes; } catch { /* the default */ }
   setTimeout(() => { selfCheckNow(first ? 'start' : 'timer').catch((e) => console.error('self-check', e)).finally(() => selfCheckTick(false)); }, first ? CHECK_START_SECONDS * 1000 : every * 60_000);
 })();
+// Local-only build (feature 45): laying things out (layingout.mjs): before each of today's blocks, one line worded by
+// code, through the speaking budget; the linked notes' count, and their titles on a card when he says show. What
+// named a to-do lately (his words, a check-in, a reminder, a briefing) is kept in memory only.
+const layout = createLayingOut({
+  settings: settingsNow, blocks: () => cal.blocks(),
+  todos: () => openCommitments().map((c) => ({ id: c.id, text: c.text, kind: c.kind ?? 'commitment', status: 'open', private: !!c.private })),
+  read: () => readState(DIR).layingOut,
+  write: (v) => { const st = readState(DIR); st.layingOut = v; writeState(DIR, st); },
+  log: (kind, data) => logLine(kind, data),
+});
+let layingOut = false;
+function layingTick() {
+  if (trouble() || layingOut || !calQuietBase() || pi.bubble() || answers.open() || flow.open() || flow.window()) return;
+  const due = tryv(() => layout.due(), []);
+  if (due.length) unasked(layout.item(due[0]));
+}
+setInterval(() => { try { layingTick(); } catch (e) { failed('laying out', e); } }, 15_000);
 // Local-only build (feature 18): the daily note (daily.mjs). It reads the to-do list (with when each was finished) and
 // the blocks the calendar side knows; it never makes a request to the model.
 function todoItems() {
@@ -1091,8 +1109,25 @@ async function giveItem(item) {
   }
   if (item.kind === 'checkIn') {
     if (checks.stale(item)) return;
+    layout.named(item.data?.id); // feature 45: a block this check-in named isn't laid out soon after
     checking = true; lastCheckIn = { id: item.data?.id, at: Date.now() }; // the owner, 2026-11-28 21:26: "tick it off" after it
     try { await inSeries('checkIn', () => checks.ask(item, checkIO)); } finally { checking = false; }
+    return;
+  }
+  if (item.kind === 'layingOut') { // feature 45: worded now, from the block as it is
+    const b = layout.block(item);
+    if (!b) return;
+    layingOut = true;
+    try {
+      const comp = tryv(() => company.on(), true), linked = notes.linkedNotes(b.id, { seePrivate: !comp });
+      const l = layLine({ title: b.title, start: b.start, notes: linked.length, hidden: b.private, company: comp });
+      logLine('laying_out', { notes: linked.length });
+      if (!linked.length) { say(l.shown, 'happy'); await lineDone(noticesOn() || flow.spoken() ? forVoice(l.said) : null); return; }
+      let show = false;
+      try { show = firstButton(await answers.ask({ placeholder: l.shown, spoken: l.said, choices: [...SHOW_CHOICES], always: noticesOn() }), SHOW_CHOICES); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+      logLine('laying_out_show', { show });
+      if (show && layout.block(item)) notesCard(b, linked, comp);
+    } finally { layingOut = false; }
     return;
   }
   if (item.kind === 'selfCheck') { // feature 42: worded again from what is still there
@@ -1163,6 +1198,15 @@ async function findAsked(q) {
   if (found !== me || !a) return; // closed, or picked by a click meanwhile
   if (a.kind === 'pick') await foundPick(a.row, 'voice');
   else { logLine('find_pick', { row: null, by: 'voice' }); foundDrop(); }
+}
+/** Feature 45: the notes linked to a block, by title, on feature 40's card; a pick shows that note in Finder (foundPick),
+ *  and nothing is opened. While there is company, a private block is named as one on the card too. */
+function notesCard(b, linked, comp) {
+  foundDrop();
+  const shown = linked.slice(0, limitsFor(HOME).findMatches);
+  const me = found = { rows: shown.map((n) => ({ name: n.title, path: n.file })), ctl: new AbortController(), id: ++foundSeq };
+  const where = (n) => { const d = path.dirname(n.rel); return d === '.' ? 'in the vault' : `in ${d.split(path.sep).join(' › ')}`; };
+  ui({ kind: 'found', id: me.id, total: linked.length, said: `notes for ${b.private && comp ? 'a private block' : b.title}`, more: linked.length - shown.length, rows: shown.map((n, i) => ({ n: i + 1, name: n.title, folder: false, where: where(n) })) });
 }
 /** The owner picked a row (from 0): that file is shown in Finder, selected. Nothing is opened. */
 async function foundPick(row, by) {
@@ -1626,7 +1670,7 @@ stood = createStandDown({ home: HOME, dir: () => DIR, log: (kind, data) => logLi
 // (checkin.mjs), a deadline at risk, a briefing whose window has closed, a review whose day has turned.
 queue = createQuiet({
   home: HOME, dir: () => DIR, log: (kind, data) => logLine(kind, data), stood: () => !!stood?.on(), away: awayNow, call: callNow, onCount: () => queueCount(),
-  stale: (item, line) => (item.kind === 'selfCheck' ? selfCheck.stale(item.data?.kinds ?? []) : item.kind === 'checkIn' ? checks.stale(item) : item.kind === 'deadlineAtRisk' ? !!line && checks.riskStale(line) : item.kind === 'briefing' ? !pi.briefing.open(item.data?.kind) : item.kind === 'review' ? item.data?.key !== dailyDo('review', () => daily.today().key) : false),
+  stale: (item, line) => (item.kind === 'layingOut' ? layout.stale(item) : item.kind === 'selfCheck' ? selfCheck.stale(item.data?.kinds ?? []) : item.kind === 'checkIn' ? checks.stale(item) : item.kind === 'deadlineAtRisk' ? !!line && checks.riskStale(line) : item.kind === 'briefing' ? !pi.briefing.open(item.data?.kind) : item.kind === 'review' ? item.data?.key !== dailyDo('review', () => daily.today().key) : false),
 });
 async function pruneLogs() {
   const cutoff = Date.now() - 7 * 864e5;
@@ -2178,6 +2222,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // the reply (Claude is never asked to say it, and it never goes into Claude's conversation).
     if (!controller.signal.aborted && !stalled && lastReply.trim() && listedTodos(use.names, lastReply)) { const after = privateAfter(openCommitments().filter((c) => c.private).length); if (after) { reply.finish(); reply.emit({ type: 'text', text: `\n\n${after}` }); logLine('private_after', {}); } }
     reply.finish();
+    if (briefing) layout.namedText(lastReply); // feature 45: a block the briefing named isn't laid out soon after (memory only)
     const held = cues?.flush(); if (held) showText(held);
     releaseBeat(false);
     // Stop from the menu ends the stream quietly; an interruption by a new request (quiet) doesn't count.
@@ -2837,7 +2882,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim() && companyPhrase(text, 'typed')) return; // feature 44: the same
   if (text?.trim() && settingsGate(false)) return; // the owner, 2026-11-28: the settings can't be used
   if (text?.trim() && isFillerOnly(text, personaWords())) { logLine('filler_dropped', { by: 'typed' }); return; } // the owner, 2026-11-28 21:26: never sent
-  if (text?.trim()) releaseCard(); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about
+  if (text?.trim()) releaseCard(); if (text?.trim()) layout.heard(text); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about; feature 45: a block whose to-do he named isn't laid out soon after (memory only)
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
   if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
@@ -2935,7 +2980,7 @@ async function onSpoken(text, area, window = null) {
   if (companyPhrase(text, 'voice')) { ui({ kind: 'heard' }); return; } // feature 44
   if (settingsGate(true)) return; // the owner, 2026-11-28: the settings can't be used
   if (isFillerOnly(text, personaWords())) { ui({ kind: 'heard' }); if (window != null) flow.windowPhrase(text, window); else logLine('filler_dropped', { by: 'voice' }); return; } // the owner, 2026-11-28 21:26: never sent
-  releaseCard(); // the owner, 2026-11-28 20:17: what he says next settles the card he was asked about
+  releaseCard(); layout.heard(text); // the owner, 2026-11-28 20:17: what he says next settles the card he was asked about; feature 45: a block whose to-do he named isn't laid out soon after (memory only)
   if (isWake(text, standPhrase()[1])) { ui({ kind: 'heard' }); wakeAsked(true); return; } // the owner, 2026-11-28 20:17: answered by code
   if (window == null) { standUp('voice'); companyDay(); }
   // Local-only build (feature 22). Heard in an answer window (the helper marks those words with the window's id):
@@ -3180,6 +3225,7 @@ async function remindTick() {
   if (!due.length) return;
   try { menu(); showList({ flash: due[0].id, seconds: 6 }); } catch (e) { failed('reminder list', e); }
   const line = nudgeLine(due);
+  for (const c of due) layout.namedText(c.text); // feature 45
   logLine('nudge', { todos: due.length, chars: line.length });
   ui({ kind: 'agent', e: { type: 'emote', action: 'remind' } });
   // The owner, 2026-11-28: while the settings can't be used, a reminder still comes, at its time: shown and said by
