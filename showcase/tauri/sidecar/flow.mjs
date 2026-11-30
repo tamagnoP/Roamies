@@ -434,6 +434,9 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     window: () => (win ? { id: win.id, kind: win.q.kind, expired: win.expired } : null),
     resume(kind, run) { resumers.set(kind, run); },
     pending, tidy, clear,
+    /** The owner's second queue, item 4: how many questions wait and how many blocks are kept, for the morning
+     *  briefing worded by code. */
+    counts: () => ({ waiting: pending().length, kept: kept().length }),
     /** For the morning briefing: the questions still waiting, as a note for the model. '' when there are none. */
     // 2026-11-19: a question that names a to-do is said here by what it is about, without the title, and kept
     // blocks are counted: a to-do's title goes to the model only when the owner asks (show_pending names them).

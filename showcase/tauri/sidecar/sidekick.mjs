@@ -70,6 +70,8 @@ import { createLayingOut, layLine, SHOW_CHOICES } from './layingout.mjs'; // Loc
 import { SETTLE_SECONDS, createWelcome, welcomeLine } from './welcome.mjs'; // Local-only build (feature 43): welcome back
 import { START_SECONDS as CHECK_START_SECONDS, createSelfCheck, isCheckAsk as checkPhrase } from './selfcheck.mjs'; // Local-only build (feature 42): the self-check
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
+import { daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
+import { createOneCall, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
@@ -912,14 +914,32 @@ leanTools(tools, { describe: SHORT(userName) }); // Local-only build (feature 23
 // route's calls carry { seePrivate: true } and get it whole.
 // Feature 34: a call from the provider's agent (it has a toolCallId) runs with the words back in its arguments, and
 // its result goes back masked; images pass as they are.
+// The owner's second queue, item 4 (his yes to Q22, onecall.mjs): with that one tool in the model's call and a result of
+// a fixed shape (nothing private in it), the request ends after the tool with a line worded by code: on the API route
+// the agent loop ends the run itself (endRun); on Claude's route the request is ended once the tool has reported back.
+const oneCall = createOneCall();
+const titleOf = (id) => { const all = [...openCommitments(), ...tryv(() => { const L = listItems(); return [...L.today, ...L.later]; }, [])]; return all.find((c) => c.id === id)?.text ?? null; };
+/** before: { priv, was }, taken before the tool ran: the private titles and ids then (a to-do done by the tool is no
+ *  longer open), and the title of the to-do update_commitment changes. */
+async function endsHere(name, args, raw, sent, ctx, out, before) {
+  if (!ctx?.toolCallId || typeof raw !== 'string' || sent !== raw || redact(raw, before.priv) !== raw) return out;
+  const line = lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
+  if (line === null) return out;
+  if (!(await oneCall.single(ctx.toolCallId))) { logLine('one_call', { tool: name, ended: false }); return out; }
+  oneCall.end(ctx.toolCallId, line);
+  logLine('one_call', { tool: name, ended: true });
+  return agentRoute === 'api' ? { content: out, endRun: true } : out;
+}
 for (const t of tools) {
   const run = t.execute;
   t.execute = async (args, ctx, ...rest) => {
     { const p = trouble(); if (p) refuseTool(p, t.name); }
     if (ctx?.seePrivate) return run(args, ctx, ...rest);
     const mk = ctx?.toolCallId && agentMasker?.active ? agentMasker : null;
-    const r = redactResult(await run(mk ? mk.backDeep(args, maskUse) : args, ctx, ...rest), privateWords());
-    return mk ? mk.outDeep(r, maskUse) : r;
+    const plain = mk ? mk.backDeep(args, maskUse) : args;
+    const before = ctx?.toolCallId ? { priv: privateWords(), was: t.name === 'update_commitment' ? titleOf(String(plain?.id ?? '')) : null } : null;
+    const raw = await run(plain, ctx, ...rest), r = redactResult(raw, privateWords());
+    return before ? endsHere(t.name, plain, raw, r, ctx, mk ? mk.outDeep(r, maskUse) : r, before) : (mk ? mk.outDeep(r, maskUse) : r);
   };
 }
 
@@ -2186,6 +2206,8 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     const ctl = controller;
     watch = stallWatch(STALL_MS, () => { stalled = true; logLine('stalled', { turn, ms: Date.now() - use.t }); ctl.abort(); });
     timing.sent();
+    oneCall.begin(); // the owner's second queue, item 4
+    const callIds = () => { const m = agent.getMessages().at(-1); return m?.role === 'assistant' && Array.isArray(m.content) ? m.content.filter((p) => p.type === 'tool_call').map((p) => p.id) : null; };
     for await (const e of agentEvents(agent.prompt(sent))) {
       watch.event(e);
       if (e.type === 'text_delta') timing.firstText();
@@ -2204,6 +2226,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         const u = e.usage ?? {};
         const seen = (u.inputTokens ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
         if (seen) lastInput = { session: session?.id, tokens: seen, measured: true };
+        oneCall.turnEnd(e.toolCalls !== undefined ? e.toolCalls : agentRoute === 'api' ? callIds() : null); // the tool calls this model call made (onecall.mjs)
         use.calls++; use.in += u.inputTokens ?? 0; use.cacheRead += u.cacheRead ?? 0; use.cacheWrite += u.cacheWrite ?? 0; use.out += u.outputTokens ?? 0;
         if (process.env.ROAMIES_USAGE) console.error(`[usage] in=${u.inputTokens ?? '?'} cacheRead=${u.cacheRead ?? 0} cacheWrite=${u.cacheWrite ?? 0} out=${u.outputTokens ?? '?'}`);
       }
@@ -2238,6 +2261,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         if (e.isError && toolNames.get(e.toolCallId) !== 'plan_steps') trail.error(typeof e.result === 'string' ? e.result : '');
         if (process.env.ROAMIES_USAGE) console.error(`[tool_end] ${e.isError ? 'ERROR' : 'ok'} ${Date.now() - (toolT.get(e.toolCallId) ?? Date.now())}ms ${String(typeof e.result === 'string' ? e.result : JSON.stringify(e.result ?? '')).replace(/\s+/g, ' ').slice(0, 160)}`);
         ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolCallId, isError: e.isError } });
+        if (agentRoute !== 'api' && oneCall.ends(e.toolCallId)) interruptQuietly(); // the owner's second queue, item 4: Claude's route ends here
       }
       else if (e.type === 'server_tool_call' && (spoken?.flush(), releaseBeat(true), voice?.beat(), true)) { ui({ kind: 'agent', e: { type: 'tool', id: e.id, anim: anim('web_search', {}) } }); activity.start(e.id, 'web_search', {}); mission(); }
       else if (e.type === 'server_tool_result') { ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolUseId ?? e.id, isError: false } }); activity.end(e.toolUseId ?? e.id, false); mission(); }
@@ -2248,10 +2272,14 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     heldBack();
     { const t = echo.flush(); claims.push(t); lastReply += t; }
     claims.end(); claimGateNow = null;
+    // The owner's second queue, item 4 (onecall.mjs): the request ended after a tool with a fixed-shape result; its line,
+    // worded by code, is the reply ('' when the tool said it already). Not after a stall.
+    const ended = stalled ? null : oneCall.line(), cut = controller.signal.aborted && ended === null;
+    if (ended) { const line = sir(ended); reply.finish(); reply.emit({ type: 'text', text: `${lastReply.trim() ? '\n\n' : ''}${line}` }); lastReply = line; }
     if (mk) { const left = mk.leftovers(lastReply); if (left) logLine('mask_leftover', { count: left }); } // feature 34: shaped like a stand-in, matched none
     // Feature 23: given a list or count of the to-dos with private ones left out, the app adds its own line after
     // the reply (Claude is never asked to say it, and it never goes into Claude's conversation).
-    if (!controller.signal.aborted && !stalled && lastReply.trim() && listedTodos(use.names, lastReply)) { const after = privateAfter(openCommitments().filter((c) => c.private).length); if (after) { reply.finish(); reply.emit({ type: 'text', text: `\n\n${after}` }); logLine('private_after', {}); } }
+    if (!cut && !stalled && lastReply.trim() && listedTodos(use.names, lastReply)) { const after = privateAfter(openCommitments().filter((c) => c.private).length); if (after) { reply.finish(); reply.emit({ type: 'text', text: `\n\n${after}` }); logLine('private_after', {}); } }
     reply.finish();
     if (briefing) layout.namedText(lastReply); // feature 45: a block the briefing named isn't laid out soon after (memory only)
     const held = cues?.flush(); if (held) showText(held);
@@ -2259,7 +2287,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // Stop from the menu ends the stream quietly; an interruption by a new request (quiet) doesn't count.
     if (controller.signal.aborted && !quiet) lastFailed = true;
     // Local-only build (feature 22): a mark after the reply's last sentence; the overlay reports when it has played.
-    if (controller.signal.aborted) { voice?.abort(); replyDone = whenPlayed(speech.mark()); } else { spoken?.flush(); replyDone = whenPlayed(voice ? voice.mark() : speech.mark()); voice?.end(); }
+    if (cut) { voice?.abort(); replyDone = whenPlayed(speech.mark()); } else { spoken?.flush(); replyDone = whenPlayed(voice ? voice.mark() : speech.mark()); voice?.end(); }
     trail.end();
     ink.endRequest();
     // Asked by voice and answered with a question (Auto Listen): the microphone opens for the answer. Local-only
@@ -2268,12 +2296,12 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // timer (the listen field of "done") is no longer used.
     // The owner, 2026-11-28 21:26: a courtesy question ("Anything else?") opens no window (speech.mjs courtesyQuestion).
     const courtesy = courtesyQuestion(lastReply, personaWords());
-    const listen = byVoice && !stalled && !controller.signal.aborted && autoListenOn() && endsWithQuestion(lastReply) && !courtesy && flow.replyWindow(replyDone);
+    const listen = byVoice && !stalled && !cut && autoListenOn() && endsWithQuestion(lastReply) && !courtesy && flow.replyWindow(replyDone);
     if (listen) logLine('auto_listen', { turn });
     else if (courtesy && byVoice && autoListenOn()) logLine('auto_listen_skipped', { turn, why: 'courtesy' });
     autoTurn = null;
     ui({ kind: 'agent', e: stalled ? { type: 'error', message: sir(stallMessage()) } : { type: 'done' } });
-    if (!stalled && !controller.signal.aborted) keepCard(lastReply); // the owner, 2026-11-28 20:17
+    if (!stalled && !cut) keepCard(lastReply); // the owner, 2026-11-28 20:17
     if (stalled && flow.spoken()) voiceLine(stallMessage()); // a failure is said too
     const { names, ...counted } = use;
     logUsage({ ...counted, ms: Date.now() - use.t });
@@ -3318,6 +3346,25 @@ if (config.onboarded && (config.setupVersion ?? 0) < SETUP_VERSION) {
 }
 if (!config.onboarded) send({ type: 'onboarding' });
 
+/** The owner's second queue, item 4: a briefing worded by code (briefing.mjs), shown and said, with no request. In
+ *  turn with the requests; held while stood down and skipped while the settings can't be used, as a briefing's
+ *  request is; marked given when it is said. */
+function plainBriefing(b, given) {
+  queued++;
+  running = running.then(async () => {
+    if (stood?.on()) { logLine('stand_down_held', { what: 'briefing', kind: b.kind }); return; }
+    if (trouble()) { skipped('briefing'); return; }
+    pi.briefing.done(b.kind); given.given = true; logLine('briefing', { kind: b.kind, words: 'plain' });
+    const seed = daySeed(Date.now()), y = new Date(); y.setDate(y.getDate() - 1);
+    const text = b.kind === 'morning'
+      ? morningText({ ...cal.briefingFacts(), pi: pi.tasksOn(y), newTime: daily.morningCount(), ...flow.counts() }, seed)
+      : eveningText({ pi: pi.tasksOn(new Date()) }, seed);
+    layout.namedText(text); // feature 45: a block the briefing named isn't laid out soon after (memory only)
+    say(text, 'happy');
+    await lineDone(forVoice(text));
+  }).catch((e) => console.error('briefing', e)).finally(() => { briefingWaiting = false; if (--queued === 0) maybeCompact(); });
+  return running;
+}
 // Local-only build: the briefings set up in ~/Documents/roamies-pi/settings.json ("briefings"). Checked once a minute;
 // given when nothing else is going on, once a day each.
 setInterval(() => {
@@ -3343,10 +3390,12 @@ function runBriefing(b) {
   try {
     const given = { kind: b.kind, given: false };
     briefingWaiting = true;
+    // The owner's second queue, item 4 (his yes to Q23): worded by code, with no request, unless "briefingWords" is "worded".
+    const plain = (() => { try { return loadSettings(HOME).briefingWords !== 'worded'; } catch { return true; } })();
     if (b.kind === 'morning') dailyDo('plan', () => daily.ensure()); // feature 18: the morning briefing writes the day's Plan
     // Feature 18: the evening briefing writes the day's review first (said by the app), when today has none yet.
     const first = b.kind === 'evening' && daily.reviewWithBriefing() ? dayReview('briefing') : Promise.resolve();
-    first.then(() => cal.sync('briefing')).catch(() => {}).then(() => (b.kind === 'morning' ? flow.tidy() : null)).catch(() => {}).finally(() => enqueue(`${b.kind === 'morning' ? `${b.note}${cal.dayNote()}${daily.morningNote()}` : b.note}${b.kind === 'morning' ? flow.note() : ''}`, { briefing: given }).then(() => (given.given && b.kind === 'morning' && !daily.morningAsked() ? dailyAsk('morning') : null)).catch((e) => console.error('briefing', e))); // Local-only build: the to-do list is in step with Super Productivity first; the morning one also names the questions still pending (flow.mjs) and counts the to-dos that need a new time (daily.mjs)
+    first.then(() => cal.sync('briefing')).catch(() => {}).then(() => (b.kind === 'morning' ? flow.tidy() : null)).catch(() => {}).finally(() => (plain ? plainBriefing(b, given) : enqueue(`${b.kind === 'morning' ? `${b.note}${cal.dayNote()}${daily.morningNote()}` : b.note}${b.kind === 'morning' ? flow.note() : ''}`, { briefing: given })).then(() => (given.given && b.kind === 'morning' && !daily.morningAsked() ? dailyAsk('morning') : null)).catch((e) => console.error('briefing', e))); // Local-only build: the to-do list is in step with Super Productivity first; the morning one also names the questions still pending (flow.mjs) and counts the to-dos that need a new time (daily.mjs)
   } catch (e) { briefingWaiting = false; console.error('briefing', e); }
 }
 // Local-only build: the to-do list and Super Productivity are synced on a timer ("calendar.syncSeconds" in the

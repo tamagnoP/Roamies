@@ -127,13 +127,15 @@ try {
   assert.equal(anthropic.bodies.length, 1);
   from = await typed('add a to-do to water the plants');
   await waitFor(() => done(2), 20_000, 'a to-do made by a tool');
+  // the owner's second queue, item 4: the model's call had that one tool, with a fixed-shape result: no second call
+  assert.match(shown(from), /Saved: "Water the plants"(?:, sir)?\./, 'the line worded by code'); assert.equal(anthropic.bodies.length, 2, 'one call');
   const water = mem().commitments.find((c) => c.text === 'Water the plants');
   assert.ok(water && water.status === 'open');
   from = await typed('tick it off, please');
   await waitFor(() => said(from).length > 0, 4000, 'the line');
   assert.match(said(from)[0], new RegExp(`^"Water the plants" is done${sir}\\.$`), 'the one the last request\'s tool made');
   assert.equal(mem().commitments.find((c) => c.id === water.id).status, 'done');
-  await sleep(800); assert.equal(anthropic.bodies.length, 3, 'two calls for the to-do (the tool, then its result), none for "tick it off"');
+  await sleep(800); assert.equal(anthropic.bodies.length, 2, 'one call for the to-do (the owner\'s second queue, item 4: the tool, and its line by code), none for "tick it off"');
 
   // ---- item 6: a courtesy question keeps no card; "no" alone and "So" alone go nowhere
   from = await typed('how are you');
@@ -146,7 +148,7 @@ try {
   from = await typed('So');
   await waitFor(() => / filler_dropped \{"by":"typed"\}/.test(logText()), 4000, 'hesitation dropped');
   await sleep(800);
-  assert.deepEqual(said(from), [], 'nothing said'); assert.equal(anthropic.bodies.length, 4, 'neither "no" nor "So" went to a model');
+  assert.deepEqual(said(from), [], 'nothing said'); assert.equal(anthropic.bodies.length, 3, 'neither "no" nor "So" went to a model');
 
   // ---- the claims nothing backed: replaced by the app's line, never shown
   from = await typed('be quiet for a while');

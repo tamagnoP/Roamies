@@ -53,7 +53,8 @@ assert.match(ink, /function remKeep\(on\) \{ if \(!remOpen\(\)\) return; REM\.un
 // ---- the sidecar: kept after a reply ending with a question (both routes), released by the next words, reset by stand down
 const side = src('../sidekick.mjs');
 assert.match(side, /function keepCard\(reply\) \{ if \(!needsAnswer\(reply, personaWords\(\)\)\) return; cardKept = true; ui\(\{ kind: 'keep', on: true \}\); \}/);
-assert.match(side, /ui\(\{ kind: 'agent', e: stalled \? [^\n]*\n\s*if \(!stalled && !controller\.signal\.aborted\) keepCard\(lastReply\);/, 'Claude\'s route');
+assert.match(side, /ui\(\{ kind: 'agent', e: stalled \? [^\n]*\n\s*if \(!stalled && !cut\) keepCard\(lastReply\);/, 'Claude\'s route');
+assert.match(side, /const ended = stalled \? null : oneCall\.line\(\), cut = controller\.signal\.aborted && ended === null;/, 'cut: aborted, unless the request ended after a fixed-shape tool (the owner\'s second queue, item 4)');
 assert.match(side, /ui\(\{ kind: 'say', text: sir\(full\), mood, tag: priv \? PRIVATE_TAG : LOCAL_TAG \}\);\n\s*keepCard\(full\);/, 'the local route');
 assert.match(side, /if \(settingsGate\(true\)\) return;[^\n]*\n\s*if \(isFillerOnly\(text, personaWords\(\)\)\) [^\n]*\n\s*releaseCard\(\);[^\n]*\n\s*if \(isWake\(text, standPhrase\(\)\[1\]\)\) \{ ui\(\{ kind: 'heard' \}\); wakeAsked\(true\); return; \}/, 'spoken');
 assert.match(side, /if \(text\?\.trim\(\) && settingsGate\(false\)\) return;[^\n]*\n\s*if \(text\?\.trim\(\) && isFillerOnly\(text, personaWords\(\)\)\) [^\n]*\n\s*if \(text\?\.trim\(\)\) releaseCard\(\);[^\n]*\n\s*if \(text\?\.trim\(\) && isWake\(text, standPhrase\(\)\[1\]\)\) \{ wakeAsked\(false\); return; \}/, 'typed');

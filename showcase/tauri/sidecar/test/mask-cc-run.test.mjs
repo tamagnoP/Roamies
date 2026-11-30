@@ -83,7 +83,7 @@ try {
   // typed: a note written through the bridge, with the words back in its arguments; the reply in his words
   const noted = await typed('Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday.');
   assert.match(fs.readFileSync(path.join(vault, 'Zorbina Quell figures.md'), 'utf8'), /Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./);
-  assert.match(shown(noted.from), /Noted: Zorbina Quell wants the Halyard figures from Fennick Labs\./); assert.doesNotMatch(shown(noted.from), /Person 2|Project 1/);
+  assert.match(shown(noted.from), /Saved the note "Zorbina Quell figures"(?:, sir)?\./, 'the line worded by code (the owner\'s second queue, item 4), from the result in his words'); assert.doesNotMatch(shown(noted.from), /Noted:/, 'the request ended after the tool'); assert.doesNotMatch(shown(noted.from), /Person 2|Project 1/);
   assert.equal(noted.run.resume, null, 'the first request: a session of its own');
   assert.match(noted.run.input.map((b) => b.text).join('\n'), /Note that Person 2 from Organisation 1 wants the Project 1 term 1 figures by Friday\./);
   assert.match(JSON.stringify(noted.run.results), /Saved the note \\"Person 2 figures\\"/, 'the tool result went back masked');
