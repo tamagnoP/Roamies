@@ -2577,6 +2577,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   greeting waits 10 seconds after the return, and what else is due meanwhile goes to the queue, so it comes first.
   "Things waiting" counts what came to the queue during the absence, not everything in it. Memory only.
   `welcomeBack` in settings.json, not protecting.
+- **2026-11-30, the owner's queue, item 9** (Layer 1, my own run of TESTS.md), on `tests-run` (built on
+  `welcome-back`), nothing fixed: every check that runs without his voice, home or app, in throwaway homes with
+  stand-ins for Super Productivity, the provider, the local model and the hands helper; no real model request. The
+  results, the faults found and the checks left for him are in the report of 2026-11-30.
 
 ## 6. Still to test
 
