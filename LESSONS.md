@@ -137,3 +137,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   `loadSettings`; the unit test passed "04:00" by hand instead of the value the sidecar really passes.
 - **Do differently:** before using a setting's value, read what `loadSettings` returns for it; in a unit test, feed
   the function the value `loadSettings` gives (one call in a throwaway home), not a literal of the file's form.
+
+## A run test that still needed the briefing's request (the owner's second queue, item 4, 2026-11-30)
+
+- **What went wrong:** the full run failed in `files-run`: it uses the evening briefing as "a request the app makes",
+  and the briefings are now worded by code with no request.
+- **Why:** I searched the tests for the tools whose second call goes away, but not for the briefings, the other
+  behaviour that changed; `mask-run` I found only because it failed in the targeted run.
+- **Do differently:** before the full run, list every behaviour the change alters (here: tool calls and briefings) and
+  search all tests, run tests first, for each one's settings and log lines (`briefings`, `briefing {`), not only for
+  the code that changed.
