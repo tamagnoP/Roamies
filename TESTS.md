@@ -892,6 +892,8 @@ about 8 minutes from now ("put <to-do> on the calendar at HH:MM for half an hour
 5. **Late start.** Quit Roamies, and open it again after a block has started: nothing is said for that block.
 6. **Stand down.** Stand down 6 minutes before a block, and say "stand up" before it starts: the line comes with the
    queue. Stand up after it starts: it is dropped ("Dropped as out of date: 1 laying-out line.").
+7. **Left unanswered.** For a block with a note linked, leave "Shall I show it?" alone: the bubble closes when the
+   block starts, and no card comes.
 
 ### Self-check (feature 42, queue item 8b; merged into `next` 2026-11-30)
 

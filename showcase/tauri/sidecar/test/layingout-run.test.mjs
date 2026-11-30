@@ -1,6 +1,6 @@
 // Feature 45 (queue item 8c), with the real sidecar signed in to a stand-in Anthropic on this Mac (it answers 500, and
 // nothing should reach it), the shell and the page played by this test, a stand-in hands helper (fake-find-hands.mjs)
-// and spoken replies on, in the Mac's voice. "layingOut.minutesBefore" is 1. Run: npm run test:all (about 4 minutes).
+// and spoken replies on, in the Mac's voice. "layingOut.minutesBefore" is 1. Run: npm run test:all (about 5 minutes).
 // Four slots kept for to-dos today (Super Productivity isn't running, so they are slots kept, not booked):
 //   - "Old talk", under way when the app starts: skipped, logged "started".
 //   - "Grant budget", with two notes linked (one on its task page, one linking to it by hand): one line with the
@@ -9,6 +9,8 @@
 //   - "Read Stringer", which he named a minute before ("where is Read Stringer.pdf?", answered by code): skipped,
 //     logged "spoke".
 //   - "Dr Lee", private: shown with its title, spoken as "A private block starts at HH:MM.".
+//   - "Board slides", with a note linked, its question left unanswered: it closes when the block starts (the owner,
+//     2026-11-30, Q12), logged "closed".
 // The log has counts and one-word reasons only, never a title. No request reaches the stand-in.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -46,16 +48,17 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 const T = Date.now(), iso = new Date(T).toISOString();
-const START = { c4: T - 5 * 60_000, c1: T + 100_000, c3: T + 130_000, c2: T + 200_000 };
-const TITLE = { c1: 'Grant budget', c2: 'Dr Lee', c3: 'Read Stringer', c4: 'Old talk' };
+const START = { c4: T - 5 * 60_000, c1: T + 100_000, c3: T + 130_000, c2: T + 200_000, c5: T + 290_000 };
+const TITLE = { c1: 'Grant budget', c2: 'Dr Lee', c3: 'Read Stringer', c4: 'Old talk', c5: 'Board slides' };
 const slot = (id) => ({ id: `k${id}`, at: iso, todo: id, title: TITLE[id], start: START[id], minutes: 30 });
 fs.mkdirSync(path.join(vault, 'Tasks'), { recursive: true }); fs.mkdirSync(path.join(vault, '.obsidian'));
 fs.writeFileSync(path.join(vault, 'Tasks', 'Grant budget.md'), '# Grant budget\n\n- note [[Budget notes]]\n');
 fs.writeFileSync(path.join(vault, 'Budget notes.md'), 'Travel line is too high.\n');
 fs.writeFileSync(path.join(vault, 'Sheet ideas.md'), 'See [[Tasks/Grant budget]].\n');
-fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true, actions: ['c4', 'c1', 'c3', 'c2'].map(slot) }, taskPages: { c1: { name: 'Grant budget', title: 'Grant budget' } } }));
+fs.writeFileSync(path.join(vault, 'Tasks', 'Board slides.md'), '# Board slides\n\n- note [[Slide notes]]\n'); fs.writeFileSync(path.join(vault, 'Slide notes.md'), 'Three slides.\n');
+fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true, actions: ['c4', 'c1', 'c3', 'c2', 'c5'].map(slot) }, taskPages: { c1: { name: 'Grant budget', title: 'Grant budget' }, c5: { name: 'Board slides', title: 'Board slides' } } }));
 const todo = (id, extra = {}) => ({ id, text: TITLE[id], due: null, createdAt: T, status: 'open', remindedAt: null, kind: 'commitment', ...extra });
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [todo('c1'), todo('c2', { private: true }), todo('c3'), todo('c4')] }));
+fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [todo('c1'), todo('c2', { private: true }), todo('c3'), todo('c4'), todo('c5')] }));
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'voice' }));
 
 const out = [];
@@ -133,13 +136,22 @@ try {
   assert.ok(withSir(p.said).includes(spokeChars(from)[0]), `"${p.said}" spoken, not the title (${spokeChars(from)})`);
   assert.ok(!page(from).some((m) => m.kind === 'ask'), 'no notes: no question');
 
+  // "Board slides": the question left unanswered closes when the block starts (the owner, 2026-11-30, Q12)
+  from = out.length;
+  await waitFor(() => page(from).some((m) => m.kind === 'ask' && /^Board slides starts at/.test(m.placeholder ?? '')), 120_000, 'the Board slides line');
+  const bq = page(from).find((m) => m.kind === 'ask' && /^Board slides starts at/.test(m.placeholder ?? ''));
+  await waitFor(() => page(from).some((m) => m.kind === 'cancel_ask' && m.id === bq.id), START.c5 - Date.now() + 8000, 'the question closed at the start');
+  assert.ok(Date.now() >= START.c5 - 500, 'not before the block starts');
+  await waitFor(() => / laying_out_show \{"show":false,"closed":"started"\}\n/.test(logText()), 3000, 'logged');
+  assert.ok(!page(from).some((m) => m.kind === 'found' && m.rows), 'no card');
+
   // the log: counts and one-word reasons only; nothing to a model
-  assert.equal((logText().match(/ laying_out \{/g) ?? []).length, 2);
+  assert.equal((logText().match(/ laying_out \{/g) ?? []).length, 3);
   assert.equal((logText().match(/ laying_out_skipped \{/g) ?? []).length, 2);
-  assert.doesNotMatch(logText(), /Grant|budget|Dr Lee|Stringer|Old talk|Budget notes|Sheet ideas/i, 'no title in the log');
+  assert.doesNotMatch(logText(), /Grant|budget|Dr Lee|Stringer|Old talk|Budget notes|Sheet ideas|Board slides|Slide notes/i, 'no title in the log');
   const st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-  assert.deepEqual(Object.keys(st.layingOut.done).sort(), ['c1', 'c2', 'c3', 'c4'].map((id) => `${id}@${START[id]}`).sort(), 'kept by id and start');
-  assert.doesNotMatch(JSON.stringify(st.layingOut), /Grant|Dr Lee|Stringer/);
+  assert.deepEqual(Object.keys(st.layingOut.done).sort(), ['c1', 'c2', 'c3', 'c4', 'c5'].map((id) => `${id}@${START[id]}`).sort(), 'kept by id and start');
+  assert.doesNotMatch(JSON.stringify(st.layingOut), /Grant|Dr Lee|Stringer|Board/);
   assert.equal(bodies.length, 0, 'nothing sent to a model');
 } finally {
   clearInterval(timer);

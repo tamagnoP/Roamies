@@ -1129,8 +1129,9 @@ async function giveItem(item) {
       logLine('laying_out', { notes: linked.length });
       if (!linked.length) { say(l.shown, 'happy'); await lineDone(noticesOn() || flow.spoken() ? forVoice(l.said) : null); return; }
       let show = false;
-      try { show = firstButton(await answers.ask({ placeholder: l.shown, spoken: l.said, choices: [...SHOW_CHOICES], always: noticesOn() }), SHOW_CHOICES); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
-      logLine('laying_out_show', { show });
+      const starts = AbortSignal.timeout(Math.max(1, b.start - Date.now())); // the owner, 2026-11-30 (Q12): the question closes when the block starts
+      try { show = firstButton(await answers.ask({ placeholder: l.shown, spoken: l.said, choices: [...SHOW_CHOICES], always: noticesOn() }, starts), SHOW_CHOICES); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+      logLine('laying_out_show', { show, ...(starts.aborted ? { closed: 'started' } : {}) });
       if (show && layout.block(item)) notesCard(b, linked, comp);
     } finally { layingOut = false; }
     return;

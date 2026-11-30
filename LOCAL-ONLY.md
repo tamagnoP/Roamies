@@ -1341,7 +1341,8 @@ one line, worded by code (`layingout.mjs`). Nothing goes to a model.
 - No notes linked: "Grant budget starts at 14:00."
 - Notes linked: "Grant budget starts at 14:00. 2 notes are linked to it. Shall I show them?", with **Show** and **Not
   now**, and an answer window when it is spoken. Only the count is said. The notes are the ones `notes_for` finds: on
-  the to-do's task page, or linking to it (links added by hand count too).
+  the to-do's task page, or linking to it (links added by hand count too). Left unanswered, the question closes
+  when the block starts (the owner, 2026-11-30); the log has `laying_out_show {show: false, closed: "started"}`.
 - **Show** puts their titles on the card of found files (feature 40's card; at most `limits.findMatches`, each with
   its folder in the vault). A pick shows that note in Finder, selected, through the same check as a found file
   (`checkReveal`); nothing is opened or read aloud (answer 6).
