@@ -2542,6 +2542,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
     `moved`), with one start-up line naming what to add. While the file can't be used: the strict side.
   - `shortcuts` (talk, typeToAsk, show, askAboutArea, list) in settings.json; the guide's keys step only shows them.
 
+- **2026-11-30, the owner's queue, item 10** (understanding what he means), plan only, on `meaning-plan`, nothing
+  built: every action answered by code described by slots (target, verb class, frame words, must-not) instead of
+  sentences, nothing left over or it goes to the model with a tool; the recogniser told the words and its
+  alternatives used; near words by edit distance and a sound key, one target word exact, never for titles or
+  changes; the three fixed phrases unchanged; his wordings learned after the model's tool call, asked first,
+  matched whole, kept in `state.json`, with Forget in Mission Control. The front part of feature 39. Waits for his
+  answers: `~/Documents/roamies-reports/2026-11-30_0835_queue-item-10-understanding-plan.md`.
+
 ## 6. Still to test
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).
