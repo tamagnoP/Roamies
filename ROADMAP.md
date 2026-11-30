@@ -2598,6 +2598,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   "named lately" the whole title only (Q11); the Show question closes when the block starts (Q12); welcome back spoken
   and naming its reminder (Q13, Q14); the welcome-back edge case can happen with real input and is fixed (only stand
   down ending by itself counts in an absence).
+- **2026-11-29, the owner's queue, item 7** (tokens), on `tokens-report`: report only, nothing built (report
+  `2026-11-29_1432_queue-item-7-tokens-report.md`). Measured with the stand-in claude program: instructions about
+  4,800 tokens, tool definitions about 8,900 (draw 3,600), first live block about 1,450, handover about 250; the
+  per-request list of 2026-11-28 waits for his yes to read the ledger.
 
 ## 6. Still to test
 
