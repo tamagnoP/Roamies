@@ -438,8 +438,9 @@ wrong value gets a notice and its default.
   - **While one isn't in the file yet:** the stricter of its default and what the menu had is used, so nothing gets
     looser. What the menu had was kept in sidekick.json under `moved` when this build first started, and is never
     changed.
-  - **`autoListenQuestions` was already in the file,** where it needed the menu's Auto-Listen as well. What the menu
-    had for Auto-Listen still caps it until the other three are in the file.
+  - **`autoListenQuestions` was already in the file,** where it needed the menu's Auto-Listen as well. Now it decides
+    alone (the owner, 2026-11-30): what the menu had for Auto-Listen no longer caps it, even while the other three
+    aren't in the file.
   - **One start-up line** names what to add: "Four switches moved to settings.json, where only you change them:
     allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add them, the stricter value is used."
   - **While settings.json can't be used,** the strict side holds: file edits off, Auto-Listen off, mute on, talk

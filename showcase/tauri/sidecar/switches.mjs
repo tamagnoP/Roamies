@@ -4,8 +4,8 @@
 // While one of the four isn't in settings.json yet, the stricter of its default and what the menu had is used, so
 // nothing gets looser. What the menu had is kept in sidekick.json as it was when this build first started
 // ("moved"), read for this and never written again. autoListenQuestions was already in settings.json, where it meant
-// "with Auto-Listen on in the menu"; it now decides alone, so what the menu's Auto-Listen had is kept as a cap on it
-// until the other three are in the file too: the block that adds them is the owner's decision about all four.
+// "with Auto-Listen on in the menu"; it decides alone (the owner, 2026-11-30, Q6): the menu's Auto-Listen caps it no
+// longer, also while the other three are missing.
 // While settings.json can't be used, the strict side holds for all four.
 import { samePair, writeChord } from './platform.mjs';
 
@@ -30,11 +30,9 @@ export function menuHad(saved) {
 }
 
 const lacks = (s, name) => s.missing.some((m) => m === name || name.startsWith(`${m}.`));
-/** The four not yet decided in settings.json: those it lacks, and autoListenQuestions while any other one is lacking. */
+/** The four not yet decided in settings.json: those it lacks. */
 export function undecided(s) {
-  const out = MOVED.filter((n) => lacks(s, n));
-  if (out.length && !out.includes('autoListenQuestions')) out.push('autoListenQuestions');
-  return MOVED.filter((n) => out.includes(n));
+  return MOVED.filter((n) => lacks(s, n));
 }
 
 /** The values in use. s: loadSettings's result, or null when settings.json can't be used; had: menuHad(...).switches. */

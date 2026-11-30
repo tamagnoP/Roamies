@@ -83,14 +83,15 @@ assert.deepEqual(applied(null, had({ allowActions: true })), STRICT, 'settings.j
 { // written: his value, whatever the menu had
   const s = { ...s0(), allowActions: true, muteWhileTalking: false, talkKeys: false, autoListenQuestions: true };
   assert.deepEqual(applied(s, had()), { allowActions: true, autoListenQuestions: true, muteWhileTalking: false, talkKeys: false }); assert.equal(movedLine(s), ''); assert.deepEqual(undecided(s), []); }
-{ // autoListenQuestions was already in the file, where it needed Auto-Listen in the menu too: what the menu had caps it
-  // until the other three are in the file
+{ // the owner, 2026-11-30 (Q6): autoListenQuestions in the file decides alone; the menu's old Auto-Listen caps it no longer,
+  // also while the other three are missing
   const s = { ...s0('allowActions', 'muteWhileTalking', 'talkKeys'), autoListenQuestions: true };
-  assert.deepEqual(undecided(s), MOVED); assert.equal(applied(s, had({ autoListenQuestions: false })).autoListenQuestions, false, 'Auto-Listen was off in the menu: still off');
-  assert.equal(applied(s, had({ autoListenQuestions: true })).autoListenQuestions, true, 'it was on: on');
+  assert.deepEqual(undecided(s), ['allowActions', 'muteWhileTalking', 'talkKeys']); assert.equal(applied(s, had({ autoListenQuestions: false })).autoListenQuestions, true, 'Auto-Listen was off in the menu: his value, on');
+  assert.equal(applied({ ...s, autoListenQuestions: false }, had({ autoListenQuestions: true })).autoListenQuestions, false, 'it was on in the menu, off in the file: off');
   const t = { ...s0('talkKeys'), autoListenQuestions: true };
-  assert.deepEqual(undecided(t), ['autoListenQuestions', 'talkKeys']); assert.equal(applied(t, had()).autoListenQuestions, false);
-  assert.equal(movedLine(t), 'Four switches moved to settings.json, where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add autoListenQuestions and talkKeys, the stricter value is used.');
+  assert.deepEqual(undecided(t), ['talkKeys']); assert.equal(applied(t, had()).autoListenQuestions, true);
+  assert.equal(movedLine(t), 'Four switches moved to settings.json, where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add talkKeys, the stricter value is used.');
+  assert.equal(applied(s0('autoListenQuestions'), had({ autoListenQuestions: true })).autoListenQuestions, false, 'not in the file: its default, off');
   assert.equal(applied({ ...s0(), autoListenQuestions: true }, had()).autoListenQuestions, true, 'the other three written: his value alone'); }
 { // the shortcuts: one he set before stays until he writes his own
   const lacks = { ...made, missing: ['shortcuts'] }, opt = { ok: Object.fromEntries(Object.entries(SHORTCUTS).map(([n, t]) => [n, t.ok])), platform: 'darwin', stand: 'Control+Alt+Period' };
