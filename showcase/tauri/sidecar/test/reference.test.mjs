@@ -125,7 +125,7 @@ for (const name of Object.keys(made)) {
   assert.deepEqual(s.missing, [name], `${name}: missing, and only it`); assert.deepEqual(s.invalid, []);
   assert.deepEqual(quiet(s), whole, `${name}: its reference value is used`);
   // queue item 5: the moved switches and the shortcuts have their own line (switches.mjs)
-  if (MOVED.includes(name)) assert.equal(settingsNotice(home), `Four switches moved to settings.json, where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add ${MOVED.filter((n) => n === name || n === 'autoListenQuestions').join(' and ')}, the stricter value is used.`, 'the one missing, and autoListenQuestions with it');
+  if (MOVED.includes(name)) assert.equal(settingsNotice(home), `Four switches moved to settings.json, where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add ${name}, the stricter value is used.`, 'the one missing, alone (the owner, 2026-11-30, Q6: autoListenQuestions no longer comes with it)');
   else if (name === 'shortcuts') assert.equal(settingsNotice(home), 'Your shortcuts moved to settings.json ("shortcuts"). Until you add them, the ones you set before are used.');
   else assert.equal(settingsNotice(home), `settings.json doesn't have: ${name}. I'm using the values in settings.default.json until you add them.`);
   put({ ...made, [name]: null });
