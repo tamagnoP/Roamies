@@ -2598,6 +2598,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   "named lately" the whole title only (Q11); the Show question closes when the block starts (Q12); welcome back spoken
   and naming its reminder (Q13, Q14); the welcome-back edge case can happen with real input and is fixed (only stand
   down ending by itself counts in an absence).
+- **2026-12-01, the owner's second queue, item 7** (report only, on `claude-checks`; nothing fixed): feature 18's
+  checks 4 to 7 and 13 and the fixes' checks 10 and 17 run on `next` (`c9ccec4`) with the real claude program and
+  his sign-in, in throwaway homes: all seven passed. 17 requests (28 calls), plus one attempt refused at sign-in
+  before any answer; the six transcripts written for the throwaway homes deleted
+  (`~/Documents/roamies-reports/2026-12-01_1247_queue2-item-7-claude-checks.md`).
 
 ## 6. Still to test
 
