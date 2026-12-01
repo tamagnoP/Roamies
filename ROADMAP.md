@@ -2619,6 +2619,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `understanding` (41 on `next`), 37,827 characters, about 9,500 tokens a call, `draw` alone 14,411 characters; a
   proposed core of 26 tools is 12,480 characters (about 3,100 tokens). The local route's opening is 14 tools, about
   1,100 tokens with its prompt. Point 7 (code choosing the model) is recorded under "Later and parked" only.
+- **2026-12-01, the owner's second queue, item 7** (report only, on `claude-checks`; nothing fixed): feature 18's
+  checks 4 to 7 and 13 and the fixes' checks 10 and 17 run on `next` (`c9ccec4`) with the real claude program and
+  his sign-in, in throwaway homes: all seven passed. 17 requests (28 calls), plus one attempt refused at sign-in
+  before any answer; the six transcripts written for the throwaway homes deleted
+  (`~/Documents/roamies-reports/2026-12-01_1247_queue2-item-7-claude-checks.md`).
 
 ## 6. Still to test
 
