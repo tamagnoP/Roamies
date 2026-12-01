@@ -2642,6 +2642,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `forget_fact` keeps setting a fact aside. Item 4's two Claude-route questions are run on `next` after the `tokens`
   merge, at most 20 real requests, in throwaway homes, with the transcripts deleted afterwards. Feature 18's check 13
   also passes when the model makes an open item a to-do. The CI `--test-alternatives` line waits until he uses CI.
+- **2026-12-01, item 4's two Claude-route questions** (his yes, at most 20 requests), run on `next` (`a563366`) with
+  the real claude program and his sign-in in a throwaway home: 5 requests (one of them cut by the harness's own stop),
+  7 calls. The tool calls arrive in time: 3 of 3 one-call requests logged `one_call … "ended":true` and
+  `request_done … "calls":1`. A cut-off call: the program had started its next call 17 ms after the tool's result and
+  was cut 1 ms later, with no reply and no usage recorded; whether Anthropic counts it can't be seen from the Mac. The
+  transcript for the throwaway home deleted.
 
 ## 6. Still to test
 

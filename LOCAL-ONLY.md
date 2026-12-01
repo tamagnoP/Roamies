@@ -1412,6 +1412,10 @@ new; both send less.
   made. The tool's result stays in the conversation, so the next request goes on from it. On the API route the agent
   loop ends the request itself; on Claude's route the request is ended once the tool has reported back to the claude
   program (as `open_mission_control` already did). Logged `one_call {tool, ended}`; listed under `reference.oneCall`.
+  Seen with the real claude program (2026-12-01, three requests): by the time the tool has reported back, the program
+  has started its next call, and the end cuts it about a millisecond later, with no reply and no usage recorded by the
+  program (its transcript has "[Request interrupted by user]"). Whether Anthropic counts a call cut that early can't be
+  seen from the Mac.
 
 ## Memory (the owner's second queue, item 3, 2026-11-30)
 
