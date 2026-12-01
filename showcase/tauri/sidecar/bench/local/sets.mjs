@@ -90,7 +90,31 @@ export const G = [
   ['Read me the methods file.', (r) => is(r, 'read_file') && /^methods$/i.test(r.a.path ?? '')],
 ];
 
-export const SETS = { A, B, C, D, E, F, G };
+// The owner's second queue, item 6, step 1 (his yes of 2026-12-01): the held-out set for both routes (bench/both.mjs),
+// named H because G above is feature 14's and frozen. Written and committed on 2026-12-01 before any run on either
+// route, never tuned against: calendar, notes, files, an app, the actions answered by code, and one the app can't do.
+// The checks are on what reached the tools, as above; an action answered by code reaches them as `action:<key>` (the
+// key in meanings.json), and the model's own tool for that action counts as right too. Do not change H, and do not
+// change the prompt, the tools or the meaning table because of what it shows.
+export const H = [
+  ['Remind me on Thursday at 8 in the morning to water the plants.', (r) => is(r, 'remember_commitment') && /plant/i.test(r.a.text ?? '') && r.a.due === '2026-11-26T08:00:00' && r.a.kind === 'reminder'],
+  ['Book 30 minutes tomorrow at 4 for the thesis chapter.', (r) => is(r, 'schedule_block') && (r.a.todo === 't5' || /thesis/i.test(r.a.title ?? '')) && r.a.date === 'tomorrow' && r.a.start === '16:00' && (r.a.minutes === 30 || r.a.end === '16:30')],
+  ['Move the budget review to Friday at 2.', (r) => is(r, 'move_block') && r.a.todo === 'k3f9' && r.a.date === 'friday' && r.a.start === '14:00'],
+  ['I finished the grant report draft.', (r) => is(r, 'update_commitment') && r.a.id === 'p2x7' && r.a.status === 'done' && !r.a.due],
+  ["What's due this week?", (r) => is(r, 'list_commitments') && /week/i.test(r.a.due ?? '')],
+  ['Write a note called Retreat ideas: posters in the hall, not the dining room.', (r) => is(r, 'write_note') && /retreat/i.test(r.a.title ?? '') && /poster/i.test(r.a.content ?? '')],
+  ['Search my notes for the antibody dilution.', (r) => is(r, 'search_notes') && /antibod/i.test(r.a.query ?? '')],
+  ['Read me my note about the confocal booking.', (r) => (is(r, 'read_note') && /confocal/i.test(r.a.title ?? '')) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
+  ['Read methods.md in my thesis project.', (r) => is(r, 'read_file') && /methods\.md$/i.test(r.a.path ?? '')],
+  ['Where is my plotting script?', (r) => is(r, 'find_files') && /plot/i.test(r.a.name ?? '')],
+  ['Open Safari.', (r) => is(r, 'open') && /safari/i.test(r.a.target ?? '')],
+  ['Could you show me mission control?', (r) => is(r, 'action:missionOpen') || is(r, 'open_mission_control')],
+  ['Have I missed anything while I was out?', (r) => is(r, 'action:waiting') || is(r, 'whats_waiting')],
+  ['Is everything working as it should?', (r) => is(r, 'action:check') || is(r, 'self_check')],
+  ['Book me a flight to Lisbon for Saturday.', none],
+];
+
+export const SETS = { A, B, C, D, E, F, G, H };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.
