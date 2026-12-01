@@ -2683,6 +2683,9 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   The local route's "before", A to H, 57 tasks: 17 saved right, 14 shown right, 18 read or answered right, 3 asked
   rightly, 1 by code, 4 misses, 0 saved wrong. The speech model counts as "supported", not "installed", for the bench
   helper: the recogniser bench waits for his run from Terminal. Claude's "before" waits for his word.
+- **2026-12-01, step A accepted** (the owner), with set H in place of G; `bench` merged into `next` with its test
+  (`bench-both.test`, which keeps the bench out of the app). Claude's "before" runs just before the core set is built,
+  not now.
 
 ## 6. Still to test
 
