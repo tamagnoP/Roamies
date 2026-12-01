@@ -2667,6 +2667,22 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   the 24-hour clock and means exactly that, unless am, pm or words like "in the afternoon" say otherwise; "4:30" is
   still 16:30. `daily.mjs` (`timePart`, `minutesOf`), so reminders, check-in and missed-task answers and the claims
   checks all read it so. Accepted by the owner and merged into `next` (2026-12-01).
+- **2026-12-01, the owner accepts items 5 and 6.** Item 5, Q1: a bench mode compiled only into a debug build of the
+  voice helper, nothing in the release; the model's status checked first, and if it counts as "supported" for that
+  helper he runs the bench once from Terminal, and if macOS would download anything, it stops and he is told what and
+  how large. Q2: a wording is shown in lower case without the small words (as built). Item 6's plan, with his answers:
+  (2) private to-do titles left out of the word list by default, with a setting to include them; (3) `draw` is rare;
+  (4) `tools.core` is a setting he edits, and Roamies proposes the line on the Tools page; (5) our own look-up on every
+  route, and, within the 20 requests already allowed, a report on what the claude program's own tool search does, as a
+  comparison only. Built now, one step per turn: A, the bench (step 1), then B, the hearing (step 5, moved up). Steps
+  2, 3, 4, 6, 7 and 8 wait until he has used the merged build for some days. Also asked: the orb test's flake, and
+  memory's "You know N things about …" line with his name setting.
+- **2026-12-01, step A, the bench** (on `bench`): set H for both routes, written and committed before any run
+  (`63d0e5b`; G was already feature 14's, frozen); `bench/both.mjs` (both routes, the sets' clock for Claude's) and
+  `bench/hearing.mjs`; the voice helper's bench in a separate debug-only binary (`voice/bench.swift`, `build.rs`).
+  The local route's "before", A to H, 57 tasks: 17 saved right, 14 shown right, 18 read or answered right, 3 asked
+  rightly, 1 by code, 4 misses, 0 saved wrong. The speech model counts as "supported", not "installed", for the bench
+  helper: the recogniser bench waits for his run from Terminal. Claude's "before" waits for his word.
 
 ## 6. Still to test
 
