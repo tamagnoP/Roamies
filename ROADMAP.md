@@ -2587,6 +2587,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   tied to a date or a to-do end, a correction retires the fact it corrects, nothing about testing Jarvis is saved,
   `limits.factsPerRequest`, a monthly keep-or-forget list in Mission Control, nothing deleted without his yes. Waits
   for his answers to eight questions (Keep in Mission Control would add a sentence to guarantee 11).
+- **2026-11-30, the owner's queue, item 9** (Layer 1, my own run of TESTS.md), on `tests-run` (built on
+  `welcome-back`), nothing fixed: every check that runs without his voice, home or app, in throwaway homes with
+  stand-ins for Super Productivity, the provider, the local model and the hands helper; no real model request. The
+  results, the faults found and the checks left for him are in the report of 2026-11-30.
 
 - **2026-11-30, the owner's second queue, item 1** (small things, on `small-things`, merged into `next`): `clear-day`
   merged with guarantee 1's `dueDay` sentence (his yes, Q1); `show_matrix` no longer offers the details (Q5);
