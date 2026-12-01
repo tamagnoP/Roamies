@@ -878,6 +878,10 @@ if args.contains("--test-alternatives") {
     check("context words: anything else leaves them", Context.words == ["Mission Control", "Jarvis"])
     exit(bad == 0 ? 0 : 1)
 }
+#if ROAMIES_BENCH
+// Local-only build (the owner's second queue, item 6): the recogniser bench, in the debug bench build only (bench.swift).
+if args.contains("--bench-status") || args.contains("--bench") { runBench(args) }
+#endif
 if args.contains("--perms") { emit(permStatus()); exit(0) }
 if let i = args.firstIndex(of: "--request"), i + 1 < args.count {
     let done = DispatchSemaphore(value: 0)

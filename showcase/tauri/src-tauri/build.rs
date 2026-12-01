@@ -5,6 +5,11 @@ fn main() {
     {
         build_swift_helper("voice");
         build_swift_helper("hands");
+        // Local-only build (the owner's second queue, item 6): the recogniser bench (voice/bench.swift) goes into a
+        // separate binary in debug builds only, outside binaries/, so no bundled helper ever has it.
+        if std::env::var("PROFILE").as_deref() == Ok("debug") {
+            build_voice_bench();
+        }
     }
     tauri_build::build()
 }
@@ -29,6 +34,25 @@ fn build_swift_helper(name: &str) {
         .status()
         .expect("swiftc not found (install the Xcode Command Line Tools)");
     assert!(status.success(), "compiling the {name} helper failed");
+}
+
+/// The debug-only bench build of the voice helper: target/voice-bench/roamies-voice-bench, with ROAMIES_BENCH set.
+#[cfg(target_os = "macos")]
+fn build_voice_bench() {
+    use std::path::PathBuf;
+    use std::process::Command;
+    let target = std::env::var("TARGET").expect("cargo sets TARGET");
+    let arch = if target.starts_with("aarch64") { "arm64" } else { "x86_64" };
+    let dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets this")).join("target").join("voice-bench");
+    std::fs::create_dir_all(&dir).expect("create voice-bench dir");
+    let status = Command::new("swiftc")
+        .args(["-O", "-swift-version", "5", "-D", "ROAMIES_BENCH", "-target", &format!("{arch}-apple-macos11.0")])
+        .args(["-Xlinker", "-weak_framework", "-Xlinker", "ScreenCaptureKit", "-o"])
+        .arg(dir.join("roamies-voice-bench"))
+        .args(sources("voice"))
+        .status()
+        .expect("swiftc not found (install the Xcode Command Line Tools)");
+    assert!(status.success(), "compiling the voice bench helper failed");
 }
 
 /// Every .swift file in the helper's folder, main.swift first (it holds the top-level code), then the shared ones.

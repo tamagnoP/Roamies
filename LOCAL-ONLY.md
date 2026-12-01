@@ -2605,7 +2605,7 @@ request fails with a network error before any reply; and in private mode. A slow
 - `showcase/tauri/src-tauri/src/sidecar.rs`, `main.rs`, `voice.rs` (Local-only build): the shell takes the switches
   that exist only for tests out of the environment of the sidecar and the helpers it starts (`TEST_ONLY_ENV`:
   `ROAMIES_FAKE_CLAUDE`, `ROAMIES_COMPACT_AT`, `ROAMIES_THINKING`, `ROAMIES_USAGE`, `ROAMIES_VOICE_DRYRUN`,
-  `ROAMIES_VOICE_DRYRUN_TEXT`; `ROAMIES_DATA_DIR` in release builds; `ROAMIES_SESSION` and `ROAMIES_LAUNCH` outside
+  `ROAMIES_VOICE_DRYRUN_TEXT`, `BENCH_NOW` (the bench's clock, read only by `bench/clock.mjs`, which the app never loads); `ROAMIES_DATA_DIR` in release builds; `ROAMIES_SESSION` and `ROAMIES_LAUNCH` outside
   Linux), and reads `ROAMIES_NODE` in debug builds only. `bench/realrun.sh` therefore runs a debug bundle.
   Since 2026-11-27 19:01 (the owner) it also takes out, for the sidecar and every helper (`clean_env`), `NODE_OPTIONS`,
   `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` in both cases, `NODE_EXTRA_CA_CERTS`,
@@ -2670,6 +2670,22 @@ request fails with a network error before any reply; and in private mode. A slow
   that counts what is really sent; Claude Code starting a session of its own is told so, so the live state goes
   in full (feature 24).
 - `showcase/tauri/sidecar/bench/` (new): the measuring tools of feature 24. Not run by `npm test`, not in the app.
+- `showcase/tauri/sidecar/bench/both.mjs`, `clock.mjs`, `hearing.mjs`, `local/sets.mjs` (set H), and
+  `src-tauri/voice/bench.swift` with `build.rs` (the owner's second queue, item 6, step 1, his yes of 2026-12-01): one
+  bench for both routes, and the recogniser bench. Nothing of this is in the app.
+  - `both.mjs`: the sets A to H on the local route (the real lite request, stand-in tools, the meaning table first) or
+    on Claude's route (the real sidecar in a throwaway home, with stand-ins for Super Productivity and for `open`, so
+    no app is started; a stand-in Anthropic unless `REAL=1`, which signs in through the claude program and stops at
+    `MAX` requests, 40 by default). Per task: right, asked, saved wrong or a miss, the tokens and the times.
+  - `clock.mjs`: loaded with `node --import` only by `both.mjs` into the sidecar it starts, so the sets' day is "now"
+    there. `BENCH_NOW` is on `TEST_ONLY_ENV` all the same.
+  - The voice helper's bench: `voice/bench.swift` is compiled only with `-D ROAMIES_BENCH`, which `build.rs` passes
+    only in debug builds, into a separate binary, `src-tauri/target/voice-bench/roamies-voice-bench`, never into
+    `binaries/`, so no helper Roamies starts or bundles has it, debug or release. `--bench-status` reads the speech
+    model's status for that binary; `--bench` transcribes audio files fed in real time and prints JSON, only when the
+    model counts as installed for it; neither asks for the model. `--bench-size`, for the owner's own run, reads what
+    macOS would download for it, and how large, from the install request, and never starts the download.
+    `hearing.mjs` runs it on item 5's sets in the Mac's voices and on his recordings.
 - `showcase/tauri/src-tauri/src/pipe.rs` (new), `main.rs`, `voice.rs`, `sidecar.rs`: what goes to the sidecar and
   to the voice helper is written by a thread of its own, so the app always answers a quit, even when a helper has
   stopped reading (feature 24).
