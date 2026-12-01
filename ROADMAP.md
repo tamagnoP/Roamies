@@ -2624,6 +2624,15 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   his sign-in, in throwaway homes: all seven passed. 17 requests (28 calls), plus one attempt refused at sign-in
   before any answer; the six transcripts written for the throwaway homes deleted
   (`~/Documents/roamies-reports/2026-12-01_1247_queue2-item-7-claude-checks.md`).
+- **2026-12-01, the owner accepts the second queue.** `memory`, `tokens` and `understanding` go into `next` in that
+  order, one at a time, each followed by a full test run, with the ROADMAP-only branches (`tests-run`, `catalogue-plan`,
+  `claude-checks`). `forget_fact`'s one-call shape is fixed in `tokens`. Guarantee 11 says "Two controls are their
+  own" for Keep and for Forget on a wording, and guarantee 1's sentence about an unsure wording goes in as written
+  (his yes). His answers: "at seven" and "at eight" stay the next one that comes, so only one to six said bare are the
+  afternoon. A time written in 24-hour form ("04:30") means exactly that. `factsPerRequest` stays protecting and
+  `forget_fact` keeps setting a fact aside. Item 4's two Claude-route questions are run on `next` after the `tokens`
+  merge, at most 20 real requests, in throwaway homes, with the transcripts deleted afterwards. Feature 18's check 13
+  also passes when the model makes an open item a to-do. The CI `--test-alternatives` line waits until he uses CI.
 
 ## 6. Still to test
 

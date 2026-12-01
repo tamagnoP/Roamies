@@ -99,7 +99,8 @@ over (to be missed), one still ahead, and one with nothing planned.
     Today's note gets its Plan.
 13. **Next day: ask "what was left open yesterday?".**
     You should see: Roamies knows the open items without looking anything up (they came with the new
-    conversation's first message).
+    conversation's first message). It may also make one of them a to-do (`remember_commitment`), and that passes too
+    (the owner, 2026-12-01).
 14. **Next day: the first spoken exchange**, with no morning briefing set.
     You should see: at its end, the questions about the to-dos under Needs a new time, as in 9, at most three.
 15. **Open items.**
