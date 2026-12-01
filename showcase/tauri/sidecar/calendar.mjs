@@ -1078,18 +1078,29 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       return { ok: false, line: `I couldn't give ${name} a new time, so it stays as it was.` };
     }
   }
+  // The owner's second queue, item 4 (one call, onecall.mjs): the line a tool made for the owner, by its call's id.
+  const saidFor = new Map();
+  const keepSaid = (ctx, line) => { if (!ctx?.toolCallId || !line) return; saidFor.set(ctx.toolCallId, line); if (saidFor.size > 20) saidFor.delete(saidFor.keys().next().value); };
+  /** show_day's result as one line for the owner: a private to-do's title is never in it. */
+  const dayLine = (day, mine, theirs, list) => {
+    const d0 = dayStart(now()), when = day.getTime() === d0 ? 'today' : day.getTime() === dayStart(now(), 1) ? 'tomorrow' : `on ${dayName(day)}`;
+    const items = [...mine.map((b) => ({ at: b.start, text: `${list.find((t) => t.id === b.todo)?.private ? 'a private block' : quote(b.title)} ${span(b)}${b.done ? ' (done)' : ''}` })), ...theirs.map((b) => ({ at: b.start, text: `${span(b)} taken by a task of your own` }))].sort((a, b) => a.at - b.at).map((x) => x.text);
+    if (!items.length) return `Nothing is on the calendar ${when}.`;
+    const list_ = items.length === 1 ? items[0] : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+    return `${when[0].toUpperCase()}${when.slice(1)}: ${list_}.`;
+  };
   const blockTools = [
     {
       name: 'schedule_block',
       description: 'Put a to-do on the calendar in Super Productivity as a block of time: a start and a length. Give todo (the id of an open to-do), or title: what they called it, in their words. Never add to a title, number it or reword it to tell it apart from a to-do already on the list ("flow test" stays "Flow test", never "Flow test, second run"): whether it is the same to-do or a second one is not yours to decide. With a title, the app uses the open to-do of that title when there is exactly one (the result says which: tell them it is the one already on their list); when that to-do already has a block, the app asks them itself whether to move it or make a second one (don\'t ask that yourself, and say what the result says they chose); when no to-do has that title but one has a title that holds it or is held by it ("Flow test, second run" beside "Flow test"), the app asks them itself whether it is that one or a new task; it makes a new to-do when there is none; and when several have it the result lists them with their due times: ask which, then give its todo id. A to-do has one block: scheduling it again by its todo id moves it. minutes is needed unless the to-do already has a length; if they didn\'t say how long, ask. A block they dictate goes straight in; if it overlaps something, the app asks them itself. If Super Productivity is closed the app keeps the slot and books it itself when it is open again: the result says so, and you say what the result says, never that it is booked. ' + DATE_ARG,
       parameters: z.object({ todo: z.string().optional(), title: z.string().min(2).max(200).optional(), date: z.string(), start: z.string(), end: z.string().optional(), minutes: minutesArg.optional() }),
-      execute: async ({ todo, title: name, date, start, end, minutes: given }, ctx) => (await doSchedule({ todo, title: name, date, start, end, minutes: given }, ctx?.signal)).text, // "another" is the owner's answer, never the model's
+      execute: async ({ todo, title: name, date, start, end, minutes: given }, ctx) => { const r = await doSchedule({ todo, title: name, date, start, end, minutes: given }, ctx?.signal); keepSaid(ctx, r.say); return r.text; }, // "another" is the owner's answer, never the model's
     },
     {
       name: 'move_block',
       description: 'Move a to-do\'s block on the calendar to another day or time, or change its length. Give what changes; the rest stays. If Super Productivity is closed the app keeps the move and makes it itself when it is open again: say what the result says, never that it is moved. ' + DATE_ARG,
       parameters: z.object({ todo: z.string(), date: z.string().optional(), start: z.string().optional(), end: z.string().optional(), minutes: minutesArg.optional() }),
-      execute: async (args, ctx) => (await doMove(args, ctx?.signal)).text,
+      execute: async (args, ctx) => { const r = await doMove(args, ctx?.signal); keepSaid(ctx, r.say); return r.text; },
     },
     {
       name: 'unschedule_block',
@@ -1112,11 +1123,13 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       name: 'show_day',
       description: 'What is on the calendar on a day: the blocks of their to-dos, with times and lengths, and the time taken by tasks in Super Productivity that are not on the to-do list (given as taken time only). date: "today", "tomorrow", a weekday (the app works out its date), "next friday" as they said it (the app asks them which) or YYYY-MM-DD.',
       parameters: z.object({ date: z.string() }),
-      execute: async ({ date }) => {
+      execute: async ({ date }, ctx) => {
         const day = dayFrom(await dayAsked(date, { what: `"${String(date).trim()}"` }), now());
         if (!day) throw new Error(DATE_HOW);
         const pre = await fresh('read the calendar');
-        const { mine, theirs } = dayBlocks(day, get(), await todos.all());
+        const list = await todos.all();
+        const { mine, theirs } = dayBlocks(day, get(), list);
+        if (!pre) keepSaid(ctx, dayLine(day, mine, theirs, Array.isArray(list) ? list : []));
         const lines = [...mine.map((b) => ({ at: b.start, text: `${span(b)} (${b.minutes} min): ${b.title}${b.done ? ' (done)' : ''} [${b.todo}]` })), ...theirs.map((b) => ({ at: b.start, text: `${span(b)}: taken by a task of their own in Super Productivity` }))].sort((a, b) => a.at - b.at).map((l) => l.text);
         return [lines.length ? `${dayName(day)}:\n${lines.join('\n')}` : `Nothing is on the calendar ${dayName(day)}.`, pre].filter(Boolean).join('\n');
       },
@@ -1263,6 +1276,17 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       ...(droppedOpen().length ? [`${droppedOpen().length} to-do${droppedOpen().length === 1 ? ' was' : 's were'} dropped here but ${droppedOpen().length === 1 ? 'its task is' : 'their tasks are'} still open in Super Productivity (list_commitments with words finds ${droppedOpen().length === 1 ? 'it' : 'them'}).`] : []),
       'This outline is all you are given of the list: no other title is sent to you. When they ask what is open or how the list stands, say these numbers and today\'s plan first; the details are there if they ask. A to-do\'s title or id comes from list_commitments with a filter (due, words, quadrant), and only when they ask about those to-dos or name one. The app reminds them itself when a to-do comes due, in its own words, and tells you nothing of it: when they answer such a reminder without naming the to-do ("done", "push it an hour"), find it with list_commitments, due "overdue" or "today".',
     ].join('\n');
+  }
+  /** The owner's second queue, item 4: the morning briefing worded by code (briefing.mjs), from the same outline as
+   *  facts. Private to-dos are counted; a private block's title is left out (private: true). */
+  function briefingFacts() {
+    let cal;
+    try { cal = get(); } catch { cal = blank(); }
+    const n = now(), every = listNow(), open = every.filter((t) => t.status === 'open');
+    const count = (f) => open.filter((t) => DUE[f](t, n)).length;
+    const priv = new Set(every.filter((t) => t.private).map((t) => t.id));
+    const plan = todayPlan(cal, every).map((b) => ({ title: b.title, start: b.start, minutes: b.minutes, kept: b.kept, private: priv.has(b.todo) }));
+    return { todos: { open: open.length, today: count('today'), overdue: count('overdue') }, plan, taken: lastOk ? dayBlocks(new Date(dayStart(n)), cal).theirs.length : 0 };
   }
   /** For the morning briefing: the same outline, as a note for the model. */
   const dayNote = () => `\nTheir to-do list now:\n${outline()}\nSay it in a sentence or two.`;
@@ -1515,5 +1539,5 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return (cal.started ? `- Super Productivity: ${n} to-do${n === 1 ? '' : 's'} mirrored there as tasks (kept in step by the app, both ways).${cal.adopt ? ' Every open task they have in the app is on the to-do list too, whoever made it; the app adds new ones itself.' : ''}` : '- Super Productivity: the to-do list isn\'t mirrored there yet (sync_todos offers it).') + how + waits;
   }
 
-  return { closedSince: () => closedAt, tools, wrap, sync, changed, setLocal, answered, askDeleted, askCloseToo, closeThere, droppedOpen, placeKept, kept, blocks, todayArcs, reschedule, resume, dayNote, outline, startup, takeHeld, hasHeld, hasLines, free, askOffer, offerStart, firstRun, adoptable, offerAdopt, live, there, others: () => others, state: get };
+  return { briefingFacts, said: (id) => { const s = saidFor.get(id) ?? null; saidFor.delete(id); return s; }, closedSince: () => closedAt, tools, wrap, sync, changed, setLocal, answered, askDeleted, askCloseToo, closeThere, droppedOpen, placeKept, kept, blocks, todayArcs, reschedule, resume, dayNote, outline, startup, takeHeld, hasHeld, hasLines, free, askOffer, offerStart, firstRun, adoptable, offerAdopt, live, there, others: () => others, state: get };
 }

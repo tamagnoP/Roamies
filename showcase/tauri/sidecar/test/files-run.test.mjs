@@ -38,7 +38,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${model.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = '';
-  d.project = '~/Projects/thesis'; d.projects = ['~/Projects/thesis']; d.briefings = { evening: '00:00' };
+  d.project = '~/Projects/thesis'; d.projects = ['~/Projects/thesis']; d.briefings = { evening: '00:00' }; d.briefingWords = 'worded'; // worded by the model: a request the app makes (the owner's second queue, item 4: "plain" makes none)
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));

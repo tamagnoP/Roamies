@@ -138,6 +138,24 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Do differently:** before using a setting's value, read what `loadSettings` returns for it; in a unit test, feed
   the function the value `loadSettings` gives (one call in a throwaway home), not a literal of the file's form.
 
+## A run test that still needed the briefing's request (the owner's second queue, item 4, 2026-11-30)
+
+- **What went wrong:** the full run failed in `files-run`: it uses the evening briefing as "a request the app makes",
+  and the briefings are now worded by code with no request.
+- **Why:** I searched the tests for the tools whose second call goes away, but not for the briefings, the other
+  behaviour that changed; `mask-run` I found only because it failed in the targeted run.
+- **Do differently:** before the full run, list every behaviour the change alters (here: tool calls and briefings) and
+  search all tests, run tests first, for each one's settings and log lines (`briefings`, `briefing {`), not only for
+  the code that changed.
+## A run test that still expected the Mac account's name (the owner's second queue, item 3, 2026-11-30)
+
+- **What went wrong:** the full run failed in `mask-run`: it expected a learned fact to start with the Mac account's
+  name, which the memory build now writes as "the owner".
+- **Why:** I changed what is kept on disk and updated the tests I knew to cover memory, but didn't search the other
+  tests for the value that changed; `mask-run` builds the name itself (`id -F`) rather than naming it.
+- **Do differently:** when a change alters a value that is written, shown or sent, search every test for that value
+  and for the ways it is made (here `id -F`, `userName`, "Assistant:") before the full run, and update each one.
+
 ## A workflow file in a branch that can't be pushed (the owner's second queue, item 5, 2026-11-30)
 
 - **What went wrong:** the branch's first push was refused: one commit changed `.github/workflows/ci.yml` (a line to run
@@ -145,3 +163,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Why:** I treated the CI file like any other file of the change.
 - **Do differently:** keep workflow files out of the branch; put the line for CI in the report for the owner to add,
   and run the check by hand here.
+
+## A merge commit with conflict markers left in ROADMAP.md (merging `next` into `tokens`, 2026-12-01)
+
+- **What went wrong:** I committed the merge of `next` into `tokens` while ROADMAP.md still held two conflicts; it was
+  caught before the push and the commit amended.
+- **Why:** my script for ROADMAP failed on its second conflict, and the `git add -A && git commit` after it in the
+  same command ran anyway.
+- **Do differently:** resolve each file in its own step, then before committing a merge run
+  `grep -rn '^<<<<<<< \|^>>>>>>> '` over the changed files and `git diff --name-only --diff-filter=U`, and join the
+  commit to them with `&&` so it never runs after a failure.

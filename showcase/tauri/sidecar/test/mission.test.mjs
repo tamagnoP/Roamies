@@ -137,7 +137,7 @@ assert.deepEqual(maskGroups({ people: ['a'], organisations: [], other: ['b', 'c'
 assert.match(side, /else if \(m\.type === 'mission_act'\) \{ if \(missionOn\) missionAct\(m\)/, 'controls only while it is open');
 assert.match(side, /if \(!ACTS\.includes\(a\)\) return;/, 'only the known controls');
 assert.match(side, /else if \(a === 'open' && OPENABLE\.includes\(id\)\) missionOpenFile\(id\);/, 'opens Roamies\' own files, by name');
-assert.match(side, /else if \(a === 'fact_forget'\) \{ if \(m\.confirmed === true && id\) await forgetFact\(id\); \}/, 'Forget after the yes');
+assert.match(side, /else if \(a === 'fact_forget'\) \{ if \(m\.confirmed === true && id\) \{ const was = oldDue\(\); await forgetFact\(id\);/, 'Forget after the yes');
 assert.match(side, /if \(a === 'stand_down'\) standDownNow\('mission'\);/, 'the same as the phrase');
 assert.match(side, /else if \(a === 'pi_stop'\) \{ if \(pi\.busy\(\)\) pi\.stop\(\); \}/);
 assert.match(side, /if \(text\?\.trim\(\) && missionPhrase\(text, 'typed'\)\) return; \/\/ [^\n]*\n  if \(text\?\.trim\(\) && companyPhrase\(text, 'typed'\)\) return; \/\/ [^\n]*\n  if \(text\?\.trim\(\) && settingsGate\(false\)\) return;/, 'typed: before the settings gate and before stand down ends');

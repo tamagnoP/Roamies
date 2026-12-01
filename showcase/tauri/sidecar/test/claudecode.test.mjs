@@ -62,8 +62,9 @@ const agent = new ClaudeCodeAgent({
   executable: '/bin/claude', cwd: '/home/me', env: { A: '1' }, query, onRateLimit: () => {}, onResume: (s) => { saved = s; },
 });
 
-const types = [];
-for await (const e of agentEvents(agent.prompt('what is in a.txt?'))) types.push(e.type);
+const types = [], ends = [];
+for await (const e of agentEvents(agent.prompt('what is in a.txt?'))) { types.push(e.type); if (e.type === 'turn_end') ends.push(e.toolCalls); }
+assert.deepEqual(ends, [[TOOL_ID], []], 'the owner\'s second queue, item 4: each turn_end names the tool calls of its message (onecall.mjs)');
 assert.deepEqual(types, ['text_delta', 'turn_end', 'tool_call_start', 'tool_call_end', 'checkpoint', 'text_delta', 'turn_end', 'agent_done'], 'SDK messages map to agent events');
 assert.deepEqual(ran, ['~/a.txt'], 'the bridged tool ran once');
 

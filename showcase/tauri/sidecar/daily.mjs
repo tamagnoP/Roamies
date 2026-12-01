@@ -592,6 +592,10 @@ export function createDaily({ home = os.homedir(), userName = 'the user', todos 
       return n ? `\n${plural(n, 'to-do')} on the list ${n === 1 ? 'needs' : 'need'} a new time: every time ${n === 1 ? 'it' : 'they'} had has passed. The app asks about ${n === 1 ? 'it' : 'each one'} itself right after you speak: mention how many in one short sentence, don't name ${n === 1 ? 'it' : 'them'}, and don't ask about ${n === 1 ? 'it' : 'them'} yourself.` : '';
     } catch { return ''; }
   }
+  /** The owner's second queue, item 4: the same count, for the morning briefing worded by code. */
+  function morningCount() {
+    try { const t0 = today(); return get().days[t0.key]?.morning ? 0 : questions('morning', t0).length; } catch { return 0; }
+  }
   /** Whether the evening briefing writes the review first: there is a review time ("" is only when asked) and today
    *  has no review yet. */
   function reviewWithBriefing() {
@@ -613,5 +617,5 @@ export function createDaily({ home = os.homedir(), userName = 'the user', todos 
     log('plan_ticked', { todos: ticked.length });
     return ticked.length;
   }
-  return { tick, noted, edited, ensure, whenOpts, answerWhen, checkTicks, editDay, logLines: (lines) => logLines(today(), lines), review, reviewDue, reviewWithBriefing, questions, morningDue, morningAsked, morningNote, ask, handoverPartOne, handoverPartTwo, privateLines, logged, today, planFor, state: get };
+  return { tick, noted, edited, ensure, whenOpts, answerWhen, checkTicks, editDay, logLines: (lines) => logLines(today(), lines), review, reviewDue, reviewWithBriefing, questions, morningDue, morningAsked, morningNote, morningCount, ask, handoverPartOne, handoverPartTwo, privateLines, logged, today, planFor, state: get };
 }

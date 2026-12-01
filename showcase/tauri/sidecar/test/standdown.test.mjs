@@ -168,7 +168,11 @@ assert.equal(standSummary({ questions: 1, lines: 4, review: true }), 'While I st
   const tick = side.slice(side.lastIndexOf('const b = pi.briefing();'), side.indexOf('// Local-only build: the to-do list and Super Productivity are synced on a timer'));
   assert.ok(!tick.includes('pi.briefing.done('), 'not marked given when chosen'); assert.ok(!tick.includes("logLine('briefing'"), 'nor logged');
   assert.match(tick, /const given = \{ kind: b\.kind, given: false \};\n\s*briefingWaiting = true;/);
-  assert.match(tick, /, \{ briefing: given \}\)\.then\(\(\) => \(given\.given && b\.kind === 'morning' && !daily\.morningAsked\(\) \? dailyAsk\('morning'\) : null\)\)/, 'its questions only when it was given');
+  assert.match(tick, /\(plain \? plainBriefing\(b, given\) : enqueue\([^\n]*, \{ briefing: given \}\)\)\.then\(\(\) => \(given\.given && b\.kind === 'morning' && !daily\.morningAsked\(\) \? dailyAsk\('morning'\) : null\)\)/, 'its questions only when it was given');
+  // the owner's second queue, item 4: worded by code, the same holds: held while stood down, marked given when said
+  const plainB = side.slice(side.indexOf('function plainBriefing('), side.indexOf('// Local-only build: the briefings set up in'));
+  assert.match(plainB, /if \(stood\?\.on\(\)\) \{ logLine\('stand_down_held', \{ what: 'briefing', kind: b\.kind \}\); return; \}\n\s*if \(trouble\(\)\) \{ skipped\('briefing'\); return; \}\n\s*pi\.briefing\.done\(b\.kind\); given\.given = true;/);
+  assert.match(plainB, /\.finally\(\(\) => \{ briefingWaiting = false;/);
   assert.match(side, /if \(busy \|\| queued \|\| briefingWaiting \|\| loggingIn/, 'no second one chosen meanwhile');
   assert.match(side, /if \(stood\?\.on\(\)\) \{ if \(briefing\) logLine\('stand_down_held', \{ what: 'briefing', kind: briefing\.kind \}\); else logLine\('stand_down_dropped', \{ what: 'request' \}\); return; \}\n\s*return netguard\.withRoute\('chat', \(\) => promptRun\(text, image, note, byVoice, briefing, kind\)\);[^\n]*\n\}\nasync function promptRun\([^)]*\) \{\n(?:.*\n){0,4}\s*if \(briefing\) \{ pi\.briefing\.done\(briefing\.kind\); briefing\.given = true; logLine\('briefing', \{ kind: briefing\.kind \}\); \}/, 'held while stood down, marked given when made');
   assert.match(side, /if \(briefing\) briefingWaiting = false;/, 'its turn over, the next minute may choose it again');

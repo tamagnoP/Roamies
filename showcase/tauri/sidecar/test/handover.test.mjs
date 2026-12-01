@@ -221,7 +221,7 @@ for (const [said, want] of [
 const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
 assert.match(side, /if \(!text\.startsWith\('\('\)\) dailyDo\('plan', \(\) => daily\.ensure\(\)\);/, 'the first request of the day, typed or spoken, writes the Plan');
 assert.match(side, /let problem = await readyAgent\(\);\n\s*if \(!problem && await dayTurn\(byVoice\)\) problem = await readyAgent\(\);/, 'every request first checks whether the day has turned');
-assert.match(side, /text: forClaude\(handoverInput\(\{ turns: transcript\(old\.messages\.filter\(\(m\) => !isHandover\(m\)\), userName, stripNote\), items: handover\.openItems\(\) \}\)\)/, 'part two is given the ending conversation and the open items\' text, nothing else (feature 23: with no private title)');
+assert.match(side, /text: forClaude\(handoverInput\(\{ turns: transcript\(old\.messages\.filter\(\(m\) => !isHandover\(m\)\), OWNER_LABEL, stripNote, selfName\(\)\), items: handover\.openItems\(\) \}\)\)/, 'part two is given the ending conversation and the open items\' text, nothing else (feature 23: with no private title)');
 assert.match(side, /signal: AbortSignal\.timeout\(PART_TWO_SECONDS \* 1000\)/);
 assert.match(side, /logLine\('handover_failed'[^\n]*\n\s*return false;/, 'part two failed: the old conversation carries on');
 assert.match(side, /freshSession\('day'\);\n\s*if \(msg\) session\.messages = \[\{ role: 'user', content: forClaude\(msg\) \}\];/, 'the new conversation starts with the handover (feature 23: with no private title); the old one gets the memory pass');

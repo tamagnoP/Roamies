@@ -1655,6 +1655,7 @@ Every numbered feature still to build is in section 3. What is left here is park
 | Never-look list by window title | Idea | Would cover a password manager or bank opened as a web page. Less reliable than app names. |
 | Write access to more than one project per task | Not needed | Writes stay in the current project and its subfolders. |
 | Local model for Roamies | Set aside as the everyday model; viable offline | The large model was too slow (decisions log, 2026-11-11), and Claude stays. A small model was measured from 2026-11-16; Gemma 4 E4B with the code check is the choice for offline mode (23) since 2026-11-26 (E2B from 2026-11-19). |
+| Code chooses the model per request | Idea (the owner, 2026-11-30; second queue, item 6, point 7) | A plain question to a faster Claude model, a hard one to the stronger. Recorded only: to weigh once the one bench for both models (point 6 of the same plan) exists. Not planned, not built. |
 | Hard lock on `settings.json` (`chflags uchg`) | Known, not used | Optional extra; the code change and sandbox are the real protection. |
 | Hardening: pi's signals limited to what pi started | Not built; to be designed together (the owner, 2026-11-24) | The sandbox (`(allow default)`, no `signal` rule) doesn't stop pi's commands from signalling the owner's other processes, Roamies' included. A rule limiting signals to what pi started would fix that, but then the leftovers record (`leftovers.mjs`), which pi's commands can append to, would be a way round it, and the watcher's script (`WATCH_SCRIPT` in `pi.mjs`) would need the same exclusions as the sidecar (it does not leave Roamies' own groups alone). |
 
@@ -2556,6 +2557,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   - While one isn't in the file: the stricter of its default and what the menu had (kept once in sidekick.json under
     `moved`), with one start-up line naming what to add. While the file can't be used: the strict side.
   - `shortcuts` (talk, typeToAsk, show, askAboutArea, list) in settings.json; the guide's keys step only shows them.
+- **2026-11-29, the owner's queue, item 7** (tokens), on `tokens-report`: report only, nothing built (report
+  `2026-11-29_1432_queue-item-7-tokens-report.md`). Measured with the stand-in claude program: instructions about
+  4,800 tokens, tool definitions about 8,900 (draw 3,600), first live block about 1,450, handover about 250; the
+  per-request list of 2026-11-28 waits for his yes to read the ledger.
 - **2026-11-29, the owner's queue, item 8a** (feature 44, company), on `company`, not merged (waits for his review with
   8b to 8d): the plan of 2026-11-28 19:41 with his answer 5. Matched by code before the settings gate; neutral lines by
   kind of line, at the speaker (`screen`), the beats as they are; the same line not again within 30 s; replies in the
@@ -2582,6 +2587,15 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   greeting waits 10 seconds after the return, and what else is due meanwhile goes to the queue, so it comes first.
   "Things waiting" counts what came to the queue during the absence, not everything in it. Memory only.
   `welcomeBack` in settings.json, not protecting.
+- **2026-11-29, the owner's queue, item 6** (memory), on `memory-plan`: plan only, nothing built (report
+  `2026-11-29_1408_queue-item-6-memory-plan.md`). "the owner" on disk and the persona's name in the handover; facts
+  tied to a date or a to-do end, a correction retires the fact it corrects, nothing about testing Jarvis is saved,
+  `limits.factsPerRequest`, a monthly keep-or-forget list in Mission Control, nothing deleted without his yes. Waits
+  for his answers to eight questions (Keep in Mission Control would add a sentence to guarantee 11).
+- **2026-11-30, the owner's queue, item 9** (Layer 1, my own run of TESTS.md), on `tests-run` (built on
+  `welcome-back`), nothing fixed: every check that runs without his voice, home or app, in throwaway homes with
+  stand-ins for Super Productivity, the provider, the local model and the hands helper; no real model request. The
+  results, the faults found and the checks left for him are in the report of 2026-11-30.
 
 - **2026-11-30, the owner's second queue, item 1** (small things, on `small-things`, merged into `next`): `clear-day`
   merged with guarantee 1's `dueDay` sentence (his yes, Q1); `show_matrix` no longer offers the details (Q5);
@@ -2598,6 +2612,42 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   "named lately" the whole title only (Q11); the Show question closes when the block starts (Q12); welcome back spoken
   and naming its reminder (Q13, Q14); the welcome-back edge case can happen with real input and is fixed (only stand
   down ending by itself counts in an absence).
+- **2026-11-30, the owner's second queue, item 3** (memory, the plan of queue item 6, on `memory`): his answers Q3
+  (guarantee 11's Keep sentence, word for word), Q15 (`ownerName`), Q16 ("Sir prefers short replies."), Q17 (the
+  one-time rewrite, copies first), Q18 (set aside instead of deleted, `forget_fact` included; his own Forget deletes),
+  Q19 (`limits.factsPerRequest` 15, protecting), Q20 (the list shown only) and Q21 (open items: the testing filter,
+  a passed date asked at the next review). `facts.mjs`; nothing new leaves the Mac.
+- **2026-11-30, the owner's second queue, item 4** (tokens, on `tokens`, with `tokens-report` merged into it): his
+  yes to Q22 (one call: a request ends after a tool, with a line worded by code, when the model's call has that one
+  tool and its result has a fixed shape; `onecall.mjs`, 19 tools) and Q23 (the briefings worded by code, no request,
+  a few wordings each; `briefing.mjs`; `briefingWords` "plain" or "worded", protecting). On his 2026-11-28, 5 of the
+  12 two-call requests would have been one (item 1's Q4 count).
+- **2026-11-30, the owner's second queue, item 6** (plan only, on `catalogue-plan`; nothing built): the tool
+  catalogue, the local model first, and six ways for code to help both models, planned on top of queue item 10's
+  plan (`~/Documents/roamies-reports/2026-11-30_2258_queue2-item-6-catalogue-plan.md`). Measured for it: 46 tools on
+  `understanding` (41 on `next`), 37,827 characters, about 9,500 tokens a call, `draw` alone 14,411 characters; a
+  proposed core of 26 tools is 12,480 characters (about 3,100 tokens). The local route's opening is 14 tools, about
+  1,100 tokens with its prompt. Point 7 (code choosing the model) is recorded under "Later and parked" only.
+- **2026-12-01, the owner's second queue, item 7** (report only, on `claude-checks`; nothing fixed): feature 18's
+  checks 4 to 7 and 13 and the fixes' checks 10 and 17 run on `next` (`c9ccec4`) with the real claude program and
+  his sign-in, in throwaway homes: all seven passed. 17 requests (28 calls), plus one attempt refused at sign-in
+  before any answer; the six transcripts written for the throwaway homes deleted
+  (`~/Documents/roamies-reports/2026-12-01_1247_queue2-item-7-claude-checks.md`).
+- **2026-12-01, the owner accepts the second queue.** `memory`, `tokens` and `understanding` go into `next` in that
+  order, one at a time, each followed by a full test run, with the ROADMAP-only branches (`tests-run`, `catalogue-plan`,
+  `claude-checks`). `forget_fact`'s one-call shape is fixed in `tokens`. Guarantee 11 says "Two controls are their
+  own" for Keep and for Forget on a wording, and guarantee 1's sentence about an unsure wording goes in as written
+  (his yes). His answers: "at seven" and "at eight" stay the next one that comes, so only one to six said bare are the
+  afternoon. A time written in 24-hour form ("04:30") means exactly that. `factsPerRequest` stays protecting and
+  `forget_fact` keeps setting a fact aside. Item 4's two Claude-route questions are run on `next` after the `tokens`
+  merge, at most 20 real requests, in throwaway homes, with the transcripts deleted afterwards. Feature 18's check 13
+  also passes when the model makes an open item a to-do. The CI `--test-alternatives` line waits until he uses CI.
+- **2026-12-01, item 4's two Claude-route questions** (his yes, at most 20 requests), run on `next` (`a563366`) with
+  the real claude program and his sign-in in a throwaway home: 5 requests (one of them cut by the harness's own stop),
+  7 calls. The tool calls arrive in time: 3 of 3 one-call requests logged `one_call … "ended":true` and
+  `request_done … "calls":1`. A cut-off call: the program had started its next call 17 ms after the tool's result and
+  was cut 1 ms later, with no reply and no usage recorded; whether Anthropic counts it can't be seen from the Mac. The
+  transcript for the throwaway home deleted.
 
 - **2026-11-30, the owner's queue, item 10** (understanding what he means), plan only, on `meaning-plan`, nothing
   built: every action answered by code described by slots (target, verb class, frame words, must-not) instead of
@@ -2619,6 +2669,8 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 - [ ] Feature 42 in `next`: the checks in `TESTS.md` ("Self-check").
 - [ ] Feature 45 in `next`: the checks in `TESTS.md` ("Laying things out").
 - [ ] Feature 43 in `next`: the checks in `TESTS.md` ("Welcome back").
+- [ ] Memory (second queue, item 3): the checks in `TESTS.md` ("Memory").
+- [ ] Tokens (second queue, item 4): the checks in `TESTS.md` ("Briefings and one call").
 - [ ] Understanding (second queue, item 5): the checks in `TESTS.md` ("Understanding what you mean").
 
 - [ ] Feature 14 (in `next`): checks 1 to 14 in `TESTS.md` (group 2).

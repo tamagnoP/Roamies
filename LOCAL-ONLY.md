@@ -303,6 +303,7 @@ wrong value gets a notice and its default.
   "piWatch": { "installs": [], "network": [], "pushes": [] },
   "routines": { "start a research session": ["open Zotero", "switch project to cell-segmentation", "ask pi to read TODO.md and tell me where I left off"] },
   "briefings": { "morning": "09:00", "evening": "18:30" },
+  "briefingWords": "plain",
   "neverLook": ["1Password", "Bitwarden", "KeePassXC", "Keychain Access", "Passwords", "Messages"],
   "sandbox": true,
   "readOnly": ["~/Documents/papers"],
@@ -398,6 +399,11 @@ wrong value gets a notice and its default.
   to-dos that need a new time (without naming them) and is followed by the questions about them; the evening one
   first writes the day's review when there is a review time and today has none yet. Each is given once a day, when Roamies is idle: the
   morning one within four hours of its time (`limits.morningBriefingWindowHours`), the evening one any time after it. Leave a time out to switch it off.
+  Since the owner's second queue, item 4 (2026-11-30), they are worded by code and make no request (see "Briefings
+  and one call").
+- `briefingWords`: `"plain"` (default): the briefings are worded by code, with no request; `"worded"`: the model
+  words them from the outline in one request, as before (the local model in private mode or offline). It protects
+  what leaves the Mac: a wrong value refuses requests until it is fixed.
 - `sandbox`: `true` unless you write `false`. Switch it off only if it breaks pi; the Send bubble then warns on
   every hand-off (see "The sandbox pi runs in").
 - `readOnly`: folders pi may read but never write, in every project. Default: none.
@@ -731,6 +737,7 @@ running behind it.
   | Stop pi now | the same as Stop |
   | Dealt with, Let go | closes an open item, one ticked line in today's note, as today |
   | Forget | removes one remembered fact, after a yes in the window |
+  | Keep | on the old facts' box: brings a fact set aside back, or keeps a lasting one off the list for 90 days; writes memory.json only (the owner, 2026-11-30; one of guarantee 11's two controls of their own, see "Memory") |
   | Say a test line | says one fixed line ("This is how I sound. …") |
   | Show them here | shows the private to-dos' and notes' titles in this window only; hidden again on Hide them, when the window closes, or when a call starts (the microphone check `quietInCalls` uses, whether or not that setting is on) |
   | Open …, Show in Finder | Roamies' own files by name only, through `checkOwnOpen` in safety.mjs: settings.json and the reference (opened in their app), LOCAL-ONLY.md (shipped beside the sidecar), the logs and pi's records folders and the day's note (shown in Finder only) |
@@ -1386,7 +1393,7 @@ take. At most 50 are kept, the oldest unused dropped first.
 - **Where:** `state.json`, `"wordings"`: the words, the action, when learned, how often used; `"wordingsAsked"`: the
   keys of the wordings asked about in the last 30 days.
 - **Mission Control:** Settings → "Your wordings", each with Forget (asked first). That control has no bubble, phrase
-  or tool for a twin: it takes the wording out of `state.json` and does nothing else (guarantee 11).
+  or tool for a twin: it takes the wording out of `state.json` and does nothing else (one of guarantee 11's two controls of their own).
 - **Recorded:** `meaning {action, by}` (by: exact, near, alternative, learned), `meaning_unsure {why}`,
   `phrase_tool {tool}`, `wording_asked {action, yes}`, `wording_learned {action}`, `wording_used {action}`,
   `wording_forgotten {action}`. Never the words.
@@ -1437,6 +1444,104 @@ one line, worded by code (`layingout.mjs`). Nothing goes to a model.
 - `on`: `true` or `false`.
 - `minutesBefore`: 1 to 60, whole minutes.
 - `spokeMinutes`: 0 to 120, whole minutes. 0: a block is never skipped for having been named.
+
+## Briefings and one call (the owner's second queue, item 4, 2026-11-30)
+
+Two changes from the tokens report of queue item 7, each with the owner's yes (Q22 and Q23). Neither sends anything
+new; both send less.
+
+- **The briefings are worded by code, with no request** (`briefing.mjs`). The morning one says, in a few short
+  sentences: good morning; how many to-dos are open, due today and overdue; today's plan (each block's title and
+  time, "a private block" for a private one, six at most and then how many more; a slot not booked yet says so); the
+  stretches Super Productivity has taken by tasks of your own; what pi had yesterday, counted by how it ended; how
+  many to-dos need a new time (the app then asks about each, as before); how many questions wait for your answer and
+  how many blocks wait for Super Productivity. The evening one says what pi was asked today, counted by how it ended;
+  the day's review and its counts are said by the app on their own, as before. Each sentence has a few wordings,
+  in the persona's manner (calm, brief, exact), chosen by the day: the same all day, different the next. Your form
+  of address is added by the app's own rule. They sound the same with Claude, the local model or no network.
+  Everything else is as before: when they are given, the speaking budget and the quiet queue, stand down holding
+  them, the Plan written by the morning one, the review written first by the evening one. The log has `briefing
+  {kind, words: "plain"}`; no ledger line, since nothing leaves the Mac. `"briefingWords": "worded"` goes back to the
+  model's wording.
+- **One call instead of two** (`onecall.mjs`). A request that uses a tool makes a second call to the model to word
+  the reply after the tool's result, and each call sends everything again. Now the request ends after the tool, with
+  a line worded by code shown and said as the reply, when the model's call has that one tool and the tool's result has
+  a fixed shape: one of the shapes in `onecall.mjs` (for example `"Grant slides" is on the calendar Monday 1
+  December, 10:00 to 11:00.`, `Saved: "Call the bank", due Fri 5 Dec, 09:00.`, `Your list is on screen.`), with
+  nothing more in it (no line a sync added, no question, no instruction for the model) and no private title or id.
+  The tools: open, show_list, remember_commitment, update_commitment, schedule_block, move_block, show_day,
+  unschedule_block, set_priority, show_matrix, show_pending, item_dealt_with, write_note, link_note, undo_note_edit,
+  forget_fact ("Set aside. You can delete it for good in Mission Control.", or "It stays." after Keep it; with no
+  answer the model words it), stop_pi, switch_project and ask_pi. Anything else goes on as before: the model reads the result and
+  words the reply. A request whose call has two tools or more is never ended this way, so "add the reminder and write
+  a note" still works when the model calls both at once; when it calls them one after the other, the second is not
+  made. The tool's result stays in the conversation, so the next request goes on from it. On the API route the agent
+  loop ends the request itself; on Claude's route the request is ended once the tool has reported back to the claude
+  program (as `open_mission_control` already did). Logged `one_call {tool, ended}`; listed under `reference.oneCall`.
+  Seen with the real claude program (2026-12-01, three requests): by the time the tool has reported back, the program
+  has started its next call, and the end cuts it about a millisecond later, with no reply and no usage recorded by the
+  program (its transcript has "[Request interrupted by user]"). Whether Anthropic counts a call cut that early can't be
+  seen from the Mac.
+
+## Memory (the owner's second queue, item 3, 2026-11-30)
+
+What Roamies remembers about you (facts, in `~/.gg/sidekick/memory.json`) and the handover's open items follow rules
+decided by code (`facts.mjs`). Nothing here makes a request or sends anything.
+
+- **Your name.** The prompts call you `ownerName` from settings.json (read when Roamies starts; default `""`, which is
+  "the owner"). The Mac account's name is no longer put into any prompt. The memory, fold and handover requests say
+  "a conversation between the owner and Jarvis, his assistant" (the persona's name), and label the lines "The owner:"
+  and "Jarvis:".
+- **On disk, "the owner".** After a fact, a line of part two or a new open item comes back from the model, code
+  changes the account's name (and `ownerName`, when set; whole words, only as a proper name, not "Microsoft Office"
+  or "Office 365") to "the owner", and "the companion", "the assistant", "his/their (desktop) companion" to the
+  persona's name.
+- **Shown with your form of address.** Mission Control's Memory page shows "the owner" as `persona.address`: "Sir
+  prefers short replies.", "sir's". With no form of address it stays "the owner". The daily note keeps "the owner".
+- **What is already on disk** was rewritten once, at the first start of this build: first a copy of memory.json
+  beside it (`memory.json.before-names`, made once and never overwritten) and of the handover inside state.json
+  (`handoverBeforeNames`); then the names, the ties below, and what is about testing set aside (facts) or marked
+  (open items). Nothing is deleted. state.json's `memoryNames` says it was done (with counts only); the log has
+  `memory_rewrite`.
+- **Set aside, never deleted by code.** A fact can be set aside ("retired", with a reason): it is never sent to a
+  model again, never deleted by code, and listed in Mission Control for Keep or Forget. Only your own Forget (Mission
+  Control, the icon's menu, Forget Everything) deletes.
+- **A fact tied to a date ends when the date passes.** A date in its text (23 November, Nov 23, 2026-11-23, a
+  weekday, today, tonight, tomorrow, this week, next week) on or after the day it was saved ties it; it ends at the
+  end of the day after. A date before that day is history and ties nothing; so do birthdays, anniversaries, "since",
+  "founded", anything repeating ("every", "each", "weekly", "on Mondays") and a month or a year alone. A date with no
+  year is this year's, or next year's when this year's is over a month gone.
+- **A fact tied to a to-do ends when the to-do is done or dropped.** It is tied when it shares at least 2 content
+  words with an open to-do's title, and at least 60 % of the title's. The titles stay on the Mac.
+- **A new fact replaces the one it corrects.** The model's "replaces", or code: the two share at least half their
+  content words and both are tied to a date or both hold a state word (due, submitted, sent, done, finished,
+  cancelled, postponed, moved, booked, confirmed, deadline). The older one is set aside ("replaced by: …").
+  Look-alikes without the second condition are only listed side by side; both are still sent.
+- **Nothing about testing Jarvis is kept.** A fact or a new "Left open" line that names one of Roamies' tools (a name
+  with an underscore, like `ask_pi`), or names the persona, Roamies, Mission Control, pi, the app, the assistant or
+  the companion together with test, tests, testing, tested, trial, try out, trying out, tried out, debug, debugging
+  or bug, is dropped (`fact_dropped {why: "testing", n}`; the handover's `handover_items` counts `testing`). The memory
+  and handover prompts also say so.
+- **`limits.factsPerRequest`** (0 to 40, default 15; it protects what leaves the Mac): the facts sent with each
+  request: the 5 newest, then those sharing words with your request, then the recently used. Never one set aside.
+  Past 150 facts, the oldest unused one is set aside ("old"), not deleted.
+- **The model's `forget_fact`** (narrowed in `gateTools`) sets a fact aside at once only when your own words in that
+  request say forget ("forget that", "forget it", "that's wrong", "delete that", …; not after "don't" or "never", not
+  in a question). Otherwise a bubble asks "Forget "…"?" with **Forget it** and **Keep it**. Logged
+  `fact_set_aside {how}` and `fact_forget_asked {answer}`.
+- **Old facts: keep or forget?** A box on Mission Control's Memory page, shown only, never said: the facts set aside
+  (with the reason: "its date, 23 November, has passed", "replaced by: …", "about testing Jarvis or the app", "set
+  aside when you asked to forget it", "its to-do is done or dropped", "the oldest unused one when there were too
+  many"), the facts saved over 60 days ago and not sent for 60 days, and look-alike pairs. It shows from the 1st of
+  each month, or 30 days after it was last gone through (nothing left on it), and at once the first time. **Keep**
+  brings a fact set aside back, without its tie; a kept fact isn't listed again for 90 days. It writes memory.json
+  only, sends nothing and makes no request (one of guarantee 11's two controls of their own). **Forget** deletes for good, after
+  a yes in the window.
+- **Open items** get the same rules: the names on disk, no new one about testing, and an existing one about testing
+  marked (not handed over; asked about at the next evening review, Keep it or Let it go). An item whose date has
+  passed is asked about at the next evening review without waiting `limits.openItemAskDays`; nothing is closed by
+  itself.
+- The log has counts and one-word reasons only, never a fact or an item.
 
 ## What goes with each request
 
@@ -1502,7 +1607,8 @@ provider. They do when you ask about them, not with every request:
 
 - With every request goes an outline: how many to-dos are open, how many are due today, due this week, overdue and
   without a date, how many were done today, and today's planned blocks in full (time, title). Nothing else of the
-  list is in it. The morning briefing uses the same outline.
+  list is in it. The morning briefing uses the same outline (worded by code since the second queue's item 4, so it
+  isn't sent unless `briefingWords` is `"worded"`).
 - A title outside today's plan is sent only when you ask: "what's due this week?", "what's overdue?", "which have
   no date?", "what's in urgent and important?", or naming a to-do ("move the flow test"). The app then hands over
   the to-dos that fit, ten at most, and says how many more there are; you can ask for the next ten.
@@ -2444,6 +2550,15 @@ request fails with a network error before any reply; and in private mode. A slow
   40). `safety.mjs`: `checkReveal`. `tools.mjs`: `handsWithInput`, a hands command with its request on stdin.
   `src-tauri/hands/main.swift`: the `find` (Spotlight, `NSMetadataQuery`) and `reveal` (Finder) commands, macOS only.
   `roamies/ink.js` and `host.js`: the card of found files.
+- `showcase/tauri/sidecar/briefing.mjs` (new), `onecall.mjs` (new): the owner's second queue, item 4: the briefings
+  worded by code, and one call after a tool with a fixed-shape result. `sidekick.mjs`: `plainBriefing`, `endsHere`,
+  the loop's ending. `calendar.mjs`: `briefingFacts`, the lines `schedule_block`, `move_block` and `show_day` make for
+  the owner (`said`). `daily.mjs`: `morningCount`. `flow.mjs`: `counts`. `claudecode.mjs` (marked edit): `turn_end`
+  names its message's tool calls. `pi.mjs`: `briefingWords`, `reference.oneCall`, `reference.briefingWords`. Tests:
+  `onecall`, `briefing`, `onecall-run`, `claudecode`.
+- `showcase/tauri/sidecar/facts.mjs` (new): memory (the owner's second queue, item 3): the names on disk and as
+  shown, the ties to a date or a to-do, corrections and look-alikes, the testing filter, forget_fact's words and its
+  question, the old facts' list. `store.mjs` (marked edits) sets facts aside instead of deleting them.
 - `showcase/tauri/sidecar/meaning.mjs`, `meanings.json` (new): understanding what you mean (the owner's second queue,
   item 5). `sidekick.mjs`: `meaningTaken` in the typed and spoken paths after the lists, the five action tools
   (`actionTool`, `afterRun`), learning (`offerWording`), Forget. `claims.mjs`: their claims. `donewords.mjs`,

@@ -80,7 +80,7 @@ assert.match(side, /claimGateNow\?\.tool\('open_mission_control', true\); send\(
 // while pi works, like stopping pi
 assert.match(side, /\{ name: 'stand_down', description: `Stand down: [^`]*Never say you are standing down without calling it\.`,\n\s*parameters: z\.object\(\{\}\), execute: async \(\) => \{ logLine\('phrase_tool', \{ tool: 'stand_down' \}\); claimGateNow\?\.tool\('stand_down', true\); standDownNow\('tool'\); return 'Stood down\.'; \} \},/);
 assert.match(side, /\{ name: 'open_mission_control', description: `Open the Mission Control window [^`]*without calling it\.`,\n\s*parameters: z\.object\(\{\}\), execute: async \(\) => \{ logLine\('mission_phrase', \{ open: true, by: 'tool' \}\);/);
-assert.match(side, /\.\.\.flow\.tools, \.\.\.handover\.tools, \.\.\.PHRASE_TOOLS\]\)\);/);
+assert.match(side, /\.\.\.flow\.tools, \.\.\.handover\.tools, \.\.\.PHRASE_TOOLS\], \{ forgetFact: forgetTool \}\)\);/); // the owner's second queue, item 3: forget_fact narrowed
 assert.match(fs.readFileSync(new URL('../pi.mjs', import.meta.url), 'utf8'), /const DURING = new Set\(\[[^\]]*'stand_down', 'open_mission_control'\]\);/);
 
 console.log('claims nothing backed are replaced: passed');

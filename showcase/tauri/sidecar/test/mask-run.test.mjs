@@ -95,7 +95,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.local.address = '${local.address}';
-  d.project = '~/Projects/halyard'; d.projects = ['~/Projects/halyard']; d.briefings = { evening: '00:00' }; d.selfCheck.on = false;
+  d.project = '~/Projects/halyard'; d.projects = ['~/Projects/halyard']; d.briefings = { evening: '00:00' }; d.briefingWords = 'worded'; d.selfCheck.on = false; // worded by the model: its request is masked (the owner's second queue, item 4: "plain" makes none)
   d.mask = { people: [${JSON.stringify(me)}, { name: 'Zorbina Quell', also: ['Zorbina'] }], organisations: ['Fennick Labs'], projects: ['Halyard'], other: ['Quellium'] };
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
   const s = newSession('anthropic', 'claude-haiku-5-5'), old = Date.now() - 2 * 864e5;
@@ -158,10 +158,10 @@ try {
   await waitFor(() => replied(from), 20_000, 'the reply after the note');
   const note = fs.readFileSync(path.join(vault, 'Zorbina Quell figures.md'), 'utf8');
   assert.match(note, /Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./); assert.doesNotMatch(note, /Person|Organisation 1|Project 1|Term 1/);
-  assert.match(shown(from), /Noted: Zorbina Quell wants the Halyard figures from Fennick Labs\./); assert.doesNotMatch(shown(from), /Person 2|Project 1|Organisation 1/);
+  assert.match(shown(from), /Saved the note "Zorbina Quell figures"(?:, sir)?\./, 'the line worded by code after the note (the owner\'s second queue, item 4), from the result in his words'); assert.doesNotMatch(shown(from), /Person 2|Project 1|Organisation 1/);
   assert.ok(page(from).some((m) => m.kind === 'agent' && m.e?.type === 'tool'), 'the tool tag');
   const noteLine = ledger().filter((l) => l.kind === 'request').at(-1);
-  assert.ok(noteLine.swaps >= 4 && noteLine.swapsBack >= 7, `the ledger counts the swaps (${noteLine.swaps}, ${noteLine.swapsBack})`);
+  assert.ok(noteLine.swaps >= 4 && noteLine.swapsBack >= 5, `the ledger counts the swaps (${noteLine.swaps}, ${noteLine.swapsBack})`); // the owner's second queue, item 4: no second call, so no reply to swap back (it was 7 with one)
 
   // spoken: a note read; its text goes masked; the reply in his words
   from = out.length;
@@ -183,7 +183,7 @@ try {
   await waitFor(() => / compacted \{/.test(logText()), 30_000, 'the fold');
   assert.ok(bodies.some((b) => /You compress the older part/.test(b.raw) && /Person 2/.test(b.raw)), 'the fold was asked with stand-ins');
   const facts = fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8');
-  assert.match(facts, new RegExp(`${me} works with Zorbina Quell on Halyard\\.`)); assert.doesNotMatch(facts, /Person \d|Project 1/);
+  assert.match(facts, new RegExp(`${/^\p{Lu}/u.test(me) ? 'The owner' : me} works with Zorbina Quell on Halyard\\.`)); // the owner's second queue, item 3: the account's name becomes "the owner" on disk assert.doesNotMatch(facts, /Person \d|Project 1/);
   assert.match(sessionsText(), /Zorbina Quell asked .* about Halyard at Fennick Labs, and it was noted\./);
 
   // web search asked for: the app's line, nothing sent

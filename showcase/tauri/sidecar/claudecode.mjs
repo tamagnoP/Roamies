@@ -129,6 +129,7 @@ export function renderTranscript(messages, maxChars) {
 class SdkMessageMapper {
   turn = 0; totalUsage = { inputTokens: 0, outputTokens: 0 }; lastAssistant; syntheticError;
   #current; #startedAt; #stopReason = 'end_turn'; #usage = { inputTokens: 0, outputTokens: 0 };
+  #messageId = null; // Local-only build (the owner's second queue, item 4): the message the stream is on, for turn_end's toolCalls
   constructor(o) { this.o = o; }
   unpairedToolCalls() {
     const last = this.o.messages.at(-1);
@@ -157,7 +158,7 @@ class SdkMessageMapper {
   }
   #stream(e) {
     switch (e.type) {
-      case 'message_start': this.#startedAt ??= Date.now(); this.#stopReason = 'end_turn'; this.#usage = toUsage(e.message?.usage); return [];
+      case 'message_start': this.#startedAt ??= Date.now(); this.#stopReason = 'end_turn'; this.#usage = toUsage(e.message?.usage); this.#messageId = e.message?.id == null ? null : String(e.message.id); return [];
       case 'content_block_delta': {
         const d = e.delta ?? {};
         if (d.type === 'text_delta') return [{ type: 'text_delta', text: String(d.text) }];
@@ -171,7 +172,11 @@ class SdkMessageMapper {
         const completedAt = Date.now(), startedAt = this.#startedAt ?? completedAt, usage = this.#usage;
         addUsage(this.totalUsage, usage);
         this.#startedAt = undefined;
-        const out = [{ type: 'turn_end', turn: this.turn, stopReason: this.#stopReason, usage, timing: { startedAt, completedAt, providerDurationMs: completedAt - startedAt } }];
+        // Local-only build (the owner's second queue, item 4, onecall.mjs): the ids of the tool calls in this message, when
+        // its blocks have come (null when they haven't: then no request ends early).
+        const mine = this.#messageId !== null && this.#current?.id === this.#messageId ? this.#current.message.content : null;
+        const toolCalls = mine ? mine.filter((p) => p.type === 'tool_call').map((p) => p.id) : null;
+        const out = [{ type: 'turn_end', turn: this.turn, stopReason: this.#stopReason, usage, toolCalls, timing: { startedAt, completedAt, providerDurationMs: completedAt - startedAt } }];
         if (this.#stopReason === 'max_tokens' || this.#stopReason === 'refusal') out.push({ type: 'truncated', reason: this.#stopReason, continued: false });
         return out;
       }

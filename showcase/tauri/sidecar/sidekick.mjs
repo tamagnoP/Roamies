@@ -25,7 +25,9 @@ import {
   addCommitment, addFact, applyFold, approxTokens, archiveFolded, clearFacts, clearFinished, compactTrigger, fitContext, flushWrites, forgetFact, isSummary, listItems, listFacts, makeCommitment, nextDue, pickFacts, planFold,
   touchFacts, forDisk, forProvider, loadLatestSession, newSession, openCommitments, pruneSessions, readJson, renameCommitment, saveSession, takeDueReminders, updateCommitment, writeJson,
   setCommitmentPrivate, setPrivateContext,
+  copyMemory, editFacts, endFacts, keepFact, memoryWritable, oldListDoneAt, retireFact, setOldListDone, // Local-only build (the owner's second queue, item 3)
 } from './store.mjs';
+import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, shown, todoTie } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
 import { matchTitle } from './checks.mjs'; // Local-only build (feature 23): the private mark
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
@@ -70,6 +72,8 @@ import { createLayingOut, layLine, SHOW_CHOICES } from './layingout.mjs'; // Loc
 import { SETTLE_SECONDS, createWelcome, welcomeLine } from './welcome.mjs'; // Local-only build (feature 43): welcome back
 import { START_SECONDS as CHECK_START_SECONDS, createSelfCheck, isCheckAsk as checkPhrase } from './selfcheck.mjs'; // Local-only build (feature 42): the self-check
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
+import { daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
+import { createOneCall, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
@@ -440,15 +444,16 @@ function refuseOther(via, what, id) {
   else say(REFUSED, 'concerned');
 }
 
-const userName = (() => {
-  try {
-    if (process.platform === 'darwin') {
-      const full = String(execFileSync('id', ['-F'])).trim();
-      if (full) return full.split(/\s+/)[0];
-    }
-  } catch {}
-  return os.userInfo().username;
+// Local-only build (the owner's second queue, item 3, Q15): the Mac account's name is no longer put into the prompts.
+// It is kept only to be taken out of what is remembered (facts.mjs backstop). The prompts call him ownerName from
+// settings.json (read when Roamies starts), or "the owner".
+const accountNames = (() => {
+  const out = [];
+  try { if (process.platform === 'darwin') { const full = String(execFileSync('id', ['-F'])).trim(); if (full) out.push(full.split(/\s+/)[0]); } } catch {}
+  try { const u = os.userInfo().username; if (u) out.push(u.charAt(0).toUpperCase() + u.slice(1)); } catch {}
+  return out;
 })();
+const userName = (() => { try { return loadSettings(HOME).ownerName || OWNER; } catch { return OWNER; } })();
 
 // ---------- tools ----------
 // The open request's voice, if replies are spoken: draw's beat lines are said on it, in order with the reply.
@@ -689,6 +694,7 @@ let ownTurn = 0; // feature 14: a new mark with each request, so a file tool's "
 const handover = createHandover({
   home: HOME, userName, log: (kind, data) => logLine(kind, data), note: (lines) => daily.logged(lines), heard: () => ownWords, ask: (opts) => answers.ask(opts),
   say: (text) => { say(text, 'happy'); if (flow.spoken()) voiceLine(forVoice(text)); },
+  tidy: { line: (t) => backstop(t, factNames()), testing: (t) => aboutTesting(t, factNames()), until: (t, day) => dateTie(t, day)?.until ?? null }, // the owner's second queue, item 3
 });
 // A failure of the daily note is logged once for each reason, never with a title, and never stops anything else.
 let dailyFailed = '';
@@ -922,7 +928,12 @@ function actionTool(name, action, now, result) {
   setImmediate(interruptQuietly);
   return result;
 }
-tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools, ...PHRASE_TOOLS])); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14); the owner, 2026-11-28 21:26: stand down and Mission Control
+// The owner's second queue, item 3 (K7, Q18): the model's forget_fact sets a fact aside, never deletes (facts.mjs).
+const forgetTool = createForget({
+  find: (id) => listFacts().find((f) => f.id === id), retire: (id, how) => retireFact(id, 'forget', { how }).then(() => menu()),
+  heard: () => ownWords, ask: (o) => answers.ask(o), show: (t) => shown(t, personaNow()?.address), log: (kind, data) => logLine(kind, data), userName,
+});
+tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools, ...PHRASE_TOOLS], { forgetFact: forgetTool })); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14); the owner, 2026-11-28 21:26: stand down and Mission Control
 // The owner, 2026-11-28 21:26: which to-dos a request's tools named or made, for "tick it off" after it (doneAsked).
 const TOUCHING = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority']);
 tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : { ...t, execute: async (args, ...rest) => {
@@ -932,19 +943,38 @@ tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : {
   for (const c of tryv(() => openCommitments(), [])) if (!before.has(c.id)) touchTodo(c.id); // one it made (a new to-do, a block's new task)
   return out;
 } })));
+const ourTools = tools.map((t) => t.name); // the owner's second queue, item 3: a fact naming one of them is about testing
 leanTools(tools, { describe: SHORT(userName) }); // Local-only build (feature 23, stage 1): short schemas for every model, our own descriptions in shorter words (lean.mjs)
 // Local-only build (feature 23): a tool's result for Claude never holds a private title or id (privacy.mjs). The local
 // route's calls carry { seePrivate: true } and get it whole.
 // Feature 34: a call from the provider's agent (it has a toolCallId) runs with the words back in its arguments, and
 // its result goes back masked; images pass as they are.
+// The owner's second queue, item 4 (his yes to Q22, onecall.mjs): with that one tool in the model's call and a result of
+// a fixed shape (nothing private in it), the request ends after the tool with a line worded by code: on the API route
+// the agent loop ends the run itself (endRun); on Claude's route the request is ended once the tool has reported back.
+const oneCall = createOneCall();
+const titleOf = (id) => { const all = [...openCommitments(), ...tryv(() => { const L = listItems(); return [...L.today, ...L.later]; }, [])]; return all.find((c) => c.id === id)?.text ?? null; };
+/** before: { priv, was }, taken before the tool ran: the private titles and ids then (a to-do done by the tool is no
+ *  longer open), and the title of the to-do update_commitment changes. */
+async function endsHere(name, args, raw, sent, ctx, out, before) {
+  if (!ctx?.toolCallId || typeof raw !== 'string' || sent !== raw || redact(raw, before.priv) !== raw) return out;
+  const line = lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
+  if (line === null) return out;
+  if (!(await oneCall.single(ctx.toolCallId))) { logLine('one_call', { tool: name, ended: false }); return out; }
+  oneCall.end(ctx.toolCallId, line);
+  logLine('one_call', { tool: name, ended: true });
+  return agentRoute === 'api' ? { content: out, endRun: true } : out;
+}
 for (const t of tools) {
   const run = t.execute;
   t.execute = async (args, ctx, ...rest) => {
     { const p = trouble(); if (p) refuseTool(p, t.name); }
     if (ctx?.seePrivate) return run(args, ctx, ...rest);
     const mk = ctx?.toolCallId && agentMasker?.active ? agentMasker : null;
-    const r = redactResult(await run(mk ? mk.backDeep(args, maskUse) : args, ctx, ...rest), privateWords());
-    return mk ? mk.outDeep(r, maskUse) : r;
+    const plain = mk ? mk.backDeep(args, maskUse) : args;
+    const before = ctx?.toolCallId ? { priv: privateWords(), was: t.name === 'update_commitment' ? titleOf(String(plain?.id ?? '')) : null } : null;
+    const raw = await run(plain, ctx, ...rest), r = redactResult(raw, privateWords());
+    return before ? endsHere(t.name, plain, raw, r, ctx, mk ? mk.outDeep(r, maskUse) : r, before) : (mk ? mk.outDeep(r, maskUse) : r);
   };
 }
 
@@ -1521,7 +1551,8 @@ let frontNow = ''; // set just before each request (whereFront)
 let addressNow = false; // set just before each request: whether this reply carries the form of address (addressClock)
 const addressLine = () => addressRule(personaNow(), userName, addressNow) ?? ''; // local-only build
 const livePrompt = (context = '') => {
-  const facts = pickFacts(agentMasker?.active ? agentMasker.back(context) : context, 40), total = listFacts().length; // feature 34: picked by his words
+  factsEnd(); // the owner's second queue, item 3: what has ended is set aside before the pick
+  const facts = pickFacts(agentMasker?.active ? agentMasker.back(context) : context, limitsFor(HOME).factsPerRequest ?? 15), total = listFacts().length; // feature 34: picked by his words; limits.factsPerRequest
   lastFactIds = facts.map((f) => f.id);
   // Feature 24: the live state as named parts, so a request carries only the parts that changed (live.mjs).
   const parts = [
@@ -1536,7 +1567,7 @@ const livePrompt = (context = '') => {
   ];
   // Local-only build (2026-11-19): the to-do list goes to the model as an outline, never as the list (calendar.mjs).
   const memory = `${cal.outline()}
-${facts.length ? `What you know about ${userName}${total > facts.length ? ` (${facts.length} most relevant of ${total})` : ''}:\n${facts.map((f) => `- ${f.id}: ${f.text}`).join('\n')}` : `You don't know anything lasting about ${userName} yet.`}`;
+${facts.length ? `What you know about ${userName}${total > facts.length ? ` (${facts.length} most relevant of ${total})` : ''}${userName === OWNER ? '' : ` (in these, "${OWNER}" is ${userName})`}:\n${facts.map((f) => `- ${f.id}: ${f.text}`).join('\n')}` : `You don't know anything lasting about ${userName} yet.`}`;
   parts.push(['memory', `Memory (the to-do list in outline and what you remember; it may be a relevant selection rather than everything):\n${memory}`]);
   // Local-only build (feature 23): no private title or id reaches Claude; a count says what it can't see.
   const hidden = privateCount(openCommitments().filter((c) => c.private).length, privateNotes().length);
@@ -1724,7 +1755,7 @@ function maybeCompact() {
   compacting = (async () => {
     try {
       const facts = listFacts();
-      const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('fold'), system: foldPrompt(userName), text: forClaude(foldInput({ facts, summary: plan.summary, turns: transcript(plan.folded, userName, stripNote), name: userName })) });
+      const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('fold'), system: foldPrompt(OWNER, selfName()), text: forClaude(foldInput({ facts, summary: plan.summary, turns: transcript(plan.folded, OWNER_LABEL, stripNote, selfName()), name: OWNER })) }); // the owner's second queue, item 3: "the owner" and the persona's name
       const out = parseBrain(text, { knownIds: facts.map((f) => f.id), wantSummary: true });
       const learned = await learnFacts(out.facts);
       if (s !== session) { logLine('compact_dropped', { session: s.id, why: 'new conversation' }); return; }
@@ -1753,23 +1784,70 @@ function applyPendingFold() {
 async function sideRoute() {
   return { provider: PROVIDER, model: config.model, cc: await claudeCodeRoute(), credsFor: (m) => credsFor(m), cwd: HOME, chatThinking: CHAT_THINKING };
 }
+// Local-only build (the owner's second queue, item 3; facts.mjs): each fact gets the names on disk; one about testing
+// Jarvis or the app is dropped; a date or an open to-do it is tied to is kept with it; the fact it replaces (the
+// model's "replaces", or one it corrects) is set aside, never deleted.
+const OWNER_LABEL = 'The owner';
+const selfName = () => personaName() || 'Jarvis';
+const factNames = () => ({ names: [...accountNames, ...(userName !== OWNER ? [userName] : [])], self: selfName(), tools: ourTools });
+const openTodos = () => openCommitments().filter((c) => (c.kind ?? 'commitment') === 'commitment');
 async function learnFacts(facts) {
-  const added = [];
+  const added = [], ctx = factNames();
+  let dropped = 0, replaced = 0;
   for (const f of facts) {
-    if (f.replaces) await forgetFact(f.replaces);
-    added.push(await addFact(f.text));
+    const text = backstop(f.text, ctx);
+    if (aboutTesting(text, ctx)) { dropped++; continue; }
+    const tie = dateTie(text, Date.now()), todo = tie ? null : todoTie(text, openTodos());
+    const fact = await addFact(text, { until: tie?.until, dateText: tie?.date, todo });
+    added.push(fact);
+    if (fact.retired) continue;
+    if (f.replaces && f.replaces !== fact.id && await retireFact(f.replaces, 'replaced', { by: fact.id })) replaced++;
+    for (const old of listFacts()) if (old.id !== fact.id && (old.createdAt ?? 0) <= fact.createdAt && corrects(fact, old) && await retireFact(old.id, 'replaced', { by: fact.id, how: 'code' })) replaced++;
   }
-  if (added.length) menu();
+  if (dropped) logLine('fact_dropped', { why: 'testing', n: dropped });
+  if (replaced) logLine('fact_replaced', { n: replaced });
+  if (added.length || replaced) menu();
   return added;
+}
+/** What has ended is set aside: a date passed, a to-do no longer open. Its change is in memory at once (saved after). */
+function factsEnd() {
+  const open = new Set(openCommitments().map((c) => c.id));
+  endFacts(Date.now(), (id) => open.has(id)).then((n) => { if (n) logLine('facts_ended', { n }); }).catch((e) => console.error('[facts] end', e.message));
+}
+/** The one-time rewrite of what is remembered (the owner's second queue, item 3, Q17): a copy of memory.json is kept
+ *  beside it (memory.json.before-names) and of the handover in state.json ("handoverBeforeNames"); then the names on
+ *  disk, the ties, and what is about testing set aside (facts) or marked (open items). Nothing is deleted. Once:
+ *  state.json "memoryNames". */
+async function memoryRewrite() {
+  const dir = DIR;
+  if (readState(dir).memoryNames || !memoryWritable()) return;
+  if (listFacts({ all: true }).length && !await copyMemory('before-names')) return;
+  const ctx = factNames(), open = openTodos(), counts = { names: 0, tied: 0, testing: 0 };
+  await editFacts((f) => {
+    let changed = false;
+    const t = backstop(f.text, ctx);
+    if (t !== f.text) { f.text = t; counts.names++; changed = true; }
+    if (f.retired || f.keptAt) return changed;
+    if (aboutTesting(f.text, ctx)) { f.retired = { why: 'testing', at: Date.now() }; counts.testing++; return true; }
+    if (f.until == null && !f.todo) {
+      const tie = dateTie(f.text, f.createdAt ?? Date.now()), todo = tie ? null : todoTie(f.text, open);
+      if (tie) { f.until = tie.until; f.dateText = tie.date; counts.tied++; changed = true; } else if (todo) { f.todo = todo; counts.tied++; changed = true; }
+    }
+    return changed;
+  });
+  const items = handover.rewrite();
+  writeState(dir, { ...readState(dir), memoryNames: { at: Date.now(), ...counts, items: items.items, itemsMarked: items.marked } });
+  logLine('memory_rewrite', { ...counts, items: items.items, itemsMarked: items.marked });
+  factsEnd();
 }
 async function memoryPass(s, why) {
   if (trouble()) { skipped('memory pass'); if (memoryLater.length < 5) { memoryLater.push({ s, why }); logLine('memory_later', { why }); } return []; } // the owner, 2026-11-28: done once the settings can be used
-  const turns = transcript(s.messages.filter((m) => !isSummary(m) && !isHandover(m)), userName, stripNote); // Local-only build (feature 18): nor the handover
+  const turns = transcript(s.messages.filter((m) => !isSummary(m) && !isHandover(m)), OWNER_LABEL, stripNote, selfName()); // Local-only build (feature 18): nor the handover; the owner's second queue, item 3: the labels
   if (!turns.trim() || !config.model) return [];
   const t0 = Date.now();
   try {
     const facts = listFacts();
-    const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('memory'), system: memoryPrompt(userName), text: forClaude(memoryInput({ facts, turns })) });
+    const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('memory'), system: memoryPrompt(OWNER, selfName()), text: forClaude(memoryInput({ facts, turns })) }); // the owner's second queue, item 3
     const out = parseBrain(text, { knownIds: facts.map((f) => f.id) });
     const learned = await learnFacts(out.facts);
     logLine('memory', { why, session: s.id, model, ms: Date.now() - t0, facts: learned.length, replaced: out.facts.filter((f) => f.replaces).length });
@@ -2015,10 +2093,10 @@ async function localDayTurn() {
   let two;
   try {
     const known = new Set(todoItems().map((t) => t.id));
-    const mine = localRoute.history().filter((h) => !h.private).map((h) => `${userName}: ${h.said}\nYou: ${h.reply}`).join('\n');
-    const theirs = transcript(old.messages.filter((m) => !isHandover(m)), userName, stripNote);
+    const mine = localRoute.history().filter((h) => !h.private).map((h) => `${OWNER_LABEL}: ${h.said}\n${selfName()}: ${h.reply}`).join('\n');
+    const theirs = transcript(old.messages.filter((m) => !isHandover(m)), OWNER_LABEL, stripNote, selfName());
     const turns = [theirs.slice(-Math.max(0, LOCAL_PART_TWO_CHARS - mine.length)), mine].filter(Boolean).join('\n');
-    two = parsePartTwo(await localRoute.oneShot({ kind: 'handover', system: handoverPrompt(userName), text: handoverInput({ turns, items: handover.openItems() }), maxTokens: 600 }), { known: (id) => known.has(id) });
+    two = parsePartTwo(await localRoute.oneShot({ kind: 'handover', system: handoverPrompt(OWNER, selfName()), text: handoverInput({ turns, items: handover.openItems() }), maxTokens: 600 }), { known: (id) => known.has(id) });
   } catch (e) { logLine('handover_failed', { by: 'local', ms: Date.now() - t0, error: String(e?.message ?? e).slice(0, 200) }); return; }
   const msg = handover.finish(key, two);
   dailyDo('handover', () => daily.handoverPartTwo(key, { decided: two.decided, items: handover.openItems(), remember: two.remember, by: 'local' }));
@@ -2031,8 +2109,8 @@ async function localDayTurn() {
 async function summarisePrivate(key) {
   const dir = DIR, since = Number(readState(dir).privateSummarisedAt) || 0, list = localRoute.privateSince(since);
   if (!list.length) return;
-  const text = list.map((h) => `${userName}: ${h.said}\nYou: ${h.reply}`).join('\n');
-  const out = await localRoute.oneShot({ kind: 'handover', private: true, system: `Summarise these private exchanges between ${userName} and their companion in at most three short plain lines, one per line, without dashes: what was decided or asked. Nothing else.`, text, maxTokens: 200 });
+  const text = list.map((h) => `${OWNER_LABEL}: ${h.said}\n${selfName()}: ${h.reply}`).join('\n');
+  const out = await localRoute.oneShot({ kind: 'handover', private: true, system: `Summarise these private exchanges between ${OWNER} and ${selfName()}, his assistant, in at most three short plain lines, one per line, without dashes: what was decided or asked. Nothing else.`, text, maxTokens: 200 });
   const lines = out.split('\n').map((l) => l.replace(/^[-*\d.)\s]+/, '').trim()).filter(Boolean).slice(0, 3);
   dailyDo('private', () => daily.privateLines(key, lines));
   writeState(dir, { ...readState(dir), privateSummarisedAt: list.at(-1).at });
@@ -2163,7 +2241,7 @@ async function dayTurn(byVoice) {
   let two, model;
   try {
     const known = new Set(todoItems().map((t) => t.id));
-    const r = await sideShot({ ...(await sideRoute()), onUsage: sideUse('handover'), signal: AbortSignal.timeout(PART_TWO_SECONDS * 1000), system: handoverPrompt(userName), text: forClaude(handoverInput({ turns: transcript(old.messages.filter((m) => !isHandover(m)), userName, stripNote), items: handover.openItems() })) });
+    const r = await sideShot({ ...(await sideRoute()), onUsage: sideUse('handover'), signal: AbortSignal.timeout(PART_TWO_SECONDS * 1000), system: handoverPrompt(OWNER, selfName()), text: forClaude(handoverInput({ turns: transcript(old.messages.filter((m) => !isHandover(m)), OWNER_LABEL, stripNote, selfName()), items: handover.openItems() })) });
     two = parsePartTwo(r.text, { known: (id) => known.has(id) }); model = r.model;
   } catch (e) {
     logLine('handover_failed', { ms: Date.now() - t0, error: String(e?.message ?? e).slice(0, 300) });
@@ -2288,6 +2366,8 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     const ctl = controller;
     watch = stallWatch(STALL_MS, () => { stalled = true; logLine('stalled', { turn, ms: Date.now() - use.t }); ctl.abort(); });
     timing.sent();
+    oneCall.begin(); // the owner's second queue, item 4
+    const callIds = () => { const m = agent.getMessages().at(-1); return m?.role === 'assistant' && Array.isArray(m.content) ? m.content.filter((p) => p.type === 'tool_call').map((p) => p.id) : null; };
     for await (const e of agentEvents(agent.prompt(sent))) {
       watch.event(e);
       if (e.type === 'text_delta') timing.firstText();
@@ -2306,6 +2386,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         const u = e.usage ?? {};
         const seen = (u.inputTokens ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
         if (seen) lastInput = { session: session?.id, tokens: seen, measured: true };
+        oneCall.turnEnd(e.toolCalls !== undefined ? e.toolCalls : agentRoute === 'api' ? callIds() : null); // the tool calls this model call made (onecall.mjs)
         use.calls++; use.in += u.inputTokens ?? 0; use.cacheRead += u.cacheRead ?? 0; use.cacheWrite += u.cacheWrite ?? 0; use.out += u.outputTokens ?? 0;
         if (process.env.ROAMIES_USAGE) console.error(`[usage] in=${u.inputTokens ?? '?'} cacheRead=${u.cacheRead ?? 0} cacheWrite=${u.cacheWrite ?? 0} out=${u.outputTokens ?? '?'}`);
       }
@@ -2341,6 +2422,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         if (e.isError && toolNames.get(e.toolCallId) !== 'plan_steps') trail.error(typeof e.result === 'string' ? e.result : '');
         if (process.env.ROAMIES_USAGE) console.error(`[tool_end] ${e.isError ? 'ERROR' : 'ok'} ${Date.now() - (toolT.get(e.toolCallId) ?? Date.now())}ms ${String(typeof e.result === 'string' ? e.result : JSON.stringify(e.result ?? '')).replace(/\s+/g, ' ').slice(0, 160)}`);
         ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolCallId, isError: e.isError } });
+        if (agentRoute !== 'api' && oneCall.ends(e.toolCallId)) interruptQuietly(); // the owner's second queue, item 4: Claude's route ends here
       }
       else if (e.type === 'server_tool_call' && (spoken?.flush(), releaseBeat(true), voice?.beat(), true)) { ui({ kind: 'agent', e: { type: 'tool', id: e.id, anim: anim('web_search', {}) } }); activity.start(e.id, 'web_search', {}); mission(); }
       else if (e.type === 'server_tool_result') { ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolUseId ?? e.id, isError: false } }); activity.end(e.toolUseId ?? e.id, false); mission(); }
@@ -2351,10 +2433,14 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     heldBack();
     { const t = echo.flush(); claims.push(t); lastReply += t; }
     claims.end(); claimGateNow = null;
+    // The owner's second queue, item 4 (onecall.mjs): the request ended after a tool with a fixed-shape result; its line,
+    // worded by code, is the reply ('' when the tool said it already). Not after a stall.
+    const ended = stalled ? null : oneCall.line(), cut = controller.signal.aborted && ended === null;
+    if (ended) { const line = sir(ended); reply.finish(); reply.emit({ type: 'text', text: `${lastReply.trim() ? '\n\n' : ''}${line}` }); lastReply = line; }
     if (mk) { const left = mk.leftovers(lastReply); if (left) logLine('mask_leftover', { count: left }); } // feature 34: shaped like a stand-in, matched none
     // Feature 23: given a list or count of the to-dos with private ones left out, the app adds its own line after
     // the reply (Claude is never asked to say it, and it never goes into Claude's conversation).
-    if (!controller.signal.aborted && !stalled && lastReply.trim() && listedTodos(use.names, lastReply)) { const after = privateAfter(openCommitments().filter((c) => c.private).length); if (after) { reply.finish(); reply.emit({ type: 'text', text: `\n\n${after}` }); logLine('private_after', {}); } }
+    if (!cut && !stalled && lastReply.trim() && listedTodos(use.names, lastReply)) { const after = privateAfter(openCommitments().filter((c) => c.private).length); if (after) { reply.finish(); reply.emit({ type: 'text', text: `\n\n${after}` }); logLine('private_after', {}); } }
     reply.finish();
     if (briefing) layout.namedText(lastReply); // feature 45: a block the briefing named isn't laid out soon after (memory only)
     const held = cues?.flush(); if (held) showText(held);
@@ -2362,7 +2448,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // Stop from the menu ends the stream quietly; an interruption by a new request (quiet) doesn't count.
     if (controller.signal.aborted && !quiet) lastFailed = true;
     // Local-only build (feature 22): a mark after the reply's last sentence; the overlay reports when it has played.
-    if (controller.signal.aborted) { voice?.abort(); replyDone = whenPlayed(speech.mark()); } else { spoken?.flush(); replyDone = whenPlayed(voice ? voice.mark() : speech.mark()); voice?.end(); }
+    if (cut) { voice?.abort(); replyDone = whenPlayed(speech.mark()); } else { spoken?.flush(); replyDone = whenPlayed(voice ? voice.mark() : speech.mark()); voice?.end(); }
     trail.end();
     ink.endRequest();
     // Asked by voice and answered with a question (Auto Listen): the microphone opens for the answer. Local-only
@@ -2371,12 +2457,12 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // timer (the listen field of "done") is no longer used.
     // The owner, 2026-11-28 21:26: a courtesy question ("Anything else?") opens no window (speech.mjs courtesyQuestion).
     const courtesy = courtesyQuestion(lastReply, personaWords());
-    const listen = byVoice && !stalled && !controller.signal.aborted && autoListenOn() && endsWithQuestion(lastReply) && !courtesy && flow.replyWindow(replyDone);
+    const listen = byVoice && !stalled && !cut && autoListenOn() && endsWithQuestion(lastReply) && !courtesy && flow.replyWindow(replyDone);
     if (listen) logLine('auto_listen', { turn });
     else if (courtesy && byVoice && autoListenOn()) logLine('auto_listen_skipped', { turn, why: 'courtesy' });
     autoTurn = null;
     ui({ kind: 'agent', e: stalled ? { type: 'error', message: sir(stallMessage()) } : { type: 'done' } });
-    if (!stalled && !controller.signal.aborted) keepCard(lastReply); // the owner, 2026-11-28 20:17
+    if (!stalled && !cut) keepCard(lastReply); // the owner, 2026-11-28 20:17
     if (stalled && flow.spoken()) voiceLine(stallMessage()); // a failure is said too
     const { names, ...counted } = use;
     logUsage({ ...counted, ms: Date.now() - use.t });
@@ -2816,7 +2902,8 @@ function missionSource() {
   const dueItems = L.today.filter((i) => !i.done && i.due != null).map((i) => ({ title: privIds.has(i.id) ? PRIVATE_WORD : i.text, when: fmtWhen(i.due), overdue: i.overdue }));
   const procs = missionMem?.processes ?? [], mbOf = (p) => (p?.mb ?? 0) * 2 ** 20;
   const cur = getModel(config.model);
-  const hs = tryv(() => handover.state(), null);
+  const hs = tryv(() => handover.state(), null), address = set?.persona?.address ?? ''; // address: the owner's second queue, item 3
+  if (hs) factsEnd();
   const hands = set ? missionHandoffs(set, now) : [];
   const lastUndo = hands.filter((h) => h.undo).at(-1);
   const disk = tryv(() => statfsSync(HOME), null);
@@ -2827,7 +2914,7 @@ function missionSource() {
     approval: tryv(() => pi.waiting(), null), queue: tryv(() => queue.state().items, []),
     calendar: set?.calendar ?? null, blocks, dueItems, due: { today: L.today.filter((i) => !i.done && i.due != null && !i.overdue).length, overdue: L.today.filter((i) => i.overdue).length },
     pending: tryv(() => flow.pending(), []),
-    openItems: tryv(() => handover.openItems(), []), handover: hs?.last ?? null,
+    openItems: tryv(() => handover.openItems().map((i) => ({ ...i, text: shown(i.text, address) })), []), handover: hs?.last ? { ...hs.last, decided: (hs.last.decided ?? []).map((t) => shown(t, address)), remember: (hs.last.remember ?? []).map((t) => shown(t, address)) } : null, // the owner's second queue, item 3: "the owner" shown with his form of address
     ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
     answering: signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
@@ -2842,7 +2929,8 @@ function missionSource() {
     machine: { total: os.totalmem(), used: os.totalmem() - os.freemem(), diskFree: disk ? disk.bavail * disk.bsize : null, swap: missionMem?.swapMB ? missionMem.swapMB * 2 ** 20 : 0 },
     privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate, company: company.on(), companyEnabled: company.enabled(), selfCheck: selfCheck.state(),
     masking: { setting: set ? set.masking !== false : null, groups: set && set.masking !== false ? tryv(() => maskGroups(Object.groupBy(cleanMask(set.mask, { maxEntries: set.limits.maskEntries }).entries, (e) => e.group)), {}) : {} }, sandbox: set ? set.sandbox !== false : null,
-    facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: f.text })), []),
+    facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: shown(f.text, address) })), []),
+    oldFacts: tryv(() => oldFacts(listFacts({ all: true }), { now, address, doneAt: oldListDoneAt() }), { due: false, items: [] }), // the owner's second queue, item 3 (K6): shown only, never said
     wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
     pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
@@ -2862,6 +2950,9 @@ function missionLocal(set) {
   return { address, own, running: own && !!modelServer.running, model: own ? l.start.model : l?.model ?? '', last };
 }
 const tildeOf = (p) => (typeof p === 'string' && p.startsWith(HOME) ? `~${p.slice(HOME.length)}` : p ?? '');
+// The owner's second queue, item 3 (K6): the list of old facts counts as gone through once nothing is left on it.
+const oldDue = () => tryv(() => oldFacts(listFacts({ all: true }), { doneAt: oldListDoneAt() }).due, false);
+async function oldGoneThrough(was) { if (was && !tryv(() => oldFacts(listFacts({ all: true }), { doneAt: oldListDoneAt() }).items.length, 1)) await setOldListDone(); }
 /** A control in Mission Control: the same as the bubble, phrase or tool it stands for, with the same checks. */
 async function missionAct(m) {
   const a = String(m.act ?? ''), id = typeof m.id === 'string' ? m.id.slice(0, 80) : '';
@@ -2871,7 +2962,8 @@ async function missionAct(m) {
   else if (a === 'pi_send' || a === 'pi_dont') pi.decide(a === 'pi_send');
   else if (a === 'pi_stop') { if (pi.busy()) pi.stop(); }
   else if (a === 'item_dealt' || a === 'item_go') handover.close(id, a === 'item_go' ? 'go' : 'click');
-  else if (a === 'fact_forget') { if (m.confirmed === true && id) await forgetFact(id); }
+  else if (a === 'fact_forget') { if (m.confirmed === true && id) { const was = oldDue(); await forgetFact(id); await oldGoneThrough(was); } }
+  else if (a === 'fact_keep') { if (id) { const was = oldDue(); await keepFact(id); await oldGoneThrough(was); } } // the owner's second queue, item 3 (one of guarantee 11's two controls of their own): memory.json only
   else if (a === 'wording_forget') { if (m.confirmed === true && id) forgetWording(id); } // the owner's second queue, item 5 (39a)
   else if (a === 'test_line') { say(TEST_LINE, 'happy'); voiceLine(TEST_LINE); }
   else if (a === 'show_private' && company.on()) logLine('mission_private_refused', { why: 'company' }); // feature 44: not while there is company
@@ -3419,6 +3511,10 @@ logLine('start', { version: VERSION, platform: process.platform, ...(LINUX ? { s
 pruneLogs(); pruneUsage();
 midnightClean();
 // Local-only build: no update checks.
+// The owner's second queue, item 3: the one-time rewrite of what is remembered, once the settings can be used.
+let memoryRewritten = false;
+const memoryRewriteOnce = () => { if (!memoryRewritten) whenReadable('memory', () => memoryRewrite().then(() => { memoryRewritten = true; })); };
+memoryRewriteOnce(); setInterval(memoryRewriteOnce, 60_000).unref?.();
 voiceConfig(); followMoved(); // Local-only build (the owner, 2026-11-30): the four switches' first reading is taken at start, so an edit in the first 30 s is followed
 // First run (or setup never finished): open the guide.
 // v2 added the "Control apps" (Accessibility) permission: people who finished setup before that
@@ -3429,6 +3525,25 @@ if (config.onboarded && (config.setupVersion ?? 0) < SETUP_VERSION) {
 }
 if (!config.onboarded) send({ type: 'onboarding' });
 
+/** The owner's second queue, item 4: a briefing worded by code (briefing.mjs), shown and said, with no request. In
+ *  turn with the requests; held while stood down and skipped while the settings can't be used, as a briefing's
+ *  request is; marked given when it is said. */
+function plainBriefing(b, given) {
+  queued++;
+  running = running.then(async () => {
+    if (stood?.on()) { logLine('stand_down_held', { what: 'briefing', kind: b.kind }); return; }
+    if (trouble()) { skipped('briefing'); return; }
+    pi.briefing.done(b.kind); given.given = true; logLine('briefing', { kind: b.kind, words: 'plain' });
+    const seed = daySeed(Date.now()), y = new Date(); y.setDate(y.getDate() - 1);
+    const text = b.kind === 'morning'
+      ? morningText({ ...cal.briefingFacts(), pi: pi.tasksOn(y), newTime: daily.morningCount(), ...flow.counts() }, seed)
+      : eveningText({ pi: pi.tasksOn(new Date()) }, seed);
+    layout.namedText(text); // feature 45: a block the briefing named isn't laid out soon after (memory only)
+    say(text, 'happy');
+    await lineDone(forVoice(text));
+  }).catch((e) => console.error('briefing', e)).finally(() => { briefingWaiting = false; if (--queued === 0) maybeCompact(); });
+  return running;
+}
 // Local-only build: the briefings set up in ~/Documents/roamies-pi/settings.json ("briefings"). Checked once a minute;
 // given when nothing else is going on, once a day each.
 setInterval(() => {
@@ -3454,10 +3569,12 @@ function runBriefing(b) {
   try {
     const given = { kind: b.kind, given: false };
     briefingWaiting = true;
+    // The owner's second queue, item 4 (his yes to Q23): worded by code, with no request, unless "briefingWords" is "worded".
+    const plain = (() => { try { return loadSettings(HOME).briefingWords !== 'worded'; } catch { return true; } })();
     if (b.kind === 'morning') dailyDo('plan', () => daily.ensure()); // feature 18: the morning briefing writes the day's Plan
     // Feature 18: the evening briefing writes the day's review first (said by the app), when today has none yet.
     const first = b.kind === 'evening' && daily.reviewWithBriefing() ? dayReview('briefing') : Promise.resolve();
-    first.then(() => cal.sync('briefing')).catch(() => {}).then(() => (b.kind === 'morning' ? flow.tidy() : null)).catch(() => {}).finally(() => enqueue(`${b.kind === 'morning' ? `${b.note}${cal.dayNote()}${daily.morningNote()}` : b.note}${b.kind === 'morning' ? flow.note() : ''}`, { briefing: given }).then(() => (given.given && b.kind === 'morning' && !daily.morningAsked() ? dailyAsk('morning') : null)).catch((e) => console.error('briefing', e))); // Local-only build: the to-do list is in step with Super Productivity first; the morning one also names the questions still pending (flow.mjs) and counts the to-dos that need a new time (daily.mjs)
+    first.then(() => cal.sync('briefing')).catch(() => {}).then(() => (b.kind === 'morning' ? flow.tidy() : null)).catch(() => {}).finally(() => (plain ? plainBriefing(b, given) : enqueue(`${b.kind === 'morning' ? `${b.note}${cal.dayNote()}${daily.morningNote()}` : b.note}${b.kind === 'morning' ? flow.note() : ''}`, { briefing: given })).then(() => (given.given && b.kind === 'morning' && !daily.morningAsked() ? dailyAsk('morning') : null)).catch((e) => console.error('briefing', e))); // Local-only build: the to-do list is in step with Super Productivity first; the morning one also names the questions still pending (flow.mjs) and counts the to-dos that need a new time (daily.mjs)
   } catch (e) { briefingWaiting = false; console.error('briefing', e); }
 }
 // Local-only build: the to-do list and Super Productivity are synced on a timer ("calendar.syncSeconds" in the

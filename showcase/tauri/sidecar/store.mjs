@@ -252,6 +252,8 @@ const loadMemory = () => {
   return memory;
 };
 const saveMemory = () => (memoryReadOnly ? Promise.resolve() : writeJson(MEMORY, memory, { backup: true }));
+/** Local-only build (the owner's second queue, item 3): whether memory.json can be written this run. */
+export const memoryWritable = () => (loadMemory(), !memoryReadOnly);
 
 /**
  * Due time → ms, or null for none, or undefined if unreadable. Accepts local times
@@ -369,33 +371,97 @@ export async function makeCommitment(id) {
 }
 
 // ---------- facts (long-term memory about the user) ----------
+// Local-only build (the owner's second queue, item 3, 2026-11-30; facts.mjs): a fact can be set aside ("retired":
+// { why, at, … }) instead of deleted. A retired fact is never picked for a request and never deleted by code; only the
+// owner's own Forget (Mission Control, the menu, Forget Everything) deletes. A fact can also carry a tie: `until` (ms,
+// with `dateText`) or `todo` (an id); it ends (is retired, why 'ended') when that passes. `keptAt`: his Keep.
 
-const FACT_CAP = 150;
-export const listFacts = () => loadMemory().facts.slice();
+const FACT_CAP = 150; // counts the facts not set aside; past it the oldest unused one is set aside ('old')
+/** The facts not set aside; { all: true }: every fact, set aside or not. */
+export const listFacts = ({ all = false } = {}) => loadMemory().facts.filter((f) => all || !f.retired).slice();
 
-/** Saves a fact; a near-duplicate of an existing one replaces it instead of piling up. */
-export async function addFact(text) {
+/** Saves a fact; a near-duplicate of an existing one replaces it instead of piling up. Local-only build: `tie` ({ until,
+ *  dateText, todo }) is kept with a new fact; a near-duplicate of one set aside stays set aside. */
+export async function addFact(text, tie = {}) {
   const t = String(text).trim().replace(/\s+/g, ' ').slice(0, 240);
   const key = t.toLowerCase().replace(/[^a-z0-9 ]/g, '');
   const facts = loadMemory().facts;
   const same = facts.find((f) => f.text.toLowerCase().replace(/[^a-z0-9 ]/g, '') === key);
   if (same) { same.updatedAt = Date.now(); await saveMemory(); return same; }
   const f = { id: newId('f'), text: t, createdAt: Date.now() };
+  for (const k of ['until', 'dateText', 'todo']) if (tie?.[k] != null) f[k] = tie[k];
   facts.push(f);
-  if (facts.length > FACT_CAP) facts.splice(0, facts.length - FACT_CAP); // oldest go first
+  const active = facts.filter((x) => !x.retired);
+  if (active.length > FACT_CAP) { // local-only build: the oldest unused are set aside, not deleted
+    const last = (x) => x.usedAt ?? x.updatedAt ?? x.createdAt;
+    for (const x of active.filter((y) => y !== f).sort((a, b) => last(a) - last(b)).slice(0, active.length - FACT_CAP)) x.retired = { why: 'old', at: Date.now() };
+  }
   await saveMemory();
   return f;
 }
+
+/** Local-only build: a fact set aside (why: facts.mjs WHY; extra: { by, date, todo, how }). → it, or null. */
+export async function retireFact(id, why, extra = {}) {
+  const f = loadMemory().facts.find((x) => x.id === id);
+  if (!f || f.retired) return null;
+  f.retired = { why, at: Date.now(), ...extra };
+  await saveMemory();
+  return f;
+}
+/** Local-only build: the owner's Keep. A fact set aside is back, without its tie; any fact is marked kept now. */
+export async function keepFact(id) {
+  const f = loadMemory().facts.find((x) => x.id === id);
+  if (!f) return null;
+  for (const k of ['retired', 'until', 'dateText', 'todo']) delete f[k];
+  f.keptAt = Date.now();
+  await saveMemory();
+  return f;
+}
+/** Local-only build: the facts whose date has passed, or whose to-do is no longer open (open(id)), are set aside
+ *  ('ended'). → how many. */
+export async function endFacts(now = Date.now(), open = () => true) {
+  let n = 0;
+  for (const f of loadMemory().facts) {
+    if (f.retired) continue;
+    if (Number.isFinite(f.until) && f.until <= now) { f.retired = { why: 'ended', at: now, ...(f.dateText ? { date: f.dateText } : {}) }; n++; } else if (f.todo && !open(f.todo)) { f.retired = { why: 'ended', at: now, todo: true }; n++; }
+  }
+  if (n) await saveMemory();
+  return n;
+}
+/** Local-only build: every fact through fn(fact) (which changes it in place and says whether it did), then saved
+ *  once. → how many changed. */
+export async function editFacts(fn) {
+  let n = 0;
+  for (const f of loadMemory().facts) if (fn(f)) n++;
+  if (n) await saveMemory();
+  return n;
+}
+/** Local-only build: memory.json copied beside itself once, as <name>.<suffix>, before a rewrite. → whether it is there. */
+export async function copyMemory(suffix) {
+  const to = `${MEMORY}.${suffix}`;
+  if (existsSync(to)) return true;
+  if (!existsSync(MEMORY)) return false;
+  await flushWrites();
+  await fs.copyFile(MEMORY, to);
+  await fs.chmod(to, 0o600).catch(() => {});
+  return true;
+}
+/** Local-only build: when the list of old facts was last gone through (ms or null), and setting it. */
+export const oldListDoneAt = () => (Number.isFinite(loadMemory().oldList?.doneAt) ? memory.oldList.doneAt : null);
+export async function setOldListDone(at = Date.now()) { loadMemory().oldList = { doneAt: at }; await saveMemory(); }
 
 // Picks which facts go into the prompt: the newest few always, then the ones that share words with
 // what's being talked about, then the most recently used. Keeps the prompt small as memory grows.
 const STOP = new Set('the a an and or but to of in on at for with is are was were be it this that my me i you your his her its our their what how when where why can do does just like about from have has had will would should could not no yes so if then than'.split(' '));
 const words = (t) => new Set(String(t).toLowerCase().match(/[a-z0-9]{3,}/g)?.filter((w) => !STOP.has(w)) ?? []);
+// Local-only build (the owner's second queue, item 3): never one set aside; the 5 newest (was 8); limit
+// limits.factsPerRequest (0: none).
 export function pickFacts(context = '', limit = 40) {
-  const facts = loadMemory().facts;
+  const facts = loadMemory().facts.filter((f) => !f.retired);
+  if (limit <= 0) return [];
   if (facts.length <= limit) return facts.slice();
   const ctx = words(context), byNew = facts.slice().sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt));
-  const chosen = new Set(byNew.slice(0, 8).map((f) => f.id));
+  const chosen = new Set(byNew.slice(0, Math.min(5, limit)).map((f) => f.id));
   const scored = facts.filter((f) => !chosen.has(f.id)).map((f) => {
     let hit = 0; for (const w of words(f.text)) if (ctx.has(w)) hit++;
     return { f, score: hit * 10 + ((f.usedAt ?? f.updatedAt ?? f.createdAt) / 1e12) };
