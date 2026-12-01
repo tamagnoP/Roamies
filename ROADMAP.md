@@ -2663,6 +2663,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   transcript for the throwaway home deleted.
 - **2026-12-01, `understanding` merged into `next`**, the third of the three: guarantee 11 now reads "Two controls are
   their own" (Keep on an old fact, Forget on a wording), and guarantee 1 has the sentence about an unsure wording.
+- **2026-12-01, a time written with a leading zero** (his answer to item 1, on `typed-time`): "04:30" or "09:15" is
+  the 24-hour clock and means exactly that, unless am, pm or words like "in the afternoon" say otherwise; "4:30" is
+  still 16:30. `daily.mjs` (`timePart`, `minutesOf`), so reminders, check-in and missed-task answers and the claims
+  checks all read it so.
 
 ## 6. Still to test
 

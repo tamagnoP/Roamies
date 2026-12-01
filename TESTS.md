@@ -840,6 +840,8 @@ After your answers of 2026-11-29 (the queue, item 1):
 4. **The matrix.** Ask "How do my to-dos sort in the matrix?". Jarvis says the numbers and doesn't offer the details.
 5. **A private to-do on a fresh setup** (only with a throwaway home, never yours): the first-time question shows
    "1 private to-do", never its title, and says only the count.
+6. **A time typed with a leading zero** (the owner, 2026-12-01). Type "Remind me at 04:30 to check the oven." You
+   should see "… at 04:30." (tomorrow, after 04:30). Type "Remind me at 4:30 to …": 16:30, as in check 3.
 
 ### Company (feature 44, queue item 8a; merged into `next` 2026-11-30)
 

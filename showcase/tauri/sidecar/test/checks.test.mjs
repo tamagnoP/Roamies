@@ -32,6 +32,9 @@ assert.equal(kindFor('REMIND ME tomorrow'), 'reminder');
 
 // ---- his words, read by code
 assert.deepEqual(whenSaid('half past four', { now: NOW }), { at: at(25, 16, 30) });
+// The owner, 2026-12-01: an hour written with a leading zero is the 24-hour clock.
+assert.deepEqual(whenSaid('at 04:30', { now: NOW }), { at: at(26, 4, 30) }, '"04:30" is 04:30 (tomorrow, as it has passed today)');
+assert.equal(startSaid('04:30'), '04:30'); assert.equal(startSaid('from 07:45', { dayStart: 480, dayEnd: 1200 }), '07:45'); assert.equal(startSaid('4:30'), '16:30', 'without the zero, as before');
 assert.deepEqual(whenSaid('in 20 minutes', { now: NOW }), { at: NOW + 20 * 60_000 });
 assert.deepEqual(whenSaid('in an hour', { now: NOW }), { at: NOW + 3600_000 });
 assert.deepEqual(whenSaid('by Friday', { now: NOW }), { day: new Date(2026, 10, 27) });
@@ -262,6 +265,8 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 
   // a reminder code can make alone: a time it places and a text, in his own words
   const RB = (s) => { const r = reminderByCode(s, { items: OPEN, now: NOW }); return r && [r.text, new Date(r.due.ms).toString().slice(0, 21)]; };
+  assert.deepEqual(RB('Remind me at 04:30 to check the oven.'), ['check the oven', 'Thu Nov 26 2026 04:30'], 'the owner, 2026-12-01: a leading zero is the 24-hour clock');
+  assert.deepEqual(RB('Remind me at 4:30 to check the oven.'), ['check the oven', 'Wed Nov 25 2026 16:30'], 'without it, the afternoon');
   assert.deepEqual(RB('Remind me at half past four to pick up the parcel.'), ['pick up the parcel', 'Wed Nov 25 2026 16:30']);
   assert.deepEqual(RB('Remind me in 20 minutes to call Anna.'), ['call Anna', 'Wed Nov 25 2026 14:25']);
   assert.deepEqual(RB('Remind me tomorrow at 9 to send the invoice.'), ['send the invoice', 'Thu Nov 26 2026 09:00']);

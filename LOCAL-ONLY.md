@@ -1981,7 +1981,9 @@ after.
     - **A day and a time** ("tomorrow at 10", "Friday 14:30", "half past three on Monday"). An hour from 1 to 6
       without am, pm, "in the morning" or "tonight" is the afternoon, whatever the working day (the owner,
       2026-11-30); from 7 to 12 it is the one inside the working day, and when neither is, the morning. This is how
-      every time said or typed is read, reminders too: "half past four" said at night is 16:30 tomorrow. The block moves there
+      every time said or typed is read, reminders too: "half past four" said at night is 16:30 tomorrow. An hour written with a
+      leading zero ("04:30", "09:15") is the 24-hour clock and means exactly that, unless am, pm or words like "in the
+      afternoon" say otherwise (the owner, 2026-12-01); "4:30" without the zero is still 16:30. The block moves there
       (the usual question if it overlaps something), or the due time is set when the to-do has no block. A
       `Rescheduled` line goes in the Log.
     - **A day alone** ("Monday", "the 28th"): the due time is set to that day at `calendar.dayEnd`.

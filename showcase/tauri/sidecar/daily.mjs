@@ -136,13 +136,14 @@ function dayPart(str, today) {
   }
   return null;
 }
-/** A time as said: → { h, m, mer, pm } or null. */
+/** A time as said: → { h, m, mer, pm, exact } or null. exact: the hour written with a leading zero ("04:30"), the
+ *  24-hour clock (the owner, 2026-12-01). */
 function timePart(str) {
   const t = str.replace(/^at /, '');
   if (t === 'noon' || t === 'midday') return { h: 12, m: 0, mer: 'pm' };
   const later = (x) => (x === 'in the morning' ? 'am' : x ? 'pm' : null);
   let m;
-  if ((m = DIGIT_TIME.exec(t))) { const mer = m[4] === 'am' || m[4] === 'pm' ? m[4] : null; return { h: +m[1], m: m[2] ? +m[2] : m[3] ? +m[3] : 0, mer: mer ?? later(m[5]) }; }
+  if ((m = DIGIT_TIME.exec(t))) { const mer = m[4] === 'am' || m[4] === 'pm' ? m[4] : null; return { h: +m[1], m: m[2] ? +m[2] : m[3] ? +m[3] : 0, mer: mer ?? later(m[5]), exact: /^0\d$/.test(m[1]) }; }
   if ((m = WORD_TIME.exec(t))) return { h: HOUR_WORDS.indexOf(m[1]) + 1, m: m[2] ? MINUTE_WORDS[m[2]] : 0, mer: m[3] ?? later(m[4]) };
   if ((m = PAST_TIME.exec(t))) {
     const h = /^\d/.test(m[2]) ? +m[2] : HOUR_WORDS.indexOf(m[2]) + 1, mer = m[3] ?? later(m[4]);
@@ -153,10 +154,12 @@ function timePart(str) {
 /** The minutes after midnight a time means. Without am, pm, "in the morning", "tonight" and the like, an hour from 1
  *  to 6 is the afternoon (the owner, 2026-11-30: "half past four" said at night is 16:30, tomorrow when it has passed
  *  today), whatever the working day; an hour from 7 to 12 is the one inside the working day (dayStart to dayEnd), and
- *  when neither is, the morning. */
-function minutesOf({ h, m, mer }, pm, dayStart, dayEnd) {
+ *  when neither is, the morning. An hour written with a leading zero ("04:30", "09:15") is the 24-hour clock and means
+ *  exactly that (the owner, 2026-12-01), unless am, pm or words like "in the afternoon" say otherwise. */
+function minutesOf({ h, m, mer, exact }, pm, dayStart, dayEnd) {
   if (h > 23 || m > 59) return null;
   if (mer) { if (h < 1 || h > 12) return null; return ((h % 12) + (mer === 'pm' ? 12 : 0)) * 60 + m; }
+  if (exact) return h * 60 + m;
   if (h === 0 || h > 12) return h * 60 + m;
   if (h === 12) return 12 * 60 + m;
   const am = h * 60 + m, later = (h + 12) * 60 + m;

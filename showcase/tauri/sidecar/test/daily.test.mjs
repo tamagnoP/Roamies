@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { WHEN_HINT, createDaily, dayWindow, isReviewAsk, noteDay, parseWhen, timeOn } from '../daily.mjs';
+import { WHEN_HINT, clockSaid, createDaily, dayWindow, isReviewAsk, noteDay, parseWhen, timeOn } from '../daily.mjs';
 import { SECOND, createAnswers } from '../answers.mjs';
 import { createFlow } from '../flow.mjs';
 import { createTaskPages } from '../notes.mjs';
@@ -194,6 +194,17 @@ for (const [said, want] of [
   assert.equal(early('at 7'), 'Fri Nov 27 2026 07:00', '7 to 12: inside the working day, as before');
   assert.equal(early('at 7', 540, 1080), 'Fri Nov 27 2026 07:00', '7 with neither inside the day: the morning, as before');
   assert.equal(early('16:30'), 'Fri Nov 27 2026 16:30'); }
+// The owner, 2026-12-01 (second queue, item 1): an hour written with a leading zero is the 24-hour clock: "04:30" is 04:30.
+{ const at2339 = at(26, 23, 39), early = (text, dayStart = 5, dayEnd = 1439, now = at2339) => { const r = parseWhen(text, { now, dayStart, dayEnd }); return r?.kind === 'at' ? new Date(r.start).toString().slice(0, 21) : r; };
+  assert.equal(early('04:30'), 'Fri Nov 27 2026 04:30', 'typed with a leading zero: 04:30, not 16:30');
+  assert.equal(early('at 04:30'), 'Fri Nov 27 2026 04:30'); assert.equal(early('tomorrow at 04:30'), 'Fri Nov 27 2026 04:30');
+  assert.equal(early('04.30'), 'Fri Nov 27 2026 04:30', 'written with a dot');
+  assert.equal(early('06:00', 540, 1080, at(26, 5, 0)), 'Thu Nov 26 2026 06:00', 'later today, in the morning');
+  assert.equal(early('09:15', 600, 1200, at(26, 8, 0)), 'Thu Nov 26 2026 09:15', 'not moved into the working day');
+  assert.equal(early('00:30'), 'Fri Nov 27 2026 00:30');
+  assert.equal(early('4:30'), 'Fri Nov 27 2026 16:30', 'without the zero: the afternoon, as before');
+  assert.equal(early('04:30 pm'), 'Fri Nov 27 2026 16:30', 'pm still says the afternoon');
+  assert.equal(clockSaid('04:30'), 270); assert.equal(clockSaid('4:30'), 990); assert.equal(clockSaid('07:45', { dayStart: 480, dayEnd: 1200 }), 465); }
 
 // ---- the bubble: a click answers by position, what is said by parse()
 {
