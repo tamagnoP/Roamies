@@ -8,6 +8,7 @@
 // is the answer to a check-in (checkin.mjs), as before. Pure: no state and no I/O.
 import { VERB_CLASSES } from './meaning.mjs';
 import { SMALL_PAIRS, SMALL_WORDS, phraseWords, saidAlone } from './phrases.mjs';
+import { nearTitles } from './hearing.mjs';
 
 export const DONE_WORDS = Object.freeze([
   'tick it off', 'tick that off', 'tick off <title>', 'tick <title> off', 'check it off', 'check that off', 'check off <title>', 'check <title> off',
@@ -85,11 +86,13 @@ export function asksNothing(rest, fill = SMALL_WORDS) {
 
 /**
  * What his words ask to mark done. items: the to-dos that can be marked ([{ id, title }]: the open ones and those
- * dropped here whose tasks are still open in Super Productivity). fill: the small words (smallFill).
+ * dropped here whose tasks are still open in Super Productivity). fill: the small words (smallFill). near: the to-dos
+ * whose title may be heard near (the owner's second queue, item 6, step 5: the word list's; none by default).
  * → null (not the done words: the request goes on as before), { it: true } (it, that: the caller works out which),
- *   { id, title } (one to-do), or { which: [{ id, title }] } (more than one has that title).
+ *   { id, title } (one to-do), { which: [{ id, title }] } (more than one has that title), or { which, near: true } (no
+ *   title is what was said, and one to three of near are near it: asked about, never marked without his pick).
  */
-export function doneAsk(text, { items = [], fill = SMALL_WORDS } = {}) {
+export function doneAsk(text, { items = [], fill = SMALL_WORDS, near = [] } = {}) {
   const [first, rest] = firstClause(text, fill);
   if (!asksNothing(rest, fill)) return null;
   const c = core(first, fill);
@@ -106,6 +109,8 @@ export function doneAsk(text, { items = [], fill = SMALL_WORDS } = {}) {
     }).map((i) => [i.id, i])).values()];
     if (hits.length === 1) return { id: hits[0].id, title: hits[0].title };
     if (hits.length > 1) return { which: hits.slice(0, 3) };
+    const close = nearTitles(slot, near);
+    if (close.length) return { which: close.map(({ id, title }) => ({ id, title })), near: true };
     return null;
   }
   return null;
@@ -132,6 +137,8 @@ export function doneLine(title, where) {
 }
 /** The question when more than one to-do could be meant. */
 export const whichQuestion = (list) => `Which one is done: ${list.map((x) => `"${x.title}"`).join(list.length > 2 ? ', ' : ' or ').replace(/, ([^,]*)$/, ' or $1')}?`;
+/** The question when no title is what was said, and one to three are near it (item 6, step 5). */
+export const nearQuestion = (list) => `Did you mean ${list.map((x) => `"${x.title}"`).join(list.length > 2 ? ', ' : ' or ').replace(/, ([^,]*)$/, ' or $1')}? Nothing is marked done until you ${list.length === 1 ? 'say yes' : 'pick one'}.`;
 /** The owner, 2026-11-29: the "which one?" question's last button, which changes nothing and ends the exchange. */
 export const WHICH_NONE = 'None of these';
 /** The buttons of the "which one?" question: the titles, then "None of these". */

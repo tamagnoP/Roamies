@@ -1611,6 +1611,13 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
         Some("talk_toggle") => to_voice(app, &json!({ "cmd": "toggle" })),
         // Esc while it's listening: drop the take.
         Some("listen_cancel") => to_voice(app, &json!({ "cmd": "cancel" })),
+        // Local-only build (the owner's second queue, item 6, step 5): the word list again, when it has changed; to the
+        // voice helper only, for its next session.
+        Some("voice_context") => {
+            if let Some(words) = msg.get("words").filter(|v| v.is_array()) {
+                to_voice(app, &json!({ "cmd": "context", "words": words }));
+            }
+        }
         Some("voice_config") => {
             if let Some(dir) = msg.get("model").and_then(Value::as_str) {
                 *app.state::<VoiceModel>().0.lock().unwrap() = Some(dir.to_owned());

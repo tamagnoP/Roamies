@@ -336,7 +336,7 @@ wrong value gets a notice and its default.
   "selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 },
   "layingOut": { "on": true, "minutesBefore": 5, "spokeMinutes": 15 },
   "welcomeBack": { "on": true, "afterMinutes": 30 },
-  "understanding": { "on": true, "nearly": true, "learn": "ask" },
+  "understanding": { "on": true, "nearly": true, "learn": "ask", "privateTitles": false },
   "limits": {
     "approvalBubbleChars": 600,
     "promptChars": 8000,
@@ -1359,13 +1359,15 @@ refused is now taken: "bring mission control up".
 Unchanged, on purpose: stand down, "we have company" / "we're alone again", "keep this private" / "back to Claude",
 "thanks", "never mind" and the bare "no" stay lists. The mark row ("mark it done") and "where is …" keep their
 frames; only their verbs widen (tick, check, cross, strike … off; done, finished, complete, completed; put, save,
-leave, keep, store, stick; find, locate). The to-do's title and the file's name are matched as said, never near.
+leave, keep, store, stick; find, locate). The file's name is matched as said, never near. The to-do's title was too,
+until item 6, step 5: a near one is now asked about (below), never marked done without his pick.
 
 **Misheard.** Three ways, cheapest first:
-- The voice helper tells the Mac's recogniser to expect "Mission Control", the persona's name and "Super
-  Productivity", and sends its alternatives with the words it heard (only when the recogniser's model for them is
-  already on the Mac: nothing is downloaded for them). The alternatives are tried for matching only: never sent,
-  shown, logged or kept.
+- The voice helper tells the Mac's recogniser which words to expect, and sends its alternatives with the words it
+  heard (only when the recogniser's model for them is already on the Mac: nothing is downloaded for them). The
+  alternatives are tried for matching only: never sent, shown, logged or kept. Since item 6, step 5 (below), the
+  words to expect are the word list made from your data; before, they were "Mission Control", the persona's name and
+  "Super Productivity".
 - Near words, in code (`understanding.nearly`): one word of the target heard exactly, the other near: a single word
   one letter off (5 to 7 letters) or two (8 or more), or one to three heard words that sound like it (a sound key,
   in the style of Metaphone). "mix shop and control" opens Mission Control. Never both words near, never with a word
@@ -1403,9 +1405,44 @@ take. At most 50 are kept, the oldest unused dropped first.
 ```
 
 - `on`: `true` or `false`. `false`: the lists alone, as before; no wording is used or learned (the tools stay).
-- `nearly`: `true` or `false`: near words.
+- `nearly`: `true` or `false`: near words, and, since item 6, step 5, near titles and the name heard near.
 - `learn`: `"ask"`, `"quiet"` (learned without asking) or `"off"`. It protects what is kept on the Mac: a wrong value
   refuses requests until it is fixed.
+- `privateTitles` (item 6, step 5): `true` or `false` (default). `true`: the private to-dos' titles go into the word
+  list too. A wrong value leaves them out (the default), with the start-up line naming it.
+
+### The hearing (the owner's second queue, item 6, step 5, 2026-12-01)
+
+Correcting what was heard before code or a model sees it. Three parts:
+
+- **The word list.** Made by the sidecar (`hearing.mjs`, `wordList`) from your data, in this order: the persona's
+  name and `ownerName`; "Mission Control", "Super Productivity", "Claude", "private mode", "back to Claude", "we have
+  company", "alone again"; the stand-down phrase; your projects' names; the masking list's names and forms; the open
+  to-dos' titles, soonest due first, undated last. A private to-do's title only with `understanding.privateTitles`.
+  At most 100 entries (Apple's advice), each at most 60 letters. The small words (`smallwords.json`) aren't on it:
+  the recogniser hears them without help, and they would take ten places.
+  - **Where it goes:** to the voice helper only, with the voice's settings when the voice starts (`voice_config`'s
+    `context`), and again when it has changed (`voice_context`), checked once a minute, so at most once a minute. The
+    shell passes it on as `{"cmd":"context"}`; the helper keeps it in memory and tells the recogniser at its next
+    session (`AnalysisContext.contextualStrings`). It is never logged, written to disk or sent anywhere else, and the
+    recogniser runs on the Mac.
+  - The Windows and Linux voice helper ignores it.
+- **Near titles.** With `understanding.nearly`: where the done words expect a title ("mark … done", "I'm done with
+  …"), and no open to-do has what was heard as its title, a title on the word list near it (about as many words and
+  letters; the letters a few off, or the sound keys three quarters alike with one word heard exactly) is asked about:
+  "Did you mean "Budget review"? Nothing is marked done until you say yes." with the title and None of these. Two or
+  three near: "… until you pick one." Nothing is marked done without your pick; no or no answer changes nothing.
+  Recorded: `done_by_code {"how":"near","asked":true}`, then `done_which` as before. A private title is never near
+  unless `privateTitles` is on.
+- **The name heard near.** With `understanding.nearly`: in words heard (never typed ones), one or two words near the
+  persona's name where a name is said to Roamies (first before a comma, last after one, or all that was heard) are
+  read as the name before anything else looks at them: "Travis, open mission control." opens Mission Control, and a
+  request goes to the model with "Jarvis". Not taken: "Service, is it down?", "Davis, call me back", "Travis is
+  coming at five". Recorded: `name_near {}`, never the words. The shell's own stand-down match (`stand.rs`, on the
+  words as they come) doesn't do this; the sidecar's does, on the final words.
+- **The other parts of step 5:** project names after "switch to" are not matched near: there is no code path for
+  them yet (it comes with the catalogue's slots, step 2). DictationTranscriber is compared with SpeechTranscriber in
+  the recogniser bench only (`bench/hearing.mjs`); the app is unchanged. Whisper: a report only, after your yes.
 
 ## Laying things out
 
@@ -2568,6 +2605,11 @@ request fails with a network error before any reply; and in private mode. A slow
   `reference.understanding`. `src-tauri/voice/main.swift`: the context words, the alternatives, `--test-alternatives`;
   `src/voice.rs`, `src/main.rs`: the alternatives to the sidecar only, the context words to the helper. Tests:
   `meaning`, `understanding-run`, `test/meaning-sets.json` (the bench's sets).
+- `showcase/tauri/sidecar/hearing.mjs` (new): the hearing (the owner's second queue, item 6, step 5): the word list,
+  near titles, the name heard near. `sidekick.mjs`: `voiceContext`, `contextTick`, `nameHeard` in `onSpoken`,
+  `nearItems`. `donewords.mjs`: `doneAsk`'s `near`, `nearQuestion`. `pi.mjs`: `understanding.privateTitles`,
+  `reference.understanding`'s `wordList`, `nearTitle`, `nearName`. `src/main.rs`: `voice_context` to the voice helper.
+  `voice/main.swift`: up to 100 context words. Tests: `hearing`, `hearing-run`, `meaning`.
 - `showcase/tauri/sidecar/welcome.mjs` (new): welcome back (feature 43): the absence and the return, what happened
   meanwhile, the line. `quiet.mjs`: `spend`, for a line that is never queued. `sidekick.mjs`: the idle reading, the
   10 seconds, the skips, pi's results, reminders and stand down's end noted in memory. `pi.mjs`: the `welcomeBack`
@@ -2685,7 +2727,11 @@ request fails with a network error before any reply; and in private mode. A slow
     model's status for that binary; `--bench` transcribes audio files fed in real time and prints JSON, only when the
     model counts as installed for it; neither asks for the model. `--bench-size`, for the owner's own run, reads what
     macOS would download for it, and how large, from the install request, and never starts the download.
-    `hearing.mjs` runs it on item 5's sets in the Mac's voices and on his recordings.
+    `hearing.mjs` runs it on item 5's sets in the Mac's voices and on his recordings. Since step 5 it has three
+    engines: SpeechTranscriber (the app's), DictationTranscriber (progressive short dictation), and the same with a
+    language model made on the Mac from the word list (`SFCustomLanguageModelData`, prepared in a temporary folder);
+    each only when its model counts as installed for the bench binary. `--bench-size dictation` reads the dictation
+    model's size the same way.
 - `showcase/tauri/src-tauri/src/pipe.rs` (new), `main.rs`, `voice.rs`, `sidecar.rs`: what goes to the sidecar and
   to the voice helper is written by a thread of its own, so the app always answers a quit, even when a helper has
   stopped reading (feature 24).

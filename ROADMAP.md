@@ -2686,6 +2686,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 - **2026-12-01, step A accepted** (the owner), with set H in place of G; `bench` merged into `next` with its test
   (`bench-both.test`, which keeps the bench out of the app). Claude's "before" runs just before the core set is built,
   not now.
+- **2026-12-01, step B, the hearing** (item 6's step 5, moved up; on `hearing`): the word list from his data
+  (`hearing.mjs`; private titles only with the new `understanding.privateTitles`, false by default), sent to the voice
+  helper when it changes, at most once a minute, up to 100 words; a near to-do title in the done words is asked about,
+  never acted on; the persona's name heard near is read as the name, in heard words only. Not built: project names
+  near after "switch to" (no code path until the catalogue's slots, step 2). DictationTranscriber (with and without a
+  language model made on the Mac) is in the recogniser bench; both models count as "supported", not "installed", for
+  the bench binary, and `my-recordings/` isn't there yet, so the comparison waits for his run and his recordings. The
+  Whisper report waits for his yes.
 
 ## 6. Still to test
 

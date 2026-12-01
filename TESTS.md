@@ -998,6 +998,25 @@ The app needs a rebuild and reinstall for checks 3 and 4 (the voice helper chang
 11. **Off.** Add `"understanding": { "on": false, "nearly": true, "learn": "ask" }` to settings.json: "could I see
     mission control" is a request again; "bring up Mission Control" still opens it. Put it back.
 
+### The hearing (the owner's second queue, item 6, step 5, 2026-12-01)
+
+The app needs a rebuild and reinstall (the voice helper and the shell changed). Add `"privateTitles": false` inside
+`"understanding"` in settings.json first: the start-up line names it until then.
+
+1. **Your titles heard.** Have a to-do with an unusual title (a name, a project word). Hold the talk keys and say "mark
+   <its title> done" a few times: the bubble shows the title as written more often than before the update.
+2. **A near title.** Say "mark <its title> done" mumbled, or with one word changed a little ("budget the view" for
+   "Budget review"): "Did you mean "Budget review"? Nothing is marked done until you say yes." Say "no": nothing
+   changes. Again, and say "yes": it is done, and the line says so.
+3. **Not near.** Say "mark the report done" with no to-do near it: Jarvis gets it as an ordinary request.
+4. **The name heard near.** Say "Travis, open mission control" (or say "Jarvis" so that the bubble shows another
+   name): it opens, no request. The log shows `name_near {}`. Type "Travis, open mission control": it goes to Jarvis
+   as typed (a request).
+5. **Private titles.** With a private to-do: `"privateTitles": false` (the default): its title isn't helped, and a near
+   one is never asked about. Set it to `true`: within a minute the recogniser is told it, and check 2 works for it.
+   Put it back.
+6. **Off.** `"nearly": false`: check 2 and check 4 go to the model as before.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

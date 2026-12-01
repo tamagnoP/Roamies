@@ -83,8 +83,9 @@ import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, maskGroups, working
 import { localAddress } from './local.mjs'; // Local-only build: Mission Control's local model state, from the settings
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
-import { doneAsk, doneLine, isWhichNone, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
+import { doneAsk, doneLine, isWhichNone, nearQuestion, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
+import { looseName, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
 import { ACTIONS as MEANING_ACTIONS, ACTION_OF_TOOL, LEARN, addWording, learnable, understand, usedWording, wordingKey } from './meaning.mjs'; // Local-only build (the owner's second queue, item 5, 39a): understanding what he means // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
 
 console.log = console.info = (...a) => console.error(...a);
@@ -858,6 +859,16 @@ const DONE_IT_MINUTES = 30;
 let reqSeq = 0, todoTouched = { seq: 0, ids: [] }, lastCheckIn = null, claimGateNow = null;
 function touchTodo(id) { if (!id || typeof id !== 'string') return; if (todoTouched.seq !== reqSeq) todoTouched = { seq: reqSeq, ids: [] }; if (!todoTouched.ids.includes(id)) todoTouched.ids.push(id); }
 /** The to-dos that can be marked done: the open ones, and those dropped here whose tasks are still open in the app. */
+/** The owner's second queue, item 6, step 5: the to-dos a near title may be (the word list's: a private one only with
+ *  understanding.privateTitles); none without understanding.nearly. */
+function nearItems(items) {
+  try {
+    const u = settingsNow().understanding;
+    if (!u.on || !u.nearly) return [];
+    const listed = new Set(voiceContext().map((w) => w.toLowerCase()));
+    return items.filter((i) => listed.has(String(i.title).replace(/\s+/g, ' ').trim().toLowerCase()));
+  } catch { return []; }
+}
 function doneItems() { return [...openCommitments().map((c) => ({ id: c.id, title: c.text })), ...tryv(() => cal.droppedOpen(), [])]; }
 function itLevels(items) {
   const by = new Map(items.map((i) => [i.id, i])), t = Date.now(), near = DONE_IT_MINUTES * 60_000, pick = (ids) => ids.map((id) => by.get(id)).filter(Boolean);
@@ -868,22 +879,22 @@ function itLevels(items) {
 /** His words, when they are the done words: dealt with here, and true. Otherwise false (they go on as before). */
 function doneAsked(text, byVoice) {
   let items, d;
-  try { items = doneItems(); d = doneAsk(text, { items, fill: standPhrase()[1] }); } catch { return false; }
+  try { items = doneItems(); d = doneAsk(text, { items, fill: standPhrase()[1], near: nearItems(items) }); } catch { return false; }
   if (!d) return false;
   const target = d.it ? whichIt(itLevels(items)) : d;
   if (!target) return false; // "it" with nothing to point at: the words go on as before
   if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
-  logLine('done_by_code', { how: d.it ? 'it' : 'title', asked: !!target.which });
+  logLine('done_by_code', { how: d.it ? 'it' : d.near ? 'near' : 'title', asked: !!target.which });
   doneByCode(target).catch((e) => { console.error('done by code', e?.name ?? 'error'); aloud(sir('That couldn\'t be marked done; nothing was changed.'), 'concerned'); flow.settle(); });
   return true;
 }
 async function doneByCode(target) {
   let t = target;
   if (t.which) {
-    const q = whichQuestion(t.which), rows = t.which.map((x) => ({ name: x.title }));
+    const q = t.near ? nearQuestion(t.which) : whichQuestion(t.which), rows = t.which.map((x) => ({ name: x.title }));
     let a = null;
     // The owner, 2026-11-29: a last button, "None of these", changes nothing and ends the exchange.
-    try { a = await answers.ask({ placeholder: q, spoken: q, choices: whichChoices(t.which), clicks: [...t.which.map((x, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "none of these"', parse: (s) => (isWhichNone(s, standPhrase()[1]) ? { kind: 'none' } : pickRow(s, rows, { persona: personaName() })) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    try { a = await answers.ask({ placeholder: q, spoken: q, choices: whichChoices(t.which), clicks: [...t.which.map((x, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: t.near && t.which.length === 1 ? '"yes" or "no"' : '"the first", its name, or "none of these"', parse: (s) => (isWhichNone(s, standPhrase()[1]) ? { kind: 'none' } : pickRow(s, rows, { persona: personaName() })) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
     logLine('done_which', { picked: a?.kind === 'pick', ...(a?.kind === 'none' ? { none: true } : {}) });
     if (a?.kind === 'none') { flow.endNow('none'); return; } // nothing is changed, nothing said
     if (a?.kind !== 'pick') { flow.settle(); return; } // no answer: nothing is changed
@@ -1344,6 +1355,15 @@ const wordingsNow = () => tryv(() => { const l = readState(DIR).wordings; return
 const setWordings = (list) => { try { writeState(DIR, { ...readState(DIR), wordings: list }); } catch (e) { console.error('wordings', e?.name ?? 'error'); } };
 /** The keys (never the words) of the wordings asked about in the last 30 days. */
 const wordingsAskedNow = () => tryv(() => { const o = readState(DIR).wordingsAsked ?? {}, cut = Date.now() - LEARN.askAgainDays * 864e5; return Object.fromEntries(Object.entries(o).filter(([, at]) => Number(at) > cut)); }, {});
+/** Heard words with the persona's name put back where it was heard near (hearing.mjs looseName; understanding.nearly). */
+function nameHeard(text) {
+  let u, name;
+  try { const s = settingsNow(); u = s.understanding; name = s.persona.name; } catch { return text; }
+  if (!u.on || !u.nearly || !name) return text;
+  const out = looseName(text, name);
+  if (out !== text) logLine('name_near', {});
+  return out;
+}
 /** What he means by text, past today's tables (understanding in settings.json). → understand()'s answer, or null. */
 function meaningNow(text, alts = []) {
   let u;
@@ -2984,9 +3004,19 @@ function missionOpenFile(id) {
 /** LOCAL-ONLY.md, shipped beside the bundled sidecar (bundle.sh); in a checkout, at the top of the repository. */
 const LOCAL_ONLY_DOC = [path.join(path.dirname(fileURLToPath(import.meta.url)), 'LOCAL-ONLY.md'), path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'LOCAL-ONLY.md')].find((p) => existsSync(p)) ?? '';
 
-const voiceConfig = () => { const m = moved(); send({ type: 'voice_config', enabled: VOICE_OK && m.talkKeys && voiceReady(), mute: m.muteWhileTalking, sound: !!config.sound, context: voiceContext(), ...(NEEDS_MODEL ? { model: MODEL_DIR } : {}) }); };
-/** The owner's second queue, item 5 (39a): the words the recogniser is told to expect (voice/main.swift). */
-const voiceContext = () => [...new Set(['Mission Control', 'Super Productivity', ...(personaName() ? [personaName()] : [])])];
+const voiceConfig = () => { const m = moved(), context = voiceContext(); contextSent = JSON.stringify(context); send({ type: 'voice_config', enabled: VOICE_OK && m.talkKeys && voiceReady(), mute: m.muteWhileTalking, sound: !!config.sound, context, ...(NEEDS_MODEL ? { model: MODEL_DIR } : {}) }); };
+/** The owner's second queue, item 5 (39a): the words the recogniser is told to expect (voice/main.swift). Item 6,
+ *  step 5: the word list made from his data (hearing.mjs); never logged, kept or sent anywhere but the voice helper. */
+function voiceContext() {
+  try {
+    const s = settingsNow();
+    return wordList({ persona: s.persona.name, owner: s.ownerName, standDown: s.standDown.phrase, projects: s.projects.map((p) => p.name), masked: maskedWords(), todos: openCommitments().map((c) => ({ text: c.text, due: c.due ?? null, private: !!c.private })), privateTitles: s.understanding.privateTitles });
+  } catch { return [...new Set(['Mission Control', 'Super Productivity', ...(personaName() ? [personaName()] : [])])]; }
+}
+// Sent again when it has changed (a to-do added or done, a setting edited), checked once a minute: at most one a minute.
+let contextSent = '';
+const contextTick = () => { const w = voiceContext(), k = JSON.stringify(w); if (k !== contextSent) { contextSent = k; send({ type: 'voice_context', words: w }); } };
+setInterval(() => whenReadable('word list', contextTick), 60_000).unref?.();
 
 // Progress goes to the setup guide often and to the tray menu now and then.
 let modelShownAt = 0, modelMenuAt = 0;
@@ -3203,7 +3233,8 @@ async function areaSnap() {
 }
 let snapping = false;
 // Words said while ⌃⌥ was held, maybe with an area marked by drawing on the screen at the same time.
-async function onSpoken(text, area, window = null, alts = []) {
+async function onSpoken(heardText, area, window = null, alts = []) {
+  const text = nameHeard(heardText); // the owner's second queue, item 6, step 5: the persona's name heard near is read as the name
   // Local-only build (feature 33): the stand-down phrase said alone. The shell acts on it first (stand.rs) and these
   // words never come; this is in case they do. Anything else said with the talk keys is a request, which ends it.
   if (isStandDown(text, ...standPhrase())) { ui({ kind: 'heard' }); standDownNow('phrase'); return; }

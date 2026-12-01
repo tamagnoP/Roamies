@@ -75,13 +75,14 @@ protocol Recognizer: AnyObject {
     func alternatives() -> [String]
 }
 
-/// Local-only build (the owner's second queue, item 5): the words the recogniser is told to expect ("Mission Control",
-/// the persona's name, "Super Productivity"), from the sidecar ({"cmd":"context"}).
+/// Local-only build (the owner's second queue, item 5): the words the recogniser is told to expect, from the sidecar
+/// ({"cmd":"context"}); since item 6, step 5, the word list made from his data (sidecar/hearing.mjs), at most 100
+/// (Apple's advice for contextual strings). Kept in memory only, for the next session; never logged.
 enum Context {
     static var words: [String] = []
     static func set(_ v: Any?) {
         guard let a = v as? [Any] else { return }
-        words = Array(a.compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0.count <= 60 }.prefix(20))
+        words = Array(a.compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0.count <= 60 }.prefix(100))
     }
     /// The whole text with one final segment swapped for each of its alternatives, at most `most`, without repeats.
     static func wholeAlternatives(_ segments: [(text: String, alts: [String])], join: (String, String) -> String, most: Int = 5) -> [String] {
@@ -876,11 +877,13 @@ if args.contains("--test-alternatives") {
     check("context words: strings only, trimmed, not empty, not too long", Context.words == ["Mission Control", "Jarvis"])
     Context.set("not a list")
     check("context words: anything else leaves them", Context.words == ["Mission Control", "Jarvis"])
+    Context.set((0..<130).map { "word \($0)" })
+    check("context words: at most 100", Context.words.count == 100 && Context.words.first == "word 0" && Context.words.last == "word 99")
     exit(bad == 0 ? 0 : 1)
 }
 #if ROAMIES_BENCH
 // Local-only build (the owner's second queue, item 6): the recogniser bench, in the debug bench build only (bench.swift).
-if args.contains("--bench-status") || args.contains("--bench") { runBench(args) }
+if args.contains("--bench-status") || args.contains("--bench-size") || args.contains("--bench") { runBench(args) }
 #endif
 if args.contains("--perms") { emit(permStatus()); exit(0) }
 if let i = args.firstIndex(of: "--request"), i + 1 < args.count {

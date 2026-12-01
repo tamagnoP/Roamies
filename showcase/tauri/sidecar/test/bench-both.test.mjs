@@ -38,11 +38,13 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
   assert.ok(code.startsWith('#if ROAMIES_BENCH') && code.endsWith('#endif'), 'bench.swift is all inside #if ROAMIES_BENCH');
   assert.doesNotMatch(code, /downloadAndInstall|AssetInventory\.reserve\(/, 'it never downloads or reserves');
   assert.equal(code.match(/assetInstallationRequest/g).length, 1, 'one install request, read only');
-  const sizeBranch = bench.slice(bench.indexOf('if args.contains("--bench-size")'), bench.indexOf('guard let i = args.firstIndex(of: "--bench")'));
+  const sizeBranch = bench.slice(bench.indexOf('if let s = args.firstIndex(of: "--bench-size")'), bench.indexOf('guard let i = args.firstIndex(of: "--bench")'));
   assert.match(sizeBranch, /assetInstallationRequest/, 'and only in --bench-size, for his own run');
-  assert.match(bench, /guard st\["withAlternatives"\] as\? String == "installed" else \{ line\(st\); return 3 \}/, '--bench transcribes only when the model counts as installed');
+  assert.match(bench, /guard st\[engine == "speech" \? "withAlternatives" : "dictation"\] as\? String == "installed" else \{ line\(st\); return 3 \}/, '--bench transcribes only when its engine\'s model counts as installed');
+  const guardAt = bench.indexOf('as? String == "installed" else { line(st); return 3 }');
+  assert.ok(guardAt > 0 && bench.indexOf('try await languageModel(') > guardAt && bench.indexOf('try await transcribe(') > guardAt, 'the language model is made, and files transcribed, only after it (item 6, step 5)');
   const main = read(path.join(shell, 'voice', 'main.swift'));
-  assert.match(main, /#if ROAMIES_BENCH\n[^\n]*\nif args\.contains\("--bench-status"\) \|\| args\.contains\("--bench"\) \{ runBench\(args\) \}\n#endif/, 'main.swift calls it only inside #if');
+  assert.match(main, /#if ROAMIES_BENCH\n[^\n]*\nif args\.contains\("--bench-status"\) \|\| args\.contains\("--bench-size"\) \|\| args\.contains\("--bench"\) \{ runBench\(args\) \}\n#endif/, 'main.swift calls it only inside #if');
 }
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
