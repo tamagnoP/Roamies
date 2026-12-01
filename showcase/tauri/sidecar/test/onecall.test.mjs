@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { LINES, ONE_CALL_TOOLS, createOneCall, lineFor } from '../onecall.mjs';
+import { createForget } from '../facts.mjs';
 
 // ---- each tool's fixed shape: its line, and what isn't of the shape
 const line = (name, r, args = {}, look = {}) => lineFor(name, args, r, look);
@@ -26,7 +27,8 @@ const cases = [
   ['write_note', 'Added to the note "Grant ideas", linked to its to-do\'s page.', {}, 'Added to the note "Grant ideas", linked to its to-do.'],
   ['link_note', 'Linked the note "Grant ideas" to the to-do\'s page.', {}, '"Grant ideas" is linked to the to-do.'],
   ['undo_note_edit', 'Put back "Grant ideas" as it was before that edit; the version it replaced is kept too.', {}, '"Grant ideas" is back as it was before that edit; the version it replaced is kept too.'],
-  ['forget_fact', 'Forgot: The owner prefers tea.', {}, 'Forgotten.'],
+  ['forget_fact', 'Forgot: The owner prefers tea. (it is no longer given to you; the owner can delete it for good in Mission Control).', {}, 'Set aside. You can delete it for good in Mission Control.'],
+  ['forget_fact', 'the owner said to keep it.', {}, 'It stays.'],
   ['stop_pi', 'Stopping pi.', {}, 'Stopping pi.'],
   ['switch_project', 'pi now works in halyard (~/Projects/halyard).', {}, 'Pi now works in halyard.'],
   ['ask_pi', 'Sent to pi (read only, in ~/Projects/halyard). It\'s working in the background and the app shows Tiago its steps. Say in a few words, your own way, that pi is on it, and stop: you\'ll be told when it has finished.', {}, 'Pi is on it.'],
@@ -53,11 +55,24 @@ const not = [
   ['show_matrix', 'Urgent and important: 2\nImportant, not urgent: 1\nUrgent, not important: 0\nNeither urgent nor important: 4\nNot sorted yet: 3\nTitles: list_commitments with quadrant, when they ask.\nA sync note.'],
   ['show_pending', '1 question is waiting for an answer, oldest first:\n- book Friday (asked 10:00)\n1 request is kept until Super Productivity is open. Not done yet: the app does it by itself then.\n- place "Slides" (asked 09:00)'],
   ['item_dealt_with', 'They gave no answer, so "Answer Ana" stays open. Don\'t ask about it again now.'],
+  ['forget_fact', 'They gave no answer, so the fact stays. Don\'t ask about it again now.'],
+  ['forget_fact', 'Forgot: The owner prefers tea.'],
   ['write_note', 'The note changed since I showed the change, so nothing was saved.'],
   ['ask_pi', 'They didn\'t say send, so nothing was sent.'],
   ['list_commitments', 'c_1: Grant slides'], ['read_note', '# Grant ideas\n\nText'], ['take_screenshot', 'a picture'], ['draw', 'Drawn.'], ['plan_day', 'Planned.'],
 ];
 for (const [name, r] of not) assert.equal(line(name, r), null, `not of the shape: ${name}`);
+
+// forget_fact: memory's own results (facts.mjs createForget), so a change in their wording shows here
+{
+  const fact = { id: 'f1', text: 'The owner prefers tea.' };
+  const forget = (heard, answer) => createForget({ find: () => fact, retire: async () => {}, heard: () => heard, ask: async () => answer, userName: 'Tiago' })({ id: 'f1' });
+  assert.equal(line('forget_fact', await forget('forget that I like tea')), 'Set aside. You can delete it for good in Mission Control.');
+  assert.equal(line('forget_fact', await forget('I like coffee now', 'yes')), 'Set aside. You can delete it for good in Mission Control.');
+  assert.equal(line('forget_fact', await forget('I like coffee now', null)), 'It stays.');
+  const unanswered = await createForget({ find: () => fact, retire: async () => {}, ask: async () => { throw Object.assign(new Error('x'), { name: 'Unanswered' }); } })({ id: 'f1' });
+  assert.equal(line('forget_fact', unanswered), null, 'no answer: the model words it');
+}
 assert.equal(lineFor('open', {}, { content: [{ type: 'text', text: 'Opened Safari.' }] }), null, 'only a text result');
 for (const name of ['read_window', 'take_screenshot', 'see_photo', 'read_file', 'list_files', 'find_files', 'search_files', 'read_note', 'search_notes', 'notes_for', 'list_commitments', 'draw', 'plan_steps', 'plan_day', 'sort_tasks', 'stand_down', 'open_mission_control']) assert.ok(!ONE_CALL_TOOLS.includes(name), `the model reads ${name}'s result: never one call`);
 assert.deepEqual(Object.keys(LINES), ONE_CALL_TOOLS);

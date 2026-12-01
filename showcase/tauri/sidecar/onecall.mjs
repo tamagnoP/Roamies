@@ -79,7 +79,7 @@ export const LINES = {
     const m = /^Put back "(.+)" as it was before that edit; the version it replaced is kept too\.$/.exec(r);
     return m && one(r) ? `${q(m[1])} is back as it was before that edit; the version it replaced is kept too.` : null;
   },
-  forget_fact: (a, r) => (/^Forgot: /.test(r) && one(r) ? 'Forgotten.' : null),
+  forget_fact: (a, r) => (!one(r) ? null : /^Forgot: .+ \(it is no longer given to you; .+ can delete it for good in Mission Control\)\.$/.test(r) ? 'Set aside. You can delete it for good in Mission Control.' : /^.+ said to keep it\.$/.test(r) ? 'It stays.' : null),
   stop_pi: (a, r) => (r === 'Stopping pi.' ? 'Stopping pi.' : r === 'pi isn\'t working on anything.' ? 'Pi isn\'t working on anything.' : null),
   switch_project: (a, r) => {
     const m = /^pi (now|already) works in (.+) \((.+)\)\.$/.exec(r);

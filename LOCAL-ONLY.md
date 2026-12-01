@@ -1405,7 +1405,8 @@ new; both send less.
   nothing more in it (no line a sync added, no question, no instruction for the model) and no private title or id.
   The tools: open, show_list, remember_commitment, update_commitment, schedule_block, move_block, show_day,
   unschedule_block, set_priority, show_matrix, show_pending, item_dealt_with, write_note, link_note, undo_note_edit,
-  forget_fact, stop_pi, switch_project and ask_pi. Anything else goes on as before: the model reads the result and
+  forget_fact ("Set aside. You can delete it for good in Mission Control.", or "It stays." after Keep it; with no
+  answer the model words it), stop_pi, switch_project and ask_pi. Anything else goes on as before: the model reads the result and
   words the reply. A request whose call has two tools or more is never ended this way, so "add the reminder and write
   a note" still works when the model calls both at once; when it calls them one after the other, the second is not
   made. The tool's result stays in the conversation, so the next request goes on from it. On the API route the agent
