@@ -147,3 +147,11 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Do differently:** before the full run, list every behaviour the change alters (here: tool calls and briefings) and
   search all tests, run tests first, for each one's settings and log lines (`briefings`, `briefing {`), not only for
   the code that changed.
+## A run test that still expected the Mac account's name (the owner's second queue, item 3, 2026-11-30)
+
+- **What went wrong:** the full run failed in `mask-run`: it expected a learned fact to start with the Mac account's
+  name, which the memory build now writes as "the owner".
+- **Why:** I changed what is kept on disk and updated the tests I knew to cover memory, but didn't search the other
+  tests for the value that changed; `mask-run` builds the name itself (`id -F`) rather than naming it.
+- **Do differently:** when a change alters a value that is written, shown or sent, search every test for that value
+  and for the ways it is made (here `id -F`, `userName`, "Assistant:") before the full run, and update each one.

@@ -32,7 +32,7 @@ assert.deepEqual(stripNulls({ a: null, b: [1, { c: null, d: 2 }] }), { b: [1, { 
 assert.deepEqual(leanSchema(z.object({ n: z.number().int(), s: z.string().max(5) })), { type: 'object', properties: { n: { type: 'integer' }, s: { type: 'string' } }, required: ['n', 's'] }, 'zod\'s safe-integer bounds go too');
 
 // The shorter descriptions: only for tools that exist, by name, and the rules code doesn't enforce are still in them.
-const NAMES = ['remember_commitment', 'update_commitment', 'list_commitments', 'write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'schedule_block', 'move_block', 'unschedule_block', 'show_day', 'plan_day', 'set_priority', 'sort_tasks', 'show_matrix', 'sync_todos', 'show_pending', 'item_dealt_with', 'ask_pi', 'stop_pi', 'switch_project'];
+const NAMES = ['forget_fact', 'remember_commitment', 'update_commitment', 'list_commitments', 'write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'schedule_block', 'move_block', 'unschedule_block', 'show_day', 'plan_day', 'set_priority', 'sort_tasks', 'show_matrix', 'sync_todos', 'show_pending', 'item_dealt_with', 'ask_pi', 'stop_pi', 'switch_project'];
 const S = SHORT('Test');
 assert.deepEqual(Object.keys(S).sort(), [...NAMES].sort());
 for (const [n, d] of Object.entries(S)) assert.ok(d.length < 1500, `${n} stays short`);
@@ -43,6 +43,7 @@ for (const [n, must] of [
   ['write_note', ['add nothing', 'only when they ask']],
   ['ask_pi', ['adding nothing they didn\'t ask for', 'only when Test asked for something to be changed', 'Don\'t wait for pi']],
   ['show_pending', ['don\'t ask them or act on them']],
+  ['forget_fact', ['it asks them first', 'delete it for good in Mission Control']],
   ['item_dealt_with', ['Never for a to-do']],
 ]) for (const m of must) assert.ok(S[n].includes(m), `${n} keeps "${m}"`);
 // The owner, 2026-11-29: the to-do list's outline no longer has the model offer the details (it worked against the persona's rule on questions).

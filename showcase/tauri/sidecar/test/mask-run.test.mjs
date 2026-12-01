@@ -183,7 +183,7 @@ try {
   await waitFor(() => / compacted \{/.test(logText()), 30_000, 'the fold');
   assert.ok(bodies.some((b) => /You compress the older part/.test(b.raw) && /Person 2/.test(b.raw)), 'the fold was asked with stand-ins');
   const facts = fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8');
-  assert.match(facts, new RegExp(`${me} works with Zorbina Quell on Halyard\\.`)); assert.doesNotMatch(facts, /Person \d|Project 1/);
+  assert.match(facts, new RegExp(`${/^\p{Lu}/u.test(me) ? 'The owner' : me} works with Zorbina Quell on Halyard\\.`)); // the owner's second queue, item 3: the account's name becomes "the owner" on disk assert.doesNotMatch(facts, /Person \d|Project 1/);
   assert.match(sessionsText(), /Zorbina Quell asked .* about Halyard at Fennick Labs, and it was noted\./);
 
   // web search asked for: the app's line, nothing sent

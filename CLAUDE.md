@@ -99,7 +99,9 @@ These are the reasons the fork exists. A change that weakens one needs the owner
 11. **Mission Control only shows** (the owner, 2026-11-28 12:06; `mission.mjs`, `showcase/mission/`). Mission Control
    shows only what Roamies already has on the Mac. Opening it, or any page of it, makes no request to any model, sends
    nothing anywhere, adds no line to the ledger and writes no setting. A control in it does exactly what the existing
-   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Claude's
+   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. One control is its
+   own: Keep, on the monthly list of old facts, marks a fact kept so it isn't listed again for 90 days; it sends
+   nothing, makes no request and writes only Roamies' memory file (the owner, 2026-11-30). Claude's
    `open_mission_control` tool opens it as the phrase does and ends the request it was called in (the owner, 2026-11-29).
    Private titles are
    shown only after the owner asks, only in that window, and never reach a model, the conversation, the log or the
@@ -154,6 +156,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/quiet.mjs` | Ours. Feature 31: the speaking budget and the quiet queue: one gate for everything said unasked, the reasons, what goes out of date, "anything waiting?". Stand down holds through it. The shell's half is `src-tauri/src/presence.rs` (idle seconds, microphone in use). |
 | `showcase/tauri/sidecar/briefing.mjs` | Ours. The owner's second queue, item 4: the morning and evening briefings worded by code, with no request (`briefingWords` "worded" goes back to the model). |
 | `showcase/tauri/sidecar/onecall.mjs` | Ours. The owner's second queue, item 4: a request ends after a tool, with a line worded by code, when the model's call has that one tool and its result has a fixed shape. |
+| `showcase/tauri/sidecar/facts.mjs` | Ours. Memory (the owner's second queue, item 3): "the owner" on disk, a fact's ties to a date or a to-do, corrections, the testing filter, forget_fact narrowed, the old facts' list; decided by code. |
 | `showcase/tauri/sidecar/welcome.mjs` | Ours. Feature 43: welcome back: one line on his return after an absence, with what pi finished, the reminders that came due and what waits; worded by code, never queued. |
 | `showcase/tauri/sidecar/layingout.mjs` | Ours. Feature 45: laying things out: one line before each of today's blocks, the linked notes' count, their titles on the card when he says show; worded by code. |
 | `showcase/tauri/sidecar/selfcheck.mjs` | Ours. Feature 42: the self-check: what is already known about Roamies' own parts in one list, the line said unasked, "is everything all right?", the claude program's policy file (four values only). |
