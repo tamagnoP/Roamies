@@ -155,3 +155,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   tests for the value that changed; `mask-run` builds the name itself (`id -F`) rather than naming it.
 - **Do differently:** when a change alters a value that is written, shown or sent, search every test for that value
   and for the ways it is made (here `id -F`, `userName`, "Assistant:") before the full run, and update each one.
+
+## A merge commit with conflict markers left in ROADMAP.md (merging `next` into `tokens`, 2026-12-01)
+
+- **What went wrong:** I committed the merge of `next` into `tokens` while ROADMAP.md still held two conflicts; it was
+  caught before the push and the commit amended.
+- **Why:** my script for ROADMAP failed on its second conflict, and the `git add -A && git commit` after it in the
+  same command ran anyway.
+- **Do differently:** resolve each file in its own step, then before committing a merge run
+  `grep -rn '^<<<<<<< \|^>>>>>>> '` over the changed files and `git diff --name-only --diff-filter=U`, and join the
+  commit to them with `&&` so it never runs after a failure.
