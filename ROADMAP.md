@@ -2724,6 +2724,13 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   Productivity; 180 passed, 34 partly, 3 failed, 56 need the owner. 34 real requests on his Claude sign-in, transcripts
   deleted. The three failures are Claude's choices: the matrix answer without numbers, "what did you just do?" after a
   call that ends the request, and a memory pass that dropped a date. `test:all` EXIT 0 on `f0d69b5`.
+- **2026-12-02, the pass accepted; `tests-run-2` merged into `next`.** His answer: the claim line must not go into
+  replies that only recount earlier requests. Fixes a to h on `fixes-after-pass`, merged when its tests pass (plan:
+  `2026-12-02_2013_fixes-after-pass-plan.md`): the claim check only for a change asked for or claimed now; the request
+  after a one-call end told what happened; the memory pass keeps a date by code; one wording for dates and times
+  (24-hour, "Thursday 3 December, 09:00"); the briefing that didn't come looked for; `by: closed` for a bubble taken
+  down; TESTS.md wordings; the stand-in Super Productivity off the real port (`ROAMIES_SP_PORT`, test-only). Part 2,
+  the local route, report only, in the next turn. TRACKER_AUDIT.md is skipped until he puts it there.
 
 ## 6. Still to test
 
