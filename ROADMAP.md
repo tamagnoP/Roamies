@@ -2719,6 +2719,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   built. The second opinion with NLEmbedding is parked: to be re-tested on a held-out set written before any example
   sentence, not built now. The catalogue's groups, if built, use the keyword lists. This round of building ends here;
   next, the end-to-end pass on `next` (as the first queue's item 9).
+- **2026-12-02, the end-to-end pass on `next`** (branch `tests-run-2`, report only, nothing fixed;
+  `2026-12-02_1953_end-to-end-pass-on-next.md`): 273 checks of TESTS.md in throwaway homes with a stand-in Super
+  Productivity; 180 passed, 34 partly, 3 failed, 56 need the owner. 34 real requests on his Claude sign-in, transcripts
+  deleted. The three failures are Claude's choices: the matrix answer without numbers, "what did you just do?" after a
+  call that ends the request, and a memory pass that dropped a date. `test:all` EXIT 0 on `f0d69b5`.
 
 ## 6. Still to test
 
