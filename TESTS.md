@@ -259,7 +259,7 @@ due 10 minutes from now; a to-do due tomorrow morning with no block. `speakNotic
    You should see: "I'll remind you to pick up the parcel at 16:30." at once (made by code, no model); "tomorrow at
    16:30" when it is already past 16:30.
 3. **Say "Move the budget review to Friday at 3pm."**
-   You should see: a yes/no bubble "Move the block for "Budget review" to Friday … at 15:00?" ("to tomorrow at 15:00"
+   You should see: a yes/no bubble "Move the block for "Budget review" to Friday …, 15:00?" ("to tomorrow at 15:00"
    on a Thursday), said aloud with the answer window; no answer gives "Nothing was changed.", saves nothing and keeps
    nothing.
 4. **Wi-Fi on, ask anything.** You should see: "Claude is answering again." first.
@@ -710,7 +710,7 @@ On branch `fixes-after-install`. Spoken replies on, Auto-Listen on.
    report, what's on Friday?".
    You should see: both answered as ordinary requests.
 5. **Times said as words (item 5).** Ask "book test number two at 9 pm for 30 minutes", then "what's on today?".
-   You should see: the bubbles show "21:00" or "9:00 PM" as before; the voice says "nine pm" and "nine thirty pm",
+   You should see: the bubbles show "21:00" (the 24-hour clock everywhere since 2026-12-02); the voice says "nine pm" and "nine thirty pm",
    never "nine zero zero".
 
 After your answers of 21:26 (use throwaway to-dos: "throwaway one", "throwaway two"):
