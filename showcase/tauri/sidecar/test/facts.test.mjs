@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FORGET_WORDS, KEEP_DAYS, OWNER, STALE_DAYS, aboutTesting, backstop, contentWords, corrects, createForget, dateTie, datesIn, lookAlike, oldFacts, reason, saysForget, shown, todoTie } from '../facts.mjs';
+import { FORGET_WORDS, KEEP_DAYS, OWNER, STALE_DAYS, aboutTesting, backstop, contentWords, corrects, createForget, dateTie, datesIn, lookAlike, oldFacts, reason, saidFrom, saysForget, shown, todoTie, withSaidDate } from '../facts.mjs';
 
 const TMP = fs.realpathSync(os.tmpdir());
 const at = (s) => new Date(s).getTime();
@@ -277,5 +277,43 @@ assert.doesNotMatch(side, /oldFacts[^\n]*(?:unasked|voiceLine|say\()/, 'Q20: the
 const claude = fs.readFileSync(new URL('../../../../CLAUDE.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
 assert.ok(claude.includes("Two controls are their own. Keep, on the monthly list of old facts, marks a fact kept so it isn't listed again for 90 days; it sends nothing, makes no request and writes only Roamies' memory file (the owner, 2026-11-30). Forget, on a wording Jarvis learned (the Settings page), takes that wording out of `state.json` after the page's confirmation; it sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30)."), 'Q3 and item 5\'s Q5: guarantee 11\'s two controls, word for word (the owner, 2026-12-01)');
 assert.doesNotMatch(claude, /One control is its own/, 'the two sentences are merged, not both kept');
+// ---- the owner, 2026-12-02 (the end-to-end pass, memory check 5): the memory pass kept "The owner is working on a grant
+// and gives talks at an institute." from "my talk at the institute is next Tuesday, and the grant is due on Friday",
+// without the date; code puts back the date from his own sentence, where it can
+{
+  const msg = (stamp, text) => ({ role: 'user', content: `[${stamp}] ${text}` });
+  const WED = 'Wednesday 2 December 2026, 19:20:00 Europe/Lisbon';
+  const said = saidFrom([
+    msg(WED, 'my talk at the institute is next Tuesday, and the grant is due on Friday'),
+    { role: 'assistant', content: 'Noted: the talk is on Tuesday.' },
+    msg(WED, '(System, not the owner: it is time for the morning briefing on 9 December.)'),
+    { role: 'user', content: [{ type: 'text', text: `<live-state>\n[memory] the talk 10 December\n</live-state>\n[${WED}] the poster is on Thursday\n(The app's note on your last request: due 11 December.)` }] },
+  ]);
+  assert.deepEqual(said.map((x) => x.text), ['my talk at the institute is next Tuesday, and the grant is due on Friday', 'the poster is on Thursday'], 'his words only: no reply, no app request, no live state, no note');
+  assert.equal(new Date(said[0].at).toDateString(), new Date(2026, 11, 2).toDateString(), 'the day he said it, from the stamp');
+  assert.equal(new Date(saidFrom([msg('Wed, Dec 2, 2026, 7:20:00 PM Europe/Lisbon', 'x')])[0].at).toDateString(), new Date(2026, 11, 2).toDateString(), 'the older stamp too');
+  // "next Tuesday", said on Wednesday 2 December, is the 8th or the 15th (the calendar asks which; a fact can't): both,
+  // tied until after the later one
+  const merged = withSaidDate('The owner is working on a grant and gives talks at an institute.', said);
+  assert.equal(merged, 'The owner is working on a grant and gives talks at an institute, on Tuesday 8 December or Tuesday 15 December.');
+  assert.equal(dateTie(merged, said[0].at).date, 'Tuesday 15 December');
+  const one = saidFrom([msg(WED, 'My talk at the institute is on Tuesday.')]);
+  assert.equal(withSaidDate('The owner has a talk at the institute.', one), 'The owner has a talk at the institute, on Tuesday 8 December.');
+  assert.equal(withSaidDate('The grant is due soon.', said), 'The grant is due soon, on Friday 4 December.');
+  assert.equal(withSaidDate('The owner gives talks at the institute.', saidFrom([msg(WED, 'my talk at the institute is tomorrow')])), 'The owner gives talks at the institute, on Thursday 3 December.');
+  // left as it is
+  for (const [fact, words, why] of [
+    ['The owner has a talk at the institute on 9 December.', said, 'a date already'],
+    ['The owner works on grants.', saidFrom([msg(WED, 'the grant report is due 9 December')]), 'one word in common'],
+    ["The owner's sister has a birthday party.", saidFrom([msg(WED, "my sister's birthday party is on Saturday")]), 'a birthday'],
+    ['The owner gave a talk at the institute.', saidFrom([msg(WED, 'my talk at the institute was on Monday')]), 'a day already past'],
+    ['The owner has a talk at the institute.', saidFrom([msg(WED, 'my talk at the institute is on Friday'), msg(WED, 'my talk at the institute moved to Monday')]), 'two days for it'],
+    ['The owner has a talk at the institute.', [{ text: 'my talk at the institute is on Friday', at: null }], 'no stamp'],
+  ]) assert.equal(withSaidDate(fact, words), fact, why);
+  const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /const text = withSaidDate\(backstop\(f\.text, ctx\), said\);/);
+  assert.match(side, /await learnFacts\(out\.facts, saidFrom\(s\.messages\.filter\(\(m\) => !isSummary\(m\) && !isHandover\(m\)\)\)\);/);
+  assert.match(side, /await learnFacts\(out\.facts, saidFrom\(plan\.folded\)\);/);
+}
 assert.equal(OWNER, 'the owner');
 console.log('facts tests: passed');

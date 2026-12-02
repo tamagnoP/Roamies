@@ -129,6 +129,69 @@ export function todoTie(text, todos = []) {
   return best;
 }
 
+// ---- a date he gave, kept by code (the owner, 2026-12-02, after the end-to-end pass)
+
+/** His own messages in a conversation, as the memory pass read them: [{ text, at }] (at: when he said it, from the
+ *  stamp code puts on each message; else null). Notes the app added (a line starting "(") and the live state are left
+ *  out, and so are the app's own requests ("(System, …"). */
+export function saidFrom(messages = []) {
+  const out = [];
+  for (const m of messages) {
+    if (m?.role !== 'user') continue;
+    const raw = typeof m.content === 'string' ? m.content : Array.isArray(m.content) ? m.content.filter((p) => p?.type === 'text').map((p) => p.text).join('\n') : '';
+    let t = String(raw).replace(/<live-state>[\s\S]*?<\/live-state>/g, '').trim();
+    const stamp = /^\[([^\]\n]{6,80})\]\s*/.exec(t);
+    let at = null;
+    if (stamp) { t = t.slice(stamp[0].length); at = stampTime(stamp[1]); }
+    t = t.split('\n').filter((l) => !/^\s*\(/.test(l)).join('\n').trim();
+    if (t) out.push({ text: t, at });
+  }
+  return out;
+}
+/** When a message's stamp says it was sent: "Wednesday 2 December 2026, 19:20:00 Europe/Lisbon", or the locale's older
+ *  form ("Wed, Dec 2, 2026, 7:20:00 PM Europe/Lisbon"). → ms, or null. */
+function stampTime(s) {
+  const t = String(s).replace(/\s+\S*\/\S*$/, '').trim(); // the time zone's name
+  const m = /^[A-Za-z]+ (\d{1,2}) ([A-Za-z]+) (\d{4}), (\d{1,2}):(\d{2})/.exec(t);
+  if (m && monthOf(m[2]) >= 0) return new Date(+m[3], monthOf(m[2]), +m[1], +m[4], +m[5]).getTime();
+  const ms = Date.parse(t);
+  return Number.isFinite(ms) ? ms : null;
+}
+const PAST_SAID = /\b(?:was|were|had|did|went|gave|yesterday|last|ago)\b/i; // a clause about what is past: its weekday is not one ahead
+const stem = (set) => new Set([...set].map((w) => w.replace(/(?<=[a-z]{3})s$/, '')));
+const CAP = (t) => t.replace(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday|january|february|march|april|june|july|august|september|october|november|december)\b/gi, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+/** The days a clause of his names ahead of when he said it: one, or for "next Tuesday" the two it can be (the coming
+ *  one and the one after, as the calendar asks), or none. */
+function daysSaid(clause, at) {
+  const c = CAP(clause), day = startOfDay(at);
+  const next = /\bnext (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b/.exec(c);
+  if (next) { const d = addDays(day, (WEEKDAYS.indexOf(next[1]) - new Date(day).getDay() + 7) % 7 || 7); return [d, addDays(d, 7)]; }
+  const ds = [...new Set(datesIn(c, at))].filter((d) => d >= day);
+  return ds.length === 1 ? ds : [];
+}
+/** A fact the memory pass kept without the date he gave gets it back, worked out by code from his own words (said:
+ *  saidFrom): a clause of his with one day ahead of when he said it, sharing at least two content words with the fact,
+ *  gives ", on Tuesday 8 December" ("next Tuesday": ", on Tuesday 8 December or Tuesday 15 December"). Left as it is: a
+ *  fact that has a date already, a birthday or anything repeating, a clause in the past, none such clause, or two that
+ *  give different days. */
+export function withSaidDate(fact, said = []) {
+  const f = String(fact ?? '').trim();
+  if (!f || NOT_TIED.test(f) || datesIn(CAP(f), Date.now()).length) return f;
+  const words = stem(contentWords(f));
+  const found = new Map();
+  for (const { text, at } of said) {
+    if (!Number.isFinite(at)) continue;
+    for (const clause of String(text).split(/[.;!?\n]+|,\s*(?:and|but|while)\s+|\s+(?:and|but)\s+(?=(?:the|my|our|i|we|it|its|her|his|their)\b)/i)) {
+      if (!clause.trim() || NOT_TIED.test(clause) || PAST_SAID.test(clause) || shared(words, stem(contentWords(clause))) < 2) continue;
+      const days = daysSaid(clause, at);
+      if (days.length) found.set(days.join(','), days);
+    }
+  }
+  if (found.size !== 1) return f;
+  const [days] = found.values();
+  return `${f.replace(/[.\s]+$/, '')}, on ${days.map((d) => dayWords(d)).join(' or ')}.`;
+}
+
 /** Two facts that look alike: they share at least half their content words (counted on both sides). */
 export function lookAlike(a, b) {
   const x = contentWords(a), y = contentWords(b);

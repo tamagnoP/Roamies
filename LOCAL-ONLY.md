@@ -1550,6 +1550,15 @@ decided by code (`facts.mjs`). Nothing here makes a request or sends anything.
   end of the day after. A date before that day is history and ties nothing; so do birthdays, anniversaries, "since",
   "founded", anything repeating ("every", "each", "weekly", "on Mondays") and a month or a year alone. A date with no
   year is this year's, or next year's when this year's is over a month gone.
+- **A date he gave is kept by code** (the owner, 2026-12-02, after the end-to-end pass, `withSaidDate` in `facts.mjs`).
+  When the memory pass keeps a fact without the date he gave ("my talk at the institute is next Tuesday" kept as "The
+  owner gives talks at an institute."), code looks at his own messages in the conversation the pass read, each with the
+  day it was sent (its stamp; the app's notes and requests, the live state and the replies left out). A clause of his
+  with one day ahead of that day, not in the past, sharing at least two content words with the fact (plurals folded),
+  gives the fact ", on Tuesday 8 December", and the tie follows. "Next Tuesday" said on a Wednesday is the 8th or the
+  15th, which the calendar asks about; a fact can't ask, so it gets ", on Tuesday 8 December or Tuesday 15 December" and
+  ends after the later. Left as it is: a fact that has a date already, a birthday or anything repeating, no such
+  clause, or two that give different days.
 - **A fact tied to a to-do ends when the to-do is done or dropped.** It is tied when it shares at least 2 content
   words with an open to-do's title, and at least 60 % of the title's. The titles stay on the Mac.
 - **A new fact replaces the one it corrects.** The model's "replaces", or code: the two share at least half their

@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { dayWords } from '../when.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,7 +37,7 @@ async function standIn() {
     if (/pick out what to remember/.test(sys)) return { side: true, text: JSON.stringify({ facts: [
       { text: "Tiago's sister lives in Rome." }, { text: 'Tiago wants the companion to answer in two sentences.' },
       { text: 'Tiago is trying out Mission Control for testing.' }, { text: 'The grant was submitted today.' },
-      { text: 'Tiago must finish the grant budget slides.' },
+      { text: 'Tiago must finish the grant budget slides.' }, { text: 'Tiago gives a talk at the institute.' },
     ] }) };
     if (/You compress the older part/.test(sys)) return { side: true, text: '{"summary": "A short talk.", "facts": []}' };
     if (parts.some((p) => p.type === 'tool_result')) return { text: 'Very well.' };
@@ -134,7 +135,7 @@ try {
   assert.deepEqual(state().handoverBeforeNames, handover, 'the handover as it was, kept in state.json');
   assert.equal(fact('f1').text, 'The owner prefers short replies.');
   assert.deepEqual([fact('f2').text, fact('f2').retired?.why], ["The owner is testing Jarvis's voice settings.", 'testing']);
-  assert.deepEqual([fact('f3').retired?.why, fact('f3').retired?.date], ['ended', words(PAST)], 'its date has passed');
+  assert.deepEqual([fact('f3').retired?.why, fact('f3').retired?.date], ['ended', dayWords(PAST)], 'its date has passed (one wording for dates, the owner, 2026-12-02)');
   assert.ok(fact('f4').until > Date.now() && !fact('f4').retired, 'a date ahead: tied, still sent');
   assert.equal(mem().facts.length, seeded.facts.length, 'nothing deleted');
   const items = state().handover.items;
@@ -144,7 +145,7 @@ try {
   assert.equal(bodies.length + sides.length, 0, 'the rewrite asks no model');
 
   // ---- a request: his name from ownerName, at most 15 facts, none set aside
-  let from = await typed('hello there');
+  let from = await typed('hello there, my talk at the institute is on Friday');
   await waitFor(() => done(1), 20_000, 'the reply');
   const req = textOf(bodies[0]);
   assert.match(req, /You are Jarvis, Tiago's own assistant/);
@@ -167,6 +168,10 @@ try {
   assert.deepEqual([fact('f4').retired?.why, fact('f4').retired?.by], ['replaced', sub.id], 'the correction sets the old one aside');
   assert.equal(mem().facts.find((f) => /budget slides/.test(f.text)).todo, 'c1', 'tied to its to-do');
   assert.ok(seeded.facts.every((f) => fact(f.id)), 'nothing deleted');
+  // the owner, 2026-12-02: the pass left out the date he gave; code puts it back from his own words, and ties it
+  const talk = mem().facts.find((f) => /talk at the institute/.test(f.text));
+  assert.match(talk.text, /^The owner gives a talk at the institute, on Friday \d{1,2} [A-Z][a-z]+\.$/, talk.text);
+  assert.ok(talk.until > Date.now() && /^Friday \d{1,2} [A-Z][a-z]+$/.test(talk.dateText), 'tied to that date');
   assert.match(logText(), / fact_dropped \{"why":"testing","n":1\}/); assert.match(logText(), / fact_replaced \{"n":1\}/);
 
   // ---- Mission Control, Memory: shown with his form of address; Keep and Forget; no request, no ledger line
@@ -179,7 +184,7 @@ try {
   assert.match(mp, /about testing: not handed over, asked about at the evening review/);
   assert.match(mp, /Old facts: keep or forget\? · 3/);
   assert.match(mp, /Sir is testing Jarvis's voice settings\.[^}]*about testing Jarvis or the app/);
-  assert.match(mp, new RegExp(`its date, ${words(PAST)}, has passed`));
+  assert.match(mp, new RegExp(`its date, ${dayWords(PAST)}, has passed`));
   assert.match(mp, /replaced by: The grant was submitted today\./);
   assert.match(mp, /"act":"fact_keep"/);
   tell({ type: 'mission_act', act: 'fact_keep', id: 'f2' });

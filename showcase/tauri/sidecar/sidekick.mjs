@@ -27,7 +27,7 @@ import {
   setCommitmentPrivate, setPrivateContext,
   copyMemory, editFacts, endFacts, keepFact, memoryWritable, oldListDoneAt, retireFact, setOldListDone, // Local-only build (the owner's second queue, item 3)
 } from './store.mjs';
-import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, shown, todoTie } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
+import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
 import { matchTitle } from './checks.mjs'; // Local-only build (feature 23): the private mark
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
@@ -1784,7 +1784,7 @@ function maybeCompact() {
       const facts = listFacts();
       const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('fold'), system: foldPrompt(OWNER, selfName()), text: forClaude(foldInput({ facts, summary: plan.summary, turns: transcript(plan.folded, OWNER_LABEL, stripNote, selfName()), name: OWNER })) }); // the owner's second queue, item 3: "the owner" and the persona's name
       const out = parseBrain(text, { knownIds: facts.map((f) => f.id), wantSummary: true });
-      const learned = await learnFacts(out.facts);
+      const learned = await learnFacts(out.facts, saidFrom(plan.folded));
       if (s !== session) { logLine('compact_dropped', { session: s.id, why: 'new conversation' }); return; }
       pendingFold = { session: s, plan, summary: out.summary, model, ms: Date.now() - t0, facts: learned.length };
       // A request that started meanwhile only appends turns: the fold lands when it's saved.
@@ -1818,11 +1818,11 @@ const OWNER_LABEL = 'The owner';
 const selfName = () => personaName() || 'Jarvis';
 const factNames = () => ({ names: [...accountNames, ...(userName !== OWNER ? [userName] : [])], self: selfName(), tools: ourTools });
 const openTodos = () => openCommitments().filter((c) => (c.kind ?? 'commitment') === 'commitment');
-async function learnFacts(facts) {
+async function learnFacts(facts, said = []) { // said: his own messages the pass read (facts.mjs saidFrom)
   const added = [], ctx = factNames();
   let dropped = 0, replaced = 0;
   for (const f of facts) {
-    const text = backstop(f.text, ctx);
+    const text = withSaidDate(backstop(f.text, ctx), said); // the owner, 2026-12-02: a date he gave, kept by code
     if (aboutTesting(text, ctx)) { dropped++; continue; }
     const tie = dateTie(text, Date.now()), todo = tie ? null : todoTie(text, openTodos());
     const fact = await addFact(text, { until: tie?.until, dateText: tie?.date, todo });
@@ -1876,7 +1876,7 @@ async function memoryPass(s, why) {
     const facts = listFacts();
     const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('memory'), system: memoryPrompt(OWNER, selfName()), text: forClaude(memoryInput({ facts, turns })) }); // the owner's second queue, item 3
     const out = parseBrain(text, { knownIds: facts.map((f) => f.id) });
-    const learned = await learnFacts(out.facts);
+    const learned = await learnFacts(out.facts, saidFrom(s.messages.filter((m) => !isSummary(m) && !isHandover(m))));
     logLine('memory', { why, session: s.id, model, ms: Date.now() - t0, facts: learned.length, replaced: out.facts.filter((f) => f.replaces).length });
     return learned;
   } catch (e) {
