@@ -2732,7 +2732,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   down; TESTS.md wordings; the stand-in Super Productivity off the real port (`ROAMIES_SP_PORT`, test-only). Part 2,
   the local route, report only, in the next turn. TRACKER_AUDIT.md is skipped until he puts it there.
 - **2026-12-02, `fixes-after-pass` merged into `next`** (`test:all` EXIT 0 on `ca6b371`, `/tmp/testall-fixes.log`;
-  `cargo test` 30 passed; report `2026-12-02_2148_fixes-after-pass.md`). a: claims held only for a change asked for
+  `cargo test` 30 passed; report `2026-12-02_2146_fixes-after-pass.md`). a: claims held only for a change asked for
   or claimed now (`claim_left`); b: the request after a one-call end carries code's note (`endedNote`); c: a date he
   gave kept by code (`withSaidDate`); d: `when.mjs`, one wording for dates and times; e: not found in 17 reruns, the
   run tests keep the sidecar's error stream (`test/keeperr.mjs`); f: `bubble_answer {by: "closed"}`; g: TESTS.md;
