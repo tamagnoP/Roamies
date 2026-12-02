@@ -17,6 +17,51 @@ passed is `next` merged into `local-only`. The groups: (1) 18, 33, 25, 31; (2) 2
 
 Last updated: 2026-11-25.
 
+## The owner's plan of 2026-12-02: rounds
+
+Recorded from `~/Documents/roamies-reports/jarvis-plan/PLAN-FOR-CLAUDE-CODE.md` (the owner, 2026-12-02), as it says;
+nothing built from it. Where it differs from the rest of this file, the differences are listed in
+`~/Documents/roamies-reports/2026-12-02_2253_jarvis-plan-differences.md` and wait for his answer; the entries below
+it are left as they were.
+
+**Rounds.** One round: Claude Code builds a fixed list without stopping for the owner's tests, runs its own
+end-to-end pass; the owner installs once and runs one spoken test script; what he finds is fixed before the next
+round starts. Within a round he gives a queue file and the loop is as before: one item per turn, a report, a stop.
+
+1. **Round 1: built, being tested by the owner.** The new look (orb, bubbles, Mission Control); company, self-check,
+   welcome back, laying things out; understanding by meaning and learned wordings; done words by code; fewer
+   questions, times as words, the trimmed pauses; the voice blend; the word list for the hearing; memory (the
+   owner's name, facts set aside); one call and briefings by code; Anthropic only, the network guard, the settings
+   check; the bench for both routes. Closing it: the end-to-end pass (done, 2026-12-02), the fixes from it, the
+   local-route follow-up, the owner's live test, the fixes from that, one reinstall.
+2. **Round 2: the shared code layer, the local model closer to Claude.** The action tools on the local route, if the
+   follow-up shows they are missing. The tool catalogue, the use counts, Mission Control's Tools page (the catalogue
+   plan's step 2). Claude's core set and the look-up tool (step 4); Claude's "before" run just before it. The local
+   tool groups by the keyword lists, kept only if the bench says so (step 3). Memory that bears on the request (step
+   6); code asks for a missing piece (step 7); requests that need no model (step 8). The rest of feature 39 on
+   Claude's route: times by code, one change per request, a yes before a change the model chose. The hearing decided
+   from the owner's recordings: SpeechTranscriber or DictationTranscriber; Whisper only if both fall short and he
+   says yes to the download. One rerun of the meaning-model bench with his own wordings, then its folder is deleted.
+3. **Round 3: a butler's manner.** Feature 28, interrupting with "wait". Feature 47, a voice that fits the moment.
+   Feature 17, the double clap. Feature 35, learned routines. Feature 38, Jarvis's lessons. The second opinion on
+   changes, re-tested fairly, built only if it holds.
+4. **Round 4: reach.** Feature 46, Venice by API key. Feature 19, roles and helpers. Feature 15, search mode, with a
+   per-task scheduled check. Feature 20, literature. Feature 36, pi offline.
+5. **Round 5: the Mac mini.** A larger local model on the mini over the owner's SSH tunnel; offline screen reading.
+   Features 29 and 30, the run watcher and machine status. A small adapter for the local model, trained on the mini,
+   if the bench shows the local model is still the weak spot.
+
+**Standing principles** (his plan, section 2). The local model first (in `CLAUDE.md` since 2026-12-02). Code does
+what code can: anything with a fixed shape is decided and worded by code; a model is asked only for what code can't
+decide, and a change it chose is shown for a yes. Ideas from other projects are taken one at a time and built our
+way; nothing is installed or merged wholesale. Privacy, security and efficiency, running local: only the
+conversation with the listed provider leaves the Mac; settings live in settings.json, which only the owner edits.
+
+**What he asks of reports** (his plan, section 5). One report per item, in `~/Documents/roamies-reports`, with the
+real clock time. At the top: what was built, what is merged, what waits for him, in a few lines. Every question
+numbered. The settings.json lines he must add, as one block with the commas right. His hand checks, the spoken ones
+first, grouped so each group takes a few minutes.
+
 ## Status at a glance
 
 | # | Feature | Status | Branch / commit |
@@ -63,6 +108,7 @@ Last updated: 2026-11-25.
 | 43 | Welcome back: one greeting after a real absence with what happened meanwhile | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Welcome back" | `accepted-chain` |
 | 44 | Company: neutral spoken lines and details in bubbles until "we're alone again" | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Company" | `accepted-chain` |
 | 45 | Laying things out: one line a set time before a block, with its linked notes offered | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Laying things out" | `accepted-chain` |
+| 47 | A voice that fits the moment: pace, volume and pauses set by code per line | Planned (the owner's plan of 2026-12-02, round 3); plan first | |
 
 Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27.
 
@@ -1600,6 +1646,32 @@ Agreed 2026-11-24 (the owner); recorded 2026-11-25. After 17.
 While Roamies speaks, only the word "wait" (a setting) stops it; nothing else heard then starts a request. Needs
 echo cancelling, so that Roamies' own voice is not heard as the owner's.
 
+The owner's plan of 2026-12-02 (round 3; plan first). The owner's word is "wait", not "stop". Six parts, each on the
+Mac:
+1. echo cancelling, so Jarvis doesn't hear his own voice as the owner's (macOS has it built in);
+2. while Jarvis speaks, listening for the interrupt word only; nothing is sent anywhere. This touches guarantee 8 (the
+   microphone opens by itself only in an answer window) and needs the owner's yes to the wording;
+3. the voice stops within a fraction of a second;
+4. Jarvis knows how far he got, to carry on or start over when asked;
+5. a cough or a noise doesn't stop him;
+6. the end of the owner's turn is judged by more than a fixed silence (on 2026-11-28 he was cut off mid-thought more
+   than once).
+
+From LiveKit (a media server, not used): the ideas kept are these six parts.
+
+### 47. A voice that fits the moment
+
+The owner's plan of 2026-12-02 (round 3; plan first). Jarvis keeps his one voice. Code, never a model, sets pace,
+volume and pause length per line, in small steps:
+- by the kind of line: a status line brisk; a briefing or a welcome back unhurried; a problem from the self-check
+  calm and a little slower;
+- by the time: quieter and a little slower late in the evening and early in the morning;
+- by the situation: quieter in company and just after stand down ends.
+
+Each step is a setting, with one switch to turn it off. No change of voice, no imitation of anyone. The owner is
+auditioning shaped delivery and light sound shaping by ear (2026-12-02); what he picks is the starting point. From
+Libra (another speech model, not used): the idea kept is this feature.
+
 ### 15. Search mode (Prompt C, draft, still being discussed)
 
 Built after 16 and 17.
@@ -1657,6 +1729,12 @@ Every numbered feature still to build is in section 3. What is left here is park
 | Local model for Roamies | Set aside as the everyday model; viable offline | The large model was too slow (decisions log, 2026-11-11), and Claude stays. A small model was measured from 2026-11-16; Gemma 4 E4B with the code check is the choice for offline mode (23) since 2026-11-26 (E2B from 2026-11-19). |
 | Code chooses the model per request | Idea (the owner, 2026-11-30; second queue, item 6, point 7) | A plain question to a faster Claude model, a hard one to the stronger. Recorded only: to weigh once the one bench for both models (point 6 of the same plan) exists. Not planned, not built. |
 | Hard lock on `settings.json` (`chflags uchg`) | Known, not used | Optional extra; the code change and sandbox are the real protection. |
+| The second opinion on changes | A test first (the owner's plan of 2026-12-02, round 3) | When a model's tool call would change something, compare it with what a small local model reads in the owner's own sentence. Agreement: go ahead. Disagreement: show it and ask for a yes. Only if a fair re-test shows it catches wrong calls without needless questions (NLEmbedding parked, 2026-12-02: re-tested on a held-out set written before any example sentence). |
+| A vault for secrets (from Nod) | Idea (the owner's plan of 2026-12-02) | Any secret Jarvis needs is typed into a box the model never sees and kept in the macOS Keychain. The general rule when a second secret appears (feature 46's key is the first case). |
+| Memory only from the owner's own words (from Nod) | Idea (the owner's plan of 2026-12-02) | A fact is saved as "the owner said" only when he typed or spoke it, never from a file, a web page, pi's output or a model's reply. |
+| A scheduled check, per task (from Nod) | With feature 15 (the owner's plan of 2026-12-02) | |
+| A small adapter trained inside the harness (from the harness-adapters article) | Round 5, on the Mac mini (the owner's plan of 2026-12-02) | With the bench as the judge, never tuned on held-out sets. |
+| Duplex speech models (Haru) | One to watch (the owner's plan of 2026-12-02) | Not usable until one can call tools. |
 | Hardening: pi's signals limited to what pi started | Not built; to be designed together (the owner, 2026-11-24) | The sandbox (`(allow default)`, no `signal` rule) doesn't stop pi's commands from signalling the owner's other processes, Roamies' included. A rule limiting signals to what pi started would fix that, but then the leftovers record (`leftovers.mjs`), which pi's commands can append to, would be a way round it, and the watcher's script (`WATCH_SCRIPT` in `pi.mjs`) would need the same exclusions as the sidecar (it does not leave Roamies' own groups alone). |
 
 ## 5. Decisions log
@@ -2743,6 +2821,32 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   benches must not reach or hold 127.0.0.1:3876 either. A watchdog for a sidecar that is alive but stuck: plan
   first, nothing built until he answers. Then part 2 (the local route, report only), then his plan in
   `jarvis-plan/PLAN-FOR-CLAUDE-CODE.md`, recorded here, nothing built from it.
+- **2026-12-02, the owner's plan (`jarvis-plan/PLAN-FOR-CLAUDE-CODE.md`), recorded, nothing built.** The rounds, the
+  standing principles and what he asks of reports: "The owner's plan of 2026-12-02: rounds" at the top. The later
+  features' texts: 28 (its six parts), 47 (new), and the second opinion and the ideas from other projects under
+  "Later and parked". His decisions of the week: no meaning model for actions or narrowing, one rerun with his
+  wordings allowed (already logged above); a meaning model as a middleman between a model and its tools is not to be
+  built (it can name an action but can't fill in a title or a time); the second opinion with NLEmbedding parked;
+  pi's harness as Jarvis's brain not now, looked at (report only) once the tokens breakdown shows how much of a call
+  is the claude program's own prompt: what a leaner loop used as a library inside the sidecar would save, what moving
+  each protection would cost, and what happens to the subscription; Gemma as a router that is always loaded, no
+  (memory), and Gemma as the fallback for unsure wordings when it is already the model answering (offline, private
+  mode), yes, to be tested; his recordings go in `~/Documents/roamies-reports/my-recordings/` with `sentences.tsv`,
+  whose action lines are his own wordings: there is no separate `my-wordings.md`. Differences from this file:
+  `2026-12-02_2253_jarvis-plan-differences.md`, waiting for his answer.
+- **2026-12-02, `bundle-port`** (built, not merged, waiting for his accept; `test:all` EXIT 0 on `bedbd40`,
+  `/tmp/testall-bp.log`; report `2026-12-02_2254_answers-and-bundled-port.md`): a bundled sidecar in a test or bench
+  (`netguard-run`, `bench/relay.mjs`) is started with `test/nospport.mjs`, which refuses connections to 3876 and
+  listening on it; `bench/run.mjs` runs unbundled (the last report was wrong to say otherwise). TESTS.md: feature 23
+  check 3 and "times said as words" check 5 in the one wording for times.
+- **2026-12-02, the watchdog: plan only** (`2026-12-02_2210_watchdog-plan.md`), nothing built until he answers: a
+  heartbeat for a frozen sidecar (the shell restarts it), the requests in flight listed in it for a lost request (the
+  page ends it), `limits.watchdogSeconds`. The settings hang of 2026-11-27 would not have been caught by the
+  heartbeat alone.
+- **2026-12-02, part 2, the local route** (report only, `2026-12-02_2255_local-route-report.md`): the seven action
+  tools aren't on the local route (adding them: +650 tokens to the opening, +45.7 MB in the server's cache); the
+  wording sets on the real Gemma e4b: no must-not sentence took an action, two showed `open` "Mission Control" for a
+  yes; the three local checks of the pass that depended on the model passed on the real Gemma.
 
 ## 6. Still to test
 
