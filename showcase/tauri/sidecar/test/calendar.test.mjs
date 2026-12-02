@@ -1406,6 +1406,14 @@ for (const n of ['set_priority', 'sort_tasks', 'show_matrix']) assert.ok(codeRef
   assert.ok(!JSON.stringify(heardLog).includes('later'));
   // ---- which way each answer came is on record, without what was asked
   assert.ok(heardLog.some(([k, d]) => k === 'bubble_answer' && d.by === 'voice' && d.yes) && heardLog.some(([, d]) => d.by === 'click' && !d.yes)); assert.ok(!JSON.stringify(heardLog).includes('Voice:'));
+  // the owner, 2026-12-02 (the pass, laying out check 7): a bubble its caller took down (a block that started) was
+  // closed, not clicked; a click is still a click
+  { const ends = new AbortController(), n = heardLog.length;
+    const p = voiced.ask({ placeholder: 'Grant budget starts at 10:00. Shall I show it?', choices: ['Show', 'Not now'] }, ends.signal); await shown();
+    ends.abort(); assert.equal(await p, null); assert.equal(overlay.open.size, 0);
+    assert.deepEqual(heardLog.slice(n).filter(([k]) => k === 'bubble_answer'), [['bubble_answer', { by: 'closed', yes: false }]], 'closed, not by: click');
+    const m = heardLog.length, q = voiced.ask({ placeholder: 'Shall I show it?', choices: ['Show', 'Not now'] }, new AbortController().signal); await shown(); click(false); await q;
+    assert.deepEqual(heardLog.slice(m).filter(([k]) => k === 'bubble_answer'), [['bubble_answer', { by: 'click', yes: false }]], 'a click is a click'); }
 
   // ---- feature 22: a question nobody answered (resume). Each is looked at first, without asking: done meanwhile
   // (cleared without a word), lost (one line), or still to be asked (ask).

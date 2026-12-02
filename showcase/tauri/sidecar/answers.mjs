@@ -184,7 +184,10 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
       waiting.push(entry);
       entry.window = question?.({ brief: spoken ?? briefOf(opts.placeholder), pending: pending ?? null, always, onTimeout: () => entry.unanswered() }) ?? null;
       // which: the overlay answers the second button with SECOND instead of nothing (host.js).
-      Promise.resolve(ask({ ...shown, ...(which || parse ? { second: SECOND } : {}), ...(parse && clicks.length > 2 ? { third: THIRD } : {}), ...(parse && clicks.length > 3 ? { fourth: FOURTH } : {}), placeholder: `${opts.placeholder}\n${which ? `Say ${which.hint}, or click.` : parse ? `Say ${hint}, or click.` : SPOKEN_HINT}` }, inner)).then((a) => entry.settle(parse ? button(a) : which ? whichButton(a, opts.choices) : firstButton(a, opts.choices) ? FIRST : null, 'click'), () => entry.settle(null, 'click'));
+      Promise.resolve(ask({ ...shown, ...(which || parse ? { second: SECOND } : {}), ...(parse && clicks.length > 2 ? { third: THIRD } : {}), ...(parse && clicks.length > 3 ? { fourth: FOURTH } : {}), placeholder: `${opts.placeholder}\n${which ? `Say ${which.hint}, or click.` : parse ? `Say ${hint}, or click.` : SPOKEN_HINT}` }, inner))
+        // The owner, 2026-12-02: a bubble its caller took down (its signal: a block that started, a request stopped) was
+        // closed, not answered by a click.
+        .then((a) => (signal?.aborted ? entry.settle(null, 'closed') : entry.settle(parse ? button(a) : which ? whichButton(a, opts.choices) : firstButton(a, opts.choices) ? FIRST : null, 'click')), () => entry.settle(null, signal?.aborted ? 'closed' : 'click'));
     });
   }
   return {
