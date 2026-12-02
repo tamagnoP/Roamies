@@ -2712,6 +2712,13 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   catalogue plan's keyword lists beat every candidate at narrowing (0 wrong groups); as a second opinion only
   NLEmbedding spoke under the fixed rules (0 needless questions, 2 of 4 wrong calls caught; the 2026-11-28 "tick off"
   not caught). Everything downloaded is in `~/roamies-meaning-bench` (984 MB). Waits for his reading.
+- **2026-12-02, the meaning-model bench accepted; `meaning-bench` merged into `next` (ROADMAP only).** His answers:
+  question words refuse through each action's own must-not words; wake is stand down's partner; one rerun when
+  `my-wordings.md` exists, so `~/roamies-meaning-bench` stays until then; 1 GB means both the download and the folder.
+  Decisions: no meaning model for actions or for narrowing; the rules, the model's tools and learned wordings stay as
+  built. The second opinion with NLEmbedding is parked: to be re-tested on a held-out set written before any example
+  sentence, not built now. The catalogue's groups, if built, use the keyword lists. This round of building ends here;
+  next, the end-to-end pass on `next` (as the first queue's item 9).
 
 ## 6. Still to test
 
