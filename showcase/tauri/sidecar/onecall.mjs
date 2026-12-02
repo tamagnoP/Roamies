@@ -89,6 +89,16 @@ export const LINES = {
 };
 export const ONE_CALL_TOOLS = Object.keys(LINES);
 
+/** The owner, 2026-12-02 (the end-to-end pass): after a request code ended in one call, the next request knows what
+ *  happened: the tool, its result and the line code said. On Claude's own program the request was ended by stopping it,
+ *  so its record reads "[Request interrupted by user]" there; the note says that marks the end. Worded by code; it rides
+ *  on his next message, on a line of its own, as the quiz note does. who: the owner's name for the model. */
+export function endedNote({ tool, result, line }, { who = 'the owner', program = false } = {}) {
+  if (!tool || typeof result !== 'string') return null;
+  const told = line ? `told ${who} "${line}"` : `showed ${who} the tool's own line`;
+  return `The app's note on your last request, not ${who}'s words: you called ${tool}, and its result was "${result.replace(/\s+/g, ' ').trim()}". The app ended that request there, as it does after that one call, and ${told}. It worked; nothing was stopped${program ? ' ("[Request interrupted by user]" in your record marks where the app ended it)' : ''}.`;
+}
+
 /** The line for one tool's result, or null (not one of these tools, or not of the fixed shape). */
 export function lineFor(name, args, result, look = {}) {
   if (typeof result !== 'string' || !Object.hasOwn(LINES, name)) return null;
@@ -97,7 +107,8 @@ export function lineFor(name, args, result, look = {}) {
 
 /** One request at a time. turnEnd(ids): a model call ended, with these tool call ids (null when they aren't known);
  *  single(id): whether the call that asked for this tool had it alone (it waits up to waitMs for that call to end);
- *  end(id, line) and line(): the request ends with this line. */
+ *  end(id, line, what) and line(): the request ends with this line; ended(): what ended it, { tool, result, line }
+ *  (the owner, 2026-12-02: the next request is told, endedNote). */
 export function createOneCall({ waitMs = 5000 } = {}) {
   let sizes = new Map(), waiting = [], ending = null;
   const wake = () => { const w = waiting; waiting = []; for (const f of w) f(); };
@@ -109,8 +120,9 @@ export function createOneCall({ waitMs = 5000 } = {}) {
       while (!sizes.has(id) && Date.now() < until) await new Promise((r) => { const t = setTimeout(r, Math.max(1, until - Date.now())); waiting.push(() => { clearTimeout(t); r(); }); });
       return sizes.get(id) === 1;
     },
-    end(id, line) { ending = { id, line }; },
+    end(id, line, what = {}) { ending = { id, line, tool: what.tool ?? null, result: what.result ?? null }; },
     ends: (id) => ending?.id === id,
     line: () => (ending ? ending.line : null),
+    ended: () => (ending ? { tool: ending.tool, result: ending.result, line: ending.line } : null),
   };
 }

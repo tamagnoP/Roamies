@@ -2,7 +2,7 @@
 // (onecall.mjs), and its wiring in sidekick.mjs. Run: npm test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { LINES, ONE_CALL_TOOLS, createOneCall, lineFor } from '../onecall.mjs';
+import { LINES, ONE_CALL_TOOLS, createOneCall, endedNote, lineFor } from '../onecall.mjs';
 import { createForget } from '../facts.mjs';
 
 // ---- each tool's fixed shape: its line, and what isn't of the shape
@@ -103,4 +103,19 @@ assert.match(side, /oneCall\.turnEnd\(e\.toolCalls !== undefined \? e\.toolCalls
 assert.match(side, /if \(ended\) \{ const line = sir\(ended\); reply\.finish\(\); reply\.emit\(\{ type: 'text', text: `\$\{lastReply\.trim\(\) \? '\\n\\n' : ''\}\$\{line\}` \}\); lastReply = line; \}/, 'shown and said as the reply');
 const ref = fs.readFileSync(new URL('../pi.mjs', import.meta.url), 'utf8');
 assert.match(ref, /oneCall: \{\n\s*what: /, 'shown under reference');
+// the owner, 2026-12-02 (the end-to-end pass): the next request is told what ended the last one
+{
+  const oc = createOneCall();
+  oc.begin(); oc.end('t1', 'Your list is on screen.', { tool: 'show_list', result: 'The list is on screen.' });
+  assert.deepEqual(oc.ended(), { tool: 'show_list', result: 'The list is on screen.', line: 'Your list is on screen.' });
+  oc.begin(); assert.equal(oc.ended(), null, 'a new request starts with nothing ended');
+  assert.equal(endedNote({ tool: 'show_list', result: 'The list is on screen.', line: 'Your list is on screen, sir.' }, { who: 'Tiago', program: true }),
+    'The app\'s note on your last request, not Tiago\'s words: you called show_list, and its result was "The list is on screen.". The app ended that request there, as it does after that one call, and told Tiago "Your list is on screen, sir.". It worked; nothing was stopped ("[Request interrupted by user]" in your record marks where the app ended it).');
+  assert.match(endedNote({ tool: 'item_dealt_with', result: 'Closed "x". The app has told the owner which item it closed: don\'t repeat it.', line: '' }), /and showed the owner the tool's own line\. It worked; nothing was stopped\.$/);
+  assert.equal(endedNote({ tool: null, result: 'x', line: 'y' }), null);
+  const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /oneCall\.end\(ctx\.toolCallId, line, \{ tool: name, result: raw \}\);/);
+  assert.match(side, /const quiz = takeQuizNote\(\), ended1 = takeEndedNote\(\), last = ownAsk && !briefing \? ended1 : null;/);
+  assert.match(side, /\$\{last \? `\\n\(\$\{last\}\)` : ''\}`;/, 'on a line of its own after his words');
+}
 console.log('one call after a fixed-shape tool: passed');

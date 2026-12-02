@@ -74,7 +74,7 @@ import { START_SECONDS as CHECK_START_SECONDS, createSelfCheck, isCheckAsk as ch
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
 import { daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
 import { shortWhen, stampWords, whenWords } from './when.mjs'; // Local-only build (the owner, 2026-12-02): one wording for dates and times
-import { createOneCall, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
+import { createOneCall, endedNote, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
@@ -978,7 +978,7 @@ async function endsHere(name, args, raw, sent, ctx, out, before) {
   const line = lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
   if (line === null) return out;
   if (!(await oneCall.single(ctx.toolCallId))) { logLine('one_call', { tool: name, ended: false }); return out; }
-  oneCall.end(ctx.toolCallId, line);
+  oneCall.end(ctx.toolCallId, line, { tool: name, result: raw }); // the owner, 2026-12-02: what ended it, for the next request
   logLine('one_call', { tool: name, ended: true });
   return agentRoute === 'api' ? { content: out, endRun: true } : out;
 }
@@ -1744,6 +1744,10 @@ function onQuizDone(part, picks) {
   logLine('quiz_done', { part });
 }
 const takeQuizNote = () => { const q = quizDone; quizDone = null; return q && Date.now() - q.at < 30 * 60_000 ? q.note : null; };
+// The owner, 2026-12-02 (the end-to-end pass): a request code ended in one call; his next own request in the same
+// conversation carries what happened (onecall.mjs endedNote), once.
+let lastEnded = null;
+const takeEndedNote = () => { const e = lastEnded; lastEnded = null; return e && e.session === session?.id ? endedNote(e, { who: userName, program: e.program }) : null; };
 function interruptQuietly() { if (busy) { quiet = true; controller?.abort(); } }
 
 // The live block is per-call state, not conversation: never save it.
@@ -2370,8 +2374,8 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     const where = soon && Date.now() - soon.at < limitsFor(HOME).frontReuseSeconds * 1000 ? await soon.p : await whereFront(); // Local-only build: whereFront, not whereNow
     frontNow = guard.front(where.line, where.app); // Local-only build: an app on the never-look list isn't named; its name decides
     addressNow = addressClock.reply(); // Local-only build: code decides whether this reply carries the form of address
-    const quiz = takeQuizNote();
-    const stamped = `[${stampNow()}] ${text}${quiz ? `\n(${quiz})` : ''}`;
+    const quiz = takeQuizNote(), ended1 = takeEndedNote(), last = ownAsk && !briefing ? ended1 : null; // taken by any request: "your last request" is the one just before
+    const stamped = `[${stampNow()}] ${text}${quiz ? `\n(${quiz})` : ''}${last ? `\n(${last})` : ''}`;
     // An area snap rides along as an image in the same message.
     const content = image ? [{ type: 'text', text: `${stamped}\n(Attached: the area of the screen I ${note ? 'marked' : 'selected'}.${note ? ` ${note}` : ''})` }, image] : stamped;
     // Feature 34: sent masked; kept as he made it (agentPlain, for the saved conversation).
@@ -2464,6 +2468,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // worded by code, is the reply ('' when the tool said it already). Not after a stall.
     const ended = stalled ? null : oneCall.line(), cut = controller.signal.aborted && ended === null;
     if (ended) { const line = sir(ended); reply.finish(); reply.emit({ type: 'text', text: `${lastReply.trim() ? '\n\n' : ''}${line}` }); lastReply = line; }
+    if (ended !== null) { const e = oneCall.ended(); lastEnded = e ? { ...e, line: ended ? sir(ended) : '', program: agentRoute !== 'api', session: session?.id } : null; } // the owner, 2026-12-02
     if (mk) { const left = mk.leftovers(lastReply); if (left) logLine('mask_leftover', { count: left }); } // feature 34: shaped like a stand-in, matched none
     // Feature 23: given a list or count of the to-dos with private ones left out, the app adds its own line after
     // the reply (Claude is never asked to say it, and it never goes into Claude's conversation).

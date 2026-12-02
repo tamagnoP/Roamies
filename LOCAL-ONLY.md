@@ -1506,7 +1506,7 @@ new; both send less.
   the reply after the tool's result, and each call sends everything again. Now the request ends after the tool, with
   a line worded by code shown and said as the reply, when the model's call has that one tool and the tool's result has
   a fixed shape: one of the shapes in `onecall.mjs` (for example `"Grant slides" is on the calendar Monday 1
-  December, 10:00 to 11:00.`, `Saved: "Call the bank", due Fri 5 Dec, 09:00.`, `Your list is on screen.`), with
+  December, 10:00 to 11:00.`, `Saved: "Call the bank", due Friday 5 December, 09:00.`, `Your list is on screen.`), with
   nothing more in it (no line a sync added, no question, no instruction for the model) and no private title or id.
   The tools: open, show_list, remember_commitment, update_commitment, schedule_block, move_block, show_day,
   unschedule_block, set_priority, show_matrix, show_pending, item_dealt_with, write_note, link_note, undo_note_edit,
@@ -1521,6 +1521,18 @@ new; both send less.
   has started its next call, and the end cuts it about a millisecond later, with no reply and no usage recorded by the
   program (its transcript has "[Request interrupted by user]"). Whether Anthropic counts a call cut that early can't be
   seen from the Mac.
+- **The next request is told what ended the last one** (the owner, 2026-12-02, after the end-to-end pass). After a
+  request code ended in one call, the model's record holds the call and its result but not the line code said, and on
+  Claude's route the claude program's own record reads "[Request interrupted by user]" after the result, then its own
+  "No response requested." (seen with the real program against a stand-in on this Mac, no real request); asked "what
+  did you just do?", Claude said its calls "were stopped before they finished". Now his next own request in the same
+  conversation carries, on a line of its own after his words, a note worded by code (`endedNote` in `onecall.mjs`):
+  "(The app's note on your last request, not the owner's words: you called show_list, and its result was "The list
+  is on screen.". The app ended that request there, as it does after that one call, and told the owner "Your list is
+  on screen.". It worked; nothing was stopped ("[Request interrupted by user]" in your record marks where the app
+  ended it).)" (the part in brackets on Claude's route only). Once: any request after it takes it, and only his own
+  requests carry it; a new conversation drops it. It is masked like the rest of his message. The local route ends no
+  request in one call; its history holds what was said, code's line when code worded it.
 
 ## Memory (the owner's second queue, item 3, 2026-11-30)
 

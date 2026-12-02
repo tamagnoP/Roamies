@@ -144,10 +144,18 @@ try {
   assert.match(flat, /Saved as \w+, due [^"]*I'll remind them when it is due\./, 'the ended request\'s tool result is in the conversation');
   assert.match(flat, /what is on my list/);
   assert.ok(next.messages.some((m) => m.role === 'assistant' && JSON.stringify(m.content).includes('remember_commitment')), 'with its call');
+  // the owner, 2026-12-02 (the end-to-end pass): the next request is told what ended the last one: the tool, its result
+  // and the line code said; once, on his message; on this route nothing was interrupted
+  const lastUser = (b) => { const m = JSON.parse(anthropic.bodies[b]).messages.filter((x) => x.role === 'user').at(-1); return typeof m.content === 'string' ? m.content : JSON.stringify(m.content); };
+  assert.match(lastUser(1), /\(The app's note on your last request, not [^']+'s words: you called show_list, and its result was \\?"The list is on screen\.\\?"\. The app ended that request there, as it does after that one call, and told [^"\\]+ \\?"Your list is on screen(?:, sir)?\.\\?"\. It worked; nothing was stopped\.\)/, lastUser(1));
+  assert.match(lastUser(4), /you called remember_commitment, and its result was \\?"Saved as \w+, due [^"\\]*I'll remind them when it is due\.\\?"[^)]*told [^"\\]+ \\?"Saved: \\?"Call the bank\\?", due /, lastUser(4));
+  assert.doesNotMatch(lastUser(4), /Request interrupted/, 'nothing was interrupted on this route');
+  assert.doesNotMatch(lastUser(3), /The app's note on your last request/, 'after a request the model finished: no note');
 
   // ---- a private to-do's id in the result (private when the tool started): never worded by code
   from = await ask('the dentist is done', 5);
   assert.equal(anthropic.bodies.length, 8, 'two calls');
+  assert.doesNotMatch(lastUser(6), /The app's note on your last request/, 'told once');
   assert.doesNotMatch(shown(from), /Dentist/); assert.match(logText(), / tool_done \{[^\n]*"name":"update_commitment"/); assert.doesNotMatch(logText(), / one_call \{"tool":"update_commitment"/, 'not even weighed');
   assert.equal(mem().commitments.find((c) => c.id === 'c_priv').status, 'done');
   const bodiesBefore = anthropic.bodies.length, ledgerBefore = ledger().length;
