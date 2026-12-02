@@ -569,7 +569,7 @@ assert.equal(linkOf(third).local.minutes, 20, 'the length is kept');
 assert.equal(await T('unschedule_block').execute({ todo: third.id }), '"Book room D" has no block on the calendar.');
 await assert.rejects(T('move_block').execute({ todo: third.id, start: '09:00' }), /has no block to move/);
 // Feature 18: with no block, a day and a time set its due time; a day alone, that day at dayEnd. Nothing else changes.
-assert.deepEqual(await cal.reschedule(third.id, { start: at(27, 10) }), { ok: true, line: '"Book room D" is now due Friday 27 November at 10:00.' });
+assert.deepEqual(await cal.reschedule(third.id, { start: at(27, 10) }), { ok: true, line: '"Book room D" is now due Friday 27 November, 10:00.' });
 assert.equal(third.due, at(27, 10)); assert.equal(linkOf(third).local.start, null, 'no block is made');
 assert.deepEqual(await cal.reschedule(third.id, { day: new Date(2026, 10, 28) }), { ok: true, line: '"Book room D" is now due Saturday 28 November.' });
 assert.equal(third.due, at(28, 18)); assert.equal(third.status, 'open');
@@ -925,7 +925,7 @@ assert.deepEqual(tagsOf(m4), ['EM_IMPORTANT']);
   reply = 'yes';
   out = await C('schedule_block').execute({ title: 'Same: SERS experiment, part one', date: 'friday', start: '14:00', end: '15:00' });
   assert.match(out, new RegExp(`^NOT on the calendar yet: .* "Same: SERS experiment, part one" is on the to-do list \\(the to-do already on the list was used, "Same: SERS experiment, part one" \\(${one.id}\\), and no new one was made: they chose to move it\\. Tell them it is the one already on their list\\), and its slot, Friday 20 November, 14:00 to 15:00, is kept\\.`));
-  assert.equal(seen.length, 1); assert.equal(seen[0].placeholder, 'Same: SERS experiment, part one is already booked for Friday 20 November at 10:00. Move it, or make a second one?');
+  assert.equal(seen.length, 1); assert.equal(seen[0].placeholder, 'Same: SERS experiment, part one is already booked for Friday 20 November, 10:00. Move it, or make a second one?');
   seen.length = 0; reply = null;
   assert.equal(list.length, n); assert.deepEqual(state().actions.map((a) => [a.todo, a.start]), [[one.id, at(20, 14)]]);
   await C('unschedule_block').execute({ todo: one.id }); assert.deepEqual(state().actions, []); // off the calendar, and the kept slot with it
@@ -967,9 +967,9 @@ assert.deepEqual(tagsOf(m4), ['EM_IMPORTANT']);
   // booked: asked before anything is done. The request of 19 November, with the title as it was said
   const again = { title: 'dup: flow test', date: 'tomorrow', start: '09:00', minutes: 30 };
   mark = app.log.length;
-  await assert.rejects(O('schedule_block').execute(again), new RegExp(`^Error: They were asked whether to move "Dup: Flow test" \\(booked for Friday 20 November at 10:00\\) or make a second one, and chose neither\\. Nothing was changed and no to-do was made\\. Don't choose for them, and don't try again under another title\\.$`));
+  await assert.rejects(O('schedule_block').execute(again), new RegExp(`^Error: They were asked whether to move "Dup: Flow test" \\(booked for Friday 20 November, 10:00\\) or make a second one, and chose neither\\. Nothing was changed and no to-do was made\\. Don't choose for them, and don't try again under another title\\.$`));
   assert.equal(list.length, n, 'a no: no to-do is made'); assert.deepEqual(writes(mark), [], '...and nothing is written'); assert.equal(linkOf(dup).local.start, at(20, 10));
-  const Q = 'Dup: Flow test is already booked for Friday 20 November at 10:00. Move it, or make a second one?';
+  const Q = 'Dup: Flow test is already booked for Friday 20 November, 10:00. Move it, or make a second one?';
   assert.deepEqual([seen[0].placeholder, seen[0].spoken, seen[0].choices, seen[0].which.hint], [Q, Q, ['Move it', 'New one'], '"move it" or "a new one"'], 'said as it is shown, with the two as its buttons');
   assert.deepEqual(seen[0].pending, { kind: 'same', brief: Q, data: { todo: dup.id, was: at(20, 10), args: { title: 'dup: flow test', date: '2026-11-15', start: '09:00', minutes: 30 } } }, 'kept, if nobody answers, with the day that was meant');
   for (const [said, a] of [['move it', 'yes'], ['Move it.', 'yes'], ['the same one', 'yes'], ['The same one, move it', 'yes'], ['a new one', SECOND], ['A second one.', SECOND], ['new one', SECOND], ['make a second one', SECOND], ['no', 'no'], ["don't", 'no'], ['yes', null], ['flow test', null], ['move it or a new one', null], ['the second one tomorrow', null], ['', null]]) assert.equal(whichAnswer(said, seen[0].which), a, said);
@@ -1001,8 +1001,8 @@ assert.deepEqual(tagsOf(m4), ['EM_IMPORTANT']);
   assert.equal(list.length, n + 1); assert.equal(seen.at(-1).placeholder, Q); assert.deepEqual(state().actions.map((a) => a.todo), [dup3.id]);
   // a to-do that has only a kept slot is asked about too, and said as what it is
   dup.status = 'done'; seen.length = 0; reply = null;
-  await assert.rejects(C('schedule_block').execute({ ...again, start: '11:00' }), /slot kept for Sunday 15 November at 09:00\) or make a second one, and chose neither/);
-  assert.equal(seen[0].placeholder, 'dup: flow test already has a slot kept for Sunday 15 November at 09:00. Move it, or make a second one?');
+  await assert.rejects(C('schedule_block').execute({ ...again, start: '11:00' }), /slot kept for Sunday 15 November, 09:00\) or make a second one, and chose neither/);
+  assert.equal(seen[0].placeholder, 'dup: flow test already has a slot kept for Sunday 15 November, 09:00. Move it, or make a second one?');
   dup.status = 'open'; dup3.status = 'done'; await cal.sync('timer'); await cal.sync('timer'); cal.takeHeld(); assert.deepEqual(state().actions, []);
   // nobody answers: kept by the bubble (flow.mjs) and asked again later; then the block is where it would have been
   reply = 'nobody';
@@ -1054,8 +1054,8 @@ assert.deepEqual(tagsOf(m4), ['EM_IMPORTANT']);
   assert.equal(list.length, n); assert.equal(seen.length, 1); assert.ok(!writes(mark).some((w) => w.method === 'POST')); assert.equal(near.text, 'Near: flow test'); assert.equal(linkOf(near).local.start, at(15, 9, 30));
   // it has a block now: the bubble says where, and that it would move; the question as it is said stays short
   reply = null; seen.length = 0;
-  await assert.rejects(O('schedule_block').execute({ ...sec, start: '11:00' }), /is "Near: flow test" \(booked for Sunday 15 November at 09:30\) or a new task, and chose neither/);
-  assert.deepEqual([seen[0].placeholder, seen[0].spoken, seen[0].pending.data.was], [`${NQ}\nNear: flow test is booked for Sunday 15 November at 09:30; as that one, it moves.`, NQ, at(15, 9, 30)]);
+  await assert.rejects(O('schedule_block').execute({ ...sec, start: '11:00' }), /is "Near: flow test" \(booked for Sunday 15 November, 09:30\) or a new task, and chose neither/);
+  assert.deepEqual([seen[0].placeholder, seen[0].spoken, seen[0].pending.data.was], [`${NQ}\nNear: flow test is booked for Sunday 15 November, 09:30; as that one, it moves.`, NQ, at(15, 9, 30)]);
   reply = 'yes'; out = await O('schedule_block').execute({ ...sec, start: '11:00' });
   assert.match(out, /^"Near: flow test" is on the calendar Sunday 15 November, 11:00 to 11:30 \(moved from Sunday 15 November, 09:30 to 10:00\): the to-do already on the list was used/); assert.equal(list.length, n);
   // the model can't answer for them

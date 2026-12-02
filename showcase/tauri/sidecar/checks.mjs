@@ -172,14 +172,14 @@ export function startSaid(text, opts = {}) {
 }
 
 /** When a time falls, said back by code: "at 14:25", "tomorrow at 09:00", "on Friday 27 November", "on Friday 27
- *  November at 11:00". */
+ *  November, 11:00". */
 export function whenLine(ms, dayOnly, now = Date.now()) {
   const d = new Date(ms), n = new Date(now);
   const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
   const day = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `on ${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
   if (dayOnly) return day;
-  const at = `at ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return days === 0 ? at : `${day} ${at}`;
+  const at = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return days === 0 ? `at ${at}` : days === 1 ? `${day} at ${at}` : `${day}, ${at}`; // the owner, 2026-12-02: "on Friday 27 November, 11:00"
 }
 /** The tools that change something: after one of them succeeds, what he is told is worded by code from its result,
  *  and the model is not asked again. */
@@ -463,7 +463,8 @@ const dueMs = (due) => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))
  *  title (for a call by id). → the question. */
 export function changeQuestion({ tool, args = {}, title = '', now = Date.now() }) {
   const name = quoted(title || args.title || args.text || args.todo || '');
-  const at = (a) => [a.date ? dayWords(a.date, now).replace(/^on /, '') : '', a.start ? `${a.date ? 'at ' : ''}${a.start}` : ''].filter(Boolean).join(' ');
+  const dated = (d) => /\d [A-Z][a-z]+$/.test(d); // the owner, 2026-12-02: after a date, the time follows a comma ("Friday 4 December, 09:00")
+  const at = (a) => { const d = a.date ? dayWords(a.date, now).replace(/^on /, '') : ''; return !a.start ? d : !d ? a.start : `${d}${dated(d) ? ',' : ' at'} ${a.start}`; };
   switch (tool) {
     case 'remember_commitment': {
       const when = args.due ? whenOf(args.due, now) : '';
@@ -472,8 +473,9 @@ export function changeQuestion({ tool, args = {}, title = '', now = Date.now() }
     case 'update_commitment': return args.status ? `Mark ${name} as ${args.status}?` : args.due ? `Make ${name} due ${whenOf(args.due, now)}?` : `Change ${name}?`;
     case 'schedule_block': {
       const day = args.date ? dayWords(args.date, now) : 'today';
-      const span = args.end ? `from ${args.start} to ${args.end}` : args.minutes ? `at ${args.start} for ${lengthWords(args.minutes)}` : args.start ? `at ${args.start}` : '';
-      return `Book ${name} ${day}${span ? ` ${span}` : ''}?`;
+      const t = dated(day) ? ',' : ' at';
+      const span = args.end ? ` from ${args.start} to ${args.end}` : args.minutes ? `${t} ${args.start} for ${lengthWords(args.minutes)}` : args.start ? `${t} ${args.start}` : '';
+      return `Book ${name} ${day}${span}?`;
     }
     case 'move_block': {
       const to = at(args), more = [args.end ? `until ${args.end}` : '', args.minutes ? `for ${lengthWords(args.minutes)}` : ''].filter(Boolean).join(' ');

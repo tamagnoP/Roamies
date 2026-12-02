@@ -2210,7 +2210,7 @@ block has a to-do behind it, and a to-do has one block at most.
   changed until you say. The same holds while Super Productivity is closed. If you don't say how long and the
   to-do has no length yet, Roamies asks.
 - When that to-do already has a block (or a slot kept for it), Roamies asks before doing anything: "Flow test is
-  already booked for Friday 20 November at 10:00. Move it, or make a second one?", with the buttons Move it and
+  already booked for Friday 20 November, 10:00. Move it, or make a second one?", with the buttons Move it and
   New one. It is a question like the others: said, with an answer window, kept when unanswered and asked again
   later. Answer by clicking, or by saying "move it" or "the same one", "a new one" or "a second one" (the phrases
   are under `reference.spokenAnswers.moveOrSecond`). "No" changes nothing: no block moves and no to-do is made.
@@ -2619,6 +2619,15 @@ request fails with a network error before any reply; and in private mode. A slow
   `nearItems`. `donewords.mjs`: `doneAsk`'s `near`, `nearQuestion`. `pi.mjs`: `understanding.privateTitles`,
   `reference.understanding`'s `wordList`, `nearTitle`, `nearName`. `src/main.rs`: `voice_context` to the voice helper.
   `voice/main.swift`: up to 100 context words. Tests: `hearing`, `hearing-run`, `meaning`.
+- `showcase/tauri/sidecar/when.mjs` (new; the owner, 2026-12-02): one wording for dates and times everywhere, in the
+  24-hour form: a day is "Thursday 3 December", a day with a time "Thursday 3 December, 09:00" ("today at 16:30" and
+  "tomorrow at 16:30" stay). Used for the tools' due times (`fmtWhen` in `sidekick.mjs`, so code's one-call lines too:
+  ""call the bank" is now due Thursday 3 December, 09:00."), the stamp on his messages to Claude ("Wednesday 2 December
+  2026, 20:41:07 Europe/Lisbon", the form the local route already had), the list on screen (short: "09:00", "yday
+  09:00", "Fri 09:00", "20 Dec"), the calendar's lines and questions (`calendar.mjs`, `checks.mjs`), the check-ins'
+  due times (`checkin.mjs`), the daily note's links (`notes.mjs`) and a fact's date (`facts.mjs`, "its date, Tuesday 8
+  December, has passed"); Mission Control's wordings show "learned Wednesday 2 December" (`mission.mjs`, which imports
+  nothing, has the same words). Nothing words a date or a time with the Mac's locale. Tests: `when`.
 - `showcase/tauri/sidecar/welcome.mjs` (new): welcome back (feature 43): the absence and the return, what happened
   meanwhile, the line. `quiet.mjs`: `spend`, for a line that is never queued. `sidekick.mjs`: the idle reading, the
   10 seconds, the skips, pi's results, reminders and stand down's end noted in memory. `pi.mjs`: the `welcomeBack`

@@ -62,7 +62,7 @@ for (const [text, date] of [
   ['Moved from 18 November to 30 November.', '2026-11-30'],
   ['They met on 3 March.', '2027-03-03'], // a date without a year over a month gone is next year's (said in the report)
 ]) { const t = dateTie(text, saved); assert.ok(t, `${text}: tied`); assert.equal(t.until, end(date), `${text}: ends the day after ${date}`); }
-assert.equal(dateTie('The grant is due Nov 23.', saved).date, '23 November', 'the date in words, for the list');
+assert.equal(dateTie('The grant is due Nov 23.', saved).date, 'Monday 23 November', 'the date in words, for the list (one wording for dates, the owner, 2026-12-02)');
 for (const text of [
   'The owner moved to Lisbon in March 2024.', 'The owner submitted it on 2026-11-18.', 'The owner submitted it Nov 18.',
   "The owner's birthday is 3 May.", 'The owner was born on 2 December.', 'Their anniversary is 12 December.',

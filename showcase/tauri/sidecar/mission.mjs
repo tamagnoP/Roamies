@@ -404,7 +404,7 @@ function settingsPage(s) {
 export function wordingsPanel(s) {
   const l = s.wordings ?? [], name = s.name || 'Jarvis';
   const how = s.learn === 'off' ? 'Learning is off (understanding.learn in settings.json).' : s.learn === 'quiet' ? `When ${name} acts on a new wording through the model, he takes it from then on (understanding.learn "quiet").` : `When ${name} acts on a new wording through the model, he asks whether to take it from then on.`;
-  return { title: `Your wordings · ${num(l.length)}`, items: l.map((w) => ({ text: `"${clip(w.words, 120)}"`, sub: [w.action, w.learned ? `learned ${new Date(w.learned).toISOString().slice(0, 10)}` : '', `used ${plural(w.used ?? 0, 'time')}`].filter(Boolean).join(' · '), actions: [act('wording_forget', 'Forget', { id: w.id, ask: `Forget the wording "${clip(w.words, 80)}"?` })] })),
+  return { title: `Your wordings · ${num(l.length)}`, items: l.map((w) => ({ text: `"${clip(w.words, 120)}"`, sub: [w.action, w.learned ? `learned ${longDate(w.learned)}` : '', `used ${plural(w.used ?? 0, 'time')}`].filter(Boolean).join(' · '), actions: [act('wording_forget', 'Forget', { id: w.id, ask: `Forget the wording "${clip(w.words, 80)}"?` })] })),
     note: l.length ? `Matched only when said or typed alone, word for word. ${how}` : `None learned yet. ${how}` };
 }
 

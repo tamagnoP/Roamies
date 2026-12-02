@@ -57,7 +57,7 @@ const ids = (list) => list.map((c) => `${c.id}:${c.how}`);
   assert.equal(checkQuestion('block', 'Write methods', 0), 'Your block for Write methods has ended. Is it done?');
   assert.equal(checkQuestion('due', 'Send slides', at(26, 11, 30)), 'Send slides was due at 11:30. Is it done?');
   assert.equal(checkQuestion('again', 'Send slides', 0), 'Is Send slides done now?');
-  assert.equal(dueWords(at(27, 10), at(26, 15)), 'tomorrow at 10:00'); assert.equal(dueWords(at(26, 17), at(26, 15)), 'today at 17:00'); assert.equal(dueWords(at(28, 9, 5), at(26, 15)), 'Saturday at 09:05');
+  assert.equal(dueWords(at(27, 10), at(26, 15)), 'tomorrow at 10:00'); assert.equal(dueWords(at(26, 17), at(26, 15)), 'today at 17:00'); assert.equal(dueWords(at(28, 9, 5), at(26, 15)), 'Saturday 28 November, 09:05');
 }
 
 // ---- the three buttons answer by position (the third with THIRD, host.js)

@@ -29,6 +29,7 @@ import os from 'node:os';
 import { only, plainNum, unfilled } from './answers.mjs';
 import { parseWhen, timeOn } from './daily.mjs';
 import { loadSettings, readState, writeState } from './pi.mjs';
+import { whenWords } from './when.mjs';
 
 export const CHECK_AGAIN_TIMES = 2; // after "still on it", asked again at most this many times
 export const SKIP_BEFORE_START_MINUTES = 60; // a block or due time that ended this long before start-up gets no check-in
@@ -60,12 +61,11 @@ export function parseCheckIn(text, opts = {}) {
 
 const pad = (n) => String(n).padStart(2, '0');
 const hm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const oneLine = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
-/** "today at 17:00", "tomorrow at 10:00", "Friday at 09:30". */
+/** "today at 17:00", "tomorrow at 10:00", "Friday 4 December, 09:30" (the owner, 2026-12-02: one wording for dates). */
 export function dueWords(ms, now = Date.now()) {
   const d = new Date(ms), n = new Date(now), days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
-  return `${days === 0 ? 'today' : days === 1 ? 'tomorrow' : WEEKDAY[d.getDay()]} at ${hm(ms)}`;
+  return days === 0 ? `today at ${hm(ms)}` : days === 1 ? `tomorrow at ${hm(ms)}` : whenWords(ms);
 }
 /** The check-in's question. how: 'block' | 'due' | 'again'. */
 export const checkQuestion = (how, title, at) => (how === 'block' ? `Your block for ${title} has ended. Is it done?` : how === 'due' ? `${title} was due at ${hm(at)}. Is it done?` : `Is ${title} done now?`);

@@ -23,6 +23,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { limitsFor, loadSettings, readState, writeState } from './pi.mjs';
 import { PRIVATE_LINE, noteDay, ymd } from './daily.mjs';
+import { dayWords } from './when.mjs'; // the owner, 2026-12-02: one wording for dates
 
 // The sizes and counts are settings ("limits" in settings.json): noteMaxChars, the characters written or read in one
 // go; notesSearched, the notes looked through in a search; noteTitleOnlyBytes, over which a note is searched by its
@@ -164,7 +165,7 @@ export function createTaskPages({ home = os.homedir(), userName = 'the user', to
   /** A day's daily note, linked: the day of a moment, as the daily note counts days (calendar.dayTurnsAt). */
   function dayLink(key = null) {
     const s = settings(), k = key ?? ymd(noteDay(now(), s.calendar.dayTurnsAt)), [y, m, d] = k.split('-').map(Number);
-    return `[[${s.dailyFolder}/${k}|${new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')}]]`;
+    return `[[${s.dailyFolder}/${k}|${dayWords(new Date(y, m - 1, d).getTime())}]]`;
   }
   /** The to-do's page, made if it has none: its name. A name taken by another page or by a file already there gets
    *  the next number. */

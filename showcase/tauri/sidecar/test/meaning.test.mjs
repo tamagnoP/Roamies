@@ -178,7 +178,7 @@ assert.ok(ACTS.includes('wording_forget'));
 const panel = wordingsPanel({ name: 'Jarvis', learn: 'ask', wordings: [{ id: 'w1', words: 'show me the control room', action: 'open Mission Control', learned: Date.UTC(2026, 10, 30), used: 2 }] });
 assert.equal(panel.title, 'Your wordings · 1');
 assert.deepEqual(panel.items[0].actions, [{ act: 'wording_forget', label: 'Forget', id: 'w1', ask: 'Forget the wording "show me the control room"?' }]);
-assert.equal(panel.items[0].sub, 'open Mission Control · learned 2026-11-30 · used 2 times');
+assert.equal(panel.items[0].sub, 'open Mission Control · learned Monday 30 November · used 2 times');
 assert.match(wordingsPanel({ learn: 'off' }).note, /^None learned yet\. Learning is off/);
 assert.ok(JSON.stringify(buildPage('settings', { wordings: [], learn: 'ask' })).includes('Your wordings'));
 

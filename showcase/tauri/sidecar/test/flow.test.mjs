@@ -716,7 +716,7 @@ const pendingNow = () => readState(dir).pending ?? [];
 // a no changes nothing, kept when unanswered
 {
   const which = { first: [...MOVE_WORDS], second: [...SECOND_WORDS], hint: '"move it" or "a new one"' };
-  const Q = 'Flow test is already booked for Friday 20 November at 10:00. Move it, or make a second one?';
+  const Q = 'Flow test is already booked for Friday 20 November, 10:00. Move it, or make a second one?';
   const askSame = (pending = { kind: 'same', brief: Q, data: { todo: 'c1', was: 1, args: { title: 'Flow test' } } }) => settled(answers.ask({ placeholder: Q, spoken: Q, choices: ['Move it', 'New one'], which, pending }));
   for (const [said, a] of [['move it', 'yes'], ['Move it.', 'yes'], ['the same one', 'yes'], ['a new one', SECOND], ['A second one.', SECOND], ['no', 'no'], ['cancel', 'no'], ['yes', null], ['move it or a new one', null], ['the flow test', null]]) assert.equal(whichAnswer(said, which), a, said);
   await reset(); await exchange();

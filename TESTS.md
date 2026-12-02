@@ -329,9 +329,11 @@ with `TOKEN=x`. In the vault, a note "Test plan" with a line `threshold 0.6`. No
 13. **A name of one word** (set `"files": true` again; put `plan.md` in the test project). Type "What's the plan for
     today?" You should see: no file read (Claude answers about your day, or a bubble "Read this file?" if it reaches
     for plan.md). Type "Read the plan." and then "What is in plan dot md?": each read with no bubble.
-14. **Wi-Fi off, "Mark <a test to-do's whole title> as done."** You should see: the to-do marked done and the
-    calendar's own line, at once, tagged "local"; in the activity log the `local_request` line has `"by":"code"` and
-    `"steps":0` (no model call). The same with "Take <its title> off the calendar." once it has a block.
+14. **Wi-Fi off, "Mark <a test to-do's whole title> as done."** You should see: the to-do marked done and the line
+    ""<title>" is done, here and in Super Productivity.", at once; in the activity log `done_by_code {"how":"title"}`
+    (done words are dealt with by code before any route is chosen, so there is no `local_request` line and no model
+    call). Then "Take <its title> off the calendar." once it has a block: the calendar's own line, at once, tagged
+    "local"; in the activity log the `local_request` line has `"by":"code"` and `"steps":0` (no model call).
 
 ### Feature 40: find a file anywhere and show its folder (in `next` since the review of 2026-11-27)
 
@@ -918,8 +920,9 @@ about 8 minutes from now ("put <to-do> on the calendar at HH:MM for half an hour
 6. **Must not.** Say "is everything all right with the report?": it goes to Jarvis as an ordinary question.
 7. **Mission Control.** Overview: the Self-check box beside Systems, with "checked HH:MM". Opening it changes nothing
    in the log but `mission_open`.
-8. **Two at once.** Quit Super Productivity and rename the vault before the same check (on a new day): one line,
-   "Two things need you: …", and the bubble lists both with what to do.
+8. **Two at once.** Quit Super Productivity and rename the vault before the same check (on a new day): one spoken
+   line, "Two things need you: Super Productivity …, and the vault …. Ask "is everything all right?" for what to
+   do.", and the bubble lists both as bullets, each with what to do.
 
 ### Briefings and one call (the owner's second queue, item 4, 2026-11-30)
 
@@ -987,8 +990,8 @@ The app needs a rebuild and reinstall for checks 3 and 4 (the voice helper chang
 5. **The model's tool.** Type "make mission control go away": it closes (one request), and the question comes:
    "Shall I take "make mission control go away" as "close Mission Control" from now on?". Click Yes.
 6. **Learned.** Open Mission Control, then type "make mission control go away" again: it closes, with no request.
-7. **Forget.** Mission Control → Settings → "Your wordings": the wording, "close Mission Control", learned today, used
-   once. Forget → confirm: it goes. Type it again: a request again, and no question (not asked again for 30 days).
+7. **Forget.** Mission Control → Settings → "Your wordings": the wording, "close Mission Control · learned <today's
+   date, as "Wednesday 2 December"> · used 1 time". Forget → confirm: it goes. Type it again: a request again, and no question (not asked again for 30 days).
 8. **No.** Type "is there stuff for me": "Nothing is waiting." (or what waits), then the question. Click No. Nothing is
    listed in "Your wordings".
 9. **The others.** Type "how did the day go for me" (a request, the review given by the app), "what has gone out to

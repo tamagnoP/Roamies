@@ -34,6 +34,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { FIRST, MOVE_WORDS, NEW_WORDS, SECOND, SECOND_WORDS, THAT_WORDS, byButton, whichButton } from './answers.mjs';
 import { NUDGE, SP, limitsFor, loadSettings, readState, writeState } from './pi.mjs';
+import { dayWords } from './when.mjs';
 
 const ROUTES = [['GET', /^\/health$/], ['GET', /^\/tasks(\?[\w=&]*)?$/], ['GET', /^\/tasks\/[^/?#]+$/], ['POST', /^\/tasks$/], ['PATCH', /^\/tasks\/[^/?#]+$/]];
 const TOKEN = /^[A-Za-z0-9]{32}$/;
@@ -148,7 +149,7 @@ const NEAR_WHICH = { first: [...THAT_WORDS], second: [...NEW_WORDS], hint: '"tha
 const SAME_CHOICES = ['Move it', 'New one'];
 const SAME_WHICH = { first: [...MOVE_WORDS], second: [...SECOND_WORDS], hint: '"move it" or "a new one"' };
 const DATE_HOW = 'The date has to be a weekday ("friday"), "next" and a weekday ("next friday"), "today", "tomorrow", or YYYY-MM-DD.';
-const dayName = (d) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const dayName = (d) => dayWords(d.getTime()); // the owner, 2026-12-02: one wording for dates (when.mjs)
 /** Two stretches of time overlap. One with no length is a moment, and clashes when it falls inside the other. */
 const overlap = (a, b) => a.start < b.start + Math.max(b.minutes, 1) * 60_000 && b.start < a.start + Math.max(a.minutes, 1) * 60_000;
 
@@ -190,7 +191,7 @@ export const noticeVoice = ({ lines = [], notices = [] } = {}, { exchange = fals
 export function nudgeLine(due, now = Date.now()) {
   const all = (due ?? []).filter((c) => c && typeof c.due === 'number' && String(c.text ?? '').trim()).sort((a, b) => a.due - b.due);
   const today = new Date(now).toDateString();
-  const one = (c) => { const d = new Date(c.due); return `${String(c.text).trim().replace(/[.!?]+$/, '')} ${now - c.due >= NUDGE.lateMinutes * 60_000 ? 'was' : 'is'} due ${d.toDateString() === today ? '' : `${dayName(d)} `}at ${hm(c.due)}.`; };
+  const one = (c) => { const d = new Date(c.due); return `${String(c.text).trim().replace(/[.!?]+$/, '')} ${now - c.due >= NUDGE.lateMinutes * 60_000 ? 'was' : 'is'} due ${d.toDateString() === today ? `at ${hm(c.due)}` : `${dayName(d)}, ${hm(c.due)}`}.`; };
   const rest = all.length - Math.min(all.length, NUDGE.named);
   return [...all.slice(0, NUDGE.named).map(one), ...(rest ? [`And ${rest} more ${rest === 1 ? 'is' : 'are'} due: the list shows ${rest === 1 ? 'it' : 'them'}.`] : [])].join(' ');
 }
@@ -903,7 +904,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
    *  or neither, changes nothing. args: the request, kept with the question when nobody answers (resume.same).
    *  → true: move it; false: a new one. */
   async function sameAsked(t, block, args, signal, kept = null) {
-    const at = `${dayName(new Date(block.start))} at ${hm(block.start)}`;
+    const at = `${dayName(new Date(block.start))}, ${hm(block.start)}`;
     const question = `${t.text} ${block.booked ? 'is already booked for' : 'already has a slot kept for'} ${at}. Move it, or make a second one?`;
     const a = whichButton(await ask({ placeholder: question, spoken: question, choices: SAME_CHOICES, which: SAME_WHICH, pending: keep(kept, 'same', question, { todo: t.id, was: block.start, args }) }, signal), SAME_CHOICES);
     log('calendar_same', { asked: true, move: a === FIRST, second: a === SECOND });
@@ -919,8 +920,8 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
    *  changes nothing. → true: that one; false: a new task. */
   async function nearAsked(t, block, args, signal, kept = null) {
     const question = `Is this ${t.text}, or a new task?`;
-    const where = block ? `${block.booked ? 'booked for' : 'slot kept for'} ${dayName(new Date(block.start))} at ${hm(block.start)}` : '';
-    const a = whichButton(await ask({ placeholder: block ? `${question}\n${t.text} is ${block.booked ? where : `not booked yet: a slot is kept for ${dayName(new Date(block.start))} at ${hm(block.start)}`}; as that one, it moves.` : question, spoken: question, choices: NEAR_CHOICES, which: NEAR_WHICH, pending: keep(kept, 'near', question, { todo: t.id, was: block?.start ?? null, args }) }, signal), NEAR_CHOICES);
+    const where = block ? `${block.booked ? 'booked for' : 'slot kept for'} ${dayName(new Date(block.start))}, ${hm(block.start)}` : '';
+    const a = whichButton(await ask({ placeholder: block ? `${question}\n${t.text} is ${block.booked ? where : `not booked yet: a slot is kept for ${dayName(new Date(block.start))}, ${hm(block.start)}`}; as that one, it moves.` : question, spoken: question, choices: NEAR_CHOICES, which: NEAR_WHICH, pending: keep(kept, 'near', question, { todo: t.id, was: block?.start ?? null, args }) }, signal), NEAR_CHOICES);
     log('calendar_near', { asked: true, that: a === FIRST, fresh: a === SECOND });
     if (a !== FIRST && a !== SECOND) throw Object.assign(new Error(`They were asked whether ${quote(args.title)} is ${quote(t.text)}${where ? ` (${where})` : ''} or a new task, and chose neither. Nothing was changed and no to-do was made. Don't choose for them, and don't try again under another title.`), { declined: true });
     return a === FIRST;
@@ -1071,7 +1072,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       await todos.update(id, { dueMs: due });
       log('calendar_due', { from: 'daily' });
       sync('change').catch(() => {});
-      return { ok: true, line: `${name} is now due ${dayName(new Date(due))}${when.start != null ? ` at ${hm(due)}` : ''}.` };
+      return { ok: true, line: `${name} is now due ${dayName(new Date(due))}${when.start != null ? `, ${hm(due)}` : ''}.` };
     } catch (e) {
       if (e?.declined || e?.name === 'Unanswered') return { ok: false, line: `${name} stays as it was.` };
       log('calendar_reschedule_failed', { kind: e?.constructor?.name ?? 'Error' });

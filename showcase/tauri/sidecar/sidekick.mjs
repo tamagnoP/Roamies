@@ -73,6 +73,7 @@ import { SETTLE_SECONDS, createWelcome, welcomeLine } from './welcome.mjs'; // L
 import { START_SECONDS as CHECK_START_SECONDS, createSelfCheck, isCheckAsk as checkPhrase } from './selfcheck.mjs'; // Local-only build (feature 42): the self-check
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
 import { daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
+import { shortWhen, stampWords, whenWords } from './when.mjs'; // Local-only build (the owner, 2026-12-02): one wording for dates and times
 import { createOneCall, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
@@ -1608,9 +1609,10 @@ const withLive = (msgs) => liveBlocks.attach(msgs);
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const tzOffset = () => { const m = -new Date().getTimezoneOffset(), a = Math.abs(m); return `UTC${m >= 0 ? '+' : '-'}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`; };
-// Seconds shown only when they matter (a reminder set for :45).
-const fmtWhen = (ms) => new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', ...(new Date(ms).getSeconds() ? { second: '2-digit' } : {}) });
-const stampNow = () => `${new Date().toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })} ${TZ}`;
+// Seconds shown only when they matter (a reminder set for :45). Local-only build (the owner, 2026-12-02): one wording
+// for dates and times, "Thursday 3 December, 09:00" (when.mjs), never the locale's; the stamp on his messages too.
+const fmtWhen = (ms) => whenWords(ms, { seconds: true });
+const stampNow = () => stampWords(Date.now(), TZ);
 // ---------- agent ----------
 // The conversation lives in `session` (saved to ~/.gg/sidekick/sessions). The Agent is rebuilt from it
 // whenever settings change, so switching model or toggling a setting never loses the conversation.
@@ -2719,13 +2721,7 @@ function onUpdateStatus(m) {
 // ---------- the list on screen ----------
 // Today / Later, drawn by the overlay next to Sidekick. seconds: how long it stays up (0 = just update it if it's open).
 // flash: the item that just changed, so the overlay can animate it.
-const shortWhen = (ms, now = Date.now()) => {
-  const d = new Date(ms), t = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  if (ms < now && now - ms < 864e5 && new Date(now).toDateString() !== d.toDateString()) return `yday ${t}`;
-  if (d.toDateString() === new Date(now).toDateString()) return t;
-  if (ms - now < 6 * 864e5 && ms > now) return `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${t}`;
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-};
+// Local-only build (the owner, 2026-12-02): shortWhen is when.mjs's, in the 24-hour form.
 function showList({ seconds = 0, flash = null, toggle = false } = {}) {
   const now = Date.now(), L = listItems(now);
   const fmt = (i) => ({ id: i.id, text: i.text, done: i.done, overdue: i.overdue, when: i.due ? shortWhen(i.due, now) : '' });

@@ -284,13 +284,13 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 
   // what a change the model chose would save, said back by code
   const Q = (tool, args, title) => changeQuestion({ tool, args, title, now: NOW });
-  assert.equal(Q('move_block', { todo: 'p2x7', date: 'tuesday', start: '09:00' }, 'Grant report draft'), 'Move the block for "Grant report draft" to Tuesday 1 December at 09:00?');
+  assert.equal(Q('move_block', { todo: 'p2x7', date: 'tuesday', start: '09:00' }, 'Grant report draft'), 'Move the block for "Grant report draft" to Tuesday 1 December, 09:00?');
   assert.equal(Q('move_block', { todo: 'p2x7', start: '16:30' }, 'Grant report draft'), 'Move the block for "Grant report draft" to 16:30?');
   assert.equal(Q('move_block', { todo: 'k3f9', date: 'tomorrow', start: '10:00' }, 'Budget review'), 'Move the block for "Budget review" to tomorrow at 10:00?');
   assert.equal(Q('move_block', { todo: 'k3f9', minutes: 90 }, 'Budget review'), 'Move the block for "Budget review" for 1 hour 30 minutes?');
   assert.equal(Q('schedule_block', { title: 'poster draft', date: 'tomorrow', start: '14:00', end: '15:30' }), 'Book "poster draft" tomorrow from 14:00 to 15:30?');
-  assert.equal(Q('schedule_block', { todo: 't5', date: 'friday', start: '13:00', minutes: 120 }, 'Thesis chapter 2'), 'Book "Thesis chapter 2" on Friday 27 November at 13:00 for 2 hours?');
-  assert.equal(Q('schedule_block', { title: 'lit search', date: '2026-12-04', start: '09:00', minutes: 45 }), 'Book "lit search" on Friday 4 December at 09:00 for 45 minutes?');
+  assert.equal(Q('schedule_block', { todo: 't5', date: 'friday', start: '13:00', minutes: 120 }, 'Thesis chapter 2'), 'Book "Thesis chapter 2" on Friday 27 November, 13:00 for 2 hours?');
+  assert.equal(Q('schedule_block', { title: 'lit search', date: '2026-12-04', start: '09:00', minutes: 45 }), 'Book "lit search" on Friday 4 December, 09:00 for 45 minutes?');
   assert.equal(Q('remember_commitment', { text: 'finish the slides', due: '2026-11-27', kind: 'commitment' }), 'Add the to-do "finish the slides", due on Friday 27 November?');
   assert.equal(Q('remember_commitment', { text: 'call home', kind: 'commitment' }), 'Add the to-do "call home"?');
   assert.equal(Q('remember_commitment', { text: 'call Anna', due: '2026-11-25T14:25:00', kind: 'reminder' }), 'Remind you to call Anna at 14:25?');

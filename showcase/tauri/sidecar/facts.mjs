@@ -9,6 +9,7 @@
 //     otherwise after his yes (createForget);
 //   - the old facts listed for keep or forget in Mission Control (oldFacts).
 // Nothing here reads or writes a file, and nothing goes to a model.
+import { dayWords } from './when.mjs';
 
 export const OWNER = 'the owner';
 /** Why a fact was set aside (retired): never sent to a model again, never deleted by code, listed for keep or forget. */
@@ -92,7 +93,7 @@ export function datesIn(text, savedAt) {
   }
   return out;
 }
-const dayWords = (ms) => { const d = new Date(ms); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+// the owner, 2026-12-02: one wording for dates, "Tuesday 8 December" (when.mjs dayWords)
 
 /** A fact tied to a date: { until, date } (until: the end of the day after its latest date, when it ends; date: that
  *  date in words), or null. Not tied: no date, only dates before the day it was saved (history), a birthday, an

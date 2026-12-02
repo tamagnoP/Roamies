@@ -15,7 +15,7 @@ const now = at(19, 17);
 assert.equal(nudgeLine([{ text: 'Write report', due: at(19, 17) }], now), 'Write report is due at 17:00.');
 assert.equal(nudgeLine([{ text: 'Write report', due: at(19, 17) }], now + 4 * 60_000), 'Write report is due at 17:00.');
 assert.equal(nudgeLine([{ text: 'Write report', due: at(19, 17) }], now + NUDGE.lateMinutes * 60_000), 'Write report was due at 17:00.', 'late: "was"');
-assert.equal(nudgeLine([{ text: 'Grant draft', due: at(18, 12) }], now), 'Grant draft was due Wednesday 18 November at 12:00.', 'another day is said');
+assert.equal(nudgeLine([{ text: 'Grant draft', due: at(18, 12) }], now), 'Grant draft was due Wednesday 18 November, 12:00.', 'another day is said');
 assert.equal(nudgeLine([{ text: '  Call Ana.  ', due: at(19, 17) }], now), 'Call Ana is due at 17:00.');
 // the same for a plain reminder and for a to-do that came from Super Productivity: nothing but the title and time is used
 assert.equal(nudgeLine([{ id: 'c1', text: 'Stretch', due: at(19, 17), kind: 'reminder', status: 'done' }], now), 'Stretch is due at 17:00.');

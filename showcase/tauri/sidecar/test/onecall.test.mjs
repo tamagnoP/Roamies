@@ -13,7 +13,7 @@ const cases = [
   ['open', 'Opened https://skool.com in Safari.', {}, 'The link is open in Safari.'],
   ['open', 'Opened ~/Documents/Reports.', {}, 'Reports is open.'],
   ['show_list', 'The list is on screen.', {}, 'Your list is on screen.'],
-  ['remember_commitment', 'Saved as c_12, due Mon 1 Dec, 10:00. I\'ll remind them when it is due.', { text: 'Call the bank' }, 'Saved: "Call the bank", due Mon 1 Dec, 10:00.'],
+  ['remember_commitment', 'Saved as c_12, due Tuesday 1 December, 10:00. I\'ll remind them when it is due.', { text: 'Call the bank' }, 'Saved: "Call the bank", due Tuesday 1 December, 10:00.'],
   ['remember_commitment', 'Saved as c_12. I\'ll remind them.', { text: 'Water the plants.' }, 'Saved: "Water the plants".'],
   ['unschedule_block', '"Grant slides" is off the calendar. It is still on the to-do list.', {}, '"Grant slides" is off the calendar. It is still on the to-do list.'],
   ['set_priority', '"Grant slides": urgent and important.', {}, '"Grant slides" is urgent and important.'],
