@@ -231,6 +231,11 @@ The reset is what makes macOS ask again.
   sentences, layouts and yes/no answers are worked out and worded by code. The model is used for judgment:
   understanding a request, deciding, summarising, conversation. When a feature could do a step either way, choose
   code, and say so in the plan.
+- **The local model first** (the owner, 2026-12-02). Every change to how requests are understood, routed or
+  answered is designed and measured on the local route first, then on Claude's, on the one bench
+  (`bench/both.mjs`). The aim is to bring the local model as close to Claude as it can get, since the owner may be
+  offline for long stretches. Claude keeps the same code layer, which also cuts its tokens, and may have extras on
+  top, never a different layer.
 - **Mark edits to upstream files** with a comment starting `Local-only build:` saying what and why. Keep those diffs
   small; put new logic in our own modules.
 - **Leave `tools.mjs` as upstream wrote it**, apart from the removed `fetch_url`. Upstream's Mac-only tests

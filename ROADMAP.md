@@ -2738,6 +2738,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   run tests keep the sidecar's error stream (`test/keeperr.mjs`); f: `bubble_answer {by: "closed"}`; g: TESTS.md;
   h: `ROAMIES_SP_PORT` (test-only), no stand-in on 3876, lesson in LESSONS.md. The CLAUDE.md principle "the local
   model first" waits for his yes to its words.
+- **2026-12-02, his answers to the fixes report.** Accepted. "Next Tuesday" in a fact keeps both dates, as built.
+  The principle "the local model first" is added to CLAUDE.md as worded. The bundled sidecar in the tests and
+  benches must not reach or hold 127.0.0.1:3876 either. A watchdog for a sidecar that is alive but stuck: plan
+  first, nothing built until he answers. Then part 2 (the local route, report only), then his plan in
+  `jarvis-plan/PLAN-FOR-CLAUDE-CODE.md`, recorded here, nothing built from it.
 
 ## 6. Still to test
 
