@@ -14,6 +14,8 @@ use std::io::{BufRead, BufReader};
 pub(crate) const TEST_ONLY_ENV: &[&str] = &[
     "ROAMIES_FAKE_CLAUDE", "ROAMIES_COMPACT_AT", "ROAMIES_THINKING", "ROAMIES_USAGE", "ROAMIES_VOICE_DRYRUN", "ROAMIES_VOICE_DRYRUN_TEXT",
     "ROAMIES_NET_OBSERVE", "ROAMIES_NET_TRY",
+    // Local-only build (the owner, 2026-12-02): the port of a test's stand-in Super Productivity (never the real one).
+    "ROAMIES_SP_PORT",
     // Local-only build (the owner's second queue, item 6): the bench's clock (sidecar/bench/clock.mjs, which the app never loads).
     "BENCH_NOW",
 ];

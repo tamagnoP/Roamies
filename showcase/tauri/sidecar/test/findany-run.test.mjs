@@ -18,6 +18,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { startModel } from '../bench/fake-model.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
+import { keepErr } from './keeperr.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,7 +29,7 @@ const record = path.join(home, 'hands-record.jsonl'), itemsFile = path.join(home
 process.env.DUMP_BODY = '1';
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r), answer: (t) => (/lab meeting/.test(t) ? 'It is in room 2.' : null) });
 const local = await startFakeLocal();
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: record, FIND_ITEMS: itemsFile };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: record, FIND_ITEMS: itemsFile };
 const file = (rel, text = 'x') => { const p = path.join(home, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); return p; };
 fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
 const finance = file('Documents/Finance/budget.xlsx'), desk = file('Desktop/budget-2026.xlsx');
@@ -55,7 +56,7 @@ fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provi
 const out = [];
 let side = null, net = true;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-side = spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'ignore'] });
+side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push({ at: Date.now(), m });

@@ -628,8 +628,13 @@ const files = createFiles({ home: HOME, userName, heard: () => ownWords, turn: (
 // Local-only build: the calendar's bubbles take a spoken yes or no as well as a click (answers.mjs).
 const answers = createAnswers({ ask, log: (kind, data) => logLine(kind, data), question: (q) => flow.question({ ...q, brief: String(q.brief ?? '').slice(0, limitsFor(HOME).spokenQuestionChars) }), retext: (text) => ui({ kind: 'ask_text', text: sir(text, { again: true }) }), heardChars: () => limitsFor(HOME).heardLineChars });
 let doneInApp = false; // feature 18: the sync running now found a to-do done in Super Productivity (doneLines)
+// Local-only build (the owner, 2026-12-02): test-only (TEST_ONLY_ENV in sidecar.rs; compiled out of the bundle): the
+// port of a stand-in Super Productivity, so that a test never holds or reaches the real one (127.0.0.1:3876,
+// SP.port); the run tests with none give port 1, where nothing listens.
+const SP_PORT_TEST = ((typeof ROAMIES_BUNDLED === 'undefined' && process.env.ROAMIES_SP_PORT) || '').trim();
 const cal = createCalendar({
   ask: answers.ask, log: (kind, data) => logLine(kind, data),
+  ...(/^\d{1,5}$/.test(SP_PORT_TEST) && +SP_PORT_TEST >= 1 && +SP_PORT_TEST <= 65535 ? { port: +SP_PORT_TEST } : {}),
   // They said yes, in the app's own bubble, to a block for an urgent and important to-do: the day and time are asked
   // for in the usual way, by the model, which is told of this one to-do because they said yes to it.
   book: ({ todo, title }) => enqueue(`(System, not ${userName}: in a bubble of the app's own, ${userName} has just said yes to booking a calendar block for the to-do "${title}" [${todo}], which is urgent and important and has no block. Ask them which day and what time, in one short sentence, and nothing else. When they answer, call schedule_block with todo "${todo}".)`, { byVoice: flow.spoken() }),

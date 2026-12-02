@@ -8,11 +8,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { keepErr } from './keeperr.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rebuild-run-')));
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true });
 fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
@@ -29,7 +30,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
 
-const side = spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'ignore'] });
+const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
 readline.createInterface({ input: side.stdout }).on('line', (l) => {

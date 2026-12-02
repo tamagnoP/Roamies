@@ -23,12 +23,13 @@ import { startFakeLocal } from './fakelocal.mjs';
 import { answerFor } from './mask-script.mjs';
 import { MASK_NOTE, WEB_OFF } from '../mask.mjs';
 import { everydayNotice } from '../reference.mjs';
+import { keepErr } from './keeperr.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 { const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 5 * 60_000) await sleep(left + 30_000); }
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mask-run-')));
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_COMPACT_AT: '40' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_COMPACT_AT: '40' };
 let me = os.userInfo().username; try { me = String(execFileSync('id', ['-F'])).trim().split(/\s+/)[0] || me; } catch { /* not macOS */ }
 const WORDS = [me, 'Zorbina Quell', 'Fennick Labs', 'Halyard', 'Quellium'];
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -113,7 +114,7 @@ fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provi
 const out = [];
 let side = null;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-side = spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'ignore'] });
+side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push({ at: Date.now(), m });

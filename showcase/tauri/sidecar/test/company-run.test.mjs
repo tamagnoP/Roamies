@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { NEUTRAL } from '../company.mjs';
+import { keepErr } from './keeperr.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -63,7 +64,7 @@ async function standIn() {
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'company-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const anthropic = await standIn();
 const dir = path.join(home, 'Documents', 'roamies-pi');
 fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.join(home, 'Projects', 'grant'), { recursive: true });
@@ -89,7 +90,7 @@ const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
 let side;
 function start() {
-  side = spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'ignore'] });
+  side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => {
     let m; try { m = JSON.parse(l); } catch { return; }
     out.push(m);

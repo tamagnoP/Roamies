@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { keepErr } from './keeperr.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +24,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'settings-broken-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp); // its own temporary folder: a killed sidecar's voice files stay here
 const { startModel } = await import('../bench/fake-model.mjs');
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r) });
 const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json');
 fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
@@ -52,7 +53,7 @@ fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provi
 const out = [];
 let side = null;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-side = spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'ignore'] });
+side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push({ at: Date.now(), m });

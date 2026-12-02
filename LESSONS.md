@@ -173,3 +173,18 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Do differently:** resolve each file in its own step, then before committing a merge run
   `grep -rn '^<<<<<<< \|^>>>>>>> '` over the changed files and `git diff --name-only --diff-filter=U`, and join the
   commit to them with `&&` so it never runs after a failure.
+
+## A stand-in that held Super Productivity's real port (the end-to-end pass, 2026-12-02)
+
+- **What went wrong:** during the pass, my stand-in Super Productivity listened on 127.0.0.1:3876 for hours. The
+  owner's own Super Productivity couldn't start its API, and his installed Roamies reached the stand-in instead and
+  sent it his real access token (the stand-in compared it and refused it, and kept and logged nothing of it). Then,
+  in a control check for the fix, I ran a sidecar without the new switch while his app was open: it sent two syncs'
+  requests (`/health`, and `/tasks` with the throwaway token) to his real app, which refused them.
+- **Why:** the sidecar's port is fixed (`SP.port`), so the harness and `bench/both.mjs` took the real port to be
+  reached; `both.mjs` only checked that the port was free before taking it. Nothing stopped the run tests from
+  reaching his app either. In the control check I printed whether 3876 was in use instead of stopping on it.
+- **Do differently:** a stand-in never listens on a port a real app of his uses; it takes a free port chosen at start,
+  and the sidecar is pointed at it by a test-only switch (`ROAMIES_SP_PORT`); every run test gives that switch (1
+  where no stand-in is wanted), and `test/standins.test.mjs` checks it. A check that must not run while one of his
+  apps is open stops on it (`lsof … && exit`), never only reports it.

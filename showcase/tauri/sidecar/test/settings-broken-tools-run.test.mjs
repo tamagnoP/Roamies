@@ -17,6 +17,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { keepErr } from './keeperr.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,7 +52,7 @@ async function run(route) {
   const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
   const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json'), project = path.join(home, 'Projects', 'plates');
   const record = path.join(home, 'fake-claude.jsonl');
-  const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ...(route === 'cc' ? { ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record, FAKE_CLAUDE_BREAK: file } : {}) };
+  const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ...(route === 'cc' ? { ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record, FAKE_CLAUDE_BREAK: file } : {}) };
 
   // ---- the stand-in provider: Anthropic's messages API, streamed; every body kept. The request that asks for a note
   // breaks the settings file before it answers, with two tool calls.
@@ -121,7 +122,7 @@ async function run(route) {
 
   const out = [];
   const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-  const side = spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'ignore'] });
+  const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => {
     let m; try { m = JSON.parse(l); } catch { return; }
     out.push({ at: Date.now(), m });

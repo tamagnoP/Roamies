@@ -32,7 +32,7 @@ fs.mkdirSync(path.join(home, '.gg'), { recursive: true });
 fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true });
 fs.mkdirSync(path.join(home, '.cache'), { recursive: true });
 fs.symlinkSync(path.join(os.homedir(), '.cache', 'huggingface'), path.join(home, '.cache', 'huggingface'));
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.1.34' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.1.34', ROAMIES_SP_PORT: '1' };
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';

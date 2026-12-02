@@ -26,7 +26,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -118,10 +117,8 @@ async function localRoute() {
 const REAL = process.env.REAL === '1', MAX = Number(process.env.MAX ?? 40);
 const TOKEN = 'Bn'.repeat(16);
 
-function portFree(port) {
-  return new Promise((ok) => { const s = net.createServer().once('error', () => ok(false)).once('listening', () => s.close(() => ok(true))).listen(port, '127.0.0.1'); });
-}
-/** A stand-in Super Productivity on 127.0.0.1:3876 (only the requests calendar.mjs makes). */
+/** A stand-in Super Productivity on a free port of 127.0.0.1 chosen at start, never the real one's (3876): the sidecar
+ *  is pointed at it by ROAMIES_SP_PORT (test-only). Only the requests calendar.mjs makes. */
 function startSP() {
   const app = { tasks: new Map(), seq: 0 };
   const server = http.createServer((req, res) => {
@@ -141,7 +138,7 @@ function startSP() {
     });
   });
   app.add = (o) => { const t = { id: `sp${++app.seq}`, isDone: false, timeEstimate: 0, tagIds: [], projectId: 'INBOX_PROJECT', notes: '', created: NOW, ...o }; app.tasks.set(t.id, t); return t; };
-  return new Promise((ok, no) => { server.once('error', no); server.listen(3876, '127.0.0.1', () => { app.close = () => new Promise((r) => server.close(r)); ok(app); }); });
+  return new Promise((ok, no) => { server.once('error', no); server.listen(0, '127.0.0.1', () => { app.port = server.address().port; app.close = () => new Promise((r) => server.close(r)); ok(app); }); });
 }
 /** The stand-in Anthropic for a dry run: "Open Safari." is answered with the open tool, everything else with a line. */
 function startStandIn() {
@@ -169,7 +166,7 @@ function startStandIn() {
 const FILES = { 'segment.py': '# The segment step splits each image into cells.\n', 'README.md': '# Thesis\n\nThe image pipeline for chapter 2.\n', 'methods.md': '# Methods\n\nCells were imaged on the confocal.\n', methods: 'Methods, the short version.\n', 'src/data_loader.py': '# Loads the images.\n', 'src/plot_figures.py': '# Plots the figures.\n', 'pipeline/config.yaml': 'steps: [segment, measure]\n', 'logs/old-run.log': 'old\n' };
 const NOTES = { 'Lab meeting.md': '# Lab meeting\n\nBring the slides.\n', 'Confocal booking.md': '# Confocal booking\n\nThursdays 9 to 11.\n', 'Antibodies.md': '# Antibodies\n\nThe antibody dilution is 1:500.\n', 'Daily/2026-11-25.md': '## Plan\n- [ ] Budget review\n' };
 
-function makeHome(set, modelPort) {
+function makeHome(set, modelPort, spPort) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join('/private/tmp', `both-${set}-`)));
   const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin'), dir = path.join(home, 'Documents', 'roamies-pi'), vault = path.join(home, 'Documents', 'roamies-vault'), project = path.join(home, 'Projects', 'thesis');
   for (const d of [tmp, bin, dir, path.join(vault, '.obsidian'), path.join(home, '.gg', 'sidekick'), project]) fs.mkdirSync(d, { recursive: true });
@@ -180,7 +177,7 @@ function makeHome(set, modelPort) {
   fs.writeFileSync(path.join(bin, 'open'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${opened}'\n`, { mode: 0o755 });
   for (const [rel, text] of Object.entries(FILES)) { fs.mkdirSync(path.dirname(path.join(project, rel)), { recursive: true }); fs.writeFileSync(path.join(project, rel), text); }
   for (const [rel, text] of Object.entries(NOTES)) { fs.mkdirSync(path.dirname(path.join(vault, rel)), { recursive: true }); fs.writeFileSync(path.join(vault, rel), text); }
-  const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', USER: process.env.USER ?? 'bench', ROAMIES_VERSION: '0.0.0', BENCH_NOW: String(NOW), ROAMIES_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: path.join(tmp, 'hands.jsonl'), FIND_ITEMS: path.join(tmp, 'items.json') };
+  const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', USER: process.env.USER ?? 'bench', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: String(spPort), BENCH_NOW: String(NOW), ROAMIES_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: path.join(tmp, 'hands.jsonl'), FIND_ITEMS: path.join(tmp, 'items.json') };
   fs.writeFileSync(env.FIND_RECORD, ''); fs.writeFileSync(env.FIND_ITEMS, '[]');
   if (REAL) {
     if (!process.env.CC_BIN || !process.env.CC_CONFIG) throw new Error('REAL=1 needs CC_BIN and CC_CONFIG');
@@ -252,7 +249,6 @@ function callsAfter(session, said) {
 }
 
 async function claudeRoute() {
-  if (!await portFree(3876)) throw new Error('127.0.0.1:3876 is in use (Super Productivity running?): the stand-in needs it. Nothing was started.');
   const rows = [];
   let total = 0;
   for (const set of NAMES) {
@@ -262,7 +258,7 @@ async function claudeRoute() {
     sp.add({ title: 'Grant report draft', dueWithTime: at(25, 15), timeEstimate: 3_600_000, deadlineWithTime: at(27, 18) });
     sp.add({ title: 'Thesis chapter 2' });
     const model = REAL ? { port: 1, close() {} } : await startStandIn();
-    const h = makeHome(set, model.port), S = startSide(h);
+    const h = makeHome(set, model.port, sp.port), S = startSide(h);
     console.log(JSON.stringify({ route: 'claude', set, home: h.home, real: REAL }));
     try {
       await S.boot();

@@ -10,6 +10,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { startModel } from './fake-model.mjs';
 import { ASKS } from './script.mjs';
+import { keepErr } from '../test/keeperr.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), SIDECAR = path.join(here, '..');
 const N = Number(process.argv[2] || 40), name = process.argv[3] || 'tokens';
@@ -21,7 +22,7 @@ const home = `/tmp/lean/home-${name}`;
 fs.rmSync(home, { recursive: true, force: true });
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true });
 fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true });
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.1.34' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.1.34', ROAMIES_SP_PORT: '1' };
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
@@ -36,7 +37,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: SIDECAR, env: { ...env, SET: process.env.SET || '{}' }, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
 
-const sidecar = spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'ignore'] });
+const sidecar = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
 let ends = 0, errors = 0;
 readline.createInterface({ input: sidecar.stdout }).on('line', (line) => {
   let m; try { m = JSON.parse(line); } catch { return; }

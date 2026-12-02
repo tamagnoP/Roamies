@@ -18,6 +18,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { keepErr } from './keeperr.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -81,7 +82,7 @@ function makeHome(anthropicPort, localPort) {
   for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "$@" >> ${JSON.stringify(path.join(home, 'opened.txt'))}\n`, { mode: 0o755 });
   const dir = path.join(home, 'Documents', 'roamies-pi');
   fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
-  const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0' };
+  const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
     import { AuthStorage } from '@kenkaiiii/gg-core';
@@ -98,7 +99,7 @@ function makeHome(anthropicPort, localPort) {
 
 function start(home, env, script = 'sidekick.mjs', cwd = SIDECAR) {
   const out = [];
-  const side = spawn(process.execPath, [script], { cwd, env, stdio: ['pipe', 'pipe', 'ignore'] });
+  const side = keepErr(spawn(process.execPath, [script], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } out.push(m); });
   const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
   const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
@@ -227,6 +228,7 @@ try {
     const { home, env } = makeHome(anthropic.port, local.port); homes.push(home);
     const outDir = path.join(home, 'bundle');
     execFileSync('bash', [path.join(SIDECAR, 'bundle.sh')], { cwd: SIDECAR, env: { ...process.env, OUT: outDir }, stdio: ['ignore', 'ignore', 'inherit'] });
+    assert.ok(!fs.readFileSync(path.join(outDir, 'sidekick.mjs'), 'utf8').includes('ROAMIES_SP_PORT'), 'ROAMIES_SP_PORT is compiled out of the bundle'); // the owner, 2026-12-02
     const s = start(home, { ...env, ROAMIES_NET_OBSERVE: '1', ROAMIES_NET_TRY: 'example.org' }, path.join(outDir, 'sidekick.mjs'), outDir);
     let timer;
     try {

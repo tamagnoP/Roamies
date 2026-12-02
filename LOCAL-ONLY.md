@@ -2648,7 +2648,9 @@ request fails with a network error before any reply; and in private mode. A slow
 - `showcase/tauri/src-tauri/src/sidecar.rs`, `main.rs`, `voice.rs` (Local-only build): the shell takes the switches
   that exist only for tests out of the environment of the sidecar and the helpers it starts (`TEST_ONLY_ENV`:
   `ROAMIES_FAKE_CLAUDE`, `ROAMIES_COMPACT_AT`, `ROAMIES_THINKING`, `ROAMIES_USAGE`, `ROAMIES_VOICE_DRYRUN`,
-  `ROAMIES_VOICE_DRYRUN_TEXT`, `BENCH_NOW` (the bench's clock, read only by `bench/clock.mjs`, which the app never loads); `ROAMIES_DATA_DIR` in release builds; `ROAMIES_SESSION` and `ROAMIES_LAUNCH` outside
+  `ROAMIES_VOICE_DRYRUN_TEXT`, `ROAMIES_SP_PORT` (the port of a test's stand-in Super Productivity, read only by an
+  unbundled sidecar and compiled out of the bundle; the owner, 2026-12-02: a test never holds or reaches the real
+  127.0.0.1:3876, so the run tests give a stand-in's port, or 1 where nothing listens), `BENCH_NOW` (the bench's clock, read only by `bench/clock.mjs`, which the app never loads); `ROAMIES_DATA_DIR` in release builds; `ROAMIES_SESSION` and `ROAMIES_LAUNCH` outside
   Linux), and reads `ROAMIES_NODE` in debug builds only. `bench/realrun.sh` therefore runs a debug bundle.
   Since 2026-11-27 19:01 (the owner) it also takes out, for the sidecar and every helper (`clean_env`), `NODE_OPTIONS`,
   `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` in both cases, `NODE_EXTRA_CA_CERTS`,
