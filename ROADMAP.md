@@ -2694,6 +2694,9 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   language model made on the Mac) is in the recogniser bench; both models count as "supported", not "installed", for
   the bench binary, and `my-recordings/` isn't there yet, so the comparison waits for his run and his recordings. The
   Whisper report waits for his yes.
+- **2026-12-01, step B accepted**, with the small words left out of the word list; `hearing` merged into `next`. Next,
+  on their own branch and merged when their tests pass: the orb test's flake and memory's "You know N things about …"
+  line with `ownerName`.
 
 ## 6. Still to test
 
