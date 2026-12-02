@@ -45,6 +45,26 @@ const WAITING_CLAIM = /^(?:(?:yes|no|nope|sir) )*(?:nothing|nothing new|nothing 
 const LEFT_CLAIM = /\b(?:nothing|no requests?|\d+ requests?|one request|a request|requests) (?:has |have |had )?(?:left|gone out|went out|been sent|was sent|were sent)\b|\bleft (?:the|this|your) mac today\b/;
 const CHECK_CLAIM = /^(?:(?:yes|yep|sir) )*(?:everything|all systems?|it all|all) (?:is |are |looks |seems |appears )?(?:all right|alright|fine|ok|okay|good|in order|working|running|go|well)(?: (?:sir|here|on my end|on my side))?$/;
 const ASKED_CHANGE = /\b(?:tick|mark|cross|check off|done|remove|clear|drop|unschedule|book|schedule|move|reschedule|cancel)\b/;
+// The owner, 2026-12-02 (the end-to-end pass): the check applies only when his request asks for a change, or the reply
+// says something was changed in this request; a reply that recounts yesterday or an earlier request is left alone.
+// The kinds of claim that say something was changed (the other three are answers only the app can give: checked always).
+export const CHANGE_KINDS = Object.freeze(new Set(['todo', 'stand', 'mission', 'missionClosed', 'review']));
+const CHANGE_ASK = /\b(?:tick|mark|cross|check off|done|remove|clear|drop|unschedule|book|schedule|move|reschedule|cancel|delete|finish|finished|complete|completed|sorted|close|open|bring up|hide|put away|stand down|quiet|review|take (?:it |that |this )?off|put)\b/;
+const ABOUT_ASK = /^(?:is|are|was|were|did|does|do (?:i|you|we)|has|have|had|what|whats|which|when|where|why|how|who|anything|any)\b/; // a question about how things are
+const POLITE_ASK = /^(?:(?:can|could|would|will) you|please|would you mind|(?:is|would) it (?:be )?possible)\b/; // a request put as a question
+const EARLIER_ASK = /\b(?:yesterday|earlier|before|last (?:time|night|week|request|one)|this morning|so far|what did you|what have you done|did you|have you|what was|what were|was (?:anything|it|there)|were (?:any|they|there))\b/;
+const EARLIER = /\b(?:yesterday|earlier|before|previously|last (?:time|night|week|request|one)|this morning|a moment ago|(?:a|an|one|two|\d+) (?:minutes?|hours?|days?) ago|on (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/;
+const NOW_SAID = /\b(?:now|ive|i have|im|i am|ill|i will|has been|have been)\b/;
+const PRESENT = /\b(?:is|are|its|thats|being)\b/;
+const PAST = /\b(?:was|were|had|did|i [a-z]+ed|i (?:took|brought|stood|put|made|set|sent|got|ran|wrote|kept|left|gave|told|went|saw|shut|hid))\b/;
+const words = (t) => flat(t).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+/** Whether his words ask for a change: a change word, in a request rather than a question about how things are. */
+export function asksChange(asked) { const s = words(asked); return CHANGE_ASK.test(s) && (POLITE_ASK.test(s) || !ABOUT_ASK.test(s)); }
+/** Whether his words ask about yesterday or an earlier request ("what did you just do?"). */
+export const asksEarlier = (asked) => EARLIER_ASK.test(words(asked));
+/** Whether a sentence recounts an earlier time: it names one, or it is in the past alone; never one that says "now",
+ *  "I've", "I'll" or "has been". */
+export function recounts(sentence) { const s = words(sentence); return !NOW_SAID.test(s) && (EARLIER.test(s) || (PAST.test(s) && !PRESENT.test(s))); }
 const flat = (s) => String(s ?? '').toLowerCase().replace(/['’`]/g, '').replace(/\*|_|`/g, '').replace(/\s+/g, ' ').trim();
 /** Whether text is about the to-do list or the calendar: their words, or a to-do's title. */
 export function aboutList(text, titles = []) {
@@ -90,11 +110,16 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
   const out = (text) => { if (!text) return; const t = gap && /^\S/.test(text) ? ` ${text}` : text; emit(t); lastOut = t; gap = false; if (text.trim()) said = true; };
   // The reply so far, or what he asked, is about the list or the calendar.
   let about = (() => { try { return aboutList(asked, titles()) || ASKED_CHANGE.test(flat(asked)); } catch { return false; } })();
+  // The owner, 2026-12-02: no change asked for, a claim of a change is held only when it says it happened now; a
+  // reply to a question about yesterday or an earlier request is a recount, and none of its claims of a change is.
+  const changeAsked = (() => { try { return asksChange(asked); } catch { return true; } })();
+  const recount = !changeAsked && (() => { try { return asksEarlier(asked); } catch { return false; } })();
   /** What can go on goes, in order: everything up to the first claim nothing has backed yet. */
   const drain = () => { while (queue.length && (!queue[0].kind || done.has(queue[0].kind))) out(queue.shift().text); };
   function sentence(text) {
     let kind = null;
     try { const t = titles(); kind = claimOf(text, t, { context: about }); about ||= aboutList(text, t); } catch { kind = null; }
+    if (kind && CHANGE_KINDS.has(kind) && !changeAsked && (recount || recounts(text))) { log('claim_left', { kind, why: recount ? 'asked about earlier' : 'recounts' }); kind = null; }
     queue.push({ text, kind });
     drain();
   }

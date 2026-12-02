@@ -1621,7 +1621,14 @@ haven't stood down: nothing was stopped. Say "stand down" if you want that." or 
 "bring up Mission Control" if you want it." Every other sentence goes on as it comes, a sentence at a time (the
 voice already speaks a sentence at a time, so it is not later; the bubble's text now appears a sentence at a time).
 A short "Done." counts as a claim only when the request or the reply so far is about the list or the calendar.
-Logged as `claim_replaced {kind}`. Not covered: the local route (it has its own checks), and claims about anything
+Logged as `claim_replaced {kind}`. Since 2026-12-02 (the owner, after the end-to-end pass), a claim of a change is held
+only when his request asks for a change (a change word, in a request rather than a question about how things are:
+"mark it done", "could you go quiet?", not "is anything from yesterday done already?"), or the sentence says it
+happened now. A reply to a question about yesterday or an earlier request ("what did you just do?", "what was left
+open yesterday?") is a recount, and none of its claims of a change is held; with no change asked, neither is a
+sentence that names an earlier time or is in the past alone ("I moved it to Thursday"), unless it says "now", "I've",
+"I'll" or "has been". Logged as `claim_left {kind, why}`. The answers only the app can give ("nothing is waiting",
+"everything is fine", "nothing left the Mac") are held in every request, as before. Not covered: the local route (it has its own checks), and claims about anything
 else.
 
 **Undo snapshots.** Before a "Can edit" hand-off, Roamies saves the project as it is: the tracked files with their

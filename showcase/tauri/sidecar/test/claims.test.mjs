@@ -3,7 +3,7 @@
 // request to have done it; never done, it is replaced by the app's line. The replies seen on 28 November among them.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CLAIM_LINES, CONFIRMS, aboutList, claimOf, createClaimGate } from '../claims.mjs';
+import { CLAIM_LINES, CONFIRMS, aboutList, asksChange, asksEarlier, claimOf, createClaimGate, recounts } from '../claims.mjs';
 
 const T = ['Test number one', 'Report'];
 // ---- 1. what is a claim
@@ -63,6 +63,42 @@ function gate(asked = '') { const out = [], logs = []; const g = createClaimGate
   assert.equal(text(), `${CLAIM_LINES.stand} Call me when you need me.`);
   const m = gate(); m.g.push('Sure. Bringing up Mission Control.'); m.g.end(); assert.equal(m.text(), `Sure. ${CLAIM_LINES.mission}`);
 }
+// ---- the owner, 2026-12-02 (the end-to-end pass): the claim line never goes into a reply that only recounts. The
+// three replies of the pass, as sentences of their shape (their words weren't logged and the transcripts are deleted).
+{
+  // "What was left open yesterday?": he named the open item with no tool; a sentence about what was moved then
+  const r = gate('What was left open yesterday?');
+  r.g.push("Yesterday's open item was to ask Anna who presents the poster at the retreat. The budget review was moved to Monday. Test number one was marked done in the afternoon.");
+  assert.deepEqual(r.g.end(), []); assert.equal(r.text(), "Yesterday's open item was to ask Anna who presents the poster at the retreat. The budget review was moved to Monday. Test number one was marked done in the afternoon.");
+  assert.deepEqual(r.logs.map(([k]) => k), ['claim_left'], 'logged as left, once a sentence');
+  // "Is anything from yesterday done already?"
+  const d = gate('Is anything from yesterday done already?');
+  d.g.push('Yes: Test number one is done, and its block is off your calendar. The report is still open.');
+  assert.deepEqual(d.g.end(), []); assert.equal(d.text(), 'Yes: Test number one is done, and its block is off your calendar. The report is still open.');
+  // "what did you just do?", after "show my list" that code ended in one call
+  const j = gate('what did you just do?');
+  j.g.push("I saved a reminder to call the bank tomorrow at nine and moved it to Thursday after it first came out on the wrong day. I've put your list on screen. Mission Control is open.");
+  assert.deepEqual(j.g.end(), []); assert.ok(!j.text().includes(CLAIM_LINES.todo) && !j.text().includes(CLAIM_LINES.mission), j.text());
+}
+// still replaced: a change asked for and not made, in the past or not; a change claimed now with none asked
+for (const [asked, said, kind] of [
+  ['mark the report done', 'I marked the report done.', 'todo'],
+  ['could you take the report off the calendar?', 'The report is off your calendar.', 'todo'],
+  ['Could you go quiet for a while?', 'Standing down.', 'stand'],
+  ["how's my day looking?", "I've moved the report to Friday.", 'todo'],
+  ["how's my day looking?", 'The report is now done.', 'todo'],
+  ['', 'Test number one is marked as dropped.', 'todo'],
+  ['what did you just do?', 'Nothing is waiting.', 'waiting'],
+]) { const g = gate(asked); g.g.push(said); assert.deepEqual(g.g.end(), [kind], `${asked} → ${said}`); }
+// left: no change asked, and the sentence is a recount
+for (const [asked, said] of [["how's my day looking?", 'I moved the report to Friday yesterday.'], ["how's my day looking?", 'Test number one was dropped this morning.'], ['tell me about the budget', 'The budget review was moved to Monday.']]) {
+  const g = gate(asked); g.g.push(said); assert.deepEqual(g.g.end(), [], `${asked} → ${said}`);
+}
+assert.ok(asksChange('mark the report done') && asksChange('Could you go quiet for a while?') && asksChange('please drop the report') && asksChange('that one is sorted'));
+assert.ok(!asksChange('Is anything from yesterday done already?') && !asksChange('What was left open yesterday?') && !asksChange('what did you just do?') && !asksChange('what is on my list?'));
+assert.ok(asksEarlier('what did you just do?') && asksEarlier('What was left open yesterday?') && !asksEarlier('mark it done'));
+assert.ok(recounts('The budget review was moved to Monday.') && recounts('I moved it yesterday.') && !recounts("I've moved it to Friday.") && !recounts('It was moved and is now on Friday.') && !recounts('The report is done.'));
+
 // the tools that back each kind
 assert.ok(CONFIRMS.todo.has('update_commitment') && CONFIRMS.todo.has('unschedule_block') && CONFIRMS.stand.has('stand_down') && CONFIRMS.mission.has('open_mission_control'));
 assert.ok(!CONFIRMS.todo.has('open') && !CONFIRMS.todo.has('list_commitments'), 'reading the list backs no change');
