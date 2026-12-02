@@ -18,7 +18,9 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
-import { keepErr } from './keeperr.mjs';
+import { errText, keepErr } from './keeperr.mjs';
+
+const NO_SP_PORT = new URL('./nospport.mjs', import.meta.url).pathname;
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -97,9 +99,9 @@ function makeHome(anthropicPort, localPort) {
   return { home, env };
 }
 
-function start(home, env, script = 'sidekick.mjs', cwd = SIDECAR) {
+function start(home, env, script = 'sidekick.mjs', cwd = SIDECAR, pre = []) {
   const out = [];
-  const side = keepErr(spawn(process.execPath, [script], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+  const side = keepErr(spawn(process.execPath, [...pre, script], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } out.push(m); });
   const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
   const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
@@ -229,7 +231,8 @@ try {
     const outDir = path.join(home, 'bundle');
     execFileSync('bash', [path.join(SIDECAR, 'bundle.sh')], { cwd: SIDECAR, env: { ...process.env, OUT: outDir }, stdio: ['ignore', 'ignore', 'inherit'] });
     assert.ok(!fs.readFileSync(path.join(outDir, 'sidekick.mjs'), 'utf8').includes('ROAMIES_SP_PORT'), 'ROAMIES_SP_PORT is compiled out of the bundle'); // the owner, 2026-12-02
-    const s = start(home, { ...env, ROAMIES_NET_OBSERVE: '1', ROAMIES_NET_TRY: 'example.org' }, path.join(outDir, 'sidekick.mjs'), outDir);
+    // the bundle ignores ROAMIES_SP_PORT: test/nospport.mjs, loaded first, refuses its connections to 127.0.0.1:3876
+    const s = start(home, { ...env, ROAMIES_NET_OBSERVE: '1', ROAMIES_NET_TRY: 'example.org' }, path.join(outDir, 'sidekick.mjs'), outDir, ['--import', NO_SP_PORT]);
     let timer;
     try {
       await sleep(3000); s.tell({ type: 'ui_ready' }); s.beat(); timer = setInterval(s.beat, 1000); await sleep(1500);
@@ -238,6 +241,8 @@ try {
       s.tell({ type: 'net_try' }); await sleep(2000);
       assert.deepEqual(kinds(s.logText, 'net_seen'), [], 'ROAMIES_NET_OBSERVE does nothing in the bundle');
       assert.deepEqual(kinds(s.logText, 'net_refused'), [], 'ROAMIES_NET_TRY does nothing in the bundle');
+      await s.waitFor(() => errText().includes('nospport: refused a connection to port 3876'), 20_000, 'the bundle\'s sync with 127.0.0.1:3876 is refused before it is made');
+      assert.doesNotMatch(s.logText(), /calendar_failed \{[^}]*"reached":true/, 'nothing answered it');
     } finally { clearInterval(timer); try { s.side.kill('SIGKILL'); } catch { /* gone */ } }
   }
   console.log(`  observing run: ${globalThis.observed.table.size} addresses; sign-in's npm download ${globalThis.observed.signIn ? 'asked first, tried only after the yes (refused in this mode)' : 'not tried'}; as shipped: refused, logged, said once; bundled: switches inert`);

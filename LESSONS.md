@@ -188,3 +188,17 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   and the sidecar is pointed at it by a test-only switch (`ROAMIES_SP_PORT`); every run test gives that switch (1
   where no stand-in is wanted), and `test/standins.test.mjs` checks it. A check that must not run while one of his
   apps is open stops on it (`lsof … && exit`), never only reports it.
+
+## A bundled sidecar in a test that reached Super Productivity's real port (2026-12-02)
+
+- **What went wrong:** since 2026-11-28, the bundled sidecar in `netguard-run` (part 3) has sent its start-up
+  `GET /health` to 127.0.0.1:3876 at every full run, and still did after the stand-ins were moved off that port; when
+  his Super Productivity was open, his app would have answered it (no token was sent: the throwaway home has none).
+  And while checking the fix I sent one `GET /health` to his app myself with `curl`, as a control outside the sandbox.
+- **Why:** the fix covered every sidecar that reads `ROAMIES_SP_PORT`, and I wrote in the report that `bench/run.mjs`
+  ran the bundle, without reading it; the two that do run it, `netguard-run` and `bench/relay.mjs`, were not looked
+  for. The control was typed as a quick comparison, not as a request to his app.
+- **Do differently:** for a rule about where a process may connect, list every process the tests and benches start
+  (`grep spawn`), bundled ones included, and give each the same block (`test/nospport.mjs`); and run every check that
+  could touch one of his ports inside a sandbox that denies that port, the control too.
+

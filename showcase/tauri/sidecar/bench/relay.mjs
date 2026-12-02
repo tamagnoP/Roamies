@@ -43,7 +43,8 @@ execFileSync('/opt/homebrew/bin/node', ['--input-type=module', '-e', `
 `], { cwd: REPO_SIDECAR, env, stdio: 'ignore' });
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: true, allowActions: false, voice: true, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: process.env.MEASURE_LOOK || 'jarvis', introDone: true, replies: mode === 'kokoro' || mode === 'system' ? 'voice' : 'text' }));
 
-const sidecar = spawn(NODE, [script], { cwd: path.dirname(script), env, stdio: ['pipe', 'pipe', 'ignore'] });
+// the bundle ignores ROAMIES_SP_PORT: test/nospport.mjs, loaded first, refuses its connections to 127.0.0.1:3876 (the owner, 2026-12-02)
+const sidecar = spawn(NODE, ['--import', path.join(REPO_SIDECAR, 'test', 'nospport.mjs'), script], { cwd: path.dirname(script), env, stdio: ['pipe', 'pipe', 'ignore'] });
 const sent = []; const kinds = {}; let audio = 0, replyEnds = 0;
 const tape = fs.createWriteStream(path.join(OUT, `${name}.tape.jsonl`));
 // Feature 24, fix 6: the page rebuilds the sidecar asks for (MEASURE_PAGE_REBUILD_MINUTES sets the setting), and when
