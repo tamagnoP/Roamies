@@ -668,7 +668,8 @@ faces, hands, acts and sounds are deleted. The credit stays: "Based on Roamies b
   painted at most 30 times a second. The dial is drawn again every five minutes and when a block starts or ends,
   nothing in between (one timer). With macOS's Reduce Motion on, each state is drawn once and holds still. Measured
   without a screen (`test/orb.test.mjs`): no frame in 20 s at rest in each still state; 50 to 62 paints in 2 s while
-  listening, with the page at 60 frames a second.
+  listening, with the page at 60 frames a second. The orb has no eyes, so its face never blinks (2026-12-01): an
+  unseen blink used to keep the page drawing for a second after about one change in twenty.
 - **Its size** is `orb.size` (points, 80 to 140, default 100); the panel's size picker (Default, Small, Cursor) is
   gone. While it draws on screen or works in another app it becomes a small reticle (26 points) whose centre is the
   pen's tip, as the pointer form was.

@@ -199,6 +199,7 @@
     create(env) {
       const m = new R.Mover(env, { speed: 95, accel: 2.4 });
       const face = new R.Face(); // where it looks: the agent layer still keeps it, and the orb has no face to show it
+      face.nextBlink = Infinity; // no eyes, so no blink: a blink would keep the frame loop going a second (agent.js `still`)
       const sq = new R.Spring(170, 8); // a press's little squeeze
       let size = SIZE.default, form = 'default', userForm = 'default', lastEnv = null, t = 0;
       let stood = false, queued = 0, mark = '', pi = false, dial = null, hearing = false, level = 0, win = null;

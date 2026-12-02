@@ -125,6 +125,12 @@ const images = (ops) => ops.filter((o) => o.op === 'image').length;
     assert.equal(await p.tick(10), 0, `${JSON.stringify(msg)}: then still`);
   }
   assert.equal(p.R.orbSprites, 1);
+  // the orb has no eyes: its face never blinks, so a blink never keeps the frame loop going after a wake (the flake of
+  // "drawn once or twice", 2026-12-01: one wake in about twenty ran a second longer)
+  p.agent.think('a while'); let blinked = 0;
+  for (let i = 0; i < 30 * 60; i++) { await p.tick(1 / 60); if (p.creature.face.blinkT >= 0) blinked++; }
+  assert.equal(blinked, 0, 'no blink in 30 s of frames');
+  p.agent.hush(); await p.tick(4);
   // the moving states: thinking while a request runs; the orb in the listening state (no bubble: the pill by the
   // cursor on macOS) is painted at most 30 times a second though the page runs at 60
   p.agent.think('reading the file'); await p.tick(0.5);

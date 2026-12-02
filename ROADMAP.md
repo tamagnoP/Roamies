@@ -2697,6 +2697,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 - **2026-12-01, step B accepted**, with the small words left out of the word list; `hearing` merged into `next`. Next,
   on their own branch and merged when their tests pass: the orb test's flake and memory's "You know N things about …"
   line with `ownerName`.
+- **2026-12-01, the orb's flake and the memory line** (branch `fixes-orb-memory`): the orb's face never blinks (it
+  has no eyes; an unseen blink kept the frame loop going a second after one wake in about twenty, failing "drawn once
+  or twice"). Item 6's point 2 (step 6, not built) now reads "You know N things about <name>." with `ownerName`, or
+  "the owner" when it is empty, never the Mac account's name; corrected in the catalogue plan report.
 
 ## 6. Still to test
 
