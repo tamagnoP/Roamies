@@ -2707,6 +2707,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   revisions and the Python packages into a new environment outside the repo, under 1 GB). Also narrowing (tool groups,
   against the catalogue plan's keyword lists) and a second opinion on the model's changing calls. Nothing built in the
   app. Plan, his words and the frozen example sets: `2026-12-02_1022_meaning-model-bench-plan.md`.
+  Result (`2026-12-02_1135_meaning-model-bench.md`): no candidate earns a place for the actions (the table takes 59
+  of 60 shouldA; the similarity candidates each matched one must-not sentence, SetFit at ≥ 0.8 named nothing); the
+  catalogue plan's keyword lists beat every candidate at narrowing (0 wrong groups); as a second opinion only
+  NLEmbedding spoke under the fixed rules (0 needless questions, 2 of 4 wrong calls caught; the 2026-11-28 "tick off"
+  not caught). Everything downloaded is in `~/roamies-meaning-bench` (984 MB). Waits for his reading.
 
 ## 6. Still to test
 
