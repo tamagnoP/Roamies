@@ -2701,6 +2701,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   has no eyes; an unseen blink kept the frame loop going a second after one wake in about twenty, failing "drawn once
   or twice"). Item 6's point 2 (step 6, not built) now reads "You know N things about <name>." with `ownerName`, or
   "the owner" when it is empty, never the Mac account's name; corrected in the catalogue plan report.
+- **2026-12-02, the meaning-model bench (report only, branch `meaning-bench`):** a local meaning model between the
+  meaning table and the model, measured on the bench: Apple's NLEmbedding (only if on the Mac without a download),
+  plain similarity and SetFit on all-MiniLM-L6-v2 / bge-small-en-v1.5 (his yes to download those two at pinned
+  revisions and the Python packages into a new environment outside the repo, under 1 GB). Also narrowing (tool groups,
+  against the catalogue plan's keyword lists) and a second opinion on the model's changing calls. Nothing built in the
+  app. Plan, his words and the frozen example sets: `2026-12-02_1022_meaning-model-bench-plan.md`.
 
 ## 6. Still to test
 
