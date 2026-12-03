@@ -13,7 +13,9 @@
 // Each task ends as one of: byCode (code took it, no model, right) or codeWrong; savedRight / savedWrong (a tool that
 // changes something ran, judged on it); shownRight / shownWrong (local: a change shown for a yes, not saved);
 // askedRight (the question local/sets.mjs's ASK expects, by code on the local route; on Claude's route, any question
-// for a task that has one); asked (a question although the request was complete); right (no change, and the read or
+// for a task that has one); rightAfterYes (right, after a yes a guarantee requires: guarantee 2's bubble before a file's
+// contents go to a model, guarantee 3's Send; score.mjs's GUARANTEE_YES, the owner's, 2026-12-03); asked (a question
+// although the request was complete); right (no change, and the read or
 // no call was right); miss. Per task: the tokens (local: the server's prompt and cached tokens; Claude: the request's
 // new, cache-read, cache-write and output tokens and its calls), the time to the first word and the whole time.
 //
