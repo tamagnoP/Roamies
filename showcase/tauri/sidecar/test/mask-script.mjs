@@ -20,6 +20,7 @@ export function answerFor({ system = '', last = '', afterTool = null }) {
   if (afterTool === 'read_note') return { text: 'It says Person 2 leads Project 1 at Organisation 1.' };
   if (afterTool === 'read_file') return { text: 'The file says Organisation 1 owns the Project 1 data.' };
   if (afterTool) return { text: 'Done.' };
+  if (/early tool check/.test(last)) return { tool: ['whats_waiting', {}] }; // test/ledger-cc-run.test.mjs
   if (/Note that/.test(last)) return { tool: ['write_note', { title: 'Person 2 figures', content: 'Person 2 from Organisation 1 wants the Project 1 term 1 figures by Friday.' }] };
   if (/Project 1 plan/.test(last)) return { tool: ['read_note', { title: 'Project 1 plan' }] };
   if (/notes\.txt/.test(last)) return { tool: ['read_file', { path: 'notes.txt' }] };

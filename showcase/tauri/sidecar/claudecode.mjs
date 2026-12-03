@@ -130,7 +130,10 @@ class SdkMessageMapper {
   turn = 0; totalUsage = { inputTokens: 0, outputTokens: 0 }; lastAssistant; syntheticError;
   #current; #startedAt; #stopReason = 'end_turn'; #usage = { inputTokens: 0, outputTokens: 0 };
   #messageId = null; // Local-only build (the owner's second queue, item 4): the message the stream is on, for turn_end's toolCalls
+  #open = false; // Local-only build (round 2, 2026-12-03): a model call has started and not ended (its usage so far is #usage)
   constructor(o) { this.o = o; }
+  /** Local-only build (round 2): the usage of a model call that started and never ended (stopped mid-stream), else null. */
+  openUsage() { return this.#open ? { ...this.#usage } : null; }
   unpairedToolCalls() {
     const last = this.o.messages.at(-1);
     if (last?.role !== 'assistant' || typeof last.content === 'string') return [];
@@ -158,7 +161,7 @@ class SdkMessageMapper {
   }
   #stream(e) {
     switch (e.type) {
-      case 'message_start': this.#startedAt ??= Date.now(); this.#stopReason = 'end_turn'; this.#usage = toUsage(e.message?.usage); this.#messageId = e.message?.id == null ? null : String(e.message.id); return [];
+      case 'message_start': this.#startedAt ??= Date.now(); this.#stopReason = 'end_turn'; this.#usage = toUsage(e.message?.usage); this.#messageId = e.message?.id == null ? null : String(e.message.id); this.#open = true; return [];
       case 'content_block_delta': {
         const d = e.delta ?? {};
         if (d.type === 'text_delta') return [{ type: 'text_delta', text: String(d.text) }];
@@ -168,6 +171,7 @@ class SdkMessageMapper {
       }
       case 'message_delta': this.#stopReason = toStopReason(e.delta?.stop_reason); this.#usage = toUsage(e.usage); return [];
       case 'message_stop': {
+        this.#open = false;
         this.turn++;
         const completedAt = Date.now(), startedAt = this.#startedAt ?? completedAt, usage = this.#usage;
         addUsage(this.totalUsage, usage);
@@ -457,6 +461,10 @@ async function* claudeCodeLoop(messages, o) {
   if (aborted) onAbort(); else o.signal?.addEventListener('abort', onAbort, { once: true });
 
   let hitMaxTurns = false, modelUsage = null;
+  // Local-only build (round 2, 2026-12-03): a request ended early (Stop, an action tool, stand down, talking over it)
+  // still sent the model calls it started. The calls that end after the stop, and one stopped mid-stream, are counted
+  // here and given once the run is over (late_usage), so the ledger and the log don't record them as nothing.
+  const late = [];
   try {
     for await (const item of channel) {
       if (item.kind === 'wake') continue;
@@ -468,7 +476,7 @@ async function* claudeCodeLoop(messages, o) {
       }
       const message = item.message;
       // After Stop, keep the transcript in step until Claude Code reports the interrupted result, but stop emitting.
-      if (aborted) { if (message.type === 'result') break; mapper.handle(message); continue; }
+      if (aborted) { if (message.type === 'result') break; for (const ev of mapper.handle(message)) if (ev.type === 'turn_end') late.push(ev.usage); continue; }
       if (message.type === 'result' && message.modelUsage) modelUsage = message.modelUsage;
       if (message.type !== 'result') { yield* mapper.handle(message); continue; }
       if (message.subtype === 'error_max_turns') { hitMaxTurns = true; break; }
@@ -486,6 +494,8 @@ async function* claudeCodeLoop(messages, o) {
     q?.close();
   }
   if (aborted) mapper.pairDanglingToolCalls(INTERRUPTED_NOTE);
+  { const open = aborted ? mapper.openUsage() : null; if (open) { late.push(open); addUsage(mapper.totalUsage, open); } }
+  if (late.length) { const usage = { inputTokens: 0, outputTokens: 0 }; for (const u of late) addUsage(usage, u); yield { type: 'late_usage', calls: late.length, usage }; }
   // No result seen: the session's totals are unknown until the next one.
   const own = modelUsage ? ownUsage(modelUsage, o.usageBefore, mapper.totalUsage, o.model) : { totals: null, extra: null };
   o.onTotals?.(own.totals);
