@@ -35,7 +35,7 @@ for (const r of ROWS.filter((x) => x.group)) assert.ok(LOCAL_NAMES.includes(r.na
 assert.deepEqual(SERVER_NAMES, ROWS.filter((r) => r.kind === 'server').map((r) => r.name));
 // the phrases answered by code with no tool and no meaning key have action rows of their own (the owner, 2026-12-03)
 assert.deepEqual(ROWS.filter((r) => r.kind === 'action' && !r.meaning).map((r) => r.name), [...PHRASE_ACTIONS]);
-assert.equal(ROWS.length, 51);
+assert.equal(ROWS.length, 53);
 // the check: a tool with no row, a row with no tool
 assert.deepEqual(check({ claude: [...ROWS.filter((r) => r.kind === 'tool').map((r) => r.name), 'new_tool'] }).missing, ['new_tool'], 'a tool with no row');
 assert.deepEqual(check({ claude: ROWS.filter((r) => r.kind === 'tool' && r.name !== 'draw').map((r) => r.name) }).extra, ['draw'], 'a row with no tool');

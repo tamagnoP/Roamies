@@ -724,12 +724,15 @@ running behind it.
   built by code (`mission.mjs`) from what Roamies already has: the ledger, state.json, memory, the calendar, pi's
   records, the settings, and the memory per process the shell reads (`memory.rs`). Today's dial is the working day
   (`calendar.dayStart` to `dayEnd`), with its blocks, the lunch break and the now line.
-- **The Tools page** (round 2, item 2; the catalogue plan's step 2): every tool, on Claude's route or the local
+- **The Tools page** (round 2, items 2 and 3; the catalogue plan's steps 2 and 4): every tool, on Claude's route or the local
   route, and every action answered by code, from the catalogue (`catalogue.json`, a row each: what it does, what it
-  needs, its meaning key, whether code does it, its local group). For each: where it is sent and its size there
+  needs, its meaning key, whether code does it, its local group). For each: where it is sent (on Claude's route, in the
+  core set or through the look-up) and its size there
   (characters ÷ 4 of its name, description and arguments as sent, measured when Roamies starts and kept nowhere),
   whether its line is worded by code, its uses and the last day, and the wordings you taught for it. At the top: how
-  many tools go with every request to Claude and to the local model, and their tokens, and whether every tool has a
+  many tools go with every request to Claude (the core set and the look-up), how many are reached through the look-up,
+  and how many go to the local model, with their tokens; the core set's review (see "What goes with each request");
+  and whether every tool has a
   row and every row a tool. The page only shows: a line under its title says that Forget on a wording stays on the
   Settings page (the owner, 2026-12-03). The uses are kept in `state.json`, `"toolUse"`: per row, how often a model
   called it, how often code answered it with no model, and the last day; names and numbers only, never an argument or
@@ -1643,6 +1646,24 @@ and the conversation so far. Two things keep that from growing without end.
   conversation. Its first message is the handover, marked as background: what was decided, what is worth
   remembering, and the open items with their ids, at most 300 words. Part one of the handover, the daily note and
   the to-do list are never in it.
+- **Claude's core set and the look-up** (round 2, item 3; the catalogue plan's step 4, with the owner's answers of
+  2026-12-01). Claude's route sends only the tools in `tools.core` (settings.json; 26 by default, web search among
+  them), and two more that reach the others: `more_tools` (its description lists the others, with the catalogue's line
+  for each; called with a name, it gives that tool's description and arguments as text) and `use_tool` (runs that tool
+  with its arguments). `use_tool` runs the same tool a direct call would, after the same argument check, with the same
+  safeguards (`gateTools`, the safety checks, masking, the one-call ending); it never runs a tool of the core set or
+  itself. The call is shown, logged, checked by the claims check and counted as the tool it ran (the log's `tool` line
+  names it, never `use_tool`). A conversation keeps the core set it started with (its saved file has it), so the tool
+  list never changes during one; a change of `tools.core` takes effect at the next fresh conversation (New Chat or the
+  day's turn). `draw` is outside the default core (the owner, 2026-12-01): a drawing costs one more call to look it up
+  the first time in a conversation. Without `web_search` in `tools.core`, web search is off. `tools.core` doesn't
+  protect anything: a name that isn't a tool's gives the start-up notice and the default list. The local route is
+  unchanged (its own 14 tools). (`lookup.mjs`)
+- **The core set's review.** `state.json` keeps, for Claude's route, each day's model calls and each tool's calls
+  (`"toolDays"`, the last 30 days, names and numbers only) and the first day counted (`"toolSince"`). Once 30 days are
+  counted, Mission Control's Tools page suggests a tool outside the core used in more than 1 call in 20 for the core,
+  and a core tool not called in that time out of it, with the `tools.core` line that would do it. Roamies only
+  suggests; it never writes settings.json.
 
 ## Safeguards
 

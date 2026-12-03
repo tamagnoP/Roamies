@@ -123,10 +123,12 @@ try {
   for (const p of pages(from)) assert.doesNotMatch(JSON.stringify(p), /couldn't be built/, `${p.id} builds`);
   { // round 2, item 2: the Tools page, from the sidecar's own tools: every tool has a row, and every row a tool
     const boxes = pages(from).filter((x) => x.id === 'tools').at(-1).columns.flat(), cat = boxes.find((b) => b.title === 'The catalogue');
-    assert.ok(cat && !cat.tone && /^Every tool has a row, and every row a tool \(51 rows\)\.$/.test(cat.note), `the catalogue and the tools agree (${JSON.stringify(cat)})`);
+    assert.ok(cat && !cat.tone && /^Every tool has a row, and every row a tool \(53 rows\)\.$/.test(cat.note), `the catalogue and the tools agree (${JSON.stringify(cat)})`);
     assert.match(pages(from).filter((x) => x.id === 'tools').at(-1).lead, /to forget one, go to Settings, under Your wordings\.$/, 'where a wording is forgotten');
-    assert.match(boxes.find((b) => b.title === 'What is sent').rows[0].v, /^45 tools, about [\d,]+ tokens$/, 'Claude\'s tools, measured at start');
-    assert.match(boxes.find((b) => b.title === 'What is sent').rows[1].v, /^14 tools, about [\d,]+ tokens$/, 'the local model\'s');
+    assert.match(boxes.find((b) => b.title === 'What is sent').rows[0].v, /^27 tools, about [\d,]+ tokens$/, 'Claude\'s core set and the look-up (round 2, item 3)');
+    assert.match(boxes.find((b) => b.title === 'What is sent').rows[1].v, /^20 tools, about [\d,]+ tokens$/, 'through the look-up');
+    assert.match(boxes.find((b) => b.title === 'What is sent').rows[2].v, /^14 tools, about [\d,]+ tokens$/, 'the local model\'s');
+    assert.match(boxes.find((b) => b.title === 'The core set').note, /^Reviewed once 30 days/);
   }
   // (written once its first sound plays or 8 s on: replies here are text only)
   { const box = () => pages(from).filter((p) => p.id === 'models').at(-1)?.columns.flat().find((x) => x.title === 'The last request, in seconds');

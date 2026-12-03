@@ -92,7 +92,7 @@ function makeHome(anthropicPort, localPort) {
     import { settingsDefaults } from './pi.mjs';
     await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropicPort}' });
     const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
-    d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false;
+    d.tools.core.push('see_photo', 'draw'); /* round 2, item 3: the stand-in calls them directly */ d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false;
     d.local.address = 'http://127.0.0.1:${localPort}/v1'; d.local.model = 'stand-in'; d.local.whenOffline = true; d.local.confirmChanges = false;
     fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
   `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });

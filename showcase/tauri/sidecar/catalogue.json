@@ -46,6 +46,8 @@
     { "name": "whats_waiting", "kind": "tool", "does": "Gives what is waiting in the quiet queue, worded by code.", "needs": ["nothing"], "meaning": "waiting", "byCode": "alone", "group": null },
     { "name": "what_left", "kind": "tool", "does": "Says what left the Mac today, worded by code from the ledger.", "needs": ["nothing"], "meaning": "left", "byCode": "alone", "group": null },
     { "name": "self_check", "kind": "tool", "does": "Gives the self-check, worded by code.", "needs": ["nothing"], "meaning": "check", "byCode": "alone", "group": null },
+    { "name": "more_tools", "kind": "tool", "does": "Gives the description and arguments of a tool outside the core set (Claude's route).", "needs": ["words"], "meaning": null, "byCode": "model", "group": null },
+    { "name": "use_tool", "kind": "tool", "does": "Runs a tool outside the core set, with the same checks as a direct call (Claude's route).", "needs": ["words"], "meaning": null, "byCode": "model", "group": null },
     { "name": "read_daily", "kind": "tool", "does": "Reads today's daily note (the local route).", "needs": ["nothing"], "meaning": null, "byCode": "model", "group": "notes" },
     { "name": "web_search", "kind": "server", "does": "Searches the web, run by Anthropic, not by this Mac; off while the masking list has words.", "needs": ["words"], "meaning": null, "byCode": "model", "group": null },
     { "name": "wake", "kind": "action", "does": "Answers \"wake up\", worded by code.", "needs": ["nothing"], "meaning": "wake", "byCode": "alone", "group": null },

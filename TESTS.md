@@ -1079,6 +1079,18 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    "Back to Claude.". On the Tools page, `stand_down` and `private_mode` show their uses by code. The line under the
    title says wordings are forgotten on the Settings page; the Tools page has no Forget.
 
+### Claude's core set and the look-up (round 2, item 3, 2026-12-03)
+
+1. **Drawing still works.** In a New Chat, ask "explain how a piston engine works": a drawing appears, after one
+   short extra pause the first time in the conversation (`more_tools`, then the drawing). Ask for another drawing:
+   no extra pause.
+2. **What is sent.** Mission Control → Tools: "To Claude, with every request" says 27 tools; "Through the look-up,
+   when needed" says 20; `draw` reads "Claude, through the look-up".
+3. **A change waits for a fresh conversation.** Add `"draw"` to `tools.core` in settings.json. Ask anything: the Tools
+   page still says 27. Use New Chat and ask again: 28, and `draw` reads "Claude".
+4. **A wrong name.** Put `"drawing"` in `tools.core`: the start-up notice names `tools.core`, and the default list is
+   used.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

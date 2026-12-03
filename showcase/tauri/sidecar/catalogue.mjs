@@ -12,11 +12,15 @@ import { LINES } from './onecall.mjs';
 
 export const ROWS = Object.freeze(CATALOGUE.rows.map((r) => Object.freeze({ ...r, oneCall: Object.hasOwn(LINES, r.name) })));
 const ROW = new Map(ROWS.map((r) => [r.name, r]));
+/** A row's one line (what it does), or ''. */
+export const doesOf = (name) => ROW.get(name)?.does ?? '';
 /** The row of an action answered by code (its key in meanings.json) → the row's name. */
 export const ROW_OF_MEANING = Object.freeze(Object.fromEntries(ROWS.filter((r) => r.meaning).map((r) => [r.meaning, r.name])));
 export const LOCAL_NAMES = Object.freeze(LITE_TOOLS.map((t) => t.function.name));
 /** The provider's own tools, run by Anthropic (gg-ai's webSearch). */
 export const SERVER_NAMES = Object.freeze(['web_search']);
+/** Round 2, item 3: the look-up's two tools (lookup.mjs), sent on Claude's route whenever a tool is outside the core set. */
+export const LOOKUP = Object.freeze(['more_tools', 'use_tool']);
 
 /** Tokens, as the catalogue plan counted them: characters ÷ 4. */
 export const tokensOf = (chars) => (chars == null ? null : Math.round(chars / 4));
@@ -57,18 +61,62 @@ export function countUse(toolUse, names, how, day) {
 /** The tools sent on Claude's route ({ name, description, parameters }) → Map(name → characters as sent). */
 export const measureTools = (tools) => new Map(tools.map((t) => [t.name, claudeChars(t)]));
 
-/** What Mission Control's Tools page shows. sizes: measureTools() of Claude's tools; toolUse: state.json's; wordings:
- *  the learned wordings [{ words, action }]. */
-export function toolsSnapshot({ sizes = new Map(), toolUse = {}, wordings = [] }) {
+/** Round 2, item 3: the days of Claude's route, for the core set's review (state.json → toolDays): per day, the model
+ *  calls made and each row's calls; names, numbers and dates only, the last REVIEW_DAYS days kept. since: the first day
+ *  counted (state.json → toolSince). */
+export const REVIEW_DAYS = 30;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const dayNum = (d) => Math.round(Date.parse(`${d}T12:00:00Z`) / 86_400_000);
+export function countDays(toolDays, names, calls, day) {
+  const out = {};
+  for (const [d, v] of Object.entries(toolDays && typeof toolDays === 'object' && !Array.isArray(toolDays) ? toolDays : {})) {
+    if (!DAY.test(d) || !v || typeof v !== 'object' || dayNum(day) - dayNum(d) >= REVIEW_DAYS) continue;
+    const tools = {};
+    for (const [n, k] of Object.entries(v.tools ?? {})) if (ROW.has(n) && Number.isFinite(+k) && +k > 0) tools[n] = Math.round(+k);
+    out[d] = { calls: Math.max(0, Math.round(+v.calls) || 0), tools };
+  }
+  const now = out[day] ?? { calls: 0, tools: {} };
+  now.calls += Math.max(0, Math.round(+calls) || 0);
+  for (const n of names) if (ROW.has(n)) now.tools[n] = (now.tools[n] ?? 0) + 1;
+  out[day] = now;
+  return out;
+}
+
+/** The core set's review (the catalogue plan, 1a): once REVIEW_DAYS of Claude's route are counted, a rare tool used in
+ *  more than 1 model call in 20 is suggested for the core, and a core tool the model didn't call in that time out of it.
+ *  Roamies only proposes; tools.core is his to change (the owner, 2026-12-01). → { ready, into: [{ name, uses }],
+ *  out: [name], core: the list with both applied } */
+export function reviewCore({ toolDays = {}, since = null, core = [], claude = [], today }) {
+  const days = Object.values(toolDays ?? {});
+  const ready = !!since && DAY.test(since) && dayNum(today) - dayNum(since) >= REVIEW_DAYS;
+  if (!ready) return { ready, into: [], out: [], core: [...core] };
+  const calls = days.reduce((a, d) => a + (d.calls ?? 0), 0), uses = (n) => days.reduce((a, d) => a + (d.tools?.[n] ?? 0), 0);
+  const into = claude.filter((n) => !core.includes(n) && uses(n) > 0 && uses(n) * 20 > calls).map((n) => ({ name: n, uses: uses(n) }));
+  const out = core.filter((n) => claude.includes(n) && uses(n) === 0);
+  return { ready, into, out, core: [...core.filter((n) => !out.includes(n)), ...into.map((x) => x.name)] };
+}
+
+/** What Mission Control's Tools page shows. sizes: measureTools() of all of Claude's tools; sent: measureTools() of what
+ *  the conversation sends (the core set and the look-up); core: its core list; toolUse, toolDays, toolSince: state.json's;
+ *  wordings: the learned wordings [{ words, action }]; today: YYYY-MM-DD. */
+export function toolsSnapshot({ sizes = new Map(), sent = sizes, core = null, toolUse = {}, toolDays = {}, toolSince = null, wordings = [], today = null }) {
   const local = new Map(LITE_TOOLS.map((d) => [d.function.name, localChars(d)]));
   const use = countUse(toolUse, [], 'model', null);
+  const all = new Map([...sizes, ...sent]);
   const rows = ROWS.map((r) => ({
     name: r.name, does: r.does, kind: r.kind, needs: r.needs, byCode: r.byCode, group: r.group, meaning: r.meaning, oneCall: r.oneCall,
-    claude: sizes.has(r.name), local: local.has(r.name),
-    claudeTokens: tokensOf(sizes.get(r.name) ?? null), localTokens: tokensOf(local.get(r.name) ?? null),
+    claude: all.has(r.name), local: local.has(r.name), core: sent.has(r.name) || (r.kind === 'server' && !!core?.includes(r.name)),
+    claudeTokens: tokensOf(all.get(r.name) ?? null), localTokens: tokensOf(local.get(r.name) ?? null),
     model: use[r.name]?.model ?? 0, code: use[r.name]?.code ?? 0, last: use[r.name]?.last ?? null,
     wordings: r.meaning ? wordings.filter((w) => w.action === r.meaning).map((w) => w.words) : [],
   }));
   const sum = (m) => tokensOf([...m.values()].reduce((a, c) => a + (c ?? 0), 0));
-  return { rows, claude: { tools: sizes.size, tokens: sum(sizes) }, local: { tools: local.size, tokens: sum(local) }, check: check({ claude: [...sizes.keys()] }) };
+  const rare = new Map([...sizes].filter(([n]) => !sent.has(n)));
+  const names = [...sizes.keys()];
+  return {
+    rows, claude: { tools: sent.size, tokens: sum(sent) }, rare: { tools: rare.size, tokens: sum(rare) }, local: { tools: local.size, tokens: sum(local) },
+    check: check({ claude: [...new Set([...names, ...LOOKUP])] }),
+    core: core ? [...core] : null,
+    review: core && today ? reviewCore({ toolDays, since: toolSince, core, claude: [...names, 'web_search'], today }) : null,
+  };
 }

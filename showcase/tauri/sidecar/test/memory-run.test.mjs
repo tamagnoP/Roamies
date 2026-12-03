@@ -83,7 +83,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   import { settingsDefaults } from './pi.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
-  d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.briefings = {}; d.talkKeys = false;
+  d.tools.core.push('forget_fact'); /* round 2, item 3: the stand-in calls them directly */ d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.briefings = {}; d.talkKeys = false;
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.ownerName = 'Tiago';
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });

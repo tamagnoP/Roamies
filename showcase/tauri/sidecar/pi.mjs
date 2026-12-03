@@ -41,6 +41,7 @@ import { localAddress } from './local.mjs'; // feature 23: the one address the l
 import { GROUPS as MASK_GROUPS, LABELS as MASK_LABELS, MASK_NOTE, WEB_OFF, cleanMask, listedCount } from './mask.mjs'; // feature 34: masking
 import { SettingsProblem, isSettingsProblem, jsonError, placeOf, readWhy } from './settingsproblem.mjs'; // the owner, 2026-11-28: a settings file that can't be used
 import { BRIEFING_WORDS } from './briefing.mjs'; // the owner's second queue, item 4: the briefings worded by code
+import CATALOGUE from './catalogue.json' with { type: 'json' }; // round 2, item 3: the names tools.core may hold
 import { ONE_CALL_TOOLS } from './onecall.mjs'; // the owner's second queue, item 4: one call after a fixed-shape tool
 import { MAX_SENTENCES as UPDATE_SENTENCES, NOT_SEEN, RECOGNISED, UPDATE_MODES, URGENT_KINDS, URGENT_SECONDS, createSchedule, createWatch } from './piwatch.mjs'; // feature 41: pi's updates in plain words
 import { spawn, spawnSync } from 'node:child_process';
@@ -414,6 +415,23 @@ export const WELCOME_BACK = {
   on: { default: true, ok: (v) => typeof v === 'boolean' },
   afterMinutes: { default: 30, min: 5, max: 480, ok: (v) => Number.isInteger(v) && v >= 5 && v <= 480 },
 };
+/** Round 2, item 3 (the catalogue plan's step 4, with the owner's answers of 2026-12-01): "tools". core: the tools sent
+ *  with every request on Claude's route; the others are reached through the look-up (more_tools, use_tool), which is
+ *  always sent. Read when a conversation starts, so the list never changes during one: a change takes effect at the next
+ *  fresh conversation. Not protecting: a name that isn't a tool's gives the notice and the default. */
+export const LOOKUP_TOOLS = Object.freeze(['more_tools', 'use_tool']);
+const CORE_NAMES = new Set(CATALOGUE.rows.filter((r) => (r.kind === 'tool' || r.kind === 'server') && !LOOKUP_TOOLS.includes(r.name)).map((r) => r.name));
+const CORE_WHY = (v) => {
+  if (!Array.isArray(v) || !v.every((n) => typeof n === 'string')) return 'should be a list of tool names, each in quotes';
+  const bad = v.filter((n) => !CORE_NAMES.has(n));
+  if (bad.length) return `${bad.slice(0, 5).map((n) => JSON.stringify(n.slice(0, 40))).join(', ')} ${bad.length === 1 ? 'is not a tool' : 'are not tools'} (Mission Control's Tools page lists them)`;
+  if (new Set(v).size !== v.length) return 'a name is there twice';
+  return null;
+};
+export const TOOLS = {
+  core: { default: ['take_screenshot', 'read_window', 'open', 'show_day', 'list_commitments', 'remember_commitment', 'update_commitment', 'schedule_block', 'unschedule_block', 'move_block', 'show_list', 'write_note', 'search_notes', 'read_note', 'read_file', 'find_files', 'ask_pi', 'stop_pi', 'open_mission_control', 'close_mission_control', 'stand_down', 'review_day', 'whats_waiting', 'what_left', 'self_check', 'web_search'],
+    ok: (v) => !CORE_WHY(v), why: CORE_WHY },
+};
 /** The owner's second queue, item 5 (39a): "understanding". on: the harmless actions are matched by meaning
  *  (meaning.mjs, meanings.json), the wordings he taught among them; false: today's phrase tables only. nearly: near words
  *  (one target word heard exactly, the other near). learn: "ask" (a wording the model's tool acted on is learned after
@@ -506,7 +524,7 @@ const limitDefaults = () => Object.fromEntries(Object.entries(LIMITS).map(([k, v
 const limitOk = (name, v) => typeof v === 'number' && Number.isFinite(v) && ((v === 0 && LIMITS[name].off === true) || (v >= LIMITS[name].min && v <= LIMITS[name].max)) && (!LIMITS[name].whole || Number.isInteger(v)); // off: 0 is allowed too (watchdogSeconds)
 // pi's own folder is a subfolder, so the settings file isn't in the folder pi is started in. "projects" is empty
 // because the current project is always on the list, whatever it holds.
-const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, progressSeconds: 90, piUpdates: UPDATE_MODES[0], briefingWords: BRIEFING_WORDS[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: '~/Documents/roamies-vault', dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: false, allowActions: false, muteWhileTalking: true, talkKeys: true, shortcuts: partDefaults(SHORTCUTS), closingReply: 'Any time.', ownerName: '', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), company: partDefaults(COMPANY), selfCheck: partDefaults(SELF_CHECK), layingOut: partDefaults(LAYING_OUT), welcomeBack: partDefaults(WELCOME_BACK), understanding: partDefaults(UNDERSTANDING), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
+const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, progressSeconds: 90, piUpdates: UPDATE_MODES[0], briefingWords: BRIEFING_WORDS[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: '~/Documents/roamies-vault', dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: false, allowActions: false, muteWhileTalking: true, talkKeys: true, shortcuts: partDefaults(SHORTCUTS), closingReply: 'Any time.', ownerName: '', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), company: partDefaults(COMPANY), selfCheck: partDefaults(SELF_CHECK), layingOut: partDefaults(LAYING_OUT), welcomeBack: partDefaults(WELCOME_BACK), understanding: partDefaults(UNDERSTANDING), tools: partDefaults(TOOLS), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
 /** The owner, 2026-11-28: the settings that protect something. A wrong value in one of these (or in a part of one) is
  *  treated like a file that can't be read: requests are refused until it is fixed (SettingsProblem). A wrong value in
  *  any other setting gets a notice and that setting's default, as before. "limits" itself, when it isn't an object,
@@ -617,6 +635,7 @@ const CLEAN = {
   layingOut: when(isObj),
   welcomeBack: when(isObj),
   understanding: when(isObj),
+  tools: when(isObj), // round 2, item 3
   persona: when(isObj),
   standDown: when(isObj),
   speaking: when(isObj),
@@ -705,7 +724,7 @@ export function loadSettings(home) {
   }
   // kokoro, persona, standDown (feature 33) and speaking (features 25 and 31): part by part, the same way.
   const parts = {};
-  for (const [group, given, table] of [['kokoro', set.kokoro, KOKORO], ['orb', set.orb, ORB], ['missionControl', set.missionControl, MISSION_CONTROL], ['company', set.company, COMPANY], ['selfCheck', set.selfCheck, SELF_CHECK], ['layingOut', set.layingOut, LAYING_OUT], ['welcomeBack', set.welcomeBack, WELCOME_BACK], ['understanding', set.understanding, UNDERSTANDING], ['persona', set.persona, PERSONA], ['standDown', set.standDown, STAND_DOWN], ['speaking', set.speaking, SPEAKING], ['local', set.local, LOCAL], ['shortcuts', set.shortcuts, SHORTCUTS]]) {
+  for (const [group, given, table] of [['kokoro', set.kokoro, KOKORO], ['orb', set.orb, ORB], ['missionControl', set.missionControl, MISSION_CONTROL], ['company', set.company, COMPANY], ['selfCheck', set.selfCheck, SELF_CHECK], ['layingOut', set.layingOut, LAYING_OUT], ['welcomeBack', set.welcomeBack, WELCOME_BACK], ['understanding', set.understanding, UNDERSTANDING], ['tools', set.tools, TOOLS], ['persona', set.persona, PERSONA], ['standDown', set.standDown, STAND_DOWN], ['speaking', set.speaking, SPEAKING], ['local', set.local, LOCAL], ['shortcuts', set.shortcuts, SHORTCUTS]]) {
     parts[group] = partDefaults(table);
     if (given === defaults[group]) continue;
     for (const name of Object.keys(table)) {
@@ -776,7 +795,7 @@ export function loadSettings(home) {
   // home: where the character rests on the desktop in its default and small sizes (the overlay's home.js): a corner,
   // or { x, y } in screen points.
   const homeSpot = isObj(set.home) ? { x: set.home.x, y: set.home.y } : set.home.trim().toLowerCase();
-  return { dir, file, raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, briefingWords: set.briefingWords, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), ownerName: set.ownerName, speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, company: parts.company, selfCheck: parts.selfCheck, layingOut: parts.layingOut, welcomeBack: parts.welcomeBack, understanding: parts.understanding, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local, allowActions: set.allowActions, muteWhileTalking: set.muteWhileTalking, talkKeys: set.talkKeys, shortcuts: parts.shortcuts };
+  return { dir, file, raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, briefingWords: set.briefingWords, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), ownerName: set.ownerName, speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, company: parts.company, selfCheck: parts.selfCheck, layingOut: parts.layingOut, welcomeBack: parts.welcomeBack, understanding: parts.understanding, tools: parts.tools, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local, allowActions: set.allowActions, muteWhileTalking: set.muteWhileTalking, talkKeys: set.talkKeys, shortcuts: parts.shortcuts };
 }
 
 /** The owner, 2026-11-28: why settings.json can't be used now (a SettingsProblem: its message is the line shown, its

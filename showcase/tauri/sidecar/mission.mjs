@@ -414,11 +414,23 @@ export function wordingsPanel(s) {
 export const FORGET_WHERE = 'Your wordings are listed with their tool; to forget one, go to Settings, under Your wordings.';
 const BY_CODE = { alone: 'code does it alone', slots: 'code does it once what it needs is said', model: 'the model only' };
 const KIND_WORDS = { tool: '', server: 'run by Anthropic', action: 'answered by code, no tool' };
+/** Round 2, item 3: the core set's review: what code suggests, and the settings.json line that would do it. Roamies only
+ *  proposes; tools.core is changed by him, in settings.json (the owner, 2026-12-01). */
+function coreReview(v) {
+  if (!v.ready) return { title: 'The core set', note: 'Reviewed once 30 days of Claude\'s requests are counted: a tool used in more than 1 call in 20 is suggested for the core, a core tool not used in that time is suggested out.' };
+  if (!v.into.length && !v.out.length) return { title: 'The core set', note: 'Nothing to change, from the last 30 days.' };
+  return { title: 'The core set', tone: 'amber', rows: [
+    ...v.into.map((x) => row('Suggested for the core', `${x.name} (used ${plural(x.uses, 'time')} in 30 days)`, { mono: true })),
+    ...v.out.map((n) => row('Suggested out of the core', `${n} (not used in 30 days)`, { mono: true })),
+    row('The line in settings.json', `"tools": { "core": ${JSON.stringify(v.core)} }`, { mono: true }),
+  ], note: 'Roamies only suggests; the change is yours to make in settings.json. It takes effect at the next fresh conversation.' };
+}
 function toolsPage(s) {
   const t = s.tools;
   if (!t) return { columns: [[{ title: 'Tools', note: 'Not known yet.' }], []] };
   const uses = (r) => r.model + r.code;
-  const where = (r) => [r.claude ? `Claude${r.claudeTokens != null ? ` (about ${num(r.claudeTokens)} tokens)` : ''}` : '', r.local ? `the local model (about ${num(r.localTokens)} tokens)` : '', KIND_WORDS[r.kind] ?? ''].filter(Boolean).join(' · ');
+  const claudeWhere = (r) => (r.core || !t.core ? 'Claude' : 'Claude, through the look-up');
+  const where = (r) => [r.claude ? `${claudeWhere(r)}${r.claudeTokens != null ? ` (about ${num(r.claudeTokens)} tokens)` : ''}` : '', r.local ? `the local model (about ${num(r.localTokens)} tokens)` : '', KIND_WORDS[r.kind] ?? ''].filter(Boolean).join(' · ');
   const item = (r) => ({
     text: r.name,
     sub: [
@@ -438,8 +450,9 @@ function toolsPage(s) {
     lead: `Every tool, and every action answered by code: what it does, where it is sent and how often it was used. Shown only; nothing here changes what is sent. ${FORGET_WHERE}`,
     columns: [
       [
-        { title: 'What is sent', rows: [row('To Claude, with every request', `${plural(t.claude.tools, 'tool')}, about ${num(t.claude.tokens)} tokens`), row('To the local model', `${plural(t.local.tools, 'tool')}, about ${num(t.local.tokens)} tokens`)],
-          note: 'Tokens are characters ÷ 4, of each tool\'s name, description and arguments as sent.' },
+        { title: 'What is sent', rows: [row('To Claude, with every request', `${plural(t.claude.tools, 'tool')}, about ${num(t.claude.tokens)} tokens`), ...(t.rare?.tools ? [row('Through the look-up, when needed', `${plural(t.rare.tools, 'tool')}, about ${num(t.rare.tokens)} tokens`)] : []), row('To the local model', `${plural(t.local.tools, 'tool')}, about ${num(t.local.tokens)} tokens`)],
+          note: `Tokens are characters ÷ 4, of each tool's name, description and arguments as sent.${t.core ? ' Claude gets the core set (tools.core in settings.json) and the look-up, which gives and runs the others; the list is the conversation\'s, and a change of tools.core takes effect at the next fresh conversation.' : ''}` },
+        ...(t.review ? [coreReview(t.review)] : []),
         ok ? { title: 'The catalogue', note: `Every tool has a row, and every row a tool (${plural(t.rows.length, 'row')}).` }
           : { title: 'The catalogue', tone: 'amber', note: 'The catalogue and the tools disagree.', rows: [...(t.check.missing.length ? [row('Tools with no row', t.check.missing.join(', '), { mono: true })] : []), ...(t.check.extra.length ? [row('Rows with no tool', t.check.extra.join(', '), { mono: true })] : [])] },
         { title: `Tools · ${num(half)}`, items: rows.slice(0, half).map(item) },

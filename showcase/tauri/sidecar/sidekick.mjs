@@ -55,7 +55,8 @@ import { LOST_LINE, createWatchdog, pruneStuck, restartLine } from './watchdog.m
 import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, off by default
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
-import { readState, writeState } from './pi.mjs';
+import { TOOLS as TOOLS_SETTING, readState, writeState } from './pi.mjs';
+import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, maskMessage, textKey, unmaskMessage } from './mask.mjs'; // Local-only build (feature 34): masking
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
 import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spokenFor, undecided } from './switches.mjs'; // Local-only build (queue item 5): the switches that protect something, and the shortcuts, in settings.json
@@ -88,7 +89,7 @@ import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: 
 import { doneAsk, doneLine, isWhichNone, nearQuestion, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { looseName, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
-import { ROW_OF_MEANING, countUse, measureTools, toolsSnapshot } from './catalogue.mjs'; // Local-only build (round 2, item 2): the tool catalogue
+import { ROW_OF_MEANING, countDays, countUse, doesOf, measureTools, toolsSnapshot } from './catalogue.mjs'; // Local-only build (round 2, item 2): the tool catalogue
 import { ACTIONS as MEANING_ACTIONS, ACTION_OF_TOOL, LEARN, addWording, learnable, understand, usedWording, wordingKey } from './meaning.mjs'; // Local-only build (the owner's second queue, item 5, 39a): understanding what he means // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
 
 console.log = console.info = (...a) => console.error(...a);
@@ -1382,6 +1383,10 @@ function toolUsed(names, how) {
 // The phrases answered by code with their own branch here (the done words, find, stand down, company, private mode):
 // counted where they are taken, as code uses of their rows (the owner, 2026-12-03); names and numbers only.
 const codeUsed = (name) => toolUsed([name], 'code');
+// Round 2, item 3: Claude's route, per day: its model calls and each tool's (toolDays), from the first day (toolSince).
+function toolDaysAdd(names, calls) {
+  try { const st = readState(DIR), day = new Date().toLocaleDateString('en-CA'); writeState(DIR, { ...st, toolDays: countDays(st.toolDays, names, calls, day), toolSince: /^\d{4}-\d{2}-\d{2}$/.test(st.toolSince ?? '') ? st.toolSince : day }); } catch (e) { console.error('toolDays', e?.name ?? 'error'); }
+}
 // An action answered by code is seen by its own log line (the phrase lists, the meaning table and his wordings all end
 // there); the same line after a model's action tool (phrase_tool) is that tool's, already counted as the model's.
 const ACTION_LINES = { review_asked: 'review', queue_asked: 'waiting', left_asked: 'left', self_check_asked: 'check', wake: 'wake' };
@@ -1690,11 +1695,16 @@ function makeAgent(cc) {
   if (mk.active) prior = prior.map((x) => { const y = maskMessage(x, mk); if (x.role === 'user') agentPlain.set(textKey(y.content), x.content); return y; });
   if (session) { session.provider = PROVIDER; session.model = config.model; session.maskSig = mk.sig; }
   agentRoute = cc ? 'claude-code' : 'api';
+  // Local-only build (round 2, item 3): the core set is the conversation's, taken when it starts (session.core), so the
+  // tool list never changes during one; a change of tools.core takes effect at the next fresh conversation.
+  if (session && !Array.isArray(session.core)) session.core = coreNow();
+  const split = lookupSplit(session?.core ?? coreNow());
+  lookupRare = split.rare; sentSizes = measureTools(split.sent);
   const common = {
     model: config.model,
     system: mk.active ? `${mk.out(system())}\n${mk.note}` : system(),
     priorMessages: prior,
-    tools: mk.active ? tools.map((t) => { const d = mk.out(t.description ?? ''); return d === (t.description ?? '') ? t : { ...t, description: d }; }) : tools,
+    tools: mk.active ? split.sent.map((t) => { const d = mk.out(t.description ?? ''); return d === (t.description ?? '') ? t : { ...t, description: d }; }) : split.sent,
     maxTurns: 24,
     transformContext: (msgs, o) => {
       { const p = trouble(); if (p) throw p; } // the owner, 2026-11-28: no further model call once the settings can't be used
@@ -1726,7 +1736,7 @@ function makeAgent(cc) {
     // One hour on Anthropic (falls back to 5 min elsewhere); the key keeps one conversation on one cache.
     cacheRetention: 'long',
     promptCacheKey: session?.id ? `roamies-${session.id}` : undefined,
-    webSearch: !mk.active, // feature 34: off while the masking list has words
+    webSearch: !mk.active && split.webSearch, // feature 34: off while the masking list has words; round 2, item 3: and when web_search isn't in the core set
     resolveCredentials: async () => {
       const c = await credsFor();
       return { apiKey: c.accessToken };
@@ -1735,6 +1745,19 @@ function makeAgent(cc) {
   });
 }
 let credsBaseUrl;
+// Local-only build (round 2, item 3): tools.core as it is now (its default when the settings can't be read); the split
+// of the tools for a core list, more_tools' result masked like every tool's description (feature 34); the rare tools of
+// the conversation in progress, and the sizes of what it sends (the Tools page).
+const coreNow = () => tryv(() => settingsNow().tools.core, null) ?? [...TOOLS_SETTING.core.default];
+let lookupRare = new Map(), sentSizes = null;
+function lookupSplit(core) {
+  const split = splitTools(tools, core, doesOf);
+  for (const t of split.sent.filter((x) => x.name === 'more_tools')) {
+    const run = t.execute;
+    t.execute = async (args, ctx) => { const out = await run(args, ctx); const mk = ctx?.toolCallId && agentMasker?.active ? agentMasker : null; return mk ? mk.out(out) : out; };
+  }
+  return split;
+}
 
 // One run at a time: a new request waits for (or interrupts) the current one. Folding waits until none is left.
 let queued = 0;
@@ -2228,6 +2251,7 @@ function recordRequest(err = null) {
   const u = l.use;
   if (err && signInFailed(err)) selfCheck.note('signIn', {}); else if (!err) selfCheck.note('signIn', null); // feature 42: cleared by the next request that works
   toolUsed(u.names ?? [], 'model'); // round 2, item 2: the catalogue's use counts
+  toolDaysAdd(u.names ?? [], u.calls ?? 0); // round 2, item 3: the core set's review
   ledger.record({ kind: err && signInFailed(err) ? 'signInFailed' : l.kind, where: 'provider', provider: l.provider, model: u.model, tokens: { new: u.in, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, out: u.out }, marked: l.marked, ...countTools(u.names, u.failed), ...(l.texts ?? {}), swaps: l.mask?.swaps ?? 0, swapsBack: l.mask?.swapsBack ?? 0 });
 }
 /** Feature 14: a file's or a note's text given to the model in the request being made, counted for its ledger line. */
@@ -2496,6 +2520,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
       }
       else if (e.type === 'tool_call_start') {
         if (mk) e.args = mk.backDeep(e.args ?? {}); // feature 34: shown and logged with his words
+        { const c = innerCall(e.name, e.args, lookupRare); if (c.via) { e.name = c.name; e.args = c.args; } } // round 2, item 3: use_tool shown, logged and counted as its tool
         heldBack();
         doneWriting();
         spoken?.flush(); // a beat before a tool is said now, not after the tool
@@ -2519,7 +2544,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolCallId, isError: e.isError } });
         if (agentRoute !== 'api' && oneCall.ends(e.toolCallId)) interruptQuietly(); // the owner's second queue, item 4: Claude's route ends here
       }
-      else if (e.type === 'server_tool_call' && (spoken?.flush(), releaseBeat(true), voice?.beat(), true)) { ui({ kind: 'agent', e: { type: 'tool', id: e.id, anim: anim('web_search', {}) } }); activity.start(e.id, 'web_search', {}); mission(); }
+      else if (e.type === 'server_tool_call' && (spoken?.flush(), releaseBeat(true), voice?.beat(), true)) { use.names.push('web_search'); /* round 2, item 3: counted, for the core set's review */ ui({ kind: 'agent', e: { type: 'tool', id: e.id, anim: anim('web_search', {}) } }); activity.start(e.id, 'web_search', {}); mission(); }
       else if (e.type === 'server_tool_result') { ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolUseId ?? e.id, isError: false } }); activity.end(e.toolUseId ?? e.id, false); mission(); }
       else if (e.type === 'error') throw e.error;
     }
@@ -3021,7 +3046,7 @@ function missionSource() {
     masking: { setting: set ? set.masking !== false : null, groups: set && set.masking !== false ? tryv(() => maskGroups(Object.groupBy(cleanMask(set.mask, { maxEntries: set.limits.maskEntries }).entries, (e) => e.group)), {}) : {} }, sandbox: set ? set.sandbox !== false : null,
     facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: shown(f.text, address) })), []),
     oldFacts: tryv(() => oldFacts(listFacts({ all: true }), { now, address, doneAt: oldListDoneAt() }), { due: false, items: [] }), // the owner's second queue, item 3 (K6): shown only, never said
-    tools: missionPage === 'tools' ? tryv(() => toolsSnapshot({ sizes: toolSizes(), toolUse: readState(DIR).toolUse, wordings: wordingsNow().map((w) => ({ words: w.words.join(' '), action: w.action })) }), null) : null, // round 2, item 2
+    tools: missionPage === 'tools' ? tryv(() => { const st = readState(DIR), core = session?.core ?? coreNow(); return toolsSnapshot({ sizes: toolSizes(), sent: session?.core && sentSizes ? sentSizes : measureTools(lookupSplit(core).sent), core, toolUse: st.toolUse, toolDays: st.toolDays, toolSince: st.toolSince, today: new Date().toLocaleDateString('en-CA'), wordings: wordingsNow().map((w) => ({ words: w.words.join(' '), action: w.action })) }); }, null) : null, // round 2, items 2 and 3
     wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
     pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
