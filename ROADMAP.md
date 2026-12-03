@@ -2954,7 +2954,8 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   the same bench, with the same bar (no must-not sentence takes an action); 2, `open` naming Mission Control shows
   Roamies' window without a question; 3, with no change asked, an acknowledgment alone stands. **Round 1's building
   is closed.** Nothing more is built until he has reinstalled and sent his live test; then the fixes from it, then
-  round 2.
+  round 2. `next` at `87dbb53`: `npm ci`, `test:all` EXIT 0 (`/tmp/testall-next-t3.log`), `cargo test`
+  36.
 
 ## 6. Still to test
 
