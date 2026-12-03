@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { z } from 'zod';
-import { LOCAL_NAMES, ROWS, ROW_OF_MEANING, SERVER_NAMES, check, claudeChars, countUse, localChars, measureTools, tokensOf, toolsSnapshot } from '../catalogue.mjs';
+import { LOCAL_NAMES, PHRASE_ACTIONS, ROWS, ROW_OF_MEANING, SERVER_NAMES, check, claudeChars, countUse, localChars, measureTools, tokensOf, toolsSnapshot } from '../catalogue.mjs';
 import { LITE_TOOLS } from '../lite.mjs';
 import { ACTIONS, TOOL_OF } from '../meaning.mjs';
 import { LINES } from '../onecall.mjs';
@@ -33,6 +33,9 @@ assert.deepEqual(LOCAL_NAMES, LITE_TOOLS.map((t) => t.function.name));
 assert.deepEqual(check({ claude: ROWS.filter((r) => r.kind === 'tool').map((r) => r.name) }), { missing: [], extra: [] }, 'local, server and actions: every one has a row');
 for (const r of ROWS.filter((x) => x.group)) assert.ok(LOCAL_NAMES.includes(r.name), `${r.name}: a local group only for a local tool`);
 assert.deepEqual(SERVER_NAMES, ROWS.filter((r) => r.kind === 'server').map((r) => r.name));
+// the phrases answered by code with no tool and no meaning key have action rows of their own (the owner, 2026-12-03)
+assert.deepEqual(ROWS.filter((r) => r.kind === 'action' && !r.meaning).map((r) => r.name), [...PHRASE_ACTIONS]);
+assert.equal(ROWS.length, 51);
 // the check: a tool with no row, a row with no tool
 assert.deepEqual(check({ claude: [...ROWS.filter((r) => r.kind === 'tool').map((r) => r.name), 'new_tool'] }).missing, ['new_tool'], 'a tool with no row');
 assert.deepEqual(check({ claude: ROWS.filter((r) => r.kind === 'tool' && r.name !== 'draw').map((r) => r.name) }).extra, ['draw'], 'a row with no tool');
@@ -56,6 +59,20 @@ assert.deepEqual([open.claude, open.local, open.model, open.last, open.claudeTok
 assert.deepEqual([mc.claude, mc.code, mc.wordings], [false, 1, ['bring up the board']]);
 assert.deepEqual(snap.claude, { tools: 1, tokens: tokensOf(claudeChars(t)) });
 assert.deepEqual(snap.local, { tools: 14, tokens: tokensOf(LITE_TOOLS.reduce((a, d) => a + localChars(d), 0)) });
+
+// the phrases' counts (the owner, 2026-12-03): each where code takes it; the stand-down phrase only, not the key, the
+// control or the tool; the Tools page says where a wording is forgotten (guarantee 11: Forget stays on Settings)
+{
+  const side = fs.readFileSync(`${SIDECAR}/sidekick.mjs`, 'utf8'), mission = fs.readFileSync(`${SIDECAR}/mission.mjs`, 'utf8');
+  assert.match(side, /logLine\('done_by_code', [^\n]*\n\s*codeUsed\('update_commitment'\);/);
+  assert.match(side, /async function findAsked\(q\) \{\n\s*foundDrop\(\);\n\s*codeUsed\('find'\);/);
+  assert.match(side, /if \(by === 'phrase' \|\| by === 'typed'\) codeUsed\('stand_down'\);/);
+  assert.match(side, /if \(!ask \|\| !company\.enabled\(\)\) return false;\n\s*codeUsed\('company'\);/);
+  assert.match(side, /if \(pa\?\.mode \|\| pa\?\.back\) codeUsed\('private_mode'\);/);
+  assert.equal((side.match(/codeUsed\('/g) ?? []).length, 5);
+  assert.match(mission, /lead: `[^`]*\$\{FORGET_WHERE\}`/);
+  assert.doesNotMatch(mission.slice(mission.indexOf('function toolsPage'), mission.indexOf('function toolsPage') + 4000).split('\n}\n')[0], /wording_forget/, 'no Forget on the Tools page');
+}
 
 // nothing here changes what is sent: catalogue.mjs is imported only by the sidecar for the counts and Mission Control,
 // and the tools sent are made before it is read

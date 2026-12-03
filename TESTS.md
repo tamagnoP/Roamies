@@ -1075,6 +1075,9 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    the Tools page: `open_mission_control` shows one more use "by code", `show_day` one more use, both today.
 3. **Nothing written by looking.** Opening the Tools page makes no request and adds no ledger line (What left the Mac
    today? is unchanged).
+4. **Phrases counted, and where to forget.** Say "stand down", then "wake up", and type "Keep this private." then
+   "Back to Claude.". On the Tools page, `stand_down` and `private_mode` show their uses by code. The line under the
+   title says wordings are forgotten on the Settings page; the Tools page has no Forget.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

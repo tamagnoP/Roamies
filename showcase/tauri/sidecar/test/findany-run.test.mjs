@@ -153,6 +153,10 @@ try {
   await log.has(/ find_file \{"found":2,"shown":2,"leftOut":4,"otherKind":0,"ms":\d+,"drives":0,"timedOut":false\}/);
   await log.has(/ find_pick \{"row":2,"by":"click"\}/); await log.has(/ find_pick \{"row":2,"by":"voice"\}/);
   await log.has(/ find_file \{"found":0,"shown":0,/);
+  // round 2 (the owner, 2026-12-03): each find, typed or said, counted as a code use of the find row; no words
+  const use = JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), 'utf8')).toolUse;
+  assert.deepEqual(use.find, { model: 0, code: 4, last: new Date().toLocaleDateString('en-CA') });
+  assert.doesNotMatch(JSON.stringify(use), /budget|poster|zzz/i);
   console.log('find a file anywhere, the sidecar run: passed');
 } finally {
   clearInterval(timer);

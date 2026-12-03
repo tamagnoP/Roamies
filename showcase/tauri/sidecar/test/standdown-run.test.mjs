@@ -172,6 +172,9 @@ try {
   assert.equal(requests(await log.settled()), before, 'neither went to the model');
   assert.doesNotMatch(await log.settled(), / stand_down_leak /, 'the ask field opened while stood down is not a leak');
   assert.doesNotMatch(await log.settled(), /thanks|Jarvis, stand down/i, 'no words in the log');
+  // round 2 (the owner, 2026-12-03): the phrase, said and typed, counted as code's uses of the stand_down row; the
+  // shortcut is not the phrase
+  assert.deepEqual(state().toolUse?.stand_down, { model: 0, code: 2, last: new Date().toLocaleDateString('en-CA') }, 'the phrase twice, the key not counted');
 } finally {
   await stop();
   fs.rmSync(home, { recursive: true, force: true });

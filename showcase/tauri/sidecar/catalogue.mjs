@@ -27,11 +27,15 @@ export function claudeChars(tool) {
 /** A tool on the local route, as lite.mjs sends it: its characters. */
 export const localChars = (def) => JSON.stringify(def).length;
 
+/** The actions answered by code with no tool and no key in meanings.json: their phrases are matched by code alone
+ *  (feature 40's find, feature 44's company, private mode). Counted as code uses of their rows (the owner, 2026-12-03). */
+export const PHRASE_ACTIONS = Object.freeze(['find', 'company', 'private_mode']);
+
 /** The tools that exist against the rows. → { missing: tools with no row, extra: rows with no tool } */
 export function check({ claude = [], local = LOCAL_NAMES, server = SERVER_NAMES } = {}) {
   const have = new Set([...claude, ...local, ...server]);
   const missing = [...have].filter((n) => !ROW.has(n)).sort();
-  const extra = ROWS.filter((r) => (r.kind === 'action' ? !ACTIONS[r.meaning] : !have.has(r.name))).map((r) => r.name).sort();
+  const extra = ROWS.filter((r) => (r.kind === 'action' ? !(r.meaning ? ACTIONS[r.meaning] : PHRASE_ACTIONS.includes(r.name)) : !have.has(r.name))).map((r) => r.name).sort();
   return { missing, extra };
 }
 

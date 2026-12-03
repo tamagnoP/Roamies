@@ -185,6 +185,12 @@ try {
   from = await typed('Jarvis, wake up');
   await waitFor(() => state().standDown === undefined, 5000, 'it ends');
   assert.doesNotMatch(await log.settled(), /tick off|water the plants|control room|be quiet/i, 'no words in the log');
+  // round 2 (the owner, 2026-12-03): the done words counted as code's uses of update_commitment; the two tools as the
+  // model's, never as the phrase's too
+  { const use = state().toolUse, day = new Date().toLocaleDateString('en-CA');
+    assert.deepEqual(use.update_commitment, { model: 0, code: 2, last: day }, 'the done words, twice');
+    assert.deepEqual([use.stand_down, use.open_mission_control], [{ model: 1, code: 0, last: day }, { model: 1, code: 0, last: day }], 'the tools, once each, by the model');
+    assert.equal(use.remember_commitment.model, 1); assert.equal(use.wake.code, 1); }
 } finally {
   clearInterval(timer);
   side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }

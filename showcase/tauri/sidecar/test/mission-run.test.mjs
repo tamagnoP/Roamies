@@ -123,7 +123,8 @@ try {
   for (const p of pages(from)) assert.doesNotMatch(JSON.stringify(p), /couldn't be built/, `${p.id} builds`);
   { // round 2, item 2: the Tools page, from the sidecar's own tools: every tool has a row, and every row a tool
     const boxes = pages(from).filter((x) => x.id === 'tools').at(-1).columns.flat(), cat = boxes.find((b) => b.title === 'The catalogue');
-    assert.ok(cat && !cat.tone && /^Every tool has a row, and every row a tool \(48 rows\)\.$/.test(cat.note), `the catalogue and the tools agree (${JSON.stringify(cat)})`);
+    assert.ok(cat && !cat.tone && /^Every tool has a row, and every row a tool \(51 rows\)\.$/.test(cat.note), `the catalogue and the tools agree (${JSON.stringify(cat)})`);
+    assert.match(pages(from).filter((x) => x.id === 'tools').at(-1).lead, /to forget one, go to Settings, under Your wordings\.$/, 'where a wording is forgotten');
     assert.match(boxes.find((b) => b.title === 'What is sent').rows[0].v, /^45 tools, about [\d,]+ tokens$/, 'Claude\'s tools, measured at start');
     assert.match(boxes.find((b) => b.title === 'What is sent').rows[1].v, /^14 tools, about [\d,]+ tokens$/, 'the local model\'s');
   }

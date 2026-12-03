@@ -48,6 +48,9 @@
     { "name": "self_check", "kind": "tool", "does": "Gives the self-check, worded by code.", "needs": ["nothing"], "meaning": "check", "byCode": "alone", "group": null },
     { "name": "read_daily", "kind": "tool", "does": "Reads today's daily note (the local route).", "needs": ["nothing"], "meaning": null, "byCode": "model", "group": "notes" },
     { "name": "web_search", "kind": "server", "does": "Searches the web, run by Anthropic, not by this Mac; off while the masking list has words.", "needs": ["words"], "meaning": null, "byCode": "model", "group": null },
-    { "name": "wake", "kind": "action", "does": "Answers \"wake up\", worded by code.", "needs": ["nothing"], "meaning": "wake", "byCode": "alone", "group": null }
+    { "name": "wake", "kind": "action", "does": "Answers \"wake up\", worded by code.", "needs": ["nothing"], "meaning": "wake", "byCode": "alone", "group": null },
+    { "name": "find", "kind": "action", "does": "Finds a file or folder by its name on the Mac, answered by code.", "needs": ["words"], "meaning": null, "byCode": "alone", "group": null },
+    { "name": "company", "kind": "action", "does": "Marks that there is company, or that he is alone again, by its phrase.", "needs": ["nothing"], "meaning": null, "byCode": "alone", "group": null },
+    { "name": "private_mode", "kind": "action", "does": "Turns private mode on or off by its phrase.", "needs": ["nothing"], "meaning": null, "byCode": "alone", "group": null }
   ]
 }

@@ -730,11 +730,14 @@ running behind it.
   (characters ÷ 4 of its name, description and arguments as sent, measured when Roamies starts and kept nowhere),
   whether its line is worded by code, its uses and the last day, and the wordings you taught for it. At the top: how
   many tools go with every request to Claude and to the local model, and their tokens, and whether every tool has a
-  row and every row a tool. The page only shows; Forget on a wording stays on the Settings page. The uses are kept in
-  `state.json`, `"toolUse"`: per row, how often a model called it, how often code answered it with no model (the fixed
-  phrase lists, the meaning table, your wordings), and the last day; names and numbers only, never an argument or a
-  word. Not counted yet: the done words, find, and stand down, company and private mode by their phrases. Nothing in
-  the catalogue changes what is sent to any model.
+  row and every row a tool. The page only shows: a line under its title says that Forget on a wording stays on the
+  Settings page (the owner, 2026-12-03). The uses are kept in `state.json`, `"toolUse"`: per row, how often a model
+  called it, how often code answered it with no model, and the last day; names and numbers only, never an argument or
+  a word. Code's answers counted: the fixed phrase lists, the meaning table and your wordings; the done words
+  (`update_commitment`); find (its own row, `find`); the stand-down phrase, said or typed (`stand_down`; not the
+  shortcut, Mission Control's control or the model's tool, which counts as the model's); and the company and private
+  mode phrases (rows `company` and `private_mode`; the owner, 2026-12-03). Nothing in the catalogue changes what is
+  sent to any model.
 - **Nothing it does reaches out.** Opening it, or any page, makes no request to any model, sends nothing anywhere,
   adds no line to the ledger and writes no file. `mission.mjs` imports nothing. The page's Content-Security-Policy
   lets it reach only the shell.

@@ -162,6 +162,8 @@ try {
   await waitFor(() => said(from, /Private mode is off\. Claude is answering again\./), 10_000, 'the mode ends');
   assert.ok(page(from).some((m) => m.kind === 'private' && m.on === false));
   assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), 'utf8')).privateMode, false);
+  // round 2 (the owner, 2026-12-03): the two phrases, counted as code's uses of the private_mode row
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), 'utf8')).toolUse?.private_mode, { model: 0, code: 2, last: new Date().toLocaleDateString('en-CA') });
   // Claude's next request: the private reminder only as a count, never its words
   from = out.length; const n0 = provider.length;
   await typed('What is open today?');

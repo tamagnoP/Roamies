@@ -409,7 +409,9 @@ export function wordingsPanel(s) {
 }
 
 /** Round 2, item 2 (the catalogue plan's step 2): every tool and every action answered by code, what each does, where
- *  it is sent, its size and its uses. Shows only: no control (Forget on a wording stays on the Settings page). */
+ *  it is sent, its size and its uses. Shows only: no control. Forget on a wording stays on the Settings page, and a line
+ *  says so (the owner, 2026-12-03; guarantee 11 unchanged). */
+export const FORGET_WHERE = 'Your wordings are listed with their tool; to forget one, go to Settings, under Your wordings.';
 const BY_CODE = { alone: 'code does it alone', slots: 'code does it once what it needs is said', model: 'the model only' };
 const KIND_WORDS = { tool: '', server: 'run by Anthropic', action: 'answered by code, no tool' };
 function toolsPage(s) {
@@ -433,7 +435,7 @@ function toolsPage(s) {
   const half = Math.ceil(rows.length / 2);
   const ok = !t.check.missing.length && !t.check.extra.length;
   return {
-    lead: 'Every tool, and every action answered by code: what it does, where it is sent and how often it was used. Shown only; nothing here changes what is sent.',
+    lead: `Every tool, and every action answered by code: what it does, where it is sent and how often it was used. Shown only; nothing here changes what is sent. ${FORGET_WHERE}`,
     columns: [
       [
         { title: 'What is sent', rows: [row('To Claude, with every request', `${plural(t.claude.tools, 'tool')}, about ${num(t.claude.tokens)} tokens`), row('To the local model', `${plural(t.local.tools, 'tool')}, about ${num(t.local.tokens)} tokens`)],

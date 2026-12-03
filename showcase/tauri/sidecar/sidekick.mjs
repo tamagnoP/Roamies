@@ -899,6 +899,7 @@ function doneAsked(text, byVoice) {
   if (!target) return false; // "it" with nothing to point at: the words go on as before
   if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
   logLine('done_by_code', { how: d.it ? 'it' : d.near ? 'near' : 'title', asked: !!target.which });
+  codeUsed('update_commitment');
   doneByCode(target).catch((e) => { console.error('done by code', e?.name ?? 'error'); aloud(sir('That couldn\'t be marked done; nothing was changed.'), 'concerned'); flow.settle(); });
   return true;
 }
@@ -1055,6 +1056,7 @@ function missionPhrase(text, by) {
 function companyPhrase(text, by) {
   const ask = companyAsk(text, standPhrase()[1]);
   if (!ask || !company.enabled()) return false;
+  codeUsed('company');
   if (company.set(ask === 'on', by)) agentStale = true;
   if (company.on() && missionPrivate) { missionPrivate = null; logLine('mission_private_hidden', { why: 'company' }); }
   ui({ kind: 'company', on: company.on() });
@@ -1089,6 +1091,7 @@ function wakeAsked(byVoice) {
 }
 function standDownNow(by) {
   if (onboarding || !stood) return;
+  if (by === 'phrase' || by === 'typed') codeUsed('stand_down');
   const what = { speech: !!turnVoice || Date.now() < lineUntil, request: busy || queued > 0, pi: pi.busy(), window: !!flow.window() || micWindow, bubbles: pending.size > 0 || answers.open() || pi.bubble() };
   stood.start(by, what); // logged once; said again while it lasts, everything is stopped again and nothing else
   cardKept = false; // the page takes everything down
@@ -1293,6 +1296,7 @@ function foundDrop() {
 const foundTell = (shown, spoken, mood) => { say(shown, mood); if (flow.spoken()) voiceLine(spoken); };
 async function findAsked(q) {
   foundDrop();
+  codeUsed('find');
   if (!q.words.length) { logLine('find_file', { noName: true }); aloud(WHICH_FILE, 'happy'); flow.settle(); return; }
   const r = await finder.search(q);
   logLine('find_file', { found: r.total, shown: r.rows.length, leftOut: r.leftOut, otherKind: r.otherKind ?? 0, ms: r.ms, drives: r.drives, timedOut: r.timedOut, ...(r.failed ? { failed: true } : {}) });
@@ -1375,6 +1379,9 @@ function toolUsed(names, how) {
   if (!names.length) return;
   try { const st = readState(DIR); writeState(DIR, { ...st, toolUse: countUse(st.toolUse, names, how, new Date().toLocaleDateString('en-CA')) }); } catch (e) { console.error('toolUse', e?.name ?? 'error'); }
 }
+// The phrases answered by code with their own branch here (the done words, find, stand down, company, private mode):
+// counted where they are taken, as code uses of their rows (the owner, 2026-12-03); names and numbers only.
+const codeUsed = (name) => toolUsed([name], 'code');
 // An action answered by code is seen by its own log line (the phrase lists, the meaning table and his wordings all end
 // there); the same line after a model's action tool (phrase_tool) is that tool's, already counted as the model's.
 const ACTION_LINES = { review_asked: 'review', queue_asked: 'waiting', left_asked: 'left', self_check_asked: 'check', wake: 'wake' };
@@ -2355,6 +2362,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   let privateThis = false;
   if (ownAsk) {
     const pa = privateAsk(text);
+    if (pa?.mode || pa?.back) codeUsed('private_mode');
     if (pa?.mode) { setPrivateMode(true); announcer.before('local', 'private'); aloud(PRIVATE_ON, 'happy'); flow.settle(); return; }
     if (pa?.back) { const was = privateMode(); setPrivateMode(false); const line = announcer.before('claude'); aloud(was ? `${PRIVATE_OFF} ${BACK_AGAIN}` : line || BACK_AGAIN, 'happy'); flow.settle(); return; }
     if (pa?.request) { privateThis = true; text = pa.request; }

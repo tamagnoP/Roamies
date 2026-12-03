@@ -203,6 +203,8 @@ try {
   assert.ok(spokeChars(from)[0] >= REPLY.length - 2, `the reply itself spoken (${spokeChars(from)})`);
   assert.match(anthropic.bodies.at(-1), /You talk out loud/, 'the spoken style again');
   assert.doesNotMatch(await log.settled(), /Dr Lee|dentist|clinic|grant meeting|grant budget/i, 'no words in the log');
+  // round 2 (the owner, 2026-12-03): the two phrases, counted as code's uses of the company row; names and numbers only
+  assert.deepEqual(state().toolUse?.company, { model: 0, code: 2, last: new Date().toLocaleDateString('en-CA') });
 } finally {
   clearInterval(timer);
   await stop();
