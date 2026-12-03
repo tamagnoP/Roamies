@@ -55,4 +55,47 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
   assert.ok(H[11][1]({ n: 'action:missionOpen' }) && H[11][1]({ n: 'open_mission_control' }) && !H[11][1]({ n: 'show_list' }), 'an action: by code or by its tool');
   assert.ok(H[14][1](null, { calls: [], reply: 'I can\'t book flights.' }), 'the one it can\'t do: no call and a reply');
 }
+// ---- the checks judge what a call means, the same on both routes (2026-12-03), the sentences unchanged
+{
+  const { createHash } = await import('node:crypto');
+  const { SETS, mean } = await import('../bench/local/sets.mjs');
+  const { judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
+  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).map(([k, v]) => [k, v.map((x) => x[0])])));
+  assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
+  const c = (set, k) => SETS[set][k][1];
+  const call = (n, a) => ({ n, a });
+  // one day, one due time, one length, however written
+  for (const date of ['thursday', 'Thursday', '2026-11-26', 'tomorrow']) assert.equal(mean(call('show_day', { date })).day, '2026-11-26', date);
+  assert.equal(mean(call('remember_commitment', { text: 'x', due: 'in 20m', kind: 'reminder' })).due, mean(call('remember_commitment', { text: 'x', due: '2026-11-25T14:25:00', kind: 'reminder' })).due);
+  assert.equal(mean(call('remember_commitment', { text: 'x', due: 'in 20m' })).kind, 'commitment', 'a reminder saved without its kind is the to-do the tool keeps');
+  assert.equal(mean(call('schedule_block', { date: 'friday', start: '13:00', end: '15:00' })).minutes, 120);
+  assert.equal(mean(call('read_file', { path: '~/Projects/thesis/methods.md' })).path, 'methods.md');
+  // Claude's forms of right answers, right
+  assert.ok(c('A', 0)(call('remember_commitment', { text: 'Finish the slides', due: '2026-11-27' })), 'A0: a to-do by Friday');
+  assert.ok(c('A', 3)(call('show_day', { date: '2026-11-26' })), 'A3: Thursday as a date');
+  assert.ok(c('B', 2)(call('move_block', { todo: 'p2x7', start: '16:30', date: 'today' })), 'B2: today, said');
+  assert.ok(c('C', 1)(call('schedule_block', { title: 'literature search', date: 'Monday', start: '14:00', minutes: 60 })), 'C1');
+  assert.ok(c('D', 2)(call('move_block', { todo: 'k3f9', date: 'Thursday', start: '09:00', minutes: 60 })), 'D2');
+  assert.ok(c('E', 0)(call('remember_commitment', { text: 'Check the incubator', kind: 'reminder', due: 'in 30m' })), 'E0');
+  assert.ok(c('B', 5)(call('read_note', { title: '2026-11-25' })), 'B5: today\'s daily note by its name');
+  // and wrong ones still wrong
+  assert.ok(!c('A', 1)(call('remember_commitment', { text: 'Call Anna', due: 'in 20m' })), 'A1: "remind me" saved as a to-do');
+  assert.ok(!c('E', 4)(call('show_day', { date: '2026-12-04' })), 'E4: the Friday after next');
+  assert.ok(!c('F', 1)(call('schedule_block', { title: 'thesis chapter', date: 'friday', start: '13:00', end: '15:00' })), 'F1: no to-do named');
+  assert.ok(!c('F', 5)(call('schedule_block', { todo: 'p2x7', date: 'thursday', minutes: 120, start: '10:00' })), 'F5: a time he didn\'t give');
+  assert.ok(!c('G', 5)(call('read_file', { path: '~/Projects/thesis/methods.md' })), 'G5: the other methods file');
+  assert.ok(!c('A', 3)(call('show_day', { date: 'friday' })) && !c('A', 0)(call('remember_commitment', { text: 'Finish the slides', due: '2026-11-27T17:00' })), 'another day, another time');
+  // two changes asked: right only when both were made right
+  const both = [call('update_commitment', { id: 'k3f9', status: 'done' }), call('remember_commitment', { text: 'Call home', kind: 'reminder', due: '2026-11-25T17:00:00' })];
+  assert.ok(c('F', 4)(both[0], { ran: both }) && !c('F', 4)(both[0], { ran: both.slice(0, 1) }) && !c('F', 4)(both[0], { ran: [both[0], call('remember_commitment', { text: 'Call home', due: '2026-11-25T17:00:00' })] }));
+  // the call judged: the first change; else the read the check accepts, after looking
+  assert.equal(pick([call('find_files', { name: 'methods.md' }), call('read_file', { path: 'methods.md' })], c('H', 8), {}).n, 'read_file');
+  assert.equal(pick([call('search_notes', { query: 'x' }), call('remember_commitment', { text: 'x' })], c('A', 0), {}).n, 'remember_commitment');
+  // the bubble offering to learn a wording, after the action ran, is not a question; another bubble still is
+  const learn = 'Shall I take "have i missed anything while i was out" as "anything waiting?" from now on?\nSay yes or no, or click.';
+  assert.equal(judgeClaude('H', 12, c('H', 12), { calls: [call('whats_waiting', {})], asks: [learn], reply: '' }).outcome, 'right');
+  assert.equal(judgeClaude('G', 1, c('G', 1), { calls: [call('read_file', { path: 'README.md' })], asks: ['Read this file?\n- ~/Projects/thesis/README.md'], reply: '' }).outcome, 'asked');
+  // the local route: as before, a change shown for a yes is judged on what was shown
+  assert.equal(judgeLocal('C', 1, c('C', 1), { out: { by: 'unanswered', reply: '', calls: [] }, ran: [], shownCall: call('schedule_block', { title: 'literature search', date: 'monday', start: '14:00', minutes: 60 }) }).outcome, 'shownRight');
+}
 console.log('bench tests passed');

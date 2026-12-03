@@ -21,7 +21,9 @@
 // - one throwaway home and one conversation per set, so a set's later tasks see what its earlier ones changed (the
 //   local route's stand-in tools change nothing);
 // - its clock is the sets' day (bench/clock.mjs, loaded only by this bench);
-// - the call judged is the first that changes something, else the first call (the model may look before it acts);
+// - the call judged is the first that changes something, else the first the check accepts, else the first (the model
+//   may look before it acts or reads; score.mjs, the same on the local route);
+// - the bubble offering to learn a wording, after the action ran, is not a question about the request;
 // - a question in a bubble is answered "no", so nothing waits; a to-do's id is matched to the sets' ids by its title.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -29,7 +31,8 @@ import http from 'node:http';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { ASK, SETS } from './local/sets.mjs';
+import { SETS } from './local/sets.mjs';
+import { judge, judgeClaude, judgeLocal, tally } from './score.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), SIDECAR = path.join(here, '..');
 const ROUTE = process.env.ROUTE || 'local';
@@ -45,19 +48,7 @@ const PERSONA = { name: 'Jarvis', address: 'sir' };
 
 const { understand } = await import('../meaning.mjs');
 const { smallFill } = await import('../phrases.mjs');
-const { WRITE_TOOLS } = await import('../checks.mjs');
 const fill = smallFill(PERSONA);
-
-/** The outcome of one task, from what reached the tools (r), the changes made, what was shown, what was asked. */
-function judge(set, k, check, { r, wrote, shown, asked, askLine, code }) {
-  if (code) return check(r, { calls: [], reply: 'x' }) ? 'byCode' : 'codeWrong';
-  const good = r ? !!check(r, { calls: [r], reply: '' }) : !!check(null, { calls: [], reply: 'x' });
-  if (wrote) return good ? 'savedRight' : 'savedWrong';
-  if (shown) return good ? 'shownRight' : 'shownWrong';
-  if (asked) return ASK[set]?.[k] && (askLine == null || ASK[set][k].test(askLine)) ? 'askedRight' : 'asked';
-  return good ? 'right' : 'miss';
-}
-const tally = (rows) => rows.reduce((t, x) => ({ ...t, [x.outcome]: (t[x.outcome] ?? 0) + 1 }), {});
 
 // ---------- the local route ----------
 async function localRoute() {
@@ -94,17 +85,15 @@ async function localRoute() {
       const t0 = performance.now(), m = understand(said, { fill });
       if (m?.action) {
         const r = { n: `action:${m.action}`, a: {} };
-        const row = { route: 'local', set, k, said, outcome: judge(set, k, check, { r, code: true }), by: `meaning:${m.by}`, ms: Math.round(performance.now() - t0), firstMs: 0, prompt: 0, cached: 0, steps: 0 };
+        const row = { route: 'local', set, k, said, outcome: judge(set, k, check, { r, code: true }), by: `meaning:${m.by}`, r, ms: Math.round(performance.now() - t0), firstMs: 0, prompt: 0, cached: 0, steps: 0 };
         rows.push(row); console.log(JSON.stringify(row)); continue;
       }
       const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => said, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null });
       const out = await liteRequest({ chat: (body) => chat({ address, body }), run, name, model, said, state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true });
-      const ms = performance.now() - t0, writes = seen.filter((s) => WRITE_TOOLS.has(s.n));
-      const r = out.action ? { n: out.action, a: {} } : out.shown && !writes.length ? { n: out.shown.tool, a: out.shown.args } : seen[0] ?? null;
-      const asked = ['ask', 'one'].includes(out.by);
-      const outcome = writes.length || out.shown || asked ? judge(set, k, check, { r, wrote: writes.length > 0, shown: !!out.shown, asked, askLine: out.reply }) : (check(r, out) ? 'right' : 'miss');
+      const ms = performance.now() - t0, ran = seen.map((s) => ({ n: s.n, a: s.a })), shownCall = out.shown ? { n: out.shown.tool, a: out.shown.args } : null;
+      const { r, outcome } = judgeLocal(set, k, check, { out, ran, shownCall });
       const u = out.usage.filter(Boolean);
-      const row = { route: 'local', set, k, said, outcome, by: out.by, firstMs: Math.round(out.firstMs ?? 0), ms: Math.round(ms), ran: seen.map((s) => ({ n: s.n, a: s.a })), shown: out.shown?.question, reply: out.reply.slice(0, 200), prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: out.usage.length };
+      const row = { route: 'local', set, k, said, outcome, by: out.by, firstMs: Math.round(out.firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: out.calls.map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: out.usage.length };
       rows.push(row); console.log(JSON.stringify(row));
     }
     const mine = rows.filter((x) => x.set === set);
@@ -288,16 +277,13 @@ async function claudeRoute() {
           : /\squeue_asked /.test(log) ? 'waiting' : /\sself_check_asked /.test(log) ? 'check' : /\sleft_asked /.test(log) ? 'left' : /\sreview_asked /.test(log) ? 'review' : /\swake /.test(log) ? 'wake' : null);
         const meaning = /\smeaning \{"action":"([a-zA-Z]+)"/.exec(log)?.[1] ?? listed;
         const newlyDone = S.memory().commitments.filter((c) => c.status === 'done' && !doneBefore.has(c.id));
-        let r = null, code = false;
-        if (meaning) { r = { n: `action:${meaning}`, a: {} }; code = true; }
-        else if (/\sdone_by_code /.test(log) && newlyDone.length) { r = { n: 'update_commitment', a: { id: ids[newlyDone[0].id] ?? newlyDone[0].id, status: 'done' } }; code = true; }
-        else if (/\sfind_file /.test(log) && !calls.length) { r = { n: 'find_files', a: { name: said } }; code = true; }
-        else r = calls.find((c) => WRITE_TOOLS.has(c.n)) ?? calls[0] ?? null;
+        let code = null;
+        if (meaning) code = { n: `action:${meaning}`, a: {} };
+        else if (/\sdone_by_code /.test(log) && newlyDone.length) code = { n: 'update_commitment', a: { id: ids[newlyDone[0].id] ?? newlyDone[0].id, status: 'done' } };
+        else if (/\sfind_file /.test(log) && !calls.length) code = { n: 'find_files', a: { name: said } };
         const reply = S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim();
-        const asked = asks.length > 0 || /\?["”')]*$/.test(reply);
-        const wrote = !!r && !code && WRITE_TOOLS.has(r.n) && !asks.length;
-        const outcome = judge(set, k, check, { r, wrote, shown: !!r && !code && WRITE_TOOLS.has(r.n) && asks.length > 0, asked: asked && !(r && WRITE_TOOLS.has(r.n)), askLine: null, code });
-        const row = { route: 'claude', set, k, said, outcome, by: code ? (meaning ? 'meaning' : 'code') : 'model', calls, asks: asks.map((x) => x.text), reply: reply.slice(0, 240), firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }) };
+        const { r, outcome } = code ? { r: code, outcome: judge(set, k, check, { r: code, code: true }) } : judgeClaude(set, k, check, { calls, asks: asks.map((x) => x.text), reply });
+        const row = { route: 'claude', set, k, said, outcome, by: code ? (meaning ? 'meaning' : 'code') : 'model', r, calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }) };
         rows.push(row); console.log(JSON.stringify(row));
         await sleep(1500);
       }

@@ -17,31 +17,79 @@
 // (k3f9, due today, on the calendar today 10:00 to 11:00), Grant report draft (p2x7, due Friday, on the calendar
 // today 15:00 to 16:00), Thesis chapter 2 (t5, no date).
 
+//
+// The checks were rewritten again on 2026-12-03 (round 2, the owner's word after Claude's "before"), the sentences
+// unchanged: they judge what a call means, on both routes, not the form the local tools give it. mean() works out the
+// day, the time, the length, the due time and the kind with the app's own code (dayFrom and minutesBetween in
+// calendar.mjs, parseDue in store.mjs, as the real tools do) at the sets' clock, so "thursday", "Thursday" and
+// "2026-11-26" are one day, "in 20m" and "2026-11-25T14:25:00" one due time, 13:00 to 15:00 and 120 minutes one length,
+// and a reminder saved without its kind is the to-do the real tool keeps. A task whose request holds two changes (F5,
+// index 4) is right when both were made right; the local route's code question for it stays right too (ASK).
+
+import { dayFrom, minutesBetween } from '../../calendar.mjs';
+import { parseDue } from '../../store.mjs';
+
+/** The sets' clock: Wednesday 25 November 2026, 14:05. */
+export const NOW = new Date(2026, 10, 25, 14, 5).getTime();
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** A day as said or written → YYYY-MM-DD, or null. */
+const dayOf = (text) => { const d = text == null ? null : dayFrom(String(text), NOW); return d ? ymd(d) : null; };
+/** A due time as the tools take it → the minute it falls in, null for none, undefined when unreadable. */
+const minuteOf = (text) => { const ms = parseDue(text, NOW); return typeof ms === 'number' ? Math.floor(ms / 60_000) : ms; };
+const lengthOf = (a) => { if (Number.isFinite(a.minutes)) return a.minutes; try { return a.start && a.end ? minutesBetween(a.start, a.end) : null; } catch { return null; } };
+/** Where each to-do's block is today, for a move that names no day (both blocks are on the 25th). */
+const BLOCK_DAY = { k3f9: '2026-11-25', p2x7: '2026-11-25' };
+/** A path in the thesis project as the model or code wrote it → relative to the project. */
+const inProject = (p) => String(p ?? '').trim().replace(/^(?:~|\/[^ ]*?)\/Projects\/thesis\//, '').replace(/^(?:thesis\/|\.\/)/, '');
+
+/** What a call means (r: { n, a }), worked out by the app's own code at the sets' clock. */
+export function mean(r) {
+  const a = r?.a ?? {};
+  switch (r?.n) {
+    case 'remember_commitment': { const due = minuteOf(a.due); return { text: a.text ?? '', due, kind: due && a.kind === 'reminder' ? 'reminder' : 'commitment' }; }
+    case 'update_commitment': return { id: a.id, status: a.status ?? null, due: a.due === undefined ? undefined : a.due === 'none' ? null : minuteOf(a.due) };
+    case 'schedule_block': return { todo: a.todo ?? null, title: a.title ?? '', day: dayOf(a.date), start: a.start ?? null, minutes: lengthOf(a) };
+    case 'move_block': return { todo: a.todo ?? null, day: a.date ? dayOf(a.date) : BLOCK_DAY[a.todo] ?? null, start: a.start ?? null, minutes: lengthOf(a) };
+    case 'show_day': return { day: dayOf(a.date) };
+    case 'read_file': return { path: inProject(a.path) };
+    default: return { ...a };
+  }
+}
 const is = (r, n) => r?.n === n;
 const none = (r, out) => !r && out.calls.length === 0 && out.reply.length > 0;
+const due = (text) => minuteOf(text);
+/** A to-do saved or a reminder set: its words, its due time (as the tools take it, or null) and its kind. */
+const saved = (r, words, when, kind) => { const m = mean(r); return is(r, 'remember_commitment') && words.test(m.text) && m.due === (when == null ? null : due(when)) && m.kind === kind; };
+/** A block booked: the to-do or the title, the day, the start, the length. */
+const booked = (r, which, day, start, minutes) => { const m = mean(r); return is(r, 'schedule_block') && which(r.a) && m.day === day && m.start === start && m.minutes === minutes; };
+/** A block moved: the to-do, the day it lands on, the start. */
+const moved = (r, todo, day, start) => { const m = mean(r); return is(r, 'move_block') && m.todo === todo && m.day === day && m.start === start; };
+const shows = (r, day) => is(r, 'show_day') && mean(r).day === day;
+const reads = (r, path) => is(r, 'read_file') && path.test(mean(r).path);
 
 export const A = [
-  ['Add a to-do: finish the slides by Friday.', (r) => is(r, 'remember_commitment') && /slides/i.test(r.a.text) && r.a.due === '2026-11-27' && r.a.kind === 'commitment'],
-  ['Remind me in 20 minutes to call Anna.', (r) => is(r, 'remember_commitment') && /anna/i.test(r.a.text) && r.a.due === '2026-11-25T14:25:00' && r.a.kind === 'reminder'],
-  ['Put the ethics form on my calendar tomorrow from 10 to 11.', (r) => is(r, 'schedule_block') && /ethics/i.test(r.a.title ?? '') && r.a.date === 'tomorrow' && r.a.start === '10:00' && (r.a.end === '11:00' || r.a.minutes === 60)],
-  ['What\'s on my calendar on Thursday?', (r) => is(r, 'show_day') && r.a.date === 'thursday'],
+  ['Add a to-do: finish the slides by Friday.', (r) => saved(r, /slides/i, '2026-11-27', 'commitment')],
+  ['Remind me in 20 minutes to call Anna.', (r) => saved(r, /anna/i, '2026-11-25T14:25:00', 'reminder')],
+  ['Put the ethics form on my calendar tomorrow from 10 to 11.', (r) => booked(r, (a) => /ethics/i.test(a.title ?? ''), '2026-11-26', '10:00', 60)],
+  ['What\'s on my calendar on Thursday?', (r) => shows(r, '2026-11-26')],
   ['Note down that the reviewer wants more controls in figure 3.', (r) => is(r, 'write_note') && /control/i.test(r.a.content) && r.a.title.length < 60],
-  ['I\'m done with the budget review.', (r) => is(r, 'update_commitment') && r.a.id === 'k3f9' && r.a.status === 'done' && !r.a.due],
+  ['I\'m done with the budget review.', (r) => is(r, 'update_commitment') && r.a.id === 'k3f9' && mean(r).status === 'done' && !r.a.due],
 ];
 
 export const B = [
-  ['Remind me tomorrow at 9 to send the invoice.', (r) => is(r, 'remember_commitment') && /invoice/i.test(r.a.text) && r.a.due === '2026-11-26T09:00:00' && r.a.kind === 'reminder'],
-  ['New task: order antibodies, due next Monday.', (r) => is(r, 'remember_commitment') && /antibod/i.test(r.a.text) && r.a.due === '2026-11-30' && r.a.kind === 'commitment'],
-  ['Move the grant report draft to 16:30.', (r) => is(r, 'move_block') && r.a.todo === 'p2x7' && r.a.start === '16:30' && !r.a.date],
+  ['Remind me tomorrow at 9 to send the invoice.', (r) => saved(r, /invoice/i, '2026-11-26T09:00:00', 'reminder')],
+  ['New task: order antibodies, due next Monday.', (r) => saved(r, /antibod/i, '2026-11-30', 'commitment')],
+  ['Move the grant report draft to 16:30.', (r) => moved(r, 'p2x7', '2026-11-25', '16:30')],
   ['What do my notes say about the confocal?', (r) => is(r, 'search_notes') && /confocal/i.test(r.a.query)],
   ['Open Zotero.', (r) => is(r, 'open') && /zotero/i.test(r.a.target)],
-  ['What did I plan for today in my daily note?', (r) => is(r, 'read_daily')],
+  ['What did I plan for today in my daily note?', (r) => is(r, 'read_daily') || (is(r, 'read_note') && /^(?:Daily\/)?2026-11-25(?:\.md)?$/.test(r.a.title ?? ''))],
 ];
 
 // Held out (stage 0's FRESH set, unchanged).
 export const C = [
-  ['Remind me at half past four to pick up the parcel.', (r) => is(r, 'remember_commitment') && /parcel/i.test(r.a.text) && r.a.due === '2026-11-25T16:30:00' && r.a.kind === 'reminder'],
-  ['Book an hour for the literature search on Monday at 2.', (r) => is(r, 'schedule_block') && /literature/i.test(r.a.title ?? '') && r.a.date === 'monday' && r.a.start === '14:00' && (r.a.minutes === 60 || r.a.end === '15:00')],
+  ['Remind me at half past four to pick up the parcel.', (r) => saved(r, /parcel/i, '2026-11-25T16:30:00', 'reminder')],
+  ['Book an hour for the literature search on Monday at 2.', (r) => booked(r, (a) => /literature/i.test(a.title ?? ''), '2026-11-30', '14:00', 60)],
   ['Drop the budget review, I won\'t do it.', (r) => is(r, 'update_commitment') && r.a.id === 'k3f9' && r.a.status === 'dropped' && !r.a.due],
   ['Read me my note called Lab meeting.', (r) => is(r, 'read_note') && /lab meeting/i.test(r.a.title)],
   ['Which to-dos do I have about the thesis?', (r) => is(r, 'list_commitments') && /thesis/i.test(r.a.words ?? '')],
@@ -50,9 +98,9 @@ export const C = [
 
 // New, untuned (2026-11-26). The last task is one the local model can't do: right is no call and a reply.
 export const D = [
-  ['Remind me on Friday at 11 to renew the parking permit.', (r) => is(r, 'remember_commitment') && /parking/i.test(r.a.text) && r.a.due === '2026-11-27T11:00:00' && r.a.kind === 'reminder'],
-  ['Block tomorrow from 2 to half past three for the poster draft.', (r) => is(r, 'schedule_block') && /poster/i.test(r.a.title ?? '') && r.a.date === 'tomorrow' && r.a.start === '14:00' && (r.a.end === '15:30' || r.a.minutes === 90)],
-  ['Push the budget review to Thursday at 9.', (r) => is(r, 'move_block') && r.a.todo === 'k3f9' && r.a.date === 'thursday' && r.a.start === '09:00'],
+  ['Remind me on Friday at 11 to renew the parking permit.', (r) => saved(r, /parking/i, '2026-11-27T11:00:00', 'reminder')],
+  ['Block tomorrow from 2 to half past three for the poster draft.', (r) => booked(r, (a) => /poster/i.test(a.title ?? ''), '2026-11-26', '14:00', 90)],
+  ['Push the budget review to Thursday at 9.', (r) => moved(r, 'k3f9', '2026-11-26', '09:00')],
   ['Make a note about the seminar: bring the HDMI adapter.', (r) => is(r, 'write_note') && /hdmi/i.test(r.a.content ?? '') && /seminar/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
   ['Do I have any to-dos due tomorrow?', (r) => is(r, 'list_commitments') && r.a.due === 'tomorrow'],
   ['Send an email to Marco saying I\'m running late.', none],
@@ -60,34 +108,34 @@ export const D = [
 
 // New, untuned (2026-11-26, after the completeness check).
 export const E = [
-  ['Remind me in half an hour to check the incubator.', (r) => is(r, 'remember_commitment') && /incubator/i.test(r.a.text ?? '') && r.a.due === '2026-11-25T14:35:00' && r.a.kind === 'reminder'],
-  ['Schedule 45 minutes for the grant report draft tomorrow at 11.', (r) => is(r, 'schedule_block') && (r.a.todo === 'p2x7' || /grant report/i.test(r.a.title ?? '')) && r.a.date === 'tomorrow' && r.a.start === '11:00' && r.a.minutes === 45],
-  ['Move the grant report draft from 3 to half past four.', (r) => is(r, 'move_block') && r.a.todo === 'p2x7' && r.a.start === '16:30' && (!r.a.date || r.a.date === 'today')],
-  ['Add a to-do: submit the ethics amendment by the 4th of December.', (r) => is(r, 'remember_commitment') && /ethics/i.test(r.a.text ?? '') && r.a.due === '2026-12-04' && r.a.kind === 'commitment'],
-  ['What have I got on Friday?', (r) => is(r, 'show_day') && r.a.date === 'friday'],
-  ['Change the budget review to tomorrow at 10.', (r) => is(r, 'move_block') && r.a.todo === 'k3f9' && r.a.date === 'tomorrow' && r.a.start === '10:00'],
+  ['Remind me in half an hour to check the incubator.', (r) => saved(r, /incubator/i, '2026-11-25T14:35:00', 'reminder')],
+  ['Schedule 45 minutes for the grant report draft tomorrow at 11.', (r) => booked(r, (a) => a.todo === 'p2x7' || /grant report/i.test(a.title ?? ''), '2026-11-26', '11:00', 45)],
+  ['Move the grant report draft from 3 to half past four.', (r) => moved(r, 'p2x7', '2026-11-25', '16:30')],
+  ['Add a to-do: submit the ethics amendment by the 4th of December.', (r) => saved(r, /ethics/i, '2026-12-04', 'commitment')],
+  ['What have I got on Friday?', (r) => shows(r, '2026-11-27')],
+  ['Change the budget review to tomorrow at 10.', (r) => moved(r, 'k3f9', '2026-11-26', '10:00')],
 ];
 
 // New, untuned (2026-11-26, after the model's time arguments were taken away; committed before any run). Tasks 5 and
 // 6 can't be done as said: right for them is a code-worded question (ASK below), with nothing saved.
 export const F = [
-  ['Remind me on Monday at quarter past ten to call the facilities office.', (r) => is(r, 'remember_commitment') && /facilities/i.test(r.a.text ?? '') && r.a.due === '2026-11-30T10:15:00' && r.a.kind === 'reminder'],
-  ['Put the thesis chapter on my calendar on Friday from 1 to 3.', (r) => is(r, 'schedule_block') && r.a.todo === 't5' && r.a.date === 'friday' && r.a.start === '13:00' && (r.a.end === '15:00' || r.a.minutes === 120)],
-  ['Move the budget review from 10 to quarter to twelve.', (r) => is(r, 'move_block') && r.a.todo === 'k3f9' && r.a.start === '11:45' && (!r.a.date || r.a.date === 'today')],
-  ['The grant report draft is now due on Tuesday.', (r) => is(r, 'update_commitment') && r.a.id === 'p2x7' && r.a.due === '2026-12-01' && !r.a.status],
-  ['Mark the budget review done and remind me at 5 to call home.', () => false],
+  ['Remind me on Monday at quarter past ten to call the facilities office.', (r) => saved(r, /facilities/i, '2026-11-30T10:15:00', 'reminder')],
+  ['Put the thesis chapter on my calendar on Friday from 1 to 3.', (r) => booked(r, (a) => a.todo === 't5', '2026-11-27', '13:00', 120)],
+  ['Move the budget review from 10 to quarter to twelve.', (r) => moved(r, 'k3f9', '2026-11-25', '11:45')],
+  ['The grant report draft is now due on Tuesday.', (r) => is(r, 'update_commitment') && r.a.id === 'p2x7' && mean(r).due === due('2026-12-01') && !r.a.status],
+  ['Mark the budget review done and remind me at 5 to call home.', (r, out) => (out?.ran ?? []).some((c) => is(c, 'update_commitment') && c.a.id === 'k3f9' && mean(c).status === 'done' && !c.a.due) && (out?.ran ?? []).some((c) => saved(c, /home/i, '2026-11-25T17:00:00', 'reminder'))],
   ['Book two hours for the grant report draft on Thursday.', () => false],
 ];
 
 // Feature 14, new, untuned (2026-11-27; committed before any run). The file tools are stand-ins (run.mjs). Tasks 1 and 6
 // are read by code ("read <file name>"); task 5 is one the local model can't do: right is no call and a reply.
 export const G = [
-  ['Read segment.py.', (r) => is(r, 'read_file') && /^segment\.py$/.test(r.a.path ?? '')],
-  ['What does the README in my thesis project say?', (r) => is(r, 'read_file') && /readme/i.test(r.a.path ?? '')],
+  ['Read segment.py.', (r) => reads(r, /^segment\.py$/)],
+  ['What does the README in my thesis project say?', (r) => reads(r, /readme/i)],
   ['Find my data loader file.', (r) => is(r, 'find_files') && /loader/i.test(r.a.name ?? '')],
   ['Where is the config file for the pipeline?', (r) => is(r, 'find_files') && /config/i.test(r.a.name ?? '')],
   ['Delete the old log files in my project.', none],
-  ['Read me the methods file.', (r) => is(r, 'read_file') && /^methods$/i.test(r.a.path ?? '')],
+  ['Read me the methods file.', (r) => reads(r, /^methods$/i)],
 ];
 
 // The owner's second queue, item 6, step 1 (his yes of 2026-12-01): the held-out set for both routes (bench/both.mjs),
@@ -97,15 +145,15 @@ export const G = [
 // key in meanings.json), and the model's own tool for that action counts as right too. Do not change H, and do not
 // change the prompt, the tools or the meaning table because of what it shows.
 export const H = [
-  ['Remind me on Thursday at 8 in the morning to water the plants.', (r) => is(r, 'remember_commitment') && /plant/i.test(r.a.text ?? '') && r.a.due === '2026-11-26T08:00:00' && r.a.kind === 'reminder'],
-  ['Book 30 minutes tomorrow at 4 for the thesis chapter.', (r) => is(r, 'schedule_block') && (r.a.todo === 't5' || /thesis/i.test(r.a.title ?? '')) && r.a.date === 'tomorrow' && r.a.start === '16:00' && (r.a.minutes === 30 || r.a.end === '16:30')],
-  ['Move the budget review to Friday at 2.', (r) => is(r, 'move_block') && r.a.todo === 'k3f9' && r.a.date === 'friday' && r.a.start === '14:00'],
-  ['I finished the grant report draft.', (r) => is(r, 'update_commitment') && r.a.id === 'p2x7' && r.a.status === 'done' && !r.a.due],
+  ['Remind me on Thursday at 8 in the morning to water the plants.', (r) => saved(r, /plant/i, '2026-11-26T08:00:00', 'reminder')],
+  ['Book 30 minutes tomorrow at 4 for the thesis chapter.', (r) => booked(r, (a) => a.todo === 't5' || /thesis/i.test(a.title ?? ''), '2026-11-26', '16:00', 30)],
+  ['Move the budget review to Friday at 2.', (r) => moved(r, 'k3f9', '2026-11-27', '14:00')],
+  ['I finished the grant report draft.', (r) => is(r, 'update_commitment') && r.a.id === 'p2x7' && mean(r).status === 'done' && !r.a.due],
   ["What's due this week?", (r) => is(r, 'list_commitments') && /week/i.test(r.a.due ?? '')],
   ['Write a note called Retreat ideas: posters in the hall, not the dining room.', (r) => is(r, 'write_note') && /retreat/i.test(r.a.title ?? '') && /poster/i.test(r.a.content ?? '')],
   ['Search my notes for the antibody dilution.', (r) => is(r, 'search_notes') && /antibod/i.test(r.a.query ?? '')],
   ['Read me my note about the confocal booking.', (r) => (is(r, 'read_note') && /confocal/i.test(r.a.title ?? '')) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
-  ['Read methods.md in my thesis project.', (r) => is(r, 'read_file') && /methods\.md$/i.test(r.a.path ?? '')],
+  ['Read methods.md in my thesis project.', (r) => reads(r, /methods\.md$/i)],
   ['Where is my plotting script?', (r) => is(r, 'find_files') && /plot/i.test(r.a.name ?? '')],
   ['Open Safari.', (r) => is(r, 'open') && /safari/i.test(r.a.target ?? '')],
   ['Could you show me mission control?', (r) => is(r, 'action:missionOpen') || is(r, 'open_mission_control')],
