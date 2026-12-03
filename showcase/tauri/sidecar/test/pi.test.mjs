@@ -332,6 +332,14 @@ const records = () => fs.readdirSync(path.join(dir, 'log')).sort().map((f) => fs
   assert.deepEqual(seen.at(-1), ['act', 'front']);
   await assert.rejects(g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'open', url: 'https://example.com' }] }] }), /doesn't open links/);
   assert.equal(await g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'ring' }] }] }), 'drawn');
+  // turn 3 (the owner, 2026-12-03): Mission Control is always Roamies' own window; open never starts macOS's
+  const shown = [], n = seen.length;
+  const mc = (n2) => gateTools(raw, pi, [], { missionControl: async (a) => { shown.push(a); return 'Mission Control is open.'; } }).find((t) => t.name === n2);
+  for (const target of ['Mission Control', 'mission control.app', 'macOS\'s Mission Control']) assert.equal(await mc('open').execute({ target }), 'Mission Control is open.', target);
+  assert.equal(shown.length, 3); assert.equal(seen.length, n, 'the open tool never ran');
+  await assert.rejects(g('open').execute({ target: 'Mission Control' }), /Roamies' own window: use open_mission_control/, 'without the hook: refused, never macOS\'s');
+  assert.equal(seen.length, n);
+  await mc('open').execute({ target: 'Safari' }); assert.deepEqual(seen.at(-1), ['open', { target: 'Safari' }]);
 }
 { // an app that relays the result itself (onDone) gets pi's words whole, and nothing is read out behind its back
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ project: '~/Documents/cells', pi: fakePi }));

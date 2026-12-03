@@ -13,6 +13,7 @@
 // and the placed times into the real tools' arguments, and the request loop.
 import { NOT_SAVED, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, updateLine } from './checks.mjs';
 import { ymd } from './daily.mjs';
+import { isMissionControl } from './meaning.mjs';
 
 export const LITE_MAX_TOKENS = 200;
 
@@ -45,6 +46,11 @@ export const LITE_TOOLS = [
   fn('open', 'Open the app he names. app: its name.', { app: S }, ['app']),
 ];
 export const LITE_NAMES = LITE_TOOLS.map((t) => t.function.name);
+/** The action a call takes instead of itself: open naming Mission Control, which is always Roamies' own window, never
+ *  macOS's (the owner, 2026-12-03, turn 3). → 'open_mission_control', or null. */
+export function actionCall(name, args = {}) {
+  return name === 'open' && isMissionControl(args?.app ?? args?.target) ? 'open_mission_control' : null;
+}
 
 const pad = (n) => String(n).padStart(2, '0');
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -219,8 +225,10 @@ function decidedCall(d, name, a) {
  *  those at once. The first call sends the opening as messages and his newest message as the server's transient
  *  context, so the server reuses the opening; later calls of the same request carry it as an ordinary message.
  *  → { reply, by ('code' | 'model' | 'tools' | 'ask' | 'one' | 'declined' | 'unanswered' | 'replaced' | 'steps' |
- *  'empty'), calls: [{ name, args, ok, asked, by: 'code' | 'model', shown }], shown: { tool, args, question } (the
- *  change shown for a yes), noStreamRetries, usage: [per model call], firstMs } */
+ *  'empty' | 'action'), calls: [{ name, args, ok, asked, by: 'code' | 'model', shown }], shown: { tool, args, question }
+ *  (the change shown for a yes), action (by 'action': 'open_mission_control', for open naming Mission Control; code
+ *  opens Roamies' own window),
+ *  noStreamRetries, usage: [per model call], firstMs } */
 export async function liteRequest({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '' }) { // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history });
   const messages = [system, { role: 'user', content: newest }];
@@ -243,6 +251,8 @@ export async function liteRequest({ chat, run, name, model, said, state, history
   const d0 = check.decided;
   if (d0 && BY_CODE_ALONE.includes(d0.action) && (d0.action === 'show' || d0.action === 'open' ? true : !!d0.title)) {
     const callName = d0.tool, callArgs = d0.action === 'show' ? {} : decidedCall(d0, callName, {});
+    const act = actionCall(callName, callArgs);
+    if (act) { out.calls.push({ name: act, args: {}, ok: true, by: 'code' }); out.action = act; return done('action', ''); }
     const res = await run(callName, callArgs, place);
     out.calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}) });
     if (res.ask) return done('ask', res.ask);
@@ -268,6 +278,15 @@ export async function liteRequest({ chat, run, name, model, said, state, history
     if (out.firstMs == null) out.firstMs = r.firstMs ?? null;
     if (!r.toolCalls?.length) { out.reply = String(r.content ?? '').trim(); break; }
     if (step === maxSteps) return done('steps', 'That needed more steps than I can take here. Nothing more was changed.');
+    // Mission Control (turn 3): open naming it ends the request; no other call of the turn runs and nothing goes back to
+    // the model. Code opens Roamies' own window once the request has ended, never macOS's, with no yes (it only shows).
+    const acts = r.toolCalls.map((c) => { let a = {}; try { a = JSON.parse(c.args || '{}'); } catch { a = {}; } return actionCall(c.name, a); });
+    const at = acts.findIndex(Boolean);
+    if (at >= 0) {
+      out.calls.push(...r.toolCalls.map((c, i) => (i === at ? { name: acts[at], args: {}, ok: true, by: 'model', ...(acts[at] !== c.name ? { model: { name: c.name, args: c.args } } : {}) } : { name: c.name, args: c.args, ok: false, notRun: true })));
+      out.action = acts[at];
+      return done('action', check.lines.join(' '));
+    }
     const one = check.turn(r.toolCalls.map((c) => c.name));
     if (one) { out.calls.push(...r.toolCalls.map((c) => ({ name: c.name, args: c.args, ok: false, notRun: true }))); return done('one', [...check.lines, one].join(' ')); }
     messages.push({ role: 'assistant', content: r.content || null, tool_calls: r.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.args } })) });

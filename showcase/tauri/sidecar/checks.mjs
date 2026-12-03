@@ -16,6 +16,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
+import { CHANGE_KINDS, CLAIM_LINES, asksChange, asksEarlier, claimOf, namesEarlier } from './claims.mjs';
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
 export const normal = (t) => String(t ?? '').toLowerCase().replace(/[’‘`]/g, '\'').replace(/(\d):(\d)/g, '$1\u0000$2').replace(/[^\p{L}\p{N}'\u0000]+/gu, ' ').replace(/\u0000/g, ':').replace(/\s+/g, ' ').trim();
@@ -131,6 +132,47 @@ export function promised(reply) {
     if (t && !NOT_A_CLAIM.test(t) && PROMISE.test(t)) out.push(s.trim());
   }
   return out;
+}
+
+// The owner, 2026-12-03 (turn 3): the narrowing Claude's route has had since 2026-12-02 (claims.mjs). The check above
+// holds when his words ask for a change; when they don't, a sentence is replaced only when it says a change was made
+// now, or promises one. Not a claim then: an offer ("I can set …"), "I have" saying what is there ("I have 14
+// to-dos"), an acknowledgment alone ("noted", "got it"), a recount of an earlier time (one it names, or when he asked
+// about one; a past tense alone, "I saved that", is still a claim here).
+/** The local tools' change words, beside claims.mjs's (remind me, save, note, add …). */
+const LOCAL_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new)\b/;
+/** Whether his words ask for a change, on the local route. */
+export const asksLocalChange = (said) => { try { return asksChange(said, LOCAL_CHANGE_ASK); } catch { return true; } };
+const OFFER = /\b(?:i can|i could|i may|i might|i would|i'd|i can help|can i|could i|shall i|you can|you could)\b/;
+const ACK = /\b(?:all set|got it|noted|on it|logged|remembered|understood)\b/g;
+const NOW_CLAIMS = CLAIMS.filter(([re]) => !re.test('done')).map(([re, tools]) => [re, tools]);
+const PROMISE_CHANGE = /\b(?:i'll|i will|i'm going to|i am going to|i shall|let me)\b.*\b(?:set|save|add|remind|book|schedule|block|move|reschedule|mark|tick|remove|delete|drop|cancel|create|write|note down|put|open|close|change|update)\b/;
+/** With no change asked: the sentences that say a change was made now (a tool's result in the request may confirm it)
+ *  or, with no tool called, promise one. */
+export function claimedNow(reply, confirmed, { called = 0, said = '' } = {}) {
+  const out = [], earlier = asksEarlier(said);
+  for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
+    const t = normal(s).replace(ACK, ' ').replace(/\s+/g, ' ').trim() + (/\?\s*$/.test(s) ? '?' : '');
+    if (!t || t === '?' || NOT_A_CLAIM.test(t) || OFFER.test(t) || earlier || namesEarlier(s)) continue;
+    if (NOW_CLAIMS.some(([re, tools]) => re.test(t) && !tools.some((n) => confirmed.has(n))) || (!called && PROMISE_CHANGE.test(t))) out.push(s.trim());
+  }
+  return out;
+}
+/** What only the app can say (claims.mjs: Mission Control open or closed, stood down, the review, what is waiting, what
+ *  left the Mac, the self-check), claimed in the reply: no tool on the local route backs one in its reply (an action
+ *  tool ends the request), so each is replaced in its place by its kind's line, once. A claim of a change that recounts
+ *  an earlier time (named, or asked about), with no change asked, is left. → { text, kinds, rest (the other
+ *  sentences, joined) } */
+export function appClaims(reply, { changeAsked = true, said = '' } = {}) {
+  const kinds = [], parts = [], rest = [], earlier = asksEarlier(said);
+  for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
+    let kind = null;
+    try { kind = claimOf(s); } catch { kind = null; }
+    if (kind === 'todo' || (kind && CHANGE_KINDS.has(kind) && !changeAsked && (earlier || namesEarlier(s)))) kind = null;
+    if (!kind) { parts.push(s); rest.push(s); continue; }
+    if (!kinds.includes(kind)) { kinds.push(kind); parts.push(CLAIM_LINES[kind]); }
+  }
+  return kinds.length ? { text: parts.join(' ').trim(), kinds, rest: rest.join(' ').trim() } : { text: String(reply ?? '').trim(), kinds, rest: String(reply ?? '').trim() };
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -497,12 +539,15 @@ export const oneChange = (names, changes = WRITE_TOOLS) => (names.filter((n) => 
  *  turn(names) → the line asking for one change at a time, or '' (a model turn's calls, before any runs);
  *  place(name, args, { title }) → { action, places } or { ask }: his times placed for that call's action;
  *  result(name, { ok, text, say }) → the code-worded line for him after a change, or '';
- *  finish(reply) → { reply, by: 'model' | 'replaced', replaced }: the lines after changes first; a reply with a claim
- *    nothing confirmed is replaced, and with no tool called (result() or called() never), one that promises an action.
+ *  finish(reply) → { reply, by: 'model' | 'replaced', replaced, kinds }: the lines after changes first; a reply with a
+ *    claim nothing confirmed is replaced, and with no tool called (result() or called() never), one that promises an
+ *    action; with no change asked (asksLocalChange), only a claim of a change made now, or promised (claimedNow). A
+ *    claim only the app can make is replaced by its own line (appClaims; kinds).
  *  decided: the action code decided from his words (items: the open to-dos, for a title in his sentence). */
 export function createRequestCheck({ said, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, actionOf = ACTION_OF, changes = WRITE_TOOLS, items = [], name = '' }) {
   const confirmed = new Set(), lines = [];
   let changed = 0, called = 0;
+  const changeAsked = asksLocalChange(said);
   const decided = decideAction(said, { items, now, ...hours, name });
   return {
     /** The action code decided from his words (decideAction), or null: the model's choice is shown for a yes. */
@@ -526,8 +571,10 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
     },
     called: () => { called++; },
     finish(reply) {
-      const claims = [...new Set([...unconfirmed(reply, confirmed), ...(called ? [] : promised(reply))])];
-      return { reply: [...lines, claims.length ? NOTHING_CHANGED : String(reply ?? '').trim()].filter(Boolean).join(' '), by: claims.length ? 'replaced' : 'model', replaced: claims.length };
+      const app = appClaims(String(reply ?? '').trim(), { changeAsked, said }), rest = app.rest;
+      const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest))] : claimedNow(rest, confirmed, { called, said }))];
+      if (claims.length) return { reply: [...lines, NOTHING_CHANGED, ...app.kinds.map((k) => CLAIM_LINES[k])].join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, ...(app.kinds.length ? { kinds: app.kinds } : {}) };
+      return { reply: [...lines, app.text].filter(Boolean).join(' '), by: app.kinds.length ? 'replaced' : 'model', replaced: app.kinds.length, ...(app.kinds.length ? { kinds: app.kinds } : {}) };
     },
   };
 }

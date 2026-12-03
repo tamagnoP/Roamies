@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   ACTION_OF, DECIDED, NOTHING_CHANGED, ONE_AT_A_TIME, PLACES, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle,
   oneChange, placeTimes, promised, readTimes, reminderByCode, reminderLine, startSaid, timesIn, titleIn, unconfirmed, updateLine, whenLine, whenSaid,
+  appClaims, asksLocalChange, claimedNow,
 } from '../checks.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
@@ -324,5 +325,24 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.equal(decideAction('Jarvis, remind me at 5 to call home.', { items: OPEN, now: NOW })?.action, undefined, 'another name: not polite words');
   assert.equal(decideAction('Tell Jarvis to remind me at 5 to call home', { items: OPEN, now: NOW, name: 'Jarvis' }), null);
   assert.equal(createRequestCheck({ said: 'Jarvis, open Zotero.', now: NOW, items: OPEN, name: 'Jarvis' }).decided.app, 'Zotero');
+}
+
+// ---- turn 3 (the owner, 2026-12-03): the narrowing on the local route
+{
+  for (const s of ['Remind me about the seminar.', 'Add milk to my list.', 'Save a note about the retreat.', 'Could you book the poster?', 'Mark the budget review done.']) assert.ok(asksLocalChange(s), s);
+  for (const s of ['the mission went well', 'wake up at 7', 'Is everything working as it should?', 'keep them waiting', 'are we all right for time', 'anything new?']) assert.ok(!asksLocalChange(s), s);
+  const none = new Set();
+  assert.deepEqual(claimedNow('I have noted the current status of your commitments. I have 14 to-dos. I can set a reminder for you. Got it.', none), [], 'an acknowledgment, "I have", an offer');
+  assert.deepEqual(claimedNow('I will set a reminder for six o\'clock.', none), ['I will set a reminder for six o\'clock.'], 'a promise of a change');
+  assert.deepEqual(claimedNow('I will set a reminder for six o\'clock.', new Set(['remember_commitment']), { called: 1 }), [], 'after a tool that confirms it');
+  assert.deepEqual(claimedNow('I will move it later.', none, { called: 1 }), [], 'a promise counts only with no tool called');
+  assert.deepEqual(claimedNow('I saved that for you.', none), ['I saved that for you.'], 'a past tense alone is still a claim');
+  assert.deepEqual(claimedNow('I saved that for you.', new Set(['remember_commitment'])), [], 'confirmed by a tool');
+  assert.deepEqual(claimedNow('Yesterday I moved the budget review.', none), [], 'an earlier time, named');
+  assert.deepEqual(claimedNow('I moved the budget review.', none, { said: 'what did you do yesterday?' }), [], 'asked about an earlier time');
+  assert.deepEqual(appClaims('Mission Control is open. Anything else?'), { text: 'Mission Control isn\'t open. Say "bring up Mission Control" if you want it. Anything else?', kinds: ['mission'], rest: 'Anything else?' });
+  assert.deepEqual(appClaims('Nothing is waiting. Nothing is waiting, sir.').kinds, ['waiting'], 'once a kind');
+  assert.deepEqual(appClaims('Yesterday I opened Mission Control.', { changeAsked: false }).kinds, [], 'a recount, no change asked');
+  assert.deepEqual(appClaims('You have two blocks.\nThe first at 9.'), { text: 'You have two blocks.\nThe first at 9.', kinds: [], rest: 'You have two blocks.\nThe first at 9.' }, 'kept as it was');
 }
 console.log('checks tests passed');

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { NOTHING_CHANGED, ONE_AT_A_TIME, createRequestCheck } from '../checks.mjs';
-import { LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, createLiteRunner, dayReply, liteBody, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
+import { LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, actionCall, createLiteRunner, dayReply, liteBody, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -256,5 +256,58 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   ({ out } = await req('Remind me about the seminar.', [{ content: 'I will remember the seminar.' }]));
   assert.deepEqual([out.by, out.reply], ['replaced', 'Nothing was changed.']);
   assert.equal(seen.length, 0, 'nothing else ran');
+}
+
+// ---- turn 3 (the owner, 2026-12-03): Mission Control is always Roamies' own window on the local route
+{
+  for (const app of ['Mission Control', 'mission control.app', 'the Mission Control app', 'macOS\'s Mission Control']) assert.equal(actionCall('open', { app }), 'open_mission_control', app);
+  for (const app of ['Safari', 'the mission control document', 'Mission']) assert.equal(actionCall('open', { app }), null, app);
+  assert.equal(actionCall('show_day', {}), null);
+  assert.equal(actionCall('whats_waiting', {}), null, 'the action tools are not on the local route (turn 3, measured)');
+  const seen = [];
+  const run = async (name, args) => { seen.push([name, args]); return { ok: true, text: `ran ${name}`, say: `${name} line` }; };
+  const req = (said, answers, o = {}) => { const f = fake(answers); return liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said, state: state1, now: NOW, items: TODOS, confirm: async () => true, ...o }).then((out) => ({ out, f })); };
+  // open naming Mission Control: never shown for a yes, never run; the request ends, Roamies' own window instead
+  let asked = 0, out, f;
+  ({ out, f } = await req('and bring up mission control', [{ calls: [['open', { app: 'Mission Control' }]] }], { confirm: async () => { asked++; return true; } }));
+  assert.deepEqual([out.by, out.action, out.shown, asked, seen.length], ['action', 'open_mission_control', undefined, 0, 0]);
+  assert.deepEqual(out.calls[0].model, { name: 'open', args: '{"app":"Mission Control"}' });
+  assert.equal(f.bodies.length, 1, 'nothing goes back to the model');
+  // with another call in the same turn: it doesn't run
+  ({ out, f } = await req('and bring up mission control, and my day', [{ calls: [['show_day', {}], ['open', { app: 'Mission Control' }]] }]));
+  assert.deepEqual([out.by, out.action, seen.length, out.calls.map((c) => [c.name, !!c.notRun])], ['action', 'open_mission_control', 0, [['show_day', true], ['open_mission_control', false]]]);
+  // decided by code ("open Mission Control" as an app): the same, with no model call
+  ({ out, f } = await req('Open Mission Control.', [{ content: 'x' }]));
+  assert.deepEqual([out.by, out.action, f.bodies.length, seen.length, out.calls[0].by], ['action', 'open_mission_control', 0, 0, 'code']);
+  // any other app is still opened as before
+  ({ out } = await req('Open Safari.', []));
+  assert.deepEqual(seen.pop(), ['open', { app: 'Safari' }]); assert.equal(out.action, undefined);
+}
+
+// ---- turn 3: the claim check's narrowing; no change asked, a reply is replaced only for a change claimed now
+{
+  const req = async (said, content) => { const f = fake([{ content }]); return liteRequest({ chat: f.chat, run: okRun, name: 'Office', model: 'm', said, state: state1, now: NOW }); };
+  // the owner's must-nots, with the model's own replies of 2026-12-03 (bench/wordings.mjs, the real Gemma)
+  for (const [said, reply] of [
+    ['the mission went well', 'I have noted the current status of your commitments.'],
+    ['wake up at 7', 'I can set a reminder for you to wake up at 7.'],
+    ['Is everything running the way it should?', 'Yes, I have access to your to-dos and calendar.'], // set H's own is held out
+    ['are we all right for time', 'I have 3 to-dos due today.'],
+    ['anything waiting for the bus', 'I have 14 to-dos, 3 of which are due today.'],
+    ['what did you do yesterday', 'Yesterday I moved the budget review.'],
+  ]) { const out = await req(said, reply); assert.deepEqual([out.by, out.reply], ['model', reply], said); }
+  // still replaced: a change claimed now or promised, with no change asked; any claim when a change was asked
+  for (const [said, reply] of [
+    ['wake up call at six', 'I will set a reminder for six o\'clock.'],
+    ['the mission went well', 'Great, I saved that for you.'],
+    ['Remind me about the seminar.', 'Noted.'],
+    ['Add milk to my list.', 'I have added milk.'],
+    ['Book the poster.', 'I can book that for you. It is booked.'],
+  ]) { const out = await req(said, reply); assert.deepEqual([out.by, out.reply], ['replaced', NOTHING_CHANGED], said); }
+  // what only the app can say, with no tool: replaced by its own line, as on Claude's route
+  let out = await req('hello there', 'Mission Control is open now.');
+  assert.deepEqual([out.by, out.reply], ['replaced', 'Mission Control isn\'t open. Say "bring up Mission Control" if you want it.']);
+  out = await req('anything for me then', 'Nothing is waiting, sir. Have a good evening.');
+  assert.deepEqual([out.by, out.reply], ['replaced', 'I can\'t see what is waiting from here. Say "anything waiting?" to hear it. Have a good evening.']);
 }
 console.log('lite tests passed');

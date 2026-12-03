@@ -1650,8 +1650,27 @@ happened now. A reply to a question about yesterday or an earlier request ("what
 open yesterday?") is a recount, and none of its claims of a change is held; with no change asked, neither is a
 sentence that names an earlier time or is in the past alone ("I moved it to Thursday"), unless it says "now", "I've",
 "I'll" or "has been". Logged as `claim_left {kind, why}`. The answers only the app can give ("nothing is waiting",
-"everything is fine", "nothing left the Mac") are held in every request, as before. Not covered: the local route (it has its own checks), and claims about anything
-else.
+"everything is fine", "nothing left the Mac") are held in every request, as before. The local route has its own
+checks (below, "The claim check on the local route"). Not covered: claims about anything else.
+
+**The claim check on the local route** (feature 23; narrowed by the owner, 2026-12-03, turn 3; `checks.mjs`). A local
+reply that says something was saved, marked, moved, booked, removed or opened with no tool result behind it in that
+request, or, with no tool called, promises one ("I'll …", "Noted."), is replaced by "Nothing was changed." when his
+words ask for a change (`asksChange`, with the local tools' words: remind, remember, add, save, note, write, set,
+create, change, new). When they don't ("the mission went well", "wake up at 7", "is everything working as it
+should?"), only a sentence that says a change was made now, or promises one ("I will set a reminder for six
+o'clock."), is replaced. Left as it is then: an offer ("I can set a reminder …"), "I have" saying what is there ("I
+have 3 to-dos due today."), an acknowledgment alone ("I have noted …", "got it"), and a sentence about an earlier
+time it names, or when he asked about one. A past tense alone ("I saved that for you.") is still a claim here,
+because the local model has no tool that could have done it earlier in the conversation. The answers only the app
+can give, as on Claude's route ("Mission Control is open", "nothing is waiting", "everything is fine"), are replaced
+by the same lines (`CLAIM_LINES`), in their place.
+
+**Mission Control is always Roamies' own** (the owner, 2026-12-03, turn 3). The `open` tool, on either route, never
+opens macOS's Mission Control: an app named "Mission Control" (or "Mission Control.app", "the Mission Control app",
+"macOS's Mission Control") opens Roamies' own window instead, as "bring up Mission Control" does, with no yes (it
+only shows, guarantee 11). On the local route the request ends there and nothing goes back to the model; on
+Claude's route `open` does exactly what `open_mission_control` does.
 
 **Undo snapshots.** Before a "Can edit" hand-off, Roamies saves the project as it is: the tracked files with their
 uncommitted changes, plus new files up to 2 MB each that `.gitignore` doesn't exclude. It is stored as a git ref,
@@ -2608,7 +2627,10 @@ request fails with a network error before any reply; and in private mode. A slow
   counts a private to-do ("1 private to-do") and never shows or says its title (the owner, 2026-11-30).
 - **What the local model can do.** Your to-dos and reminders, the calendar, notes, today's daily note when you ask,
   reading and finding a file in your project folders (feature 14, see "Reading your files"), and opening an app by
-  name. A change it chooses is shown as a question and saved only on your yes
+  name ("Mission Control" is Roamies' own window, see "Safeguards"). It has no action tools (the owner, 2026-12-03,
+  turn 3, measured on the real Gemma e4b: with them it took an action on 42 of 89 sentences that must not take one);
+  the actions are answered by code before any request, by meaning and by the wordings you taught, as on Claude's
+  route. A change it chooses is shown as a question and saved only on your yes
   (`local.confirmChanges`); what code decides from your words is saved at once: only when your whole sentence fits one
   of its frames ("remind me …", "… is due on …", "add a to-do: …", "I'm done with <title>", "open <app>"; the
   persona's name, "please", "can you" or "could you" may come first), and for a
@@ -2663,6 +2685,11 @@ request fails with a network error before any reply; and in private mode. A slow
 
 ## Files changed
 
+- `showcase/tauri/sidecar/checks.mjs`, `claims.mjs`, `lite.mjs`, `meaning.mjs`, `pi.mjs`, `sidekick.mjs` (the owner,
+  2026-12-03, turn 3): the local route's claim check narrowed (`asksLocalChange`, `claimedNow`, `appClaims`;
+  `asksChange` takes more words, `namesEarlier`), and Mission Control always Roamies' own (`isMissionControl`; lite's
+  `actionCall`; `gateTools`' `missionControl`). `bench/wordings.mjs` (new): the wording sets on the local route.
+  `bench/both.mjs`: an action the local request took is judged as that action.
 - `showcase/tauri/sidecar/bench/record.mjs`, `record.swift` (new; the owner, 2026-12-03): the recordings helper, a
   Terminal tool that records the sentences of `jarvis-plan/recordings/sentences.tsv` into
   `~/Documents/roamies-reports/my-recordings/` (AVFoundation, the default microphone, `.m4a`), with redo, skip, what

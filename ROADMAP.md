@@ -2936,6 +2936,13 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   and `bench/record.swift`, a Terminal tool for the 40 sentences into `my-recordings/`; not in the app.
 - **2026-12-03, the recordings helper accepted and merged into `next`** (the owner). His answer to question 1: yes,
   recording starts on Enter.
+- **2026-12-03, turn 3, the local route** (branch `local-actions`, waiting for his accept; plan
+  `2026-12-03_1241_turn-3-local-route-plan.md`; bench before and after in `2026-12-03_turn-3/`). Built: b, the claim
+  check's narrowing on the local route (with no change asked, only a change claimed now or promised is replaced; the
+  app-only answers replaced by their own lines, as on Claude's route), and c, Mission Control always Roamies' own
+  (`open` naming it opens Roamies' window on both routes, never macOS's). Not built: a, the seven action tools on the
+  local route. Measured on the real Gemma e4b, they took an action on 42 of 89 must-not sentences (0 before), caught
+  none of set H's three action wordings, and cost three of sets A to G; the question goes to him.
 
 ## 6. Still to test
 

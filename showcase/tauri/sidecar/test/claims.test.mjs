@@ -3,7 +3,7 @@
 // request to have done it; never done, it is replaced by the app's line. The replies seen on 28 November among them.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CLAIM_LINES, CONFIRMS, aboutList, asksChange, asksEarlier, claimOf, createClaimGate, recounts } from '../claims.mjs';
+import { CLAIM_LINES, CONFIRMS, aboutList, asksChange, asksEarlier, claimOf, createClaimGate, namesEarlier, recounts } from '../claims.mjs';
 
 const T = ['Test number one', 'Report'];
 // ---- 1. what is a claim
@@ -116,7 +116,11 @@ assert.match(side, /claimGateNow\?\.tool\('open_mission_control', true\); send\(
 // while pi works, like stopping pi
 assert.match(side, /\{ name: 'stand_down', description: `Stand down: [^`]*Never say you are standing down without calling it\.`,\n\s*parameters: z\.object\(\{\}\), execute: async \(\) => \{ logLine\('phrase_tool', \{ tool: 'stand_down' \}\); claimGateNow\?\.tool\('stand_down', true\); standDownNow\('tool'\); return 'Stood down\.'; \} \},/);
 assert.match(side, /\{ name: 'open_mission_control', description: `Open the Mission Control window [^`]*without calling it\.`,\n\s*parameters: z\.object\(\{\}\), execute: async \(\) => \{ logLine\('mission_phrase', \{ open: true, by: 'tool' \}\);/);
-assert.match(side, /\.\.\.flow\.tools, \.\.\.handover\.tools, \.\.\.PHRASE_TOOLS\], \{ forgetFact: forgetTool \}\)\);/); // the owner's second queue, item 3: forget_fact narrowed
+assert.match(side, /\.\.\.flow\.tools, \.\.\.handover\.tools, \.\.\.PHRASE_TOOLS\], \{ forgetFact: forgetTool, missionControl: \(\.\.\.a\) => PHRASE_TOOLS\.find\(\(t\) => t\.name === 'open_mission_control'\)\.execute\(\.\.\.a\) \}\)\);/); // turn 3: open naming Mission Control opens Roamies' own // the owner's second queue, item 3: forget_fact narrowed
 assert.match(fs.readFileSync(new URL('../pi.mjs', import.meta.url), 'utf8'), /const DURING = new Set\(\[[^\]]*'stand_down', 'open_mission_control'\]\);/);
 
+// turn 3: more change words for the local route, Claude's own unchanged; an earlier time named
+assert.ok(!asksChange('Remind me about the seminar.') && asksChange('Remind me about the seminar.', /\bremind\b/));
+assert.ok(!asksChange('Is it time to remind him?', /\bremind\b/), 'a question about how things are');
+assert.ok(namesEarlier('Yesterday I moved it.') && namesEarlier('I did it an hour ago.') && !namesEarlier('I saved that for you.'));
 console.log('claims nothing backed are replaced: passed');

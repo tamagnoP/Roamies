@@ -957,7 +957,7 @@ const forgetTool = createForget({
   find: (id) => listFacts().find((f) => f.id === id), retire: (id, how) => retireFact(id, 'forget', { how }).then(() => menu()),
   heard: () => ownWords, ask: (o) => answers.ask(o), show: (t) => shown(t, personaNow()?.address), log: (kind, data) => logLine(kind, data), userName,
 });
-tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools, ...PHRASE_TOOLS], { forgetFact: forgetTool })); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14); the owner, 2026-11-28 21:26: stand down and Mission Control
+tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools, ...PHRASE_TOOLS], { forgetFact: forgetTool, missionControl: (...a) => PHRASE_TOOLS.find((t) => t.name === 'open_mission_control').execute(...a) })); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14); the owner, 2026-11-28 21:26: stand down and Mission Control
 // The owner, 2026-11-28 21:26: which to-dos a request's tools named or made, for "tick it off" after it (doneAsked).
 const TOUCHING = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority']);
 tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : { ...t, execute: async (args, ...rest) => {
@@ -2111,15 +2111,17 @@ async function localPrompt(text, byVoice, why, priv) {
       privateRequest = !!priv;
       const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, onEvent: () => watchdog.event(reqNow) }).finally(() => { privateRequest = false; });
       localLast = out;
-      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = out.reply; first = announcer.before('local', why); }
+      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = out.reply; first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
     }
     if (brokeDuring) throw brokeDuring;
     if (ctl.signal.aborted) return;
     timing.firstText(); timing.replied(); timing.done({ route: priv ? 'local-private' : 'local', tools: localLast?.calls?.map((c) => c.name) ?? [] });
     const full = [first, reply].filter(Boolean).join(' ');
-    ui({ kind: 'say', text: sir(full), mood, tag: priv ? PRIVATE_TAG : LOCAL_TAG });
-    keepCard(full); // the owner, 2026-11-28 20:17
-    if (byVoice || flow.spoken()) voiceLine(forVoice(full));
+    if (full) {
+      ui({ kind: 'say', text: sir(full), mood, tag: priv ? PRIVATE_TAG : LOCAL_TAG });
+      keepCard(full); // the owner, 2026-11-28 20:17
+      if (byVoice || flow.spoken()) voiceLine(forVoice(full));
+    }
   } catch (e) {
     if (brokeDuring || (isSettingsProblem(e) && !ctl.signal.aborted)) refuse(brokeDuring ?? e, byVoice, 'during'); // the owner, 2026-11-28
     else if (!ctl.signal.aborted) { console.error('local request', e); ui({ kind: 'say', text: sir('The local model ran into a problem; nothing was sent.'), mood: 'concerned', tag: priv ? PRIVATE_TAG : LOCAL_TAG }); }
@@ -2128,6 +2130,9 @@ async function localPrompt(text, byVoice, why, priv) {
     busy = false; menu();
     flow.settle(whenPlayed(speech.mark()));
   }
+  // Turn 3 (the owner, 2026-12-03): open naming Mission Control ended the request; Roamies' own window opens, as the
+  // phrase opens it, never macOS's.
+  if (!ctl.signal.aborted && localLast?.action === 'open_mission_control') setImmediate(() => { logLine('mission_phrase', { open: true, by: 'tool', route: 'local' }); send({ type: 'mission_show' }); });
   // Answer 9: Claude can't be reached and the day has turned: the local model writes part two, after the answer.
   if (why === 'offline') running = running.then(() => localDayTurn()).catch((e) => console.error('local handover', e));
 }

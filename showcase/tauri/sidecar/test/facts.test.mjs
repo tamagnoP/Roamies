@@ -265,7 +265,7 @@ assert.doesNotMatch(side, /handoverPrompt\(userName\)|memoryPrompt\(userName\)|f
 assert.match(side, /limitsFor\(HOME\)\.factsPerRequest/, 'Q19: the limit from settings.json');
 assert.match(side, /if \(f\.replaces && f\.replaces !== fact\.id && await retireFact\(f\.replaces, 'replaced'/, 'Q18: replaces sets aside');
 assert.doesNotMatch(side.slice(side.indexOf('async function learnFacts'), side.indexOf('async function memoryPass')), /forgetFact/, 'learning deletes nothing');
-assert.match(side, /gateTools\([^\n]*\{ forgetFact: forgetTool \}\)/, 'K7: forget_fact narrowed in gateTools');
+assert.match(side, /gateTools\([^\n]*\{ forgetFact: forgetTool[,} ]/, 'K7: forget_fact narrowed in gateTools');
 assert.match(pi, /if \(t\.name === 'forget_fact' && forgetFact\) return \{ \.\.\.t, execute: forgetFact \};/);
 assert.match(side, /retire: \(id, how\) => retireFact\(id, 'forget', \{ how \}\)/, 'the model\'s forget sets aside');
 assert.match(side, /else if \(a === 'fact_keep'\) \{ if \(id\) \{ const was = oldDue\(\); await keepFact\(id\); await oldGoneThrough\(was\); \} \}/, 'Keep: memory.json only');

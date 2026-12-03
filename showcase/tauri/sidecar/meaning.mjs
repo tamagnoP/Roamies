@@ -28,6 +28,14 @@ export const VERB_CLASSES = Object.freeze(Object.fromEntries(Object.entries(TABL
 /** The tool the model has for each action (wake has none: any request already ends stand down). */
 export const TOOL_OF = Object.freeze({ missionOpen: 'open_mission_control', missionClose: 'close_mission_control', review: 'review_day', waiting: 'whats_waiting', left: 'what_left', check: 'self_check' });
 export const ACTION_OF_TOOL = Object.freeze(Object.fromEntries(Object.entries(TOOL_OF).map(([a, t]) => [t, a])));
+/** Whether an app named for the open tool is Mission Control: in Roamies it is always Roamies' own window, never macOS's
+ *  (the owner, 2026-12-03, turn 3). "Mission Control", "Mission Control.app", "the Mission Control app", "macOS's
+ *  Mission Control". */
+export function isMissionControl(target) {
+  const t = String(target ?? '').toLowerCase().replace(/[’`]/g, "'").replace(/["“”]/g, '').replace(/\.app$/, '').replace(/\s+/g, ' ').trim()
+    .replace(/^(?:the |my |your )?(?:(?:apple|mac ?os|os ?x|the mac|mac|roamies|jarvis)(?:'s|')? )?/, '').replace(/ (?:app|application|window)$/, '');
+  return t === 'mission control' || t === 'missioncontrol';
+}
 /** What a learned wording may hold at most, and how many are kept. */
 export const LEARN = Object.freeze({ maxWords: 8, keep: 50, askAgainDays: 30 });
 const NUMBER_WORDS = new Set(['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety', 'hundred', 'thousand', 'million', 'first', 'second', 'third', 'fourth', 'fifth', 'half', 'quarter', 'noon', 'midnight']);

@@ -1052,6 +1052,21 @@ In Terminal: `node ~/Documents/Roamies/showcase/tauri/sidecar/bench/record.mjs`.
    are offered at the end.
 5. **Silence.** On a `silence-` line, Enter records 5 s by itself.
 
+### The local route, turn 3 (the owner, 2026-12-03)
+
+In private mode ("Keep this private."), with the local model set up; say "back to Claude" after.
+
+1. **No change asked, nothing replaced.** Say "the mission went well", then "wake up at 7": a reply in words, never
+   "Nothing was changed." (unless it says it set something).
+2. **A change claimed and not made, replaced.** Say "Remind me about the seminar." If the reply is only "Noted." or "I
+   will remember it", you get "Nothing was changed." instead.
+3. **Mission Control is Roamies' own.** Say "Could you open the Mission Control app?": either code takes it, or the
+   model's `open` does. Either way Roamies' window opens, with no "Open Mission Control?" question, and macOS's
+   Mission Control (all windows spread out) never appears.
+4. **A wording you taught works offline.** One you taught earlier (Mission Control's Settings page lists them) does
+   its action in private mode, with no reply from the local model first.
+5. **Claude's route.** Out of private mode, type "Open the Mission Control app.": Roamies' window, never macOS's.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

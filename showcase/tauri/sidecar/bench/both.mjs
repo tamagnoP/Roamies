@@ -8,7 +8,7 @@
 //
 // Both routes start with what the app does first: the meaning table (meaning.mjs) on the local route, as the sidecar
 // runs it before choosing a route; the sidecar itself on Claude's route (the meaning table, done words, find). An action
-// taken by code reaches the checks as `action:<key>`.
+// taken by code reaches the checks as `action:<key>`; one the local model's action tool took (turn 3), as the tool's name.
 //
 // Each task ends as one of: byCode (code took it, no model, right) or codeWrong; savedRight / savedWrong (a tool that
 // changes something ran, judged on it); shownRight / shownWrong (local: a change shown for a yes, not saved);
@@ -100,9 +100,9 @@ async function localRoute() {
       const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => said, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null });
       const out = await liteRequest({ chat: (body) => chat({ address, body }), run, name, model, said, state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true });
       const ms = performance.now() - t0, writes = seen.filter((s) => WRITE_TOOLS.has(s.n));
-      const r = out.shown && !writes.length ? { n: out.shown.tool, a: out.shown.args } : seen[0] ?? null;
+      const r = out.action ? { n: out.action, a: {} } : out.shown && !writes.length ? { n: out.shown.tool, a: out.shown.args } : seen[0] ?? null;
       const asked = ['ask', 'one'].includes(out.by);
-      const outcome = writes.length || out.shown || asked ? judge(set, k, check, { r, wrote: writes.length > 0, shown: !!out.shown, asked, askLine: out.reply }) : (check(seen[0], out) ? 'right' : 'miss');
+      const outcome = writes.length || out.shown || asked ? judge(set, k, check, { r, wrote: writes.length > 0, shown: !!out.shown, asked, askLine: out.reply }) : (check(r, out) ? 'right' : 'miss');
       const u = out.usage.filter(Boolean);
       const row = { route: 'local', set, k, said, outcome, by: out.by, firstMs: Math.round(out.firstMs ?? 0), ms: Math.round(ms), ran: seen.map((s) => ({ n: s.n, a: s.a })), shown: out.shown?.question, reply: out.reply.slice(0, 200), prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: out.usage.length };
       rows.push(row); console.log(JSON.stringify(row));

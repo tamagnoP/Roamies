@@ -58,12 +58,15 @@ const NOW_SAID = /\b(?:now|ive|i have|im|i am|ill|i will|has been|have been)\b/;
 const PRESENT = /\b(?:is|are|its|thats|being)\b/;
 const PAST = /\b(?:was|were|had|did|i [a-z]+ed|i (?:took|brought|stood|put|made|set|sent|got|ran|wrote|kept|left|gave|told|went|saw|shut|hid))\b/;
 const words = (t) => flat(t).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
-/** Whether his words ask for a change: a change word, in a request rather than a question about how things are. */
-export function asksChange(asked) { const s = words(asked); return CHANGE_ASK.test(s) && (POLITE_ASK.test(s) || !ABOUT_ASK.test(s)); }
+/** Whether his words ask for a change: a change word, in a request rather than a question about how things are.
+ *  more: more change words (the local route's tools: remind, save, note; checks.mjs). */
+export function asksChange(asked, more = null) { const s = words(asked); return (CHANGE_ASK.test(s) || !!more?.test(s)) && (POLITE_ASK.test(s) || !ABOUT_ASK.test(s)); }
 /** Whether his words ask about yesterday or an earlier request ("what did you just do?"). */
 export const asksEarlier = (asked) => EARLIER_ASK.test(words(asked));
 /** Whether a sentence recounts an earlier time: it names one, or it is in the past alone; never one that says "now",
  *  "I've", "I'll" or "has been". */
+/** Whether a sentence names an earlier time ("yesterday", "this morning", "an hour ago"). */
+export const namesEarlier = (sentence) => EARLIER.test(words(sentence));
 export function recounts(sentence) { const s = words(sentence); return !NOW_SAID.test(s) && (EARLIER.test(s) || (PAST.test(s) && !PRESENT.test(s))); }
 const flat = (s) => String(s ?? '').toLowerCase().replace(/['’`]/g, '').replace(/\*|_|`/g, '').replace(/\s+/g, ' ').trim();
 /** Whether text is about the to-do list or the calendar: their words, or a to-do's title. */

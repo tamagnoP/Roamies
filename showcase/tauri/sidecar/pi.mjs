@@ -26,7 +26,7 @@ import { DONE_WORDS, GO_WORDS, HANDOVER_WORDS, HEADINGS, KEEP_WORDS, LINE_CHARS,
 import { STAND_CAUGHT, STAND_FILL, WAKE_PHRASES } from './standdown.mjs'; // feature 33: shown in settings.default.json
 import { MISSION_CLOSE_PHRASES, MISSION_OPEN_PHRASES, SMALL_PAIRS, SMALL_WORDS } from './phrases.mjs'; // the owner, 2026-11-28 21:26: one table of small words
 import { BACK_PHRASES, PRIVATE_PHRASES } from './route.mjs';
-import { LEARN, MEANINGS, TOOL_OF } from './meaning.mjs'; // the owner's second queue, item 5 (39a): shown in settings.default.json
+import { LEARN, MEANINGS, TOOL_OF, isMissionControl } from './meaning.mjs'; // the owner's second queue, item 5 (39a): shown in settings.default.json
 import { FIXED_WORDS, WORD_LIST } from './hearing.mjs'; // the owner's second queue, item 6, step 5: shown in settings.default.json
 import { QUEUE_ORDER, WAITING_PHRASES, WHY } from './quiet.mjs'; // feature 31: shown in settings.default.json
 import { CHECK_AGAIN_TIMES, DONE_WORDS as CHECK_DONE_WORDS, NOT_YET_WORDS, SKIP_BEFORE_START_MINUTES, STILL_WORDS } from './checkin.mjs'; // feature 25: shown in settings.default.json
@@ -1629,8 +1629,10 @@ export const isAppName = (target) => {
 
 /** Roamies' own tools for this build: file and command tools out, pi's in, the rest refused while pi works, and
  *  the app tools narrowed: open takes an app's name only, act_in_app works the app in front only, and a drawing
- *  can't open a link by itself. (tools.mjs is left as upstream wrote it, so its own tests still hold.) */
-export function gateTools(tools, pi, extra = [], { forgetFact = null } = {}) {
+ *  can't open a link by itself. (tools.mjs is left as upstream wrote it, so its own tests still hold.) missionControl:
+ *  what open does when the app it names is Mission Control, which is always Roamies' own window, never macOS's (the
+ *  owner, 2026-12-03, turn 3): the open_mission_control tool's own execute. */
+export function gateTools(tools, pi, extra = [], { forgetFact = null, missionControl = null } = {}) {
   const narrowed = tools.filter((t) => !REMOVED.has(t.name)).map((t) => {
     // the owner's second queue, item 3 (K7): the model's forget_fact sets a fact aside (facts.mjs createForget), at once
     // only when his own words say forget, otherwise after his yes; it never deletes
@@ -1640,6 +1642,7 @@ export function gateTools(tools, pi, extra = [], { forgetFact = null } = {}) {
         description: 'Open an app by name (e.g. "Zotero", "Inkscape"), only when the user names the app to open. This build opens nothing else: no websites, files or folders.',
         execute: async (args, ...rest) => {
           if (!isAppName(args?.target)) throw new Error('This build only opens apps by name, not websites, files or folders. Say so.');
+          if (isMissionControl(args.target)) { if (missionControl) return missionControl({}, ...rest); throw new Error('Mission Control here is Roamies\' own window: use open_mission_control.'); }
           return t.execute({ target: String(args.target).trim() }, ...rest);
         } };
     }

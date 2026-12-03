@@ -9,6 +9,8 @@
 //     Control (after its confirmation): a request again, and the question isn't asked again (30 days).
 //   - whats_waiting: code gives "Nothing is waiting."; the question; no: nothing kept, only a key.
 //   - Two tools in one call: nothing is learned. A claim the app alone can make, with no tool: replaced.
+//   - open naming Mission Control (turn 3, the owner, 2026-12-03): Roamies' own window opens, never macOS's (a stand-in
+//     `open` records anything it is asked).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -34,6 +36,7 @@ async function standIn() {
     if (/is there stuff for me/.test(said)) return { tools: [['whats_waiting', {}]] };
     if (/shut that window then show my list/.test(said)) return { tools: [['close_mission_control', {}], ['show_list', {}]] };
     if (/anything for me then/.test(said)) return { text: 'Nothing is waiting, sir.' };
+    if (/put the mission control thing in front of me/.test(said)) return { tools: [['open', { target: 'Mission Control' }]] };
     return { text: 'Noted.' };
   };
   const server = http.createServer((req, res) => {
@@ -63,7 +66,9 @@ async function standIn() {
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'understanding-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const bin = path.join(home, 'bin'), opened = path.join(tmp, 'opened.txt'); fs.mkdirSync(bin);
+fs.writeFileSync(path.join(bin, 'open'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${opened}'\n`, { mode: 0o755 });
+const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const anthropic = await standIn();
 const dir = path.join(home, 'Documents', 'roamies-pi'), sideDir = path.join(home, '.gg', 'sidekick');
 fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(path.join(dir, 'log'), { recursive: true });
@@ -189,6 +194,12 @@ try {
   await waitFor(() => anthropic.bodies.length === n + 1 && / request_done /.test(logText().split('\n').slice(-6).join('\n')), 10_000, 'the reply');
   await waitFor(() => /I can't see what is waiting from here\./.test(shown(from)), 5000, 'replaced');
   assert.doesNotMatch(shown(from), /Nothing is waiting/);
+
+  // ---- open naming Mission Control: Roamies' own window, the open command never run
+  from = await typed('put the mission control thing in front of me');
+  await waitFor(() => shell(from, 'mission_show').length === 1, 10_000, 'Roamies\' Mission Control');
+  await sleep(1000);
+  assert.ok(!fs.existsSync(opened), 'macOS\'s Mission Control was never opened');
 
   const log = logText();
   for (const w of ['should control', 'stuff', 'go away', 'bring me mission control']) assert.ok(!log.includes(w), `not in the log: ${w}`);
