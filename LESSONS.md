@@ -202,3 +202,14 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   (`grep spawn`), bundled ones included, and give each the same block (`test/nospport.mjs`); and run every check that
   could touch one of his ports inside a sandbox that denies that port, the control too.
 
+## A comparison of openings on the real model that misled (turn 3, 2026-12-03)
+
+- **What went wrong:** to see which part of the seven action tools cost three tasks of sets A to G, my throwaway
+  script swapped the prompt and the tools in each request but not in the server's warm-up; it showed no cost, while
+  `bench/both.mjs` showed it every time. A first try of the script also sent a made-up model name, which made the
+  server drop its model until it was started again.
+- **Why:** the local model's answers depend on what the server has cached from the warm-up, and the warm-up is built
+  from `lite.mjs` (`warmBody`), not from the request; and `mlx_vlm.server` loads whatever model a request names.
+- **Do differently:** compare openings only by changing `lite.mjs` itself (a `cp` backup, restored after) and running
+  the real bench, which warms up with the same opening; and give a script the server's own model id
+  (`/v1/models`), never a placeholder.
