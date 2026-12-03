@@ -8,14 +8,15 @@ rules for working on it; this file tracks the work itself.
 same commit: move it between sections, fill in the branch and commit, and add a dated line to the decisions log when
 something is decided or reversed.
 
-**How work goes (from 2026-11-25).** Each feature branches off `next`. It is planned first, and the owner answers
-the plan; it is then built whole and reported once, at the end (earlier only when something doesn't hold or a
-guarantee would change). When `test:all` has passed and the owner has accepted its review, it is merged into `next`.
-The owner tests by hand in sessions, one per group of features, from `TESTS.md`; only when he says a session has
-passed is `next` merged into `local-only`. The groups: (1) 18, 33, 25, 31; (2) 23, 32, 14, 29, 30; (3) 19, 21;
-(4) 17, 28, 15, 20, 27. The rules are in `CLAUDE.md`, under "Git".
+**How work goes (from 2026-12-03).** Work is done in rounds (listed below, under "The owner's plan of 2026-12-02:
+rounds"); they replace the test groups of 2026-11-25. Inside a round each feature branches off `next`. It is planned
+first, and the owner answers the plan; it is then built, with one report per item of his queue (earlier only when
+something doesn't hold or a guarantee would change). When `test:all` has passed and the owner has accepted its
+review, it is merged into `next`. At a round's end Claude Code runs its own end-to-end pass on `next`; the owner
+installs once and runs one spoken test script; what he finds is fixed before the next round starts. Only when he says
+the round's live test has passed is `next` merged into `local-only`. The rules are in `CLAUDE.md`, under "Git".
 
-Last updated: 2026-11-25.
+Last updated: 2026-12-03.
 
 ## The owner's plan of 2026-12-02: rounds
 
@@ -2915,6 +2916,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   arguments, code gives the answer, learned wordings and the question to learn one there too), the claim check's
   narrowing there, and "Mission Control" always Roamies' own on both routes. The fixes from these turns and from his
   live test and recordings go into one reinstall.
+- **2026-12-03, the owner's yes, word for word,** to the seven `CLAUDE.md` changes and this file's introduction for
+  rounds (`2026-12-03_0751_turn-1-merge-and-plan-answers.md`), with one sentence added to the "Rounds" bullet: a
+  round's spoken test script is his own file in `~/Documents/roamies-reports/jarvis-plan/`, written from the list of
+  checks left for him that Claude Code gives at the round's end, the spoken ones first; `TESTS.md` keeps each
+  feature's checks.
 
 ## 6. Still to test
 
