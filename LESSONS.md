@@ -227,3 +227,10 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   `settled()` waits for a quiet log before a check that a line is absent, or a count. It has no synchronous read.
   `test/runlog.test.mjs` fails when a run test builds the log's path itself. When a flaky check is fixed, search every
   test for the same pattern in the same commit.
+
+- **What went wrong:** a `test:all` run of two merged branches, made in a worktree under `/tmp`, failed in
+  `sandbox.test.mjs` ("write outside the project": `ok` instead of `EPERM`), on code that passes in the repo.
+- **Why:** pi's sandbox lets pi write in the temporary folder, so a project that itself lives under `/tmp` has no
+  "outside" there for the test to be refused in.
+- **Do differently:** run `test:all` in the repo or in a worktree under the home folder (`~/Documents/…`), never under
+  `/tmp`, and link `node_modules` from the repo.

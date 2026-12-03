@@ -2979,6 +2979,20 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `wake`), `catalogue.mjs` (the check, the sizes measured at start, the use counts in `state.json` → `toolUse`),
   Mission Control's Tools page. Nothing sent changed: the stand-in's first three requests identical, the local route
   on the real Gemma identical per task (prompt tokens and outcomes). Report `2026-12-03_2000_round-2-item-2-catalogue.md`.
+- **2026-12-03, items 1 and 2 accepted (the owner), with four answers.** (1) Forget stays on the Settings page; the
+  Tools page lists the wordings and says where to forget them; guarantee 11 unchanged. (2) The done words, find, and
+  the stand-down, company and private-mode phrases are counted as code's uses of their rows (find, company and
+  private_mode get action rows). (3) A Stop mid-call on the API route counted the same way: not built, the way to read
+  the stream is a question (undici directly, Node's fetch, or an estimate). (4) G1 and G4 right, in a column of their
+  own, "right, after a yes a guarantee requires", on both routes. Built on `catalogue-answers` (`511af94`) and
+  `bench-guarantee-yes` (`6ee37fc`), merged into `round-2` (`0430ca3`) after test:all EXIT 0.
+- **2026-12-03, round 2, item 3: Claude's core set and the look-up** (branch `core-set`, `2aaf3e7`; the catalogue
+  plan's step 4): `tools.core` (26 by default, `draw` outside), `more_tools` and `use_tool` (`lookup.mjs`), the list
+  fixed per conversation, `toolDays` and the core set's review on the Tools page. Claude's "after" (52 real requests):
+  cache read per call 24,636 → 15,343 (−38%), but right / after a yes / asked / wrong 50 / 2 / 0 / 5 → 47 / 2 / 0 / 8
+  (the model passed a to-do's title for `todo` in 5 of 9 calls; before, the id in all 9). Not merged: kept as a patch
+  (ROUND-2.md's rule); a fix waits for his answer. The local route unchanged. Report
+  `2026-12-03_2309_round-2-item-3-core-set.md`.
 
 ## 6. Still to test
 
