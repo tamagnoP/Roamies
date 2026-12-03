@@ -2956,6 +2956,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   is closed.** Nothing more is built until he has reinstalled and sent his live test; then the fixes from it, then
   round 2. `next` at `87dbb53`: `npm ci`, `test:all` EXIT 0 (`/tmp/testall-next-t3.log`), `cargo test`
   36.
+- **2026-12-03, round 2 started without the owner's live test** (his instruction, `jarvis-plan/ROUND-2.md`): only
+  what tests and the bench can judge. Branch `round-2` off `next` (`8804fc2`); each item branches off `round-2` and
+  merges into it, never into `next`; `next` stays the round 1 build he will test. Item 1, Claude's "before" (branch
+  `claude-before`; report `2026-12-03_1635_round-2-item-1-claude-before.md`, runs in `2026-12-03_round-2-item-1/`):
+  `bench/both.mjs` on Claude's route, real requests, sets A to D then E to H. Right / asked / wrong: 17 / 0 / 7 and
+  22 / 4 / 7; 52 requests (23 and 29), 73 calls, cache read about 24,600 tokens per call. No code changed.
 
 ## 6. Still to test
 
