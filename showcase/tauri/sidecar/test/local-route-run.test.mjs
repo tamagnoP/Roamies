@@ -15,6 +15,7 @@ import readline from 'node:readline';
 import { startFakeLocal } from './fakelocal.mjs';
 import { addWording } from '../meaning.mjs';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,9 +54,9 @@ const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o
 const shell = (from, type) => out.slice(from).filter((o) => o.type === type);
 const said = (from) => page(from).filter((m) => m.kind === 'say');
 const asks = (from) => page(from).filter((m) => m.kind === 'ask' && !m.bar);
-const logText = () => { const d = path.join(sideDir, 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const activity = activityLog(sideDir);
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-10).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 140)).join(' | ')})`); };
+const waitFor = (ok, ms, what) => activity.waitFor(ok, ms, what);
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -71,7 +72,7 @@ try {
   // ---- a wording he taught, offline: by the learned wording, no request
   let from = await typed('Jarvis, make mission control go away');
   await waitFor(() => shell(from, 'mission_hide').length === 1, 5000, 'closed by the learned wording');
-  await waitFor(() => / meaning \{"action":"missionClose","by":"learned"\}/.test(logText()), 3000, 'by the learned wording, logged');
+  await waitFor((t) => / meaning \{"action":"missionClose","by":"learned"\}/.test(t), 3000, 'by the learned wording, logged');
   assert.equal(local.requests.length, 0, 'no request');
   assert.equal(state().wordings[0].used, 1);
 
@@ -99,7 +100,7 @@ try {
   assert.equal(shell(from, 'mission_show').length, 0);
   assert.equal(local.requests.length, 3);
 
-  const log = logText();
+  const log = await activity.settled();
   for (const w of ['go away', 'mission went well', 'hello there']) assert.ok(!log.includes(w), `not in the log: ${w}`);
   console.log('the local route: learned wordings, Mission Control, the claim check, the sidecar run: passed');
 } finally {

@@ -21,6 +21,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { SHOW_CHOICES, layLine } from '../layingout.mjs';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -73,8 +74,8 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text.replace(/, sir(?=[.!?])/g, ''));
 const spokeChars = (from) => page(from).filter((m) => m.kind === 'speech' && m.end && m.chars).map((m) => m.chars);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(200); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-8).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 90)).join(' / ')})`); };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const withSir = (line) => [line.length, line.replace(/\.$/, ', sir.').length, line.replace(/\?$/, ', sir?').length];
 const reveals = () => fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.args[0] === 'reveal');
 async function typed(text) {
@@ -90,11 +91,11 @@ try {
   await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
 
   // "Old talk" is under way: skipped at the first look
-  await waitFor(() => / laying_out_skipped \{"why":"started"\}\n/.test(logText()), 25_000, 'the block under way is skipped');
+  await waitFor((t) => / laying_out_skipped \{"why":"started"\}\n/.test(t), 25_000, 'the block under way is skipped');
 
   // he names "Read Stringer" (answered by code: a file search, no model)
   let from = await typed('where is Read Stringer.pdf?');
-  await waitFor(() => / find_file /.test(logText()), 10_000, 'the search');
+  await waitFor((t) => / find_file /.test(t), 10_000, 'the search');
   await sleep(1500);
 
   // "Grant budget": one line, the count, and the offer
@@ -107,7 +108,7 @@ try {
   assert.ok(Date.now() < START.c1 && Date.now() >= START.c1 - 60_000 - 1000, 'within the minute before it starts');
   await waitFor(() => spokeChars(from).length > 0, 15_000, 'the line spoken');
   assert.ok(Math.abs(spokeChars(from)[0] - line.said.length) <= 8, `spoken in full (${spokeChars(from)} for ${line.said.length}; the form of address and the sentence joins aside)`);
-  assert.match(logText(), / laying_out \{"notes":2\}\n/);
+  await log.has(/ laying_out \{"notes":2\}\n/);
   // Show: the titles on the card
   from = out.length;
   tell({ type: 'answer', id: q.id, text: 'yes' });
@@ -116,7 +117,7 @@ try {
   assert.deepEqual(card.rows.map((r) => [r.name, r.where, r.folder]).sort(), [['Budget notes', 'in the vault', false], ['Sheet ideas', 'in the vault', false]]);
   assert.equal(card.said, 'notes for Grant budget'); assert.equal(card.total, 2);
   assert.ok(!JSON.stringify(card).includes(vault), 'no path on the card');
-  assert.match(logText(), / laying_out_show \{"show":true\}\n/);
+  await log.has(/ laying_out_show \{"show":true\}\n/);
   // a pick: shown in Finder, nothing opened
   from = out.length;
   const n = card.rows.find((r) => r.name === 'Budget notes').n;
@@ -125,7 +126,7 @@ try {
   assert.deepEqual(reveals().map((r) => JSON.parse(r.input).path), [path.join(vault, 'Budget notes.md')]);
 
   // "Read Stringer": he named it a minute before: skipped
-  await waitFor(() => / laying_out_skipped \{"why":"spoke"\}\n/.test(logText()), 60_000, 'the block he spoke about is skipped');
+  await waitFor((t) => / laying_out_skipped \{"why":"spoke"\}\n/.test(t), 60_000, 'the block he spoke about is skipped');
   assert.ok(!said(0).some((t) => /^Read Stringer starts/.test(t)));
 
   // "Dr Lee", private: shown with its title, spoken without it
@@ -143,13 +144,13 @@ try {
   const bq = page(from).find((m) => m.kind === 'ask' && /^Board slides starts at/.test(m.placeholder ?? ''));
   await waitFor(() => page(from).some((m) => m.kind === 'cancel_ask' && m.id === bq.id), START.c5 - Date.now() + 8000, 'the question closed at the start');
   assert.ok(Date.now() >= START.c5 - 500, 'not before the block starts');
-  await waitFor(() => / laying_out_show \{"show":false,"closed":"started"\}\n/.test(logText()), 3000, 'logged');
+  await waitFor((t) => / laying_out_show \{"show":false,"closed":"started"\}\n/.test(t), 3000, 'logged');
   assert.ok(!page(from).some((m) => m.kind === 'found' && m.rows), 'no card');
 
   // the log: counts and one-word reasons only; nothing to a model
-  assert.equal((logText().match(/ laying_out \{/g) ?? []).length, 3);
-  assert.equal((logText().match(/ laying_out_skipped \{/g) ?? []).length, 2);
-  assert.doesNotMatch(logText(), /Grant|budget|Dr Lee|Stringer|Old talk|Budget notes|Sheet ideas|Board slides|Slide notes/i, 'no title in the log');
+  assert.equal(((await log.settled()).match(/ laying_out \{/g) ?? []).length, 3);
+  assert.equal(((await log.settled()).match(/ laying_out_skipped \{/g) ?? []).length, 2);
+  assert.doesNotMatch(await log.settled(), /Grant|budget|Dr Lee|Stringer|Old talk|Budget notes|Sheet ideas|Board slides|Slide notes/i, 'no title in the log');
   const st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
   assert.deepEqual(Object.keys(st.layingOut.done).sort(), ['c1', 'c2', 'c3', 'c4', 'c5'].map((id) => `${id}@${START[id]}`).sort(), 'kept by id and start');
   assert.doesNotMatch(JSON.stringify(st.layingOut), /Grant|Dr Lee|Stringer|Board/);

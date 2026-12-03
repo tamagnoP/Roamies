@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -93,9 +94,9 @@ const shell = (from, type) => out.slice(from).filter((o) => o.type === type);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
 const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const asks = (from) => page(from).filter((m) => m.kind === 'ask' && !m.bar);
-const logText = () => { const d = path.join(sideDir, 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const activity = activityLog(sideDir);
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-10).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 140)).join(' | ')})`); };
+const waitFor = (ok, ms, what) => activity.waitFor(ok, ms, what);
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -121,25 +122,25 @@ try {
   let from = out.length;
   tell({ type: 'voice', text: 'Travis, open mission control.', ms: 300, via: 'recognizer' });
   await waitFor(() => shell(from, 'mission_show').length === 1, 5000, 'opened');
-  assert.match(logText(), / name_near \{\}/);
+  await activity.has(/ name_near \{\}/);
   assert.equal(anthropic.bodies.length, 0, 'no request');
   // typed: never changed
   from = await typed('Travis, open mission control.');
   await waitFor(() => anthropic.bodies.length === 1, 10_000, 'typed: to the model');
   assert.equal(shell(from, 'mission_show').length, 0);
-  assert.equal((logText().match(/ name_near /g) ?? []).length, 1, 'typed words are never changed');
+  assert.equal(((await activity.settled()).match(/ name_near /g) ?? []).length, 1, 'typed words are never changed');
   assert.ok(anthropic.bodies[0].includes('Travis, open mission control.'), 'his typed words, as typed');
-  await waitFor(() => / request_done /.test(logText().split('\n').slice(-6).join('\n')), 10_000, 'the reply');
+  await waitFor((t) => / request_done /.test(t.split('\n').slice(-6).join('\n')), 10_000, 'the reply');
 
   // ---- a near title: asked about; no changes nothing
   from = out.length;
   tell({ type: 'voice', text: 'Mark budget the view done.', ms: 300, via: 'recognizer' });
   await waitFor(() => asks(from).some((m) => m.placeholder === 'Did you mean "Budget review"? Nothing is marked done until you say yes.\nSay "yes" or "no", or click.'), 5000, 'the question');
-  assert.match(logText(), / done_by_code \{"how":"near","asked":true\}/);
+  await activity.has(/ done_by_code \{"how":"near","asked":true\}/);
   let q = asks(from).find((m) => /Did you mean/.test(m.placeholder ?? ''));
   assert.deepEqual(q.choices, ['Budget review', 'None of these']);
   tell({ type: 'answer', id: q.id, text: 'no' });
-  await waitFor(() => / done_which \{"picked":false/.test(logText()), 5000, 'no');
+  await waitFor((t) => / done_which \{"picked":false/.test(t), 5000, 'no');
   await sleep(500);
   assert.equal(memory().commitments.find((c) => c.id === 'c1').status, 'open', 'not marked done');
   // yes: done
@@ -159,7 +160,7 @@ try {
   await waitFor(() => lists(from).some((l) => l.includes('Dentist appointment')), 65_000, 'the private title, after the setting');
   assert.ok(!lists(from).at(-1).includes('Budget review'), 'a done to-do leaves the list');
 
-  const log = logText();
+  const log = await activity.settled();
   for (const w of ['Travis', 'budget the view', 'Budget review', 'Dentist', 'Mission Control"']) assert.ok(!log.includes(w), `not in the log: ${w}`);
   console.log('the hearing, the sidecar run: passed');
 } finally {

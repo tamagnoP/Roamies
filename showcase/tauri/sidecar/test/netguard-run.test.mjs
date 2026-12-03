@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { errText, keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const NO_SP_PORT = new URL('./nospport.mjs', import.meta.url).pathname;
 
@@ -105,8 +106,8 @@ function start(home, env, script = 'sidekick.mjs', cwd = SIDECAR, pre = []) {
   readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } out.push(m); });
   const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
   const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
-  const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-  const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 160)).join(' | ')})`); };
+  const log = activityLog(path.join(home, '.gg', 'sidekick'));
+  const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
   const typed = async (text) => {
     const from = out.length;
     tell({ type: 'menu', id: 'ask' });
@@ -116,9 +117,9 @@ function start(home, env, script = 'sidekick.mjs', cwd = SIDECAR, pre = []) {
   };
   const done = (from) => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'done');
   const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
-  return { side, out, tell, page, logText, waitFor, typed, done, beat };
+  return { side, out, tell, page, log, waitFor, typed, done, beat };
 }
-const kinds = (logText, kind) => [...logText().matchAll(new RegExp(` ${kind} (\\{[^\\n]*\\})`, 'g'))].map((m) => JSON.parse(m[1]));
+const kinds = (t, kind) => [...t.matchAll(new RegExp(` ${kind} (\\{[^\\n]*\\})`, 'g'))].map((m) => JSON.parse(m[1]));
 
 const anthropic = await anthropicStandIn(), local = await localStandIn();
 const homes = [];
@@ -157,7 +158,7 @@ try {
       await sleep(1500);
       // the start of a Claude sign-in, with the claude program not installed here: a bubble names the host first
       // (the owner, 2026-11-28 19:24). Don't download: nothing tried. Download: tried on the download route only.
-      const npmSeen = () => kinds(s.logText, 'net_seen').filter((e) => e.host === 'registry.npmjs.org');
+      const npmSeen = async () => kinds(await s.log.settled(), 'net_seen').filter((e) => e.host === 'registry.npmjs.org');
       const askDl = async (answer) => {
         const f = s.out.length;
         s.tell({ type: 'menu', id: 'login:anthropic' });
@@ -166,21 +167,22 @@ try {
         assert.match(q.placeholder, /^Signing in to Claude needs the claude program, which isn't on this Mac yet\. Download it once from registry\.npmjs\.org(, sir)?\? Nothing else is fetched from there\.$/);
         assert.deepEqual(q.choices, ['Download', "Don't download"]);
         await sleep(1500);
-        assert.deepEqual(npmSeen(), [], 'nothing tried before the answer');
+        assert.deepEqual(await npmSeen(), [], 'nothing tried before the answer');
         s.tell({ type: 'answer', id: q.id, text: answer });
         await sleep(4000);
       };
       await askDl(null);
-      assert.deepEqual(npmSeen(), [], "Don't download: nothing tried");
-      assert.deepEqual(kinds(s.logText, 'download_answer'), [{ host: 'registry.npmjs.org', yes: false }]);
+      assert.deepEqual(await npmSeen(), [], "Don't download: nothing tried");
+      assert.deepEqual(kinds(await s.log.settled(), 'download_answer'), [{ host: 'registry.npmjs.org', yes: false }]);
       await askDl('yes');
-      assert.ok(npmSeen().length > 0 && npmSeen().every((e) => e.route === 'download'), 'Download: tried, on the download route (refused in this mode)');
-      assert.deepEqual(kinds(s.logText, 'download_done').map((e) => [e.ok, e.host]), [[false, 'registry.npmjs.org']], 'it failed here, as it should');
+      const tried = await npmSeen();
+      assert.ok(tried.length > 0 && tried.every((e) => e.route === 'download'), 'Download: tried, on the download route (refused in this mode)');
+      assert.deepEqual(kinds(await s.log.settled(), 'download_done').map((e) => [e.ok, e.host]), [[false, 'registry.npmjs.org']], 'it failed here, as it should');
       await sleep(2000);
       s.tell({ type: 'menu', id: 'stop' }); await sleep(500);
       assert.equal(anthropic.bodies.length - before, 0, 'nothing went to the stand-in once the credential named no address');
 
-      const seen = kinds(s.logText, 'net_seen');
+      const seen = kinds(await s.log.settled(), 'net_seen');
       const table = new Map();
       for (const e of seen) { const k = e.path ? '(a local socket)' : `${e.host}${e.port != null ? `:${e.port}` : ''} (${e.via})`; table.set(k, [...new Set([...(table.get(k) ?? []), e.route])]); }
       console.log('  observed (host:port (via) → routes):');
@@ -191,10 +193,10 @@ try {
       assert.ok(seen.some((e) => e.host === '127.0.0.1' && e.port === anthropic.port), 'the stand-in on 127.0.0.1');
       assert.ok(seen.some((e) => e.host === '127.0.0.1' && e.port === local.port && e.route === 'local'), 'the local model, on the local route');
       assert.ok(!seen.some((e) => /wikipedia|wikimedia|example\.org/.test(e.host ?? '')), 'no photo, favicon or link was fetched by the sidecar');
-      assert.ok(!kinds(s.logText, 'net_refused').some((e) => !['api.anthropic.com', 'registry.npmjs.org'].includes(e.host)), 'refused: only those two');
-      assert.ok(!/\/v1\/messages|\/tower|\/more/.test(kinds(s.logText, 'net_seen').concat(kinds(s.logText, 'net_refused')).map((e) => JSON.stringify(e)).join('')), 'never a path');
+      assert.ok(!kinds(await s.log.settled(), 'net_refused').some((e) => !['api.anthropic.com', 'registry.npmjs.org'].includes(e.host)), 'refused: only those two');
+      assert.ok(!/\/v1\/messages|\/tower|\/more/.test(kinds(await s.log.settled(), 'net_seen').concat(kinds(await s.log.settled(), 'net_refused')).map((e) => JSON.stringify(e)).join('')), 'never a path');
       globalThis.observed = { table, signIn: seen.some((e) => e.host === 'registry.npmjs.org') };
-      assert.ok(!/ uncaught| unhandled/.test(s.logText()), 'nothing uncaught');
+      assert.ok(!/ uncaught| unhandled/.test(await s.log.settled()), 'nothing uncaught');
       assert.equal(s.side.exitCode, null, 'still running');
     } finally { clearInterval(timer); try { s.side.kill('SIGKILL'); } catch { /* gone */ } }
   }
@@ -210,15 +212,15 @@ try {
       let from = await s.typed('Hello there');
       await s.waitFor(() => s.done(from), 20_000, 'a request to the stand-in on 127.0.0.1 still goes');
       assert.ok(anthropic.bodies.length > before);
-      assert.deepEqual(kinds(s.logText, 'net_seen'), [], 'nothing observed without the switch');
+      assert.deepEqual(kinds(await s.log.settled(), 'net_seen'), [], 'nothing observed without the switch');
       from = s.out.length;
       s.tell({ type: 'net_try' });
-      await s.waitFor(() => kinds(s.logText, 'net_refused').length === 1, 5000, 'refused and logged');
-      assert.deepEqual(kinds(s.logText, 'net_refused'), [{ route: 'test', host: 'example.org', port: 443 }]);
+      await s.waitFor((t) => kinds(t, 'net_refused').length === 1, 5000, 'refused and logged');
+      assert.deepEqual(kinds(await s.log.settled(), 'net_refused'), [{ route: 'test', host: 'example.org', port: 443 }]);
       const line = 'I stopped a connection to example.org that Roamies isn\'t allowed to make. Nothing was sent.';
       await s.waitFor(() => s.page(from).some((m) => (m.kind === 'notice' || m.kind === 'say') && String(m.text).startsWith(line.slice(0, -1))), 8000, 'said once');
       s.tell({ type: 'net_try' });
-      await s.waitFor(() => kinds(s.logText, 'net_refused').length === 2, 5000, 'the second, logged');
+      await s.waitFor((t) => kinds(t, 'net_refused').length === 2, 5000, 'the second, logged');
       await sleep(3000);
       assert.equal(s.page(from).filter((m) => String(m.text ?? '').startsWith('I stopped a connection')).length, 1, 'and not said again');
       assert.equal(s.side.exitCode, null, 'still running');
@@ -239,10 +241,10 @@ try {
       const from = await s.typed('Hello from the bundle');
       await s.waitFor(() => s.done(from), 20_000, 'the bundled sidecar answers through the stand-in');
       s.tell({ type: 'net_try' }); await sleep(2000);
-      assert.deepEqual(kinds(s.logText, 'net_seen'), [], 'ROAMIES_NET_OBSERVE does nothing in the bundle');
-      assert.deepEqual(kinds(s.logText, 'net_refused'), [], 'ROAMIES_NET_TRY does nothing in the bundle');
+      assert.deepEqual(kinds(await s.log.settled(), 'net_seen'), [], 'ROAMIES_NET_OBSERVE does nothing in the bundle');
+      assert.deepEqual(kinds(await s.log.settled(), 'net_refused'), [], 'ROAMIES_NET_TRY does nothing in the bundle');
       await s.waitFor(() => errText().includes('nospport: refused a connection to port 3876'), 20_000, 'the bundle\'s sync with 127.0.0.1:3876 is refused before it is made');
-      assert.doesNotMatch(s.logText(), /calendar_failed \{[^}]*"reached":true/, 'nothing answered it');
+      assert.doesNotMatch(await s.log.settled(), /calendar_failed \{[^}]*"reached":true/, 'nothing answered it');
     } finally { clearInterval(timer); try { s.side.kill('SIGKILL'); } catch { /* gone */ } }
   }
   console.log(`  observing run: ${globalThis.observed.table.size} addresses; sign-in's npm download ${globalThis.observed.signIn ? 'asked first, tried only after the yes (refused in this mode)' : 'not tried'}; as shipped: refused, logged, said once; bundled: switches inert`);

@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 import { dayWords } from '../when.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
@@ -110,12 +111,12 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try 
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const pages = (from = 0) => out.slice(from).filter((o) => o.type === 'mission' && o.msg?.kind === 'page').map((o) => o.msg.page);
-const logText = () => { const d = path.join(side_, 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const log = activityLog(side_);
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
 const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
 const fact = (id) => mem().facts.find((f) => f.id === id);
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); if (!ok() && process.env.SHOW_ERR) console.log(JSON.stringify(page(Math.max(0, out.length - 40)).filter((m) => m.kind === 'ask')), logText().split('\n').slice(-8).join('\n')); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-10).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 100)).join(' / ')})`); };
-const done = (n) => (logText().match(/ request_done \{/g) ?? []).length >= n;
+const waitFor = async (ok, ms, what) => { if (!await log.until(ok, ms) && process.env.SHOW_ERR) console.log(JSON.stringify(page(Math.max(0, out.length - 40)).filter((m) => m.kind === 'ask')), (await log.settled()).split('\n').slice(-8).join('\n')); return log.waitFor(ok, 0, what); };
+const done = (t, n) => (t.match(/ request_done \{/g) ?? []).length >= n;
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -129,7 +130,7 @@ try {
   await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
 
   // ---- the one-time rewrite
-  await waitFor(() => / memory_rewrite \{/.test(logText()), 10_000, 'the rewrite at start');
+  await waitFor((t) => / memory_rewrite \{/.test(t), 10_000, 'the rewrite at start');
   await sleep(500);
   assert.equal(fs.readFileSync(`${memFile}.before-names`, 'utf8'), seededText, 'memory.json as it was, kept beside it');
   assert.deepEqual(state().handoverBeforeNames, handover, 'the handover as it was, kept in state.json');
@@ -141,12 +142,12 @@ try {
   const items = state().handover.items;
   assert.equal(items[0].text, 'The owner still has to answer Ana about the venue'); assert.equal(items[1].testing, true); assert.equal(items.length, 2);
   assert.deepEqual(state().handover.last.decided, ['The owner decided to drop the poster.']);
-  assert.match(logText(), / memory_rewrite \{"names":3,"tied":2,"testing":1,"items":1,"itemsMarked":1\}/);
+  await log.has(/ memory_rewrite \{"names":3,"tied":2,"testing":1,"items":1,"itemsMarked":1\}/);
   assert.equal(bodies.length + sides.length, 0, 'the rewrite asks no model');
 
   // ---- a request: his name from ownerName, at most 15 facts, none set aside
   let from = await typed('hello there, my talk at the institute is on Friday');
-  await waitFor(() => done(1), 20_000, 'the reply');
+  await waitFor((t) => done(t, 1), 20_000, 'the reply');
   const req = textOf(bodies[0]);
   assert.match(req, /You are Jarvis, Tiago's own assistant/);
   const factLines = (req.match(/\\n- f[a-z0-9]+: /g) ?? []).length;
@@ -156,7 +157,7 @@ try {
 
   // ---- the memory pass
   tell({ type: 'menu', id: 'new' });
-  await waitFor(() => / memory \{/.test(logText()), 15_000, 'the memory pass');
+  await waitFor((t) => / memory \{/.test(t), 15_000, 'the memory pass');
   await sleep(500);
   const pass = textOf(sides[0]);
   assert.match(pass, /a conversation between the owner and Jarvis, his assistant/); assert.match(pass, /Nothing about trying out, testing or fixing the assistant or the app/);
@@ -172,7 +173,7 @@ try {
   const talk = mem().facts.find((f) => /talk at the institute/.test(f.text));
   assert.match(talk.text, /^The owner gives a talk at the institute, on Friday \d{1,2} [A-Z][a-z]+\.$/, talk.text);
   assert.ok(talk.until > Date.now() && /^Friday \d{1,2} [A-Z][a-z]+$/.test(talk.dateText), 'tied to that date');
-  assert.match(logText(), / fact_dropped \{"why":"testing","n":1\}/); assert.match(logText(), / fact_replaced \{"n":1\}/);
+  await log.has(/ fact_dropped \{"why":"testing","n":1\}/); await log.has(/ fact_replaced \{"n":1\}/);
 
   // ---- Mission Control, Memory: shown with his form of address; Keep and Forget; no request, no ledger line
   const reqs = bodies.length + sides.length, ledger = fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8') : '';
@@ -208,18 +209,18 @@ try {
   from = await typed('Forget that my sister lives in Rome.');
   await waitFor(() => fact(sister)?.retired?.why === 'forget', 20_000, 'set aside at once');
   assert.equal(fact(sister).retired.how, 'words'); assert.ok(!page(from).some((m) => m.kind === 'ask' && !m.bar), 'no question');
-  await waitFor(() => done(2), 20_000, 'its reply');
+  await waitFor((t) => done(t, 2), 20_000, 'its reply');
   forgetAgain = two; forgetId = null;
   from = await typed('I said two sentences, right');
   await waitFor(() => page(from).some((m) => m.kind === 'ask' && /^Forget "Sir wants Jarvis to answer in two sentences\."\?\n/.test(m.placeholder ?? '')), 20_000, 'the question');
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && /^Forget/.test(m.placeholder ?? '')).id, text: 'no' });
-  await waitFor(() => done(3), 20_000, 'its reply');
+  await waitFor((t) => done(t, 3), 20_000, 'its reply');
   assert.ok(!fact(two).retired, 'no: kept');
-  assert.match(logText(), / fact_forget_asked \{"answer":"no"\}/); assert.match(logText(), / fact_set_aside \{"how":"words"\}/);
+  await log.has(/ fact_forget_asked \{"answer":"no"\}/); await log.has(/ fact_set_aside \{"how":"words"\}/);
   assert.ok(seeded.facts.filter((f) => f.id !== 'f3' && f.id !== 'f4').every((f) => fact(f.id)), 'only his Forget deleted');
 
   // the log: counts and one-word reasons only
-  assert.doesNotMatch(logText(), /sister|Rome|grant|Tiago|voice settings|two sentences|venue|poster/i, 'no fact in the log');
+  assert.doesNotMatch(await log.settled(), /sister|Rome|grant|Tiago|voice settings|two sentences|venue|poster/i, 'no fact in the log');
   console.log('memory, the sidecar run: passed');
 } finally {
   clearInterval(timer);

@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -79,9 +80,9 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try 
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say' || m.kind === 'notice').map((m) => m.text);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 160)).join(' | ')})`); };
-const refusals = () => [...logText().matchAll(/ provider_refused (\{[^\n]*\})/g)].map((m) => JSON.parse(m[1]));
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
+const refusals = (t) => [...t.matchAll(/ provider_refused (\{[^\n]*\})/g)].map((m) => JSON.parse(m[1]));
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -99,13 +100,13 @@ try {
   await waitFor(() => said(0).some((t) => /^Roamies works with Anthropic only now, so I've switched to Claude Haiku 5\.5(, sir)?\.$/.test(t)), 6000, 'the switch is said');
   await waitFor(() => JSON.parse(fs.readFileSync(configFile, 'utf8')).model === 'claude-haiku-5-5', 3000, 'Claude\'s model saved');
   assert.ok(!('provider' in JSON.parse(fs.readFileSync(configFile, 'utf8'))), 'the saved provider is gone');
-  assert.match(logText(), / model_reset \{"signedIn":true\}/);
+  await log.has(/ model_reset \{"signedIn":true\}/);
 
   // ---- hand-written messages for another provider, on every route
   const authBefore = fs.readFileSync(authFile, 'utf8'), configBefore = fs.readFileSync(configFile, 'utf8'), bodiesBefore = anthropic.bodies.length;
   let from = out.length;
   for (const id of ['login:openai', 'key:gemini', 'key:kimi-code', 'model:openai:gpt-6-luna', 'model:anthropic:gpt-6-luna', 'model:anthropic:claude-made-up', 'model:deepseek:claude-opus-5-5']) tell({ type: 'menu', id });
-  await waitFor(() => refusals().length === 7, 4000, 'the menu\'s seven refused');
+  await waitFor((t) => refusals(t).length === 7, 4000, 'the menu\'s seven refused');
   assert.equal(said(from).filter((t) => t === REFUSED || t === REFUSED.replace(/\.$/, ', sir.')).length, 7, 'a line for each'); // sir(): the form of address, now and then
   assert.ok(!page(from).some((m) => m.kind === 'ask'), 'no key asked for');
 
@@ -115,27 +116,27 @@ try {
   for (const p of ['openai', 'anthropic']) tell({ type: 'panel_key', provider: p, key: SECRET });
   tell({ type: 'panel_closed', why: 'test' });
   await sleep(1500);
-  assert.equal(refusals().length, 7, 'nothing refused: nothing listens'); assert.deepEqual(out.slice(from).filter((m) => m.type === 'panel' || m.type === 'ui'), [], 'nothing sent back');
+  assert.equal(refusals(await log.settled()).length, 7, 'nothing refused: nothing listens'); assert.deepEqual(out.slice(from).filter((m) => m.type === 'panel' || m.type === 'ui'), [], 'nothing sent back');
 
   from = out.length;
   tell({ type: 'ob_hello' }); await sleep(500);
   tell({ type: 'ob_login', provider: 'openai', id: 'l1' });
   tell({ type: 'ob_apikey', provider: 'deepseek', key: SECRET });
   tell({ type: 'ob_apikey', provider: 'Anthropic', key: SECRET });
-  await waitFor(() => refusals().length === 10, 4000, 'the guide\'s three refused');
+  await waitFor((t) => refusals(t).length === 10, 4000, 'the guide\'s three refused');
   const guideErrors = out.slice(from).filter((m) => m.type === 'onboard' && m.msg?.kind === 'login' && m.msg.phase === 'error' && m.msg.error === REFUSED);
   assert.equal(guideErrors.length, 3, 'the guide\'s error for each');
   const state = out.slice(from).find((m) => m.type === 'onboard' && m.msg?.kind === 'state')?.msg;
   assert.deepEqual(state.oauth.map((c) => c.id), ['anthropic']); assert.deepEqual(state.apikey.map((c) => c.id), ['anthropic']);
   tell({ type: 'ob_closed' }); await sleep(500);
 
-  assert.deepEqual(refusals().map((r) => `${r.via}:${r.what}`).sort(), ['menu:sign-in', 'menu:key', 'menu:key', 'menu:model', 'menu:model', 'menu:model', 'menu:model', 'guide:sign-in', 'guide:key', 'guide:key'].sort());
+  assert.deepEqual(refusals(await log.settled()).map((r) => `${r.via}:${r.what}`).sort(), ['menu:sign-in', 'menu:key', 'menu:key', 'menu:model', 'menu:model', 'menu:model', 'menu:model', 'guide:sign-in', 'guide:key', 'guide:key'].sort());
   assert.equal(fs.readFileSync(authFile, 'utf8'), authBefore, 'auth.json unchanged: nothing stored');
   assert.equal(fs.readFileSync(configFile, 'utf8'), configBefore, 'sidekick.json unchanged: the model is still Claude\'s');
   assert.ok(!fs.existsSync(opened), 'no browser opened');
   assert.equal(anthropic.bodies.length, bodiesBefore, 'no request made');
   assert.equal(elsewhere.bodies.length, 0);
-  assert.ok(!logText().includes(SECRET) && !/openai|gemini|kimi|deepseek|openrouter/i.test(logText()), 'the log keeps neither the key nor the names given');
+  assert.ok(!(await log.settled()).includes(SECRET) && !/openai|gemini|kimi|deepseek|openrouter/i.test(await log.settled()), 'the log keeps neither the key nor the names given');
 
   // ---- a request still goes to Anthropic's stand-in, with Claude's model
   from = await typed('Hello there');
@@ -155,9 +156,9 @@ try {
   await sleep(1500);
   assert.equal(elsewhere.bodies.length, 0, 'nothing went to the other address');
   assert.equal(anthropic.bodies.length, n, 'nor to the old one');
-  assert.match(logText(), / provider_refused \{"via":"credential","what":"address"\}/);
+  await log.has(/ provider_refused \{"via":"credential","what":"address"\}/);
 
-  assert.ok(!/ uncaught| unhandled/.test(logText()), 'nothing uncaught');
+  assert.ok(!/ uncaught| unhandled/.test(await log.settled()), 'nothing uncaught');
   assert.equal(side.exitCode, null, 'still running');
   console.log('  10 hand-written messages refused (menu 7, guide 3), the old panel\'s ignored, nothing stored or opened; a request with Claude; a credential with another address refused');
 } finally {

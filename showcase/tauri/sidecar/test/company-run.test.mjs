@@ -18,6 +18,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { NEUTRAL } from '../company.mjs';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -104,10 +105,10 @@ const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.t
 const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const spokeChars = (from) => page(from).filter((m) => m.kind === 'speech' && m.end && m.chars).map((m) => m.chars);
 const pages = (from = 0) => out.slice(from).filter((o) => o.type === 'mission' && o.msg?.kind === 'page').map((o) => o.msg.page);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-10).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 80)).join(' / ')})`); };
-const done = (n) => (logText().match(/ request_done \{/g) ?? []).length >= n;
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
+const done = (t, n) => (t.match(/ request_done \{/g) ?? []).length >= n;
 const neutral = (line) => [line.length, line.replace(/\.$/, ', sir.').length]; // with or without the form of address
 const mark = (from) => page(from).filter((m) => m.kind === 'company').map((m) => m.on);
 async function typed(text) {
@@ -130,13 +131,13 @@ try {
   assert.match(said(from)[0], /^Understood(?:, sir)?\.$/);
   assert.deepEqual(mark(from), [true], 'the mark');
   assert.equal(state().company?.on, true, 'kept in state.json');
-  assert.match(logText(), / company \{"on":true,"by":"typed"\}\n/);
+  await log.has(/ company \{"on":true,"by":"typed"\}\n/);
   await sleep(800);
   assert.equal(anthropic.bodies.length, 0, 'never sent to a model');
 
   // ---- a typed request: the reply in full on screen, one neutral line spoken, the written style asked for
   from = await typed('when is the grant meeting?');
-  await waitFor(() => done(1), 20_000, 'the reply');
+  await waitFor((t) => done(t, 1), 20_000, 'the reply');
   await waitFor(() => spokeChars(from).length > 0, 15_000, 'something spoken');
   assert.equal(shown(from), REPLY, 'the bubble keeps the text');
   assert.deepEqual(spokeChars(from).filter((n) => !neutral(NEUTRAL.reply).includes(n)), [], `only "${NEUTRAL.reply}" was spoken (${spokeChars(from)})`);
@@ -145,7 +146,7 @@ try {
 
   // ---- a spoken request within 30 s: on screen, nothing spoken
   from = spoken('Jarvis, and the grant budget?');
-  await waitFor(() => done(2), 20_000, 'the spoken reply');
+  await waitFor((t) => done(t, 2), 20_000, 'the spoken reply');
   await sleep(2500);
   assert.equal(shown(from), REPLY);
   assert.deepEqual(spokeChars(from), [], 'the same neutral line within 30 s is not said again');
@@ -157,8 +158,8 @@ try {
   assert.ok(neutral(NEUTRAL.question).includes(spokeChars(from)[0]), `"${NEUTRAL.question}" (${spokeChars(from)})`);
   await waitFor(() => out.slice(from).some((o) => o.type === 'listen'), 8000, 'the answer window opens');
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && /^Send to pi\?/.test(m.placeholder ?? '')).id, text: "Don't send" });
-  await waitFor(() => done(3), 20_000, 'the request ends');
-  assert.doesNotMatch(logText(), / pi_start /, 'nothing went to pi');
+  await waitFor((t) => done(t, 3), 20_000, 'the request ends');
+  assert.doesNotMatch(await log.settled(), / pi_start /, 'nothing went to pi');
 
   // ---- a reminder: its title on screen, the reminder's neutral line spoken
   from = out.length;
@@ -183,7 +184,7 @@ try {
   assert.equal(box('Company').chip.text, 'On');
   assert.deepEqual(box('Private mode').items, [{ text: 'Not while you have company.' }]);
   tell({ type: 'mission_act', act: 'show_private' });
-  await waitFor(() => / mission_private_refused \{"why":"company"\}/.test(logText()), 3000, 'refused');
+  await waitFor((t) => / mission_private_refused \{"why":"company"\}/.test(t), 3000, 'refused');
   await sleep(500);
   assert.ok(!JSON.stringify(pages(from)).includes('Book the clinic'), 'no private title shown');
   tell({ type: 'mission_closed', why: 'closed' });
@@ -194,14 +195,14 @@ try {
   assert.match(said(from)[0], /^Very good(?:, sir)?\. Back to normal(?:, sir)?\.$/);
   assert.deepEqual(mark(from), [false]);
   assert.equal(state().company, undefined, 'gone from state.json');
-  assert.match(logText(), / company \{"on":false,"by":"typed"\}\n/);
+  await log.has(/ company \{"on":false,"by":"typed"\}\n/);
   const n = anthropic.bodies.length;
   from = await typed('when is the grant meeting?');
-  await waitFor(() => anthropic.bodies.length > n && done(4), 20_000, 'the reply');
+  await waitFor((t) => anthropic.bodies.length > n && done(t, 4), 20_000, 'the reply');
   await waitFor(() => spokeChars(from).length > 0, 15_000, 'spoken');
   assert.ok(spokeChars(from)[0] >= REPLY.length - 2, `the reply itself spoken (${spokeChars(from)})`);
   assert.match(anthropic.bodies.at(-1), /You talk out loud/, 'the spoken style again');
-  assert.doesNotMatch(logText(), /Dr Lee|dentist|clinic|grant meeting|grant budget/i, 'no words in the log');
+  assert.doesNotMatch(await log.settled(), /Dr Lee|dentist|clinic|grant meeting|grant budget/i, 'no words in the log');
 } finally {
   clearInterval(timer);
   await stop();

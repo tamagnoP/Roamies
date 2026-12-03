@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -56,9 +57,8 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 });
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const lastKinds = () => logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(0, 2).join(' ')).join(' | ');
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${lastKinds()})`); };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const ledger = () => { try { return fs.readFileSync(path.join(home, '.gg', 'sidekick', 'ledger.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch { return []; } };
 /** What the provider was sent as tool results, in order. */
 const results = () => fs.readdirSync(dump).sort().flatMap((f) => { const m = JSON.parse(fs.readFileSync(path.join(dump, f), 'utf8')).at(-1); return Array.isArray(m?.content) ? m.content.filter((p) => p.type === 'tool_result').map((p) => (typeof p.content === 'string' ? p.content : (p.content ?? []).map((x) => x.text ?? '').join(''))) : []; });
@@ -74,7 +74,7 @@ try {
   await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
 
   // the evening briefing: a request the app makes; its read_file is refused, nothing read or counted
-  await waitFor(() => / briefing \{"kind":"evening"\}/.test(logText()), 70_000, 'the evening briefing');
+  await waitFor((t) => / briefing \{"kind":"evening"\}/.test(t), 70_000, 'the evening briefing');
   await waitFor(() => results().length >= 1, 20_000, 'the briefing\'s tool result');
   assert.match(results()[0], /only in a request they typed or spoke; this one came from the app, so nothing was read/);
   assert.doesNotMatch(results()[0], /0\.61803/);
@@ -116,8 +116,8 @@ try {
   await typed('What left the Mac today?');
   await waitFor(() => page(from).some((m) => m.kind === 'say' && /^Sent to anthropic today/.test(m.text)), 10_000, 'the app\'s answer');
   assert.match(page(from).find((m) => m.kind === 'say' && /^Sent to anthropic today/.test(m.text)).text, /File texts: 2 \(\d[\d,]* characters\)\. No note texts\./);
-  assert.doesNotMatch(logText(), /segment|dataLoader|thesis|0\.61803|loader-marker/);
-  assert.match(logText(), / file_tool \{"tool":"read_file","chars":\d+,"part":false\}/);
+  assert.doesNotMatch(await log.settled(), /segment|dataLoader|thesis|0\.61803|loader-marker/);
+  await log.has(/ file_tool \{"tool":"read_file","chars":\d+,"part":false\}/);
   console.log('file reading, the sidecar run: passed');
 } finally {
   clearInterval(timer);

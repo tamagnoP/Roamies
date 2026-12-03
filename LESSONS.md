@@ -213,3 +213,17 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Do differently:** compare openings only by changing `lite.mjs` itself (a `cp` backup, restored after) and running
   the real bench, which warms up with the same opening; and give a script the server's own model id
   (`/v1/models`), never a placeholder.
+
+## A run test that read the activity log before the line was on disk, the third time (round 2, 2026-12-03)
+
+- **What went wrong:** `welcome-run` failed twice in `test:all`, and passed alone. It read the log right after the
+  greeting reached stdout, and the `welcome_back` line wasn't on disk yet. This was the third run test to fail this
+  way (the owner's count; `settings-broken-tools-run` was one, fixed on 2026-12-03 in `27338bc`), and each time only
+  the one line was fixed.
+- **Why:** `logLine` writes each line after a promise (mkdir, then appendFile), so a message can reach stdout before
+  its line is on disk. Every run test had its own copy of a synchronous reader (`logText`). A read made at once was
+  right almost every time, so the race showed only under the load of `test:all`.
+- **Do differently:** read the log only through `test/runlog.mjs`. `waitFor` and `has` wait for a line, and
+  `settled()` waits for a quiet log before a check that a line is absent, or a count. It has no synchronous read.
+  `test/runlog.test.mjs` fails when a run test builds the log's path itself. When a flaky check is fixed, search every
+  test for the same pattern in the same commit.

@@ -19,6 +19,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { answerFor } from './mask-script.mjs';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -125,8 +126,8 @@ async function run(route) {
   });
   const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
   const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
-  const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-  const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${route}: ${what} (the log: ${logText().trim().split('\n').slice(-10).map((l) => l.split(' ').slice(1, 2).join(' ')).join(' | ')})`); };
+  const log = activityLog(path.join(home, '.gg', 'sidekick'));
+  const waitFor = (ok, ms, what) => log.waitFor(ok, ms, `${route}: ${what}`);
   const ledger = () => { try { return fs.readFileSync(path.join(home, '.gg', 'sidekick', 'ledger.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch { return []; } };
   const sent = () => (route === 'cc' ? (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean) : []) : bodies);
   const isMain = (raw) => (route === 'cc' ? JSON.parse(raw).tools.length > 0 : (JSON.parse(raw).tools ?? []).length > 0);
@@ -145,16 +146,16 @@ async function run(route) {
     const bubble = page(from).find((m) => m.kind === 'ask' && /^Send to pi\?/.test(m.placeholder ?? ''));
     assert.match(bubble.placeholder, /Write report\.md for Halyard from results\.csv, using pandas\./, 'the prompt in his words');
     tell({ type: 'answer', id: bubble.id, text: 'Send' });
-    await waitFor(() => / pi_start /.test(logText()), 10_000, 'pi started');
+    await waitFor((t) => / pi_start /.test(t), 10_000, 'pi started');
     const mainBefore = () => sent().filter(isMain).length;
-    await waitFor(() => / pi_end /.test(logText()), 30_000, 'pi finished');
+    await waitFor((t) => / pi_end /.test(t), 30_000, 'pi finished');
     const mainAtEnd = mainBefore();
-    await waitFor(() => / pi_summary /.test(logText()), 20_000, 'the closing summary');
+    await waitFor((t) => / pi_summary /.test(t), 20_000, 'the closing summary');
     await waitFor(() => page(from).some((m) => m.kind === 'say' && /^Here's what pi came back with/.test(m.text)), 10_000, 'pi\'s reply on screen');
 
     // updates: only when something changed; worded, then code's own sentence when the answer held a command
-    const updateLines = logText().split('\n').filter((l) => / pi_update \{"ms"/.test(l)).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
-    assert.ok(updateLines.length >= 2 && updateLines.length <= 4, `${route}: updates given only when something changed (${updateLines.length}): ${logText().split('\n').filter((l) => /pi_update|pi_start|pi_end|pi_summary|request_done|agent_/.test(l)).map((l) => l.slice(11, 23) + l.slice(24, 140)).join(' / ')}`);
+    const updateLines = (await log.settled()).split('\n').filter((l) => / pi_update \{"ms"/.test(l)).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
+    assert.ok(updateLines.length >= 2 && updateLines.length <= 4, `${route}: updates given only when something changed (${updateLines.length}): ${(await log.settled()).split('\n').filter((l) => /pi_update|pi_start|pi_end|pi_summary|request_done|agent_/.test(l)).map((l) => l.slice(11, 23) + l.slice(24, 140)).join(' / ')}`);
     assert.equal(updateLines[0].how, 'worded');
     assert.deepEqual([...new Set(updateLines.flatMap((u) => u.events))].sort(), ['install', 'network', 'pushed', 'removed', 'unnamed'], 'every event told while pi worked');
     assert.equal(updateLines.flatMap((u) => u.events).filter((k) => k === 'install').length, 1, 'an event is told once');
@@ -163,20 +164,20 @@ async function run(route) {
     assert.ok(fb && fb.why === 'command' && fb.events.includes('removed') && fb.events.includes('network') && fb.events.includes('pushed'), `${route}: an answer with a command gave code's own sentence (${JSON.stringify(updateLines)})`);
     assert.ok(updateLines.every((u) => u.route === 'provider'));
     assert.ok(ledger().filter((l) => l.kind === 'piUpdate').length === updateLines.length, 'each update is one request in the ledger');
-    assert.ok(!/ pi_update \{"ms"[^\n]*(taking shape|pandas|config)/.test(logText()), 'the log has no sentence or name');
+    assert.ok(!/ pi_update \{"ms"[^\n]*(taking shape|pandas|config)/.test(await log.settled()), 'the log has no sentence or name');
 
     // the closing summary: worded, every event said (code's lines for those left out), then pi's reply
     const summary = page(from).find((m) => m.kind === 'say' && /report is finished/.test(m.text));
     assert.ok(summary, 'the summary is on screen');
     const s = summary.text.replace(/,? sir/g, '');
     assert.equal(s, 'The Halyard report is finished, with a bar chart rather than a table. Do you want the raw numbers added too? I\'ve installed 1 package: pandas. I\'ve deleted old.csv and scratch.txt. I\'ve also changed config.yaml, which you didn\'t name. One command went online, to example.com. I\'ve pushed the main branch to origin.');
-    const sl = JSON.parse(logText().split('\n').find((l) => / pi_summary /.test(l)).replace(/^\S+ pi_summary /, ''));
+    const sl = JSON.parse((await log.settled()).split('\n').find((l) => / pi_summary /.test(l)).replace(/^\S+ pi_summary /, ''));
     assert.deepEqual([sl.how, sl.added, sl.events], ['worded', 5, ['install', 'unnamed', 'removed', 'network', 'pushed', 'removed']]);
     assert.equal(ledger().filter((l) => l.kind === 'piSummary').length, 1);
     assert.equal(mainBefore(), mainAtEnd, 'no chat turn for the summary');
     const order = page(from).filter((m) => m.kind === 'say').map((m) => m.text);
     assert.ok(order.findIndex((t) => /report is finished/.test(t)) < order.findIndex((t) => /^Here's what pi came back with/.test(t)), 'the summary, then pi\'s reply');
-    assert.ok(!/compare_failed/.test(logText()));
+    assert.ok(!/compare_failed/.test(await log.settled()));
 
     // nothing that went out held a command, its output, a file's text or the masked word
     const sideBodies = sent().filter((raw) => /coding agent, (is working|has stopped working) on a task/.test(raw));

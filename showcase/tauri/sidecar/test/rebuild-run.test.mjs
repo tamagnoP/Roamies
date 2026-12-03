@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,7 +39,7 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
   out.push({ at: Date.now(), m });
   if (m.type === 'ui' && m.msg?.kind === 'speech' && m.msg.mark) tell({ type: 'speech_mark', mark: m.msg.mark }); // the page has played it
 });
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join(''); };
+const activity = activityLog(path.join(home, '.gg', 'sidekick'));
 const keptQuestions = () => JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), 'utf8')).pending ?? [];
 const page = (from) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
 const asked = (from) => out.slice(from).find((o) => o.m.type === 'rebuild_overlays');
@@ -62,7 +63,7 @@ try {
   while (!asked(from) && Date.now() - restAt < 100_000) await sleep(200);
   const ask = asked(from);
   // Not asked for: what the activity log says happened meanwhile (its kinds and times), to see what broke the quiet.
-  if (!ask) console.error(`rebuild-run: no rebuild ${((Date.now() - restAt) / 1000).toFixed(0)} s after rest. The log:\n${logText().split('\n').filter(Boolean).map((l) => l.split(' ').slice(0, 2).join(' ')).join('\n')}`);
+  if (!ask) console.error(`rebuild-run: no rebuild ${((Date.now() - restAt) / 1000).toFixed(0)} s after rest. The log:\n${(await activity.settled()).split('\n').filter(Boolean).map((l) => l.split(' ').slice(0, 2).join(' ')).join('\n')}`);
   assert.ok(ask, 'the rebuild is asked for');
   const after = (ask.at - restAt) / 1000;
   assert.ok(after >= 59 && after <= 77, `one quiet minute, give or take a check (${after.toFixed(1)} s)`);
@@ -73,7 +74,7 @@ try {
   const sent = page(from).filter((m) => KINDS.includes(m.kind));
   assert.deepEqual(sent.map((m) => m.kind), ['orb', 'home', 'dial', 'pi', 'settle'], 'a rebuilt page gets its settings, then settle');
   assert.equal(sent.at(-1).spin, 2.75);
-  const log = logText();
+  const log = await activity.settled();
   assert.match(log, / page_rebuild \{"quietMinutes":1\}\n/); assert.match(log, / page_rebuilt \{"ms":\d+\}\n/);
   assert.deepEqual(keptQuestions().map((q) => q.id), ['qkept1'], 'the kept question did not hold the rebuild off, and is still kept');
   assert.doesNotMatch(log, / pending_raised /, 'nor was it raised by the rebuild');
@@ -88,10 +89,9 @@ try {
   from = out.length;
   tell({ type: 'page_rest', on: false });
   tell({ type: 'voice', text: 'thanks' });
-  const t0 = Date.now();
-  while (!/ pending_raised \{"kind":"handoff"\}/.test(logText()) && Date.now() - t0 < 30_000) await sleep(200);
-  assert.match(logText(), / exchange_end \{"by":"phrase"\}/, 'the exchange ended');
-  assert.match(logText(), / pending_raised \{"kind":"handoff"\}/, 'the kept question is raised after the rebuild');
+  await activity.until((t) => / pending_raised \{"kind":"handoff"\}/.test(t), 30_000);
+  await activity.has(/ exchange_end \{"by":"phrase"\}/, 'the exchange ended');
+  await activity.has(/ pending_raised \{"kind":"handoff"\}/, 'the kept question is raised after the rebuild');
   await sleep(500);
   assert.ok(page(from).some((m) => m.kind === 'ask' && /List the files here\./.test(m.placeholder ?? '')), 'its Send bubble is on the new page');
 } finally {

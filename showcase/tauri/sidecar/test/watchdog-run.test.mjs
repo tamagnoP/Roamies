@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -56,9 +57,8 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => ({ at: o.at, ...o.m.msg }));
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
 const beats = (from = 0) => out.slice(from).filter((o) => o.m.type === 'alive').map((o) => ({ at: o.at, ...o.m }));
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const lastKinds = () => logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(0, 2).join(' ')).join(' | ');
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${lastKinds()})`); };
+const activity = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => activity.waitFor(ok, ms, what);
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -87,14 +87,14 @@ try {
   assert.ok(provider.length >= 1, 'the provider answered it');
 
   // B: a request lost after its start
-  const asked = provider.length, logFrom = logText().length;
+  const asked = provider.length, logFrom = (await activity.settled()).length;
   tell({ type: 'test_stuck', how: 'lose' });
   from = await typed('Which planet is the largest, roughly?');
   await waitFor(() => agentEvents(from).some((e) => e.type === 'error'), 2000, 'ended within 2 s');
   const ev = agentEvents(from);
   assert.equal(ev[0].type, 'start');
   assert.match(ev.find((e) => e.type === 'error').message, /^That request got lost on my side, so nothing was done\. Ask me again\?/);
-  assert.match(logText().slice(logFrom), / request_lost \{\}/);
+  assert.match((await activity.settled()).slice(logFrom), / request_lost \{\}/);
   assert.equal(provider.length, asked, 'nothing reached the provider for it');
   await waitFor(() => beats(from).length >= 1 && beats(from).at(-1).doing.requests.length === 0, 7000, 'not listed after');
   // the next request goes as usual
@@ -119,12 +119,12 @@ try {
   await sleep(1500);
   assert.equal(said(from).filter((t) => LINE.test(t)).length, 1, 'once');
   // a second one within the minute waits in the quiet queue like any line said unasked (the one-a-minute gap)
-  from = out.length; const qFrom = logText().length;
+  from = out.length; const qFrom = (await activity.settled()).length;
   tell({ type: 'restarted', why: 'stuck', request: false });
-  await waitFor(() => / quiet_queued \{"kind":"notice","why":"gap"\}/.test(logText().slice(qFrom)), 4000, 'the second line, queued');
+  await waitFor((t) => / quiet_queued \{"kind":"notice","why":"gap"\}/.test(t.slice(qFrom)), 4000, 'the second line, queued');
   assert.ok(!agentEvents(from).some((e) => e.type === 'done'), 'no request to end');
-  assert.match(logText(), / restarted \{"why":"stuck","request":false,"within":60\}/);
-  assert.match(logText(), / restarted \{"why":"stuck","request":true,"within":120\}/);
+  await activity.has(/ restarted \{"why":"stuck","request":false,"within":60\}/);
+  await activity.has(/ restarted \{"why":"stuck","request":true,"within":120\}/);
   // the queued one, from a note without the shell's number: worded from the setting (60)
   const queued = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).quiet.items.filter((i) => i.kind === 'notice').map((i) => i.text);
   assert.deepEqual(queued, ['I stopped answering for a minute, so I restarted myself.']);
@@ -139,7 +139,7 @@ try {
   await sleep(11_000);
   assert.equal(raw.length, n, 'no line at all while its loop is blocked');
   assert.equal(side.exitCode, null, 'still there: ending it is the shell\'s (watchdog.rs)');
-  const log = logText();
+  const log = await activity.settled();
   for (const bad of [' uncaught', 'unhandled rejection']) assert.ok(!log.includes(bad), `no "${bad.trim()}"`);
   assert.equal(log.split(' error prompt').length - 1, 1, 'one "error prompt": the request lost on purpose');
 } finally {

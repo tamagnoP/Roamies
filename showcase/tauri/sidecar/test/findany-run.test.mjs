@@ -19,6 +19,7 @@ import readline from 'node:readline';
 import { startModel } from '../bench/fake-model.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,9 +65,8 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 });
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const lastKinds = () => logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(0, 2).join(' ')).join(' | ');
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${lastKinds()})`); };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const calls = () => (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : []);
 const ledger = () => { try { return fs.readFileSync(path.join(home, '.gg', 'sidekick', 'ledger.jsonl'), 'utf8').trim().split('\n').filter(Boolean); } catch { return []; } };
 async function typed(text) {
@@ -149,10 +149,10 @@ try {
 
   // nothing of the searches reached the provider; the log has counts only
   assert.doesNotMatch(JSON.stringify(provider), /budget|poster|zzz|Finance/i);
-  assert.doesNotMatch(logText(), /budget|poster|zzz|Finance|Desktop|Old/i);
-  assert.match(logText(), / find_file \{"found":2,"shown":2,"leftOut":4,"otherKind":0,"ms":\d+,"drives":0,"timedOut":false\}/);
-  assert.match(logText(), / find_pick \{"row":2,"by":"click"\}/); assert.match(logText(), / find_pick \{"row":2,"by":"voice"\}/);
-  assert.match(logText(), / find_file \{"found":0,"shown":0,/);
+  assert.doesNotMatch(await log.settled(), /budget|poster|zzz|Finance|Desktop|Old/i);
+  await log.has(/ find_file \{"found":2,"shown":2,"leftOut":4,"otherKind":0,"ms":\d+,"drives":0,"timedOut":false\}/);
+  await log.has(/ find_pick \{"row":2,"by":"click"\}/); await log.has(/ find_pick \{"row":2,"by":"voice"\}/);
+  await log.has(/ find_file \{"found":0,"shown":0,/);
   console.log('find a file anywhere, the sidecar run: passed');
 } finally {
   clearInterval(timer);

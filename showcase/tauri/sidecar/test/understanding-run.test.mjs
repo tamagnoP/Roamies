@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -100,9 +101,9 @@ const shell = (from, type) => out.slice(from).filter((o) => o.type === type);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
 const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const asks = (from) => page(from).filter((m) => m.kind === 'ask' && !m.bar);
-const logText = () => { const d = path.join(sideDir, 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const activity = activityLog(sideDir);
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-10).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 140)).join(' | ')})`); };
+const waitFor = (ok, ms, what) => activity.waitFor(ok, ms, what);
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -118,14 +119,14 @@ try {
   // ---- by meaning: the table takes it, no request
   let from = await typed('could I see mission control');
   await waitFor(() => shell(from, 'mission_show').length === 1, 5000, 'Mission Control opened');
-  assert.match(logText(), / meaning \{"action":"missionOpen","by":"exact"\}/);
+  await activity.has(/ meaning \{"action":"missionOpen","by":"exact"\}/);
   assert.equal(anthropic.bodies.length, 0, 'no request');
 
   // ---- said and misheard, with the recogniser's alternative: no request; the alternatives logged nowhere
   from = out.length;
   tell({ type: 'voice', text: 'bring me should control', alts: ['bring me mission control', 42], ms: 300, via: 'recognizer' });
   await waitFor(() => shell(from, 'mission_show').length === 1, 5000, 'opened from the alternative');
-  assert.match(logText(), / meaning \{"action":"missionOpen","by":"alternative"\}/);
+  await activity.has(/ meaning \{"action":"missionOpen","by":"alternative"\}/);
   assert.equal(anthropic.bodies.length, 0, 'no request');
 
   // ---- not sure: the model's tool closes it in one call; the question; yes: learned
@@ -139,13 +140,13 @@ try {
   await waitFor(() => (state().wordings ?? []).length === 1, 5000, 'learned');
   assert.deepEqual(state().wordings[0].words, ['make', 'mission', 'control', 'go', 'away']);
   assert.equal(state().wordings[0].action, 'missionClose');
-  assert.match(logText(), / wording_learned \{"action":"missionClose"\}/);
+  await activity.has(/ wording_learned \{"action":"missionClose"\}/);
 
   // ---- the same sentence again: by the learned wording, no request
   from = await typed('Jarvis, make mission control go away');
   await waitFor(() => shell(from, 'mission_hide').length === 1, 5000, 'closed by the learned wording');
   assert.equal(anthropic.bodies.length, 1, 'no request');
-  assert.match(logText(), / meaning \{"action":"missionClose","by":"learned"\}/); assert.match(logText(), / wording_used \{"action":"missionClose"\}/);
+  await activity.has(/ meaning \{"action":"missionClose","by":"learned"\}/); await activity.has(/ wording_used \{"action":"missionClose"\}/);
   assert.equal(state().wordings[0].used, 1);
 
   // ---- Mission Control: listed with Forget; Forget after the confirmation
@@ -159,7 +160,7 @@ try {
   assert.equal(state().wordings.length, 1, 'not without the confirmation');
   tell({ type: 'mission_act', act: 'wording_forget', id, confirmed: true });
   await waitFor(() => (state().wordings ?? []).length === 0, 5000, 'forgotten');
-  assert.match(logText(), / wording_forgotten \{"action":"missionClose"\}/);
+  await activity.has(/ wording_forgotten \{"action":"missionClose"\}/);
   assert.equal(anthropic.bodies.length, 1, 'Mission Control made no request (guarantee 11)');
 
   // ---- forgotten: a request again; the question isn't asked again within 30 days
@@ -177,7 +178,7 @@ try {
   await waitFor(() => asks(from).some((m) => /Shall I take "is there stuff for me" as "anything waiting\?"/.test(m.placeholder ?? '')), 10_000, 'the question');
   q = asks(from).find((m) => /Shall I take/.test(m.placeholder ?? ''));
   tell({ type: 'answer', id: q.id, text: null });
-  await waitFor(() => / wording_asked \{"action":"waiting","yes":false\}/.test(logText()), 5000, 'no');
+  await waitFor((t) => / wording_asked \{"action":"waiting","yes":false\}/.test(t), 5000, 'no');
   assert.equal((state().wordings ?? []).length, 0);
   assert.equal(Object.keys(state().wordingsAsked).length, 2, 'two keys');
   assert.doesNotMatch(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'), /stuff/, 'his words aren\'t kept');
@@ -191,7 +192,7 @@ try {
   // ---- a claim only the app can make, with no tool: replaced
   const n = anthropic.bodies.length;
   from = await typed('anything for me then');
-  await waitFor(() => anthropic.bodies.length === n + 1 && / request_done /.test(logText().split('\n').slice(-6).join('\n')), 10_000, 'the reply');
+  await waitFor((t) => anthropic.bodies.length === n + 1 && / request_done /.test(t.split('\n').slice(-6).join('\n')), 10_000, 'the reply');
   await waitFor(() => /I can't see what is waiting from here\./.test(shown(from)), 5000, 'replaced');
   assert.doesNotMatch(shown(from), /Nothing is waiting/);
 
@@ -201,7 +202,7 @@ try {
   await sleep(1000);
   assert.ok(!fs.existsSync(opened), 'macOS\'s Mission Control was never opened');
 
-  const log = logText();
+  const log = await activity.settled();
   for (const w of ['should control', 'stuff', 'go away', 'bring me mission control']) assert.ok(!log.includes(w), `not in the log: ${w}`);
   console.log('understanding what he means, the sidecar run: passed');
 } finally {

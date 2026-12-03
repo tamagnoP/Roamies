@@ -18,6 +18,7 @@ import readline from 'node:readline';
 import { NEUTRAL } from '../company.mjs';
 import { SETTLE_SECONDS, welcomeLine } from '../welcome.mjs';
 import { keepErr } from './keeperr.mjs';
+import { activityLog, count as times } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -61,9 +62,8 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text.replace(/, sir(?=[.!?])/g, ''));
 const spokeChars = (from) => page(from).filter((m) => m.kind === 'speech' && m.end && m.chars).map((m) => m.chars);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const count = (re) => (logText().match(re) ?? []).length;
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(200); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-8).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 90)).join(' / ')})`); };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 let idle = 1;
 const beat = () => tell({ type: 'presence', idle, mic: false, net: true });
 const away = () => { idle = 1900; beat(); };
@@ -76,15 +76,15 @@ try {
 
   // 1. away: the reminder comes due, and the block's laying-out line waits in the queue
   away();
-  await waitFor(() => / away_seen \{\}\n/.test(logText()), 5000, 'the absence seen');
-  await waitFor(() => count(/ nudge \{/g) >= 1, 40_000, 'the first reminder');
-  await waitFor(() => / quiet_queued \{"kind":"layingOut","why":"away"\}\n/.test(logText()), 40_000, 'the laying-out line, waiting');
+  await waitFor((t) => / away_seen \{\}\n/.test(t), 5000, 'the absence seen');
+  await waitFor((t) => times(t, / nudge \{/g) >= 1, 40_000, 'the first reminder');
+  await waitFor((t) => / quiet_queued \{"kind":"layingOut","why":"away"\}\n/.test(t), 40_000, 'the laying-out line, waiting');
   let from = back(); const t0 = Date.now();
   await waitFor(() => said(from).some((t) => t.startsWith('Welcome back.')), 20_000, 'the greeting');
   assert.ok(Date.now() - t0 >= (SETTLE_SECONDS - 1) * 1000, 'after the settle time');
   const l1 = welcomeLine({ reminders: [{ due: DUE.r1, text: 'Stretch' }], queued: 1 });
   assert.equal(said(from).find((t) => t.startsWith('Welcome back.')), l1.shown);
-  assert.match(logText(), / welcome_back \{"pi":0,"reminders":1,"queued":1\}\n/);
+  await log.has(/ welcome_back \{"pi":0,"reminders":1,"queued":1\}\n/);
   await waitFor(() => spokeChars(from).length > 0, 15_000, 'spoken');
   assert.ok(Math.abs(spokeChars(from).at(-1) - l1.said.length) <= 8, `spoken (${spokeChars(from)} for ${l1.said.length})`);
   await sleep(3000);
@@ -92,12 +92,12 @@ try {
 
   // 2. away again: a reminder comes due; he starts talking at once: dropped
   away();
-  await waitFor(() => count(/ away_seen \{\}\n/g) === 2, 5000, 'the second absence');
-  await waitFor(() => count(/ nudge \{/g) >= 2, 40_000, 'the second reminder');
+  await waitFor((t) => times(t, / away_seen \{\}\n/g) === 2, 5000, 'the second absence');
+  await waitFor((t) => times(t, / nudge \{/g) >= 2, 40_000, 'the second reminder');
   await sleep(2000);
   from = back();
   tell({ type: 'voice_state', state: 'listening' });
-  await waitFor(() => / welcome_skipped \{"why":"busy"\}\n/.test(logText()), 20_000, 'dropped: he started talking');
+  await waitFor((t) => / welcome_skipped \{"why":"busy"\}\n/.test(t), 20_000, 'dropped: he started talking');
   tell({ type: 'voice_state', state: 'idle' });
   assert.equal(welcomes().length, 1, 'not said');
   await sleep(1500);
@@ -107,11 +107,11 @@ try {
   tell({ type: 'menu', id: 'ask' });
   await waitFor(() => page(fromC).some((m) => m.kind === 'ask' && m.bar), 3000, 'the ask field');
   tell({ type: 'answer', id: page(fromC).find((m) => m.kind === 'ask' && m.bar).id, text: 'Jarvis, we have company' });
-  await waitFor(() => / company \{"on":true/.test(logText()), 5000, 'company on');
+  await waitFor((t) => / company \{"on":true/.test(t), 5000, 'company on');
   await sleep(2500);
   away();
-  await waitFor(() => count(/ away_seen \{\}\n/g) === 3, 5000, 'the third absence');
-  await waitFor(() => count(/ nudge \{/g) >= 3, 60_000, 'the third reminder');
+  await waitFor((t) => times(t, / away_seen \{\}\n/g) === 3, 5000, 'the third absence');
+  await waitFor((t) => times(t, / nudge \{/g) >= 3, 60_000, 'the third reminder');
   await sleep(3000);
   from = back();
   await waitFor(() => said(from).some((t) => t.startsWith('Welcome back.')), 20_000, 'the greeting, with company');
@@ -124,14 +124,14 @@ try {
 
   // 4. away, nothing happens: nothing said
   away();
-  await waitFor(() => count(/ away_seen \{\}\n/g) === 4, 5000, 'the fourth absence');
+  await waitFor((t) => times(t, / away_seen \{\}\n/g) === 4, 5000, 'the fourth absence');
   await sleep(2000);
   from = back();
-  await waitFor(() => / welcome_skipped \{"why":"nothing"\}\n/.test(logText()), 20_000, 'nothing to say');
+  await waitFor((t) => / welcome_skipped \{"why":"nothing"\}\n/.test(t), 20_000, 'nothing to say');
   assert.ok(!said(from).some((t) => t.startsWith('Welcome back.')));
 
-  assert.equal(count(/ welcome_back \{/g), 2);
-  assert.doesNotMatch(logText().split('\n').filter((l) => / (welcome|away_seen)/.test(l)).join('\n'), /Stretch|plants|clinic|Grant/i, 'no title in its log lines');
+  assert.equal(times(await log.settled(), / welcome_back \{/g), 2);
+  assert.doesNotMatch((await log.settled()).split('\n').filter((l) => / (welcome|away_seen)/.test(l)).join('\n'), /Stretch|plants|clinic|Grant/i, 'no title in its log lines');
   { const st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')); assert.equal(st.welcomeBack, undefined, 'nothing kept'); assert.doesNotMatch(JSON.stringify(st), /Welcome back|While you were away/); }
   assert.equal(bodies.length, 0, 'nothing sent to a model');
 } finally {

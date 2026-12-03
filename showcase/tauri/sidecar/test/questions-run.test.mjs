@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog, count } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -97,12 +98,11 @@ const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
 const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const keeps = (from) => page(from).filter((m) => m.kind === 'keep').map((m) => m.on);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
 const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 160)).join(' | ')})`); };
-const count = (re) => (logText().match(re) ?? []).length;
-const done = (n) => count(/ request_done \{/g) >= n;
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
+const done = (t, n) => count(t, / request_done \{/g) >= n;
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -121,13 +121,13 @@ try {
   await waitFor(() => said(from).length > 0, 4000, 'the line');
   assert.match(said(from)[0], new RegExp(`^"Test number one" is done${sir}\\.$`), said(from).join(' | '));
   assert.equal(mem().commitments.find((c) => c.id === 'c_test1').status, 'done', 'marked done, not dropped');
-  assert.match(logText(), / done_by_code \{"how":"title","asked":false\}\n/);
+  await log.has(/ done_by_code \{"how":"title","asked":false\}\n/);
   await sleep(800); assert.equal(anthropic.bodies.length, 0, 'no request');
   from = await typed('tick it off');
-  await waitFor(() => done(1), 20_000, '"it" with nothing to point at: to the model');
+  await waitFor((t) => done(t, 1), 20_000, '"it" with nothing to point at: to the model');
   assert.equal(anthropic.bodies.length, 1);
   from = await typed('add a to-do to water the plants');
-  await waitFor(() => done(2), 20_000, 'a to-do made by a tool');
+  await waitFor((t) => done(t, 2), 20_000, 'a to-do made by a tool');
   // the owner's second queue, item 4: the model's call had that one tool, with a fixed-shape result: no second call
   assert.match(shown(from), /Saved: "Water the plants"(?:, sir)?\./, 'the line worded by code'); assert.equal(anthropic.bodies.length, 2, 'one call');
   const water = mem().commitments.find((c) => c.text === 'Water the plants');
@@ -140,33 +140,33 @@ try {
 
   // ---- item 6: a courtesy question keeps no card; "no" alone and "So" alone go nowhere
   from = await typed('how are you');
-  await waitFor(() => done(3), 20_000, 'a reply ending with a courtesy question');
+  await waitFor((t) => done(t, 3), 20_000, 'a reply ending with a courtesy question');
   await sleep(800);
   assert.deepEqual(keeps(from), [], 'no card kept for "Anything else?"');
   from = await typed('no');
   await waitFor(() => said(from).length > 0, 4000, 'the short line');
   assert.match(said(from)[0], new RegExp(`^Very good${sir}\\.$`));
   from = await typed('So');
-  await waitFor(() => / filler_dropped \{"by":"typed"\}/.test(logText()), 4000, 'hesitation dropped');
+  await waitFor((t) => / filler_dropped \{"by":"typed"\}/.test(t), 4000, 'hesitation dropped');
   await sleep(800);
   assert.deepEqual(said(from), [], 'nothing said'); assert.equal(anthropic.bodies.length, 3, 'neither "no" nor "So" went to a model');
 
   // ---- the claims nothing backed: replaced by the app's line, never shown
   from = await typed('be quiet for a while');
-  await waitFor(() => done(4), 20_000, 'a reply claiming to stand down');
+  await waitFor((t) => done(t, 4), 20_000, 'a reply claiming to stand down');
   await waitFor(() => /stood down/.test(shown(from)), 3000, 'replaced');
   assert.doesNotMatch(shown(from), /Standing down/); assert.match(shown(from), /I haven't stood down: nothing was stopped\. Say "stand down" if you want that\./);
   assert.match(shown(from), /Call me when you need me\./, 'the rest of the reply goes on');
   assert.equal(state().standDown, undefined, 'and nothing stood down');
   from = await typed('the control room please');
-  await waitFor(() => done(5), 20_000, 'a reply claiming Mission Control');
+  await waitFor((t) => done(t, 5), 20_000, 'a reply claiming Mission Control');
   await waitFor(() => /isn't open/.test(shown(from)), 3000, 'replaced');
   assert.doesNotMatch(shown(from), /Bringing up/); assert.ok(!out.slice(from).some((m) => m.type === 'mission_show'));
   from = await typed('mark the report as finished');
-  await waitFor(() => done(6), 20_000, 'a reply claiming a change to the list');
+  await waitFor((t) => done(t, 6), 20_000, 'a reply claiming a change to the list');
   await waitFor(() => /Nothing was changed/.test(shown(from)), 3000, 'replaced');
   assert.doesNotMatch(shown(from), /marked as done/);
-  assert.equal(count(/ claim_replaced \{"kind":"(?:stand|mission|todo)"\}/g), 3);
+  assert.equal(count(await log.settled(), / claim_replaced \{"kind":"(?:stand|mission|todo)"\}/g), 3);
 
   // ---- the two tools: each does what its phrase does and ends the request, with no call after it
   let n = anthropic.bodies.length;
@@ -174,17 +174,17 @@ try {
   await waitFor(() => out.slice(from).some((m) => m.type === 'mission_show'), 8000, 'the shell is told to show Mission Control');
   await sleep(2000);
   assert.equal(anthropic.bodies.length, n + 1, 'one call: none after the tool');
-  assert.match(logText(), / mission_phrase \{"open":true,"by":"tool"\}\n/);
+  await log.has(/ mission_phrase \{"open":true,"by":"tool"\}\n/);
   n = anthropic.bodies.length;
   from = await typed('take a break');
   await waitFor(() => state().standDown?.on === true, 8000, 'stood down');
-  assert.match(logText(), / stand_down \{"by":"tool",/);
+  await log.has(/ stand_down \{"by":"tool",/);
   await sleep(2000);
   assert.equal(anthropic.bodies.length, n + 1, 'one call: none after the tool');
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === true && m.clear === true), 'the screen cleared, as for the phrase');
   from = await typed('Jarvis, wake up');
   await waitFor(() => state().standDown === undefined, 5000, 'it ends');
-  assert.doesNotMatch(logText(), /tick off|water the plants|control room|be quiet/i, 'no words in the log');
+  assert.doesNotMatch(await log.settled(), /tick off|water the plants|control room|be quiet/i, 'no words in the log');
 } finally {
   clearInterval(timer);
   side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }

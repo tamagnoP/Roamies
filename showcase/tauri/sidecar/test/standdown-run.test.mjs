@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,14 +49,13 @@ function start() {
   });
 }
 async function stop() { side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ } }
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
 const page = (from) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
 const shell = (from) => out.slice(from).map((o) => o.m);
 const reminded = () => JSON.parse(fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8')).commitments[0].remindedAt;
 // When it doesn't come: the activity log's last kinds and times, never their text, say what happened instead.
-const lastKinds = () => logText().trim().split('\n').slice(-15).map((l) => l.split(' ').slice(0, 2).join(' ')).join(' | ');
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(200); assert.ok(ok(), `${what} (the log: ${lastKinds()})`); };
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 try {
   start(); await sleep(3000);
   tell({ type: 'ui_ready' }); await sleep(1500);
@@ -66,10 +66,10 @@ try {
   tell({ type: 'stand_down', by: 'key' }); await sleep(800);
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === true && m.clear === true), 'the page is told');
   assert.ok(shell(from).some((m) => m.type === 'listen_cancel'), 'the microphone is closed');
-  assert.match(logText(), / stand_down \{"by":"key","speech":(true|false),"request":false,"pi":false,"window":false,"bubbles":false\}\n/);
+  await log.has(/ stand_down \{"by":"key","speech":(true|false),"request":false,"pi":false,"window":false,"bubbles":false\}\n/);
   assert.equal(state().standDown.on, true, 'kept in state.json');
   tell({ type: 'stand_down', by: 'key' }); await sleep(300);
-  assert.equal(logText().match(/ stand_down \{/g).length, 1, 'said again: one line still');
+  assert.equal((await log.settled()).match(/ stand_down \{/g).length, 1, 'said again: one line still');
 
   // a calendar line about a block that ends while it lasts (put in as a sync would have left it)
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), calendar: { ...state().calendar, held: [{ text: 'A placed block, now over.', until: Date.now() + 2000 }] } }));
@@ -80,7 +80,7 @@ try {
   assert.deepEqual(page(from).filter((m) => !['stand', 'queue'].includes(m.kind)).map((m) => m.kind), [], 'nothing went to the page');
   assert.ok(page(from).filter((m) => m.kind === 'queue').every((m) => m.n === 0), 'the quiet queue\'s count is hidden while stood down (feature 31)');
   assert.equal(reminded(), null, 'the nudge waits');
-  assert.doesNotMatch(logText(), / nudge /);
+  assert.doesNotMatch(await log.settled(), / nudge /);
 
   // a new page: the stood-down look, no greeting
   from = out.length;
@@ -100,44 +100,44 @@ try {
   from = out.length;
   tell({ type: 'voice_state', state: 'listening' }); tell({ type: 'voice_state', state: 'processing' });
   tell({ type: 'voice', text: 'what is on my list' }); tell({ type: 'voice_state', state: 'idle' });
-  await waitFor(() => / stand_down_end /.test(logText()), 5000, 'it ends');
-  assert.match(logText(), / stand_down_end \{"by":"voice","minutes":\d+,"held":1\}\n/, 'the late nudge is what was held');
+  await waitFor((t) => / stand_down_end /.test(t), 5000, 'it ends');
+  await log.has(/ stand_down_end \{"by":"voice","minutes":\d+,"held":1\}\n/, 'the late nudge is what was held');
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === false), 'the look is back');
   assert.equal(state().standDown, undefined, 'ended: what it stopped is in the quiet queue');
   await waitFor(() => reminded() !== null, 30_000, 'the nudge is given late');
   // the line about what happened meanwhile, worded by the app: the calendar line went by, and its text never showed
   // feature 31: from the quiet queue, at the end of the exchange (limits.exchangeEndSeconds after the reply)
-  await waitFor(() => / stand_down_said /.test(logText()), 45_000, 'the line is said');
-  assert.match(logText(), / quiet_queued \{"kind":"calendarLine","why":"stood"\}\n/, 'it waited in the quiet queue');
-  assert.match(logText(), / quiet_stale \{"kind":"calendarLine","n":1\}\n/);
+  await waitFor((t) => / stand_down_said /.test(t), 45_000, 'the line is said');
+  await log.has(/ quiet_queued \{"kind":"calendarLine","why":"stood"\}\n/, 'it waited in the quiet queue');
+  await log.has(/ quiet_stale \{"kind":"calendarLine","n":1\}\n/);
   assert.ok(page(from).some((m) => m.kind === 'say' && m.text === 'While I stood down: 1 calendar line went by, its block over.'), 'the line');
   assert.ok(!page(from).some((m) => m.kind === 'say' && /now over/.test(m.text)), 'the dropped line itself is not shown');
   await waitFor(() => state().quiet.stood === null, 10_000, 'given: forgotten');
-  assert.match(logText(), / nudge \{"todos":1,/);
+  await log.has(/ nudge \{"todos":1,/);
   assert.ok(page(from).some((m) => m.kind === 'list'), 'with the list');
 
   // the phrase said alone, reaching the sidecar as words (the shell acts on it first; this is in case it does not)
   from = out.length;
   tell({ type: 'voice', text: 'Jarvis, stand down, please' }); await sleep(800);
-  assert.match(logText(), / stand_down \{"by":"phrase",/);
+  await log.has(/ stand_down \{"by":"phrase",/);
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === true));
-  assert.doesNotMatch(logText(), /dentist|Jarvis, stand down/i, 'no words in the log');
+  assert.doesNotMatch(await log.settled(), /dentist|Jarvis, stand down/i, 'no words in the log');
 
   // the day turn (calendar.dayTurnsAt, 04:00): stood down since the evening before yesterday, with two calendar lines
   // gone by. Two evenings back, so a day turn has passed whatever the time of the run (the owner, 2026-11-30: from
   // yesterday 22:00, a run between 00:00 and 04:00 had no day turn since, and failed).
-  const saidLines = () => (logText().match(/ stand_down_said /g) ?? []).length, saidBefore = saidLines();
+  const saidLines = (t) => (t.match(/ stand_down_said /g) ?? []).length, saidBefore = saidLines(await log.settled());
   await stop();
   const since = new Date(); since.setDate(since.getDate() - 2); since.setHours(22, 0, 0, 0);
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), standDown: { ...state().standDown, since: since.toISOString(), counts: { lines: 2 } } }));
   start(); await sleep(3000);
   tell({ type: 'ui_ready' }); await sleep(1500);
   from = out.length;
-  await waitFor(() => / stand_down_end \{"by":"day",/.test(logText()), 40_000, 'it ends at the day turn');
+  await waitFor((t) => / stand_down_end \{"by":"day",/.test(t), 40_000, 'it ends at the day turn');
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === false), 'the look is back');
   // its line is not given then, nor while nothing is asked
   await sleep(8000);
-  assert.equal(saidLines(), saidBefore, 'not at the day turn');
+  assert.equal(saidLines(await log.settled()), saidBefore, 'not at the day turn');
   assert.ok(!page(from).some((m) => ['say', 'speech'].includes(m.kind)), `nothing shown or said (${page(from).map((m) => m.kind).join(', ')})`);
   assert.equal(state().standDown, undefined); assert.deepEqual([state().quiet.due, state().quiet.stood], [false, { lines: 2 }], 'it waits, in state.json');
   // a typed request (no model is signed in: its reply is the app's own): once it is over, the line comes
@@ -145,10 +145,10 @@ try {
   tell({ type: 'menu', id: 'ask' });
   await waitFor(() => page(from).some((m) => m.kind === 'ask' && m.bar), 3000, 'the ask field');
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text: 'what is on my list' });
-  await waitFor(() => saidLines() > saidBefore, 15_000, 'the line after the exchange');
+  await waitFor((t) => saidLines(t) > saidBefore, 15_000, 'the line after the exchange');
   const said = page(from).filter((m) => m.kind === 'say').map((m) => m.text);
   assert.ok(said.indexOf('While I stood down: 2 calendar lines went by, their blocks over.') > 0, `after the reply (${said.join(' | ')})`);
-  assert.match(logText().split('\n').filter((l) => / stand_down_said /.test(l)).at(-1), / stand_down_said \{"chars":64,"caught":0,"said":(true|false),"review":false\}$/);
+  assert.match((await log.settled()).split('\n').filter((l) => / stand_down_said /.test(l)).at(-1), / stand_down_said \{"chars":64,"caught":0,"said":(true|false),"review":false\}$/);
   await waitFor(() => state().quiet.stood === null, 10_000, 'given: forgotten');
 
   // the owner, 2026-11-26: the phrase and "thanks" typed alone are taken as said, and the ask field he opens while
@@ -159,19 +159,19 @@ try {
     await waitFor(() => page(f).some((m) => m.kind === 'ask' && m.bar), 3000, 'the ask field');
     tell({ type: 'answer', id: page(f).find((m) => m.kind === 'ask' && m.bar).id, text });
   };
-  const requests = () => (logText().match(/ request \{/g) ?? []).length, before = requests();
+  const requests = (t) => (t.match(/ request \{/g) ?? []).length, before = requests(await log.settled());
   from = out.length;
   await askField('Jarvis, stand down, please');
-  await waitFor(() => / stand_down \{"by":"typed",/.test(logText()), 5000, 'the typed phrase stands it down');
+  await waitFor((t) => / stand_down \{"by":"typed",/.test(t), 5000, 'the typed phrase stands it down');
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === true), 'the page is told');
   from = out.length;
   await askField('thanks');
-  await waitFor(() => / stand_down_end \{"by":"typed",/.test(logText()), 5000, 'a typed "thanks" ends it, as a spoken one does');
+  await waitFor((t) => / stand_down_end \{"by":"typed",/.test(t), 5000, 'a typed "thanks" ends it, as a spoken one does');
   await waitFor(() => page(from).some((m) => m.kind === 'say' && /^Any time/.test(m.text)), 5000, 'the closing line');
   await sleep(1500);
-  assert.equal(requests(), before, 'neither went to the model');
-  assert.doesNotMatch(logText(), / stand_down_leak /, 'the ask field opened while stood down is not a leak');
-  assert.doesNotMatch(logText(), /thanks|Jarvis, stand down/i, 'no words in the log');
+  assert.equal(requests(await log.settled()), before, 'neither went to the model');
+  assert.doesNotMatch(await log.settled(), / stand_down_leak /, 'the ask field opened while stood down is not a leak');
+  assert.doesNotMatch(await log.settled(), /thanks|Jarvis, stand down/i, 'no words in the log');
 } finally {
   await stop();
   fs.rmSync(home, { recursive: true, force: true });

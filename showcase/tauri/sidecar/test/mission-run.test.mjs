@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -78,9 +79,9 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try 
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say' || m.kind === 'notice').map((m) => m.text);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 160)).join(' | ')})`); };
-const refusals = () => [...logText().matchAll(/ provider_refused (\{[^\n]*\})/g)].map((m) => JSON.parse(m[1]));
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
+const refusals = (t) => [...t.matchAll(/ provider_refused (\{[^\n]*\})/g)].map((m) => JSON.parse(m[1]));
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -125,7 +126,7 @@ try {
     const until = Date.now() + 12_000; while (!box() && Date.now() < until) { tell({ type: 'mission_page', page: 'models' }); await sleep(1000); }
     const b = box();
     assert.ok(b, 'the typed request before: its timing, kept in memory with measuring off'); assert.match(b.note, /^Claude, at \d\d:\d\d\. Typed, so there is no hearing time\./);
-    assert.ok(!/ timing \{/.test(logText()), 'and not written to the log'); }
+    assert.ok(!/ timing \{/.test(await log.settled()), 'and not written to the log'); }
   const pv = pages(from).find((p) => p.id === 'privacy');
   assert.match(JSON.stringify(pv), /1 people, 1 projects/); assert.ok(!/Alice Example|Project Zebra/.test(JSON.stringify(pages(from))), 'never a masked word');
   assert.match(JSON.stringify(pv), /"14:\d\d"|"\d\d:\d\d","request","Anthropic/, 'the earlier request is in the ledger table');
@@ -148,8 +149,8 @@ try {
     tell({ type: 'mission_act', act: 'show_private' }); await waitFor(() => /Call the clinic/.test(JSON.stringify(pages(f).at(-1))), 3000, 'shown when asked');
     clearInterval(timer); tell({ type: 'presence', idle: 1, mic: true, net: true });
     await waitFor(() => !/Call the clinic/.test(JSON.stringify(pages(f).at(-1))), 3000, 'hidden again when a call starts');
-    assert.match(logText(), / mission_private_hidden \{"why":"call"\}/);
-    assert.ok(!logText().includes('Call the clinic'), 'never in the log');
+    await log.has(/ mission_private_hidden \{"why":"call"\}/);
+    assert.ok(!(await log.settled()).includes('Call the clinic'), 'never in the log');
     beat(); timer = setInterval(beat, 1000); }
   tell({ type: 'mission_act', act: 'show_private' }); tell({ type: 'mission_act', act: 'hide_private' });
   tell({ type: 'mission_act', act: 'open', id: '../../etc/passwd' }); tell({ type: 'mission_act', act: 'open', id: 'reference' }); tell({ type: 'mission_act', act: 'rm_rf' });
@@ -160,11 +161,11 @@ try {
   assert.equal(fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8') : '', ledgerBefore, 'no ledger line');
   assert.equal(files(), before, 'no file written: sidekick.json, settings.json, the ledger, auth.json');
   assert.ok(!fs.existsSync(opened) || !/passwd/.test(fs.readFileSync(opened, 'utf8')), 'a name not on the list opens nothing');
-  assert.ok(!/rm_rf/.test(logText()), 'an unknown control isn\'t even logged');
+  assert.ok(!/rm_rf/.test(await log.settled()), 'an unknown control isn\'t even logged');
 
   // ---- Stand down from it, then the phrase while stood down; then with settings.json broken
   tell({ type: 'mission_act', act: 'stand_down' });
-  await waitFor(() => / stand_down \{"by":"mission"/.test(logText()), 3000, 'stood down by Mission Control');
+  await waitFor((t) => / stand_down \{"by":"mission"/.test(t), 3000, 'stood down by Mission Control');
   await waitFor(() => pages(from).at(-1)?.header?.state === 'Stood down', 3000, 'shown stood down');
   from = await typed('bring up Mission Control');
   await waitFor(() => told(from, 'mission_show') === 1, 3000, 'opens while stood down');
@@ -207,7 +208,7 @@ try {
     const sk = fs.readFileSync(configFile, 'utf8');
     for (const id of ['actions', 'autolisten', 'mutetalk', 'voice']) tell({ type: 'menu', id });
     tell({ type: 'set_actions', on: true }); tell({ type: 'set_keys', summon: 'Control+Alt+KeyQ' });
-    await waitFor(() => (logText().match(/switch_refused/g) ?? []).length === 6, 3000, 'each refused, and logged');
+    await waitFor((t) => (t.match(/switch_refused/g) ?? []).length === 6, 3000, 'each refused, and logged');
     assert.equal(fs.readFileSync(configFile, 'utf8'), sk, 'sidekick.json unchanged'); assert.equal(menuNow().find((i) => i.id === 'actions').checked, false, 'still off');
     assert.match(JSON.stringify(pages(f).at(-1)), /allowActions[^\]]*off/);
     // set in settings.json: shown at the next look, and the tools follow at the next use
@@ -229,7 +230,7 @@ try {
   tell({ type: 'mission_act', act: 'test_line' }); tell({ type: 'mission_page', page: 'pi' }); await sleep(500);
   assert.equal(pages(from).length, 0, 'and a stray message from the page does nothing');
   assert.equal(anthropic.bodies.length, bodies, 'still no request');
-  assert.ok(!/ uncaught| unhandled/.test(logText()), 'nothing uncaught');
+  assert.ok(!/ uncaught| unhandled/.test(await log.settled()), 'nothing uncaught');
   assert.equal(side.exitCode, null, 'still running');
   console.log('  the phrase (typed; stood down; settings broken), eight pages, the timer, the controls: no request, no ledger line, nothing written; closed: nothing sent');
 } finally {

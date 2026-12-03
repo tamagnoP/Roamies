@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -61,10 +62,9 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => ({ at: o.at, ...o.m.msg }));
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const lastKinds = () => logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(0, 2).join(' ')).join(' | ');
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${lastKinds()})`); };
-const spokenSince = (logFrom) => logText().slice(logFrom).match(/ speech_first_audio \{"id":"s\d+","voice":"mac","ms":\d+\}/g)?.length ?? 0; // heard: its first audio reached the page
+const activity = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => activity.waitFor(ok, ms, what);
+const spokenSince = (t, logFrom) => t.slice(logFrom).match(/ speech_first_audio \{"id":"s\d+","voice":"mac","ms":\d+\}/g)?.length ?? 0; // heard: its first audio reached the page
 const SPEAKS = process.platform === 'darwin'; // the Mac's own voice
 async function typed(text) {
   const from = out.length;
@@ -83,42 +83,42 @@ try {
   await sleep(3000);
   assert.equal(side.exitCode, null, 'it started');
   // the start-up notice: the line, with where and the comma, shown and said
-  let logFrom = logText().length;
+  let logFrom = (await activity.settled()).length;
   let from = out.length;
   tell({ type: 'ui_ready' });
   await waitFor(() => said(from).includes(LINE), 4000, 'the start-up line');
-  assert.match(logText(), / settings_notice \{"chars":\d+,"refused":true\}/);
-  if (SPEAKS) await waitFor(() => spokenSince(logFrom) >= 1, 4000, 'the start-up line said');
+  await activity.has(/ settings_notice \{"chars":\d+,"refused":true\}/);
+  if (SPEAKS) await waitFor((t) => spokenSince(t, logFrom) >= 1, 4000, 'the start-up line said');
 
   // a typed request: the line within 2 s, and nothing else
-  logFrom = logText().length;
+  logFrom = (await activity.settled()).length;
   let r = await typed('What is on my list today?');
   await waitFor(() => said(r.from).includes(LINE), 2000, 'the line for a typed request');
   const typedMs = page(r.from).find((m) => m.kind === 'say' && m.text === LINE).at - r.t0;
-  if (SPEAKS) await waitFor(() => spokenSince(logFrom) >= 1, 4000, 'said too, whatever the replies setting');
-  assert.match(logText().slice(logFrom), / settings_refused \{"by":"typed","kind":"json"\}/);
+  if (SPEAKS) await waitFor((t) => spokenSince(t, logFrom) >= 1, 4000, 'said too, whatever the replies setting');
+  assert.match((await activity.settled()).slice(logFrom), / settings_refused \{"by":"typed","kind":"json"\}/);
 
   // a spoken request: the listening pill goes ("heard"), the line within 2 s
-  logFrom = logText().length;
+  logFrom = (await activity.settled()).length;
   r = spoken('Jarvis, what is on my list today?');
   await waitFor(() => said(r.from).includes(LINE), 2000, 'the line for a spoken request');
   const spokenMs = page(r.from).find((m) => m.kind === 'say' && m.text === LINE).at - r.t0;
   assert.ok(page(r.from).some((m) => m.kind === 'heard'), 'the pill by the cursor goes');
-  if (SPEAKS) await waitFor(() => spokenSince(logFrom) >= 1, 4000, 'said');
-  assert.match(logText().slice(logFrom), / settings_refused \{"by":"voice","kind":"json"\}/);
+  if (SPEAKS) await waitFor((t) => spokenSince(t, logFrom) >= 1, 4000, 'said');
+  assert.match((await activity.settled()).slice(logFrom), / settings_refused \{"by":"voice","kind":"json"\}/);
   assert.ok(!page(r.from).some((m) => m.kind === 'agent' && m.e?.type === 'start'), 'no reply started');
 
   // the reminder, at its time: shown and said, followed by the line
-  logFrom = logText().length; from = out.length;
+  logFrom = (await activity.settled()).length; from = out.length;
   await waitFor(() => said(from).some((t) => t.startsWith('Call the dentist') && t.endsWith(`\n${LINE}`)), Math.max(0, dueAt - Date.now()) + 6000, 'the reminder, then the line');
   const late = page(from).find((m) => m.kind === 'say' && m.text.startsWith('Call the dentist')).at - dueAt;
   assert.ok(late < 4000, `not delayed (${late} ms after its time)`);
-  if (SPEAKS) await waitFor(() => spokenSince(logFrom) >= 1, 4000, 'the reminder said');
-  assert.match(logText(), / settings_reminder \{"todos":1\}/);
+  if (SPEAKS) await waitFor((t) => spokenSince(t, logFrom) >= 1, 4000, 'the reminder said');
+  await activity.has(/ settings_reminder \{"todos":1\}/);
 
   // the timers skipped, one line each; nothing thrown out; nothing sent
-  await waitFor(() => ['quiet queue', 'daily', 'page rebuild', 'calendar'].every((f) => logText().includes(` settings_unreadable {"from":"${f}"}`)), 40_000, 'the timers skipped');
-  for (const f of ['quiet queue', 'daily', 'calendar']) assert.equal(logText().split(` settings_unreadable {"from":"${f}"}`).length - 1, 1, `${f}: logged once`);
+  await waitFor((t) => ['quiet queue', 'daily', 'page rebuild', 'calendar'].every((f) => t.includes(` settings_unreadable {"from":"${f}"}`)), 40_000, 'the timers skipped');
+  for (const f of ['quiet queue', 'daily', 'calendar']) assert.equal((await activity.settled()).split(` settings_unreadable {"from":"${f}"}`).length - 1, 1, `${f}: logged once`);
   assert.equal(provider.length, 0, 'nothing reached the provider');
 
   // saved with a wrong value in a setting that protects something: the line, naming it, once, within a few seconds
@@ -132,7 +132,7 @@ try {
   assert.equal(said(from).filter((t) => t === SANDBOX).length, 1, 'once');
   r = await typed('And now?');
   await waitFor(() => said(r.from).includes(SANDBOX), 2000, 'refused for the wrong value too');
-  assert.match(logText(), / settings_refused \{"by":"typed","kind":"value"\}/);
+  await activity.has(/ settings_refused \{"by":"typed","kind":"value"\}/);
 
   // mended: said once; then a request is answered by the provider
   from = out.length;
@@ -155,7 +155,7 @@ try {
   await waitFor(() => provider.length > before, 15_000, 'still answered');
 
   // nothing uncaught, nothing failed because of it, and the process never ended
-  const log = logText();
+  const log = await activity.settled();
   for (const bad of [' uncaught', 'unhandled rejection', ' error prompt', ' error calendar', ' daily_failed ', ' calendar_error ', 'settings_unreadable {"from":"uncaught"}', 'settings_unreadable {"from":"unhandled"}', 'settings_unreadable {"from":"message']) assert.ok(!log.includes(bad), `no "${bad.trim()}" in the log`);
   assert.equal(side.exitCode, null, 'still running');
   assert.doesNotMatch(log, /dentist/, 'the reminder\'s words are not logged');

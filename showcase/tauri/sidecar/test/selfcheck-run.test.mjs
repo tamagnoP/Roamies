@@ -17,6 +17,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { tellLine, words } from '../selfcheck.mjs';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -67,9 +68,9 @@ const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text.replace(/, sir(?=[.!?])/g, '')); // the form of address, added by its clock
 const spokeChars = (from) => page(from).filter((m) => m.kind === 'speech' && m.end && m.chars).map((m) => m.chars);
 const pages = (from = 0) => out.slice(from).filter((o) => o.type === 'mission' && o.msg?.kind === 'page').map((o) => o.msg.page);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(200); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-8).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 90)).join(' / ')})`); };
-const checks = () => (logText().match(/ self_check \{/g) ?? []).length;
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
+const checks = (t) => (t.match(/ self_check \{/g) ?? []).length;
 const near = (chars, line) => Math.abs(chars - line.length) <= 12; // the form of address, by its clock, and the voice's own tidying (forVoice)
 async function typed(text) {
   const from = out.length;
@@ -80,7 +81,7 @@ async function typed(text) {
 }
 let timer = null;
 async function boot() { start(); await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000); }
-async function firstCheck(n) { await waitFor(() => checks() >= n, 80_000, `check ${n}`); await sleep(2500); }
+async function firstCheck(n) { await waitFor((t) => checks(t) >= n, 80_000, `check ${n}`); await sleep(2500); }
 const vaultP = { kind: 'vault', path: vault }, screenP = { kind: 'screen' }, voiceP = { kind: 'voiceHelper' };
 try {
   // ---- 1. two problems: one line; the bubble lists both with their remedies; the path shown, not said
@@ -93,13 +94,13 @@ try {
   assert.match(two.shown, new RegExp(`\\(${vault.replace(/[/.]/g, '\\$&')}\\)`));
   await waitFor(() => spokeChars(from).length > 0, 10_000, 'spoken');
   assert.ok(near(spokeChars(from)[0], two.said) && spokeChars(from)[0] < two.shown.length - 100, `spoken: the line naming both, without the path (${spokeChars(from)} vs ${two.said.length})`);
-  assert.match(logText(), / self_check \{"n":2,"kinds":\["screen","vault"\]\}\n/);
-  assert.match(logText(), / self_check_said \{"kinds":\["screen","vault"\]\}\n/);
+  await log.has(/ self_check \{"n":2,"kinds":\["screen","vault"\]\}\n/);
+  await log.has(/ self_check_said \{"kinds":\["screen","vault"\]\}\n/);
   // asked, typed: answered by code from a check made now; no request
   from = await typed('Jarvis, is everything all right?');
   await waitFor(() => said(from).length > 0, 5000, 'the answer');
   assert.equal(said(from)[0], [`• ${words(screenP).shown}`, `• ${words(vaultP).shown}`].join('\n'));
-  assert.match(logText(), / self_check_asked \{"typed":true,"n":2\}\n/);
+  await log.has(/ self_check_asked \{"typed":true,"n":2\}\n/);
   // Mission Control: the box, as last checked
   from = out.length;
   tell({ type: 'mission_open', page: 'overview' }); tell({ type: 'mission_page', page: 'overview' });
@@ -117,7 +118,7 @@ try {
   from = out.length;
   await firstCheck(3);
   assert.deepEqual(said(from), [words(voiceP).line], 'only what is new today');
-  assert.match(logText(), / self_check \{"n":3,"kinds":\["voiceHelper","screen","vault"\]\}\n/);
+  await log.has(/ self_check \{"n":3,"kinds":\["voiceHelper","screen","vault"\]\}\n/);
   clearInterval(timer); await stop();
 
   // ---- 3. a new day: what state.json says was said, as if said the day before (calendar.dayTurnsAt can't be moved
@@ -140,10 +141,10 @@ try {
   await boot();
   from = out.length;
   await firstCheck(5);
-  assert.match(logText(), / self_check \{"n":1,"kinds":\["settings"\]\}\n$|self_check \{"n":1,"kinds":\["settings"\]\}\n/);
+  await log.has(/ self_check \{"n":1,"kinds":\["settings"\]\}\n$|self_check \{"n":1,"kinds":\["settings"\]\}\n/);
   assert.ok(!said(from).some((t) => /need you|isn't there|no longer allowed|voice helper/.test(t)), 'nothing of its own said');
   assert.equal(bodies.length, 0);
-  assert.doesNotMatch(logText(), /roamies-vault|GB free|Screen Recording/, 'no words in the log');
+  assert.doesNotMatch(await log.settled(), /roamies-vault|GB free|Screen Recording/, 'no words in the log');
 } finally {
   clearInterval(timer);
   await stop();

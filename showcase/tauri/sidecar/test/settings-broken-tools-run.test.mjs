@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -131,8 +132,8 @@ async function run(route) {
   const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
   const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
   const said = (from) => page(from).filter((m) => m.kind === 'say' || m.kind === 'notice').map((m) => m.text);
-  const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-  const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${route}: ${what} (the log: ${logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 90)).join(' | ')})`); };
+  const log = activityLog(path.join(home, '.gg', 'sidekick'));
+  const waitFor = (ok, ms, what) => log.waitFor(ok, ms, `${route}: ${what}`);
   const sent = () => (route === 'cc' ? (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean) : []) : bodies);
   const vaultNotes = () => { const v = path.join(home, 'Documents', 'roamies-vault'); const found = []; const walk = (d) => { for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/plate scans|Person 2 figures/i.test(e.name) || (/\.md$/.test(e.name) && /plate scans|Person 2/i.test(fs.readFileSync(f, 'utf8')))) found.push(f); } }; walk(v); return found; };
   const commitments = () => { try { return JSON.parse(fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8')).commitments ?? []; } catch { return []; } };
@@ -159,12 +160,12 @@ async function run(route) {
     const atEnd = sent().length;
     await sleep(3000);
     assert.equal(sent().length, atEnd, 'no further request to the model');
-    const refusedTools = [...logText().matchAll(/ settings_tool_refused \{"tool":"(\w+)"\}/g)].map((m) => m[1]);
+    const refusedTools = [...(await log.settled()).matchAll(/ settings_tool_refused \{"tool":"(\w+)"\}/g)].map((m) => m[1]);
     assert.ok(refusedTools.length >= 1 && refusedTools.every((t) => ['write_note', 'remember_commitment'].includes(t)), `${route}: refused: ${refusedTools}`);
-    assert.ok(!/ tool_done \{[^\n]*"name":"(write_note|remember_commitment)"/.test(logText()), 'no tool call finished');
+    assert.ok(!/ tool_done \{[^\n]*"name":"(write_note|remember_commitment)"/.test(await log.settled()), 'no tool call finished');
     assert.deepEqual(vaultNotes(), [], 'no note written');
     assert.ok(!commitments().some((c) => /plate/.test(c.text)), 'no to-do saved');
-    assert.match(logText(), / settings_refused \{"by":"during","kind":"json"\}/);
+    await log.has(/ settings_refused \{"by":"during","kind":"json"\}/);
     if (route === 'cc') assert.ok(JSON.parse(sent().at(-1)).results.length <= 1, 'the program got the refusal for its one call');
     result.refused = refusedTools;
     await mend();
@@ -174,19 +175,19 @@ async function run(route) {
       await breakFile();
       const memBefore = bodies.filter((b) => /pick out what to remember/.test(b)).length;
       tell({ type: 'menu', id: 'new' });
-      await waitFor(() => / memory_later \{"why":"new"\}/.test(logText()), 4000, 'the memory pass kept for later');
+      await waitFor((t) => / memory_later \{"why":"new"\}/.test(t), 4000, 'the memory pass kept for later');
       await sleep(1500);
       assert.equal(bodies.filter((b) => /pick out what to remember/.test(b)).length, memBefore, 'not made while broken');
       await mend();
       await waitFor(() => bodies.filter((b) => /pick out what to remember/.test(b)).length === memBefore + 1, 8000, 'made once readable');
-      await waitFor(() => / memory \{"why":"new"/.test(logText()), 8000, 'logged');
+      await waitFor((t) => / memory \{"why":"new"/.test(t), 8000, 'logged');
 
       // ---- a protecting setting taken out: one notice, its name and default; no refusal
       from = out.length;
       fs.writeFileSync(file, without('findDrives'));
       const NOTICE = 'findDrives was taken out of settings.json, so it now takes its default: true.';
       await waitFor(() => said(from).includes(NOTICE), 6000, 'the notice');
-      await waitFor(() => / settings_removed \{"names":\["findDrives"\]\}/.test(logText()), 2000, 'logged (the log is written after, asynchronously)');
+      await waitFor((t) => / settings_removed \{"names":\["findDrives"\]\}/.test(t), 2000, 'logged (the log is written after, asynchronously)');
       await sleep(3000);
       assert.equal(said(from).filter((t) => t === NOTICE).length, 1, 'once');
       assert.ok(!said(from).some(isLine) && !said(from).some((t) => /wrong value/.test(t)), 'no refusal');
@@ -201,23 +202,23 @@ async function run(route) {
       from = await typed('Write the report from results.csv');
       await waitFor(() => page(from).some((m) => m.kind === 'ask' && /^Send to pi\?/.test(m.placeholder ?? '')), 20_000, 'the Send bubble');
       tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && /^Send to pi\?/.test(m.placeholder ?? '')).id, text: 'Send' });
-      await waitFor(() => / pi_start /.test(logText()), 10_000, 'pi started');
+      await waitFor((t) => / pi_start /.test(t), 10_000, 'pi started');
       await sleep(1000);
       const sideBefore = bodies.filter((b) => /coding agent, (is working|has stopped working)/.test(b)).length;
       from = out.length;
       fs.writeFileSync(file, good.replace('"Messages"\n', '"Messages",\n'));
-      await waitFor(() => / pi_end /.test(logText()), 20_000, 'pi finished');
+      await waitFor((t) => / pi_end /.test(t), 20_000, 'pi finished');
       await waitFor(() => said(from).some((t) => /^Here's what pi came back with/.test(t)), 8000, 'pi\'s reply on screen');
       const order = said(from);
       const lineAt = order.findIndex(isLine), replyAt = order.findIndex((t) => /^Here's what pi came back with/.test(t));
       assert.ok(lineAt >= 0 && lineAt < replyAt, `${route}: the line, then pi's reply (${JSON.stringify(order)})`);
       assert.equal(bodies.filter((b) => /coding agent, (is working|has stopped working)/.test(b)).length, sideBefore, 'no update or summary requested while broken');
-      assert.match(logText(), / settings_unreadable \{"from":"pi summary"\}/);
+      await log.has(/ settings_unreadable \{"from":"pi summary"\}/);
       assert.ok(fs.existsSync(path.join(project, 'report.md')), 'pi did its work');
       await mend();
       result.memory = true; result.removed = true; result.pi = true;
     }
-    assert.ok(!/ uncaught| error prompt| unhandled/.test(logText()), `${route}: nothing uncaught`);
+    assert.ok(!/ uncaught| error prompt| unhandled/.test(await log.settled()), `${route}: nothing uncaught`);
     assert.equal(side.exitCode, null, 'still running');
     console.log(`  ${route}: tool calls refused ${result.refused.join(', ')}${route === 'api' ? '; the memory pass made once readable; the removed-setting notice; pi finished while broken' : ''}`);
   } finally {

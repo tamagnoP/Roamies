@@ -15,6 +15,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { MASK_NOTE } from '../mask.mjs';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,9 +61,8 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
 const shown = (from = 0) => page(from).map((m) => (m.kind === 'agent' && m.e?.type === 'text' ? m.e.text : m.kind === 'say' ? `\n${m.text}\n` : '')).join('');
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const lastKinds = () => logText().trim().split('\n').slice(-14).map((l) => l.split(' ').slice(0, 2).join(' ')).join(' | ');
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${lastKinds()})`); };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const runs = () => { try { return fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch { return []; } };
 const replied = (from) => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'done');
 const firstText = (from) => out.slice(from).find((o) => o.m.type === 'ui' && o.m.msg?.kind === 'agent' && o.m.msg.e?.type === 'text')?.at;
@@ -111,7 +111,7 @@ try {
   assert.match(seed, /Tell me about Term 2 and the Project 1\./);
   assert.match(shown(changed.from), /Gorvane is noted, with Zorbina Quell and Fennick Labs\./);
   assert.ok(!fs.existsSync(oldTranscript), 'the replaced session\'s transcript was deleted');
-  assert.match(logText(), / mask_changed \{"transcriptDeleted":true\}/);
+  await log.has(/ mask_changed \{"transcriptDeleted":true\}/);
   const after = await typed('And after that?');
   assert.equal(after.run.resume, changed.run.sid, 'the fresh session goes on');
   console.log(`  measured, Claude's route: a resumed request ${plain.ms} ms to the first text, sending ${plain.run.input.map((b) => b.text).join('').length} characters; the first after a word was added ${changed.ms} ms, sending ${seed.length} characters (the conversation again)`);
@@ -128,7 +128,7 @@ try {
   assert.equal(all.length, 5);
   all.forEach((r, i) => assert.deepEqual(leaks(JSON.stringify(r), i < 3 ? WORDS : [...WORDS, 'Gorvane']), [], `run ${i + 1} held a listed word`));
   for (const f of kept()) assert.deepEqual(leaks(fs.readFileSync(f, 'utf8'), [...WORDS, 'Gorvane']), [], 'a transcript held a listed word');
-  assert.deepEqual(leaks(logText(), [...WORDS, 'Gorvane']), [], 'the log');
+  assert.deepEqual(leaks((await log.settled()), [...WORDS, 'Gorvane']), [], 'the log');
   console.log('masking, Claude\'s route, the sidecar run: passed');
 } finally {
   clearInterval(timer);

@@ -24,6 +24,7 @@ import { answerFor } from './mask-script.mjs';
 import { MASK_NOTE, WEB_OFF } from '../mask.mjs';
 import { everydayNotice } from '../reference.mjs';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -123,9 +124,8 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
 const shown = (from = 0) => page(from).map((m) => (m.kind === 'agent' && m.e?.type === 'text' ? m.e.text : m.kind === 'say' ? `\n${m.text}\n` : '')).join('');
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const lastKinds = () => logText().trim().split('\n').slice(-14).map((l) => l.split(' ').slice(0, 2).join(' ')).join(' | ');
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${lastKinds()})`); };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const ledgerText = () => { try { return fs.readFileSync(path.join(home, '.gg', 'sidekick', 'ledger.jsonl'), 'utf8'); } catch { return ''; } };
 const ledger = () => ledgerText().trim().split('\n').filter(Boolean).map(JSON.parse);
 const replied = (from) => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'done');
@@ -145,9 +145,9 @@ try {
 
   // the briefing (a request the app makes) hands over the conversation from two days ago first: part two by the
   // provider, masked; the daily note gets it in his words; the new conversation starts with it
-  await waitFor(() => / briefing \{"kind":"evening"\}/.test(logText()), 70_000, 'the evening briefing');
-  await waitFor(() => / request_done /.test(logText()), 30_000, 'the briefing\'s reply');
-  assert.match(logText(), / handover \{/, 'the handover was written');
+  await waitFor((t) => / briefing \{"kind":"evening"\}/.test(t), 70_000, 'the evening briefing');
+  await waitFor((t) => / request_done /.test(t), 30_000, 'the briefing\'s reply');
+  await log.has(/ handover \{/, 'the handover was written');
   const handoverBody = bodies.find((b) => /end-of-day handover/.test(b.raw));
   assert.ok(handoverBody && /Person 2/.test(handoverBody.raw) && /Project 1/.test(handoverBody.raw), 'part two was asked with stand-ins');
   const daily = fs.readdirSync(path.join(vault, 'Daily')).map((f) => fs.readFileSync(path.join(vault, 'Daily', f), 'utf8')).join('\n');
@@ -181,7 +181,7 @@ try {
   assert.match(shown(from), /The file says Fennick Labs owns the Halyard data\./);
 
   // the fold (ROAMIES_COMPACT_AT is tiny here): asked masked; its summary and facts kept in his words
-  await waitFor(() => / compacted \{/.test(logText()), 30_000, 'the fold');
+  await waitFor((t) => / compacted \{/.test(t), 30_000, 'the fold');
   assert.ok(bodies.some((b) => /You compress the older part/.test(b.raw) && /Person 2/.test(b.raw)), 'the fold was asked with stand-ins');
   const facts = fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8');
   assert.match(facts, new RegExp(`${/^\p{Lu}/u.test(me) ? 'The owner' : me} works with Zorbina Quell on Halyard\\.`)); // the owner's second queue, item 3: the account's name becomes "the owner" on disk assert.doesNotMatch(facts, /Person \d|Project 1/);
@@ -216,7 +216,7 @@ try {
   const added = await step('Tell me about Gorvane, the Halyard and quellium.');
   assert.match(added.raw, /Tell me about Term 2, the Project 1 and term 1\./); assert.match(added.raw, /PERSON 2 at Organisation 1 leads Project 1; term 1 samples/, 'the earlier conversation is in it, masked');
   assert.match(shown(added.from), /Gorvane is noted, with Zorbina Quell and Fennick Labs\./);
-  assert.match(logText(), / mask_list \{"entries":6,"ignored":0\}/); assert.match(logText(), / mask_changed \{"transcriptDeleted":false\}/);
+  await log.has(/ mask_list \{"entries":6,"ignored":0\}/); await log.has(/ mask_changed \{"transcriptDeleted":false\}/);
   set.mask.other.push('samples'); fs.writeFileSync(settingsFile, JSON.stringify(set, null, 2)); listed.push({ from: bodies.length, words: [...WORDS, 'Gorvane', 'samples'] });
   const inside = await step('And the samples?');
   assert.match(inside.raw, /And the term 3\?/); assert.match(inside.raw, /leads Project 1; term 1 term 3 \(note-marker-9\)/, 'the earlier conversation, masked with the new word');
@@ -244,8 +244,8 @@ try {
   // what is kept on the Mac: in his words; the log and the ledger: no word
   assert.match(sessionsText(), /Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./);
   assert.match(sessionsText(), /The file says Fennick Labs owns the Halyard data\./);
-  assert.deepEqual(leaks(logText()), [], 'the log'); assert.deepEqual(leaks(ledgerText()), [], 'the ledger');
-  assert.doesNotMatch(logText(), /Person \d|Organisation \d|Project \d|Term \d/, 'nor a stand-in');
+  assert.deepEqual(leaks(await log.settled()), [], 'the log'); assert.deepEqual(leaks(ledgerText()), [], 'the ledger');
+  assert.doesNotMatch(await log.settled(), /Person \d|Organisation \d|Project \d|Term \d/, 'nor a stand-in');
   const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
   assert.deepEqual(state.masks.numbers.other, { quellium: 1, gorvane: 2, samples: 3 });
   console.log('masking, the API route, the sidecar run: passed');

@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,10 +78,10 @@ const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
 const keeps = (from) => page(from).filter((m) => m.kind === 'keep').map((m) => m.on);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 160)).join(' | ')})`); };
-const done = (n) => (logText().match(/ request_done \{/g) ?? []).length >= n;
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
+const done = (t, n) => (t.match(/ request_done \{/g) ?? []).length >= n;
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -95,35 +96,35 @@ try {
 
   // ---- item 2: a reply that asks keeps its card; the next words release it
   let from = await typed('what should I book today');
-  await waitFor(() => done(1), 20_000, 'the reply');
+  await waitFor((t) => done(t, 1), 20_000, 'the reply');
   await waitFor(() => keeps(from).length === 1, 3000, 'kept');
   assert.deepEqual(keeps(from), [true], 'a reply ending with a question keeps its card');
   from = await typed('never mind');
-  await waitFor(() => / exchange_end \{"by":"dropped"\}/.test(logText()), 4000, 'dropped');
+  await waitFor((t) => / exchange_end \{"by":"dropped"\}/.test(t), 4000, 'dropped');
   assert.deepEqual(keeps(from), [false], 'released');
   await sleep(1500);
   assert.equal(anthropic.bodies.length, 1, '"never mind" went to no model');
   assert.deepEqual(said(from), [], 'nothing said');
 
   from = await typed('add milk to the list');
-  await waitFor(() => done(2), 20_000, 'a reply with no question');
+  await waitFor((t) => done(t, 2), 20_000, 'a reply with no question');
   await sleep(800);
   assert.deepEqual(keeps(from), [], 'no question: nothing kept, nothing to release');
   from = await typed('what should I book today');
-  await waitFor(() => done(3), 20_000, 'asked again');
+  await waitFor((t) => done(t, 3), 20_000, 'asked again');
   await waitFor(() => keeps(from).length === 1, 3000, 'kept again');
   from = await typed('add bread to the list');
-  await waitFor(() => done(4), 20_000, 'something else');
+  await waitFor((t) => done(t, 4), 20_000, 'something else');
   assert.deepEqual(keeps(from), [false], 'asking something else releases it');
   assert.equal(anthropic.bodies.length, 4, 'and goes to the model');
   from = await typed('never mind');
-  await waitFor(() => done(5), 20_000, '"never mind" with no card kept goes on as before');
+  await waitFor((t) => done(t, 5), 20_000, '"never mind" with no card kept goes on as before');
   assert.equal(anthropic.bodies.length, 5);
 
   // ---- item 4: "Jarvis, are you there?" typed, not stood down: the app's line, no request
   from = await typed('Jarvis, are you there?');
   await waitFor(() => said(from).some((t) => /^I'm here(, sir)?\.$/.test(t)), 4000, 'the short line');
-  assert.match(logText(), / wake \{"stood":false\}\n/);
+  await log.has(/ wake \{"stood":false\}\n/);
   // stood down, with a calendar line held that goes by: "Hey, Jarvis, wake up." said ends it and gives the summary
   tell({ type: 'stand_down', by: 'key' }); await sleep(800);
   assert.equal(state().standDown.on, true);
@@ -132,14 +133,14 @@ try {
   from = out.length;
   tell({ type: 'voice_state', state: 'listening' }); tell({ type: 'voice_state', state: 'processing' });
   tell({ type: 'voice', text: 'Hey, Jarvis, wake up.' }); tell({ type: 'voice_state', state: 'idle' });
-  await waitFor(() => / stand_down_end \{"by":"voice",/.test(logText()), 5000, 'it ends');
+  await waitFor((t) => / stand_down_end \{"by":"voice",/.test(t), 5000, 'it ends');
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === false), 'the look is back');
-  assert.match(logText(), / wake \{"stood":true\}\n/);
-  await waitFor(() => / stand_down_said /.test(logText()), 8000, 'the summary is given at once');
+  await log.has(/ wake \{"stood":true\}\n/);
+  await waitFor((t) => / stand_down_said /.test(t), 8000, 'the summary is given at once');
   assert.ok(said(from).some((t) => /^While I stood down: 1 calendar line went by, its block over\.$/.test(t)), `the summary (${said(from).join(' | ')})`);
   await sleep(1500);
   assert.equal(anthropic.bodies.length, 5, 'neither went to a model');
-  assert.doesNotMatch(logText(), /wake up|are you there|never mind/i, 'no words in the log');
+  assert.doesNotMatch(await log.settled(), /wake up|are you there|never mind/i, 'no words in the log');
 } finally {
   clearInterval(timer);
   side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }

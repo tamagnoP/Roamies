@@ -18,6 +18,7 @@ import readline from 'node:readline';
 import { startModel } from '../bench/fake-model.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,9 +54,8 @@ function start() {
 }
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
-const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
-const lastKinds = () => logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(0, 2).join(' ')).join(' | ');
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${lastKinds()})`); };
+const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const ledger = () => { try { return fs.readFileSync(path.join(home, '.gg', 'sidekick', 'ledger.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch { return []; } };
 async function typed(text) {
   const from = out.length;
@@ -94,10 +94,10 @@ try {
   assert.equal(provider.length, sent, 'nothing to the provider');
   assert.ok(ledger().some((l) => l.kind === 'warmup' && l.where === 'mac') && ledger().some((l) => l.kind === 'request' && l.where === 'mac' && !l.private));
   // measuring is on: a timing line for it (numbers and tool names), and the shell is asked for memory
-  await waitFor(() => /timing \{"route":"local"/.test(logText()), 15_000, 'the timing line');
+  await waitFor((t) => /timing \{"route":"local"/.test(t), 15_000, 'the timing line');
   assert.ok(out.some((o) => o.m.type === 'measure_memory'), 'the shell is asked');
   tell({ type: 'memory', processes: [{ pid: 1, parent: null, name: 'roamies', mb: 100 }], webkit: [], pressure: 1, swapMB: 0 });
-  await waitFor(() => / memory \{"mb":\{"shell":100\}/.test(logText()), 5000, 'the memory line');
+  await waitFor((t) => / memory \{"mb":\{"shell":100\}/.test(t), 5000, 'the memory line');
   // a second local reply: no switch line again
   from = out.length; local.answers.push({ content: 'You are welcome.' });
   await typed('Thanks for that, and one more thing: say hi.');
@@ -178,7 +178,7 @@ try {
   await waitFor(() => replied(from), 20_000, 'a reply about something else');
   assert.ok(!page(from).some((m) => m.kind === 'agent' && /private to-do/.test(m.e?.text ?? '')), 'no line after a reply that gives no list or count');
   // nothing private in the log or the ledger
-  assert.doesNotMatch(logText() + JSON.stringify(ledger()), /doctor|clinic/);
+  assert.doesNotMatch((await log.settled()) + JSON.stringify(ledger()), /doctor|clinic/);
   console.log('which model answers, the sidecar run: passed');
 } finally {
   clearInterval(timer);

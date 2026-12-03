@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
+import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -102,11 +103,11 @@ const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
 const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
-const logText = () => { const d = path.join(sideDir, 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+const log = activityLog(sideDir);
 const ledger = () => (fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(100); assert.ok(ok(), `${what} (the log: ${logText().trim().split('\n').slice(-12).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 160)).join(' | ')})`); };
-const doneLines = () => logText().split('\n').filter((l) => / request_done \{/.test(l)).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
+const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
+const doneLines = (t) => t.split('\n').filter((l) => / request_done \{/.test(l)).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -114,7 +115,7 @@ async function typed(text) {
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
   return from;
 }
-async function ask(text, n) { const from = await typed(text); await waitFor(() => doneLines().length >= n, 20_000, `the reply to "${text}"`); await sleep(300); return from; }
+async function ask(text, n) { const from = await typed(text); await waitFor((t) => doneLines(t).length >= n, 20_000, `the reply to "${text}"`); await sleep(300); return from; }
 let timer = null;
 try {
   await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
@@ -124,15 +125,15 @@ try {
   let from = await ask('show my list', 1);
   assert.equal(anthropic.bodies.length, 1, 'one call');
   assert.match(shown(from), /^Here it is\.\n\nYour list is on screen(?:, sir)?\.$/, shown(from));
-  assert.deepEqual([doneLines()[0].calls, doneLines()[0].tools], [1, 1]);
-  assert.match(logText(), / one_call \{"tool":"show_list","ended":true\}/);
+  assert.deepEqual([doneLines(await log.settled())[0].calls, doneLines(await log.settled())[0].tools], [1, 1]);
+  await log.has(/ one_call \{"tool":"show_list","ended":true\}/);
   assert.equal(ledger().filter((l) => l.kind === 'request').length, 1, 'one ledger line, as before');
 
   // ---- two tools in one call: the model reads the results (two calls)
   from = await ask('show my list and the matrix', 2);
   assert.equal(anthropic.bodies.length, 3, 'two calls');
   assert.match(shown(from), /The model read it\./);
-  assert.match(logText(), / one_call \{"tool":"show_list","ended":false\}/);
+  await log.has(/ one_call \{"tool":"show_list","ended":false\}/);
 
   // ---- a reminder saved: one call; the next request goes on from it, the result in the conversation
   from = await ask('remind me to call the bank', 3);
@@ -156,25 +157,25 @@ try {
   from = await ask('the dentist is done', 5);
   assert.equal(anthropic.bodies.length, 8, 'two calls');
   assert.doesNotMatch(lastUser(6), /The app's note on your last request/, 'told once');
-  assert.doesNotMatch(shown(from), /Dentist/); assert.match(logText(), / tool_done \{[^\n]*"name":"update_commitment"/); assert.doesNotMatch(logText(), / one_call \{"tool":"update_commitment"/, 'not even weighed');
+  assert.doesNotMatch(shown(from), /Dentist/); await log.has(/ tool_done \{[^\n]*"name":"update_commitment"/); assert.doesNotMatch(await log.settled(), / one_call \{"tool":"update_commitment"/, 'not even weighed');
   assert.equal(mem().commitments.find((c) => c.id === 'c_priv').status, 'done');
   const bodiesBefore = anthropic.bodies.length, ledgerBefore = ledger().length;
 
   // ---- the briefings worded by code: no request, no ledger line
   from = out.length;
-  await waitFor(() => / briefing \{"kind":"morning","words":"plain"\}/.test(logText()), 75_000, 'the morning briefing');
+  await waitFor((t) => / briefing \{"kind":"morning","words":"plain"\}/.test(t), 75_000, 'the morning briefing');
   await waitFor(() => said(from).some((t) => /^Good morning/.test(t)), 5000, 'its line');
   const morning = said(from).find((t) => /^Good morning/.test(t));
   assert.match(morning, /to-do|open|list/); assert.match(morning, /Yesterday pi had 1 task: 1 finished\./);
   assert.doesNotMatch(morning, /Dentist/);
-  await waitFor(() => / briefing \{"kind":"evening","words":"plain"\}/.test(logText()), 75_000, 'the evening briefing');
+  await waitFor((t) => / briefing \{"kind":"evening","words":"plain"\}/.test(t), 75_000, 'the evening briefing');
   await waitFor(() => said(from).some((t) => /Pi was asked for 1 thing today: 1 finished\./.test(t)), 5000, 'its line');
   await sleep(500);
   assert.equal(anthropic.bodies.length, bodiesBefore, 'no request'); assert.equal(ledger().length, ledgerBefore, 'no ledger line');
   const given = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).briefings;
   assert.ok(given?.morning && given?.evening, 'both marked given');
 
-  assert.doesNotMatch(logText(), /call the bank|Grant slides|Dentist|list is on screen/i, 'no words in the log');
+  assert.doesNotMatch(await log.settled(), /call the bank|Grant slides|Dentist|list is on screen/i, 'no words in the log');
   console.log('one call and the briefings worded by code, the sidecar run: passed');
 } finally {
   clearInterval(timer);
