@@ -348,6 +348,7 @@ export const LIMITS = {
   findMatches: { default: 8, min: 1, max: 20, whole: true }, // feature 40: matches on the card of a search for a file anywhere
   findSeconds: { default: 3, min: 1, max: 15 }, // feature 40: how long Spotlight is waited for
   maskEntries: { default: 500, min: 1, max: 5000, whole: true }, // feature 34: entries on the masking list that are used
+  watchdogSeconds: { default: 60, min: 20, max: 600, whole: true, off: true, zero: 'off: the shell watches no heartbeat' }, // the owner, 2026-12-03: seconds without a line from the sidecar after which the shell ends and restarts it (watchdog.mjs, watchdog.rs)
 };
 // Feature 14: what may send a file's contents to a model ("fileContents"). ask: his own words in that request name
 // the file, or he said yes to a bubble naming exactly the files; free: any read at his request in that turn.
@@ -502,7 +503,7 @@ export const SHORTCUTS = {
 };
 function partDefaults(table) { return Object.fromEntries(Object.entries(table).map(([k, v]) => [k, Array.isArray(v.default) ? [...v.default] : table === LOCAL && k === 'start' ? partDefaults(LOCAL_START) : v.default])); }
 const limitDefaults = () => Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, v.default]));
-const limitOk = (name, v) => typeof v === 'number' && Number.isFinite(v) && v >= LIMITS[name].min && v <= LIMITS[name].max && (!LIMITS[name].whole || Number.isInteger(v));
+const limitOk = (name, v) => typeof v === 'number' && Number.isFinite(v) && ((v === 0 && LIMITS[name].off === true) || (v >= LIMITS[name].min && v <= LIMITS[name].max)) && (!LIMITS[name].whole || Number.isInteger(v)); // off: 0 is allowed too (watchdogSeconds)
 // pi's own folder is a subfolder, so the settings file isn't in the folder pi is started in. "projects" is empty
 // because the current project is always on the list, whatever it holds.
 const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, progressSeconds: 90, piUpdates: UPDATE_MODES[0], briefingWords: BRIEFING_WORDS[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: '~/Documents/roamies-vault', dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: false, allowActions: false, muteWhileTalking: true, talkKeys: true, shortcuts: partDefaults(SHORTCUTS), closingReply: 'Any time.', ownerName: '', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), company: partDefaults(COMPANY), selfCheck: partDefaults(SELF_CHECK), layingOut: partDefaults(LAYING_OUT), welcomeBack: partDefaults(WELCOME_BACK), understanding: partDefaults(UNDERSTANDING), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
@@ -821,6 +822,9 @@ export function projectProblem(dir, home) {
  *  { ref } on success, { why } when there's none (not a git repository, git missing, or it failed). */
 // Local-only build (feature 41, guarantee 2): git is started by its full path, with fixed arguments, never through a shell.
 export const GIT = process.platform === 'win32' ? 'git' : '/usr/bin/git';
+// Local-only build (the watchdog, the owner, 2026-12-03): git runs synchronously, so the loop is blocked; the most
+// git commands each of the two makes, times limits.gitTimeoutSeconds, is announced to the shell first (hold).
+export const SNAPSHOT_GIT_CALLS = 12, COMPARE_GIT_CALLS = 8;
 export function snapshot(project, stampText, { init = false, limits = limitDefaults() } = {}) {
   const git = (args, opts = {}) => spawnSync(GIT, ['-c', 'user.name=Roamies', '-c', 'user.email=roamies@localhost', ...args], { cwd: project, encoding: 'utf8', timeout: limits.gitTimeoutSeconds * 1000, maxBuffer: 64 * 1024 * 1024, ...opts });
   try {
@@ -952,7 +956,7 @@ export async function tellResult(r, { voiceOn, summarise, show, speak, played, p
   if (voiceOn && r.notice) { await played(); speak(r.notice); }
 }
 
-export function createPi({ home = os.homedir(), userName = 'the user', say = () => {}, tell = () => {}, onDone = null, update = null, taskWords = () => '', ask, askYesNo = null, question = null, retext = () => {}, log = () => {}, onChange = () => {}, spawnImpl = spawn, shell = process.env.SHELL || '/bin/zsh', sandboxExec = SANDBOX_EXEC, volumes = VOLUMES, now = () => Date.now(), leftoversTmp = os.tmpdir(), leftoversSpawnSync = spawnSync } = {}) {
+export function createPi({ home = os.homedir(), userName = 'the user', hold = () => {}, say = () => {}, tell = () => {}, onDone = null, update = null, taskWords = () => '', ask, askYesNo = null, question = null, retext = () => {}, log = () => {}, onChange = () => {}, spawnImpl = spawn, shell = process.env.SHELL || '/bin/zsh', sandboxExec = SANDBOX_EXEC, volumes = VOLUMES, now = () => Date.now(), leftoversTmp = os.tmpdir(), leftoversSpawnSync = spawnSync } = {}) {
   let job = null; // the hand-off pi is working on
   const openLeftovers = new Set(); // feature 24: hand-off folders not yet removed (leftovers.mjs)
   let last = null; // the one before: { prompt, mode, project, status, reply, at }
@@ -1149,6 +1153,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', say = () 
       else if (j.problem || code || !j.reply) { status = 'error'; j.problem ||= errText || (code ? `pi exited with code ${code}` : 'pi finished without a reply'); }
       // Feature 41: after an edit hand-off, what changed since the snapshot, however it changed (git, by its full path).
       if (j.snapshot && status !== 'stopped') {
+        hold(COMPARE_GIT_CALLS * settings.limits.gitTimeoutSeconds, 'compare');
         const cmp = compareSnapshot(project, j.snapshot, { limits: settings.limits, since: t0 });
         if (cmp.changes) watch.compare(cmp.changes); else log('pi_compare_failed', { why: clip(String(cmp.why), 80) });
       }
@@ -1213,6 +1218,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', say = () 
         if (settings.pi !== 'pi') notes.push(`⚠ pi is started with: ${settings.pi}`);
         let snap = null;
         if (m === 'edit') {
+          hold(SNAPSHOT_GIT_CALLS * settings.limits.gitTimeoutSeconds, 'snapshot');
           snap = snapshot(settings.project, stamp(), { init: settings.project === path.join(settings.dir, PATHS.workspace), limits: settings.limits });
           notes.push(snap.ref ? 'Undo snapshot taken.' : `No undo snapshot (${snap.why}).`);
         }

@@ -15,6 +15,7 @@ mod snapshot;
 mod stand;
 mod tap;
 mod voice;
+mod watchdog;
 
 use std::fs::OpenOptions;
 use std::path::PathBuf;

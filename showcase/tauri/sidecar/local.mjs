@@ -53,11 +53,12 @@ export async function probe(address, { fetchImpl, ms = 1500 } = {}) {
 const whole = (calls) => Object.values(calls).map((c, i) => ({ id: c.id || `call_${i}`, name: c.name, args: c.args || '{}' }));
 
 /** Reads a server-sent-events body. → { content, toolCalls, usage, timings, firstMs, error } */
-async function readStream(res, t0, onText) {
+async function readStream(res, t0, onText, onChunk) {
   const dec = new TextDecoder();
   let buf = '', content = '', usage = null, timings = null, firstMs = null, error = null;
   const calls = {};
   for await (const chunk of res.body) {
+    onChunk?.();
     buf += dec.decode(chunk, { stream: true });
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
@@ -88,8 +89,9 @@ async function readStream(res, t0, onText) {
 
 /** One chat request to the local model. Streams unless `stream` is false; a stream broken by STREAM_BROKE is asked
  *  again once without streaming (nothing of the broken one is kept). `onText` gets the reply's text as it comes.
+ *  `onChunk` is called when the answer starts and at each piece of it (the watchdog's two-minute limit, localroute.mjs).
  *  → { content, toolCalls, usage, timings, firstMs, ms, noStreamRetries } */
-export async function chat({ address, body, signal, stream = true, onText, fetchImpl }) {
+export async function chat({ address, body, signal, stream = true, onText, onChunk, fetchImpl }) {
   const base = localAddress(address);
   if (!base) throw new Error('local: no address');
   const f = guardedFetch(base, fetchImpl);
@@ -99,8 +101,9 @@ export async function chat({ address, body, signal, stream = true, onText, fetch
       method: 'POST', signal, headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ...body, stream: streaming, ...(streaming ? { stream_options: { include_usage: true } } : {}) }),
     });
+    onChunk?.();
     if (!res.ok) { await res.text().catch(() => ''); throw new Error(`local: the server answered ${res.status}`); }
-    if (streaming) return { ...(await readStream(res, t0, onText)), ms: performance.now() - t0 };
+    if (streaming) return { ...(await readStream(res, t0, onText, onChunk)), ms: performance.now() - t0 };
     const j = await res.json();
     const m = j.choices?.[0]?.message ?? {};
     const content = String(m.content ?? '');

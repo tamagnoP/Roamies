@@ -1020,6 +1020,22 @@ The app needs a rebuild and reinstall (the voice helper and the shell changed). 
    Put it back.
 6. **Off.** `"nearly": false`: check 2 and check 4 go to the model as before.
 
+### The watchdog (the owner, 2026-12-03, turn 2)
+
+The app needs a rebuild and reinstall (the shell changed). `limits.watchdogSeconds` is 60 unless you set it.
+
+1. **A frozen sidecar is restarted.** In Terminal: `kill -STOP $(pgrep -f 'Roamies.app/Contents/Resources/sidecar/sidekick')`
+   (it stops answering, as a frozen one would). About a minute later, and about 7 s after that, Roamies says "I stopped
+   answering for a minute, so I restarted myself." `~/.gg/sidekick.log` ends with a `[watchdog]` line, and
+   `~/.gg/sidekick/stuck/` has a new folder with `doing.json`, `sidekick-log-tail.txt` and `activity-tail.log`.
+2. **With a request in flight.** Ask something long by voice ("tell me about the history of Venice"), and while it
+   answers run the same command: the loading ends after about a minute, and the line is "… Your last request didn't
+   finish: ask me again?". Ask again: it is answered.
+3. **Off.** Set `"watchdogSeconds": 0` under `"limits"`, run the command, wait two minutes: nothing happens. Then
+   `kill -CONT` with the same `pgrep` and Roamies goes on. Put it back.
+4. **Work is not restarted.** Hand pi a task that can edit in a git project (the undo snapshot), and ask Claude
+   something long: nothing is restarted, however long they take.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

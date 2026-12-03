@@ -9,6 +9,8 @@
 //   - The model's own words never reach a tool unchecked: the runner turns a call into the real tools' arguments.
 //   - Its history is its own last local exchanges (local.historyExchanges), never the provider's conversation.
 import { chat as chatOnce, localAddress, probe } from './local.mjs';
+import { stallWatch } from './agentstream.mjs';
+import { LOCAL_STALL_LINE, LOCAL_STALL_MS } from './watchdog.mjs';
 import { createLiteRunner, liteRequest, liteState } from './lite.mjs';
 import { liveCalls, liveCheck } from './localserver.mjs';
 import { dayFrom } from './calendar.mjs';
@@ -30,11 +32,13 @@ export function liteFacts(todos, blocks, now = Date.now()) {
  * real name; todos() → the open to-dos [{ id, title, due (ms or null) }]; blocks() → { id: { start, minutes } };
  * server: the model server Roamies starts itself (modelserver.mjs), or null; readDaily() → today's daily note as text; confirm({ question }) → true, false or null (the yes/no bubble);
  * record(line) → the ledger; log(kind, data); fetchImpl (tests).
- * → { request(said, { signal, private }) → { reply, by, calls, ... } or { problem } (a code-worded line; private: the
+ * stallMs: nothing from the model for this long ends the request with LOCAL_STALL_LINE, as Claude's route has (the
+ *   owner, 2026-12-03); the server's start, a tool running and a question waiting for his answer don't count.
+ * → { request(said, { signal, private, onEvent }) → { reply, by, calls, ... } or { problem } (a code-worded line; private: the
  *   ledger lines say so), ready() → '' or the
  *   problem, reset() (the server was started again: check it again), history() }
  */
-export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), readDaily = async () => '', confirm = async () => null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl } = {}) {
+export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), readDaily = async () => '', confirm = async () => null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS } = {}) {
   // The ledger's name for the model: the one local.start names (e4b, e2b) when Roamies started the server.
   const label = (model) => { try { const st = settings().local.start; return st?.python ? st.model : model; } catch { return model; } };
   let checked = null; // { address, problem, model }: the live check of the server at that address
@@ -59,9 +63,15 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     checked = { address, model, problem: r.problem, starts: server?.starts ?? 0 };
     return checked;
   }
-  async function request(said, { signal, private: priv = false } = {}) {
+  async function request(said, { signal: outer, private: priv = false, onEvent = () => {} } = {}) {
     const r = await ready();
     if (r.problem) { if (r.retry) checked = null; return { problem: r.problem }; }
+    // The two-minute limit (the owner, 2026-12-03): armed once the server is ready; paused while a tool runs.
+    const stop = new AbortController(), signal = outer ? AbortSignal.any([outer, stop.signal]) : stop.signal;
+    let stalled = false, held = 0;
+    const watch = stallWatch(stallMs, () => { stalled = true; stop.abort(); });
+    const seen = () => { onEvent(); watch.event({}); };
+    const paused = async (fn) => { const k = `t${++held}`; watch.event({ type: 'tool_call_start', toolCallId: k }); try { return await fn(); } finally { watch.event({ type: 'tool_call_end', toolCallId: k }); } };
     const s = settings(), local = s.local, address = localAddress(local.address);
     const open = (() => { try { return todos(); } catch { return []; } })(), b = (() => { try { return blocks(); } catch { return {}; } })();
     const items = open.map((t) => ({ id: t.id, title: t.title }));
@@ -73,25 +83,28 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     const texts = { fileTexts: 0, fileChars: 0, noteTexts: 0, noteChars: 0 }, turn = `local-${++turns}`;
     const count = (kind, chars) => { if (kind === 'file' || kind === 'note') { texts[`${kind}Texts`]++; texts[`${kind}Chars`] += Math.max(0, Math.round(chars) || 0); } };
     const taken = () => { const t = { ...texts }; for (const k of Object.keys(texts)) texts[k] = 0; return t; };
-    const call = (name) => { const t = tool(name); return t ? { execute: (a, ctx) => t.execute(a, { ...ctx, signal, seePrivate: true, local: true, heard: said, turn, count }) } : null; };
-    const blockLine = (name) => async (a) => { const text = String(await tool(name).execute(a, { signal, seePrivate: true }) ?? ''); return { text, say: plain(text) }; };
+    const call = (name) => { const t = tool(name); return t ? { execute: (a, ctx) => paused(() => t.execute(a, { ...ctx, signal, seePrivate: true, local: true, heard: said, turn, count })) } : null; };
+    const blockLine = (name) => async (a) => { const text = String(await paused(() => tool(name).execute(a, { signal, seePrivate: true })) ?? ''); return { text, say: plain(text) }; };
     const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily, now, said: () => said, planOf, dueOf });
     const hours = { dayStart: s.calendar.dayStart, dayEnd: s.calendar.dayEnd };
     const t0 = now();
     let out;
     try {
       out = await liteRequest({
-        chat: async (body) => { const res = await chatOnce({ address, body, signal, fetchImpl }); record({ kind: 'request', where: 'mac', provider: 'local', model: label(r.model), private: priv, ...taken(), tokens: { new: (res.usage?.prompt_tokens ?? 0) - (res.usage?.prompt_tokens_details?.cached_tokens ?? 0), cacheRead: res.usage?.prompt_tokens_details?.cached_tokens ?? 0, out: res.usage?.completion_tokens ?? 0 } }); return res; },
+        chat: async (body) => { const res = await chatOnce({ address, body, signal, fetchImpl, onChunk: seen }); record({ kind: 'request', where: 'mac', provider: 'local', model: label(r.model), private: priv, ...taken(), tokens: { new: (res.usage?.prompt_tokens ?? 0) - (res.usage?.prompt_tokens_details?.cached_tokens ?? 0), cacheRead: res.usage?.prompt_tokens_details?.cached_tokens ?? 0, out: res.usage?.completion_tokens ?? 0 } }); return res; },
         run, name: userName, model: r.model, said, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
         history: history.slice(-local.historyExchanges), maxSteps: local.maxSteps, now: now(), hours, items,
-        confirm: async (p) => confirm(p), confirmChanges: local.confirmChanges, persona: s.persona?.name ?? '',
+        confirm: async (p) => paused(() => confirm(p)), confirmChanges: local.confirmChanges, persona: s.persona?.name ?? '',
       });
     } catch (e) {
-      if (signal?.aborted) throw e;
+      watch.stop();
+      if (stalled && !outer?.aborted) { log('stalled', { route: 'local', ms: now() - t0 }); return { problem: LOCAL_STALL_LINE }; }
+      if (outer?.aborted) throw e;
       checked = null;
       log('local_failed', { why: String(e?.message ?? e).slice(0, 160) });
       return { problem: NOT_ANSWERING };
     }
+    watch.stop();
     log('local_request', { ms: now() - t0, by: out.by, calls: out.calls.map((c) => c.name), steps: out.usage.length, firstMs: out.firstMs, retries: out.noStreamRetries });
     if (out.reply) history.push({ said, reply: out.reply, at: now(), private: !!priv });
     while (history.length > 20) history.shift();

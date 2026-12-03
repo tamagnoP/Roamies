@@ -1,6 +1,7 @@
 // Local-only build, feature 23: a stand-in for the local model server (mlx_vlm.server's OpenAI-compatible API) on
 // 127.0.0.1, for the tests. The warm-up and live check get replies whose cached share is as the real server's; the
-// requests of the app get the scripted answers in turn: { calls: [[name, args]] } or { content }.
+// requests of the app get the scripted answers in turn: { calls: [[name, args]] } or { content }; { hang: true }
+// starts the answer and never sends any of it (the watchdog's two-minute limit).
 import http from 'node:http';
 
 export async function startFakeLocal({ model = 'gemma-4-e4b', answers = [], reuse = true } = {}) {
@@ -17,6 +18,7 @@ export async function startFakeLocal({ model = 'gemma-4-e4b', answers = [], reus
       if (!warm) requests.push(b);
       const a = warm ? { content: 'Ready.' } : answers.shift() ?? { content: '' };
       const calls = (a.calls ?? []).map(([name, args], i) => ({ index: i, id: `t${requests.length}_${i}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }));
+      if (a.hang) { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.flushHeaders(); return; }
       if (b.stream) {
         res.writeHead(200, { 'content-type': 'text/event-stream' });
         if (a.content) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: a.content } }] })}\n\n`);
@@ -27,5 +29,5 @@ export async function startFakeLocal({ model = 'gemma-4-e4b', answers = [], reus
     });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return { address: `http://127.0.0.1:${server.address().port}/v1`, requests, answers, close: () => new Promise((r) => server.close(r)) };
+  return { address: `http://127.0.0.1:${server.address().port}/v1`, requests, answers, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
 }

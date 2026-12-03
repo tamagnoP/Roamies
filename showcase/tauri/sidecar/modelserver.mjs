@@ -143,5 +143,5 @@ export function createModelServer({ settings, home = os.homedir(), spawnImpl = s
     if (!child || starting || !s) return;
     if (s.start.sleepAfterMinutes > 0 && now() - lastUse > s.start.sleepAfterMinutes * 60_000) stop('idle');
   }, 60_000);
-  return { ensure, stop, touch: () => { lastUse = now(); }, get pid() { return child?.pid ?? null; }, get running() { return !!child; }, get starts() { return starts; } };
+  return { ensure, stop, touch: () => { lastUse = now(); }, get pid() { return child?.pid ?? null; }, get running() { return !!child; }, get starts() { return starts; }, get state() { return starting ? 'starting' : child ? 'ready' : 'asleep'; } }; // state: for the watchdog's heartbeat (the owner, 2026-12-03)
 }

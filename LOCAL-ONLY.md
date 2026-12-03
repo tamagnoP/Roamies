@@ -601,6 +601,7 @@ wrong value gets a notice and its default.
   | `findMatches` | 8 | 1 to 20, whole | Matches on the card of a search for a file anywhere (feature 40). |
   | `findSeconds` | 3 | 1 to 15 | How long Spotlight is waited for in that search. |
   | `maskEntries` | 500 | 1 to 5000, whole | Entries on the masking list that are used; the rest are named in the start-up bubble (feature 34). |
+  | `watchdogSeconds` | 60 | 0 (off), or 20 to 600, whole | Seconds without a line from the sidecar after which the shell ends and restarts it (see "When Roamies stops answering"). |
 - `calendar`: for the to-do list in Super Productivity (see "To-dos in Super Productivity"). Each part that is missing
   or can't be used takes its default and is named in the start-up bubble; leaving `calendar` out counts as one
   missing setting.
@@ -1707,6 +1708,55 @@ sent to the AI and the name checked against the list come from that one answer. 
 hidden.
 "Ask About an Area", where you draw the box yourself, is not covered.
 
+## When Roamies stops answering (the watchdog; the owner, 2026-12-03)
+
+Two ways of being stuck, each with its own cure (plan: `2026-12-02_2210_watchdog-plan.md`, accepted with A and B,
+60 s, the lines as worded, and no `/usr/bin/sample`).
+
+- **A. The sidecar is frozen** (its loop never comes back). Every 5 s the sidecar sends the shell one line (`watchdog.mjs`):
+  `{"type":"alive","within":60,"doing":{...}}`. `within` is `limits.watchdogSeconds`, read at start and after each save
+  of `settings.json`, so the shell never reads the file. `doing` holds kinds, ids and times only, never words: the
+  requests in flight (id, route, when it started, its last event), the tool running by name, whether pi's hand-off
+  runs, and the local model server's state (`starting`, `ready`, `asleep`). Every line the sidecar sends counts as
+  alive. When none has come for `within` seconds, the shell (`src-tauri/src/watchdog.rs`):
+  1. writes one line in `~/.gg/sidekick.log` (the time, the seconds since the last line, the last `doing`);
+  2. keeps, in `~/.gg/sidekick/stuck/<time in UTC>/` (folder 0700, files 0600): `doing.json` (the last `doing`, and a
+     hold with what it was for), `sidekick-log-tail.txt` (the last 64 KB of the error stream) and `activity-tail.log`
+     (the last 200 lines of the newest activity log). The sidecar removes these folders after `keepLogsDays`;
+  3. waits 3 s, asks it to end (`SIGTERM`), and kills it 3 s later if it is still there (on Windows it is ended at
+     once);
+  4. restarts it through the restart a crash has (1, 3 or 10 s later; a fourth end within 5 minutes shows "Roamies
+     stopped"). The new sidecar is told why, and says once, shown and said as a notice: "I stopped answering for a
+     minute, so I restarted myself. Your last request didn't finish: ask me again?", or, with no request in flight,
+     "I stopped answering for a minute, so I restarted myself." It goes through the quiet queue like every line said
+     unasked (stand down, away, the one-a-minute gap). A request in flight is not sent again (half of it may have
+     happened); the page's loading ends. A pi hand-off running ends with the sidecar, as on a crash (its watcher
+     ends what it started); the undo snapshot stays.
+
+  Only time the Mac is awake counts, with 120 s of grace after a start and 30 s after a wake. A long Claude request, a
+  long pi task or a slow local model never block the loop, so the line goes on through them however long they take.
+  What blocks it on purpose is announced first: before the git of an undo snapshot or of the comparison after a
+  hand-off, the sidecar sends `holdFor`, the most git commands it makes (12 and 8) times `limits.gitTimeoutSeconds`,
+  and the shell adds that to its deadline once. Every other program the sidecar starts and waits for has a timeout of
+  10 s at most (`id -F` now has 2 s). No stack is taken (Node can't write its report from a loop that never comes
+  back, and `/usr/bin/sample` isn't used). `limits.watchdogSeconds` 0 turns A off.
+- **B. A request is lost** (the process runs, but the request threw or its end was never sent). When a request has
+  ended and the page was told it started but never that it ended, the sidecar ends it at once: "That request got lost
+  on my side, so nothing was done. Ask me again?", shown, said in a spoken exchange, and logged as `request_lost`.
+  (The plan had the page compare its request with the heartbeat's list every 5 s; the sidecar knows it as soon as the
+  request ends, so the page gets no message every 5 s.) The settings hang of 2026-11-27 would have ended this way.
+- **The local route's two-minute limit**, as Claude's route has: nothing from the local model for two minutes ends the
+  request with "The local model stopped answering for two minutes, so I gave up on that one. Ask me again?", logged as
+  `stalled {route: "local"}`. The server's start (it has its own `local.start.waitSeconds`), a tool running and a
+  question waiting for your answer don't count.
+- **Test-only switch:** `ROAMIES_TEST_STUCK` (blocks the loop, or loses the next request), on `TEST_ONLY_ENV` and
+  compiled out of the bundle.
+- **Tests:** `cargo test` (`watchdog.rs`: the decision, the heartbeat and the hold, the time, what is kept, a silent
+  process ended by `SIGTERM` and one that ignores it by `SIGKILL`, a stopped one ended, one that talks left alone);
+  `test/watchdog.test.mjs` (the heartbeat, the lines, the setting, every synchronous program start, the local
+  limit, the wiring); `test/watchdog-run.test.mjs` (the real sidecar: the heartbeat, B, the lines after a restart, a
+  blocked loop sends nothing). Not tested here: the installed app's restart; a hand check in `TESTS.md`.
+
 ## Notes
 
 Roamies keeps notes as plain Markdown files in `~/Documents/roamies-vault/` (the `vault` setting). Open that folder
@@ -2610,6 +2660,11 @@ request fails with a network error before any reply; and in private mode. A slow
 
 ## Files changed
 
+- `showcase/tauri/sidecar/watchdog.mjs` (new), `src-tauri/src/watchdog.rs` (new): the watchdog (the owner,
+  2026-12-03). `sidekick.mjs`: the heartbeat, the requests' ids, `requestLost`, `stuckRestart`, `ROAMIES_TEST_STUCK`.
+  `pi.mjs`: `limits.watchdogSeconds`, `hold` before git. `localroute.mjs`, `local.mjs`: the two-minute limit.
+  `modelserver.mjs`: `state`. `src-tauri/src/sidecar.rs` (Local-only build): the child shared with the watchdog, the
+  heartbeat kept from the main thread, the note to the next sidecar.
 - `showcase/tauri/sidecar/pi.mjs` (new): the hand-off, the Send approval, the sandbox, the background job, the record, projects,
   and the gate that removes the file tools and narrows `open`, `act_in_app` and `draw`.
 - `showcase/tauri/sidecar/notes.mjs` (new): the notes vault, its one writer, the task pages (feature 18), and changing

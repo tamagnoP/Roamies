@@ -68,9 +68,9 @@ assert.deepEqual(readNames, Object.keys(refSettings).sort(), 'loadSettings reads
 assert.deepEqual([...body.matchAll(/\braw\.(\w+)/g)].map((m) => m[1]), [], 'and none straight from the file, past the checks');
 assert.ok(body.includes('for (const name of Object.keys(defaults))') && body.includes('CLEAN[name](raw[name], defaults[name])'), 'each goes through its check');
 // the limits: all of them, each a default inside its range; every one is used somewhere, and nothing uses another
-assert.deepEqual(Object.keys(ref.limits), Object.keys(LIMITS)); assert.equal(Object.keys(LIMITS).length, 51); // the owner's second queue, item 3: factsPerRequest; feature 21 (b)'s missionRefreshSeconds; feature 41's six; feature 34's masking entries; feature 40's two; feature 14's eight; 16, feature 22's five, feature 16's two, feature 24's fold point and page rebuild, feature 18's questions and open items, features 25 and 31's check-ins, their repeat, deadlines at risk and the queue's share, and feature 32's ledger days
+assert.deepEqual(Object.keys(ref.limits), Object.keys(LIMITS)); assert.equal(Object.keys(LIMITS).length, 52); // the owner, 2026-12-03: watchdogSeconds (0 is off, else 20 to 600: limitRanges says so); the owner's second queue, item 3: factsPerRequest; feature 21 (b)'s missionRefreshSeconds; feature 41's six; feature 34's masking entries; feature 40's two; feature 14's eight; 16, feature 22's five, feature 16's two, feature 24's fold point and page rebuild, feature 18's questions and open items, features 25 and 31's check-ins, their repeat, deadlines at risk and the queue's share, and feature 32's ledger days
 // a limit starts above 0, unless 0 is a value of its own, said in the reference file (pageRebuildQuietMinutes: never)
-assert.deepEqual(Object.keys(LIMITS).filter((n) => LIMITS[n].min === 0), ['piStatements', 'pageRebuildQuietMinutes', 'factsPerRequest']); assert.match(reference.limitRanges.factsPerRequest.zero, /no remembered fact/); assert.equal(reference.limitRanges.pageRebuildQuietMinutes.zero, 'never'); assert.match(reference.limitRanges.piStatements.zero, /left out/);
+assert.deepEqual(Object.keys(LIMITS).filter((n) => LIMITS[n].min === 0), ['piStatements', 'pageRebuildQuietMinutes', 'factsPerRequest']); assert.match(reference.limitRanges.factsPerRequest.zero, /no remembered fact/); assert.equal(reference.limitRanges.pageRebuildQuietMinutes.zero, 'never'); assert.deepEqual(reference.limitRanges.watchdogSeconds, { min: 20, max: 600, wholeNumber: true, zero: 'off: the shell watches no heartbeat' }); assert.match(reference.limitRanges.piStatements.zero, /left out/);
 for (const [name, l] of Object.entries(LIMITS)) { assert.equal(ref.limits[name], l.default); assert.ok(l.min <= l.default && l.default <= l.max && (l.min > 0 || !!l.zero), `${name}: a positive range around its default`); assert.deepEqual(reference.limitRanges[name], { min: l.min, max: l.max, ...(l.whole ? { wholeNumber: true } : {}), ...(l.zero ? { zero: l.zero } : {}) }); }
 const used = new Set();
 for (const f of ['pi.mjs', 'notes.mjs', 'files.mjs', 'sidekick.mjs', 'calendar.mjs', 'flow.mjs', 'kokorovoice.mjs', 'daily.mjs', 'checkin.mjs', 'quiet.mjs', 'findany.mjs', 'piwatch.mjs']) for (const m of fs.readFileSync(path.join(src, f), 'utf8').matchAll(/\b(?:limits|limitsFor\(\w*\))\.(\w+)/g)) used.add(m[1]);
@@ -205,14 +205,14 @@ for (const [name, l] of Object.entries(LIMITS)) {
   const { [name]: gone, ...others } = made.limits;
   put({ ...made, limits: others });
   assert.deepEqual(loadSettings(home).missing, [`limits.${name}`]); assert.equal(loadSettings(home).limits[name], l.default);
-  for (const bad of [...(l.min > 0 ? [0] : []), -1, l.min - (l.whole ? 1 : l.min / 2), l.max + 1, String(l.default), null, NaN, true, ...(l.whole ? [l.min + 0.5] : [])]) {
+  for (const bad of [...(l.min > 0 && !l.off ? [0] : []), ...(l.off ? [1] : []), -1, l.min - (l.whole ? 1 : l.min / 2), l.max + 1, String(l.default), null, NaN, true, ...(l.whole ? [l.min + 0.5] : [])]) {
     put(JSON.stringify({ ...made, limits: { ...made.limits, [name]: bad } }));
     if (protects(`limits.${name}`)) { refused([`limits.${name}`], `limits.${name}: ${bad}`); continue; }
     const s = loadSettings(home);
     assert.deepEqual(s.invalid, [{ name: `limits.${name}`, using: l.default }], `limits.${name}: ${bad} is out`); assert.equal(s.limits[name], l.default);
     assert.equal(settingsNotice(home), `settings.json has a value I can't use for: limits.${name}. I'm using ${l.default}.`);
   }
-  for (const good of [l.min, l.max]) { put({ ...made, limits: { ...made.limits, [name]: good } }); const s = loadSettings(home); assert.equal(s.limits[name], good, `limits.${name}: ${good} is in`); assert.deepEqual([s.missing, s.invalid], [[], []]); }
+  for (const good of [l.min, l.max, ...(l.off ? [0] : [])]) { put({ ...made, limits: { ...made.limits, [name]: good } }); const s = loadSettings(home); assert.equal(s.limits[name], good, `limits.${name}: ${good} is in`); assert.deepEqual([s.missing, s.invalid], [[], []]); }
 }
 put({ ...made, limits: [600] }); refused(['limits'], 'limits that aren\'t an object hold the protecting ones');
 // and they are what the code goes by

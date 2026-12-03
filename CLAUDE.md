@@ -166,6 +166,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/welcome.mjs` | Ours. Feature 43: welcome back: one line on his return after an absence, with what pi finished, the reminders that came due and what waits; worded by code, never queued. |
 | `showcase/tauri/sidecar/layingout.mjs` | Ours. Feature 45: laying things out: one line before each of today's blocks, the linked notes' count, their titles on the card when he says show; worded by code. |
 | `showcase/tauri/sidecar/selfcheck.mjs` | Ours. Feature 42: the self-check: what is already known about Roamies' own parts in one list, the line said unasked, "is everything all right?", the claude program's policy file (four values only). |
+| `showcase/tauri/sidecar/watchdog.mjs` | Ours (the owner, 2026-12-03). The watchdog's sidecar half: the heartbeat to the shell (kinds, ids and times, never words), the hold before git, the lines. The shell's half is `src-tauri/src/watchdog.rs`. |
 | `showcase/tauri/sidecar/checkin.mjs` | Ours. Feature 25: check-ins ("Is it done?") and deadlines at risk: when, the answers, what each does. |
 | `showcase/tauri/sidecar/store.mjs` | Upstream's storage (sessions, to-dos, memory). Marked edits of ours: `renameCommitment`, `makeCommitment`, `reminded` in `addCommitment`, and `doneAt` and `createdAt` in `listItems`. |
 | `showcase/tauri/sidecar/reference.mjs` | Ours. Writes `settings.default.json`; the start-up bubble for missing or unusable settings. |

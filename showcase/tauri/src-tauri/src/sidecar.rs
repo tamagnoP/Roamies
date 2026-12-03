@@ -2,6 +2,7 @@
 
 use super::*;
 use std::io::{BufRead, BufReader};
+use std::sync::Arc;
 
 /// Local-only build: switches that exist only for tests (CLAUDE.md: no test-only switch may be reachable in the installed app). The
 /// shell takes them out of the environment of every process it starts (the sidecar, and through it pi and the
@@ -16,6 +17,8 @@ pub(crate) const TEST_ONLY_ENV: &[&str] = &[
     "ROAMIES_NET_OBSERVE", "ROAMIES_NET_TRY",
     // Local-only build (the owner, 2026-12-02): the port of a test's stand-in Super Productivity (never the real one).
     "ROAMIES_SP_PORT",
+    // Local-only build (the owner, 2026-12-03): makes the sidecar block its loop or lose a request (watchdog-run).
+    "ROAMIES_TEST_STUCK",
     // Local-only build (the owner's second queue, item 6): the bench's clock (sidecar/bench/clock.mjs, which the app never loads).
     "BENCH_NOW",
 ];
@@ -111,6 +114,8 @@ pub(crate) static QUITTING: AtomicBool = AtomicBool::new(false);
 static GENERATION: AtomicUsize = AtomicUsize::new(0);
 static CRASHES: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
 const BACKOFF_SECS: [u64; 3] = [1, 3, 10];
+// Local-only build (the owner, 2026-12-03): what the next sidecar is told when the watchdog ended the last one.
+static RESTART_NOTE: Mutex<Option<Value>> = Mutex::new(None);
 
 pub(crate) fn spawn_sidecar(app: &AppHandle) {
     let Some(node) = find_node() else {
@@ -138,18 +143,52 @@ pub(crate) fn spawn_sidecar(app: &AppHandle) {
     };
     // Local-only build (feature 24, fix 4): its input is written by a thread of its own (pipe.rs).
     *app.state::<Sidecar>().0.lock().unwrap() = child.stdin.take().map(|i| PipeWriter::new(i, "sidecar"));
+    if let Some(note) = RESTART_NOTE.lock().unwrap().take() {
+        to_sidecar(app, &note);
+    }
     let stdout = child.stdout.take().expect("piped stdout");
     let app = app.clone();
+    // Local-only build (the owner, 2026-12-03): the watchdog (watchdog.rs). The child is shared with it, and reaped
+    // only here, so it never signals a process number that is no longer this sidecar's.
+    let child = Arc::new(Mutex::new(child));
+    let beat = Arc::new(Mutex::new(watchdog::Beat::new(Instant::now())));
+    let exited = Arc::new(AtomicBool::new(false));
+    let fired = Arc::new(AtomicBool::new(false));
+    {
+        let (child, beat, exited, fired) = (child.clone(), beat.clone(), exited.clone(), fired.clone());
+        thread::spawn(move || {
+            let alive = || !QUITTING.load(Ordering::SeqCst) && GENERATION.load(Ordering::SeqCst) == generation && !exited.load(Ordering::SeqCst);
+            watchdog::watch(child, beat, alive, watchdog::TIMING, |b, since| {
+                fired.store(true, Ordering::SeqCst);
+                if let Some(data) = watchdog::data_dir() {
+                    let err_log = data.parent().map(|g| g.join("sidekick.log")).unwrap_or_default();
+                    if let Err(e) = watchdog::keep(&data, &err_log, b, since, std::time::SystemTime::now()) {
+                        eprintln!("watchdog: couldn't keep what was known: {e}");
+                    }
+                }
+            });
+        });
+    }
     thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
+            let msg = serde_json::from_str::<Value>(&line).ok();
+            if beat.lock().unwrap().seen(msg.as_ref(), Instant::now()) {
+                continue; // a heartbeat is for the watchdog only
+            }
+            let Some(msg) = msg else { continue };
             let app2 = app.clone();
             let _ = app.run_on_main_thread(move || handle_sidecar(&app2, msg));
         }
-        let _ = child.wait();
+        while matches!(child.lock().unwrap().try_wait(), Ok(None)) {
+            thread::sleep(Duration::from_millis(50));
+        }
+        exited.store(true, Ordering::SeqCst);
         *app.state::<Sidecar>().0.lock().unwrap() = None;
         if QUITTING.load(Ordering::SeqCst) || GENERATION.load(Ordering::SeqCst) != generation {
             return;
+        }
+        if fired.load(Ordering::SeqCst) {
+            *RESTART_NOTE.lock().unwrap() = Some(json!({ "type": "restarted", "why": "stuck", "request": beat.lock().unwrap().request() }));
         }
         let attempt = {
             let mut crashes = CRASHES.lock().unwrap();
@@ -159,6 +198,7 @@ pub(crate) fn spawn_sidecar(app: &AppHandle) {
         };
         let app2 = app.clone();
         if attempt > BACKOFF_SECS.len() {
+            RESTART_NOTE.lock().unwrap().take();
             let _ = app.run_on_main_thread(move || fallback_menu(&app2, "Roamies stopped"));
             return;
         }

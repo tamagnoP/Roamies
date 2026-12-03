@@ -51,6 +51,7 @@ import { SHORT, leanTools } from './lean.mjs';
 import { createFind, foundLine, nothingLine, pickRow, WHICH_FILE } from './findany.mjs'; // Local-only build (feature 40): find a file anywhere, by code alone
 import { countTools, createLedger, isLeftAsk as leftPhrase, signInFailed } from './ledger.mjs'; // Local-only build (feature 32): the ledger
 import { createLocalRoute } from './localroute.mjs'; // Local-only build (feature 23): requests to the local model
+import { LOST_LINE, createWatchdog, pruneStuck, restartLine } from './watchdog.mjs'; // Local-only build (the owner, 2026-12-03): the watchdog's sidecar half
 import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, off by default
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
@@ -114,6 +115,11 @@ const PAGE_SETTINGS = new Set(['orb', 'home', 'settle', 'stand', 'queue', 'dial'
 // nothing hangs), and the rest is dropped. What the owner asks for meanwhile goes through: the list, Esc, closing a
 // bubble, showing the character.
 let stood = null;
+let pageWaits = false; // Local-only build (the owner, 2026-12-03, the watchdog's B): the page was told a request started, and not yet that it ended
+// Local-only build (the owner, 2026-12-03): the watchdog's heartbeat (watchdog.mjs), started at the end of start-up.
+// reqNow: the id of the request running; watchWithin: limits.watchdogSeconds, read at start and after each save.
+let reqNow = null, watchWithin = 60;
+const watchdog = createWatchdog({ send, within: () => watchWithin, pi: () => pi.busy(), server: () => modelServer.state });
 let queue = null; // Local-only build (feature 31): the quiet queue (quiet.mjs), made with stand down
 const STAND_PASS = new Set(['list', 'esc', 'cancel_ask', 'ask_text', 'heard', 'hands', 'summon']);
 function standCatch(msg) {
@@ -131,6 +137,7 @@ const ui = (msg) => {
     if (msg.stop) { send({ type: 'onboard', msg }); return send({ type: 'ui', msg }); }
     if (guideVoices.has(msg.id)) { if (msg.end) guideVoices.delete(msg.id); return send({ type: 'onboard', msg }); }
   }
+  if (msg.kind === 'agent' && msg.e?.type === 'start') pageWaits = true; else if (msg.kind === 'agent' && (msg.e?.type === 'done' || msg.e?.type === 'error')) pageWaits = false; // Local-only build (the watchdog, B)
   if (!PAGE_SETTINGS.has(msg.kind)) pageRebuild?.shown();
   send({ type: 'ui', msg });
 };
@@ -451,7 +458,7 @@ function refuseOther(via, what, id) {
 // settings.json (read when Roamies starts), or "the owner".
 const accountNames = (() => {
   const out = [];
-  try { if (process.platform === 'darwin') { const full = String(execFileSync('id', ['-F'])).trim(); if (full) out.push(full.split(/\s+/)[0]); } } catch {}
+  try { if (process.platform === 'darwin') { const full = String(execFileSync('id', ['-F'], { timeout: 2000 })).trim(); if (full) out.push(full.split(/\s+/)[0]); } } catch {}
   try { const u = os.userInfo().username; if (u) out.push(u.charAt(0).toUpperCase() + u.slice(1)); } catch {}
   return out;
 })();
@@ -513,7 +520,7 @@ const lineDone = (text, kind = 'reply') => whenPlayed((text && voiceLine(text, t
 /** In an exchange started by voice, what is shown is also said. */
 const aloud = (text, mood) => { say(text, mood); if (flow.spoken()) voiceLine(forVoice(text)); };
 const pi = createPi({
-  userName, ask,
+  userName, ask, hold: (seconds, why) => watchdog.hold(seconds, why), // Local-only build (the watchdog): git that blocks the loop is announced first
   // Feature 22: the Send bubble and the folder question are said, get an answer window, and are kept when unanswered.
   askYesNo: (opts, signal) => answers.ask(opts, signal), question: (q) => flow.question(q), retext: (text, heard) => ui({ kind: 'ask_text', text: sir(text, { again: true }), ...(heard ? { heard: String(heard) } : {}) }),
   say: (text) => say(text),
@@ -1714,8 +1721,13 @@ function enqueue(text, { interrupt = false, image = null, note = '', byVoice = f
   if (interrupt && byVoice) flow.start(); // Local-only build (feature 22): a request made by voice opens the exchange
   queued++;
   const own = !text.startsWith('('); // feature 33: the owner's own request, typed or spoken
-  running = running.then(() => { nextAnswer = answer; return prompt(text, image, note, byVoice, briefing, kind); }).catch((e) => { if (!isSettingsProblem(e)) return console.error('prompt', e); if (own) refuse(e, byVoice); else skipped(kind); flow.settle(); })
+  let rid = null, refused = false; // Local-only build (the watchdog): its id in the heartbeat; the settings line given
+  running = running.then(() => { nextAnswer = answer; rid = watchdog.begin(); reqNow = rid; return prompt(text, image, note, byVoice, briefing, kind); }).catch((e) => { if (!isSettingsProblem(e)) return console.error('prompt', e); refused = true; if (own) refuse(e, byVoice); else skipped(kind); flow.settle(); })
     .finally(() => {
+      // Local-only build (the owner, 2026-12-03, the watchdog's B): the page was told this request started and never
+      // that it ended: it is ended here, with the line, said too when the exchange is spoken.
+      if (rid) { watchdog.end(rid); if (reqNow === rid) reqNow = null; }
+      if (rid && pageWaits) requestLost(byVoice, refused);
       if (briefing) briefingWaiting = false;
       // Features 31 and 33: a typed request's reply is an exchange of the owner's (a spoken one ends in flow.mjs,
       // "ended"): what waits in the quiet queue is given after it.
@@ -1723,6 +1735,16 @@ function enqueue(text, { interrupt = false, image = null, note = '', byVoice = f
       if (--queued === 0) maybeCompact();
     });
   return running;
+}
+/** Local-only build (the watchdog's B): a request whose end never reached the page. The settings line was given when
+ *  refused; otherwise the lost line, shown, and said in a spoken exchange; logged as request_lost. */
+function requestLost(byVoice, refused) {
+  busy = false; menu();
+  if (refused) { ui({ kind: 'agent', e: { type: 'done' } }); return; }
+  logLine('request_lost', {});
+  ui({ kind: 'agent', e: { type: 'error', message: sir(LOST_LINE) } });
+  if (byVoice || flow.spoken()) voiceLine(forVoice(LOST_LINE));
+  flow.settle();
 }
 // A next-step button on a drawing: ask sends its words as a new request; open and copy are checked again first.
 function onInkButton(part) {
@@ -2087,7 +2109,7 @@ async function localPrompt(text, byVoice, why, priv) {
     if (cant) { reply = cant; logLine('local_refused', { why: 'cant' }); }
     else {
       privateRequest = !!priv;
-      const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv }).finally(() => { privateRequest = false; });
+      const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, onEvent: () => watchdog.event(reqNow) }).finally(() => { privateRequest = false; });
       localLast = out;
       if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = out.reply; first = announcer.before('local', why); }
     }
@@ -2315,7 +2337,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (route === 'none') { logLine('private_unsent', {}); aloud('Private: the local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'skip' && briefing) return localBriefing(briefing, byVoice); // answer 9: worded by the local model
   if (route === 'skip') { logLine('local_system_skipped', { kind }); return; } // an instruction for Claude while it isn't used: not sent
-  if (route === 'local') return localPrompt(text, byVoice, priv ? 'private' : 'offline', priv);
+  if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : 'offline', priv); }
   const backLine = announcer.before('claude');
   if (backLine) { say(backLine, 'happy'); if (byVoice || flow.spoken()) voiceLine(forVoice(backLine)); }
   ownWords = briefing || text.startsWith('(') ? '' : text; ownTurn++; // Local-only build (feature 18): for item_dealt_with; feature 14: the file tools and edit_note
@@ -2334,6 +2356,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   agent.setSignal(controller.signal);
   ui({ kind: 'home', home: homeFor(HOME) }); // Local-only build: an edit of "home" in settings.json shows from the next request
   ui({ kind: 'agent', e: { type: 'start' } });
+  if (TEST_STUCK && testLose) { testLose = false; throw new Error('test: a request lost after its start'); } // test-only (watchdog-run)
   // Voice: the socket opens now, while the model thinks; sentences are spoken as soon as each is ready.
   if (VOICE_ON()) speech.setVoice(voiceNow()); // local-only build: picks up a voice changed in the settings file
   speech.setBeats(beatsNow()); // feature 21a: the short lines before something slow are the persona's
@@ -2401,6 +2424,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     const callIds = () => { const m = agent.getMessages().at(-1); return m?.role === 'assistant' && Array.isArray(m.content) ? m.content.filter((p) => p.type === 'tool_call').map((p) => p.id) : null; };
     for await (const e of agentEvents(agent.prompt(sent))) {
       watch.event(e);
+      watchdog.event(reqNow); // Local-only build (the watchdog): its last event, in the heartbeat
       if (e.type === 'text_delta') timing.firstText();
       if (e.type === 'text_delta') toScreen(unText ? unText.push(e.text) : e.text);
       else if (e.type === 'own_usage' || e.type === 'own_usage_unseen') ownUse(e);
@@ -2440,13 +2464,13 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         use.tools++; use.names.push(e.name);
         askNow?.called.push(e.name); // the owner's second queue, item 5 (39a): a wording is learned only after one action tool and nothing else
         logLine('tool', { turn, id: e.toolCallId, name: e.name, args: argLengths(e.args ?? {}) }); // the owner, 2026-11-26: names and lengths only
-        toolNames.set(e.toolCallId, e.name);
+        toolNames.set(e.toolCallId, e.name); watchdog.tool(e.name); // the watchdog: the tool running, by name
         if (process.env.ROAMIES_USAGE) { toolT.set(e.toolCallId, Date.now()); console.error(`[tool] ${e.name} ${JSON.stringify(e.args ?? {}).slice(0, 160)}`); }
         ui({ kind: 'agent', e: { type: 'tool', id: e.toolCallId, anim: anim(e.name, e.args ?? {}) } });
         if (activity.start(e.toolCallId, e.name, e.args ?? {})) mission();
       } else if (e.type === 'tool_call_end') {
         if (mk && typeof e.result === 'string') e.result = mk.back(e.result);
-        activity.end(e.toolCallId, e.isError); mission();
+        activity.end(e.toolCallId, e.isError); mission(); watchdog.tool(null);
         if (e.isError) use.failed.push(toolNames.get(e.toolCallId) ?? '');
         claims.tool(toolNames.get(e.toolCallId) ?? '', !e.isError);
         logLine(e.isError ? 'tool_error' : 'tool_done', { turn, id: e.toolCallId, name: toolNames.get(e.toolCallId) ?? '', ms: e.durationMs, chars: resultLength(e.result) });
@@ -3388,6 +3412,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
 function shellMessage(m) {
   if (m.type === 'menu') onMenu(m.id).catch((e) => console.error('menu', e));
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }
+  else if (m.type === 'restarted' && m.why === 'stuck') stuckRestart(m.request === true); // the watchdog: the shell restarted a sidecar that stopped answering
+  else if (m.type === 'test_stuck' && TEST_STUCK) testStuck(String(m.how)); // test-only (watchdog-run)
   else if (m.type === 'net_try' && NET_TRY) netguard.withRoute('test', () => fetch(`https://${NET_TRY}/`).catch(() => {})); // test-only (netguard-run)
   else if (m.type === 'mission_open') { sendSharing(); if (!missionOn) { missionOn = true; missionAt = Date.now(); logLine('mission_open', {}); } missionPage = PAGES.includes(m.page) ? m.page : missionPage; send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }
   else if (m.type === 'mission_page') { if (missionOn && PAGES.includes(m.page)) { missionPage = m.page; mission(); missionTick(); } }
@@ -3529,12 +3555,33 @@ menu();
 overlays();
 sendKeys();
 sendSharing();
+// Local-only build (the owner, 2026-12-03): the watchdog. Its time from the settings (the last one read while they
+// can't be used), the heartbeat started, and the folders the shell kept for stuck sidecars removed after keepLogsDays.
+function readWithin() { try { return trouble() ? watchWithin : limitsFor(HOME).watchdogSeconds; } catch { return watchWithin; } }
+watchWithin = readWithin();
+watchdog.start();
+whenReadable('stuck', () => pruneStuck(fs, path, path.join(path.dirname(LOG_DIR), 'stuck'), settingsNow().keepLogsDays));
+/** The shell ended a sidecar that had stopped answering and started this one: the page's request (if one was in
+ *  flight) is ended, and one line says so, shown and said as a notice. */
+function stuckRestart(request) {
+  logLine('restarted', { why: 'stuck', request });
+  if (request) ui({ kind: 'agent', e: { type: 'done' } });
+  unasked({ kind: 'notice', text: restartLine(request), mood: 'concerned', voice: true });
+}
 // The network guard (netguard.mjs): each refused connection logged with its route, host and port (never a path), and
 // said once per run. A setting named by an ALLOWED entry (feature 46) counts as on only when it is true.
 let netSaid = false;
 /* global ROAMIES_BUNDLED */
 /** Test-only (TEST_ONLY_ENV; compiled out of the bundle): {type:'net_try'} makes one connection to this host, on 443. */
 const NET_TRY = (typeof ROAMIES_BUNDLED === 'undefined' && process.env.ROAMIES_NET_TRY) || '';
+/** Test-only (TEST_ONLY_ENV; compiled out of the bundle): {type:'test_stuck', how:'loop'} blocks the event loop for
+ *  good (the heartbeat stops); how:'lose' makes the next request throw after the page was told it started. */
+const TEST_STUCK = (typeof ROAMIES_BUNDLED === 'undefined' && process.env.ROAMIES_TEST_STUCK) || '';
+let testLose = false;
+function testStuck(how) {
+  if (how === 'lose') testLose = true;
+  else if (how === 'loop') Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+}
 netguard.configure({
   setting: (name) => { try { return name.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), settingsNow()) === true; } catch { return false; } },
   events: (ev) => {
@@ -3675,6 +3722,7 @@ setInterval(() => {
   const now = settingsStamp();
   if (now === settingsSeen) return;
   settingsSeen = now;
+  watchWithin = readWithin(); // the watchdog's time follows a save
   try {
     const p = trouble();
     if (p) { settingsBad = true; logLine('settings_notice', { chars: p.message.length, refused: true, from: 'save' }); settingsSay(p.message, p.spoken); return; }
