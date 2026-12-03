@@ -20,9 +20,11 @@ Last updated: 2026-11-25.
 ## The owner's plan of 2026-12-02: rounds
 
 Recorded from `~/Documents/roamies-reports/jarvis-plan/PLAN-FOR-CLAUDE-CODE.md` (the owner, 2026-12-02), as it says;
-nothing built from it. Where it differs from the rest of this file, the differences are listed in
-`~/Documents/roamies-reports/2026-12-02_2253_jarvis-plan-differences.md` and wait for his answer; the entries below
-it are left as they were.
+nothing built from it. Where it differed from the rest of this file, the differences are listed in
+`~/Documents/roamies-reports/2026-12-02_2253_jarvis-plan-differences.md`; the owner answered them on 2026-12-03
+(decisions log). Rounds replace the test groups; inside a round each feature is still planned first and reviewed
+before it merges into `next`; `local-only` is updated when a round's live test by the owner has passed. The wording
+for `CLAUDE.md` and this file's introduction waits for his yes.
 
 **Rounds.** One round: Claude Code builds a fixed list without stopping for the owner's tests, runs its own
 end-to-end pass; the owner installs once and runs one spoken test script; what he finds is fixed before the next
@@ -42,20 +44,22 @@ round starts. Within a round he gives a queue file and the loop is as before: on
    Claude's route: times by code, one change per request, a yes before a change the model chose. The hearing decided
    from the owner's recordings: SpeechTranscriber or DictationTranscriber; Whisper only if both fall short and he
    says yes to the download. One rerun of the meaning-model bench with his own wordings, then its folder is deleted.
-3. **Round 3: a butler's manner.** Feature 28, interrupting with "wait". Feature 47, a voice that fits the moment.
-   Feature 17, the double clap. Feature 35, learned routines. Feature 38, Jarvis's lessons. The second opinion on
-   changes, re-tested fairly, built only if it holds.
+3. **Round 3: a butler's manner.** Feature 17, the double clap, then feature 28, interrupting with "wait" (17 before 28,
+   the owner, 2026-12-03). Feature 47, a voice that fits the moment. Feature 35, learned routines. Feature 38,
+   Jarvis's lessons. The second opinion on changes, re-tested fairly, built only if it holds.
 4. **Round 4: reach.** Feature 46, Venice by API key. Feature 19, roles and helpers. Feature 15, search mode, with a
    per-task scheduled check. Feature 20, literature. Feature 36, pi offline.
 5. **Round 5: the Mac mini.** A larger local model on the mini over the owner's SSH tunnel; offline screen reading.
    Features 29 and 30, the run watcher and machine status. A small adapter for the local model, trained on the mini,
-   if the bench shows the local model is still the weak spot.
+   if the bench shows the local model is still the weak spot. Guarantee 1's wording for what reaches a local model on
+   the mini through the tunnel is settled when this round is planned (the owner, 2026-12-03).
 
-**Standing principles** (his plan, section 2). The local model first (in `CLAUDE.md` since 2026-12-02). Code does
-what code can: anything with a fixed shape is decided and worded by code; a model is asked only for what code can't
-decide, and a change it chose is shown for a yes. Ideas from other projects are taken one at a time and built our
-way; nothing is installed or merged wholesale. Privacy, security and efficiency, running local: only the
-conversation with the listed provider leaves the Mac; settings live in settings.json, which only the owner edits.
+**Standing principles** (his plan, section 2). The local model first (in `CLAUDE.md` since 2026-12-02). Code does what
+code can: anything with a fixed shape is decided and worded by code; a model is asked only for what code can't decide,
+and a change it chose is shown for a yes (a target: today on the local route only; it goes into `CLAUDE.md` when round
+2 builds it on Claude's route, the owner, 2026-12-03). Ideas from other projects are taken one at a time and built our
+way; nothing is installed or merged wholesale. Privacy, security and efficiency, running local: only the conversation
+with the listed provider leaves the Mac; settings live in settings.json, which only the owner edits.
 
 **What he asks of reports** (his plan, section 5). One report per item, in `~/Documents/roamies-reports`, with the
 real clock time. At the top: what was built, what is merged, what waits for him, in a few lines. Every question
@@ -80,11 +84,11 @@ first, grouped so each group takes a few minutes.
 | 12 | Home position on the desktop | Done | `f8ad515` |
 | 13 | To-dos, calendar blocks and the Eisenhower matrix in Super Productivity | Done | `5b563a8`, `1bb136c`, `02471e1`, `ec067fe`, `6d91f9c`, `d42f3ba`, `a5efb88`, `f5a30af` |
 | 14 | Roamies reads files in permitted folders at the owner's request, and edits a named note | In `next` (review accepted 2026-11-27 with three changes); waiting for `TESTS.md` group 2 | `a3aefa6`, `eea32e3`, `de51de5`, `273a442`, `d3a25fe` |
-| 15 | Search mode in a dedicated browser | In design (Prompt C, draft), after 28 | |
+| 15 | Search mode in a dedicated browser | In design (Prompt C, draft); round 4, after 19 (the owner, 2026-12-03) | |
 | 16 | Natural local voice (Kokoro), built with the personality (21a) | Done | `c857a0b` (plan: `1a6b92c`) |
-| 17 | Double clap, then "Jarvis", then speak (hands-free wake) | Decided, not designed; after 21 | |
+| 17 | Double clap, then "Jarvis", then speak (hands-free wake) | Decided, not designed; round 3, first (the owner, 2026-12-03) | |
 | 18 | Daily note (plan, log, review) and task pages | In `next` at `be67580` (review accepted 2026-11-25, with the 70 % rule removed); waiting for test session 1 (`TESTS.md`) | `next` |
-| 19 | Roles and helpers: coder, reviewer, and small single-task helpers | Queued (Prompt F, draft), after 30 | |
+| 19 | Roles and helpers: coder, reviewer, and small single-task helpers | Queued (Prompt F, draft); round 4, after 46 (the owner, 2026-12-03) | |
 | 20 | Literature toolbox and roles | Held, not designed; after 15 | |
 | 21 | The new look and manner: one orb, bubbles and panel restyled, a personality | 21a done with 16 (`c857a0b`); design delivered 2026-11-27 (`roamies-design`); plan for both parts written 2026-11-28, waiting for his go | |
 | 22 | Conversation flow: spoken questions, answer window, pending questions | Done | `4916c04`, `dd039b9`, `12fb0eb`, `898237b`, `9fcb136`, `bfa3138`, `981001e`, `3190ef8` |
@@ -92,23 +96,26 @@ first, grouped so each group takes a few minutes.
 | 24 | Lean running | Fixes 1 to 6, the helper's hour and sleep, and pi's leftovers done; `lean-running` fast-forwarded into `local-only` at `86149ef` (2026-11-24, after the owner's checks). Still to check live: fix 4 (a quit during a spoken reply). The page rebuild without the orb moving: `rebuild-still` (`e3fdb19`) fast-forwarded into `local-only` (2026-11-25, after the owner's check) | `local-only` |
 | 25 | Check-ins on progress | In `next` with 31 (`ca766c8`); waiting for test session 1 (`TESTS.md`) | `next` |
 | 26 | Roamies sees every open task in Super Productivity; the model gets the to-do list in outline | Done | `f30ab8a`, `8b33fc5`, `c69e902`, `2603453` (plan: `3dc88df`) |
-| 27 | Better hearing: fewer mistakes when speech is turned into text | Agreed 2026-11-20, not designed; last | |
+| 27 | Better hearing: fewer mistakes when speech is turned into text | Agreed 2026-11-20, not designed; round 2, decided from the owner's recordings (the owner, 2026-12-03) | |
 | 28 | Interrupting: only "wait" stops Roamies while it speaks | Agreed 2026-11-24, not designed; needs echo cancelling; after 17 | |
-| 29 | Run watcher: one named log file, watched by code | Agreed 2026-11-24, not designed; needs 14; after 14 | |
+| 29 | Run watcher: one named log file, watched by code | Agreed 2026-11-24, not designed; needs 14; round 5 (the owner, 2026-12-03) | |
 | 30 | Machine status: this Mac's memory, disk and battery, and whether the Mac mini answers | Agreed 2026-11-24, not designed; after 29 | |
 | 31 | Speaking budget and quiet queue | In `next` with 25 (`ca766c8`); waiting for test session 1 (`TESTS.md`) | `next` |
 | 32 | Ledger: every request to the provider recorded locally, never its content | Built 2026-11-26 with 23 (stage 2, branch `offline-ledger`); "what left the Mac today?" answered by code; showing it in 21 not built | |
 | 33 | Stand down: one phrase or shortcut stops everything and keeps Roamies quiet | In `next` (review accepted 2026-11-25 with three changes, `deb6bd8`); waiting for test session 1 (`TESTS.md`) | `next` |
 | 34 | Masking: private words swapped for stand-ins before anything goes to the provider | In `next` (review accepted 2026-11-27 with one change: the shell clears the test-only switches); `TESTS.md` group 2, checks 1 to 12 | `next` |
+| 35 | Learned routines: a sequence asked for several times, saved as a named routine on the owner's yes | Agreed 2026-11-25, not designed; round 3, after 47 (text copied 2026-12-03) | |
+| 36 | pi offline: pi pointed at the local model | Agreed 2026-11-25, not designed; round 4, last (text copied 2026-12-03) | |
 | 41 | pi's updates in plain words: a code digest, one or two sentences worded by the model, events always mentioned | Built 2026-11-27, review accepted, in `next`; `TESTS.md` group 2, checks 1 to 12 | |
 | 37 | Lessons: three lines after each mistake found in review or testing, read at the start of each feature | Started 2026-11-26 (`LESSONS.md`, rule in `CLAUDE.md`) | `next` |
+| 38 | Jarvis's lessons: a correction kept so the same misunderstanding does not repeat | Kept 2026-11-26, not designed; round 3, after 35 (text copied 2026-12-03) | |
 | 40 | Find a file anywhere (Spotlight, by name) and show its folder in Finder, by code alone | In `next` (review accepted 2026-11-27 with the choices in the report); `TESTS.md` group 2, checks 1 to 12 | `47335b9`, `bc7e500`, `fee1f7a` |
-| 46 | A third model option: Venice.ai by API key | Planned, not started (recorded 2026-11-28); plan first, after 21 (b) | |
+| 46 | A third model option: Venice.ai by API key | Planned, not started (recorded 2026-11-28); plan first; round 4, first (the owner, 2026-12-03) | |
 | 42 | Self-check: Roamies checks its own parts and gathers what is wrong into one answer, by code | In `next` (review accepted 2026-11-30 with his changes, second queue item 2); `TESTS.md` "Self-check" | `accepted-chain` |
 | 43 | Welcome back: one greeting after a real absence with what happened meanwhile | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Welcome back" | `accepted-chain` |
 | 44 | Company: neutral spoken lines and details in bubbles until "we're alone again" | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Company" | `accepted-chain` |
 | 45 | Laying things out: one line a set time before a block, with its linked notes offered | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Laying things out" | `accepted-chain` |
-| 47 | A voice that fits the moment: pace, volume and pauses set by code per line | Planned (the owner's plan of 2026-12-02, round 3); plan first | |
+| 47 | A voice that fits the moment: pace, volume and pauses set by code per line | Planned (the owner's plan of 2026-12-02); round 3, after 28; plan first | |
 
 Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27.
 
@@ -954,10 +961,14 @@ As built:
 
 ## 3. Queued, in this order
 
-Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27. 40 and 34 put after 14
+Build order (the owner, 2026-12-03: the plan's order, by rounds; see "The owner's plan of 2026-12-02: rounds"):
+round 2: the rest of 39 with the catalogue plan's steps, and 27; round 3: 17, 28, 47, 35, 38; round 4: 46, 19, 15,
+20, 36; round 5: 29, 30. The subsections below are in the earlier order and the order above is the one that counts.
+
+The earlier order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27. 40 and 34 put after 14
 by the owner on 2026-11-27 (40 "before 34"; their place against 29 and 30 as he says). The owner's order of
 2026-11-25, after his order of 2026-11-18 (24 moved ahead of 18 on 2026-11-21). 24, 18, 33, 25 and 31 are in
-section 2; the subsections below follow the rest, in order.
+section 2.
 
 ### 23. Offline mode with a local model
 
@@ -1672,6 +1683,29 @@ Each step is a setting, with one switch to turn it off. No change of voice, no i
 auditioning shaped delivery and light sound shaping by ear (2026-12-02); what he picks is the starting point. From
 Libra (another speech model, not used): the idea kept is this feature.
 
+### 35. Learned routines
+
+Copied on 2026-12-03 from the owner's `jarvis-plan/reference-REMAINING.md` (his answer of 2026-12-03), as written
+there. Round 3, after 47. From the heading "Two ideas kept from Hermes Agent (agreed 2026-11-25, not designed, after
+everything now planned)":
+
+- **35, learned routines.** When the owner has asked for the same sequence several times, Roamies offers, by a
+  code-worded question, to save it as a named routine. Saved only on the owner's yes, shown in full before
+  saving, kept where the owner can read and remove it, and run only when asked for by name. Roamies never
+  changes its own rules or instructions.
+
+### 38. Jarvis's lessons
+
+Copied on 2026-12-03 from the owner's `jarvis-plan/reference-REMAINING.md` (his answer of 2026-12-03), as written
+there. Round 3, after 35. From the heading "Lessons logs (idea kept 2026-11-26, from the "Claude with an Obsidian
+vault as memory" pattern; not designed)":
+
+- **38, Jarvis's lessons.** When the owner corrects Roamies ("no, I meant the other task"), the correction can
+  be kept so the same misunderstanding does not repeat. To decide at design time: kept as a remembered fact or
+  as a "Worth remembering" line in the handover; saved only with the owner's yes or by itself; and that a
+  correction made in private mode carries the private mark. A lesson is about how to understand the owner; it
+  never changes what Roamies may do.
+
 ### 15. Search mode (Prompt C, draft, still being discussed)
 
 Built after 16 and 17.
@@ -1700,6 +1734,16 @@ Held until everything else is done, then designed. The owner's scripts (GROBID i
 semantic database, RAG, knowledge graph, keyword search) become tools that one or more literature roles call. Open:
 how many roles, and which work is a tool and which is a role.
 
+### 36. pi offline
+
+Copied on 2026-12-03 from the owner's `jarvis-plan/reference-REMAINING.md` (his answer of 2026-12-03), as written
+there. Round 4, last. From the heading "Two ideas kept from Hermes Agent (agreed 2026-11-25, not designed, after
+everything now planned)":
+
+- **36, pi offline.** pi pointed at the local model (on the Mac mini through the owner's tunnel), so hand-offs
+  work without a connection. Needs a local model strong enough to edit files safely; to be measured first. The
+  sandbox, the approval before sending and the ending of leftovers stay exactly as they are.
+
 ### 27. Better hearing
 
 Agreed text, copied on 2026-11-21 from the owner's checklist. A record only: nothing here is built without its prompt.
@@ -1713,6 +1757,10 @@ Agreed 2026-11-20; last in the list, since speech works well enough. Fewer mista
 4. Only if that is not enough: compare a large Whisper model with Apple's on ten of the owner's own recorded
    commands, and if it wins use it for requests only. Apple's stays for the answer window, because Whisper can
    invent words during silence, and an invented "yes" there could approve something.
+
+The owner, 2026-12-03 (his plan, round 2): the hearing is decided from his recordings, SpeechTranscriber or
+DictationTranscriber; Whisper only if both fall short and he says yes to the download, and, if ever used, it stays
+off the answer window.
 
 ## 4. Later and parked
 
@@ -2847,6 +2895,26 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   tools aren't on the local route (adding them: +650 tokens to the opening, +45.7 MB in the server's cache); the
   wording sets on the real Gemma e4b: no must-not sentence took an action, two showed `open` "Mission Control" for a
   yes; the three local checks of the pass that depended on the model passed on the real Gemma.
+- **2026-12-03, the owner accepted the four reports of 2026-12-02** (answers and the bundled port, the watchdog
+  plan, the local route, the plan's differences). `bundle-port` fast-forwarded into `next` (`65ff61c`; `test:all`
+  EXIT 0 on `bedbd40`, `/tmp/testall-bp.log`; the commits after it change ROADMAP.md and TESTS.md only).
+- **2026-12-03, his answers to the plan's differences** (`2026-12-02_2253_jarvis-plan-differences.md`):
+  1. Rounds replace the test groups. Inside a round each feature is still planned first and reviewed before it
+     merges into `next`. `local-only` is updated when a round's live test by the owner has passed. The wording for
+     `CLAUDE.md` and this file's introduction goes to him before either is changed.
+  2. The plan's order is the build order (section 3). In round 3, 17 before 28, as this file had it.
+  3. The texts of 35, 36 and 38 copied from `reference-REMAINING.md` into section 3.
+  4. Whisper, if ever used, stays off the answer window (feature 27).
+  5. "A change the model chose is shown for a yes" goes into `CLAUDE.md` when round 2 builds it on Claude's route;
+     until then this file records it as a target.
+  Points 6, 7 and 10 stay as recorded: ideas, and guarantee 1's wording settled when round 5 is planned. Point 9:
+  one report per item, as the plan says (in the `CLAUDE.md` wording that goes to him).
+- **2026-12-03, his next turns** (one item per turn, a stop after each): turn 2, the watchdog built, A and B both,
+  `watchdogSeconds` 60, the lines as worded, no `/usr/bin/sample`, and the local route's two-minute limit; turn 3,
+  the local route measured before and after: the seven action tools on it (first-sentence descriptions, no
+  arguments, code gives the answer, learned wordings and the question to learn one there too), the claim check's
+  narrowing there, and "Mission Control" always Roamies' own on both routes. The fixes from these turns and from his
+  live test and recordings go into one reinstall.
 
 ## 6. Still to test
 
