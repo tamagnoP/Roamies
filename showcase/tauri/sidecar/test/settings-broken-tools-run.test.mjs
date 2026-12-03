@@ -186,7 +186,7 @@ async function run(route) {
       fs.writeFileSync(file, without('findDrives'));
       const NOTICE = 'findDrives was taken out of settings.json, so it now takes its default: true.';
       await waitFor(() => said(from).includes(NOTICE), 6000, 'the notice');
-      assert.match(logText(), / settings_removed \{"names":\["findDrives"\]\}/);
+      await waitFor(() => / settings_removed \{"names":\["findDrives"\]\}/.test(logText()), 2000, 'logged (the log is written after, asynchronously)');
       await sleep(3000);
       assert.equal(said(from).filter((t) => t === NOTICE).length, 1, 'once');
       assert.ok(!said(from).some(isLine) && !said(from).some((t) => /wrong value/.test(t)), 'no refusal');
