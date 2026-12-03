@@ -38,7 +38,8 @@ round starts. Within a round he gives a queue file and the loop is as before: on
    check; the bench for both routes. Closing it: the end-to-end pass (done, 2026-12-02), the fixes from it, the
    local-route follow-up, the owner's live test, the fixes from that, one reinstall.
 2. **Round 2: the shared code layer, the local model closer to Claude.** The action tools on the local route, if the
-   follow-up shows they are missing. The tool catalogue, the use counts, Mission Control's Tools page (the catalogue
+   follow-up shows they are missing (measured in turn 3: they stay off, tried again in round 5; the owner,
+   2026-12-03). The tool catalogue, the use counts, Mission Control's Tools page (the catalogue
    plan's step 2). Claude's core set and the look-up tool (step 4); Claude's "before" run just before it. The local
    tool groups by the keyword lists, kept only if the bench says so (step 3). Memory that bears on the request (step
    6); code asks for a missing piece (step 7); requests that need no model (step 8). The rest of feature 39 on
@@ -53,7 +54,11 @@ round starts. Within a round he gives a queue file and the loop is as before: on
 5. **Round 5: the Mac mini.** A larger local model on the mini over the owner's SSH tunnel; offline screen reading.
    Features 29 and 30, the run watcher and machine status. A small adapter for the local model, trained on the mini,
    if the bench shows the local model is still the weak spot. Guarantee 1's wording for what reaches a local model on
-   the mini through the tunnel is settled when this round is planned (the owner, 2026-12-03).
+   the mini through the tunnel is settled when this round is planned (the owner, 2026-12-03). The seven action tools
+   on the local route are tried again with the larger model on the mini, on the same bench (`bench/both.mjs` sets A
+   to H, `bench/wordings.mjs`), with the same bar: no must-not sentence takes an action. The code as measured on
+   Gemma e4b is kept as `~/Documents/roamies-reports/2026-12-03_turn-3/with-tools/seven-tools.patch` (the owner,
+   2026-12-03, turn 3).
 
 **Standing principles** (his plan, section 2). The local model first (in `CLAUDE.md` since 2026-12-02). Code does what
 code can: anything with a fixed shape is decided and worded by code; a model is asked only for what code can't decide,
@@ -2944,6 +2949,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   local route. Measured on the real Gemma e4b, they took an action on 43 of 89 must-not sentences (0 before), caught
   none of set H's three action wordings, and cost three of sets A to G; the question goes to him. `test:all` EXIT 0 on
   `e6e378b` (`/tmp/testall-t3.log`), `cargo test` 36.
+- **2026-12-03, turn 3 accepted and merged into `next`** (the owner). His answers: 1, the seven action tools stay off
+  the local route, the patch is kept, and they are tried again in round 5 with the larger model on the Mac mini, on
+  the same bench, with the same bar (no must-not sentence takes an action); 2, `open` naming Mission Control shows
+  Roamies' window without a question; 3, with no change asked, an acknowledgment alone stands. **Round 1's building
+  is closed.** Nothing more is built until he has reinstalled and sent his live test; then the fixes from it, then
+  round 2.
 
 ## 6. Still to test
 
