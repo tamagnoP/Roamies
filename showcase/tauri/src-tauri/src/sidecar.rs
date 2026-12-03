@@ -188,7 +188,8 @@ pub(crate) fn spawn_sidecar(app: &AppHandle) {
             return;
         }
         if fired.load(Ordering::SeqCst) {
-            *RESTART_NOTE.lock().unwrap() = Some(json!({ "type": "restarted", "why": "stuck", "request": beat.lock().unwrap().request() }));
+            let b = beat.lock().unwrap();
+            *RESTART_NOTE.lock().unwrap() = Some(json!({ "type": "restarted", "why": "stuck", "request": b.request(), "within": b.within }));
         }
         let attempt = {
             let mut crashes = CRASHES.lock().unwrap();

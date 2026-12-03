@@ -1728,7 +1728,10 @@ Two ways of being stuck, each with its own cure (plan: `2026-12-02_2210_watchdog
   4. restarts it through the restart a crash has (1, 3 or 10 s later; a fourth end within 5 minutes shows "Roamies
      stopped"). The new sidecar is told why, and says once, shown and said as a notice: "I stopped answering for a
      minute, so I restarted myself. Your last request didn't finish: ask me again?", or, with no request in flight,
-     "I stopped answering for a minute, so I restarted myself." It goes through the quiet queue like every line said
+     "I stopped answering for a minute, so I restarted myself." The time follows the setting, worded by code (the
+     owner, 2026-12-03): whole minutes in words up to ten ("a minute" at 60, "two minutes" at 120), anything else in
+     seconds ("45 seconds", "90 seconds"); the shell sends the seconds it waited with its note, and without them the
+     setting is used. It goes through the quiet queue like every line said
      unasked (stand down, away, the one-a-minute gap). A request in flight is not sent again (half of it may have
      happened); the page's loading ends. A pi hand-off running ends with the sidecar, as on a crash (its watcher
      ends what it started); the undo snapshot stays.

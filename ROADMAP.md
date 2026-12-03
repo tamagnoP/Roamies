@@ -2926,6 +2926,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   B both, `limits.watchdogSeconds` 60 (0 off, 20 to 600), the lines as
   worded, no `/usr/bin/sample`, and the local route's two-minute limit. B is decided in the sidecar when the request
   ends (the plan had the page compare every 5 s). The restart line goes through the quiet queue.
+- **2026-12-03, the watchdog accepted and merged into `next`** (the owner: B decided in the sidecar and the restart
+  line through the quiet queue accepted). His answer to question 1: the line follows the setting, worded by code
+  ("for a minute" at 60, "for two minutes" at 120, "for 45 seconds" at 45; whole minutes in words up to ten, anything
+  else in seconds). The shell's note carries the seconds it waited.
 
 ## 6. Still to test
 

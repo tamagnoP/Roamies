@@ -3412,7 +3412,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
 function shellMessage(m) {
   if (m.type === 'menu') onMenu(m.id).catch((e) => console.error('menu', e));
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }
-  else if (m.type === 'restarted' && m.why === 'stuck') stuckRestart(m.request === true); // the watchdog: the shell restarted a sidecar that stopped answering
+  else if (m.type === 'restarted' && m.why === 'stuck') stuckRestart(m.request === true, Number.isInteger(m.within) && m.within > 0 ? m.within : watchWithin); // the watchdog: the shell restarted a sidecar that stopped answering
   else if (m.type === 'test_stuck' && TEST_STUCK) testStuck(String(m.how)); // test-only (watchdog-run)
   else if (m.type === 'net_try' && NET_TRY) netguard.withRoute('test', () => fetch(`https://${NET_TRY}/`).catch(() => {})); // test-only (netguard-run)
   else if (m.type === 'mission_open') { sendSharing(); if (!missionOn) { missionOn = true; missionAt = Date.now(); logLine('mission_open', {}); } missionPage = PAGES.includes(m.page) ? m.page : missionPage; send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }
@@ -3562,11 +3562,12 @@ watchWithin = readWithin();
 watchdog.start();
 whenReadable('stuck', () => pruneStuck(fs, path, path.join(path.dirname(LOG_DIR), 'stuck'), settingsNow().keepLogsDays));
 /** The shell ended a sidecar that had stopped answering and started this one: the page's request (if one was in
- *  flight) is ended, and one line says so, shown and said as a notice. */
-function stuckRestart(request) {
-  logLine('restarted', { why: 'stuck', request });
+ *  flight) is ended, and one line says so, shown and said as a notice, with the seconds the shell waited (its note's
+ *  `within`, else the setting) worded by code. */
+function stuckRestart(request, seconds) {
+  logLine('restarted', { why: 'stuck', request, within: seconds });
   if (request) ui({ kind: 'agent', e: { type: 'done' } });
-  unasked({ kind: 'notice', text: restartLine(request), mood: 'concerned', voice: true });
+  unasked({ kind: 'notice', text: restartLine(request, seconds), mood: 'concerned', voice: true });
 }
 // The network guard (netguard.mjs): each refused connection logged with its route, host and port (never a path), and
 // said once per run. A setting named by an ALLOWED entry (feature 46) counts as on only when it is true.

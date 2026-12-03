@@ -16,8 +16,17 @@ export const LOST_LINE = 'That request got lost on my side, so nothing was done.
 export const LOCAL_STALL_LINE = 'The local model stopped answering for two minutes, so I gave up on that one. Ask me again?';
 export const LOCAL_STALL_MS = 120_000;
 
-/** The line after a restart by the shell's watchdog: request, whether one was in flight when it stopped answering. */
-export const restartLine = (request) => (request ? STUCK_LINE : STUCK_LINE_IDLE);
+const MINUTES = ['', 'a minute', 'two minutes', 'three minutes', 'four minutes', 'five minutes', 'six minutes', 'seven minutes', 'eight minutes', 'nine minutes', 'ten minutes'];
+/** How long it stopped answering, worded by code from limits.watchdogSeconds (the owner, 2026-12-03): whole minutes in
+ *  words up to ten ("a minute" at 60, "two minutes" at 120), anything else in seconds ("45 seconds", "90 seconds"). */
+export function stoppedFor(seconds) {
+  const s = Math.round(Number(seconds));
+  if (!Number.isFinite(s) || s <= 0) return MINUTES[1];
+  return s % 60 === 0 && s / 60 < MINUTES.length ? MINUTES[s / 60] : `${s} seconds`;
+}
+/** The line after a restart by the shell's watchdog: request, whether one was in flight when it stopped answering;
+ *  seconds, the limit the shell waited (the setting). At 60 it is STUCK_LINE or STUCK_LINE_IDLE. */
+export const restartLine = (request, seconds = 60) => `I stopped answering for ${stoppedFor(seconds)}, so I restarted myself.${request ? ' Your last request didn\'t finish: ask me again?' : ''}`;
 
 /** send(line) → the shell; within() → limits.watchdogSeconds; pi() → whether pi's hand-off runs; server() → the local
  *  model server's state or null; every(fn, ms) → a repeating timer. */

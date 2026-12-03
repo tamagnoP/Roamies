@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { BEAT_MS, LOCAL_STALL_LINE, LOCAL_STALL_MS, LOST_LINE, STUCK_LINE, STUCK_LINE_IDLE, createWatchdog, pruneStuck, restartLine } from '../watchdog.mjs';
+import { BEAT_MS, LOCAL_STALL_LINE, LOCAL_STALL_MS, LOST_LINE, STUCK_LINE, STUCK_LINE_IDLE, createWatchdog, pruneStuck, restartLine, stoppedFor } from '../watchdog.mjs';
 import { COMPARE_GIT_CALLS, LIMITS, SNAPSHOT_GIT_CALLS, loadSettings, settingsDefaults } from '../pi.mjs';
 import { createLocalRoute } from '../localroute.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
@@ -47,6 +47,12 @@ assert.equal(STUCK_LINE, 'I stopped answering for a minute, so I restarted mysel
 assert.equal(STUCK_LINE_IDLE, 'I stopped answering for a minute, so I restarted myself.');
 assert.equal(LOST_LINE, 'That request got lost on my side, so nothing was done. Ask me again?');
 assert.equal(restartLine(true), STUCK_LINE); assert.equal(restartLine(false), STUCK_LINE_IDLE);
+assert.equal(restartLine(true, 60), STUCK_LINE); assert.equal(restartLine(false, 60), STUCK_LINE_IDLE);
+// the owner, 2026-12-03: the line follows the setting, worded by code
+assert.equal(restartLine(false, 120), 'I stopped answering for two minutes, so I restarted myself.');
+assert.equal(restartLine(true, 45), 'I stopped answering for 45 seconds, so I restarted myself. Your last request didn\'t finish: ask me again?');
+for (const [s, w] of [[20, '20 seconds'], [45, '45 seconds'], [59, '59 seconds'], [60, 'a minute'], [90, '90 seconds'], [120, 'two minutes'], [150, '150 seconds'], [180, 'three minutes'], [300, 'five minutes'], [599, '599 seconds'], [600, 'ten minutes']]) assert.equal(stoppedFor(s), w, `${s}`);
+for (const odd of [0, -5, NaN, undefined, 'x']) assert.equal(stoppedFor(odd), 'a minute');
 assert.equal(LOCAL_STALL_MS, 120_000);
 assert.match(read('sidekick.mjs'), /const stallMessage = \(\) => `\$\{LABEL\} stopped answering for two minutes, so I gave up on that one\. Ask me again\?`;/, 'Claude\'s line, which the local one follows');
 assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minutes, so I gave up on that one. Ask me again?');
@@ -143,8 +149,8 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
   assert.match(sk, /rid = watchdog\.begin\(\); reqNow = rid; return prompt\(/);
   assert.match(sk, /if \(rid\) \{ watchdog\.end\(rid\); if \(reqNow === rid\) reqNow = null; \}\n\s+if \(rid && pageWaits\) requestLost\(byVoice, refused\);/, 'B: ended when the request has');
   assert.match(sk, /logLine\('request_lost', \{\}\);\n\s+ui\(\{ kind: 'agent', e: \{ type: 'error', message: sir\(LOST_LINE\) \} \}\);/);
-  assert.match(sk, /else if \(m\.type === 'restarted' && m\.why === 'stuck'\) stuckRestart\(m\.request === true\);/);
-  assert.match(sk, /unasked\(\{ kind: 'notice', text: restartLine\(request\), mood: 'concerned', voice: true \}\);/);
+  assert.match(sk, /else if \(m\.type === 'restarted' && m\.why === 'stuck'\) stuckRestart\(m\.request === true, Number\.isInteger\(m\.within\) && m\.within > 0 \? m\.within : watchWithin\);/);
+  assert.match(sk, /unasked\(\{ kind: 'notice', text: restartLine\(request, seconds\), mood: 'concerned', voice: true \}\);/);
   assert.match(sk, /watchWithin = readWithin\(\);\nwatchdog\.start\(\);/);
   assert.match(sk, /settingsSeen = now;\n\s+watchWithin = readWithin\(\);/, 'the time follows a save');
   assert.match(sk, /const TEST_STUCK = \(typeof ROAMIES_BUNDLED === 'undefined' && process\.env\.ROAMIES_TEST_STUCK\) \|\| '';/, 'the test switch is compiled out of the bundle');
@@ -154,6 +160,15 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
   const list = rs.slice(rs.indexOf('pub(crate) const TEST_ONLY_ENV'), rs.indexOf('];', rs.indexOf('pub(crate) const TEST_ONLY_ENV')));
   assert.ok(list.includes('"ROAMIES_TEST_STUCK"'), 'ROAMIES_TEST_STUCK is on TEST_ONLY_ENV');
   assert.match(rs, /if beat\.lock\(\)\.unwrap\(\)\.seen\(msg\.as_ref\(\), Instant::now\(\)\) \{\n\s+continue;/, 'every line counts, a heartbeat goes no further');
-  assert.match(rs, /"type": "restarted", "why": "stuck", "request": beat\.lock\(\)\.unwrap\(\)\.request\(\)/);
+  assert.match(rs, /"type": "restarted", "why": "stuck", "request": b\.request\(\), "within": b\.within/);
 }
 console.log('watchdog: passed');
+
+// the shell's note carries the limit it waited; the sidecar takes it when it is a whole number above 0, else its setting
+{
+  const sk = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(sk, /stuckRestart\(m\.request === true, Number\.isInteger\(m\.within\) && m\.within > 0 \? m\.within : watchWithin\);/);
+  const rs = fs.readFileSync(new URL('../../src-tauri/src/sidecar.rs', import.meta.url), 'utf8');
+  assert.match(rs, /json!\(\{ "type": "restarted", "why": "stuck", "request": b\.request\(\), "within": b\.within \}\)/);
+  console.log('watchdog, the line follows the setting: passed');
+}

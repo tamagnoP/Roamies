@@ -6,7 +6,8 @@
 //   - A request answered: its id in the heartbeat while it runs (as far as the 5 s allow), gone after.
 //   - B: a request that throws after the page was told it started is ended with the lost line within 2 s, logged as
 //     request_lost, and nothing reaches the provider for it.
-//   - After the shell's restart: the page's request ended and the line said once; a second within the minute waits in
+//   - After the shell's restart: the page's request ended and the line said once, worded from the shell's number (120:
+//     "two minutes") or, without one, from the setting; a second within the minute waits in
 //     the quiet queue, as every line said unasked does.
 //   - A: with its loop blocked (ROAMIES_TEST_STUCK, test-only), no line comes, and the process stays: the shell's part
 //     (ending and restarting it) is in watchdog.rs, tested by cargo test.
@@ -111,8 +112,8 @@ try {
 
   // after the shell's restart: the line once, with a request in flight and without
   from = out.length;
-  tell({ type: 'restarted', why: 'stuck', request: true });
-  const LINE = /^I stopped answering for a minute, so I restarted myself\. Your last request didn't finish: ask me again\?/;
+  tell({ type: 'restarted', why: 'stuck', request: true, within: 120 });
+  const LINE = /^I stopped answering for two minutes, so I restarted myself\. Your last request didn't finish: ask me again\?/;
   await waitFor(() => said(from).some((t) => LINE.test(t)), 4000, 'the line after a restart');
   assert.ok(agentEvents(from).some((e) => e.type === 'done'), 'the page\'s request ended');
   await sleep(1500);
@@ -122,8 +123,11 @@ try {
   tell({ type: 'restarted', why: 'stuck', request: false });
   await waitFor(() => / quiet_queued \{"kind":"notice","why":"gap"\}/.test(logText().slice(qFrom)), 4000, 'the second line, queued');
   assert.ok(!agentEvents(from).some((e) => e.type === 'done'), 'no request to end');
-  assert.match(logText(), / restarted \{"why":"stuck","request":false\}/);
-  assert.match(logText(), / restarted \{"why":"stuck","request":true\}/);
+  assert.match(logText(), / restarted \{"why":"stuck","request":false,"within":60\}/);
+  assert.match(logText(), / restarted \{"why":"stuck","request":true,"within":120\}/);
+  // the queued one, from a note without the shell's number: worded from the setting (60)
+  const queued = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).quiet.items.filter((i) => i.kind === 'notice').map((i) => i.text);
+  assert.deepEqual(queued, ['I stopped answering for a minute, so I restarted myself.']);
 
   // nothing of his words in a heartbeat, ever
   for (const x of beats()) assert.doesNotMatch(JSON.stringify(x), /planet|largest|smallest|moons/i);

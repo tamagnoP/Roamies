@@ -1033,7 +1033,9 @@ The app needs a rebuild and reinstall (the shell changed). `limits.watchdogSecon
    finish: ask me again?". Ask again: it is answered.
 3. **Off.** Set `"watchdogSeconds": 0` under `"limits"`, run the command, wait two minutes: nothing happens. Then
    `kill -CONT` with the same `pgrep` and Roamies goes on. Put it back.
-4. **Work is not restarted.** Hand pi a task that can edit in a git project (the undo snapshot), and ask Claude
+4. **The line follows the setting.** Set `"watchdogSeconds": 45`, run the command: about 45 s later (and 7 s more)
+   "I stopped answering for 45 seconds, so I restarted myself." Put it back.
+5. **Work is not restarted.** Hand pi a task that can edit in a git project (the undo snapshot), and ask Claude
    something long: nothing is restarted, however long they take.
 
 ## Group 4: features 17, 28, 15, 20 and 27
