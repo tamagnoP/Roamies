@@ -2962,6 +2962,18 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `claude-before`; report `2026-12-03_1635_round-2-item-1-claude-before.md`, runs in `2026-12-03_round-2-item-1/`):
   `bench/both.mjs` on Claude's route, real requests, sets A to D then E to H. Right / asked / wrong: 17 / 0 / 7 and
   22 / 4 / 7; 52 requests (23 and 29), 73 calls, cache read about 24,600 tokens per call. No code changed.
+- **2026-12-03, item 1 accepted as measured** (the owner), with three things first, each on its own branch off
+  `round-2`, merged after `test:all` EXIT 0 on the merged tree (`c320f40`, `/tmp/testall-r2-merge.log`; `cargo test`
+  36). Report `2026-12-03_1931_round-2-item-1-fixes.md`.
+  - `run-log-wait` (`fd5438c`): every run test reads the activity log through `test/runlog.mjs` (waits for a line,
+    settles before an absence or a count, no synchronous read); `runlog.test.mjs` fails on a run test that reads the
+    log itself; 26 run tests swept; LESSONS.
+  - `bench-meaning` (`cf30c00`): the bench's checks judge what a call means on both routes (the day, time, length,
+    due time and kind by the app's own code), the sentences unchanged; two changes asked are right when both were made
+    right; the learning bubble is not a question. Claude's "before" re-scored from its JSON: right / asked / wrong
+    39 / 4 / 14 → 50 / 2 / 5. The local route unchanged (a new run, judged by the old and the new checks: 0 differ).
+  - `ledger-late-usage` (`42616a2`): a request ended early on Claude's route (an action tool, Stop, stand down) was
+    recorded with 0 tokens in the ledger and the log; now its model calls are counted (`late_usage`).
 
 ## 6. Still to test
 
