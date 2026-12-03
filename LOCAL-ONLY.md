@@ -2657,7 +2657,10 @@ request fails with a network error before any reply; and in private mode. A slow
   the local model's warm-ups are named apart from the requests that stayed on this Mac. A request that failed at
   sign-in is kept as its own kind (`signInFailed`) and has a sentence of its own in the answer, not counted among
   those sent. The model is kept by its name (`e4b`, or the last part of a path), never a folder. Requests the claude program reports making by itself (its
-  per-model usage in each result, beyond the request's own turns) are counted too. Not counted, because Roamies can't
+  per-model usage in each result, beyond the request's own turns) are counted too. A request ended early on Claude's
+  route (an action tool such as "anything waiting?", Stop, stand down, talking over it) is counted with the model calls
+  it had started: a call that ended after the stop with its whole usage, a call stopped mid-stream with what it had
+  sent (`late_usage` in the activity log, the number of calls only; round 2, 2026-12-03). Not counted, because Roamies can't
   see them: what the claude program sends to Anthropic by itself without reporting it (it connects when it starts,
   and makes small checks such as counting tokens), and pi's own requests.
 - **The activity log's tool lines** (the owner, 2026-11-26): `tool` has the tool's name and each argument's length

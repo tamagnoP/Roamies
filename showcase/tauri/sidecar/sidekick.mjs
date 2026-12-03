@@ -2433,6 +2433,9 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
       if (e.type === 'text_delta') timing.firstText();
       if (e.type === 'text_delta') toScreen(unText ? unText.push(e.text) : e.text);
       else if (e.type === 'own_usage' || e.type === 'own_usage_unseen') ownUse(e);
+      // Local-only build (round 2, 2026-12-03): the model calls of a request ended early on Claude's route (an action
+      // tool, Stop, stand down), counted once the run is over (claudecode.mjs), so the ledger doesn't record nothing.
+      else if (e.type === 'late_usage') { const u = e.usage ?? {}; use.calls += e.calls ?? 0; use.in += u.inputTokens ?? 0; use.cacheRead += u.cacheRead ?? 0; use.cacheWrite += u.cacheWrite ?? 0; use.out += u.outputTokens ?? 0; logLine('late_usage', { calls: e.calls ?? 0 }); }
       else if (e.type === 'turn_end') {
         doneWriting();
         heldBack();

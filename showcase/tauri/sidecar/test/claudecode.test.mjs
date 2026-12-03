@@ -232,3 +232,48 @@ console.log('claudecode ok');
   assert.match(side, /else if \(e\.type === 'own_usage' \|\| e\.type === 'own_usage_unseen'\) ownUse\(e\);/, 'the request loop records them');
   console.log('own usage: passed');
 }
+
+// Round 2 (2026-12-03): a request ended early still sent the model calls it started. A tool that stops the request
+// while it runs (an action tool) can run before its model call's last events: the call's usage still reaches the
+// caller (late_usage), the call stopped mid-stream counted with what it had sent, a call that ended after the stop
+// counted too, and nothing when the request wasn't stopped.
+{
+  const run = (tail) => fakeQuery(async function* (ctx) {
+    await ctx.nextInput();
+    yield { type: 'system', subtype: 'init', session_id: SESSION };
+    await ctx.rpc('tools/list', {});
+    yield ev({ type: 'message_start', message: { id: 'm1', usage: { input_tokens: 30, cache_read_input_tokens: 2000, cache_creation_input_tokens: 500, output_tokens: 1 } } });
+    yield ev({ type: 'content_block_delta', delta: { type: 'input_json_delta', partial_json: '{}' } });
+    yield { type: 'assistant', parent_tool_use_id: null, message: { id: 'm1', model: 'm', content: [{ type: 'tool_use', id: 'tw', name: 'mcp__gg__whats_waiting', input: {} }] } };
+    await ctx.rpc('tools/call', { name: 'whats_waiting', arguments: {}, _meta: { 'claudecode/toolUseId': 'tw' } }); // as the program can: before the call's last events
+    await new Promise((r) => setTimeout(r, 20));
+    yield* tail();
+    yield { type: 'result', subtype: 'error_during_execution', errors: [] };
+  });
+  const usageOf = async (tail, stop = true) => {
+    const ctl = new AbortController();
+    const waiting = { name: 'whats_waiting', description: 'w', parameters: z.object({}), execute: async () => { if (stop) setImmediate(() => ctl.abort()); return 'The app gives what is waiting itself.'; } };
+    const a = new ClaudeCodeAgent({ model: 'm', system: 's', tools: [waiting], executable: '/bin/claude', cwd: '/', env: {}, query: run(tail).query, signal: ctl.signal, onRateLimit: () => {} });
+    const seen = [];
+    for await (const e of agentEvents(a.prompt('anything missed?'))) seen.push(e);
+    return { turns: seen.filter((e) => e.type === 'turn_end').length, late: seen.filter((e) => e.type === 'late_usage') };
+  };
+  // stopped mid-stream: the call's usage as far as it came
+  let r = await usageOf(async function* () {});
+  assert.equal(r.turns, 0);
+  assert.deepEqual(r.late, [{ type: 'late_usage', calls: 1, usage: { inputTokens: 30, outputTokens: 1, cacheRead: 2000, cacheWrite: 500 } }], 'stopped mid-stream: counted');
+  // its last events came after the stop: the call's whole usage, once
+  r = await usageOf(async function* () {
+    yield ev({ type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { input_tokens: 30, cache_read_input_tokens: 2000, cache_creation_input_tokens: 500, output_tokens: 12 } });
+    yield ev({ type: 'message_stop' });
+  });
+  assert.deepEqual(r.late, [{ type: 'late_usage', calls: 1, usage: { inputTokens: 30, outputTokens: 12, cacheRead: 2000, cacheWrite: 500 } }], 'ended after the stop: counted once');
+  // not stopped: the turn_end counts it, and nothing comes late
+  r = await usageOf(async function* () {
+    yield ev({ type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { input_tokens: 30, output_tokens: 12 } });
+    yield ev({ type: 'message_stop' });
+    yield { type: 'result', subtype: 'success', is_error: false, result: '', session_id: SESSION };
+  }, false);
+  assert.equal(r.turns, 1); assert.deepEqual(r.late, [], 'not stopped: nothing late');
+  console.log('a request ended early, its usage: passed');
+}
