@@ -2974,6 +2974,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
     39 / 4 / 14 → 50 / 2 / 5. The local route unchanged (a new run, judged by the old and the new checks: 0 differ).
   - `ledger-late-usage` (`42616a2`): a request ended early on Claude's route (an action tool, Stop, stand down) was
     recorded with 0 tokens in the ledger and the log; now its model calls are counted (`late_usage`).
+- **2026-12-03, round 2, item 2: the tool catalogue** (branch `catalogue`; the catalogue plan's step 2): `catalogue.json`
+  (48 rows: 45 tools on Claude's route, `read_daily` on the local route, `web_search` run by Anthropic, the action
+  `wake`), `catalogue.mjs` (the check, the sizes measured at start, the use counts in `state.json` → `toolUse`),
+  Mission Control's Tools page. Nothing sent changed: the stand-in's first three requests identical, the local route
+  on the real Gemma identical per task (prompt tokens and outcomes). Report `2026-12-03_2000_round-2-item-2-catalogue.md`.
 
 ## 6. Still to test
 

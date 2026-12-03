@@ -7,8 +7,8 @@
 // imports nothing that can reach a model, the network or a file it would write (test/mission.test.mjs checks its
 // imports: none). Every page is worded here, by code.
 
-export const PAGES = Object.freeze(['overview', 'today', 'privacy', 'models', 'pi', 'memory', 'safeguards', 'settings']);
-export const TITLES = Object.freeze({ overview: 'Overview', today: 'Today', privacy: 'Privacy', models: 'Models and voice', pi: 'Pi', memory: 'Memory', safeguards: 'Safeguards', settings: 'Settings' });
+export const PAGES = Object.freeze(['overview', 'today', 'privacy', 'models', 'pi', 'memory', 'tools', 'safeguards', 'settings']);
+export const TITLES = Object.freeze({ overview: 'Overview', today: 'Today', privacy: 'Privacy', models: 'Models and voice', pi: 'Pi', memory: 'Memory', tools: 'Tools', safeguards: 'Safeguards', settings: 'Settings' });
 /** Pages with a value that changes with time alone (a clock, a now line, memory): refreshed every
  *  limits.missionRefreshSeconds while shown. The others are sent again only when something they show changes. */
 export const TIMED = Object.freeze(new Set(['overview', 'today', 'models']));
@@ -408,6 +408,47 @@ export function wordingsPanel(s) {
     note: l.length ? `Matched only when said or typed alone, word for word. ${how}` : `None learned yet. ${how}` };
 }
 
+/** Round 2, item 2 (the catalogue plan's step 2): every tool and every action answered by code, what each does, where
+ *  it is sent, its size and its uses. Shows only: no control (Forget on a wording stays on the Settings page). */
+const BY_CODE = { alone: 'code does it alone', slots: 'code does it once what it needs is said', model: 'the model only' };
+const KIND_WORDS = { tool: '', server: 'run by Anthropic', action: 'answered by code, no tool' };
+function toolsPage(s) {
+  const t = s.tools;
+  if (!t) return { columns: [[{ title: 'Tools', note: 'Not known yet.' }], []] };
+  const uses = (r) => r.model + r.code;
+  const where = (r) => [r.claude ? `Claude${r.claudeTokens != null ? ` (about ${num(r.claudeTokens)} tokens)` : ''}` : '', r.local ? `the local model (about ${num(r.localTokens)} tokens)` : '', KIND_WORDS[r.kind] ?? ''].filter(Boolean).join(' · ');
+  const item = (r) => ({
+    text: r.name,
+    sub: [
+      r.does,
+      where(r),
+      BY_CODE[r.byCode] ?? '',
+      r.group ? `local group: ${r.group}` : '',
+      r.oneCall ? 'its line worded by code' : '',
+      uses(r) ? `used ${plural(uses(r), 'time')}${r.code ? ` (${num(r.code)} by code)` : ''}, last ${longDate(new Date(`${r.last}T12:00`).getTime())}` : 'not used yet',
+      r.wordings.length ? `your wordings: ${r.wordings.map((w) => `"${clip(w, 60)}"`).join(', ')}` : '',
+    ].filter(Boolean).join(' · '),
+  });
+  const rows = [...t.rows].sort((a, b) => uses(b) - uses(a) || a.name.localeCompare(b.name));
+  const half = Math.ceil(rows.length / 2);
+  const ok = !t.check.missing.length && !t.check.extra.length;
+  return {
+    lead: 'Every tool, and every action answered by code: what it does, where it is sent and how often it was used. Shown only; nothing here changes what is sent.',
+    columns: [
+      [
+        { title: 'What is sent', rows: [row('To Claude, with every request', `${plural(t.claude.tools, 'tool')}, about ${num(t.claude.tokens)} tokens`), row('To the local model', `${plural(t.local.tools, 'tool')}, about ${num(t.local.tokens)} tokens`)],
+          note: 'Tokens are characters ÷ 4, of each tool\'s name, description and arguments as sent.' },
+        ok ? { title: 'The catalogue', note: `Every tool has a row, and every row a tool (${plural(t.rows.length, 'row')}).` }
+          : { title: 'The catalogue', tone: 'amber', note: 'The catalogue and the tools disagree.', rows: [...(t.check.missing.length ? [row('Tools with no row', t.check.missing.join(', '), { mono: true })] : []), ...(t.check.extra.length ? [row('Rows with no tool', t.check.extra.join(', '), { mono: true })] : [])] },
+        { title: `Tools · ${num(half)}`, items: rows.slice(0, half).map(item) },
+      ],
+      [
+        { title: `Tools · ${num(rows.length - half)}`, items: rows.slice(half).map(item) },
+      ],
+    ],
+  };
+}
+
 const GROUPS = ['people', 'organisations', 'projects', 'other'];
 /** The masking list's words per group, counted: never the words (mask in settings.json: { people: [...], … }). */
 export function maskGroups(mask) {
@@ -416,7 +457,7 @@ export function maskGroups(mask) {
   return out;
 }
 
-const BUILDERS = { overview, today, privacy, models, pi: piPage, memory: memoryPage, safeguards, settings: settingsPage };
+const BUILDERS = { overview, today, privacy, models, pi: piPage, memory: memoryPage, tools: toolsPage, safeguards, settings: settingsPage };
 
 /** One page, from the snapshot `s`. Never throws: a part that fails says so on the page. */
 export function buildPage(id, s) {

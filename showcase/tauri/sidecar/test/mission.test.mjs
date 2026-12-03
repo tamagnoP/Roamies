@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ACTS, OPENABLE, PAGES, TIMED, TITLES, buildPage, clock, dial, guarantees, hearingRows, localState, maskGroups, maskingState, sandboxState, voiceName, workingDay } from '../mission.mjs';
+import { toolsSnapshot } from '../catalogue.mjs';
 import { isMissionClose, isMissionOpen } from '../phrases.mjs';
 import { STAND_FILL, isStandDown } from '../standdown.mjs';
 
@@ -61,9 +62,10 @@ const fx = {
   facts: [{ id: 'f1', text: 'Figures go out as PDF' }], vault: '~/Documents/vault', dailyNote: 'Daily/2026-11-27',
   pi: { busy: false, today: [{ at: at(13, 20), task: 'Tidy the imports', mode: 'edit', status: 'done · 41 s' }], undo: { when: '13:20', command: 'git -C "/Users/x/p" restore --source=refs/roamies/2026-11-27_132000 --worktree -- .' }, project: '~/Projects/seg', projects: 3, readOnly: 2, maxMinutes: 60, docker: false, sandbox: true },
   guards: { lastSnapshot: 'today, 13:20', neverLook: 6, neverLookNames: ['1Password', 'Messages'], answerWindow: 10 },
+  tools: toolsSnapshot({ sizes: new Map([['open', 400], ['show_day', 800]]), toolUse: { open: { model: 2, code: 0, last: '2026-11-27' } }, wordings: [] }),
   settingsProblem: null, missing: ['mask', 'limits.findMatches'], settings: { rows: [['Working day', '09:00 to 18:00', true]] }, keys: [['Talk', 'hold ⌃⌥']], build: '0.1.34',
 };
-assert.deepEqual(PAGES, ['overview', 'today', 'privacy', 'models', 'pi', 'memory', 'safeguards', 'settings'], 'the spec\'s order');
+assert.deepEqual(PAGES, ['overview', 'today', 'privacy', 'models', 'pi', 'memory', 'tools', 'safeguards', 'settings'], 'the spec\'s order, with the Tools page (round 2, item 2)');
 for (const id of PAGES) {
   const p = buildPage(id, fx);
   assert.equal(p.id, id); assert.equal(p.title, TITLES[id]); assert.ok(Array.isArray(p.columns) && p.columns.length >= 2, `${id}: columns`);

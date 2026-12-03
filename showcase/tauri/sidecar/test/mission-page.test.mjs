@@ -47,7 +47,7 @@ show('overview');
 const buttons = () => [...ids.values()].flatMap((n) => n.all((x) => x.tagName === 'button'));
 const byText = (t) => buttons().find((b) => b.textContent === t);
 // The navigation, in order, the current one marked
-assert.deepEqual(ids.get('nav').all((x) => x.tagName === 'button').map((b) => b.textContent), ['Overview', 'Today', 'Privacy', 'Models and voice', 'Pi', 'Memory', 'Safeguards', 'Settings']);
+assert.deepEqual(ids.get('nav').all((x) => x.tagName === 'button').map((b) => b.textContent), ['Overview', 'Today', 'Privacy', 'Models and voice', 'Pi', 'Memory', 'Tools', 'Safeguards', 'Settings']);
 assert.equal(ids.get('nav').all((x) => x.attrs['aria-current'] === 'page')[0].textContent, 'Overview');
 byText('Memory').click();
 assert.deepEqual(sent.shift(), { type: 'mission_page', page: 'memory' });

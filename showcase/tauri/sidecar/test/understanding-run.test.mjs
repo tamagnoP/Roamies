@@ -204,6 +204,13 @@ try {
 
   const log = await activity.settled();
   for (const w of ['should control', 'stuff', 'go away', 'bring me mission control']) assert.ok(!log.includes(w), `not in the log: ${w}`);
+  // round 2, item 2: the catalogue's use counts in state.json: the actions code answered, the tools the model called;
+  // row names, numbers and today's date only
+  { const use = state().toolUse, today = new Date().toLocaleDateString('en-CA');
+    assert.ok(use.open_mission_control.code >= 1 && use.close_mission_control.code >= 1, `answered by code (${JSON.stringify(use)})`);
+    assert.ok(use.close_mission_control.model >= 1 && use.whats_waiting.model >= 1, `called by the model (${JSON.stringify(use)})`);
+    for (const [k, v] of Object.entries(use)) { assert.match(k, /^[a-z_]+$/); assert.deepEqual(Object.keys(v).sort(), ['code', 'last', 'model']); assert.equal(v.last, today); }
+    assert.doesNotMatch(JSON.stringify(use), /stuff|go away|thing in front|window then| /i, 'no words'); }
   console.log('understanding what he means, the sidecar run: passed');
 } finally {
   clearInterval(timer);

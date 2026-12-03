@@ -1067,6 +1067,15 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    its action in private mode, with no reply from the local model first.
 5. **Claude's route.** Out of private mode, type "Open the Mission Control app.": Roamies' window, never macOS's.
 
+### The tool catalogue (round 2, item 2, 2026-12-03)
+
+1. **The Tools page.** Open Mission Control and go to Tools: "What is sent" says how many tools go to Claude (45) and
+   to the local model (14), with their tokens; "The catalogue" says every tool has a row and every row a tool.
+2. **Uses counted.** Say "open Mission Control" (by code), then ask Claude "what's on my calendar tomorrow?". Reopen
+   the Tools page: `open_mission_control` shows one more use "by code", `show_day` one more use, both today.
+3. **Nothing written by looking.** Opening the Tools page makes no request and adds no ledger line (What left the Mac
+   today? is unchanged).
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

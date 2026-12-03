@@ -88,6 +88,7 @@ import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: 
 import { doneAsk, doneLine, isWhichNone, nearQuestion, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { looseName, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
+import { ROW_OF_MEANING, countUse, measureTools, toolsSnapshot } from './catalogue.mjs'; // Local-only build (round 2, item 2): the tool catalogue
 import { ACTIONS as MEANING_ACTIONS, ACTION_OF_TOOL, LEARN, addWording, learnable, understand, usedWording, wordingKey } from './meaning.mjs'; // Local-only build (the owner's second queue, item 5, 39a): understanding what he means // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
 
 console.log = console.info = (...a) => console.error(...a);
@@ -969,6 +970,8 @@ tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : {
 } })));
 const ourTools = tools.map((t) => t.name); // the owner's second queue, item 3: a fact naming one of them is about testing
 leanTools(tools, { describe: SHORT(userName) }); // Local-only build (feature 23, stage 1): short schemas for every model, our own descriptions in shorter words (lean.mjs)
+const TOOL_SIZES = (() => { try { return measureTools(tools); } catch { return new Map(); } })(); // Local-only build (round 2, item 2): each tool's size as sent, measured at start, kept nowhere
+const toolSizes = () => TOOL_SIZES;
 // Local-only build (feature 23): a tool's result for Claude never holds a private title or id (privacy.mjs). The local
 // route's calls carry { seePrivate: true } and get it whole.
 // Feature 34: a call from the provider's agent (it has a toolCallId) runs with the words back in its arguments, and
@@ -1366,6 +1369,24 @@ function waitingAsked(byVoice) {
 // ---------- local-only build (the owner's second queue, item 5, 39a): understanding what he means (meaning.mjs) ----------
 const wordingsNow = () => tryv(() => { const l = readState(DIR).wordings; return Array.isArray(l) ? l.filter((x) => x && Array.isArray(x.words) && MEANING_ACTIONS[x.action]) : []; }, []);
 const setWordings = (list) => { try { writeState(DIR, { ...readState(DIR), wordings: list }); } catch (e) { console.error('wordings', e?.name ?? 'error'); } };
+// Local-only build (round 2, item 2): each catalogue row's uses, in state.json (toolUse): the tools a model called and
+// the actions code answered with no model; names, counts and the last day only (catalogue.mjs).
+function toolUsed(names, how) {
+  if (!names.length) return;
+  try { const st = readState(DIR); writeState(DIR, { ...st, toolUse: countUse(st.toolUse, names, how, new Date().toLocaleDateString('en-CA')) }); } catch (e) { console.error('toolUse', e?.name ?? 'error'); }
+}
+// An action answered by code is seen by its own log line (the phrase lists, the meaning table and his wordings all end
+// there); the same line after a model's action tool (phrase_tool) is that tool's, already counted as the model's.
+const ACTION_LINES = { review_asked: 'review', queue_asked: 'waiting', left_asked: 'left', self_check_asked: 'check', wake: 'wake' };
+const toolPending = {};
+function catalogueSaw(kind, data) {
+  if (kind === 'phrase_tool') { const a = ACTION_OF_TOOL[data?.tool]; if (Object.values(ACTION_LINES).includes(a)) toolPending[a] = (toolPending[a] ?? 0) + 1; return; } // the actions whose line comes after the request (afterRun)
+  const action = kind === 'mission_phrase' ? (data?.by === 'tool' ? null : data?.open ? 'missionOpen' : 'missionClose') : ACTION_LINES[kind];
+  if (!action) return;
+  if (toolPending[action] > 0) { toolPending[action]--; return; }
+  const n = ROW_OF_MEANING[action];
+  if (n) toolUsed([n], 'code');
+}
 /** The keys (never the words) of the wordings asked about in the last 30 days. */
 const wordingsAskedNow = () => tryv(() => { const o = readState(DIR).wordingsAsked ?? {}, cut = Date.now() - LEARN.askAgainDays * 864e5; return Object.fromEntries(Object.entries(o).filter(([, at]) => Number(at) > cut)); }, {});
 /** Heard words with the persona's name put back where it was heard near (hearing.mjs looseName; understanding.nearly). */
@@ -1924,6 +1945,7 @@ const toolNames = new Map(); // tool call id → tool name (tool_call_end doesn'
 // went (tools, steps, timings, errors), for working out what went wrong. Typed text is reduced to its length.
 const LOG_DIR = path.join(process.env.ROAMIES_DATA_DIR ? path.join(process.env.ROAMIES_DATA_DIR, 'sidekick') : path.join(HOME, '.gg', 'sidekick'), 'logs');
 const logLine = (kind, data) => {
+  catalogueSaw(kind, data); // Local-only build (round 2, item 2): the catalogue's use counts
   const now = new Date(), day = now.toLocaleDateString('en-CA');
   const line = `${now.toISOString()} ${kind} ${typeof data === 'string' ? data : JSON.stringify(data)}\n`;
   fs.mkdir(LOG_DIR, { recursive: true, mode: 0o700 }).then(() => fs.appendFile(path.join(LOG_DIR, `${day}.log`), line, { mode: 0o600 })).catch(() => {});
@@ -2111,6 +2133,7 @@ async function localPrompt(text, byVoice, why, priv) {
       privateRequest = !!priv;
       const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, onEvent: () => watchdog.event(reqNow) }).finally(() => { privateRequest = false; });
       localLast = out;
+      for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2
       if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = out.reply; first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
     }
     if (brokeDuring) throw brokeDuring;
@@ -2197,6 +2220,7 @@ function recordRequest(err = null) {
   if (!l) return;
   const u = l.use;
   if (err && signInFailed(err)) selfCheck.note('signIn', {}); else if (!err) selfCheck.note('signIn', null); // feature 42: cleared by the next request that works
+  toolUsed(u.names ?? [], 'model'); // round 2, item 2: the catalogue's use counts
   ledger.record({ kind: err && signInFailed(err) ? 'signInFailed' : l.kind, where: 'provider', provider: l.provider, model: u.model, tokens: { new: u.in, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, out: u.out }, marked: l.marked, ...countTools(u.names, u.failed), ...(l.texts ?? {}), swaps: l.mask?.swaps ?? 0, swapsBack: l.mask?.swapsBack ?? 0 });
 }
 /** Feature 14: a file's or a note's text given to the model in the request being made, counted for its ledger line. */
@@ -2989,6 +3013,7 @@ function missionSource() {
     masking: { setting: set ? set.masking !== false : null, groups: set && set.masking !== false ? tryv(() => maskGroups(Object.groupBy(cleanMask(set.mask, { maxEntries: set.limits.maskEntries }).entries, (e) => e.group)), {}) : {} }, sandbox: set ? set.sandbox !== false : null,
     facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: shown(f.text, address) })), []),
     oldFacts: tryv(() => oldFacts(listFacts({ all: true }), { now, address, doneAt: oldListDoneAt() }), { due: false, items: [] }), // the owner's second queue, item 3 (K6): shown only, never said
+    tools: missionPage === 'tools' ? tryv(() => toolsSnapshot({ sizes: toolSizes(), toolUse: readState(DIR).toolUse, wordings: wordingsNow().map((w) => ({ words: w.words.join(' '), action: w.action })) }), null) : null, // round 2, item 2
     wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
     pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },

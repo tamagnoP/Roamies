@@ -720,10 +720,21 @@ running behind it.
   request at once, so no request follows the opening and no more ledger lines than the request that called it, which
   was made for his words anyway. Guarantee 11 says so (the owner, 2026-11-29): "Claude's `open_mission_control` tool
   opens it as the phrase does and ends the request it was called in."
-- **The pages,** in this order: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards, Settings. Each is
+- **The pages,** in this order: Overview, Today, Privacy, Models and voice, Pi, Memory, Tools, Safeguards, Settings. Each is
   built by code (`mission.mjs`) from what Roamies already has: the ledger, state.json, memory, the calendar, pi's
   records, the settings, and the memory per process the shell reads (`memory.rs`). Today's dial is the working day
   (`calendar.dayStart` to `dayEnd`), with its blocks, the lunch break and the now line.
+- **The Tools page** (round 2, item 2; the catalogue plan's step 2): every tool, on Claude's route or the local
+  route, and every action answered by code, from the catalogue (`catalogue.json`, a row each: what it does, what it
+  needs, its meaning key, whether code does it, its local group). For each: where it is sent and its size there
+  (characters ÷ 4 of its name, description and arguments as sent, measured when Roamies starts and kept nowhere),
+  whether its line is worded by code, its uses and the last day, and the wordings you taught for it. At the top: how
+  many tools go with every request to Claude and to the local model, and their tokens, and whether every tool has a
+  row and every row a tool. The page only shows; Forget on a wording stays on the Settings page. The uses are kept in
+  `state.json`, `"toolUse"`: per row, how often a model called it, how often code answered it with no model (the fixed
+  phrase lists, the meaning table, your wordings), and the last day; names and numbers only, never an argument or a
+  word. Not counted yet: the done words, find, and stand down, company and private mode by their phrases. Nothing in
+  the catalogue changes what is sent to any model.
 - **Nothing it does reaches out.** Opening it, or any page, makes no request to any model, sends nothing anywhere,
   adds no line to the ledger and writes no file. `mission.mjs` imports nothing. The page's Content-Security-Policy
   lets it reach only the shell.
