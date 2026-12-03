@@ -2934,6 +2934,8 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `2026-12-03_1135_recordings-helper-plan.md`, report `2026-12-03_1222_recordings-helper.md`; `test:all` EXIT 0 on
   `8eb9251`, `cargo test` 36): `bench/record.mjs`
   and `bench/record.swift`, a Terminal tool for the 40 sentences into `my-recordings/`; not in the app.
+- **2026-12-03, the recordings helper accepted and merged into `next`** (the owner). His answer to question 1: yes,
+  recording starts on Enter.
 
 ## 6. Still to test
 
