@@ -2922,7 +2922,8 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   checks left for him that Claude Code gives at the round's end, the spoken ones first; `TESTS.md` keeps each
   feature's checks.
 - **2026-12-03, the watchdog built** (turn 2; branch `watchdog`, waiting for his accept; report
-  `2026-12-03_*_turn-2-watchdog.md`): A and B both, `limits.watchdogSeconds` 60 (0 off, 20 to 600), the lines as
+  `2026-12-03_0913_turn-2-watchdog.md`; `test:all` EXIT 0 on `d6ae562`, `/tmp/testall-wd.log`; `cargo test` 36): A and
+  B both, `limits.watchdogSeconds` 60 (0 off, 20 to 600), the lines as
   worded, no `/usr/bin/sample`, and the local route's two-minute limit. B is decided in the sidecar when the request
   ends (the plan had the page compare every 5 s). The restart line goes through the quiet queue.
 
