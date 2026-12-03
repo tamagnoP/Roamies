@@ -2628,7 +2628,7 @@ request fails with a network error before any reply; and in private mode. A slow
 - **What the local model can do.** Your to-dos and reminders, the calendar, notes, today's daily note when you ask,
   reading and finding a file in your project folders (feature 14, see "Reading your files"), and opening an app by
   name ("Mission Control" is Roamies' own window, see "Safeguards"). It has no action tools (the owner, 2026-12-03,
-  turn 3, measured on the real Gemma e4b: with them it took an action on 42 of 89 sentences that must not take one);
+  turn 3, measured on the real Gemma e4b: with them it took an action on 43 of 89 sentences that must not take one);
   the actions are answered by code before any request, by meaning and by the wordings you taught, as on Claude's
   route. A change it chooses is shown as a question and saved only on your yes
   (`local.confirmChanges`); what code decides from your words is saved at once: only when your whole sentence fits one

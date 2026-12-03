@@ -2941,8 +2941,9 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   check's narrowing on the local route (with no change asked, only a change claimed now or promised is replaced; the
   app-only answers replaced by their own lines, as on Claude's route), and c, Mission Control always Roamies' own
   (`open` naming it opens Roamies' window on both routes, never macOS's). Not built: a, the seven action tools on the
-  local route. Measured on the real Gemma e4b, they took an action on 42 of 89 must-not sentences (0 before), caught
-  none of set H's three action wordings, and cost three of sets A to G; the question goes to him.
+  local route. Measured on the real Gemma e4b, they took an action on 43 of 89 must-not sentences (0 before), caught
+  none of set H's three action wordings, and cost three of sets A to G; the question goes to him. `test:all` EXIT 0 on
+  `e6e378b` (`/tmp/testall-t3.log`), `cargo test` 36.
 
 ## 6. Still to test
 
