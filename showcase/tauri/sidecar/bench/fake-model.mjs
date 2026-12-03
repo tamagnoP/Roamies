@@ -25,7 +25,9 @@ export function startModel({ onRequest = () => {}, answer = () => null } = {}) {
       // DRAW=<n>: every n-th request answers by calling the draw tool (two cards beside the window), so a drawing goes
       // up through the real sidecar and the reply after it is spoken with the drawing on screen.
       const hasResult = Array.isArray(last?.content) && last.content.some((p) => p.type === 'tool_result');
-      const drawNow = draw && !fold && !hasResult && j.stream && j.tools?.some((t) => t.name === 'draw') && asks++ % draw === draw - 1;
+      // Round 2, item 3: a tool outside Claude's core set is called through use_tool, as a model does once it has looked it up.
+      const has = (n) => !!j.tools?.some((t) => t.name === n);
+      const drawNow = draw && !fold && !hasResult && j.stream && (has('draw') || has('use_tool')) && asks++ % draw === draw - 1;
       // TOOLS='[["remember_commitment",{"text":"Call the bank","due":"$in60s"}],["list_commitments",{}]]' with DRAW=<n>:
       // the n-th requests call these tools in turn instead of only drawing. "$in60s" becomes a time 60 s from now.
       const pick = drawNow && toolList.length ? toolList[toolTurn++ % toolList.length] : null;
@@ -51,8 +53,9 @@ export function startModel({ onRequest = () => {}, answer = () => null } = {}) {
       ev('message_start', { message: { id: `msg_${turn}`, type: 'message', role: 'assistant', model: j.model, content: [], stop_reason: null, stop_sequence: null, usage: { ...usage, output_tokens: 1 } } });
       if (drawNow) {
         const input = pick ? JSON.parse(JSON.stringify(pick[1]).replace(/\$in(\d+)s/g, (_, n) => new Date(Date.now() + Number(n) * 1000).toISOString())) : { beats: [{ say: 'Here is the plan for the afternoon.', marks: [{ type: 'card', title: 'Afternoon', heading: 'Two blocks', text: 'The report runs from two until half past three. The review follows at four.', items: ['Report, ninety minutes', 'Review at four', 'A call to return'] }, { type: 'note', text: 'The grant deadline is the twelfth of December.', tone: 'amber' }] }] };
-        ev('content_block_start', { index: 0, content_block: { type: 'tool_use', id: `toolu_${turn}_${asks}`, name: pick ? pick[0] : 'draw', input: {} } });
-        ev('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } });
+        const name = pick ? pick[0] : 'draw', direct = has(name) || !has('use_tool');
+        ev('content_block_start', { index: 0, content_block: { type: 'tool_use', id: `toolu_${turn}_${asks}`, name: direct ? name : 'use_tool', input: {} } });
+        ev('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(direct ? input : { name, args: input }) } });
         ev('content_block_stop', { index: 0 });
         ev('message_delta', { delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 60 } });
         ev('message_stop', {});
