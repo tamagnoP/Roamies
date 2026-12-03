@@ -1038,6 +1038,20 @@ The app needs a rebuild and reinstall (the shell changed). `limits.watchdogSecon
 5. **Work is not restarted.** Hand pi a task that can edit in a git project (the undo snapshot), and ask Claude
    something long: nothing is restarted, however long they take.
 
+### The recordings helper (the owner, 2026-12-03; not in the app)
+
+In Terminal: `node ~/Documents/Roamies/showcase/tauri/sidecar/bench/record.mjs`.
+
+1. **The first run.** It builds the recorder (a few seconds), and macOS asks once: "“Terminal” would like to access
+   the microphone." Allow. The microphone it names is the one in System Settings > Sound > Input.
+2. **A line.** Enter, say the words, any key: `Saved <file> (n s).`, and the next line comes. Play the file in
+   `~/Documents/roamies-reports/my-recordings/` (Quick Look): it is your voice, whole.
+3. **Redo, type, skip.** `r` records the last one again; `t` asks what you said in it and writes it into
+   `my-recordings/sentences.tsv` (only that line); `s` skips a line.
+4. **Stop and go on.** `q`, then the same command: it starts at the line after the last one recorded; the skipped ones
+   are offered at the end.
+5. **Silence.** On a `silence-` line, Enter records 5 s by itself.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

@@ -2930,6 +2930,9 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   line through the quiet queue accepted). His answer to question 1: the line follows the setting, worded by code
   ("for a minute" at 60, "for two minutes" at 120, "for 45 seconds" at 45; whole minutes in words up to ten, anything
   else in seconds). The shell's note carries the seconds it waited.
+- **2026-12-03, the recordings helper built** (branch `recorder`, waiting for his accept; plan
+  `2026-12-03_1135_recordings-helper-plan.md`): `bench/record.mjs`
+  and `bench/record.swift`, a Terminal tool for the 40 sentences into `my-recordings/`; not in the app.
 
 ## 6. Still to test
 

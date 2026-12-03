@@ -2663,6 +2663,12 @@ request fails with a network error before any reply; and in private mode. A slow
 
 ## Files changed
 
+- `showcase/tauri/sidecar/bench/record.mjs`, `record.swift` (new; the owner, 2026-12-03): the recordings helper, a
+  Terminal tool that records the sentences of `jarvis-plan/recordings/sentences.tsv` into
+  `~/Documents/roamies-reports/my-recordings/` (AVFoundation, the default microphone, `.m4a`), with redo, skip, what
+  he said typed into that folder's `sentences.tsv`, and stopping and going on. Not in the app (`bundle.sh` copies
+  nothing of `bench/`); the recorder is compiled on the Mac with `/usr/bin/swiftc` and git-ignored. No network, no
+  download. Tested by `test/record.test.mjs`.
 - `showcase/tauri/sidecar/watchdog.mjs` (new), `src-tauri/src/watchdog.rs` (new): the watchdog (the owner,
   2026-12-03). `sidekick.mjs`: the heartbeat, the requests' ids, `requestLost`, `stuckRestart`, `ROAMIES_TEST_STUCK`.
   `pi.mjs`: `limits.watchdogSeconds`, `hold` before git. `localroute.mjs`, `local.mjs`: the two-minute limit.
