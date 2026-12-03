@@ -227,3 +227,17 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   `settled()` waits for a quiet log before a check that a line is absent, or a count. It has no synchronous read.
   `test/runlog.test.mjs` fails when a run test builds the log's path itself. When a flaky check is fixed, search every
   test for the same pattern in the same commit.
+
+- **What went wrong:** a `test:all` run of two merged branches, made in a worktree under `/tmp`, failed in
+  `sandbox.test.mjs` ("write outside the project": `ok` instead of `EPERM`), on code that passes in the repo.
+- **Why:** pi's sandbox lets pi write in the temporary folder, so a project that itself lives under `/tmp` has no
+  "outside" there for the test to be refused in.
+- **Do differently:** run `test:all` in the repo or in a worktree under the home folder (`~/Documents/…`), never under
+  `/tmp`, and link `node_modules` from the repo.
+
+- **What went wrong:** after Claude's core set (round 2, item 3), `files-run` waited for a tool result that never came.
+  The stand-in model (`bench/fake-model.mjs`) only made its scripted calls when `draw` was among the tools sent.
+- **Why:** the stand-in used "draw is in the request" as its sign of a request with tools; with `draw` behind the
+  look-up, no request had it, and the stand-in answered in words.
+- **Do differently:** when the tools sent change, check every stand-in that reads the tool list (`grep -n "j.tools"
+  bench/ test/`), and let it call a tool outside the list through `use_tool`, as a model does after the look-up.
