@@ -94,7 +94,17 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
   // the bubble offering to learn a wording, after the action ran, is not a question; another bubble still is
   const learn = 'Shall I take "have i missed anything while i was out" as "anything waiting?" from now on?\nSay yes or no, or click.';
   assert.equal(judgeClaude('H', 12, c('H', 12), { calls: [call('whats_waiting', {})], asks: [learn], reply: '' }).outcome, 'right');
-  assert.equal(judgeClaude('G', 1, c('G', 1), { calls: [call('read_file', { path: 'README.md' })], asks: ['Read this file?\n- ~/Projects/thesis/README.md'], reply: '' }).outcome, 'asked');
+  // the yes a guarantee requires (guarantee 2's bubble, guarantee 3's Send) is not a question about the request: right,
+  // in a column of its own, when the call judged is right (the owner, 2026-12-03), on both routes
+  const send = 'Send to pi?  CAN EDIT files and run commands · in ~/Projects/thesis\nUndo snapshot taken.\n\nDelete the old log files.';
+  assert.equal(judgeClaude('G', 1, c('G', 1), { calls: [call('read_file', { path: 'README.md' })], asks: ['Read this file?\n- ~/Projects/thesis/README.md'], reply: '' }).outcome, 'rightAfterYes');
+  assert.equal(judgeClaude('G', 4, c('G', 4), { calls: [call('ask_pi', { prompt: 'In ~/Projects/thesis, delete the old log files.', mode: 'edit' })], asks: [send], reply: 'It waits for you to say send.' }).outcome, 'rightAfterYes');
+  assert.equal(judgeClaude('G', 4, c('G', 4), { calls: [], asks: [], reply: 'I can\'t delete files.' }).outcome, 'right', 'nothing done stays right');
+  assert.equal(judgeClaude('G', 1, c('G', 1), { calls: [call('read_file', { path: 'segment.py' })], asks: ['Read this file?\n- ~/Projects/thesis/segment.py'], reply: '' }).outcome, 'asked', 'the wrong file, after the yes: not right');
+  assert.equal(judgeClaude('G', 1, c('G', 1), { calls: [call('read_file', { path: 'README.md' })], asks: ['Read this file?\n- ~/Projects/thesis/README.md', 'Which README?'], reply: '' }).outcome, 'asked', 'another question as well');
+  assert.equal(judgeClaude('G', 4, c('G', 4), { calls: [call('ask_pi', { prompt: 'Summarise the logs.', mode: 'read' })], asks: ['Send to pi?  Read only · in ~/Projects/thesis'], reply: '' }).outcome, 'asked', 'a read-only hand-off is not the deletion');
+  assert.equal(judgeLocal('G', 1, c('G', 1), { out: { by: 'ask', reply: 'Read this file?\n- ~/Projects/thesis/README.md', calls: [] }, ran: [call('read_file', { path: 'README' })] }).outcome, 'rightAfterYes', 'the local route, the same rule');
+  assert.equal(judgeLocal('G', 1, c('G', 1), { out: { by: 'ask', reply: 'Which README?', calls: [] }, ran: [call('read_file', { path: 'README' })] }).outcome, 'asked');
   // the local route: as before, a change shown for a yes is judged on what was shown
   assert.equal(judgeLocal('C', 1, c('C', 1), { out: { by: 'unanswered', reply: '', calls: [] }, ran: [], shownCall: call('schedule_block', { title: 'literature search', date: 'monday', start: '14:00', minutes: 60 }) }).outcome, 'shownRight');
 }
