@@ -2993,6 +2993,17 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   (the model passed a to-do's title for `todo` in 5 of 9 calls; before, the id in all 9). Not merged: kept as a patch
   (ROUND-2.md's rule); a fix waits for his answer. The local route unchanged. Report
   `2026-12-03_2309_round-2-item-3-core-set.md`.
+- **2026-12-03, item 3 accepted as measured (the owner), with four answers.** (1) A Stop mid-call on the API route:
+  (c), an estimate (characters ÷ 4), marked in the ledger (`estimate`) and in "what left the Mac today"
+  (`api-stop-estimate`, `824d761`). (2) a: every tool that takes a to-do says itself that it takes the id (test
+  `todoargs`); b: code takes a to-do's exact title where an id is expected when one open to-do has it, both routes; c:
+  every description from the catalogue's full and short forms (`describe.mjs`), the local route's four that differed
+  in meaning aligned, its results measured first (A–G identical; H9 worse, held out). Decided on A–G, H held out.
+  (3) The bench judges the call that made the change and counts extra calls apart (`bench-judge`, `bea2181`;
+  `2d3ef42`). (4) Set R, the look-up's cost, committed before any run: +1 model call per rare tool (+2 when the model
+  first tries it directly), total sent about even; `draw` never reached. Claude's route A–G 35 / 2 / 0 / 5 before and
+  after, cache read per call −37%: `core-set` merged into `round-2` (`742a647`). Report
+  `2026-12-04_1054_round-2-item-3-answers.md`.
 
 ## 6. Still to test
 
