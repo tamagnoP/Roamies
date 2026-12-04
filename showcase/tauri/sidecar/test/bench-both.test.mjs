@@ -8,6 +8,17 @@ import { fileURLToPath } from 'node:url';
 const sidecar = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), shell = path.join(sidecar, '..', 'src-tauri');
 const read = (p) => fs.readFileSync(p, 'utf8');
 
+// ---- bench/rounds.mjs (the owner, 2026-12-04): every variant once per round, in a seeded shuffled order
+{
+  const { orders } = await import('../bench/rounds.mjs');
+  const o = orders(['a', 'b', 'c'], 10, 20261204);
+  assert.equal(o.length, 10);
+  for (const r of o) assert.deepEqual(r.slice().sort(), ['a', 'b', 'c'], 'each variant once per round');
+  assert.deepEqual(orders(['a', 'b', 'c'], 10, 20261204), o, 'the same seed, the same orders');
+  assert.ok(new Set(o.map((r) => r.join())).size > 1, 'the order changes between rounds');
+  const both = read(path.join(sidecar, 'bench', 'rounds.mjs'));
+  assert.match(both, /ROUTE: 'local', WARM: '0', TASKS: tasks\.join\(','\)/, 'no warm-up, the tasks only');
+}
 // ---- the clock: the sets' day is "now" in a process that loads it, and nothing else changes
 {
   const at = new Date(2026, 10, 25, 14, 5).getTime();

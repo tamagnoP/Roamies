@@ -5,6 +5,8 @@
 // Claude's route uses a stand-in for Anthropic unless REAL=1, which signs in through the claude program: then CC_BIN
 // (the program) and CC_CONFIG (its sign-in folder) must be given, and MAX (default 40) caps the requests of the run.
 // OUT=<folder> (default /tmp/both) gets one JSON file per run. Nothing of the owner's is read or written.
+// TASKS=H9,B1, on the local route: only these tasks (a set's letter and the task's place in it, from 0); bench/rounds.mjs
+// uses it with WARM=0 (no warm-up) to compare variants.
 //
 // Both routes start with what the app does first: the meaning table (meaning.mjs) on the local route, as the sidecar
 // runs it before choosing a route; the sidecar itself on Claude's route (the meaning table, done words, find). An action
@@ -43,7 +45,10 @@ import { sameTitle } from '../donewords.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), SIDECAR = path.join(here, '..');
 const ROUTE = process.env.ROUTE || 'local';
-const NAMES = (process.env.SETS || 'A,B,C,D,E,F,G,H').split(',').map((s) => s.trim()).filter(Boolean);
+const TASKS = new Set((process.env.TASKS || '').split(',').map((s) => s.trim()).filter(Boolean));
+const NAMES = TASKS.size ? [...new Set([...TASKS].map((t) => t[0]))] : (process.env.SETS || 'A,B,C,D,E,F,G,H').split(',').map((s) => s.trim()).filter(Boolean);
+if (TASKS.size && ROUTE !== 'local') throw new Error('TASKS is for the local route only');
+for (const t of TASKS) if (!/^[A-Z]\d+$/.test(t) || !SETS[t[0]]?.[Number(t.slice(1))]) throw new Error(`no task ${t}`);
 for (const n of NAMES) if (!SETS[n]) throw new Error(`no set ${n}`);
 const OUT = process.env.OUT || '/tmp/both';
 fs.mkdirSync(OUT, { recursive: true });
@@ -88,6 +93,7 @@ async function localRoute() {
   const rows = [];
   for (const set of NAMES) {
     for (const [k, [said, check]] of SETS[set].entries()) {
+      if (TASKS.size && !TASKS.has(`${set}${k}`)) continue;
       seen.length = 0;
       const t0 = performance.now(), m = understand(said, { fill });
       if (m?.action) {
