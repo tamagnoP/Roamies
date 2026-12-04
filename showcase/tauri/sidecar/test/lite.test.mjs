@@ -215,9 +215,22 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   // a due time code can't place: code's question, still no model call, nothing saved
   ({ out, f } = await req('The grant report draft is now due.', [{ content: 'x' }]));
   assert.deepEqual([out.by, f.bodies.length, seen.length], ['ask', 0, 0]);
-  // a new to-do needs its text from the model: the model is asked
+  // round 2, item 6: a new to-do with its text in his words: code alone, no model call
   ({ out, f } = await req('Add a to-do to call the clinic.', [{ calls: [['remember_commitment', { text: 'call the clinic' }]] }]));
-  assert.deepEqual([out.by, f.bodies.length, seen.pop()[0]], ['tools', 1, 'remember_commitment']);
+  assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['remember_commitment', { text: 'Call the clinic', kind: 'commitment' }]]);
+  assert.equal(out.reply, 'Saved "Call the clinic".');
+  ({ out, f } = await req('New task: order antibodies, due next Monday.', [{ content: 'x' }]));
+  assert.deepEqual([out.by, out.reply, f.bodies.length, seen.length], ['ask', 'Monday the 30th or Monday the 7th? Nothing was changed yet.', 0, 0], 'which Monday: code asks, nothing saved');
+  // a new to-do code can't read (two requests): the model is asked, and its change shown for a yes
+  ({ out, f } = await req('Add a to-do: book the venue, then email Bo.', [{ calls: [['remember_commitment', { text: 'book the venue' }]] }]));
+  assert.deepEqual([out.by, f.bodies.length, seen.length], ['unanswered', 1, 0]);
+  // round 2, item 6: a block for an open to-do named whole, all its times said: booked by code; moved when on the calendar
+  ({ out, f } = await req('Schedule 45 minutes for the grant report draft tomorrow at 11.', [{ content: 'x' }]));
+  assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['schedule_block', { todo: 'p2x7', date: 'tomorrow', start: '11:00', minutes: 45 }]]);
+  ({ out, f } = await req('Push the budget review to Thursday at 9.', [{ content: 'x' }], { blocked: (id) => id === 'k3f9' }));
+  assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['move_block', { todo: 'k3f9', date: 'thursday', start: '09:00' }]]);
+  ({ out, f } = await req('Move the grant report draft from 3 to half past four.', [{ content: 'x' }], { blocked: () => true }));
+  assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['move_block', { todo: 'p2x7', start: '16:30' }]]);
 
   // the model chose: shown, and with no answer nothing is saved
   ({ out } = await req('Move the budget review to tomorrow at 10.', [{ calls: [['move_block', { todo: 'Budget review' }]] }], { confirm: answer(null) }));

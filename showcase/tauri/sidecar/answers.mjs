@@ -126,7 +126,7 @@ export const heardShape = (text) => { const w = plain(text).split(' ').filter(Bo
 
 /**
  * ask: the overlay's question bubble, (opts, signal) → Promise<'yes' | null | text>; an aborted signal closes it.
- * → { ask, listening(), heard(text), unheard(), open(), state() }
+ * → { ask, listening(), heard(text), unheard(), taken(text), open(), state() }
  *   ask(opts, signal): the same bubble, with the hint under the question; resolves 'yes' or null, like a click.
  *     opts.which: { first: [phrases], second: [phrases], hint }: a question between two things. choices are the two;
  *     resolves FIRST, SECOND, or null for neither.
@@ -204,5 +204,14 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
       return true;
     },
     unheard() { talking = false; return waiting.length > 0; },
+    /** Round 2, item 5 (the owner, 2026-12-04): typed while a bubble is open: true when it answers the newest one (it
+     *  is settled); false otherwise, with nothing shown (the caller drops the question and the words go on). */
+    taken(text) {
+      if (!waiting.length) return false;
+      const a = waiting.at(-1).judge(text, false);
+      if (!a) return false;
+      waiting.at(-1).settle(a[0], 'typed');
+      return true;
+    },
   };
 }

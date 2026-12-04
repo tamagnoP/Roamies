@@ -113,20 +113,29 @@ try {
   await activity.has(/ piece_asked \{"action":"remind","piece":"when","offered":\d\}/);
   await sleep(500);
   assert.equal(anthropic.bodies.length, 0, 'no request while it asks');
-  // said: his sentence, completed, as one request
+  // said: his sentence, completed; then made by code with no request (round 2, item 6)
   tell({ type: 'voice', text: 'at 5 pm', ms: 300, via: 'recognizer' });
-  await waitFor(() => anthropic.bodies.length === 1, 10_000, 'the request');
-  assert.match(lastSaid(), /Remind me to call the plumber at 5 pm\./);
   await activity.has(/ piece_answer \{"by":"said"\}/);
-  await waitFor(() => /Noted/.test(shown(from)), 10_000, 'the reply');
+  await activity.has(/ code_did \{"tool":"remember_commitment","by":"code","ok":true,"args":\{"due":"\d{4}-\d\d-\d\dT17:00:00","kind":"reminder"\}\}/);
+  await waitFor(() => /I'll remind you to call the plumber (?:tomorrow )?at 17:00\./.test(said(from).join(' ')), 10_000, 'code\'s line');
+  assert.equal(anthropic.bodies.length, 0, 'no request');
 
   // ---- typed while it is open: the answer
   from = await typed('Remind me to send Marco the slides.');
   await waitFor(() => asks(from).some((m) => /^When should I remind you/.test(m.placeholder ?? '')), 5000, 'the question again');
   await typed('tomorrow at 9');
-  await waitFor(() => anthropic.bodies.length === 2, 10_000, 'the request');
-  assert.match(lastSaid(), /Remind me to send Marco the slides tomorrow at 9\./);
-  await waitFor(() => (shown(from).match(/Noted/g) ?? []).length >= 1, 10_000, 'the reply');
+  await waitFor(() => /I'll remind you to send Marco the slides tomorrow at 09:00\./.test(said(from).join(' ')), 10_000, 'code\'s line');
+  assert.equal(anthropic.bodies.length, 0, 'no request');
+  await sleep(1500);
+
+  // ---- typed while it is open, not an answer: the question dropped, the words a new request (the owner, 2026-12-04)
+  from = await typed('Remind me to call the bank.');
+  await waitFor(() => asks(from).some((m) => /^When should I remind you/.test(m.placeholder ?? '')), 5000, 'the question');
+  await typed('What is the capital of Peru?');
+  await waitFor(() => anthropic.bodies.length === 1, 10_000, 'the request');
+  assert.match(lastSaid(), /What is the capital of Peru\?$/);
+  assert.doesNotMatch(lastSaid(), /bank/);
+  await activity.has(/ piece_dropped \{\}/);
   await sleep(1500);
 
   // ---- never mind: nothing, no request
@@ -136,7 +145,7 @@ try {
   tell({ type: 'answer', id: q.id, text: BUTTON[q.choices.length - 1] });
   await activity.has(/ piece_answer \{"by":"none"\}/);
   await sleep(1500);
-  assert.equal(anthropic.bodies.length, 2, 'never mind: no request');
+  assert.equal(anthropic.bodies.length, 1, 'never mind: no request');
 
   // ---- a block for an open to-do, no time: the first button's time
   from = await typed('Book two hours for the thesis chapter on Thursday.');
@@ -145,18 +154,19 @@ try {
   assert.ok(!q.choices.join(' ').includes('Thesis') && !(q.placeholder ?? '').includes('Thesis'), 'no title in the question or its buttons');
   assert.match(q.choices[0], /^\d\d:\d\d$/);
   tell({ type: 'answer', id: q.id, text: 'yes' });
-  await waitFor(() => anthropic.bodies.length === 3, 10_000, 'the request');
+  await waitFor(() => anthropic.bodies.length === 2, 10_000, 'the request (part of the title: the model\'s)');
   assert.match(lastSaid(), new RegExp(`Book two hours for the thesis chapter on Thursday at ${q.choices[0]}\\.`));
   await activity.has(/ piece_answer \{"by":"pick"\}/);
   await sleep(1500);
 
-  // ---- complete: no bubble, the request at once
+  // ---- complete: no bubble; code makes it, no request (round 2, item 6)
   from = await typed('Remind me in 20 minutes to call Anna.');
-  await waitFor(() => anthropic.bodies.length === 4, 10_000, 'the request');
+  await waitFor(() => /I'll remind you to call Anna (?:tomorrow )?at \d\d:\d\d\./.test(said(from).join(' ')), 10_000, 'code\'s line');
   assert.equal(asks(from).filter((m) => /^When should I remind you|^What time/.test(m.placeholder ?? '')).length, 0, 'nothing asked');
+  assert.equal(anthropic.bodies.length, 2, 'no request');
 
   const log = await activity.settled();
-  for (const w of ['plumber', 'Marco', 'plants', 'Thesis', 'at 5 pm']) assert.ok(!log.includes(w), `not in the log: ${w}`);
+  for (const w of ['plumber', 'Marco', 'plants', 'Thesis', 'at 5 pm', 'Anna', 'bank', 'Peru']) assert.ok(!log.includes(w), `not in the log: ${w}`);
   console.log('missing pieces, the sidecar run: passed');
 } finally {
   clearInterval(timer);

@@ -33,7 +33,7 @@ async function standIn() {
     if (parts.some((p) => p.type === 'tool_result')) return { text: 'The model read it.' };
     if (/show my list and the matrix/.test(said)) return { tools: [['show_list', {}], ['plan_steps', { steps: ['list', 'matrix'] }]] };
     if (/show my list/.test(said)) return { text: 'Here it is.', tools: [['show_list', {}]] };
-    if (/call the bank/.test(said)) return { tools: [['remember_commitment', { text: 'Call the bank', due: '2030-01-02T10:00', kind: 'reminder' }]] };
+    if (/about the bank/.test(said)) return { tools: [['remember_commitment', { text: 'Call the bank', due: '2030-01-02T10:00', kind: 'reminder' }]] };
     if (/what is on my list/.test(said)) return { tools: [['list_commitments', {}]] };
     if (/the dentist is done/.test(said)) return { tools: [['update_commitment', { id: 'c_priv', status: 'done' }]] };
     return { text: 'Noted.' };
@@ -136,7 +136,7 @@ try {
   await log.has(/ one_call \{"tool":"show_list","ended":false\}/);
 
   // ---- a reminder saved: one call; the next request goes on from it, the result in the conversation
-  from = await ask('remind me to call the bank tomorrow at 10', 3);
+  from = await ask('remind me about the bank tomorrow at 10', 3); // "about": the model's (a reminder code reads whole makes no request: round 2, item 6)
   assert.equal(anthropic.bodies.length, 4, 'one call');
   assert.match(shown(from), /^Saved: "Call the bank", due .+\.$/, shown(from));
   from = await ask('what is on my list', 4);
@@ -175,7 +175,7 @@ try {
   const given = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).briefings;
   assert.ok(given?.morning && given?.evening, 'both marked given');
 
-  assert.doesNotMatch(await log.settled(), /call the bank|Grant slides|Dentist|list is on screen/i, 'no words in the log');
+  assert.doesNotMatch(await log.settled(), /the bank|Grant slides|Dentist|list is on screen/i, 'no words in the log');
   console.log('one call and the briefings worded by code, the sidecar run: passed');
 } finally {
   clearInterval(timer);

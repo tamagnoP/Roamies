@@ -1710,13 +1710,36 @@ and the conversation so far. Two things keep that from growing without end.
   whole title ("set a deadline for the budget review"). The question is the one the local route's check already
   asks ("When should I remind you?", "What time?", "For how long?", "Which day?", "By when?"); no question or button
   holds a to-do's title, so a private title is never shown or spoken. You answer by clicking, by saying a button's
-  label, "the first" or a time, day or length of your own, or by typing while it is open; what you give completes
+  label, "the first" or a time, day or length of your own, or by typing while it is open (typed words that aren't
+  an answer drop the question, as "never mind" does, and go on as a new request; the owner, 2026-12-04); what you give completes
   your sentence in your own words ("Remind me to call the plumber at 5 pm."), which then goes on as if you had said
   it whole: to the model, or done by code where code already does it (a reminder on the local route). "Never mind"
   changes nothing. Asked only when exactly one piece is missing and nothing else in the sentence is unclear; a request
   with two pieces missing, a time code can't place, or a second request in it goes on as before. The activity log's
   `piece_asked` has the action, the piece and the number of buttons, `piece_answer` how it was answered; never the
-  words. Booking itself is still the model's (`pieces.mjs`, `freeStarts` in `calendar.mjs`).
+  words (`pieces.mjs`, `freeStarts` in `calendar.mjs`).
+- **Requests that need no model** (round 2, item 6; the catalogue plan's point 4). When code knows the action and all
+  its pieces, code runs the tool and says its own line, and no model is asked, on both routes (`codeRequest` in
+  `lite.mjs`; on Claude's route `codeDid` in `sidekick.mjs`, through the same tools and checks): a reminder whose time
+  and words code reads ("remind me in 20 minutes to call Anna"); a new to-do ("add a to-do: finish the slides by
+  Friday", its words what is left once the time and the frame are taken out, a capital first; "next Monday" is asked
+  about, nothing saved); a due day, done, or off the calendar for a to-do named by its whole title; a block booked for
+  an open to-do named by its whole title with its day, start and length ("schedule 45 minutes for the grant report
+  draft tomorrow at 11"); a block moved when that to-do is on the calendar ("push the budget review to Thursday at
+  9"; "move", "push", "shift" or "reschedule"); an app opened by its name; a day looked up. Booking and moving take
+  only the verb, the whole title, the times and a few small words ("for", "on my calendar", "please"): "book a
+  meeting with Anna about the budget review" or a part of a title ("the thesis chapter") goes to the model as before.
+  On Claude's route nothing is sent: the line is said by code, and the conversation with Claude doesn't hear of it
+  (as with the done words). The activity log's `code_did` has the tool, whether it worked and its times (day, start,
+  length, due, an id), never words.
+- **Which to-do** (round 2, item 6; the owner, 2026-12-04). For a block moved or taken off the calendar and a due day,
+  as the done words have it: "it" or "that" ("take it off the calendar", "move it to Friday at 2", "it's due on
+  Monday") is the to-do a check-in has just asked about, a block under way or just ended, or what the last request's
+  tools touched; a title two or three to-dos share, or one near what was heard (with `understanding.nearly`), is asked
+  about: "Which one?" (no title is spoken), the titles as buttons (a private to-do's as "A private to-do") and "Never
+  mind". The pick completes your sentence with the to-do's whole title, which then goes on (a missing piece asked,
+  code, or the model; when two to-dos share the title, the one you picked). Logged as `which_by_code` (the action,
+  how, whether asked) and `which_answer`.
 
 ## Safeguards
 

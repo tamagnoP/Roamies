@@ -16,6 +16,10 @@
 // TASKS=H9,B1, on the local route: only these tasks (a set's letter and the task's place in it, from 0); bench/rounds.mjs
 // uses it with WARM=0 (no warm-up) to compare variants.
 //
+// Round 2, item 6: a request code does alone (lite.mjs codeRequest) makes no request on either route; on Claude's route
+// it is read from the code_did log line (the tool and its times), memory (a new to-do's words) and the stand-in open (an
+// app's name), and judged as the local route judges code's call; its line, said by code, is its reply.
+//
 // Both routes start with what the app does first: the meaning table (meaning.mjs) on the local route, as the sidecar
 // runs it before choosing a route; the sidecar itself on Claude's route (the meaning table, done words, find). An action
 // taken by code reaches the checks as `action:<key>`; one the local model's action tool took (turn 3), as the tool's name.
@@ -133,7 +137,7 @@ async function localRoute() {
       const text = filled ?? said;
       const send = async (words, history) => {
         const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null });
-        return liteRequest({ chat: (body) => { if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`); return chat({ address, body }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true });
+        return liteRequest({ chat: (body) => { if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`); return chat({ address, body }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id) });
       };
       let out = await send(text), first = null;
       // the answer to a question after the model (code's check, or the model's own), as his next request
@@ -306,7 +310,8 @@ async function claudeRoute() {
       const canon = () => Object.fromEntries(S.memory().commitments.map((c) => [c.id, TODOS.find((t) => t.title === c.text)?.id ?? c.id]));
       for (const [k, [said, check]] of SETS[set].entries()) {
         if (REAL && S.requests() >= MAX) { console.log(`STOP: ${S.requests()} requests in this set`); break; }
-        const doneBefore = new Set(S.memory().commitments.filter((c) => c.status === 'done').map((c) => c.id));
+        const doneBefore = new Set(S.memory().commitments.filter((c) => c.status === 'done').map((c) => c.id)), idsBefore = new Set(S.memory().commitments.map((c) => c.id));
+        const openedBefore = fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8') : '';
         const n0 = S.lines('request_done').length, r0 = S.lines('request').length, logMark = S.log().length, t0 = Date.now();
         const answer = ANSWERS[set]?.[k] ?? null, q0 = S.requests();
         let from = await S.typed(said);
@@ -353,9 +358,19 @@ async function claudeRoute() {
         if (meaning) code = { n: `action:${meaning}`, a: {} };
         else if (/\sdone_by_code /.test(log) && newlyDone.length) code = { n: 'update_commitment', a: { id: ids[newlyDone[0].id] ?? newlyDone[0].id, status: 'done' } };
         else if (/\sfind_file /.test(log) && !calls.length) code = { n: 'find_files', a: { name: said } };
-        const reply = S.page(from0).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim();
-        const { r, outcome, extra = 0 } = code ? { r: code, outcome: judge(set, k, check, { r: code, code: true }) } : judgeClaude(set, k, check, { calls, asks: asks.map((x) => x.text), reply: answeredTyped ? S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() : reply, answered: pieceAnswered });
-        const row = { route: 'claude', set, k, said, outcome, extra, by: code ? (meaning ? 'meaning' : 'code') : 'model', r, calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
+        // round 2, item 6: a request code did alone (code_did, with the tool and its times; a new to-do's words from memory,
+        // an app's name from the stand-in open); its line, said by code, is the reply
+        const did = log.split('\n').filter((l) => l.includes(' code_did ')).map((l) => JSON.parse(l.slice(l.indexOf('{')))).at(-1) ?? null;
+        let codeCall = null;
+        if (did && !usage && !code) {
+          const made = S.memory().commitments.find((c) => !idsBefore.has(c.id));
+          const target = (fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8') : '').slice(openedBefore.length).trim().split('\n').at(-1)?.replace(/^(?:-g\s+)?-a\s+/, '') ?? '';
+          if (did.ok && did.tool) codeCall = { n: did.tool, a: mapId({ ...(did.tool === 'remember_commitment' && made ? { text: made.text } : {}), ...(did.tool === 'open' ? { target } : {}), ...(did.args ?? {}) }), ok: true };
+        }
+        const codeSays = did && !usage ? S.page(from0).filter((m) => m.kind === 'say').map((m) => m.text).join(' ').trim() : '';
+        const reply = S.page(from0).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() || codeSays;
+        const { r, outcome, extra = 0 } = code ? { r: code, outcome: judge(set, k, check, { r: code, code: true }) } : did?.by === 'ask' && !usage && !code ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: codeSays }) } : codeCall || (did && !usage) ? judgeClaude(set, k, check, { calls: codeCall ? [codeCall] : [], asks: asks.map((x) => x.text), reply, answered: pieceAnswered }) : judgeClaude(set, k, check, { calls, asks: asks.map((x) => x.text), reply: answeredTyped ? S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() : reply, answered: pieceAnswered });
+        const row = { route: 'claude', set, k, said, outcome, extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
         rows.push(row); console.log(JSON.stringify(row));
         await sleep(1500);
       }

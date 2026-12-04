@@ -10,9 +10,15 @@
 //   - A day: Today (until the working day ends), Tomorrow, then the next weekday names. A time: the next free starts
 //     in that day's plan (free(day, minutes, n), the calendar's), or in today's (a reminder; tomorrow's once today's
 //     working day is over). A length: 30 minutes, an hour, two hours. The last button, "Never mind", changes nothing.
+//   - Round 2, item 6 (the owner, 2026-12-04): which to-do, for a block moved or taken off and a due day, as the done
+//     words have it (whichToDo): "it" or "that" (the caller works out which, as for the done words), a title two or
+//     three open to-dos share, or one to three near what was heard (the word list's to-dos). The spoken question holds
+//     no title; the buttons hold the titles, a private to-do's as "A private to-do". The pick completes his sentence
+//     with the to-do's whole title.
 //   - What is said counts only when it is a button's label, "the first" to "the third", "never mind", or a piece that
 //     completes his sentence by checks.mjs's own reading (placeTimes); anything else leaves the question open.
 import { dayFrom } from './calendar.mjs';
+import { nearTitles } from './hearing.mjs';
 import { QUESTIONS, decideAction, nameAside, normal, placeTimes, readPlaces } from './checks.mjs';
 import { hm, WEEKDAYS } from './when.mjs';
 
@@ -38,7 +44,7 @@ export function missingPiece(said, { items = [], now = Date.now(), dayStart = 54
   const t = nameAside(normal(said), name);
   let action = null, title = '';
   const d = decideAction(said, { items, ...hours, name });
-  if (d?.action === 'remind' || d?.action === 'due') { action = d.action; title = d.action === 'due' ? d.title?.title ?? '' : ''; }
+  if (d?.action === 'remind' || d?.action === 'due' || d?.action === 'book') { action = d.action; title = d.action === 'remind' ? '' : d.title?.title ?? ''; }
   else if (!d && (BOOK.test(t) || PUT.test(t)) && !NOT_BOOK.test(t)) {
     const hit = toDoIn(t, items.filter((i) => (i.kind ?? 'commitment') === 'commitment'));
     if (hit) { action = 'book'; title = hit.words; }
@@ -105,4 +111,64 @@ function reminderOffers(free, now, dayEnd) {
   const n = new Date(now), today = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
   const left = n.getHours() * 60 + n.getMinutes() < dayEnd ? timeOffers(free, today, 30, now, 'today') : [];
   return left.length ? left : timeOffers(free, new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).getTime(), 30, now, 'tomorrow');
+}
+
+// ---- round 2, item 6: which to-do
+const WHICH_FRAMES = [
+  ['unbook', /^(?:take|get|move|put|clear) (?<slot>.+?) off (?:my|the) calendar$/],
+  ['unbook', /^(?:remove|clear) (?<slot>.+?) from (?:my|the) calendar$/],
+  ['move', /^(?:move|push|shift|reschedule) (?<slot>.+?) (?<rest>(?:to|from|until|till) .+)$/],
+  ['due', /^(?<slot>.+?)(?:'s| is) (?:now )?due (?<rest>.+)$/],
+  ['due', /^make (?<slot>.+?) due (?<rest>.+)$/],
+  ['due', /^(?:set|move|push|change) the deadline (?:for|of|on) (?<slot>.+?) to (?<rest>.+)$/],
+];
+const IT_SLOT = new Set(['it', 'that', 'that one', 'this', 'this one']);
+const TAIL = /(?:\s+(?:please|thanks|thank you|cheers))+$/;
+const bareOf = (x) => normal(x).replace(/^(?:the|my|a|an)\s+/, '').replace(/^(?:the )?(?:block|time|slot) for (?:the |my )?/, '');
+export const WHICH_QUESTION = 'Which one?';
+export const PRIVATE_LABEL = 'A private to-do';
+/** Which to-do his sentence means, when it asks to move a block, take one off the calendar or give a due day and names
+ *  the to-do as "it" or "that", by a title more than one open to-do has, or by words near one to three titles (near:
+ *  the to-dos whose titles may be heard near, as the done words have them). items: the open to-dos [{ id, title }].
+ *  → null (named whole and alone, or not one of these: the words go on as before), or { action, it: true } (the
+ *  caller works out which) | { action, which: [{ id, title }], near }, with fill(item) → his sentence completed with
+ *  the to-do's whole title. */
+export function whichToDo(said, { items = [], near = [], name = '' } = {}) {
+  const t = nameAside(normal(said), name).replace(new RegExp(`^${POLITE}`, 'u'), '').replace(TAIL, '').trim();
+  for (const [action, re] of WHICH_FRAMES) {
+    const m = re.exec(t);
+    if (!m) continue;
+    const slot = bareOf(m.groups.slot), rest = m.groups.rest ?? '';
+    if (!slot || /\b(?:and|then|also|remind me)\b/.test(rest)) return null;
+    const fill = (item) => (action === 'unbook' ? `Take ${item.title} off the calendar.` : action === 'move' ? `Move ${item.title} ${rest}.` : `${item.title} is due ${rest}.`);
+    if (IT_SLOT.has(slot) || IT_SLOT.has(normal(m.groups.slot))) return { action, it: true, fill };
+    const hits = [...new Map(items.filter((i) => i?.id && bareOf(i.title) === slot).map((i) => [i.id, i])).values()];
+    if (hits.length === 1) return null;
+    if (hits.length > 1) return { action, which: hits.slice(0, 3).map(({ id, title, private: p }) => ({ id, title, ...(p ? { private: true } : {}) })), near: false, fill };
+    const close = nearTitles(slot, near);
+    return close.length ? { action, which: close.map(({ id, title, private: p }) => ({ id, title, ...(p ? { private: true } : {}) })), near: true, fill } : null;
+  }
+  return null;
+}
+/** The buttons for which to-do: the titles (a private to-do's as PRIVATE_LABEL, numbered when there are more), then
+ *  "Never mind". */
+export function whichLabels(which) {
+  const priv = which.filter((x) => x.private).length;
+  let n = 0;
+  return [...which.map((x) => (x.private ? (priv > 1 ? `${PRIVATE_LABEL} (${++n})` : PRIVATE_LABEL) : x.title)), NEVER_MIND];
+}
+/** His answer to which to-do: a button's label or its words, "the first" to "the third", "never mind". → { kind:
+ *  'pick', row } | { kind: 'none' } | null */
+export function whichAnswer(text, which) {
+  const p = cleanAnswer(text).toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!p) return null;
+  if (NONE_WORDS.test(p) || /^none of (?:these|them)$/.test(p)) return { kind: 'none' };
+  const ord = /^(?:the )?(first|second|third|1st|2nd|3rd)(?: one)?$/.exec(p);
+  if (ord) return ORDINALS[ord[1]] < which.length ? { kind: 'pick', row: ORDINALS[ord[1]] } : null;
+  const labels = whichLabels(which).slice(0, -1).map((l) => l.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+  const exact = labels.indexOf(p.replace(/^(?:the|my) /, ''));
+  if (exact >= 0) return { kind: 'pick', row: exact };
+  const words = p.split(' ').filter((w) => !['the', 'my', 'one'].includes(w));
+  const hit = labels.map((l, i) => [i, l.split(' ')]).filter(([, own]) => words.length && words.every((w) => own.includes(w)));
+  return hit.length === 1 ? { kind: 'pick', row: hit[0][0] } : null;
 }

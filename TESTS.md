@@ -1121,6 +1121,22 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    reminder is set for tomorrow at 09:00.
 5. **Offline.** With the local route, say "remind me to call the plumber" and answer "at five": set, with no wait
    for the model.
+6. **Typed, not an answer.** Type "remind me to call the bank"; while the question is open, type "what's the
+   capital of Peru?": the question goes away and Jarvis answers the new question.
+
+### Requests that need no model (round 2, item 6, 2026-12-04)
+
+1. **A reminder.** On Claude's route, say "remind me in 20 minutes to call Anna": the line comes at once, and the
+   ledger has no new request ("what left the Mac today?" says the same count as before).
+2. **A to-do.** Type "add a to-do: buy milk by Friday": "Saved "Buy milk", due on Friday …", no request.
+3. **A block.** Say "book an hour for <a to-do, its whole title> tomorrow at 3": booked by code; Super Productivity
+   shows it.
+4. **A move.** Say "push <a to-do on today's calendar, its whole title> to tomorrow at 10": moved, no request.
+5. **Not code's.** Say "book a meeting with Anna about <a to-do's title> tomorrow at 3": it goes to Claude as before.
+6. **"It".** After 2, type "it's due on Monday": "Buy milk" is now due on Monday, no request.
+7. **Which one.** With two to-dos of the same title, say "make <that title> due on Friday": "Which one?" with both
+   as buttons; pick one: only that one changes.
+8. **Offline.** On the local route, 3 and 4 make no request to the local model either.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

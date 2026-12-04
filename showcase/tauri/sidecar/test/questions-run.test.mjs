@@ -126,7 +126,7 @@ try {
   from = await typed('tick it off');
   await waitFor((t) => done(t, 1), 20_000, '"it" with nothing to point at: to the model');
   assert.equal(anthropic.bodies.length, 1);
-  from = await typed('add a to-do to water the plants');
+  from = await typed('can you make me a to-do to water the plants'); // not the to-do frame: the model's (round 2, item 6: "add a to-do to …" is made by code)
   await waitFor((t) => done(t, 2), 20_000, 'a to-do made by a tool');
   // the owner's second queue, item 4: the model's call had that one tool, with a fixed-shape result: no second call
   assert.match(shown(from), /Saved: "Water the plants"(?:, sir)?\./, 'the line worded by code'); assert.equal(anthropic.bodies.length, 2, 'one call');

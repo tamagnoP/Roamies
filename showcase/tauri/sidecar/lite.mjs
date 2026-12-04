@@ -11,7 +11,7 @@
 // model is asked only for what it must supply (a to-do's or a note's free text). A reply that is a tool call written
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
-import { NOT_SAVED, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, updateLine } from './checks.mjs';
+import { NOT_SAVED, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
 import { isMissionControl } from './meaning.mjs';
@@ -201,8 +201,9 @@ export function writtenCall(reply) {
 }
 export const WRITTEN_CALL = 'I couldn\'t do that here. Nothing was changed.';
 export const WRITTEN_CALL_AFTER = 'I couldn\'t do the rest of that here; nothing more was changed.';
-/** The actions code decided that need nothing from the model: done by code alone (show is a read and never asks). */
-export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show'];
+/** The actions code decided that need nothing from the model: done by code alone (show is a read and never asks).
+ *  Round 2, item 6: a block booked for an open to-do and a block moved, too. */
+export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move'];
 
 /** What a call runs when code decided the action (checks.mjs's DECIDED): code's tool, with the to-do whose whole
  *  title is in his sentence (a change to a to-do is decided only then), the app as he named it, and the model's text
@@ -212,7 +213,7 @@ function decidedCall(d, name, a) {
   switch (d.tool) {
     case 'remember_commitment': return { text: a.text ?? a.content ?? a.todo ?? '' };
     case 'update_commitment': return { todo, ...(d.status ? { status: d.status } : {}) };
-    case 'unschedule_block': return { todo };
+    case 'unschedule_block': case 'schedule_block': case 'move_block': return { todo };
     case 'write_note': return name === 'write_note' ? a : { title: a.title ?? a.todo ?? 'Note', content: a.content ?? a.text ?? '' };
     case 'open': return { app: d.app ?? a.app ?? '' };
     default: return a;
@@ -231,38 +232,59 @@ function decidedCall(d, name, a) {
  *  (the change shown for a yes), action (by 'action': 'open_mission_control', for open naming Mission Control; code
  *  opens Roamies' own window),
  *  noStreamRetries, usage: [per model call], firstMs } */
-export async function liteRequest({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '' }) { // persona: its name, which may come before "remind me" and the other frames
+/** Round 2, item 6 (the catalogue plan's point 4): a request code does alone, before any model, on both routes (the
+ *  local route's liteRequest, Claude's route in sidekick.mjs): when code knows the action and all its pieces, code
+ *  runs the tool through run (createLiteRunner's, the real tools) and words the line; no model is asked.
+ *    - a reminder code can read whole (reminderByCode); a new to-do (todoByCode);
+ *    - an action code decided that needs nothing from the model (the owner, 2026-11-27; BY_CODE_ALONE): code's tool
+ *      with the to-do whose whole title is in his sentence, his times placed by code, the app as he named it; saved at
+ *      once. A day looked up ("what's on Friday?") is worded from show_day's result.
+ *  blocked(id): whether that to-do has a block (a move needs one). → null (not code's: the model's), or { by: 'code'
+ *  (done, or the tool's failure said), 'ask' (a question worded by code; nothing saved), 'action' (open naming
+ *  Mission Control: out.action), reply, calls: [{ name, args, ok, by: 'code', asked }], action } */
+export async function codeRequest({ said, run, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], persona = '', blocked = () => false, check = null }) {
+  const c = check ?? createRequestCheck({ said, now, hours, items, name: persona, blocked });
+  const place = (n, a, o) => c.place(n, a, o);
+  const calls = [];
+  const done = (by, reply, more = {}) => ({ by, reply, calls, ...more });
+  const failed = (res, what) => `That didn't work: ${String(res.text || what).replace(/[.\s]+$/, '')}. ${NOT_SAVED}`;
+  // A reminder code can read whole, and a new to-do: made by code.
+  const mine = reminderByCode(said, { items, now, ...hours, name: persona });
+  const todo = mine ? null : todoByCode(said, { items, now, ...hours, name: persona });
+  if (todo?.ask) { calls.push({ name: 'remember_commitment', args: {}, ok: false, by: 'code', asked: true }); return done('ask', todo.ask); }
+  const made = mine ? { text: mine.text, action: 'remind', due: mine.due } : todo ? { text: todo.text, action: 'todo', due: todo.due } : null;
+  if (made) {
+    const res = await run('remember_commitment', { text: made.text }, () => ({ action: made.action, places: { due: made.due } }));
+    calls.push({ name: 'remember_commitment', args: { text: made.text }, ok: !!res.ok, by: 'code' });
+    if (!res.ok) return done('code', failed(res, made.action === 'remind' ? 'the reminder was not saved' : 'the to-do was not saved'));
+    c.result('remember_commitment', res);
+    return done('code', c.lines.join(' '));
+  }
+  const d0 = c.decided;
+  if (!(d0 && BY_CODE_ALONE.includes(d0.action) && (d0.action === 'show' || d0.action === 'open' ? true : !!d0.title))) return null;
+  const callName = d0.tool, callArgs = d0.action === 'show' ? {} : decidedCall(d0, callName, {});
+  const act = actionCall(callName, callArgs);
+  if (act) { calls.push({ name: act, args: {}, ok: true, by: 'code' }); return done('action', '', { action: act }); }
+  const res = await run(callName, callArgs, place);
+  calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}) });
+  if (res.ask) return done('ask', res.ask);
+  if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${String(res.text || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));
+  if (d0.action === 'show') return done('code', dayReply(res.text) || 'Nothing is on the calendar that day.');
+  c.result(callName, res);
+  return done('code', c.lines.join(' ') || 'Done.');
+}
+
+export async function liteRequest({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false }) { // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history });
   const messages = [system, { role: 'user', content: newest }];
   const out = { reply: '', by: 'model', calls: [], noStreamRetries: 0, usage: [], firstMs: null };
-  const check = createRequestCheck({ said, now, hours, items, name: persona });
+  const check = createRequestCheck({ said, now, hours, items, name: persona, blocked });
   const place = (n, a, o) => check.place(n, a, o);
-  // A reminder code can read whole: made by code, with no model call.
-  const mine = reminderByCode(said, { items, now, ...hours, name: persona });
-  if (mine) {
-    const res = await run('remember_commitment', { text: mine.text }, () => ({ action: 'remind', places: { due: mine.due } }));
-    out.calls.push({ name: 'remember_commitment', args: { text: mine.text }, ok: !!res.ok, by: 'code' });
-    if (res.ok) { check.result('remember_commitment', res); out.by = 'code'; out.reply = check.lines.join(' '); return out; }
-    out.by = 'code'; out.reply = `That didn't work: ${res.text || 'the reminder was not saved'}. ${NOT_SAVED}`; return out;
-  }
   let lastRead = '', seeded = false;
   const done = (by, reply) => { out.by = by; out.reply = reply; return out; };
-  // An action code decided that needs nothing from the model (the owner, 2026-11-27): code's tool with the to-do whose
-  // whole title is in his sentence, his times placed by code, the app as he named it; saved at once, its line worded
-  // by code, no model call. A day looked up ("what's on Friday?") is worded by code from show_day's result.
-  const d0 = check.decided;
-  if (d0 && BY_CODE_ALONE.includes(d0.action) && (d0.action === 'show' || d0.action === 'open' ? true : !!d0.title)) {
-    const callName = d0.tool, callArgs = d0.action === 'show' ? {} : decidedCall(d0, callName, {});
-    const act = actionCall(callName, callArgs);
-    if (act) { out.calls.push({ name: act, args: {}, ok: true, by: 'code' }); out.action = act; return done('action', ''); }
-    const res = await run(callName, callArgs, place);
-    out.calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}) });
-    if (res.ask) return done('ask', res.ask);
-    if (!res.ok) return done('code', `That didn't work: ${String(res.text || 'it failed').replace(/[.\s]+$/, '')}. ${d0.action === 'show' ? '' : NOT_SAVED}`.trim());
-    if (d0.action === 'show') return done('code', dayReply(res.text) || 'Nothing is on the calendar that day.');
-    check.result(callName, res);
-    return done('code', check.lines.join(' ') || 'Done.');
-  }
+  // Round 2, item 6: what code does alone, with no model call (codeRequest).
+  const coded = await codeRequest({ said, run, now, hours, items, persona, blocked, check });
+  if (coded) { out.calls.push(...coded.calls); if (coded.action) out.action = coded.action; return done(coded.by, coded.reply); }
   // Feature 14: reading a file he named, decided by code ("read segment.py"): code reads it first (the file tool finds
   // it by name in his folders); the model only words the answer. What the tool refuses is said as it is.
   if (check.decided?.action === 'read') {

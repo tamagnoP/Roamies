@@ -26,14 +26,17 @@ assert.deepEqual(ran.pop(), ['remember_commitment', { text: 'pick up the parcel'
 assert.equal(fake.requests.length, 0); assert.deepEqual(lines.map((l) => [l.kind, l.where]), [['warmup', 'mac']], 'the warm-up is in the ledger');
 // a change the model chose: shown, and with no answer nothing is saved
 fake.answers.push({ calls: [['move_block', { todo: 'Budget review' }]] });
-out = await route.request('Move the budget review to tomorrow at 10.');
+out = await route.request('Change the budget review to tomorrow at 10.');
 assert.deepEqual([out.by, out.reply, asked.pop(), ran.length], ['unanswered', 'Nothing was changed.', 'Move the block for "Budget review" to tomorrow at 10:00?', 0]);
 assert.deepEqual(lines.at(-1).kind, 'request'); assert.equal(lines.at(-1).where, 'mac'); assert.ok(lines.at(-1).tokens.cacheRead > 0);
 assert.ok(!JSON.stringify(lines).includes('Budget'), 'no content in the ledger');
 // with a yes: saved through the real tool, and the calendar's own line without its ids
 answer = true; fake.answers.push({ calls: [['move_block', { todo: 'Budget review' }]] });
-out = await route.request('Move the budget review to tomorrow at 10.');
+out = await route.request('Change the budget review to tomorrow at 10.');
 assert.deepEqual(ran.pop(), ['move_block', { todo: 'k3f9', date: 'tomorrow', start: '10:00' }]); assert.equal(out.reply, 'done move_block');
+// round 2, item 6: a block on the calendar moved by code, named whole with all its times: no request, no question
+{ const n = fake.requests.length; asked.length = 0; out = await route.request('Move the budget review to tomorrow at 11.');
+  assert.deepEqual([out.by, fake.requests.length - n, asked.length, ran.pop()], ['code', 0, 0, ['move_block', { todo: 'k3f9', date: 'tomorrow', start: '11:00' }]]); }
 // a read: never asked; the model's answer after it
 asked.length = 0; fake.answers.push({ calls: [['show_day', {}]] }, { content: 'On Friday you have the lab meeting at nine.' });
 out = await route.request('Anything on Friday I should know about?');
@@ -45,12 +48,12 @@ assert.deepEqual([out.reply, out.by, fake.requests.length - before], ['Friday: 0
 // its own history goes with the next request, as text after the fixed opening
 fake.answers.push({ content: 'Hello.' });
 await route.request('Hi.');
-assert.match(fake.requests.at(-1).transient_context, /^Earlier in this conversation:\nOffice: Move the budget review to tomorrow at 10\.\nYou: Nothing was changed\./); assert.equal(fake.requests.at(-1).transient_context.match(/^Office: /gm).length, 5, 'its last 4 exchanges (local.historyExchanges), then what he said');
+assert.match(fake.requests.at(-1).transient_context, /^Earlier in this conversation:\nOffice: Change the budget review to tomorrow at 10\.\nYou: done move_block\nOffice: Move the budget review to tomorrow at 11\./); assert.equal(fake.requests.at(-1).transient_context.match(/^Office: /gm).length, 5, 'its last 4 exchanges (local.historyExchanges), then what he said');
 assert.ok(!fake.requests.some((b) => JSON.stringify(b.messages[0]).includes('Earlier')), 'the opening never changes');
 // local.confirmChanges false: saved at once
 s = settings({ confirmChanges: false }); answer = null; asked.length = 0;
 fake.answers.push({ calls: [['move_block', { todo: 'Budget review' }]] });
-await route.request('Move the budget review to tomorrow at 10.');
+await route.request('Change the budget review to tomorrow at 10.');
 assert.equal(asked.length, 0); assert.equal(ran.pop()[0], 'move_block');
 // a tool-less request (part two, a briefing, a private summary): no tools, its own ledger kind, private when it is
 fake.answers.push({ content: 'You have three to-dos and two blocks today.' });

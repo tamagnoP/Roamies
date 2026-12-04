@@ -69,7 +69,7 @@ import { PART_TWO_SECONDS, createHandover, handoverInput, handoverPrompt, isHand
 import { WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, voiceFor as kokoroVoiceFor } from './kokorovoice.mjs'; // Local-only build (feature 16): the natural voice
 import { PERSONA_DEFAULT, addressRule, createAddressClock, nameRule, opening, personaText, restyle, unaddressed } from './persona.mjs'; // Local-only build (feature 21a): the personality
 import { createAnswers, firstButton, isFillerOnly } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
-import { createCalendar, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
+import { createCalendar, dayFrom, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
 import { COMPANY_OFF_LINE, COMPANY_ON_LINE, COMPANY_STILL_LINE, companyAsk, createCompany } from './company.mjs'; // Local-only build (feature 44): company
 import { createLayingOut, layLine, SHOW_CHOICES } from './layingout.mjs'; // Local-only build (feature 45): laying things out
 import { SETTLE_SECONDS, createWelcome, welcomeLine } from './welcome.mjs'; // Local-only build (feature 43): welcome back
@@ -88,7 +88,8 @@ import { localAddress } from './local.mjs'; // Local-only build: Mission Control
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, nearQuestion, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
-import { missingPiece } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes
+import { WHICH_QUESTION, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
+import { codeRequest, createLiteRunner } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { looseName, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
 import { ROW_OF_MEANING, TODO_ARGS, byTitle, countDays, countUse, doesOf, measureTools, toolsSnapshot } from './catalogue.mjs'; // Local-only build (round 2, item 2): the tool catalogue
@@ -1824,7 +1825,16 @@ function requestLost(byVoice, refused) {
 // piece it needs is missing (a day, a time, a length): code asks with buttons and no model is called (pieces.mjs).
 // The answer, clicked, said or typed, completes his sentence, which then goes on as if he had said it whole; "Never
 // mind" changes nothing. No question or button holds a to-do's title. → true when asked (the words go no further).
-let pieceOpen = false;
+let pieceOpen = false, pieceCtl = null;
+/** Round 2, item 5 (the owner, 2026-12-04): typed while code's question for a piece or a to-do is open: the answer
+ *  when it is one (true); anything else drops the question, as "never mind" does, and goes on as a new request. */
+function pieceTyped(text) {
+  if (!pieceOpen) return false;
+  if (answers.taken(text)) return true;
+  logLine('piece_dropped', {});
+  pieceCtl?.abort();
+  return false;
+}
 function pieceAsked(text, byVoice) {
   let m = null;
   try {
@@ -1839,13 +1849,81 @@ function pieceAsked(text, byVoice) {
 }
 async function askPiece(text, m, byVoice) {
   let a = null;
-  pieceOpen = true;
-  try { a = await answers.ask({ placeholder: m.question, spoken: m.question, choices: m.choices, clicks: m.clicks, hint: m.hint, parse: m.parse }); } catch (e) { if (e?.name !== 'Unanswered') throw e; } finally { pieceOpen = false; }
+  pieceOpen = true; const ctl = pieceCtl = new AbortController();
+  try { a = await answers.ask({ placeholder: m.question, spoken: m.question, choices: m.choices, clicks: m.clicks, hint: m.hint, parse: m.parse }, ctl.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; } finally { pieceOpen = false; if (pieceCtl === ctl) pieceCtl = null; }
+  if (ctl.signal.aborted) return; // dropped for what he typed, which goes on as his request
   logLine('piece_answer', { by: a?.kind ?? 'nobody' });
   if (a?.kind === 'none') { flow.endNow('none'); return; } // nothing is changed, nothing said
   const filled = m.fill(a);
   if (!filled) { flow.settle(); return; } // no answer: nothing is changed
   enqueue(filled, { interrupt: true, byVoice });
+}
+// Round 2, item 6 (the owner, 2026-12-04): which to-do, for a block moved or taken off and a due day, as the done
+// words have it (pieces.mjs, whichToDo): "it" and "that" by the done words' levels (itLevels, whichIt), the first that
+// gives exactly one wins; a title two or three to-dos share, or near titles, asked with buttons ("Which one?", no
+// title spoken; a private to-do's button says so). The pick, or the one "it" means, completes his sentence with the
+// whole title, which then goes on (a missing piece asked, code, or the model). → true when taken.
+function whichAsked(text, byVoice) {
+  let w, items;
+  try { items = openCommitments().map((c) => ({ id: c.id, title: c.text, ...(c.private ? { private: true } : {}) })); w = whichToDo(text, { items, near: nearItems(items), name: personaName() }); } catch { return false; }
+  if (!w) return false;
+  const target = w.it ? whichIt(itLevels(items)) : w;
+  if (!target) return false; // "it" with nothing to point at: the words go on as before
+  if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
+  logLine('which_by_code', { action: w.action, how: w.it ? 'it' : w.near ? 'near' : 'title', asked: !!target.which });
+  askWhich(w, target, byVoice).catch((e) => { pieceOpen = false; console.error('which', e?.name ?? 'error'); flow.settle(); });
+  return true;
+}
+async function askWhich(w, target, byVoice) {
+  let t = target;
+  if (t.which) {
+    const choices = whichLabels(t.which);
+    let a = null;
+    pieceOpen = true; const ctl = pieceCtl = new AbortController();
+    try { a = await answers.ask({ placeholder: WHICH_QUESTION, spoken: WHICH_QUESTION, choices, clicks: [...t.which.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "never mind"', parse: (s) => whichAnswer(s, t.which) }, ctl.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; } finally { pieceOpen = false; if (pieceCtl === ctl) pieceCtl = null; }
+    if (ctl.signal.aborted) return;
+    logLine('which_answer', { by: a?.kind ?? 'nobody' });
+    if (a?.kind === 'none') { flow.endNow('none'); return; }
+    if (a?.kind !== 'pick') { flow.settle(); return; }
+    t = t.which[a.row];
+  }
+  const filled = w.fill(t);
+  pickedFor = { base: filled.replace(/\.$/, ''), id: t.id };
+  if (!pieceAsked(filled, byVoice)) enqueue(filled, { interrupt: true, byVoice });
+}
+// The to-do picked (or that "it" meant), for the sentence it completed: when two to-dos share its title, code's tools
+// and the local route see that one only. Taken once.
+let pickedFor = null;
+function pickedOnly(text) { const p = pickedFor; pickedFor = null; return p && String(text).startsWith(p.base) ? p.id : null; }
+const withPicked = (items, id) => { const mine = id && items.find((i) => i.id === id), k = (x) => String(x ?? '').toLowerCase().replace(/\s+/g, ' ').trim(); return mine ? items.filter((i) => i.id === id || k(i.title) !== k(mine.title)) : items; };
+// Round 2, item 6 (the catalogue plan's point 4): on Claude's route, a request code can do alone (lite.mjs,
+// codeRequest, as on the local route): a reminder or a to-do read whole, a due day, done, off the calendar, a block
+// booked or moved for a to-do named whole with all its times, an app opened, a day looked up. Code runs the real tool
+// (the same tools and checks; a to-do made private is found too, since nothing reaches Claude) and says code's line;
+// no request is made and nothing is sent. Logged as code_did with the tool and the times only, never words. → true
+// when code did it (or asked).
+async function codeDid(text, byVoice) {
+  let out = null, lastRun = null;
+  try {
+    const c = settingsNow().calendar, open = openCommitments(), b = tryv(() => cal.blocks(), {}) ?? {};
+    const items = withPicked(open.map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment' })), pickedOnly(text));
+    const planOf = async (day) => { const d = dayFrom(day, Date.now()); if (!d) return []; const t0 = d.getTime(); return Object.entries(b).filter(([, x]) => x && x.start >= t0 && x.start < t0 + 864e5).map(([id, x]) => ({ todo: id, title: open.find((o) => o.id === id)?.text ?? '', start: x.start, minutes: x.minutes })); };
+    const dueOf = async (id) => { const x = open.find((o) => o.id === id); return typeof x?.due === 'number' ? { ms: x.due, dayOnly: false } : null; };
+    const real = (name) => { const t = tools.find((x) => x.name === name); return t ? { execute: (a, ctx) => { lastRun = { name, args: a }; return t.execute(a, { ...ctx, seePrivate: true, heard: text }); } } : null; };
+    const blockLine = (name) => async (a) => { const r = String(await real(name).execute(a, {}) ?? ''); return { text: r, say: r.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim() }; };
+    const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf });
+    reqSeq++; // "it" after this: the to-do code touched (doneAsked, whichAsked)
+    out = await codeRequest({ said: text, run, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, items, persona: personaName(), blocked: (id) => !!b[id] });
+  } catch (e) { console.error('code did', e?.name ?? 'error'); return false; }
+  if (!out) return false;
+  for (const call of out.calls) if (!call.asked) codeUsed(call.name);
+  const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content'].includes(k)));
+  const ran = out.calls.at(-1);
+  logLine('code_did', { tool: ran?.name ?? null, by: out.by, ok: !!ran?.ok, ...(lastRun ? { args: shown(lastRun.args) } : {}) });
+  if (out.action === 'open_mission_control') { logLine('mission_phrase', { open: true, by: 'code' }); send({ type: 'mission_show' }); flow.settle(); return true; }
+  if (out.reply) aloud(sir(out.reply), out.by === 'code' && ran?.ok ? 'happy' : 'concerned');
+  flow.settle();
+  return true;
 }
 // A next-step button on a drawing: ask sends its words as a new request; open and copy are checked again first.
 function onInkButton(part) {
@@ -2155,7 +2233,7 @@ process.on('exit', () => { try { modelServer.stop('quit'); } catch { /* not runn
 const localRoute = createLocalRoute({
   settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)),
   tool: (name) => tools.find((t) => t.name === name) ?? null,
-  todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null })),
+  todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment' })),
   blocks: () => cal.blocks(),
   readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },
   confirm: async ({ question }) => {
@@ -2211,7 +2289,7 @@ async function localPrompt(text, byVoice, why, priv) {
     if (cant) { reply = cant; logLine('local_refused', { why: 'cant' }); }
     else {
       privateRequest = !!priv;
-      const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, onEvent: () => watchdog.event(reqNow) }).finally(() => { privateRequest = false; });
+      const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow) }).finally(() => { privateRequest = false; });
       localLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2
       if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = out.reply; first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
@@ -2461,6 +2539,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (route === 'skip' && briefing) return localBriefing(briefing, byVoice); // answer 9: worded by the local model
   if (route === 'skip') { logLine('local_system_skipped', { kind }); return; } // an instruction for Claude while it isn't used: not sent
   if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : 'offline', priv); }
+  if (ownAsk && !briefing && kind === 'request' && !image && await codeDid(text, byVoice)) return; // round 2, item 6: no request
   const backLine = announcer.before('claude');
   if (backLine) { say(backLine, 'happy'); if (byVoice || flow.spoken()) voiceLine(forVoice(backLine)); }
   ownWords = briefing || text.startsWith('(') ? '' : text; ownTurn++; // Local-only build (feature 18): for item_dealt_with; feature 14: the file tools and edit_note
@@ -3307,8 +3386,8 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim() && isFillerOnly(text, personaWords())) { logLine('filler_dropped', { by: 'typed' }); return; } // the owner, 2026-11-28 21:26: never sent
   if (text?.trim()) releaseCard(); if (text?.trim()) layout.heard(text); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about; feature 45: a block whose to-do he named isn't laid out soon after (memory only)
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
-  if (text?.trim() && pieceOpen && answers.heard(text)) return; // round 2, item 5: typed while code asks for a missing piece: the answer
-  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else if (!pieceAsked(text.trim(), false)) enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
+  if (text?.trim() && pieceTyped(text)) return; // round 2, items 5 and 6: typed while code asks for a piece or a to-do: the answer, else a new request
+  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (whichAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else if (!pieceAsked(text.trim(), false)) enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
   if (onboarding) return;
@@ -3433,6 +3512,8 @@ async function onSpoken(heardText, area, window = null, alts = []) {
   if (!area?.file && meaningTaken(text, true, alts)) return;
   // The owner, 2026-11-28 21:26: "tick it off" and the other done words (donewords.mjs): by code, no model asked.
   if (!area?.file && doneAsked(text, true)) return;
+  // Round 2, item 6: "move it", "take that off the calendar", a title several to-dos have: which to-do, by code.
+  if (!area?.file && whichAsked(text, true)) return;
   // Local-only build (feature 40): "where is budget.xlsx?" and the like: answered by code from Spotlight, no model asked.
   const fq = area?.file ? null : finder.ask(text, personaName());
   if (fq) { ui({ kind: 'heard' }); flow.start(); findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); return; }
