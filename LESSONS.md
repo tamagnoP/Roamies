@@ -259,7 +259,7 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   files); before a merge into the main tree, `git diff --stat` for anything that isn't source. Restored from
   `~/Documents/Roamies-test` (same lockfile; nothing downloaded).
 
-### A force-push of a stacked branch (round 2, item 7, 2026-12-04)
+## A force-push of a stacked branch (round 2, item 7, 2026-12-04)
 
 - **What went wrong:** `model-yes` (stacked on `rest-of-39`) was pushed, then rebased onto `round-2` after the ROADMAP
   commits, and pushed again with `-f`, against "do not force-push".
