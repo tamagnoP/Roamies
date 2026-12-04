@@ -2804,6 +2804,11 @@ request fails with a network error before any reply; and in private mode. A slow
   what it must supply: a new to-do's or a note's own text, or the answer about a file it read. Times, days and
   lengths are read by code from what you said, never taken from the model. A hand-off to pi, the screen, drawing and
   clicking are refused by a line.
+- **The local tool groups** (round 2, item 8; the catalogue plan's step 3; branch `local-groups`, kept as a patch).
+  Code picks the tools the local model is offered by your words, from the catalogue's words per group (`groups` in
+  `catalogue.json`): calendar and to-dos (7 tools), notes (4) or files and apps (3); none of the words, or more than one
+  group's, all 14, as before. The model never picks a group. The warm-up warms the four openings and notes whether each
+  is still reused after a request with a tool round in the calendar group.
 - **A tool call written out as text** (the owner, 2026-11-27). When the local model's reply is a tool call written as
   text instead of made (`unschedule_block{todo:…}`), it is never shown, spoken or run: the reply is "I couldn't do
   that here. Nothing was changed." (after a change that did run, its line, then "I couldn't do the rest of that here;
