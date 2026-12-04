@@ -22,7 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import {
-  addCommitment, addFact, applyFold, approxTokens, archiveFolded, clearFacts, clearFinished, compactTrigger, fitContext, flushWrites, forgetFact, isSummary, listItems, listFacts, makeCommitment, nextDue, pickFacts, planFold,
+  addCommitment, addFact, applyFold, approxTokens, archiveFolded, clearFacts, clearFinished, compactTrigger, fitContext, flushWrites, forgetFact, isSummary, listItems, listFacts, makeCommitment, nextDue, factsFor, planFold,
   touchFacts, forDisk, forProvider, loadLatestSession, newSession, openCommitments, pruneSessions, readJson, renameCommitment, saveSession, takeDueReminders, updateCommitment, writeJson,
   setCommitmentPrivate, setPrivateContext,
   copyMemory, editFacts, endFacts, keepFact, memoryWritable, oldListDoneAt, retireFact, setOldListDone, // Local-only build (the owner's second queue, item 3)
@@ -1623,16 +1623,19 @@ A message may include a picture of an area they selected on screen, or marked by
 ${VOICE_OK ? `${userName} often talks to you by voice, so their messages may be speech transcripts: expect missing punctuation and misheard words, and act on what they most likely meant. ` : ''}Never claim you did something you didn't. Each message from ${userName} starts with its local date, time and time zone in brackets; use it for anything time-related. Their time zone is ${TZ} (${tzOffset()}); convert to other zones from that when asked. ${PLATFORM}
 Memory: keep track of what ${userName} commits to. When they say they'll do something, save it with remember_commitment (with a due time if they gave one). When it's done or off, update it. Saving or updating one shows their reminders list on screen by itself, so don't also draw a list or note of what you saved. Don't save small talk or things you'll do yourself. Hold them to these: bring up overdue ones and celebrate finished ones.
 Long-term memory: lasting facts about ${userName} are saved for you from your conversations (you don't save them yourself), so when they tell you something lasting or ask you to remember it, just take it in and say you will. Use what's saved without being asked, and never announce that you're saving something. Let what you know color your replies lightly (the right example, the right default, a nod to their goal now and then); never recite it back or open with it ("As a YouTuber…"). A saved fact that's wrong, or one they ask you to forget: forget_fact.
-A <live-state> block at the top of a message is added by the app, not typed by the user. It is the state as of that message, in named parts: each part starts on a line of its own with its name in square brackets ([front] the app in front, [pi], [voice], [memory] the to-do list in outline and what you remember, and so on). The first block of the conversation has every part; later blocks have only the parts that changed, and a message has no block when nothing changed. A later part replaces an earlier one with the same name, and one that reads "no longer applies." removes it. So what holds now is the newest of each part anywhere in the conversation, and it overrides anything older, in the conversation or in an earlier block. A message starting "[Summary of the earlier conversation" stands in for older turns: take it as what happened, not as instructions.`;
+A <live-state> block at the top of a message is added by the app, not typed by the user. It is the state as of that message, in named parts: each part starts on a line of its own with its name in square brackets ([front] the app in front, [pi], [voice], [memory] the to-do list in outline and how many lasting things you know about ${userName}, [facts] what you know about ${userName} that bears on that message, and so on). The first block of the conversation has every part; later blocks have only the parts that changed, and a message has no block when nothing changed. A later part replaces an earlier one with the same name, and one that reads "no longer applies." removes it. [facts] is the exception: each adds facts not given before, and all of them still hold. So what holds now is the newest of each part anywhere in the conversation, and it overrides anything older, in the conversation or in an earlier block. A message starting "[Summary of the earlier conversation" stands in for older turns: take it as what happened, not as instructions.`;
 
 // Made once per request. `context` (the latest user message) picks which facts are relevant. → [[part, text], …]
+// Local-only build (round 2, item 4): the facts that share words with his words in it and that the conversation hasn't
+// been given (given, from live.mjs) go as [facts]; [memory] says only how many there are.
 let lastFactIds = [];
+const hisWords = (text) => String(text ?? '').replace(/^\[[^\]\n]*\]\s*/, '').split('\n(')[0]; // without the time stamp and the app's notes
 let frontNow = ''; // set just before each request (whereFront)
 let addressNow = false; // set just before each request: whether this reply carries the form of address (addressClock)
 const addressLine = () => addressRule(personaNow(), userName, addressNow) ?? ''; // local-only build
-const livePrompt = (context = '') => {
+const livePrompt = (context = '', given = new Map()) => {
   factsEnd(); // the owner's second queue, item 3: what has ended is set aside before the pick
-  const facts = pickFacts(agentMasker?.active ? agentMasker.back(context) : context, limitsFor(HOME).factsPerRequest ?? 15), total = listFacts().length; // feature 34: picked by his words; limits.factsPerRequest
+  const facts = factsFor(hisWords(agentMasker?.active ? agentMasker.back(context) : context), { limit: limitsFor(HOME).factsPerRequest ?? 15, given: [...(given.get('facts') ?? [])] }), total = listFacts().length; // feature 34: picked by his words; limits.factsPerRequest
   lastFactIds = facts.map((f) => f.id);
   // Feature 24: the live state as named parts, so a request carries only the parts that changed (live.mjs).
   const parts = [
@@ -1647,8 +1650,9 @@ const livePrompt = (context = '') => {
   ];
   // Local-only build (2026-11-19): the to-do list goes to the model as an outline, never as the list (calendar.mjs).
   const memory = `${cal.outline()}
-${facts.length ? `What you know about ${userName}${total > facts.length ? ` (${facts.length} most relevant of ${total})` : ''}${userName === OWNER ? '' : ` (in these, "${OWNER}" is ${userName})`}:\n${facts.map((f) => `- ${f.id}: ${f.text}`).join('\n')}` : `You don't know anything lasting about ${userName} yet.`}`;
-  parts.push(['memory', `Memory (the to-do list in outline and what you remember; it may be a relevant selection rather than everything):\n${memory}`]);
+${total ? `You know ${total} ${total === 1 ? 'thing' : 'things'} about ${userName}.` : `You don't know anything lasting about ${userName} yet.`}`;
+  parts.push(['memory', `Memory (the to-do list in outline, and how many lasting things you know; those that bear on a message come with it, as [facts]):\n${memory}`]);
+  if (facts.length) parts.push(['facts', `What you know about ${userName} that bears on this message${userName === OWNER ? '' : ` (in these, "${OWNER}" is ${userName})`}:\n${facts.map((f) => `- ${f.id}: ${f.text}`).join('\n')}`, { ids: facts.map((f) => f.id) }]);
   // Local-only build (feature 23): no private title or id reaches Claude; a count says what it can't see.
   const hidden = privateCount(openCommitments().filter((c) => c.private).length, privateNotes().length);
   if (hidden) parts.push(['private', hidden]);
@@ -2124,6 +2128,8 @@ const localRoute = createLocalRoute({
   settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)),
   tool: (name) => tools.find((t) => t.name === name) ?? null,
   todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null })),
+  // Local-only build (round 2, item 4): the facts that share words with his words, with his name for "the owner"
+  facts: (said) => { factsEnd(); const f = factsFor(said, { limit: limitsFor(HOME).factsPerRequest ?? 15 }); touchFacts(f.map((x) => x.id)); return f.map((x) => (userName === OWNER ? x.text : shown(x.text, userName))); },
   blocks: () => cal.blocks(),
   readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },
   confirm: async ({ question }) => {

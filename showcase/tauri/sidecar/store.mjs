@@ -470,6 +470,20 @@ export function pickFacts(context = '', limit = 40) {
   return facts.filter((f) => chosen.has(f.id));
 }
 
+// Local-only build (round 2, item 4): only the facts that share a word with the request (the word rule above) and that
+// the conversation hasn't been given (given: their ids), at most `limit`; none when none fits. The most words shared
+// first, then the most recently used; in the order kept. matchFacts takes the list, for the bench.
+export function matchFacts(facts = [], context = '', { limit = 15, given = [] } = {}) {
+  if (limit <= 0) return [];
+  const ctx = words(context), skip = new Set(given);
+  const chosen = new Set(facts.filter((f) => !f.retired && !skip.has(f.id)).map((f) => {
+    let hit = 0; for (const w of words(f.text)) if (ctx.has(w)) hit++;
+    return { f, hit, at: f.usedAt ?? f.updatedAt ?? f.createdAt ?? 0 };
+  }).filter((x) => x.hit > 0).sort((a, b) => b.hit - a.hit || b.at - a.at).slice(0, limit).map((x) => x.f.id));
+  return facts.filter((f) => chosen.has(f.id));
+}
+export const factsFor = (context, options) => matchFacts(loadMemory().facts, context, options);
+
 /** Marks facts as used (they were in the prompt for a turn), so useful ones stay near the top. */
 export function touchFacts(ids) {
   const now = Date.now(), set = new Set(ids);

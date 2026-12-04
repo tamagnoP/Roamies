@@ -7,7 +7,8 @@
 // OUT=<folder> (default /tmp/both) gets one JSON file per run. Nothing of the owner's is read or written.
 // BODIES=<file>, on the stand-in only: every request's body, one per line.
 // FACTS=1: the forty made-up lasting facts of bench/facts.mjs are in memory (round 2, item 4); off by default, so runs
-// made without them stay comparable.
+// made without them stay comparable. The local route gets those that bear on the request, as localroute.mjs gives them
+// (matchFacts, his name for "the owner", at most 15).
 //
 // Both routes start with what the app does first: the meaning table (meaning.mjs) on the local route, as the sidecar
 // runs it before choosing a route; the sidecar itself on Claude's route (the meaning table, done words, find). An action
@@ -67,6 +68,7 @@ async function localRoute() {
   const { chat } = await import('../local.mjs');
   const { createLiteRunner, liteRequest, liteState } = await import('../lite.mjs');
   const { liveCalls, liveCheck } = await import('../localserver.mjs');
+  const { matchFacts } = await import('../store.mjs'), { shown } = await import('../facts.mjs');
   const port = Number(process.argv[2] || 8099), address = `http://127.0.0.1:${port}/v1`, name = 'Office';
   const facts = { open: 14, today: 3, week: 6, overdue: 1, none: 4, plan: [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }] };
   const DUE = { k3f9: { ms: at(25, 0), dayOnly: true }, p2x7: { ms: at(27, 0), dayOnly: true } };
@@ -101,7 +103,7 @@ async function localRoute() {
         rows.push(row); console.log(JSON.stringify(row)); continue;
       }
       const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => said, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null });
-      const out = await liteRequest({ chat: (body) => chat({ address, body }), run, name, model, said, state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true });
+      const out = await liteRequest({ chat: (body) => chat({ address, body }), run, name, model, said, state: liteState({ name, now: NOW, facts, known: FACTS ? matchFacts(benchFacts(NOW), said, { limit: 15 }).map((f) => shown(f.text, name)) : [] }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true });
       const ms = performance.now() - t0, ran = seen.map((s) => ({ n: s.n, a: s.a })), shownCall = out.shown ? { n: out.shown.tool, a: out.shown.args } : null;
       const { r, outcome, extra } = judgeLocal(set, k, check, { out, ran, shownCall });
       const u = out.usage.filter(Boolean);
@@ -111,7 +113,7 @@ async function localRoute() {
     const mine = rows.filter((x) => x.set === set);
     console.log(`SET ${set} local: ${JSON.stringify(tally(mine))} of ${mine.length}; extra calls ${extras(mine)}`);
   }
-  return { route: 'local', model, rows };
+  return { route: 'local', model, facts: FACTS, rows };
 }
 
 // ---------- Claude's route ----------

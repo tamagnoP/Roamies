@@ -344,7 +344,7 @@ export const LIMITS = {
   fileMatches: { default: 50, min: 5, max: 500, whole: true }, // feature 14: matching lines (or files found) given back by one search or find
   filesPerRequest: { default: 10, min: 1, max: 50, whole: true }, // feature 14: reads (a part of a file, or a search's lines) in one request
   localFileChars: { default: 6000, min: 1000, max: 20_000, whole: true }, // feature 14: characters of a file in one read on the local route
-  factsPerRequest: { default: 15, min: 0, max: 40, whole: true, zero: 'no remembered fact is sent' }, // the owner's second queue, item 3: remembered facts sent with each request (the 5 newest, then those sharing words with the request, then the recently used)
+  factsPerRequest: { default: 15, min: 0, max: 40, whole: true, zero: 'no remembered fact is sent' }, // the owner's second queue, item 3: remembered facts sent with a request at most; round 2, item 4: only those sharing words with it, once in a conversation
   noteEditLines: { default: 40, min: 5, max: 200, whole: true }, // feature 14: changed lines shown in a note edit's bubble before "and N more lines"
   findMatches: { default: 8, min: 1, max: 20, whole: true }, // feature 40: matches on the card of a search for a file anywhere
   findSeconds: { default: 3, min: 1, max: 15 }, // feature 40: how long Spotlight is waited for

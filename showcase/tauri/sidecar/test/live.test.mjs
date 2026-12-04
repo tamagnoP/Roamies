@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GONE, LIVE_CLOSE, LIVE_OPEN, applied, blockOf, changes, createLiveBlocks, partsOf, pieced, readBlock, stripLive } from '../live.mjs';
+import { ADDING, GONE, LIVE_CLOSE, LIVE_OPEN, applied, blockOf, changes, createLiveBlocks, partsOf, pieced, readBlock, stripLive } from '../live.mjs';
 import { applyFold, fitContext, planFold } from '../store.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -158,6 +158,43 @@ const obj = (m) => Object.fromEntries(m);
   assert.ok(rule.includes('a message has no block when nothing changed'));
   // the log line says which parts and how many characters, never the text
   assert.ok(!/logLine\('live', \{[^}]*block/.test(side));
+}
+
+// ---- round 2, item 4: [facts] adds up: given once in a conversation, read from the blocks on its messages; never
+// compared, replaced or removed; none when nothing new fits
+{
+  assert.deepEqual(ADDING, ['facts']);
+  const FACTS = { a: 'apple pie', b: 'blue sky', c: 'cold tea' }, logs = [], asked = [];
+  const blocks = createLiveBlocks({
+    now: (text, given) => {
+      asked.push([...given.get('facts')]);
+      const fit = Object.keys(FACTS).filter((id) => text.includes(FACTS[id].split(' ')[0]) && !given.get('facts').has(id));
+      return [['front', '- In Safari.'], ['facts', fit.map((id) => `- ${id}: ${FACTS[id]}`).join('\n'), { ids: fit }]];
+    },
+    log: (d) => logs.push(d),
+  });
+  const u = (t) => ({ role: 'user', content: t }), r = { role: 'assistant', content: 'ok' };
+  let msgs = [u('[t1] apple and blue')];
+  let out = blocks.attach(msgs);
+  assert.match(out[0].content, /^<live-state>\nLive state \(current as of this moment; every part\):\n\[front\] - In Safari\.\n\[facts\] - a: apple pie\n- b: blue sky\n<\/live-state>\n\n\[t1\] apple and blue$/);
+  assert.deepEqual(logs.at(-1).parts, ['front', 'facts']);
+  msgs = [...msgs, r, u('[t2] apple and cold')];
+  out = blocks.attach(msgs);
+  assert.deepEqual(asked.at(-1), ['a', 'b'], 'given: what the earlier blocks hold');
+  assert.equal(out[2].content, `${LIVE_OPEN}\nLive state (only the parts that changed; every part not repeated here still holds as last given):\n[facts] - c: cold tea\n${LIVE_CLOSE}\n\n[t2] apple and cold`, 'only what is new; nothing else changed');
+  assert.equal(out[0].content, blocks.attach(msgs.slice(0, 1))[0].content, 'the earlier message kept its block');
+  msgs = [...msgs, r, u('[t3] apple blue cold')];
+  out = blocks.attach(msgs);
+  assert.equal(out[4].content, '[t3] apple blue cold', 'nothing new fits: no block, and nothing said removed');
+  assert.deepEqual(obj(pieced(out)), { front: '- In Safari.' }, 'what holds: the parts, without [facts]');
+  // the first message trimmed away: its facts can be given again
+  out = blocks.attach([...msgs.slice(2), r, u('[t4] apple')]);
+  assert.match(out.at(-1).content, /\[facts\] - a: apple pie\n/);
+  assert.deepEqual(asked.at(-1), ['c']);
+  // a fold or a fresh start clears them
+  blocks.clear();
+  out = blocks.attach([u('[t5] blue')]);
+  assert.match(out[0].content, /every part\):\n\[front\] - In Safari\.\n\[facts\] - b: blue sky\n/);
 }
 
 console.log('live state tests: passed');

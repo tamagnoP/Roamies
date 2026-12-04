@@ -193,6 +193,17 @@ assert.ok(FORGET_WORDS.every((w) => w === w.toLowerCase() && !/['’]/.test(w)))
   const picked = S.pickFacts('filler fact number 7', 15);
   assert.equal(picked.length, 15); assert.ok(picked.some((f) => f.text === 'filler fact number 151 about nothing'), 'the newest');
   assert.equal(S.pickFacts('', 0).length, 0);
+  // round 2, item 4: only those that share a word with his words and weren't given, at most the limit; none when none fits
+  const list = [{ id: 'a', text: 'The owner prefers short replies.', createdAt: 1 }, { id: 'b', text: 'The owner lives in Porto.', createdAt: 2 },
+    { id: 'c', text: 'The owner gives short talks in Porto.', createdAt: 3 }, { id: 'd', text: 'Porto again.', createdAt: 4, retired: { why: 'old' } }];
+  assert.deepEqual(S.matchFacts(list, 'Short replies from Porto, please').map((f) => f.id), ['a', 'b', 'c'], 'in the order kept');
+  assert.deepEqual(S.matchFacts(list, 'Short replies from Porto', { limit: 2 }).map((f) => f.id), ['a', 'c'], 'the most words shared first');
+  assert.deepEqual(S.matchFacts(list, 'Porto', { limit: 1 }).map((f) => f.id), ['c'], 'then the most recently used');
+  assert.deepEqual(S.matchFacts(list, 'Porto', { given: ['b', 'c'] }), [], 'given, or set aside: not again');
+  assert.deepEqual(S.matchFacts(list, 'What time is it?'), [], 'none fits: none');
+  assert.deepEqual(S.matchFacts(list, 'Porto', { limit: 0 }), []);
+  assert.deepEqual(S.factsFor('filler number 7', { limit: 3 }).length, 3);
+  assert.deepEqual(S.factsFor('quite different words', { limit: 3 }), []);
   // the list's "gone through", and the copy before the rewrite
   assert.equal(S.oldListDoneAt(), null); await S.setOldListDone(1234); assert.equal(S.oldListDoneAt(), 1234);
   await S.flushWrites();
@@ -263,6 +274,11 @@ assert.match(side, /system: memoryPrompt\(OWNER, selfName\(\)\)/); assert.match(
 assert.equal((side.match(/system: handoverPrompt\(OWNER, selfName\(\)\)/g) ?? []).length, 2, 'both routes');
 assert.doesNotMatch(side, /handoverPrompt\(userName\)|memoryPrompt\(userName\)|foldPrompt\(userName\)/);
 assert.match(side, /limitsFor\(HOME\)\.factsPerRequest/, 'Q19: the limit from settings.json');
+assert.match(side, /factsFor\(hisWords\(agentMasker\?\.active \? agentMasker\.back\(context\) : context\), \{ limit: limitsFor\(HOME\)\.factsPerRequest \?\? 15, given: \[\.\.\.\(given\.get\('facts'\) \?\? \[\]\)\] \}\)/, 'round 2, item 4: by his words, not given yet');
+assert.match(side, /facts: \(said\) => \{ factsEnd\(\); const f = factsFor\(said, \{ limit: limitsFor\(HOME\)\.factsPerRequest \?\? 15 \}\);/, 'the local route: the same pick');
+assert.doesNotMatch(side, /pickFacts\(/, 'the newest five no longer always go');
+{ const m = /const hisWords = (\(text\) => [^\n]*?); \/\//.exec(side); assert.ok(m); const hisWords = eval(m[1]);
+  assert.equal(hisWords("[Thursday 4 December 2026, 12:34:56 Europe/Lisbon] my cello lesson\n(The app's note on your last request: due 5 December.)"), 'my cello lesson', 'his words only: not the stamp or the app\'s notes'); }
 assert.match(side, /if \(f\.replaces && f\.replaces !== fact\.id && await retireFact\(f\.replaces, 'replaced'/, 'Q18: replaces sets aside');
 assert.doesNotMatch(side.slice(side.indexOf('async function learnFacts'), side.indexOf('async function memoryPass')), /forgetFact/, 'learning deletes nothing');
 assert.match(side, /gateTools\([^\n]*\{ forgetFact: forgetTool[,} ]/, 'K7: forget_fact narrowed in gateTools');

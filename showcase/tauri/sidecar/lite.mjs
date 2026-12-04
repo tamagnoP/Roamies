@@ -59,8 +59,9 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** The newest message's state line, labelled as the app's: the time, the to-do counts and today's blocks.
- *  facts: { open, today, week, overdue, none, plan: [{ title, todo, start, minutes }] } */
-export function liteState({ name, now = Date.now(), facts = null }) {
+ *  facts: { open, today, week, overdue, none, plan: [{ title, todo, start, minutes }] }; known: the remembered facts
+ *  that bear on his words, as sentences (round 2, item 4), none when none fits. */
+export function liteState({ name, now = Date.now(), facts = null, known = [] }) {
   const d = new Date(now);
   const when = `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const parts = [`Now: ${when}.`];
@@ -69,6 +70,7 @@ export function liteState({ name, now = Date.now(), facts = null }) {
     const hm = (ms) => { const x = new Date(ms); return `${pad(x.getHours())}:${pad(x.getMinutes())}`; };
     parts.push(facts.plan?.length ? `Today's blocks: ${facts.plan.map((b) => `"${b.title}" ${hm(b.start)} to ${hm(b.start + b.minutes * 60_000)}`).join('; ')}.` : 'Nothing is on the calendar today.');
   }
+  if (known.length) parts.push(`What you know about ${name} that bears on this: ${known.join(' ')}`);
   return `(From the app, not said by ${name}. ${parts.join(' ')})`;
 }
 /** Runs a lite call through the real tools, with his times as code placed them. tool(name) → the tool object

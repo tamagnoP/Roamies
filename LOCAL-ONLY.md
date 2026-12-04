@@ -1600,9 +1600,20 @@ decided by code (`facts.mjs`). Nothing here makes a request or sends anything.
   the companion together with test, tests, testing, tested, trial, try out, trying out, tried out, debug, debugging
   or bug, is dropped (`fact_dropped {why: "testing", n}`; the handover's `handover_items` counts `testing`). The memory
   and handover prompts also say so.
-- **`limits.factsPerRequest`** (0 to 40, default 15; it protects what leaves the Mac): the facts sent with each
-  request: the 5 newest, then those sharing words with your request, then the recently used. Never one set aside.
-  Past 150 facts, the oldest unused one is set aside ("old"), not deleted.
+- **`limits.factsPerRequest`** (0 to 40, default 15; it protects what leaves the Mac): at most this many facts are
+  sent with a request. Never one set aside. Past 150 facts, the oldest unused one is set aside ("old"), not deleted.
+- **Only the memory that bears on the request** (round 2, item 4; the catalogue plan's point 2). The facts are no
+  longer in the conversation's first block: its `[memory]` part keeps the to-do outline and one line, "You know N
+  things about <name>" (`ownerName`, or "the owner"). Each request carries, as a `[facts]` part in its own live block,
+  only the facts that share a word with your words in it (not the time stamp or the app's notes) and that the
+  conversation hasn't been given yet: the most words shared first, then the most recently used, at most
+  `factsPerRequest`; none when none fits. A `[facts]` part adds to the earlier ones and is never sent as changed or
+  removed, so earlier messages never change and the provider's cache keeps them. Which facts were given is read from
+  the blocks still on the conversation's messages, so after a fold, a fresh start or a restart they can be given
+  again. On the local route the facts that fit go in the newest message, the part that isn't kept (`transient_context`),
+  with your name for "the owner", every request; before, it got none. A fact counts as used (for the monthly list of
+  old facts) only when it was sent, so facts that never fit a request reach that list sooner. (`live.mjs`,
+  `matchFacts` in `store.mjs`, `lite.mjs`)
 - **The model's `forget_fact`** (narrowed in `gateTools`) sets a fact aside at once only when your own words in that
   request say forget ("forget that", "forget it", "that's wrong", "delete that", …; not after "don't" or "never", not
   in a question). Otherwise a bubble asks "Forget "…"?" with **Forget it** and **Keep it**. Logged

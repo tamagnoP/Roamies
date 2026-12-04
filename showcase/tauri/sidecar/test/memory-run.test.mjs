@@ -4,7 +4,9 @@
 //   - The one-time rewrite at start: copies first (memory.json.before-names, state.json "handoverBeforeNames"); then
 //     "the owner" for his name, Jarvis for "the companion"; a fact about testing set aside, one whose date has passed
 //     set aside, a future date kept as its tie; an open item about testing marked; nothing deleted.
-//   - A request: the prompts call him by ownerName; at most limits.factsPerRequest (15) facts go, none set aside.
+//   - A request: the prompts call him by ownerName; only the facts that share words with his words go, as [facts] in
+//     the newest message, at most limits.factsPerRequest (15), none set aside, each once in a conversation, none when
+//     none fits; the first block says how many there are (round 2, item 4).
 //   - A memory pass ("new conversation"): "the owner" and "Jarvis" in its prompt and transcript; what comes back gets
 //     the names on disk, a fact about testing is dropped, a correction sets the old fact aside, a to-do tie is kept.
 //   - Mission Control, Memory: "Sir …"; the old facts with their reasons; Keep brings one back; Forget deletes it for
@@ -145,14 +147,15 @@ try {
   await log.has(/ memory_rewrite \{"names":3,"tied":2,"testing":1,"items":1,"itemsMarked":1\}/);
   assert.equal(bodies.length + sides.length, 0, 'the rewrite asks no model');
 
-  // ---- a request: his name from ownerName, at most 15 facts, none set aside
-  let from = await typed('hello there, my talk at the institute is on Friday');
+  // ---- a request: his name from ownerName; the facts that share words with his, none set aside
+  let from = await typed('hello there, my talk at the institute is on Friday; short replies, please');
   await waitFor((t) => done(t, 1), 20_000, 'the reply');
   const req = textOf(bodies[0]);
   assert.match(req, /You are Jarvis, Tiago's own assistant/);
   const factLines = (req.match(/\\n- f[a-z0-9]+: /g) ?? []).length;
-  assert.equal(factLines, 15, 'limits.factsPerRequest');
-  assert.match(req, /- f1: The owner prefers short replies\./); assert.match(req, /\(in these, \\"the owner\\" is Tiago\)/);
+  assert.equal(factLines, 1, 'only the fact that shares words with his');
+  assert.match(req, /\[facts\] What you know about Tiago that bears on this message \(in these, \\"the owner\\" is Tiago\):\\n- f1: The owner prefers short replies\./);
+  assert.match(req, /\[memory\] Memory \(the to-do list in outline, and how many lasting things you know; [\s\S]*?\\nYou know 22 things about Tiago\./, 'the first block: how many');
   assert.doesNotMatch(req, /f2: |f3: |voice settings|talk is on/, 'set aside: never sent');
 
   // ---- the memory pass
@@ -218,6 +221,24 @@ try {
   assert.ok(!fact(two).retired, 'no: kept');
   await log.has(/ fact_forget_asked \{"answer":"no"\}/); await log.has(/ fact_set_aside \{"how":"words"\}/);
   assert.ok(seeded.facts.filter((f) => f.id !== 'f3' && f.id !== 'f4').every((f) => fact(f.id)), 'only his Forget deleted');
+
+  // ---- the facts that bear on a request: at most 15, each once in a conversation, none when none fits; earlier
+  // messages unchanged
+  const lastUser = (raw) => { const m = JSON.parse(raw).messages.filter((x) => x.role === 'user').at(-1); return typeof m.content === 'string' ? m.content : m.content.map((p) => p.text ?? '').join(''); };
+  const lines = (t) => (t.match(/\n- f[a-z0-9]+: /g) ?? []).map((x) => x.slice(3, -2));
+  const zq = Array.from({ length: 20 }, (_, i) => `zq${i}a`).join(' ');
+  from = await typed(zq);
+  await waitFor((t) => done(t, 4), 20_000, 'its reply');
+  const first = lastUser(bodies.at(-1));
+  assert.deepEqual(lines(first), Array.from({ length: 15 }, (_, i) => `fz${i + 5}`), 'limits.factsPerRequest: the 15 newest of those that fit');
+  from = await typed(`${zq} again`);
+  await waitFor((t) => done(t, 5), 20_000, 'its reply');
+  assert.deepEqual(lines(lastUser(bodies.at(-1))), ['fz0', 'fz1', 'fz2', 'fz3', 'fz4'], 'only those not given yet');
+  const users = JSON.parse(bodies.at(-1)).messages.filter((x) => x.role === 'user').map((m) => (typeof m.content === 'string' ? m.content : m.content.map((p) => p.text ?? '').join('')));
+  assert.equal(users.at(-2), first, 'the earlier message as it was sent');
+  from = await typed('nothing in common here');
+  await waitFor((t) => done(t, 6), 20_000, 'its reply');
+  assert.doesNotMatch(lastUser(bodies.at(-1)), /\[facts\]|What you know about/, 'none when none fits');
 
   // the log: counts and one-word reasons only
   assert.doesNotMatch(await log.settled(), /sister|Rome|grant|Tiago|voice settings|two sentences|venue|poster/i, 'no fact in the log');
