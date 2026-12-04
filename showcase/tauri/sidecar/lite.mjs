@@ -11,9 +11,9 @@
 // model is asked only for what it must supply (a to-do's or a note's free text). A reply that is a tool call written
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
-import { BLOCK_OR_DEADLINE, NOT_SAVED, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOT_SAVED, changeQuestion, createRequestCheck, kindFor, matchTitle, normal, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { ymd } from './daily.mjs';
-import { shortOf } from './describe.mjs';
+import { GROUP_WORDS, groupOf, shortOf } from './describe.mjs';
 import { isMissionControl } from './meaning.mjs';
 
 export const LITE_MAX_TOKENS = 200;
@@ -48,6 +48,19 @@ export const LITE_TOOLS = [
   fn('open', { app: S }, ['app']),
 ];
 export const LITE_NAMES = LITE_TOOLS.map((t) => t.function.name);
+/** Round 2, item 8 (the catalogue plan's step 3): the local tool groups, from the catalogue's rows (group) and words
+ *  (groups). Code picks one by his words; the model never picks a group. */
+export const LITE_GROUPS = Object.freeze(Object.fromEntries(['calendar', 'notes', 'files'].map((g) => [g, Object.freeze(LITE_NAMES.filter((n) => groupOf(n) === g))])));
+/** The group his sentence names: exactly one group's words in it (whole words, normal()'s form) → that group; none,
+ *  or more than one → 'all'. */
+export function pickGroup(said) {
+  const t = ` ${normal(said)} `;
+  const hit = Object.keys(LITE_GROUPS).filter((g) => GROUP_WORDS[g].some((w) => t.includes(` ${w} `)));
+  return hit.length === 1 ? hit[0] : 'all';
+}
+/** A group's tools, in LITE_TOOLS' order ('all': every one, as before). */
+export const groupTools = (group = 'all') => (group === 'all' || !LITE_GROUPS[group] ? LITE_TOOLS : LITE_TOOLS.filter((t) => LITE_GROUPS[group].includes(t.function.name)));
+export const GROUPS = Object.freeze(['all', ...Object.keys(LITE_GROUPS)]);
 /** The action a call takes instead of itself: open naming Mission Control, which is always Roamies' own window, never
  *  macOS's (the owner, 2026-12-03, turn 3). → 'open_mission_control', or null. */
 export function actionCall(name, args = {}) {
@@ -161,9 +174,9 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
 /** Gemma 4 opens its thinking channel by itself after a refused call, even with thinking off, and spends the reply on
  *  it: for a Gemma 4 model the channel's opening token (100) is barred. */
 export const NO_THINKING = (model) => (/gemma-4/i.test(String(model ?? '')) ? { logit_bias: { 100: -100 } } : {});
-export const liteBody = (model, messages, extra = {}) => ({ ...(model ? { model } : {}), temperature: 0, max_tokens: LITE_MAX_TOKENS, enable_thinking: false, ...NO_THINKING(model), tools: LITE_TOOLS, messages, ...extra });
+export const liteBody = (model, messages, extra = {}, group = 'all') => ({ ...(model ? { model } : {}), temperature: 0, max_tokens: LITE_MAX_TOKENS, enable_thinking: false, ...NO_THINKING(model), tools: groupTools(group), messages, ...extra });
 /** The fixed opening alone, for the warm-up: the server keeps it, so the first real request doesn't read it. */
-export const warmBody = (model, name) => ({ ...liteBody(model, [{ role: 'system', content: liteSystem(name) }], { transient_context: `(From the app, not said by ${name}. A warm-up: answer with one word.)` }), max_tokens: 1 });
+export const warmBody = (model, name, group = 'all') => ({ ...liteBody(model, [{ role: 'system', content: liteSystem(name) }], { transient_context: `(From the app, not said by ${name}. A warm-up: answer with one word.)` }, group), max_tokens: 1 });
 
 /** His newest message: the earlier local exchanges (as text, so the opening before it never changes), the app's
  *  state, and what he said. */
@@ -283,10 +296,11 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   return done('code', c.lines.join(' ') || 'Done.');
 }
 
-export async function liteRequest({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false }) { // persona: its name, which may come before "remind me" and the other frames
+export async function liteRequest({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, groups = true }) { // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history });
   const messages = [system, { role: 'user', content: newest }];
-  const out = { reply: '', by: 'model', calls: [], noStreamRetries: 0, usage: [], firstMs: null };
+  const group = groups ? pickGroup(said) : 'all'; // round 2, item 8: the tools offered, by his words
+  const out = { reply: '', by: 'model', calls: [], noStreamRetries: 0, usage: [], firstMs: null, group };
   const check = createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
   const place = (n, a, o) => check.place(n, a, o);
   let lastRead = '', seeded = false;
@@ -306,7 +320,7 @@ export async function liteRequest({ chat, run, name, model, said, state, history
     seeded = true;
   }
   for (let step = 0; step <= maxSteps; step++) {
-    const r = await chat(step === 0 && !seeded ? liteBody(model, [system], { transient_context: newest }) : liteBody(model, messages));
+    const r = await chat(step === 0 && !seeded ? liteBody(model, [system], { transient_context: newest }, group) : liteBody(model, messages, {}, group));
     out.usage.push(r.usage ?? null); out.noStreamRetries += r.noStreamRetries ?? 0;
     if (out.firstMs == null) out.firstMs = r.firstMs ?? null;
     if (!r.toolCalls?.length) { out.reply = String(r.content ?? '').trim(); break; }

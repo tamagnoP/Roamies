@@ -13,7 +13,7 @@
 // Any problem is a code-worded line for a notice, and the local model is not used.
 import fs from 'node:fs';
 import path from 'node:path';
-import { liteBody, liteSystem, warmBody } from './lite.mjs';
+import { GROUPS, liteBody, liteSystem, warmBody } from './lite.mjs';
 import { guardedFetch, localAddress } from './local.mjs';
 
 /** What was tested (2026-11-25 and 26): mlx-vlm and mlx in the `localai` env. */
@@ -132,7 +132,15 @@ export async function liveCheck({ post, stats, model, name, clock = () => perfor
   const ms = Math.round(clock() - t0), cached = [cachedOf(again), cachedOf(after)];
   if (!promptOf(first) || promptOf(again) <= promptOf(first) || cachedOf(again) < REUSED_SHARE * promptOf(again)) return { problem: 'The local model server doesn\'t keep the opening apart from the request (transient_context), which was tested.', ms, cached };
   if (cachedOf(after) < REUSED_SHARE * promptOf(after)) return { problem: 'The local model server lost the opening after a request with a tool round: it isn\'t keeping 6 checkpoints (APC_CHECKPOINT_ENTRIES), which was tested.', ms, cached };
-  return { problem: '', ms, cached };
+  // Round 2, item 8: the three groups' openings are warmed too; then, after a request with a tool round in the
+  // calendar group, whether each of the four is still reused (a group not reused only reads its opening again: slower,
+  // not a problem).
+  for (const g of GROUPS.filter((x) => x !== 'all')) await post(warmBody(model, name, g));
+  await post({ ...liteBody(model, [ROUND(name)[0]], { transient_context: ROUND(name)[1].content }, 'calendar'), max_tokens: ROUND_TOKENS });
+  await post({ ...liteBody(model, ROUND(name), {}, 'calendar'), max_tokens: ROUND_TOKENS });
+  const groups = {};
+  for (const g of GROUPS) { const r = await post({ ...warmBody(model, name, g), transient_context: `(From the app, not said by ${name}. A last warm-up: answer with one word.)` }); groups[g] = cachedOf(r) >= REUSED_SHARE * promptOf(r) && promptOf(r) > 0; }
+  return { problem: '', ms: Math.round(clock() - t0), cached, groups };
 }
 /** liveCheck's two calls, at the local address only. */
 export function liveCalls(address, fetchImpl) {

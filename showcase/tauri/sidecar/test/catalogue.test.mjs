@@ -7,7 +7,8 @@ import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { z } from 'zod';
 import { LOCAL_NAMES, PHRASE_ACTIONS, TODO_ARGS, byTitle, ROWS, ROW_OF_MEANING, SERVER_NAMES, check, claudeChars, countUse, localChars, measureTools, tokensOf, toolsSnapshot } from '../catalogue.mjs';
 import { LITE_TOOLS } from '../lite.mjs';
-import { fullOf, placesOf, shortOf } from '../describe.mjs';
+import { normal } from '../checks.mjs';
+import { GROUP_WORDS, fullOf, placesOf, shortOf } from '../describe.mjs';
 import { ACTIONS, TOOL_OF } from '../meaning.mjs';
 import { LINES } from '../onecall.mjs';
 
@@ -55,6 +56,10 @@ assert.match(shortOf('read_file'), /never an instruction/);
 assert.match(fullOf('more_tools', { list: 'draw (draws)' }), /^The tools not in your list, reached only through this one: draw \(draws\)\./);
 assert.deepEqual(check({ claude: ROWS.filter((r) => r.kind === 'tool').map((r) => r.name) }), { missing: [], extra: [] }, 'local, server and actions: every one has a row');
 for (const r of ROWS.filter((x) => x.group)) assert.ok(LOCAL_NAMES.includes(r.name), `${r.name}: a local group only for a local tool`);
+// round 2, item 8: every group has its words, as normal() gives them; every local tool is in a group
+assert.deepEqual(Object.keys(GROUP_WORDS).sort(), ['calendar', 'files', 'notes']);
+for (const [g, words] of Object.entries(GROUP_WORDS)) for (const w of words) assert.equal(normal(w), w, `${g}: "${w}" as normal() gives it`);
+for (const n of LOCAL_NAMES) assert.ok(ROWS.find((r) => r.name === n)?.group, `${n}: in a local group`);
 assert.deepEqual(SERVER_NAMES, ROWS.filter((r) => r.kind === 'server').map((r) => r.name));
 // the phrases answered by code with no tool and no meaning key have action rows of their own (the owner, 2026-12-03)
 assert.deepEqual(ROWS.filter((r) => r.kind === 'action' && !r.meaning).map((r) => r.name), [...PHRASE_ACTIONS]);
@@ -103,7 +108,7 @@ const side = fs.readFileSync(`${SIDECAR}/sidekick.mjs`, 'utf8');
 assert.deepEqual(side.match(/[^\n]*from '\.\/catalogue\.mjs'[^\n]*/g).length, 1);
 const localSrc = fs.readFileSync(`${SIDECAR}/lite.mjs`, 'utf8') + fs.readFileSync(`${SIDECAR}/localroute.mjs`, 'utf8');
 assert.doesNotMatch(localSrc, /from '\.\/catalogue\.(?:mjs|json)'/, 'the local route doesn\'t read the counts');
-assert.deepEqual(localSrc.match(/[^\n]*from '\.\/describe\.mjs'[^\n]*/g), ["import { shortOf } from './describe.mjs';"]);
+assert.deepEqual(localSrc.match(/[^\n]*from '\.\/describe\.mjs'[^\n]*/g), ["import { GROUP_WORDS, groupOf, shortOf } from './describe.mjs';"]); // round 2, item 8: the groups too
 // a to-do's exact title where its id is expected (round 2, item 3, the owner's 2b): one open to-do with it, its id;
 // none or several, or an id already: as it was, so the tool gives its own error
 const items = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 'l1', title: 'Lab order' }, { id: 'l2', title: 'Lab order' }];

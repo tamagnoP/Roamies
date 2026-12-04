@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { NOTHING_CHANGED, ONE_AT_A_TIME, createRequestCheck } from '../checks.mjs';
-import { LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, actionCall, createLiteRunner, dayReply, liteBody, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
+import { GROUPS, LITE_GROUPS, LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, actionCall, groupTools, pickGroup, createLiteRunner, dayReply, liteBody, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -348,4 +348,25 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   out = await req('anything for me then', 'Nothing is waiting, sir. Have a good evening.');
   assert.deepEqual([out.by, out.reply], ['replaced', 'I can\'t see what is waiting from here. Say "anything waiting?" to hear it. Have a good evening.']);
 }
+// ---- round 2, item 8: the local tool groups, picked by code from his words; none or more than one: all
+{
+  assert.deepEqual(GROUPS, ['all', 'calendar', 'notes', 'files']);
+  assert.deepEqual(Object.values(LITE_GROUPS).flat().sort(), [...LITE_NAMES].sort(), 'every local tool in one group');
+  for (const [said, g] of [['Move the budget review to Friday at 2.', 'calendar'], ['Do I have any to-dos due tomorrow?', 'calendar'], ['Search my notes for the antibody dilution.', 'notes'],
+    ['Read segment.py.', 'files'], ['Where is the config file for the pipeline?', 'files'], ['Draw me a diagram of the water cycle.', 'all'], ['Open Safari.', 'all'],
+    ['Make a note to book the room', 'all'], ['Read the file in my daily note', 'all'], ['Book a slot to read the notes', 'all']]) assert.equal(pickGroup(said), g, said);
+  assert.deepEqual(groupTools('notes').map((t) => t.function.name), ['write_note', 'search_notes', 'read_note', 'read_daily']);
+  assert.equal(groupTools('all'), LITE_TOOLS); assert.equal(groupTools('nonsense'), LITE_TOOLS);
+  assert.deepEqual(liteBody('m', [], {}, 'files').tools.map((t) => t.function.name), ['read_file', 'find_files', 'open']);
+  assert.equal(liteBody('m', []).tools, LITE_TOOLS, 'no group: all, as before');
+  const bodies = [];
+  const chat = async (b) => { bodies.push(b); return { content: 'Here.', toolCalls: [], usage: null }; };
+  const run = async () => ({ ok: true, text: '' });
+  let o = await liteRequest({ chat, run, name: 'Office', model: 'm', said: 'Search my notes for the antibody dilution.', state: '' });
+  assert.deepEqual([o.group, bodies.at(-1).tools.length], ['notes', 4]);
+  o = await liteRequest({ chat, run, name: 'Office', model: 'm', said: 'Search my notes for the antibody dilution.', state: '', groups: false });
+  assert.deepEqual([o.group, bodies.at(-1).tools.length], ['all', LITE_TOOLS.length]);
+  assert.equal(JSON.stringify(warmBody('m', 'Office', 'notes').messages), JSON.stringify(warmBody('m', 'Office').messages), 'the same opening text');
+}
+
 console.log('lite tests passed');

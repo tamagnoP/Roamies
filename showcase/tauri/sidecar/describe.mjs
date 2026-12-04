@@ -14,4 +14,7 @@ export const fullOf = (name, values = {}) => { const t = ROW.get(name)?.full; re
 /** A local tool's short description, or null. */
 export const shortOf = (name) => { const t = ROW.get(name)?.short; return typeof t === 'string' ? t : null; };
 /** The {{names}} a full form holds. */
+/** Round 2, item 8: the local tool groups from the catalogue: a tool's group (or null) and each group's words. */
+export const groupOf = (name) => ROW.get(name)?.group ?? null;
+export const GROUP_WORDS = Object.freeze(Object.fromEntries(Object.entries(CATALOGUE.groups ?? {}).filter(([k]) => k !== 'about').map(([k, v]) => [k, Object.freeze([...v])])));
 export const placesOf = (name) => [...String(ROW.get(name)?.full ?? '').matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
