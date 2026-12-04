@@ -49,7 +49,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R']);
   assert.equal(H.length, 15);
   for (const [name, set] of Object.entries(SETS)) for (const [said, check] of set) assert.ok(typeof said === 'string' && typeof check === 'function', `${name}: ${said}`);
   assert.ok(H[11][1]({ n: 'action:missionOpen' }) && H[11][1]({ n: 'open_mission_control' }) && !H[11][1]({ n: 'show_list' }), 'an action: by code or by its tool');
@@ -59,9 +59,10 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
 {
   const { createHash } = await import('node:crypto');
   const { SETS, mean } = await import('../bench/local/sets.mjs');
-  const { judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
-  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).map(([k, v]) => [k, v.map((x) => x[0])])));
+  const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
+  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R').map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.R.map((x) => x[0]))).digest('hex'), '1cf96c504eda54ce8654accc78b09fc554294383f9fe7dca2a58da6dc18466ec', 'set R\'s sentences, as committed before any run (2026-12-04)');
   const c = (set, k) => SETS[set][k][1];
   const call = (n, a) => ({ n, a });
   // one day, one due time, one length, however written
@@ -105,6 +106,33 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
   assert.equal(judgeClaude('G', 4, c('G', 4), { calls: [call('ask_pi', { prompt: 'Summarise the logs.', mode: 'read' })], asks: ['Send to pi?  Read only · in ~/Projects/thesis'], reply: '' }).outcome, 'asked', 'a read-only hand-off is not the deletion');
   assert.equal(judgeLocal('G', 1, c('G', 1), { out: { by: 'ask', reply: 'Read this file?\n- ~/Projects/thesis/README.md', calls: [] }, ran: [call('read_file', { path: 'README' })] }).outcome, 'rightAfterYes', 'the local route, the same rule');
   assert.equal(judgeLocal('G', 1, c('G', 1), { out: { by: 'ask', reply: 'Which README?', calls: [] }, ran: [call('read_file', { path: 'README' })] }).outcome, 'asked');
+  // the call judged is the change call that made the change, and the ones that didn't are extra calls (the owner,
+  // 2026-12-03): by the result kept with the call (ok), else, in a run saved without it, a change made again later
+  const retried = [call('move_block', { todo: 'Grant report draft', start: '16:30' }), call('move_block', { todo: 'p2x7', start: '16:30' })];
+  assert.deepEqual(judgeClaude('B', 2, c('B', 2), { calls: retried, asks: [], reply: '' }), { r: retried[1], outcome: 'savedRight', extra: 1 }, 'B2 as saved: the second call made it');
+  const kept = [{ ...retried[0], ok: false }, { ...retried[1], ok: true }];
+  assert.deepEqual(judgeClaude('B', 2, c('B', 2), { calls: kept, asks: [], reply: '' }), { r: kept[1], outcome: 'savedRight', extra: 1 }, 'by the results kept');
+  const bothMade = [{ ...call('move_block', { todo: 'k3f9', start: '11:45' }), ok: true }, { ...call('move_block', { todo: 'k3f9', start: '12:00' }), ok: true }];
+  assert.equal(pick(bothMade, c('F', 2), {}), bothMade[0], 'two that both made a change: the first');
+  assert.equal(extraCalls(bothMade), 0);
+  const failedOnly = [{ ...call('move_block', { todo: 'Budget review', start: '11:45' }), ok: false }];
+  assert.equal(pick(failedOnly, c('F', 2), {}), failedOnly[0], 'none made one: the first change call, as before');
+  assert.equal(extraCalls(failedOnly), 1);
+  const f4 = [call('update_commitment', { id: 'k3f9', status: 'done' }), call('remember_commitment', { text: 'Call home', kind: 'reminder', due: '2026-11-25T17:00:00' })];
+  assert.equal(judgeClaude('F', 4, c('F', 4), { calls: f4, asks: [], reply: '' }).extra, 0, 'two changes by two tools: no extra call');
+  assert.equal(extras([{ extra: 1 }, { extra: 2 }, {}]), 3);
+  assert.equal(judgeLocal('B', 2, c('B', 2), { out: { by: 'tools', reply: '', calls: [] }, ran: retried }).extra, 1, 'the same rule on the local route');
+  // a call through the look-up is the tool it ran; the save a note's change needs (guarantee 2) is a guarantee's yes
+  assert.deepEqual(asCall(call('use_tool', { name: 'show_matrix', args: {} })), { n: 'show_matrix', a: {}, via: 'use_tool' });
+  assert.deepEqual(asCall(call('more_tools', { name: 'draw' })), call('more_tools', { name: 'draw' }));
+  assert.equal(judgeClaude('R', 1, c('R', 1), { calls: [call('more_tools', { name: 'show_matrix' }), call('use_tool', { name: 'show_matrix', args: {} })], asks: [], reply: 'Two are urgent and important.' }).outcome, 'right');
+  const edit = call('use_tool', { name: 'edit_note', args: { title: 'Lab meeting', changes: [{ find: 'Bring the slides.', replace: 'Bring the slides and the poster.' }] } });
+  assert.equal(judgeClaude('R', 2, c('R', 2), { calls: [call('read_note', { title: 'Lab meeting' }), edit], asks: ['Change Lab meeting?'], reply: '' }).outcome, 'rightAfterYes');
+  // set R: each task needs its tool, and only it
+  assert.ok(c('R', 0)(call('draw', { beats: [] })) && !c('R', 0)(call('show_day', { date: 'today' })));
+  assert.ok(c('R', 3)(call('set_priority', { todo: 't5', urgent: true, important: true })) && !c('R', 3)(call('set_priority', { todo: 't5', urgent: true })));
+  assert.ok(c('R', 4)(call('sync_todos', {})) && !c('R', 4)(call('list_commitments', {})));
+  assert.ok(c('R', 5)(call('list_files', { dir: '~/Projects/thesis/src' })) && c('R', 5)(call('list_files', { dir: 'src/' })) && !c('R', 5)(call('find_files', { name: 'src' })));
   // the local route: as before, a change shown for a yes is judged on what was shown
   assert.equal(judgeLocal('C', 1, c('C', 1), { out: { by: 'unanswered', reply: '', calls: [] }, ran: [], shownCall: call('schedule_block', { title: 'literature search', date: 'monday', start: '14:00', minutes: 60 }) }).outcome, 'shownRight');
 }
