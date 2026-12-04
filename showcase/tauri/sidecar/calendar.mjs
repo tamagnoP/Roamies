@@ -737,6 +737,22 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     const mine = Object.entries(cal.links).filter(([, l]) => on(l.local)).map(([id, l]) => ({ todo: id, title: list.find((t) => t.id === id)?.text ?? l.title, start: l.local.start, minutes: l.local.minutes, done: l.was === 'done' }));
     return { mine: mine.sort((a, b) => a.start - b.start), theirs: others.filter((o) => !o.done && on(o)).sort((a, b) => a.start - b.start) };
   }
+  /** Round 2, item 5: up to n free starts of `minutes` on a day (dayMs: any time in it), as a day plan places one: in
+   *  the working day, clear of the blocks there, lunch and the gap, today from the next quarter hour; each start after
+   *  the one before it has passed its length. From what is known here: no request. → [ms] */
+  function freeStarts(dayMs, minutes = 60, n = 3) {
+    const d = new Date(dayMs), day = new Date(d.getFullYear(), d.getMonth(), d.getDate()), c = settings().calendar;
+    const at = (m) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m).getTime();
+    const { mine, theirs } = dayBlocks(day);
+    const busy = [...mine.filter((x) => !x.done), ...theirs, ...(c.lunch ? [{ start: at(c.lunch[0]), minutes: c.lunch[1] - c.lunch[0], gap: false }] : [])];
+    const from = Math.max(at(c.dayStart), Math.ceil(now() / 900_000) * 900_000), out = [];
+    for (let i = 0; i < n; i++) {
+      const { placed } = placeDay([{ minutes }], { from, until: at(c.dayEnd), busy: [...busy, ...out.map((start) => ({ start, minutes, gap: false }))], gap: c.gapMinutes });
+      if (!placed.length) break;
+      out.push(placed[0].start);
+    }
+    return out;
+  }
   /** Feature 21: today's blocks for the orb's dial, in minutes from midnight: { mine: [[start, end]], theirs: [[start, end]] }
    *  (theirs: time taken by tasks of their own in the app). From what is known here: no request. Never throws. */
   function todayArcs(at = now()) {
@@ -1540,5 +1556,5 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return (cal.started ? `- Super Productivity: ${n} to-do${n === 1 ? '' : 's'} mirrored there as tasks (kept in step by the app, both ways).${cal.adopt ? ' Every open task they have in the app is on the to-do list too, whoever made it; the app adds new ones itself.' : ''}` : '- Super Productivity: the to-do list isn\'t mirrored there yet (sync_todos offers it).') + how + waits;
   }
 
-  return { briefingFacts, said: (id) => { const s = saidFor.get(id) ?? null; saidFor.delete(id); return s; }, closedSince: () => closedAt, tools, wrap, sync, changed, setLocal, answered, askDeleted, askCloseToo, closeThere, droppedOpen, placeKept, kept, blocks, todayArcs, reschedule, resume, dayNote, outline, startup, takeHeld, hasHeld, hasLines, free, askOffer, offerStart, firstRun, adoptable, offerAdopt, live, there, others: () => others, state: get };
+  return { briefingFacts, said: (id) => { const s = saidFor.get(id) ?? null; saidFor.delete(id); return s; }, closedSince: () => closedAt, tools, wrap, sync, changed, setLocal, answered, askDeleted, askCloseToo, closeThere, droppedOpen, placeKept, kept, blocks, todayArcs, freeStarts, reschedule, resume, dayNote, outline, startup, takeHeld, hasHeld, hasLines, free, askOffer, offerStart, firstRun, adoptable, offerAdopt, live, there, others: () => others, state: get };
 }

@@ -1,0 +1,95 @@
+// Round 2, item 5 (the catalogue plan's point 3): code asks for a missing piece (pieces.mjs), and the sidecar's wiring.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { NEVER_MIND, missingPiece } from '../pieces.mjs';
+import { SETS } from '../bench/local/sets.mjs';
+
+const NOW = new Date(2026, 10, 25, 14, 5).getTime(), at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
+const items = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }, { id: 'r1', title: 'Call the bank', kind: 'reminder' }];
+const asked = [];
+const free = (day, minutes, n) => { asked.push([new Date(day).getDate(), minutes, n]); return [at(new Date(day).getDate(), 9), at(new Date(day).getDate(), 11), at(new Date(day).getDate(), 13), at(new Date(day).getDate(), 15)].slice(0, n); };
+const ask = (said, o = {}) => missingPiece(said, { items, now: NOW, free, name: 'Jarvis', ...o });
+
+// a reminder with no time: today's free starts, "Never mind" last; said or clicked, his sentence completed
+{
+  const m = ask('Remind me to call the plumber.');
+  assert.deepEqual([m.action, m.piece, m.question], ['remind', 'when', 'When should I remind you?']);
+  assert.deepEqual(m.choices, ['09:00', '11:00', '13:00', NEVER_MIND]);
+  assert.deepEqual(asked.at(-1), [25, 30, 4], 'today, half an hour');
+  assert.deepEqual(m.clicks, [{ kind: 'pick', row: 0 }, { kind: 'pick', row: 1 }, { kind: 'pick', row: 2 }, { kind: 'none' }]);
+  assert.equal(m.fill({ kind: 'pick', row: 1 }), 'Remind me to call the plumber at 11:00.');
+  assert.equal(m.fill(m.parse('at 5 pm')), 'Remind me to call the plumber at 5 pm.');
+  assert.equal(m.fill(m.parse('5 pm')), 'Remind me to call the plumber at 5 pm.', '"at" put before a bare time');
+  assert.equal(m.fill(m.parse('tomorrow at 9')), 'Remind me to call the plumber tomorrow at 9.');
+  assert.equal(m.fill(m.parse('um, half past four please')), 'Remind me to call the plumber at half past four.');
+  assert.deepEqual(m.parse('the second one'), { kind: 'pick', row: 1 });
+  assert.deepEqual(m.parse('13:00'), { kind: 'pick', row: 2 });
+  for (const w of ['never mind', 'None', 'no', 'cancel']) assert.deepEqual(m.parse(w), { kind: 'none' }, w);
+  for (const w of ['the plumber', 'yes', '', 'the fourth']) assert.equal(m.parse(w), null, `"${w}" leaves it open`);
+  assert.equal(m.fill(null), null);
+}
+// Jarvis, please …: the persona's name and polite words aside
+assert.equal(ask('Jarvis, please remind me to water the plants.').piece, 'when');
+// after the working day: tomorrow's starts
+{
+  const late = at(25, 19);
+  const m = ask('Remind me to call the plumber.', { now: late });
+  assert.deepEqual(m.choices, ['Tomorrow, 09:00', 'Tomorrow, 11:00', 'Tomorrow, 13:00', NEVER_MIND]);
+  assert.equal(m.fill({ kind: 'pick', row: 0 }), 'Remind me to call the plumber tomorrow at 09:00.');
+}
+// a block for an open to-do (its whole title, or its first two words): the time, on the day he said
+{
+  const m = ask('Book two hours for the grant report draft on Thursday.');
+  assert.deepEqual([m.action, m.piece, m.question], ['book', 'start', 'What time?']);
+  assert.deepEqual(asked.at(-1), [26, 120, 4], 'Thursday, two hours');
+  assert.equal(m.fill({ kind: 'pick', row: 0 }), 'Book two hours for the grant report draft on Thursday at 09:00.');
+  const l = ask('Put the thesis chapter on my calendar on Friday at 9.');
+  assert.deepEqual([l.action, l.piece, l.question, l.choices], ['book', 'length', 'For how long?', ['30 minutes', '1 hour', '2 hours', NEVER_MIND]]);
+  assert.equal(l.fill(l.parse('for two hours')), 'Put the thesis chapter on my calendar on Friday at 9 for two hours.');
+  assert.equal(l.fill(l.parse('2 hours')), 'Put the thesis chapter on my calendar on Friday at 9 for two hours.', 'a button said: its words'); assert.equal(l.fill(l.parse('45 minutes')), 'Put the thesis chapter on my calendar on Friday at 9 for 45 minutes.');
+  const d = ask('Schedule an hour for the thesis chapter at 10.');
+  assert.deepEqual([d.piece, d.question, d.choices], ['day', 'Which day?', ['Today', 'Tomorrow', 'Friday', NEVER_MIND]]);
+  assert.equal(d.fill(d.parse('Monday')), 'Schedule an hour for the thesis chapter at 10 on Monday.');
+}
+// a due day for a to-do code knows by its whole title
+{
+  const m = ask('Set a deadline for the budget review.');
+  assert.deepEqual([m.action, m.piece, m.question, m.choices], ['due', 'due', 'By when?', ['Today', 'Tomorrow', 'Friday', NEVER_MIND]]);
+  assert.equal(m.fill(m.parse('on Monday')), 'Set a deadline for the budget review on Monday.');
+}
+// not asked: complete, more than one piece missing, a reminder's title, no to-do named, another action, a time code
+// can't place, two requests
+for (const said of ['Book 30 minutes tomorrow at 4 for the thesis chapter.', 'Book an hour for the thesis chapter.', 'Book two hours on Thursday for call the bank.',
+  'Book two hours on Thursday.', 'Move the grant report draft to Friday.', 'Remind me in 20 minutes to call Anna.', 'Remind me at the weekend to call Anna.',
+  'Book two hours for the grant report draft on Thursday and then remind me.', 'What is on my calendar?', 'Draw me a diagram of the water cycle.']) assert.equal(ask(said), null, said);
+// of the bench's sets A to H and R, only F5 lacks one piece code can ask for
+{
+  const hits = [];
+  for (const [set, tasks] of Object.entries(SETS)) if (set !== 'M') tasks.forEach(([said], k) => { if (ask(said)) hits.push(`${set}${k}`); });
+  assert.deepEqual(hits, ['F5']);
+}
+// no question or button holds a to-do's title (a private title is never shown or spoken here)
+{
+  const all = ['Remind me to call the plumber.', 'Book two hours for the grant report draft on Thursday.', 'Put the thesis chapter on my calendar on Friday at 9.', 'Set a deadline for the budget review.'].map((s) => ask(s));
+  for (const m of all) for (const t of [m.question, ...m.choices, m.hint]) for (const i of items) assert.ok(!t.toLowerCase().includes(i.title.toLowerCase().split(' ')[0]), `${t}: no title`);
+}
+// nothing offered, nothing to click but "Never mind"; a time can still be said
+{
+  const m = missingPiece('Remind me to call the plumber.', { items, now: NOW, free: () => [], name: '' });
+  assert.deepEqual(m.choices, [NEVER_MIND]);
+  assert.equal(m.fill(m.parse('at 6')), 'Remind me to call the plumber at 6.');
+}
+
+// ---- the sidecar: after the code that answers by itself, before the request is made, on both routes; typed answers
+const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+assert.match(side, /else if \(fq\) findAsked\(fq\)[^;]*; else if \(!pieceAsked\(text\.trim\(\), false\)\) enqueue\(text\.trim\(\), \{ interrupt \}\);/, 'typed: asked before the request');
+assert.match(side, /if \(!area\?\.file && pieceAsked\(text, true\)\) return;\n  if \(!area\?\.file\) return enqueue\(/, 'spoken: the same');
+assert.match(side, /if \(pieceOpen && answers\.heard\(text\)\) return;/, 'typed while it is open: the answer');
+assert.match(side, /free: \(day, minutes, n\) => cal\.freeStarts\(day, minutes, n\)/, 'the calendar\'s free starts');
+const fn = side.slice(side.indexOf('async function askPiece('), side.indexOf('\n}\n', side.indexOf('async function askPiece(')));
+assert.match(fn, /answers\.ask\(\{ placeholder: m\.question, spoken: m\.question, choices: m\.choices, clicks: m\.clicks, hint: m\.hint, parse: m\.parse \}\)/);
+assert.match(fn, /if \(a\?\.kind === 'none'\) \{ flow\.endNow\('none'\); return; \}/, 'never mind: nothing changed, nothing said');
+assert.match(fn, /enqueue\(filled, \{ interrupt: true, byVoice \}\);/, 'then his sentence, completed, as a request');
+assert.ok(!/logLine\('piece_[a-z]+', \{[^}]*(?:text|filled|question)/.test(side), 'the log has the action, the piece and how it was answered, never the words');
+
+console.log('missing pieces tests: passed');

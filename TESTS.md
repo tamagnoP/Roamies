@@ -1109,6 +1109,19 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    long"), ask Claude to schedule 45 minutes for a to-do tomorrow: that request's `live` line in the activity log has no
    `facts` part.
 
+### Code asks for a missing piece (round 2, item 5, 2026-12-04)
+
+1. **A reminder with no time.** Say "remind me to call the plumber": Jarvis asks "When should I remind you?" at once,
+   with up to three times and "Never mind". Say "at five": the reminder is set for 17:00.
+2. **A button.** Type "book two hours for <one of your to-dos> on Thursday": "What time?" with Thursday's free
+   starts. Click the first: the block is offered or booked at that time. The question and its buttons never name the
+   to-do.
+3. **Never mind.** Say "remind me to water the plants", then "never mind": nothing is set and nothing more is said.
+4. **Typed.** Type "remind me to send Marco the slides"; while the question is open, type "tomorrow at 9": the
+   reminder is set for tomorrow at 09:00.
+5. **Offline.** With the local route, say "remind me to call the plumber" and answer "at five": set, with no wait
+   for the model.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

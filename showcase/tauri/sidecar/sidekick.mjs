@@ -88,6 +88,7 @@ import { localAddress } from './local.mjs'; // Local-only build: Mission Control
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, nearQuestion, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
+import { missingPiece } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { looseName, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
 import { ROW_OF_MEANING, TODO_ARGS, byTitle, countDays, countUse, doesOf, measureTools, toolsSnapshot } from './catalogue.mjs'; // Local-only build (round 2, item 2): the tool catalogue
@@ -1819,6 +1820,33 @@ function requestLost(byVoice, refused) {
   if (byVoice || flow.spoken()) voiceLine(forVoice(LOST_LINE));
   flow.settle();
 }
+// Local-only build (round 2, item 5; the catalogue plan's point 3): his request, when code knows its action and one
+// piece it needs is missing (a day, a time, a length): code asks with buttons and no model is called (pieces.mjs).
+// The answer, clicked, said or typed, completes his sentence, which then goes on as if he had said it whole; "Never
+// mind" changes nothing. No question or button holds a to-do's title. → true when asked (the words go no further).
+let pieceOpen = false;
+function pieceAsked(text, byVoice) {
+  let m = null;
+  try {
+    const c = settingsNow().calendar;
+    m = missingPiece(text, { items: openCommitments().map((x) => ({ id: x.id, title: x.text, kind: x.kind })), now: Date.now(), dayStart: c.dayStart, dayEnd: c.dayEnd, name: personaName(), free: (day, minutes, n) => cal.freeStarts(day, minutes, n) });
+  } catch { return false; }
+  if (!m) return false;
+  if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
+  logLine('piece_asked', { action: m.action, piece: m.piece, offered: m.choices.length - 1 });
+  askPiece(text, m, byVoice).catch((e) => { pieceOpen = false; console.error('piece', e?.name ?? 'error'); flow.settle(); });
+  return true;
+}
+async function askPiece(text, m, byVoice) {
+  let a = null;
+  pieceOpen = true;
+  try { a = await answers.ask({ placeholder: m.question, spoken: m.question, choices: m.choices, clicks: m.clicks, hint: m.hint, parse: m.parse }); } catch (e) { if (e?.name !== 'Unanswered') throw e; } finally { pieceOpen = false; }
+  logLine('piece_answer', { by: a?.kind ?? 'nobody' });
+  if (a?.kind === 'none') { flow.endNow('none'); return; } // nothing is changed, nothing said
+  const filled = m.fill(a);
+  if (!filled) { flow.settle(); return; } // no answer: nothing is changed
+  enqueue(filled, { interrupt: true, byVoice });
+}
 // A next-step button on a drawing: ask sends its words as a new request; open and copy are checked again first.
 function onInkButton(part) {
   const a = ink.button(part);
@@ -3279,7 +3307,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim() && isFillerOnly(text, personaWords())) { logLine('filler_dropped', { by: 'typed' }); return; } // the owner, 2026-11-28 21:26: never sent
   if (text?.trim()) releaseCard(); if (text?.trim()) layout.heard(text); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about; feature 45: a block whose to-do he named isn't laid out soon after (memory only)
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
-  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
+  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (pieceOpen && answers.heard(text)) return; if (doneAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else if (!pieceAsked(text.trim(), false)) enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
   if (onboarding) return;
@@ -3407,6 +3435,8 @@ async function onSpoken(heardText, area, window = null, alts = []) {
   // Local-only build (feature 40): "where is budget.xlsx?" and the like: answered by code from Spotlight, no model asked.
   const fq = area?.file ? null : finder.ask(text, personaName());
   if (fq) { ui({ kind: 'heard' }); flow.start(); findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); return; }
+  // Round 2, item 5: a request that lacks one piece code can ask for: asked by code, no model.
+  if (!area?.file && pieceAsked(text, true)) return;
   if (!area?.file) return enqueue(text, { interrupt: true, image: takeSnap(), byVoice: true, answer: window != null });
   try {
     await fitImage(area.file);

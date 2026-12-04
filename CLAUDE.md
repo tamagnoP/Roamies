@@ -170,6 +170,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/catalogue.mjs`, `catalogue.json` | Ours (round 2, item 2). The tool catalogue: a row per tool and per action answered by code; the use counts (`state.json` → `toolUse`), each tool's size as sent; Mission Control's Tools page. Changes nothing that is sent. |
 | `showcase/tauri/sidecar/describe.mjs` | Ours (round 2, item 3). Every tool's description, from the catalogue's full and short forms: Claude's route through `leanTools`, the local route's `LITE_TOOLS`. |
 | `showcase/tauri/sidecar/lookup.mjs` | Ours (round 2, item 3). Claude's core set (`tools.core`) and the look-up (`more_tools`, `use_tool`): the rare tools run through the same tool objects and checks; the list is fixed per conversation. |
+| `showcase/tauri/sidecar/pieces.mjs` | Ours (round 2, item 5). Code asks for a missing piece (a reminder's time, a block's day, time or length, a due day) with buttons, before any model, on both routes; the answer completes his sentence. |
 | `showcase/tauri/sidecar/checkin.mjs` | Ours. Feature 25: check-ins ("Is it done?") and deadlines at risk: when, the answers, what each does. |
 | `showcase/tauri/sidecar/store.mjs` | Upstream's storage (sessions, to-dos, memory). Marked edits of ours: `renameCommitment`, `makeCommitment`, `reminded` in `addCommitment`, and `doneAt` and `createdAt` in `listItems`. |
 | `showcase/tauri/sidecar/reference.mjs` | Ours. Writes `settings.default.json`; the start-up bubble for missing or unusable settings. |

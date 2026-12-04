@@ -1701,6 +1701,22 @@ and the conversation so far. Two things keep that from growing without end.
   counted, Mission Control's Tools page suggests a tool outside the core used in more than 1 call in 20 for the core,
   and a core tool not called in that time out of it, with the `tools.core` line that would do it. Roamies only
   suggests; it never writes settings.json.
+- **Code asks for a missing piece** (round 2, item 5; the catalogue plan's point 3). When code knows what you are
+  asking for and one piece it needs is missing, it asks you itself, with buttons, and no model is called, on either
+  route: a reminder with no time ("remind me to call the plumber": the next free times in today's plan, or
+  tomorrow's once your working day is over), a block for an open to-do you name by its title with no day, time or
+  length ("book two hours for the thesis chapter on Thursday": the next free starts that day, around your blocks and
+  lunch; Today, Tomorrow and the next weekday; 30 minutes, 1 hour, 2 hours), and a due day for a to-do named by its
+  whole title ("set a deadline for the budget review"). The question is the one the local route's check already
+  asks ("When should I remind you?", "What time?", "For how long?", "Which day?", "By when?"); no question or button
+  holds a to-do's title, so a private title is never shown or spoken. You answer by clicking, by saying a button's
+  label, "the first" or a time, day or length of your own, or by typing while it is open; what you give completes
+  your sentence in your own words ("Remind me to call the plumber at 5 pm."), which then goes on as if you had said
+  it whole: to the model, or done by code where code already does it (a reminder on the local route). "Never mind"
+  changes nothing. Asked only when exactly one piece is missing and nothing else in the sentence is unclear; a request
+  with two pieces missing, a time code can't place, or a second request in it goes on as before. The activity log's
+  `piece_asked` has the action, the piece and the number of buttons, `piece_answer` how it was answered; never the
+  words. Booking itself is still the model's (`pieces.mjs`, `freeStarts` in `calendar.mjs`).
 
 ## Safeguards
 

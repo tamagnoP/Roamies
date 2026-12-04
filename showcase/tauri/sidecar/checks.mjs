@@ -335,7 +335,7 @@ export const ACTION_OF = (name, args, said) => ({
   schedule_block: 'book', move_block: 'move', unschedule_block: 'unbook', show_day: 'show', list_commitments: 'find',
 }[name] ?? 'none');
 
-const QUESTIONS = { day: 'Which day?', start: 'What time?', length: 'For how long?', when: 'When should I remind you?', due: 'By when?', new: 'To when?' };
+export const QUESTIONS = { day: 'Which day?', start: 'What time?', length: 'For how long?', when: 'When should I remind you?', due: 'By when?', new: 'To when?' };
 const quoteList = (xs, word = 'and') => xs.map((x) => `"${x}"`).join(xs.length === 2 ? ` ${word} ` : ', ');
 /** Places his times for an action. title: a to-do's title to leave out of his sentence (its words are not times).
  *  → { places } or { ask: a code-worded line, nothing to be saved } */
@@ -349,7 +349,7 @@ export function placeTimes(action, said, { now = Date.now(), dayStart = 540, day
   const stray = action === 'none' ? [] : read.stray.filter((x) => !(rule.words?.(said) ?? []).includes(x));
   const left = [...g.filter((x) => !r.used.includes(x)).map((x) => x.text), ...stray];
   if (left.length) return { ask: `I couldn't place ${quoteList([...new Set(left)])} for that. Nothing was changed: could you say it again?` };
-  if (r.missing.length) return { ask: `${r.missing.map((m) => QUESTIONS[m]).join(' ')} Nothing was changed.` };
+  if (r.missing.length) return { ask: `${r.missing.map((m) => QUESTIONS[m]).join(' ')} Nothing was changed.`, missing: r.missing, partial: r.places }; // round 2, item 5: what is missing, and what was placed
   return { places: r.places };
 }
 
