@@ -241,6 +241,9 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual([out.by, f.bodies.length, seen.pop(), out.calls[0].answer], ['code', 0, ['schedule_block', { todo: 't5', date: 'tomorrow', start: '16:00', minutes: 30 }], 'yes']);
   ({ out, f } = await req('Move the report draft to 5.', [{ content: 'x' }], { confirm: answer(false), blocked: () => true }));
   assert.deepEqual([out.by, f.bodies.length, seen.length, asked.pop()], ['declined', 0, 0, 'Move the block for "Grant report draft" to 17:00?']);
+  // the model's own words in a call (list_commitments' words) are never taken for a title's
+  ({ out } = await req('Do I have any to-dos due tomorrow?', [{ calls: [['list_commitments', { words: 'tomorrow' }]] }, { content: 'One.' }]));
+  assert.deepEqual(seen.pop(), ['list_commitments', { words: 'tomorrow', due: 'tomorrow' }]);
   // "change <title> to <time>": only a block, a move by code; only a due time, a due time by code; both, asked
   ({ out, f } = await req('Change the budget review to tomorrow at 10.', [{ content: 'x' }], { blocked: (id) => id === 'k3f9' }));
   assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['move_block', { todo: 'k3f9', date: 'tomorrow', start: '10:00' }]]);

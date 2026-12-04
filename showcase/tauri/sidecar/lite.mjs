@@ -110,7 +110,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
     const titled = ['update_commitment', 'schedule_block', 'move_block', 'unschedule_block'].includes(name);
     const found = titled ? await find(a.todo) : null;
     if (found?.ask) return found;
-    const p = place(name, a, { title: a.words ?? found?.title ?? (titled ? String(a.todo ?? '') : '') }); // the owner, 2026-12-04: the words of a title he said
+    const p = place(name, a, { title: (titled ? a.titleWords : null) ?? found?.title ?? (titled ? String(a.todo ?? '') : '') }); // the owner, 2026-12-04: the words of a title he said
     if (p.ask) return { ask: p.ask };
     const pl = p.places ?? {};
     switch (name) {
@@ -212,8 +212,8 @@ function decidedCall(d, name, a) {
   const todo = d.title?.title ?? a.todo ?? a.text ?? '';
   switch (d.tool) {
     case 'remember_commitment': return { text: a.text ?? a.content ?? a.todo ?? '' };
-    case 'update_commitment': return { todo, ...(d.status ? { status: d.status } : {}), ...(d.words ? { words: d.words } : {}) };
-    case 'unschedule_block': case 'schedule_block': case 'move_block': return { todo, ...(d.words ? { words: d.words } : {}) };
+    case 'update_commitment': return { todo, ...(d.status ? { status: d.status } : {}), ...(d.words ? { titleWords: d.words } : {}) };
+    case 'unschedule_block': case 'schedule_block': case 'move_block': return { todo, ...(d.words ? { titleWords: d.words } : {}) };
     case 'write_note': return name === 'write_note' ? a : { title: a.title ?? a.todo ?? 'Note', content: a.content ?? a.text ?? '' };
     case 'open': return { app: d.app ?? a.app ?? '' };
     default: return a;
