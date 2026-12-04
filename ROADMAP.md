@@ -1644,6 +1644,10 @@ Feature 46: a third model option, Venice.ai by API key. Plan first, after part (
 
 Short forms for the 33 tools the local route doesn't have are written when Venice's route is built (the owner,
 2026-12-04).
+
+A rare tool called directly (branch `lookup-direct`, `82e355f`, a patch kept unmerged): runs after its own check, or
+gets what more_tools gives, on the API route only. It is measured and decided when a key route is in real use, with
+this feature (the owner, 2026-12-04).
 - Guarantees 1 and 12 are amended with it, for the owner's yes.
 
 What the plan can start from: `2026-11-28_1625_providers-fixed-list-report.md` (what a third entry still needs, and
@@ -3084,6 +3088,8 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   runs after its own check, or gets what more_tools gives. The claude program never passes a call to an undeclared tool
   on (no bridge call, no canUseTool, no hook; shown with a stand-in API, no tokens), so it works on the API route only;
   set R not run; kept as a patch, `lookup-direct` (`82e355f`). Report `2026-12-04_1122_round-2-item-3-answers-2.md`.
+- **2026-12-04, `lookup-direct` stays a patch (the owner).** Unmerged; measured and decided when a key route is in
+  real use (feature 46). H9: its cause looked for on the local route only, ten runs per short-form variant.
 
 ## 6. Still to test
 
