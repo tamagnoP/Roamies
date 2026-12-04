@@ -3130,6 +3130,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `FACTS=1` only); "before" is the previous item's "after" when the code between them is unchanged; without facts on
   the local route only; "no worse" judged on the tasks through the changed code, the rest noise unless a rerun of
   those tasks confirms it; each report says at the top how many real requests the item made (CLAUDE.md).
+- **2026-12-04, round 2, item 6 (requests that need no model) merged into `round-2`** (branch `no-model`, `03f93b8`).
+  `codeRequest` (lite.mjs) on both routes, on Claude's through `codeDid`: a reminder and a new to-do read whole, a due
+  day, done, off the calendar, a block booked or moved for a to-do named by its whole title with all its times (only
+  the verb, the title, the times and small words; a move only when it is on the calendar), an app, a day looked up.
+  Which to-do for move, unbook and due ("it", shared and near titles; "Which one?", no title spoken). Typed text that
+  isn't an answer drops code's question. Tasks with no request: local 20 → 29 of 63, Claude's 6 → 32; Claude's
+  requests 57 → 31, A–G right 37 → 40; E2 asked (E1 now books the draft, so no block is at 3). 31 real requests.
+  Report `2026-12-04_2014_round-2-item-6-no-model.md`.
 
 ## 6. Still to test
 
