@@ -38,6 +38,11 @@ import { dayWords } from './when.mjs';
 
 const ROUTES = [['GET', /^\/health$/], ['GET', /^\/tasks(\?[\w=&]*)?$/], ['GET', /^\/tasks\/[^/?#]+$/], ['POST', /^\/tasks$/], ['PATCH', /^\/tasks\/[^/?#]+$/]];
 const TOKEN = /^[A-Za-z0-9]{32}$/;
+// The extra sentences a change's result can carry (round 2, item 7, his answer 3: onecall.mjs words a line for each).
+export const STOPPED_BEFORE = 'Super Productivity stopped answering before this reached it: it is saved here and goes over at the next sync.';
+export const TASK_STILL_OPEN = 'Its task is still open in Super Productivity: the app asks them itself whether to close it there too, so don\'t ask it or say it is gone there. It stays reachable: update_commitment with status done closes it there.';
+export const NOW_A_TODO = 'It is a to-do now, not a reminder: it stays open until they say it is done.';
+export const ALREADY_A_TODO = 'It already was a to-do.';
 export const FIELDS = ['title', 'done', 'start', 'minutes', 'urgent', 'important', 'due'];
 
 // What remember_commitment and update_commitment (upstream's, in tools.mjs) say to the model here: the word they use
@@ -779,7 +784,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     if (!link) throw new Error(`${quote(t.text)} has no task in Super Productivity right now (its task was deleted there, and they haven't said yet whether the to-do stays).`);
     return { t, link };
   }
-  const settle = async (pre, said) => { const r = await sync('tool'); return [said, r.ok ? '' : 'Super Productivity stopped answering before this reached it: it is saved here and goes over at the next sync.', pre, r.text].filter(Boolean).join('\n'); };
+  const settle = async (pre, said) => { const r = await sync('tool'); return [said, r.ok ? '' : STOPPED_BEFORE, pre, r.text].filter(Boolean).join('\n'); };
   const when = (date, start, mins = 0) => {
     const at = clockOf(start);
     const day = dayFrom(date, now(), (today) => at !== null && today.getTime() + (at + (mins ?? 0)) * 60_000 <= now());
@@ -1370,8 +1375,8 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
         const link = rest.status === 'dropped' ? get().links[rest.id] : null;
         const said = await t.execute(rest, ...a);
         // The owner, 2026-11-28 21:26: dropping a to-do whose task Roamies made never leaves that task open in the app unsaid.
-        if (link && link.from !== 'app' && !link.agreed?.done) return `${said} Its task is still open in Super Productivity: the app asks them itself whether to close it there too, so don't ask it or say it is gone there. It stays reachable: update_commitment with status done closes it there.`;
-        return was?.kind === 'reminder' ? `${said} It is a to-do now, not a reminder: it stays open until they say it is done.` : was ? `${said} It already was a to-do.` : said;
+        if (link && link.from !== 'app' && !link.agreed?.done) return `${said} ${TASK_STILL_OPEN}`;
+        return was?.kind === 'reminder' ? `${said} ${NOW_A_TODO}` : was ? `${said} ${ALREADY_A_TODO}` : said;
       },
     };
   };

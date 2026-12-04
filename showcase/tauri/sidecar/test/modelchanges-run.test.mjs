@@ -5,6 +5,8 @@
 //   - A model turn with two changes runs neither; code's line asks for one at a time and the request ends.
 //   - After a change, code's line ends the request, also when the turn read something too: no second model call.
 //   - A change Claude chose is shown first for a yes, with the times code placed; a no saves nothing.
+//   - claude.confirmChanges false (the owner, 2026-12-04): saved at once, still with code's times and code's line; a
+//     result with an extra sentence (calendar.mjs's) gets code's line too (his answer 3).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -53,6 +55,8 @@ async function standIn() {
     if (/find an hour tomorrow at 3 for the grant report draft/i.test(u)) return { tools: [['schedule_block', { todo: 'c_gr', date: 'tomorrow', start: '14:00', minutes: 90 }]] };
     if (/the thesis chapter 2 and the budget review/i.test(u)) return { tools: [['schedule_block', { todo: 'c_th', date: 'tomorrow', start: '09:00', minutes: 60 }], ['schedule_block', { todo: 'c_bu', date: 'tomorrow', start: '10:00', minutes: 60 }]] };
     if (/I need to call the bank/i.test(u)) return { tools: [['remember_commitment', { text: 'Call the bank', due: '2030-01-01T09:00:00' }]] };
+    if (/find two hours on Friday at 10 for the thesis chapter 2/i.test(u)) return { tools: [['schedule_block', { todo: 'c_th', date: 'friday', start: '11:00', minutes: 60 }]] };
+    if (/make that budget thing a proper to-do/i.test(u)) return { tools: [['update_commitment', { id: 'c_bu', kind: 'commitment' }]] };
     if (/what else is open, and push the grant report draft/i.test(u)) return { tools: [['list_commitments', {}], ['move_block', { todo: 'c_gr', start: '16:00' }]] };
     return { text: 'Noted.' };
   };
@@ -188,6 +192,25 @@ try {
   await log.has(/ model_change \{"tool":"schedule_block","how":"declined",/);
   await sleep(1000);
   assert.equal(anthropic.bodies.length, n5 + 1, 'no second model call');
+
+  // ---- claude.confirmChanges false: no yes, code's times, code's line
+  { const f = path.join(dir, 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); assert.equal(d.claude.confirmChanges, true, 'true by default'); d.claude.confirmChanges = false; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
+  await sleep(1200);
+  const n6 = anthropic.bodies.length;
+  from = await typed('Could you find two hours on Friday at 10 for the thesis chapter 2, it matters');
+  await waitFor(() => !!blocks().c_th, 10_000, 'booked at once');
+  assert.deepEqual([hm(blocks().c_th.start), blocks().c_th.minutes], ['10:00', 120], 'his times, not the model\'s');
+  assert.equal(asks(from).length, 0, 'no yes asked');
+  await log.has(/ model_change \{"tool":"schedule_block","how":"run","asked":false,"placed":\["date","start","minutes"\]/);
+  await waitFor((t) => (t.match(/ one_call \{"tool":"schedule_block","ended":true\}/g) ?? []).length >= 2, 8000, 'ended by code\'s line');
+  await sleep(1000);
+  assert.equal(anthropic.bodies.length, n6 + 1, 'no second model call');
+  // a result with an extra sentence ("It already was a to-do."): code's line says it, no second model call
+  const n7 = anthropic.bodies.length;
+  from = await typed('Make that budget thing a proper to-do.');
+  await waitFor(() => /"Budget review" is open\. It already was a to-do\./.test(shownText(from)), 10_000, 'code\'s line with the extra');
+  await sleep(1000);
+  assert.equal(anthropic.bodies.length, n7 + 1, 'no second model call');
 
   assert.doesNotMatch(await log.settled(), /grant|thesis|budget|bank/i, 'no words in the log');
 } finally {

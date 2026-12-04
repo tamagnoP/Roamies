@@ -1157,6 +1157,15 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    16:00?"; yes: moved, and the reply is code's line about the move.
 5. **A yes first.** In 1, the question "Book "<title>" tomorrow at 15:00 for 1 hour?" comes before anything is booked;
    say no: "Nothing was changed." and nothing is booked.
+6. **`claude.confirmChanges` false** (the owner, 2026-12-04). Set it to `false` in `settings.json` and repeat 1: booked
+   at once, at 15:00 for an hour, with no question; the log's `model_change` has `"asked":false`. Set it back to
+   `true`.
+7. **An extra sentence in code's line.** Ask Claude to make a reminder a proper to-do ("make that <reminder> a proper
+   to-do"): code's line ends with "It is a to-do now, not a reminder." and no second call to Claude.
+8. **Part of a title for a due time, off the calendar and done** (his answer 4 on item 7). Say "the grant report is due
+   on Friday" (for "Grant report draft"): "Make "Grant report draft" due Friday …?"; yes: due Friday. Say "take the
+   thesis chapter off the calendar": "Take the block for "Thesis chapter 2" off the calendar?". Say "mark the report
+   draft as done": "Mark "Grant report draft" as done?"; no: still open. No request to Claude in any of them.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

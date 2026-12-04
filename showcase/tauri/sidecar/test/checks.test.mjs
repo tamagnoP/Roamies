@@ -240,11 +240,11 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
     // marked done: the whole sentence, with the whole title
     ['I\'m done with the budget review.', 'mark:done@k3f9'], ['Mark the grant report draft as done', 'mark:done@p2x7'], ['The budget review is done.', 'mark:done@k3f9'], ['I\'ve finished the thesis chapter 2', 'mark:done@t5'],
     ['Tick off the budget review, please', 'mark:done@k3f9'], ['OK, I am done with my grant report draft', 'mark:done@p2x7'],
-    ['I\'ve finished the thesis chapter', null], ['I\'m done with the poster.', null], ['Let me know when the budget review is done', null], ['The budget review is done, and book the poster', null],
+    ['I\'ve finished the thesis chapter', 'mark:done@t5'] /* part of its title: shown for a yes (his answer 4 on item 7) */, ['I\'m done with the poster.', null], ['Let me know when the budget review is done', null], ['The budget review is done, and book the poster', null],
     ['Mark the budget review done and remind me at 5 to call home.', null], ['I\'m done with the budget review for today', null],
     // off the calendar: the whole sentence, with the whole title (or the block for it)
     ['Take the grant report draft off the calendar.', 'unbook@p2x7'], ['Take the block for the budget review off my calendar', 'unbook@k3f9'], ['Remove the thesis chapter 2 from my calendar', 'unbook@t5'],
-    ['Get the poster off my calendar', null], ['Take the grant report off the calendar', null], ['Take the grant report draft off the calendar and add the poster', null],
+    ['Get the poster off my calendar', null], ['Take the grant report off the calendar', 'unbook@p2x7'] /* part: shown for a yes */, ['Take the grant report draft off the calendar and add the poster', null],
     // a note: the whole sentence, one request
     ['Note down that the reviewer wants more controls in figure 3.', 'note'], ['Make a note about the seminar: bring the HDMI adapter.', 'note'], ['Jot down the room number', 'note'],
     ['Make a note of the room number, then open Zotero', null], ['Can I make a note here?', null],
@@ -280,8 +280,14 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
     ['Book 30 minutes tomorrow at 4 for the thesis chapter.', 'book@t5 part'], ['Put the thesis chapter on my calendar on Friday from 1 to 3.', 'book@t5 part'],
     ['Book an hour for chapter 2 tomorrow at 9.', 'book@t5 part'], ['Move the report draft to 5.', 'move@p2x7 part'], ['Push the grant report to Thursday at 9.', 'move@p2x7 part'],
     ['Book 30 minutes tomorrow at 4 for the thesis chapter.', 'book which:t5,t6', TWO], ['Move the thesis chapter to Friday at 3.', 'move which:t5,t6', TWO],
-    ['Book 30 minutes tomorrow at 4 for the thesis.', null], ['Book an hour for the review tomorrow at 9.', null], ['Take the grant report off the calendar', null],
-    ['The grant report is due on Friday.', null], ['Book a meeting about the grant report tomorrow at 3.', null],
+    ['Book 30 minutes tomorrow at 4 for the thesis.', null], ['Book an hour for the review tomorrow at 9.', null],
+    ['Book a meeting about the grant report tomorrow at 3.', null],
+    // his answer 4 on item 7: a due time, off the calendar and done, by part of a title too, with the same yes
+    ['The grant report is due on Friday.', 'due@p2x7 part'], ['Take the grant report off the calendar', 'unbook@p2x7 part'], ['I\'ve finished the thesis chapter', 'mark@t5 part'],
+    ['Mark the report draft as done', 'mark@p2x7 part'], ['Remove the block for the budget from my calendar', null], ['Set the deadline for the grant report to Tuesday.', 'due@p2x7 part'],
+    ['The thesis chapter is due on Friday.', 'due which:t5,t6', TWO], ['I\'m done with the thesis chapter', 'mark which:t5,t6', TWO], ['Take the thesis chapter off my calendar', 'unbook which:t5,t6', TWO],
+    // a due time by part of a title: the part, his times and the due words only
+    ['Read chapter 2 by Monday.', null], ['Finish the grant report by Friday.', 'due@p2x7 part'], ['Send the grant report to Anna by Friday.', null], ['The grant report is due.', null],
   ]) assert.equal(DP(said, items), want, said);
   assert.deepEqual(partIn('for the thesis chapter', TWO), { which: [TWO[2], TWO[3]], words: 'thesis chapter' });
   assert.deepEqual(partIn('the report draft', OPEN), { item: OPEN[1], words: 'report draft' });

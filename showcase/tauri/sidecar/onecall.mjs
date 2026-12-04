@@ -4,13 +4,34 @@
 //   - the model's call has that one tool (a request asking for two things still works when the model calls both
 //     at once), and
 //   - the tool's result has a fixed shape: one of the shapes below, matched by code, nothing more in it (no line a
-//     sync added, no question, no instruction for the model, no private title).
+//     sync added, no question, no instruction for the model, no private title). A change's result may end with one of
+//     calendar.mjs's extra sentences (EXTRA: the sync stopped, its task still open in the app, now a to-do, already one);
+//     code's line then says it in its own words (round 2, item 7, the owner's answer 3).
 // Anything else goes on as before: the model reads the result and words the reply. Nothing here reads a file or
 // sends anything; lineFor is pure, createOneCall keeps what one request needs in memory.
 
 const q = (t) => `"${t}"`;
 const base = (p) => String(p).replace(/\/+$/, '').split('/').pop() || String(p);
 const one = (text) => typeof text === 'string' && !/\n/.test(text);
+// Round 2, item 7 (the owner's answer 3, 2026-12-04): the extra sentences a change's result can carry (calendar.mjs),
+// each with code's own words for him. A result with any other extra goes back to the model, as before.
+const EXTRA = {
+  stopped: { result: 'Super Productivity stopped answering before this reached it: it is saved here and goes over at the next sync.', line: 'Super Productivity stopped answering before it got there: it is saved here and goes over at the next sync.' },
+  taskOpen: { result: 'Its task is still open in Super Productivity: the app asks them itself whether to close it there too, so don\'t ask it or say it is gone there. It stays reachable: update_commitment with status done closes it there.', line: 'Its task is still open in Super Productivity.' },
+  nowTodo: { result: 'It is a to-do now, not a reminder: it stays open until they say it is done.', line: 'It is a to-do now, not a reminder.' },
+  wasTodo: { result: 'It already was a to-do.', line: 'It already was a to-do.' },
+};
+export const EXTRA_RESULTS = Object.fromEntries(Object.entries(EXTRA).map(([k, v]) => [k, v.result]));
+/** A result with one of the extras at its end (after a space, or on a line of its own for stopped) → [the result
+ *  without it, code's line for it]; without one: [the result, '']. */
+const extraOf = (r, kinds) => {
+  for (const k of kinds) {
+    const e = EXTRA[k].result;
+    if (typeof r === 'string' && r.endsWith(`${k === 'stopped' ? '\n' : ' '}${e}`)) return [r.slice(0, -(e.length + 1)), EXTRA[k].line];
+  }
+  return [r, ''];
+};
+const plus = (line, extra) => (line && extra ? `${line} ${extra}` : line);
 
 /** The tools whose result can have a fixed shape, each with its line for the owner: (args, result, look) → the line,
  *  '' when the tool has said it already, or null when this result isn't of the fixed shape. look: { title(id) →
@@ -29,16 +50,17 @@ export const LINES = {
     const m = /^Saved as \S+(?:, due (.+?))?\. I'll remind them(?: when it is due)?\.$/.exec(r);
     return m && one(r) && a?.text ? `Saved: ${q(String(a.text).trim().replace(/[.]$/, ''))}${m[1] ? `, due ${m[1]}` : ''}.` : null;
   },
-  update_commitment: (a, r, look) => {
+  update_commitment: (a, r0, look) => {
+    const [r, extra] = extraOf(r0, ['taskOpen', 'nowTodo', 'wasTodo']);
     const m = /^(\S+) is now (open|done|dropped)(?:, due (.+))?\.$/.exec(r);
     const title = m && one(r) ? look?.title?.(m[1]) : null;
     if (!title) return null;
-    if (m[2] === 'done') return `${q(title)} is done.`;
-    if (m[2] === 'dropped') return `${q(title)} is off the list.`;
-    return m[3] ? `${q(title)} is now due ${m[3]}.` : a?.due === 'none' ? `${q(title)} has no due time now.` : `${q(title)} is open.`;
+    if (m[2] === 'done') return plus(`${q(title)} is done.`, extra);
+    if (m[2] === 'dropped') return plus(`${q(title)} is off the list.`, extra);
+    return plus(m[3] ? `${q(title)} is now due ${m[3]}.` : a?.due === 'none' ? `${q(title)} has no due time now.` : `${q(title)} is open.`, extra);
   },
-  schedule_block: (a, r, look) => (one(r) ? look?.said?.() ?? null : null),
-  move_block: (a, r, look) => (one(r) ? look?.said?.() ?? null : null),
+  schedule_block: (a, r0, look) => { const [r, extra] = extraOf(r0, ['stopped']); return one(r) ? plus(look?.said?.() ?? null, extra) : null; },
+  move_block: (a, r0, look) => { const [r, extra] = extraOf(r0, ['stopped']); return one(r) ? plus(look?.said?.() ?? null, extra) : null; },
   show_day: (a, r, look) => look?.said?.() ?? null,
   unschedule_block: (a, r) => (one(r) && (/^".+" is off the calendar\. It is still on the to-do list\.$/.test(r) || /^The slot kept for ".+" is dropped: it won't be put on the calendar\. It is still on the to-do list\.$/.test(r) || /^".+" has no block on the calendar\.$/.test(r)) ? r : null),
   set_priority: (a, r) => {

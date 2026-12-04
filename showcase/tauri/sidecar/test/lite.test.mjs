@@ -279,9 +279,14 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   // reads never ask
   ({ out, f } = await req('What have I got on Friday?', [{ content: 'Nothing on Friday.' }], { confirm: answer(null) }));
   assert.deepEqual([out.reply, asked.length, out.calls[0].by, f.bodies.length], ['Ok show_day', 0, 'code', 0]); assert.deepEqual(seen.pop(), ['show_day', { date: 'friday' }]);
-  // a change decided by code for an open to-do needs its whole title: part of it goes to the model and is shown
-  ({ out } = await req('I\'ve finished the thesis chapter.', [{ calls: [['update_commitment', { todo: 'Thesis chapter 2', status: 'done' }]] }], { confirm: answer(null) }));
-  assert.deepEqual([out.by, seen.length, asked.pop()], ['unanswered', 0, 'Mark "Thesis chapter 2" as done?']);
+  // his answer 4 on item 7: done, a due time and off the calendar by part of a title too, shown for a yes by code, no
+  // model call (before it, done by part went to the model and was shown)
+  ({ out, f } = await req('I\'ve finished the thesis chapter.', [{ calls: [['update_commitment', { todo: 'Thesis chapter 2', status: 'done' }]] }], { confirm: answer(null) }));
+  assert.deepEqual([out.by, seen.length, asked.pop(), f.bodies.length], ['unanswered', 0, 'Mark "Thesis chapter 2" as done?', 0]);
+  ({ out, f } = await req('The grant report is due on Friday.', [{ content: 'x' }], { confirm: answer(true) }));
+  assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['update_commitment', { id: 'p2x7', due: '2026-11-27' }]]);
+  ({ out, f } = await req('Take the grant report off the calendar.', [{ content: 'x' }], { confirm: answer(true) }));
+  assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['unschedule_block', { todo: 'p2x7' }]]);
   // open: the app as he named it, not the model's
   ({ out, f } = await req('Open Zotero.', [{ calls: [['open', { app: 'Zotero 7' }]] }]));
   assert.deepEqual(seen.pop(), ['open', { target: 'Zotero' }]); assert.deepEqual([out.calls[0].by, f.bodies.length], ['code', 0]);

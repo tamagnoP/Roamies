@@ -989,7 +989,9 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   const known = (v) => (typeof v === 'string' && titleOf(v) != null ? v : 'unknown'); // an id the model gave that is no to-do's may be words
   const logged = Object.fromEntries(Object.entries(shown(p.args)).filter(([k]) => [...(TIME_FIELDS[t.name] ?? []), 'id', 'todo', 'kind', 'status'].includes(k)).map(([k, v]) => [k, k === 'id' || k === 'todo' ? known(v) : v]));
   // A change Claude chose is shown first for a yes, as on the local route: code's question from the call as it would
-  // run; a no or no answer saves nothing, and the request ends with "Nothing was changed." (endsHere).
+  // run; a no or no answer saves nothing, and the request ends with "Nothing was changed." (endsHere). claude.confirmChanges
+  // false (the owner, 2026-12-04): saved at once, still with code's times, one change per request and code's line.
+  if (tryv(() => settingsNow().claude?.confirmChanges, true) === false) { logLine('model_change', { tool: t.name, how: 'run', asked: false, placed: p.placed, kept: p.kept, args: logged }); return t.execute(p.args, ctx, ...rest); }
   const question = changeQuestion({ tool: t.name, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? '', now: Date.now() });
   let yes = null;
   try { yes = (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'] }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; }

@@ -279,7 +279,7 @@ something, is not run on defaults. Until it is fixed:
 characters, has no letter, has a quotation mark, is a stand-in's own word, an unknown group, a group that isn't a
 list, an `also` that isn't a list or has such a form, more entries than `limits.maskEntries`), `masking`, `neverLook`,
 `sandbox`, `readOnly`, `toolFoldersOff`, `findLeaveOut`, `files`, `fileContents`, `findAnywhere`, `findDrives`,
-`autoSendReadOnly`, every part of `local` and `local.start`, every part of `standDown`, `company` and `company.on`, `piUpdates`, `maxMinutes`,
+`autoSendReadOnly`, every part of `local` and `local.start`, every part of `standDown`, `company` and `company.on`, `claude` and `claude.confirmChanges`, `piUpdates`, `maxMinutes`,
 `keepLogsDays`, `autoListenQuestions`, `allowActions`, `muteWhileTalking`, `talkKeys`, `limits.maskEntries`, `limits.fileReadChars`, `limits.localFileChars`,
 `limits.filesPerRequest`, `limits.piReplyChars`, `limits.piStatements`, `limits.piStatementChars`, and `limits` itself
 when it isn't an object. In a list among them, one entry that can't be used refuses the file. A duplicate on the
@@ -333,6 +333,7 @@ wrong value gets a notice and its default.
                "addressEverySeconds": 180 },
   "standDown": { "phrase": "stand down", "shortcut": "Control+Alt+Period", "endsAtDayTurn": true, "waitSeconds": 1.5 },
   "company": { "on": true },
+  "claude": { "confirmChanges": true },
   "selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 },
   "layingOut": { "on": true, "minutesBefore": 5, "spokeMinutes": 15 },
   "welcomeBack": { "on": true, "afterMinutes": 30 },
@@ -1728,14 +1729,18 @@ and the conversation so far. Two things keep that from growing without end.
   draft tomorrow at 11"); a block moved when that to-do is on the calendar ("push the budget review to Thursday at
   9"; "move", "push", "shift" or "reschedule"); an app opened by its name; a day looked up. Booking and moving take
   only the verb, the whole title, the times and a few small words ("for", "on my calendar", "please"): "book a
-  meeting with Anna about the budget review" or a part of a title ("the thesis chapter") goes to the model as before.
+  meeting with Anna about the budget review" goes to the model as before; a part of a title ("the thesis chapter") is
+  shown for a yes (below).
   On Claude's route nothing is sent: the line is said by code. His next request to Claude in the same conversation
   carries one line of what code did (here and for the done words): the tool, the to-do's id (a private one's never:
   "a private to-do"), the day and the times, worded by code, masked with his message, sent once (the owner,
   2026-12-04), so "actually make it 5" can follow a booking. The activity log's `code_did` has the tool, whether it
   worked and its times (day, start, length, due, an id), never words; `code_note` that the line went.
-- **Part of a title** (the owner, 2026-12-04). A block booked, moved or changed for a to-do named by two words or more
-  in a row of its title ("the thesis chapter" for "Thesis chapter 2"), when exactly one open to-do has those words:
+- **Part of a title** (the owner, 2026-12-04). A block booked, moved, changed or taken off the calendar, a due time,
+  or done (these three since his answer 4 on item 7), for a to-do named by two words or more in a row of its title
+  ("the thesis chapter" for "Thesis chapter 2"), when exactly one open to-do has those words; for a due time, only
+  with those words, his times and the due words ("the grant report is due on Friday"; "read chapter 2 by Monday" is
+  the model's):
   code shows it for a yes, with the whole title and the day, time and length ("Book "Thesis chapter 2" on Friday 27
   November, 09:00 for 2 hours?"; a private one's as "a private to-do", never spoken or shown), then does it; no answer
   or a no changes nothing, and no model is asked. Two or three to-dos with those words: "Which one?", as below.
@@ -1829,11 +1834,24 @@ provider. They do when you ask about them, not with every request:
   - **One change per request.** A Claude turn that calls two changes runs neither: "One change at a time, please.
     Nothing was changed: say the first one again."
   - **Code's line after every change.** A change ends the request with the line code words from the tool's result,
-    also when Claude read something in the same turn: no second call to Claude.
-  - **A change Claude chose is shown for a yes** (as on the local route). Before it runs, code's question from the call
-    as it would run: the to-do's title, the action and the times as code placed them ("Book "Grant report draft"
-    tomorrow at 15:00 for 1 hour?"), with Yes and No, said in an exchange started by voice. A no, or no answer, saves
-    nothing, and the request ends with "Nothing was changed." with no second call to Claude.
+    also when Claude read something in the same turn: no second call to Claude. A result with one of the app's extra
+    sentences gets code's line too, with that sentence in code's words (the owner's answer 3 on item 7): the sync
+    stopped before it reached Super Productivity (a block booked or moved: "… it is saved here and goes over at the
+    next sync."), a dropped to-do's task still open there ("Its task is still open in Super Productivity."; the app's
+    own bubble asks about closing it), a reminder made a to-do ("It is a to-do now, not a reminder."), and one that
+    already was ("It already was a to-do."). These still go back to Claude to word, as before: a tool's error (an
+    overlap you declined, "which Friday" or a near title not answered or declined, several to-dos of that title, no
+    block to move, how long it takes, a time already past while the app is closed, an id or a time that can't be read,
+    the calendar not set up yet); a result that holds a private to-do's title or a word on the masking list; a result
+    with any other extra, or two extras; a to-do change whose title code can't find.
+  - **A change Claude chose is shown for a yes** (as on the local route; in CLAUDE.md since 2026-12-04: "A change a
+    model chose is shown for a yes"). Before it runs, code's question from the call as it would run: the to-do's
+    title, the action and the times as code placed them ("Book "Grant report draft" tomorrow at 15:00 for 1 hour?"),
+    with Yes and No, said in an exchange started by voice. A no, or no answer, saves nothing, and the request ends with
+    "Nothing was changed." with no second call to Claude. **`claude.confirmChanges`** (the owner, 2026-12-04; `true` by
+    default, protecting, separate from `local.confirmChanges`): `false` saves a change Claude chose at once, without
+    the question, still with code's times, one change per request and code's line; the log's `model_change` then has
+    `"asked": false`.
   The activity log's `model_change` has the tool, how (run, declined, unanswered, or not run for one at a time), the
   fields code set and those left as Claude gave them, and the times and ids (an id only when it is a to-do's); never
   words. The local route doesn't change.
@@ -2779,7 +2797,7 @@ request fails with a network error before any reply; and in private mode. A slow
   (`local.confirmChanges`); what code decides from your words is saved at once: only when your whole sentence fits one
   of its frames ("remind me …", "… is due on …", "add a to-do: …", "I'm done with <title>", "open <app>"; the
   persona's name, "please", "can you" or "could you" may come first), and for a
-  change to a to-do only with its whole title. An action code decided that needs nothing from the model is done by
+  change to a to-do only with its whole title (part of it, two words or more, is shown for a yes first). An action code decided that needs nothing from the model is done by
   code alone, with no model call (the owner, 2026-11-27): a reminder code reads whole, taking a to-do off the
   calendar, marking one done, a new due time, opening an app, and a day looked up ("What's on Friday?", "show me
   <day>"), whose blocks code says ("Friday 28 November: 09:00 to 10:00, Lab meeting."). The model is asked only for

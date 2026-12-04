@@ -45,6 +45,8 @@ assert.deepEqual([...MODEL_CHANGES], ['remember_commitment', 'update_commitment'
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   assert.ok(side.indexOf('tools.map((t) => (!MODEL_CHANGES.has(t.name)') < side.indexOf('tools.map((t) => (!TODO_ARGS[t.name]'), 'it sees ids');
   assert.match(side, /if \(!ctx\?\.toolCallId \|\| ctx\?\.seePrivate \|\| !askNow\?\.own\) return t\.execute\(args, ctx, \.\.\.rest\);/);
+  // claude.confirmChanges false (the owner, 2026-12-04): saved at once, after code's times and the one-change check
+  assert.match(side, /if \(tryv\(\(\) => settingsNow\(\)\.claude\?\.confirmChanges, true\) === false\) \{ logLine\('model_change', \{ tool: t\.name, how: 'run', asked: false, [^\n]*return t\.execute\(p\.args, ctx, \.\.\.rest\); \}\n\s*const question = changeQuestion/);
   // the tools of a turn come with its end (claudecode.mjs), since the claude program runs them after it
   assert.match(side, /oneCall\.turnEnd\(ids, Array\.isArray\(e\.toolCallNames\) && e\.toolCallNames\.length === ids\?\.length \? e\.toolCallNames : /);
   assert.match(fs.readFileSync(new URL('../claudecode.mjs', import.meta.url), 'utf8'), /type: 'turn_end', turn: this\.turn, stopReason: this\.#stopReason, usage, toolCalls, toolCallNames,/);

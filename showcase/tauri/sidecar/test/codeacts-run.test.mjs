@@ -7,6 +7,7 @@
 //     and all the times (a private one's never: "a private to-do"), then books it; no request.
 //   - "Change <title> to <time>" for a to-do with a block and a due time: "The block or the deadline?" with buttons;
 //     the deadline picked: a new due time by code, no request.
+//   - Part of a title for a due time, off the calendar and done too (his answer 4 on item 7), with the same yes.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -195,6 +196,32 @@ try {
   assert.equal(anthropic.bodies.length, n2, 'no request');
   await log.has(/ block_or_deadline \{"asked":true\}/);
   await log.has(/ block_or_deadline_answer \{"by":"pick","row":1\}/);
+  await sleep(800);
+
+  // ---- his answer 4 on item 7: part of a title for a due time, off the calendar and done, with the same yes
+  from = await typed('The grant report is due on Friday.');
+  await waitFor(() => asks(from).length > 0, 8000, 'the yes');
+  q = asks(from)[0];
+  assert.match(q.placeholder.split('\n')[0], /^Make "Grant report draft" due .+\?$/);
+  tell({ type: 'answer', id: q.id, text: 'yes' });
+  await waitFor(() => mem().commitments.find((x) => x.id === 'c_gr').due != null, 10_000, 'the due day');
+  assert.equal(new Date(mem().commitments.find((x) => x.id === 'c_gr').due).getDay(), 5, 'due on a Friday');
+  await sleep(800);
+  from = await typed('Take the thesis chapter off the calendar.');
+  await waitFor(() => asks(from).length > 0, 8000, 'the yes');
+  q = asks(from)[0];
+  assert.equal(q.placeholder.split('\n')[0], 'Take the block for "Thesis chapter 2" off the calendar?');
+  tell({ type: 'answer', id: q.id, text: 'yes' });
+  await waitFor(() => !blocks().c_th, 10_000, 'off the calendar');
+  await sleep(800);
+  from = await typed('Mark the report draft as done.');
+  await waitFor(() => asks(from).length > 0, 8000, 'the yes');
+  q = asks(from)[0];
+  assert.equal(q.placeholder.split('\n')[0], 'Mark "Grant report draft" as done?');
+  tell({ type: 'answer', id: q.id, text: 'no' });
+  await waitFor(() => said(from).some((t) => /^Nothing was changed/.test(t)), 8000, 'nothing changed');
+  assert.equal(mem().commitments.find((x) => x.id === 'c_gr').status, 'open', 'a no: still open');
+  assert.equal(anthropic.bodies.length, n2, 'no request');
 
   assert.doesNotMatch(await log.settled(), /grant|thesis|secret|budget|plan draft/i, 'no words in the log');
 } finally {

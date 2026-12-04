@@ -2,7 +2,8 @@
 // (onecall.mjs), and its wiring in sidekick.mjs. Run: npm test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { LINES, ONE_CALL_TOOLS, codeNote, createOneCall, endedNote, lineFor } from '../onecall.mjs';
+import { EXTRA_RESULTS, LINES, ONE_CALL_TOOLS, codeNote, createOneCall, endedNote, lineFor } from '../onecall.mjs';
+import { ALREADY_A_TODO, NOW_A_TODO, STOPPED_BEFORE, TASK_STILL_OPEN } from '../calendar.mjs';
 import { createForget } from '../facts.mjs';
 
 // ---- each tool's fixed shape: its line, and what isn't of the shape
@@ -41,7 +42,15 @@ assert.equal(line('update_commitment', 'c_3 is now open, due Fri 5 Dec, 09:00.',
 assert.equal(line('update_commitment', 'c_3 is now done.', { id: 'c_3' }, { title: () => null }), null, 'no title: the model words it');
 // schedule_block, move_block, show_day: the tool's own line for the owner, when the result is one line
 assert.equal(line('schedule_block', '"Grant slides" is on the calendar Monday 1 December, 10:00 to 11:00.', {}, { said: () => '"Grant slides" is on the calendar Monday 1 December, 10:00 to 11:00.' }), '"Grant slides" is on the calendar Monday 1 December, 10:00 to 11:00.');
-assert.equal(line('move_block', '"Grant slides" is now Monday 1 December, 10:00 to 11:00.\nSuper Productivity stopped answering before this reached it: it is saved here and goes over at the next sync.', {}, { said: () => 'x' }), null, 'a line a sync added: not the shape');
+// round 2, item 7 (his answer 3): a change's result with an extra sentence (calendar.mjs's) gets code's line too
+for (const [k, v] of Object.entries({ stopped: STOPPED_BEFORE, taskOpen: TASK_STILL_OPEN, nowTodo: NOW_A_TODO, wasTodo: ALREADY_A_TODO })) assert.equal(EXTRA_RESULTS[k], v, `the extra ${k} is calendar.mjs's`);
+assert.equal(line('move_block', `"Grant slides" is now Monday 1 December, 10:00 to 11:00.\n${STOPPED_BEFORE}`, {}, { said: () => '"Grant slides" is now Monday 1 December, 10:00 to 11:00.' }), '"Grant slides" is now Monday 1 December, 10:00 to 11:00. Super Productivity stopped answering before it got there: it is saved here and goes over at the next sync.', 'a sync that stopped: code\'s line too');
+assert.equal(line('schedule_block', `"Grant slides" is on the calendar Monday 1 December, 10:00 to 11:00.\n${STOPPED_BEFORE}`, {}, { said: () => '"Grant slides" is on the calendar Monday 1 December, 10:00 to 11:00.' }), '"Grant slides" is on the calendar Monday 1 December, 10:00 to 11:00. Super Productivity stopped answering before it got there: it is saved here and goes over at the next sync.');
+assert.equal(line('move_block', `"Grant slides" is now Monday 1 December, 10:00 to 11:00.\n${STOPPED_BEFORE}\nSomething else.`, {}, { said: () => 'x' }), null, 'any other extra: the model words it');
+assert.equal(line('update_commitment', `c_3 is now dropped. ${TASK_STILL_OPEN}`, { id: 'c_3' }, { title: () => 'Grant slides' }), '"Grant slides" is off the list. Its task is still open in Super Productivity.');
+assert.equal(line('update_commitment', `c_3 is now open, due Fri 5 Dec, 09:00. ${NOW_A_TODO}`, { id: 'c_3', kind: 'commitment' }, { title: () => 'Grant slides' }), '"Grant slides" is now due Fri 5 Dec, 09:00. It is a to-do now, not a reminder.');
+assert.equal(line('update_commitment', `c_3 is now open. ${ALREADY_A_TODO}`, { id: 'c_3', kind: 'commitment' }, { title: () => 'Grant slides' }), '"Grant slides" is open. It already was a to-do.');
+assert.equal(line('update_commitment', `c_3 is now dropped. ${TASK_STILL_OPEN} ${ALREADY_A_TODO}`, { id: 'c_3' }, { title: () => 'Grant slides' }), null, 'two extras: the model words it');
 assert.equal(line('schedule_block', 'x', {}, {}), null, 'no line from the tool');
 assert.equal(line('show_day', 'Today:\n10:00 to 11:00 (60 min): Grant slides [c_3]', {}, { said: () => 'Today: "Grant slides" 10:00 to 11:00.' }), 'Today: "Grant slides" 10:00 to 11:00.');
 

@@ -186,10 +186,13 @@ for (const [name, bad, good] of [['masking', 'yes', false], ['files', 'off', fal
   put({ ...made, [name]: good }); assert.equal(loadSettings(home)[name === 'autoSendReadOnly' ? 'autoSendReadOnly' : name], good, `${name}: ${JSON.stringify(good)} is his choice`); assert.equal(settingsNotice(home), '');
 }
 // the parts of local and standDown, and local.start
-for (const [part, bad] of [['local.address', 'http://example.com:8080/v1'], ['local.model', 'a b'], ['local.whenOffline', 'yes'], ['local.historyExchanges', 21], ['local.maxSteps', 0], ['local.confirmChanges', 1], ['local.start', 'go'], ['standDown.phrase', 'yes'], ['standDown.shortcut', 'Period'], ['standDown.endsAtDayTurn', 'no'], ['standDown.waitSeconds', 9]]) {
+for (const [part, bad] of [['local.address', 'http://example.com:8080/v1'], ['local.model', 'a b'], ['local.whenOffline', 'yes'], ['local.historyExchanges', 21], ['local.maxSteps', 0], ['local.confirmChanges', 1], ['claude.confirmChanges', 'no'], ['local.start', 'go'], ['standDown.phrase', 'yes'], ['standDown.shortcut', 'Period'], ['standDown.endsAtDayTurn', 'no'], ['standDown.waitSeconds', 9]]) {
   const [group, key] = part.split('.');
   put({ ...made, [group]: { ...made[group], [key]: bad } }); refused([part], `${part}: ${JSON.stringify(bad)}`);
 }
+// round 2, item 7 (the owner, 2026-12-04): claude, Claude's route, protecting; true by default
+put({ ...made, claude: 'yes' }); refused(['claude'], 'claude: "yes"');
+put(made); assert.deepEqual(loadSettings(home).claude, { confirmChanges: true });
 for (const [key, bad] of [['python', 'python3'], ['model', 'e9b'], ['port', 80], ['sleepAfterMinutes', -1], ['draft', 'yes'], ['waitSeconds', 5]]) {
   put({ ...made, local: { ...made.local, start: { ...made.local.start, [key]: bad } } }); refused([`local.start.${key}`], `local.start.${key}`);
 }

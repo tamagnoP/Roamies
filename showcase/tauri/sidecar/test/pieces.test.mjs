@@ -109,6 +109,13 @@ assert.ok(!/logLine\('piece_[a-z]+', \{[^}]*(?:text|filled|question)/.test(side)
   assert.deepEqual(whichAnswer('the second', b.which), { kind: 'pick', row: 1 });
   assert.equal(W('Move the thesis chapter to Friday at 3.').action, 'move');
   assert.equal(W('Book 30 minutes tomorrow at 4 for the grant report.'), null, 'one to-do has those words: shown for a yes instead');
+  // his answer 4 on item 7: a due time, off the calendar and done by part of a title; one to-do: no near titles asked
+  assert.equal(W('Take the grant report off the calendar.'), null, 'one to-do has those words: shown for a yes');
+  assert.equal(W('The grant report is due on Friday.'), null);
+  const u = W('Take the thesis chapter off my calendar');
+  assert.deepEqual([u.action, u.which.map((x) => x.id)], ['unbook', ['t5', 't6']]);
+  assert.equal(u.fill(ITEMS[2]), 'Take the Thesis chapter 2 off my calendar.');
+  assert.deepEqual(W('I\'m done with the thesis chapter').which.map((x) => x.id), ['t5', 't6']);
   const C = (s, o = {}) => blockOrDeadline(s, { items: ITEMS, now: NOW2, blocked: () => true, hasDue: () => true, ...o });
   const m = C('Please change the budget review to tomorrow at 10.');
   assert.deepEqual([m.question, m.choices], ['The block or the deadline?', ['The block', 'The deadline', NEVER_MIND]]);

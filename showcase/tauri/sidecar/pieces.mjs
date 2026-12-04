@@ -140,9 +140,11 @@ export const PRIVATE_LABEL = 'A private to-do';
  *  the to-do's whole title. */
 export function whichToDo(said, { items = [], near = [], name = '', now = Date.now(), dayStart = 540, dayEnd = 1080 } = {}) {
   const t = nameAside(normal(said), name).replace(new RegExp(`^${POLITE}`, 'u'), '').replace(TAIL, '').trim();
-  // The owner, 2026-12-04: part of a title that more than one open to-do has, for a block booked, moved or changed.
+  // The owner, 2026-12-04: part of a title that more than one open to-do has, for a block booked, moved or changed (and,
+  // his answer 4 on item 7, a due time, off the calendar and done).
   const d = decideAction(said, { items, now, dayStart, dayEnd, name });
   if (d?.which) return { action: d.action, which: d.which.map(({ id, title, private: p }) => ({ id, title, ...(p ? { private: true } : {}) })), near: false, fill: (item) => withTitle(said, d.words, item.title) };
+  if (d?.partial) return null; // one open to-do has those words: code shows it for a yes (codeRequest), no near titles asked
   for (const [action, re] of WHICH_FRAMES) {
     const m = re.exec(t);
     if (!m) continue;
