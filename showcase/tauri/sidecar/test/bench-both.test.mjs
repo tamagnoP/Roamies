@@ -117,7 +117,8 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
   assert.equal(extraCalls(bothMade), 0);
   const failedOnly = [{ ...call('move_block', { todo: 'Budget review', start: '11:45' }), ok: false }];
   assert.equal(pick(failedOnly, c('F', 2), {}), failedOnly[0], 'none made one: the first change call, as before');
-  assert.equal(extraCalls(failedOnly), 1);
+  assert.equal(extraCalls(failedOnly), 0, 'no call made the change: no extra call (it is judged as it is)');
+  assert.equal(extraCalls([{ ...call('schedule_block', { title: 'x', date: 'friday', start: '13:00' }), ok: false }]), 0, 'a change code asked about instead');
   const f4 = [call('update_commitment', { id: 'k3f9', status: 'done' }), call('remember_commitment', { text: 'Call home', kind: 'reminder', due: '2026-11-25T17:00:00' })];
   assert.equal(judgeClaude('F', 4, c('F', 4), { calls: f4, asks: [], reply: '' }).extra, 0, 'two changes by two tools: no extra call');
   assert.equal(extras([{ extra: 1 }, { extra: 2 }, {}]), 3);

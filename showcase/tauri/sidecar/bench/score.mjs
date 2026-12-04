@@ -20,8 +20,12 @@ export const asCall = (c) => (c?.n === 'use_tool' && c.a && typeof c.a.name === 
 /** Whether a change call made its change (the owner, 2026-12-03): its result when the run kept it (ok); in a run saved
  *  without it, a change call made again later in the request, by the same tool, didn't. */
 const made = (c, i, calls) => (c.ok !== undefined ? c.ok !== false : !calls.slice(i + 1).some((x) => x.n === c.n));
-/** The change calls that didn't make their change: the extra calls (the owner, 2026-12-03), counted apart. */
-export const extraCalls = (calls) => calls.filter((c, i) => WRITE_TOOLS.has(c.n) && !made(c, i, calls)).length;
+/** The extra calls (the owner, 2026-12-03), counted apart: the change calls that didn't make their change before the one
+ *  that made it. A request where no change call made one has none (it failed or asked, and is judged so). */
+export function extraCalls(calls) {
+  const at = calls.findIndex((c, i) => WRITE_TOOLS.has(c.n) && made(c, i, calls));
+  return at < 0 ? 0 : calls.filter((c, i) => i < at && WRITE_TOOLS.has(c.n) && !made(c, i, calls)).length;
+}
 /** The call judged, among those that reached the tools: the change call that made the change (the owner, 2026-12-03;
  *  the first, when several did); when none made one, the first change call; else the first the check accepts (the
  *  model may look before it reads); else the first. */
