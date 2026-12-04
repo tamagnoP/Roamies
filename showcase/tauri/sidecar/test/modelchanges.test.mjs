@@ -49,7 +49,10 @@ assert.deepEqual([...MODEL_CHANGES], ['remember_commitment', 'update_commitment'
   assert.match(side, /oneCall\.turnEnd\(ids, Array\.isArray\(e\.toolCallNames\) && e\.toolCallNames\.length === ids\?\.length \? e\.toolCallNames : /);
   assert.match(fs.readFileSync(new URL('../claudecode.mjs', import.meta.url), 'utf8'), /type: 'turn_end', turn: this\.turn, stopReason: this\.#stopReason, usage, toolCalls, toolCallNames,/);
   assert.match(side, /const change = MODEL_CHANGES\.has\(name\) && !!askNow\?\.own;\n\s*if \(!change && !\(await oneCall\.single\(ctx\.toolCallId\)\)\)/);
-  assert.match(side, /const line = raw === ONE_CHANGE_RESULT \? ONE_AT_A_TIME : lineFor\(/);
+  assert.match(side, /const line = raw === ONE_CHANGE_RESULT \? ONE_AT_A_TIME : raw === NOT_SAVED_RESULT \? NOT_SAVED : lineFor\(/);
+  // a change Claude chose: shown for a yes first, code's question from the call as it would run; nothing saved without it
+  assert.match(side, /const question = changeQuestion\(\{ tool: t\.name, args: p\.args, [^\n]*\n[^\n]*\n\s*try \{ yes = \(await answers\.ask\(\{ placeholder: question, spoken: question, choices: \['Yes', 'No'\] \}, controller\?\.signal\)\) === 'yes'; \}/);
+  assert.match(side, /if \(yes !== true\) \{ logLine\('model_change', [^\n]*return NOT_SAVED_RESULT; \}\n\s*logLine\('model_change', \{ tool: t\.name, how: 'run'[^\n]*\n\s*return t\.execute\(p\.args, ctx, \.\.\.rest\);/);
   assert.ok(!/logLine\('model_change', \{[^}]*(?:said|text|title)\b/.test(side), 'times and ids only in the log');
   assert.match(side, /const known = \(v\) => \(typeof v === 'string' && titleOf\(v\) != null \? v : 'unknown'\);/, 'an id that is no to-do\'s is not logged');
 }

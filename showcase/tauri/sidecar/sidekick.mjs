@@ -29,7 +29,7 @@ import {
 } from './store.mjs';
 import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
-import { matchTitle } from './checks.mjs'; // Local-only build (feature 23): the private mark
+import { changeQuestion, matchTitle } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { createLiveBlocks, stripLive } from './live.mjs';
 import { foldInput, foldPrompt, memoryInput, memoryPrompt, oneShot, parseBrain, transcript } from './brain.mjs';
@@ -78,7 +78,7 @@ import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords 
 import { daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
 import { shortWhen, stampWords, whenWords } from './when.mjs'; // Local-only build (the owner, 2026-12-02): one wording for dates and times
 import { codeNote, createOneCall, endedNote, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
-import { MODEL_CHANGES, ONE_AT_A_TIME, ONE_CHANGE_RESULT, TIME_FIELDS, placeModelTimes, twoChanges } from './modelchanges.mjs'; // round 2, item 7: feature 39 on Claude's route
+import { MODEL_CHANGES, NOT_SAVED, NOT_SAVED_RESULT, ONE_AT_A_TIME, ONE_CHANGE_RESULT, TIME_FIELDS, placeModelTimes, twoChanges } from './modelchanges.mjs'; // round 2, item 7: feature 39 on Claude's route
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
@@ -988,6 +988,12 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: askNow.text, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: titleOf(String(args?.id ?? args?.todo ?? '')) ?? String(args?.title ?? '') }); } catch { p = { args, placed: [], kept: [] }; }
   const known = (v) => (typeof v === 'string' && titleOf(v) != null ? v : 'unknown'); // an id the model gave that is no to-do's may be words
   const logged = Object.fromEntries(Object.entries(shown(p.args)).filter(([k]) => [...(TIME_FIELDS[t.name] ?? []), 'id', 'todo', 'kind', 'status'].includes(k)).map(([k, v]) => [k, k === 'id' || k === 'todo' ? known(v) : v]));
+  // A change Claude chose is shown first for a yes, as on the local route: code's question from the call as it would
+  // run; a no or no answer saves nothing, and the request ends with "Nothing was changed." (endsHere).
+  const question = changeQuestion({ tool: t.name, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? '', now: Date.now() });
+  let yes = null;
+  try { yes = (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'] }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+  if (yes !== true) { logLine('model_change', { tool: t.name, how: yes === false ? 'declined' : 'unanswered', placed: p.placed, kept: p.kept, args: logged }); return NOT_SAVED_RESULT; }
   logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: logged });
   return t.execute(p.args, ctx, ...rest);
 } })));
@@ -1022,7 +1028,7 @@ const titleOf = (id) => { const all = [...openCommitments(), ...tryv(() => { con
 async function endsHere(name, args, raw, sent, ctx, out, before) {
   if (!ctx?.toolCallId || typeof raw !== 'string' || sent !== raw || redact(raw, before.priv) !== raw) return out;
   // Round 2, item 7: a turn's second change, not run: the request ends with code's line asking for one at a time.
-  const line = raw === ONE_CHANGE_RESULT ? ONE_AT_A_TIME : lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
+  const line = raw === ONE_CHANGE_RESULT ? ONE_AT_A_TIME : raw === NOT_SAVED_RESULT ? NOT_SAVED : lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
   if (line === null) return out;
   // Round 2, item 7: after a change Claude chose in his own request, code's line ends the request, alone in its turn or
   // not (one change per request: a second one in the turn was not run).

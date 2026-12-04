@@ -1153,8 +1153,10 @@ In private mode ("Keep this private."), with the local model set up; say "back t
 2. **A reminder.** Say "I need to call the bank, remind me at 4": a reminder (not a to-do) at 16:00.
 3. **One at a time.** Say "book <one to-do> and <another> tomorrow morning, an hour each": "One change at a time,
    please." and nothing booked.
-4. **Code's line.** Say "tell me what else is open, and push <a booked to-do> to 4 pm": moved, and the reply is code's
-   line about the move.
+4. **Code's line.** Say "tell me what else is open, and push <a booked to-do> to 4 pm": "Move the block for "<title>" to
+   16:00?"; yes: moved, and the reply is code's line about the move.
+5. **A yes first.** In 1, the question "Book "<title>" tomorrow at 15:00 for 1 hour?" comes before anything is booked;
+   say no: "Nothing was changed." and nothing is booked.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

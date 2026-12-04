@@ -9,8 +9,11 @@
 //   - One change per request: a model turn that calls two changes runs neither, and the request ends with code's line
 //     asking for one at a time; a change that ran ends the request (sidekick.mjs, endsHere), so no second follows.
 //   - Code-worded lines after every change: the line onecall.mjs words from the tool's result, alone in its turn or not.
+//   - A change the model chose is shown for a yes (as on the local route): code's question, from the call as it would
+//     run (changeQuestion: the to-do's title, the action, the times as code placed them); a no or no answer saves
+//     nothing, and the request ends with "Nothing was changed.".
 // Pure: no request, no file, no setting.
-import { ACTION_OF, ONE_AT_A_TIME, kindFor, readPlaces } from './checks.mjs';
+import { ACTION_OF, NOT_SAVED, ONE_AT_A_TIME, kindFor, readPlaces } from './checks.mjs';
 import { ymd } from './daily.mjs';
 
 /** The tools whose calls by the model are checked here: those that change a to-do or the calendar. */
@@ -19,7 +22,9 @@ export const MODEL_CHANGES = new Set(['remember_commitment', 'update_commitment'
 export const TIME_FIELDS = { remember_commitment: ['due'], update_commitment: ['due'], schedule_block: ['date', 'start', 'end', 'minutes'], move_block: ['date', 'start', 'end', 'minutes'], unschedule_block: [] };
 /** What a turn's second change gets back instead of running: nothing was changed. */
 export const ONE_CHANGE_RESULT = `Not run: one change per request. Nothing was changed. The app has told them: "${ONE_AT_A_TIME}"`;
-export { ONE_AT_A_TIME };
+/** What a change shown for a yes gets back when he said no or didn't answer: nothing was changed. */
+export const NOT_SAVED_RESULT = `Not saved: the app showed them this change and they didn't say yes. Nothing was changed. The app has told them: "${NOT_SAVED}"`;
+export { NOT_SAVED, ONE_AT_A_TIME };
 
 const pad = (n) => String(n).padStart(2, '0');
 const isoAt = (ms) => { const d = new Date(ms); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
