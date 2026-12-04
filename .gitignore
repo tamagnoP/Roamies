@@ -10,7 +10,7 @@ showcase/tauri/src-tauri/binaries/
 showcase/tauri/src-tauri/gen/
 
 # Dependencies
-node_modules/
+node_modules
 
 # OS / editor / logs
 .DS_Store

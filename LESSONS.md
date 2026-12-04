@@ -249,3 +249,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Do differently:** compare variants on the local route with `bench/rounds.mjs`: independent rounds, each running every
   variant once, in a shuffled order, with no warm-up; and run the unchanged code twice, so the counts show what the same
   code gives.
+
+- **What went wrong:** the same as on 2026-11-29: a merge commit made with `git add -A` in a second working tree
+  (`c04c522`, round 2, 2026-12-04, pushed) committed its `node_modules` link, and the fast-forward of `round-2` in the
+  main tree replaced the real `node_modules` with a link to itself.
+- **Why:** the summary carried "link `node_modules` from the repo" for worktrees, against the lesson above, and
+  `.gitignore`'s `node_modules/` still matched only a folder.
+- **Do differently:** `.gitignore` now has `node_modules`, which matches a link too; never `git add -A` (name the
+  files); before a merge into the main tree, `git diff --stat` for anything that isn't source. Restored from
+  `~/Documents/Roamies-test` (same lockfile; nothing downloaded).
+
