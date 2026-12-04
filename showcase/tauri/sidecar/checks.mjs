@@ -339,7 +339,10 @@ export const QUESTIONS = { day: 'Which day?', start: 'What time?', length: 'For 
 const quoteList = (xs, word = 'and') => xs.map((x) => `"${x}"`).join(xs.length === 2 ? ` ${word} ` : ', ');
 /** Places his times for an action. title: a to-do's title to leave out of his sentence (its words are not times).
  *  → { places } or { ask: a code-worded line, nothing to be saved } */
-export function placeTimes(action, said, { now = Date.now(), dayStart = 540, dayEnd = 1080, title = '' } = {}) {
+export function placeTimes(action, said, opts = {}) { const { missing, partial, ...p } = readPlaces(action, said, opts); return p; }
+/** Round 2, item 5: placeTimes, and, when it asks for what is missing, what that is (missing) and what was placed
+ *  (partial), for pieces.mjs. */
+export function readPlaces(action, said, { now = Date.now(), dayStart = 540, dayEnd = 1080, title = '' } = {}) {
   const o = { now, dayStart, dayEnd };
   const t = title ? normal(title) : '';
   const text = t && ` ${normal(said)} `.includes(` ${t} `) ? ` ${normal(said)} `.replace(` ${t} `, ' it ').trim() : said;
@@ -349,7 +352,7 @@ export function placeTimes(action, said, { now = Date.now(), dayStart = 540, day
   const stray = action === 'none' ? [] : read.stray.filter((x) => !(rule.words?.(said) ?? []).includes(x));
   const left = [...g.filter((x) => !r.used.includes(x)).map((x) => x.text), ...stray];
   if (left.length) return { ask: `I couldn't place ${quoteList([...new Set(left)])} for that. Nothing was changed: could you say it again?` };
-  if (r.missing.length) return { ask: `${r.missing.map((m) => QUESTIONS[m]).join(' ')} Nothing was changed.`, missing: r.missing, partial: r.places }; // round 2, item 5: what is missing, and what was placed
+  if (r.missing.length) return { ask: `${r.missing.map((m) => QUESTIONS[m]).join(' ')} Nothing was changed.`, missing: r.missing, partial: r.places };
   return { places: r.places };
 }
 

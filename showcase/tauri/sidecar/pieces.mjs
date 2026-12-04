@@ -13,7 +13,7 @@
 //   - What is said counts only when it is a button's label, "the first" to "the third", "never mind", or a piece that
 //     completes his sentence by checks.mjs's own reading (placeTimes); anything else leaves the question open.
 import { dayFrom } from './calendar.mjs';
-import { QUESTIONS, decideAction, nameAside, normal, placeTimes } from './checks.mjs';
+import { QUESTIONS, decideAction, nameAside, normal, placeTimes, readPlaces } from './checks.mjs';
 import { hm, WEEKDAYS } from './when.mjs';
 
 export const NEVER_MIND = 'Never mind';
@@ -44,7 +44,7 @@ export function missingPiece(said, { items = [], now = Date.now(), dayStart = 54
     if (hit) { action = 'book'; title = hit.words; }
   }
   if (!action) return null;
-  const p = placeTimes(action, said, { ...hours, title });
+  const p = readPlaces(action, said, { ...hours, title });
   if (!p.missing || p.missing.length !== 1) return null;
   const piece = p.missing[0];
   const offers = piece === 'length' ? LENGTHS
