@@ -242,7 +242,12 @@ The reset is what makes macOS ask again.
   offline for long stretches. Claude keeps the same code layer, which also cuts its tokens, and may have extras on
   top, never a different layer. Variants are compared on the local route in independent rounds, each running every
   variant once, in a shuffled order, with no warm-up (`bench/rounds.mjs`; the owner, 2026-12-04).
-  Every item is measured with the bench's made-up facts in memory and without (`FACTS=1`; the owner, 2026-12-04).
+  Every item is measured with the bench's made-up facts in memory (`FACTS=1`); the comparison without them is made on
+  the local route only (the owner, 2026-12-04). On Claude's route, one "after" run per item, sets A to H and any new
+  set, with `FACTS=1`; its "before" is the previous item's "after" when the code between them is unchanged. A single
+  run there moves by one or two tasks with unchanged code, so "no worse" is judged on the tasks that go through the
+  code the item changed; the rest is reported as noise unless a rerun of those tasks confirms it. Each report says at
+  the top how many real requests the item made (the owner, 2026-12-04).
 - **Mark edits to upstream files** with a comment starting `Local-only build:` saying what and why. Keep those diffs
   small; put new logic in our own modules.
 - **Leave `tools.mjs` as upstream wrote it**, apart from the removed `fetch_url`. Upstream's Mac-only tests

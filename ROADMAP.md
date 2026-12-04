@@ -3122,6 +3122,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   M 3 → 6 right, 8 → 6 requests; A–G 37 → 37 with facts, 37 → 39 without. Also: item 4's merge had committed a
   `node_modules` link (the 2026-11-29 mistake again); taken out (`387c141`), `.gitignore` matches a link now. Report
   `2026-12-04_1555_round-2-item-5-missing-piece.md`.
+- **2026-12-04, the owner's answers on items 4 and 5, and the cost of measuring.** Items 4 and 5 and H9's pair accepted
+  as merged; `APP_WORDS` kept as built; E4's 38 → 37 noise; `schedule_block`'s `byCode` waits for item 6; "which
+  to-do" extended in item 6 to move, unbook and due. Typed text while code's question is open: an answer answers;
+  anything else drops the question (as "never mind") and goes on as a new request; spoken words in an answer window
+  stay as they are. Measuring on Claude's route from now on: one "after" run per item (A to H and any new set,
+  `FACTS=1` only); "before" is the previous item's "after" when the code between them is unchanged; without facts on
+  the local route only; "no worse" judged on the tasks through the changed code, the rest noise unless a rerun of
+  those tasks confirms it; each report says at the top how many real requests the item made (CLAUDE.md).
 
 ## 6. Still to test
 
