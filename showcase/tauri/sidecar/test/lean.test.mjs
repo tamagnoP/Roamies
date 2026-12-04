@@ -1,15 +1,16 @@
 // Local-only build, feature 23 stage 1: the lean tools (lean.mjs). Every model gets the same fields, required fields
-// and choices without the limits, and our own tools their descriptions in shorter words.
+// and choices without the limits, and every tool its description from the catalogue (round 2, item 3: describe.mjs).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { createTools } from '../tools.mjs';
-import { SHORT, leanSchema, leanTools, stripNulls } from '../lean.mjs';
+import { leanSchema, leanTools, stripNulls } from '../lean.mjs';
+import { fullOf } from '../describe.mjs';
 import { z } from 'zod';
 
 const noop = async () => {};
 const make = () => createTools({ allowActions: false, ui: () => {}, ask: async () => false, openUrl: noop, onCommitments: noop, showList: noop, fmtWhen: String, commitmentsText: () => '', userName: 'Test' }).tools;
-const full = make(), lean = leanTools(make(), { describe: SHORT('Test') });
+const full = make(), lean = leanTools(make(), { describe: (n) => fullOf(n, { u: 'Test', titlesShown: 10, columns: 6, rows: 12, nodes: 16, questions: 6, cardsShown: 4, pointer: '' }) });
 
 // The same tools, fields, required fields and choices; no length limits.
 const shape = (s) => JSON.stringify(s, (k, v) => (['minLength', 'maxLength', 'description', '$schema', 'additionalProperties', 'minimum', 'maximum', 'minItems', 'maxItems'].includes(k) ? undefined : v));
@@ -24,6 +25,7 @@ for (const [i, t] of lean.entries()) {
 }
 console.log(`lean: tools.mjs's ${lean.length} tools ${before} → ${after} characters (about ${Math.round(before / 3.6)} → ${Math.round(after / 3.6)} tokens)`);
 assert.ok(after < before);
+for (const t of lean) assert.ok(!/\{\{\w+\}\}/.test(t.description), `${t.name}: every value filled in`);
 // The limits are still checked, and a null a model sends for a field it leaves out is dropped first.
 const remember = lean.find((t) => t.name === 'remember_commitment');
 assert.equal(remember.parameters.safeParse({ text: 'x' }).success, false, 'a text under 2 characters is still refused');
@@ -31,10 +33,11 @@ assert.equal(remember.parameters.safeParse({ text: 'call Anna', due: null }).suc
 assert.deepEqual(stripNulls({ a: null, b: [1, { c: null, d: 2 }] }), { b: [1, { d: 2 }] });
 assert.deepEqual(leanSchema(z.object({ n: z.number().int(), s: z.string().max(5) })), { type: 'object', properties: { n: { type: 'integer' }, s: { type: 'string' } }, required: ['n', 's'] }, 'zod\'s safe-integer bounds go too');
 
-// The shorter descriptions: only for tools that exist, by name, and the rules code doesn't enforce are still in them.
+// Our own tools' descriptions (the shorter words, SHORT, until round 2, item 3; now the catalogue's full forms): the rules
+// code doesn't enforce are still in them.
 const NAMES = ['forget_fact', 'remember_commitment', 'update_commitment', 'list_commitments', 'write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'schedule_block', 'move_block', 'unschedule_block', 'show_day', 'plan_day', 'set_priority', 'sort_tasks', 'show_matrix', 'sync_todos', 'show_pending', 'item_dealt_with', 'ask_pi', 'stop_pi', 'switch_project'];
-const S = SHORT('Test');
-assert.deepEqual(Object.keys(S).sort(), [...NAMES].sort());
+const S = Object.fromEntries(NAMES.map((n) => [n, fullOf(n, { u: 'Test', titlesShown: 10 })]));
+for (const n of NAMES) assert.ok(typeof S[n] === 'string', `${n}: in the catalogue`);
 for (const [n, d] of Object.entries(S)) assert.ok(d.length < 1500, `${n} stays short`);
 for (const [n, must] of [
   ['remember_commitment', ['Never choose the kind by how soon it is due', '"remind me" is \'reminder\'', 'timestamp']],

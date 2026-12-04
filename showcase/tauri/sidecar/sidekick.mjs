@@ -37,7 +37,7 @@ import { EMOTES, EchoFilter, ReplyStream } from './reply.mjs';
 import { downloadModel, isReady, modelDir, sizeLabel, totalBytes } from './voicemodel.mjs';
 import { createTools, expand, fitImage, frontLine, handsWithInput, imageBlock, run as runHelper, winOpen } from './tools.mjs'; // Local-only build: frontLine and run, for whereFront
 import { describeMarks } from './marks.mjs';
-import { faviconFor } from './draw.mjs';
+import { LIMITS as DRAW_LIMITS, faviconFor } from './draw.mjs';
 import { stripNote } from './intro.mjs'; // feature 21: the guide's chat, tour and showcase went; what notes the model may add is still taken out
 import { SpeechText, CueFilter, VOICE_CUES, courtesyQuestion, endsWithQuestion, needsAnswer } from './speech.mjs';
 import { createSpeaker } from './speaker.mjs';
@@ -47,7 +47,8 @@ import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pick
 import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, limitsFor, loadSettings, settingsDefaults, settingsFolder, settingsPath, settingsProblem, referenceFile, macVoice } from './pi.mjs';
 import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: settings.json that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
-import { SHORT, leanTools } from './lean.mjs';
+import { leanTools } from './lean.mjs';
+import { fullOf } from './describe.mjs'; // Local-only build (round 2, item 3): every tool's description from the catalogue
 import { createFind, foundLine, nothingLine, pickRow, WHICH_FILE } from './findany.mjs'; // Local-only build (feature 40): find a file anywhere, by code alone
 import { countTools, createLedger, isLeftAsk as leftPhrase, signInFailed } from './ledger.mjs'; // Local-only build (feature 32): the ledger
 import { createLocalRoute } from './localroute.mjs'; // Local-only build (feature 23): requests to the local model
@@ -55,7 +56,7 @@ import { LOST_LINE, createWatchdog, pruneStuck, restartLine } from './watchdog.m
 import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, off by default
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
-import { TOOLS as TOOLS_SETTING, readState, writeState } from './pi.mjs';
+import { SP, TOOLS as TOOLS_SETTING, readState, writeState } from './pi.mjs';
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, maskMessage, textKey, unmaskMessage } from './mask.mjs'; // Local-only build (feature 34): masking
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
@@ -971,7 +972,10 @@ tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : {
   return out;
 } })));
 const ourTools = tools.map((t) => t.name); // the owner's second queue, item 3: a fact naming one of them is about testing
-leanTools(tools, { describe: SHORT(userName) }); // Local-only build (feature 23, stage 1): short schemas for every model, our own descriptions in shorter words (lean.mjs)
+// Local-only build (round 2, item 3, the owner's 2c): the values the catalogue's descriptions hold (describe.mjs).
+const DESCRIBE_VALUES = { u: userName, titlesShown: SP.titlesShown, columns: DRAW_LIMITS.columns, rows: DRAW_LIMITS.rows, nodes: DRAW_LIMITS.nodes, questions: DRAW_LIMITS.questions, cardsShown: DRAW_LIMITS.cardsShown,
+  pointer: seesPointer(process.platform, process.platform === 'linux' ? linuxSession() : '') ? '' : " On this desktop (Wayland) clicks and hovers in other apps can't be seen: never use wait; beats play one after another, so say each step's line in an order that reads well without pausing." };
+leanTools(tools, { describe: (name) => fullOf(name, DESCRIBE_VALUES) }); // Local-only build (feature 23, stage 1): short schemas for every model; round 2, item 3: every description from the catalogue (describe.mjs)
 const TOOL_SIZES = (() => { try { return measureTools(tools); } catch { return new Map(); } })(); // Local-only build (round 2, item 2): each tool's size as sent, measured at start, kept nowhere
 const toolSizes = () => TOOL_SIZES;
 // Local-only build (feature 23): a tool's result for Claude never holds a private title or id (privacy.mjs). The local

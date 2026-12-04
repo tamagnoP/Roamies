@@ -6,6 +6,7 @@
 // call under the inner tool's name (innerCall), so the claims check, onecall.mjs and the catalogue's counts see
 // show_matrix, never use_tool. The split is made once per conversation, so the tool list never changes during one.
 import { ZodError, prettifyError, z } from 'zod';
+import { fullOf } from './describe.mjs';
 import { stripNulls } from './lean.mjs';
 
 export const MORE = 'more_tools', USE = 'use_tool';
@@ -26,7 +27,7 @@ export function moreTool(rare, does) {
   const list = [...rare.keys()].map((n) => `${n} (${String(does(n) ?? '').replace(/\.$/, '').toLowerCase()})`).join('; ');
   return {
     name: MORE,
-    description: `The tools not in your list, reached only through this one: ${list}. When a request needs one of them, or these instructions name one you don't have, call ${MORE} with its name: you get its description and arguments. Then call ${USE} with that name and the arguments. Once you have looked one up, call ${USE} for it directly for the rest of the conversation.`,
+    description: fullOf(MORE, { list }), // the catalogue's words (describe.mjs)
     parameters: z.preprocess(stripNulls, z.object({ name: z.string() })),
     rawInputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
     execute: async ({ name }) => {
@@ -41,7 +42,7 @@ export function useTool(rare) {
   const timeouts = [...rare.values()].map((t) => t.timeoutMs).filter((n) => Number.isFinite(n));
   return {
     name: USE,
-    description: `Runs a tool that ${MORE} gave you, with its arguments: name, and args as its schema says.`,
+    description: fullOf(USE),
     parameters: z.preprocess(stripNulls, z.object({ name: z.string(), args: z.record(z.string(), z.unknown()).optional() })),
     rawInputSchema: { type: 'object', properties: { name: { type: 'string' }, args: { type: 'object' } }, required: ['name'] },
     executionMode: 'sequential',

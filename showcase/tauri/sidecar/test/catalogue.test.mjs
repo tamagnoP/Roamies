@@ -7,10 +7,12 @@ import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { z } from 'zod';
 import { LOCAL_NAMES, PHRASE_ACTIONS, ROWS, ROW_OF_MEANING, SERVER_NAMES, check, claudeChars, countUse, localChars, measureTools, tokensOf, toolsSnapshot } from '../catalogue.mjs';
 import { LITE_TOOLS } from '../lite.mjs';
+import { fullOf, placesOf, shortOf } from '../describe.mjs';
 import { ACTIONS, TOOL_OF } from '../meaning.mjs';
 import { LINES } from '../onecall.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
+const PLACES = new Set(['u', 'titlesShown', 'columns', 'rows', 'nodes', 'questions', 'cardsShown', 'pointer', 'list']);
 const NEEDS = new Set(['nothing', 'todo', 'day', 'time', 'length', 'text', 'note', 'words', 'file', 'folder', 'app', 'window', 'project', 'task', 'fact', 'item', 'picture']);
 
 // every row is whole, once
@@ -24,12 +26,21 @@ for (const r of ROWS) {
   assert.ok(r.group === null || ['calendar', 'notes', 'files'].includes(r.group), `${r.name}: group`);
   assert.ok(r.meaning === null || ACTIONS[r.meaning], `${r.name}: meaning is a key of meanings.json`);
   assert.equal(r.oneCall, Object.hasOwn(LINES, r.name), `${r.name}: oneCall, from onecall.mjs`);
-  assert.deepEqual(Object.keys(r).sort(), ['byCode', 'does', 'group', 'kind', 'meaning', 'name', 'needs', 'oneCall'], `${r.name}: the fields`);
+  assert.deepEqual(Object.keys(r).sort(), ['byCode', 'does', 'full', 'group', 'kind', 'meaning', 'name', 'needs', 'oneCall', 'short'], `${r.name}: the fields`);
+  // round 2, item 3 (the owner's 2c): every description from here; a full form for every tool sent whole, a short form
+  // for every tool on the local route, none for the provider's own tool or an action
+  assert.equal(typeof r.full === 'string', r.kind === 'tool' && r.name !== 'read_daily', `${r.name}: full`);
+  assert.equal(typeof r.short === 'string', LOCAL_NAMES.includes(r.name), `${r.name}: short`);
+  if (r.full) assert.ok(placesOf(r.name).every((p) => PLACES.has(p)), `${r.name}: only the known values (${placesOf(r.name)})`);
 }
 // every action answered by code has a row, its tool's or its own; every local tool and the provider's own
 assert.deepEqual(Object.keys(ROW_OF_MEANING).sort(), Object.keys(ACTIONS).sort());
 for (const [action, tool] of Object.entries(TOOL_OF)) assert.equal(ROW_OF_MEANING[action], tool, `${action}: its tool's row`);
 assert.deepEqual(LOCAL_NAMES, LITE_TOOLS.map((t) => t.function.name));
+for (const t of LITE_TOOLS) assert.equal(t.function.description, shortOf(t.function.name), `${t.function.name}: the local route's description is the catalogue's short form`);
+assert.equal(fullOf('write_note', { u: 'Ada' }).includes("Ada's vault"), true, 'the owner\'s name filled in');
+assert.equal(fullOf('read_daily'), null);
+assert.match(fullOf('more_tools', { list: 'draw (draws)' }), /^The tools not in your list, reached only through this one: draw \(draws\)\./);
 assert.deepEqual(check({ claude: ROWS.filter((r) => r.kind === 'tool').map((r) => r.name) }), { missing: [], extra: [] }, 'local, server and actions: every one has a row');
 for (const r of ROWS.filter((x) => x.group)) assert.ok(LOCAL_NAMES.includes(r.name), `${r.name}: a local group only for a local tool`);
 assert.deepEqual(SERVER_NAMES, ROWS.filter((r) => r.kind === 'server').map((r) => r.name));
@@ -74,9 +85,11 @@ assert.deepEqual(snap.local, { tools: 14, tokens: tokensOf(LITE_TOOLS.reduce((a,
   assert.doesNotMatch(mission.slice(mission.indexOf('function toolsPage'), mission.indexOf('function toolsPage') + 4000).split('\n}\n')[0], /wording_forget/, 'no Forget on the Tools page');
 }
 
-// nothing here changes what is sent: catalogue.mjs is imported only by the sidecar for the counts and Mission Control,
-// and the tools sent are made before it is read
+// catalogue.mjs (the counts, Mission Control) is imported only by the sidecar; what is sent reads the catalogue only
+// for the descriptions, through describe.mjs (round 2, item 3, the owner's 2c): the local route its short forms
 const side = fs.readFileSync(`${SIDECAR}/sidekick.mjs`, 'utf8');
 assert.deepEqual(side.match(/[^\n]*from '\.\/catalogue\.mjs'[^\n]*/g).length, 1);
-assert.doesNotMatch(fs.readFileSync(`${SIDECAR}/lite.mjs`, 'utf8') + fs.readFileSync(`${SIDECAR}/localroute.mjs`, 'utf8'), /catalogue/, 'the local route doesn\'t read it');
+const localSrc = fs.readFileSync(`${SIDECAR}/lite.mjs`, 'utf8') + fs.readFileSync(`${SIDECAR}/localroute.mjs`, 'utf8');
+assert.doesNotMatch(localSrc, /from '\.\/catalogue\.(?:mjs|json)'/, 'the local route doesn\'t read the counts');
+assert.deepEqual(localSrc.match(/[^\n]*from '\.\/describe\.mjs'[^\n]*/g), ["import { shortOf } from './describe.mjs';"]);
 console.log('the tool catalogue: passed');

@@ -1659,6 +1659,12 @@ and the conversation so far. Two things keep that from growing without end.
   the first time in a conversation. Without `web_search` in `tools.core`, web search is off. `tools.core` doesn't
   protect anything: a name that isn't a tool's gives the start-up notice and the default list. The local route is
   unchanged (its own 14 tools). (`lookup.mjs`)
+- **One description per tool** (round 2, item 3; the owner, 2026-12-03, 2c). Every tool's description comes from the
+  catalogue (`catalogue.json`, `describe.mjs`), so a tool is never described one way to one model and another way to
+  the next: its full form for Claude's route (and any route that sends the tools' whole schemas), its short form for
+  the local route's 14 tools, whose arguments are smaller (no time, day or length; a to-do by its title). The files
+  that define the tools keep their own texts, which are no longer sent. `{{u}}` in a full form is your name
+  (`ownerName`); draw's limits and the to-do list's page size are filled in the same way.
 - **The core set's review.** `state.json` keeps, for Claude's route, each day's model calls and each tool's calls
   (`"toolDays"`, the last 30 days, names and numbers only) and the first day counted (`"toolSince"`). Once 30 days are
   counted, Mission Control's Tools page suggests a tool outside the core used in more than 1 call in 20 for the core,

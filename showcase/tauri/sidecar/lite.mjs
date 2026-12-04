@@ -13,6 +13,7 @@
 // and the placed times into the real tools' arguments, and the request loop.
 import { NOT_SAVED, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, updateLine } from './checks.mjs';
 import { ymd } from './daily.mjs';
+import { shortOf } from './describe.mjs';
 import { isMissionControl } from './meaning.mjs';
 
 export const LITE_MAX_TOKENS = 200;
@@ -25,25 +26,26 @@ Choose the tool for what he asks and name the to-do by its title, in his words. 
 For anything else (changing files, coding, the web, the screen, drawing, clicking in apps) say in one sentence that you can't do that here, and do nothing.`;
 }
 
-const fn = (name, description, properties, required = []) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
+// Round 2, item 3 (the owner's 2c): each tool's description is its short form in the catalogue (describe.mjs).
+const fn = (name, properties, required = []) => ({ type: 'function', function: { name, description: shortOf(name), parameters: { type: 'object', properties, required } } });
 const S = { type: 'string' };
 const TODO = { type: 'string', description: 'the to-do\'s title, in his words' };
 /** The fixed tool set: names are the real names, bare; no time, day or length fields. */
 export const LITE_TOOLS = [
-  fn('remember_commitment', 'Save a to-do or a reminder ("remind me", "add a to-do", "new task", something due). text: what to do, in his words.', { text: S }, ['text']),
-  fn('update_commitment', 'For a to-do or reminder: mark it done or dropped (status), or, without status, change when it is due.', { todo: TODO, status: { type: 'string', enum: ['done', 'dropped'] } }, ['todo']),
-  fn('list_commitments', 'Find his to-dos: words from a title, or those due on a day he names. Without words: by that day, or how many are open.', { words: S }),
-  fn('schedule_block', 'Put something on the calendar as a block of time, when he asks to book, block or schedule time or to put it on the calendar.', { todo: { type: 'string', description: 'the to-do\'s title, or what the time is for, in his words' } }, ['todo']),
-  fn('move_block', 'Move a block that is on the calendar to another day or time, or change its length.', { todo: TODO }, ['todo']),
-  fn('unschedule_block', 'Take a to-do\'s block off the calendar.', { todo: TODO }, ['todo']),
-  fn('show_day', 'What is on the calendar on the day he names, or today.', {}),
-  fn('write_note', 'Save a note. title: a few plain words. content: his words, tidied.', { title: S, content: S, append: { type: 'boolean' } }, ['title', 'content']),
-  fn('search_notes', 'Search his notes by words.', { query: S }, ['query']),
-  fn('read_note', 'Read one note by its title.', { title: S }, ['title']),
-  fn('read_daily', 'Read today\'s daily note (its plan and log), only when he asks for it.', {}),
-  fn('read_file', 'Read a file in his project folders, only when he asks. file: its name or path, as he said it.', { file: S }, ['file']),
-  fn('find_files', 'Find files in his project folders by name. name: part of the file name.', { name: S }, ['name']),
-  fn('open', 'Open the app he names. app: its name.', { app: S }, ['app']),
+  fn('remember_commitment', { text: S }, ['text']),
+  fn('update_commitment', { todo: TODO, status: { type: 'string', enum: ['done', 'dropped'] } }, ['todo']),
+  fn('list_commitments', { words: S }),
+  fn('schedule_block', { todo: { type: 'string', description: 'the to-do\'s title, or what the time is for, in his words' } }, ['todo']),
+  fn('move_block', { todo: TODO }, ['todo']),
+  fn('unschedule_block', { todo: TODO }, ['todo']),
+  fn('show_day', {}),
+  fn('write_note', { title: S, content: S, append: { type: 'boolean' } }, ['title', 'content']),
+  fn('search_notes', { query: S }, ['query']),
+  fn('read_note', { title: S }, ['title']),
+  fn('read_daily', {}),
+  fn('read_file', { file: S }, ['file']),
+  fn('find_files', { name: S }, ['name']),
+  fn('open', { app: S }, ['app']),
 ];
 export const LITE_NAMES = LITE_TOOLS.map((t) => t.function.name);
 /** The action a call takes instead of itself: open naming Mission Control, which is always Roamies' own window, never
