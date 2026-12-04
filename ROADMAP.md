@@ -3168,6 +3168,15 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   rule 3), tasks with no request 29 → 33; Claude's requests 31 → 27, A–G 40 → 38 (E5 by his rule; D5 and G5 not
   through the changed code), the model's changes shown for a yes and judged on code's times: all right. 29 real
   requests. Report `2026-12-04_2244_round-2-item-7-feature-39.md`.
+- **2026-12-04, item 7 accepted; `model-yes` merged into `round-2` with his yes to the CLAUDE.md sentence (word for
+  word), and his answers on item 7 merged** (branch `item7-answers`, `5730ab5`): `claude.confirmChanges` (true by
+  default, protecting, separate from `local.confirmChanges`; false saves at once with code's times, one change per
+  request and code's line); `write_note` and `open` stay as they are on Claude's route; a change's result with one of
+  calendar.mjs's extra sentences gets code's line (`EXTRA` in onecall.mjs; the rest go back to Claude, listed in
+  LOCAL-ONLY.md); part of a title also for a due time (the part, his times and the due words only), off the calendar
+  and done, with the same yes; E5 stays scored "asked" (bench README). Bench: local identical task by task; Claude's
+  A–G 38 → 39 (D5 noise; F4 askedRight, the fix measured in item 7's rerun), requests 27 → 27, 27 real requests.
+  test:all EXIT 0, cargo test 36.
 
 ## 6. Still to test
 
