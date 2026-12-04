@@ -78,6 +78,7 @@ import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords 
 import { daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
 import { shortWhen, stampWords, whenWords } from './when.mjs'; // Local-only build (the owner, 2026-12-02): one wording for dates and times
 import { codeNote, createOneCall, endedNote, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
+import { MODEL_CHANGES, ONE_AT_A_TIME, ONE_CHANGE_RESULT, TIME_FIELDS, placeModelTimes, twoChanges } from './modelchanges.mjs'; // round 2, item 7: feature 39 on Claude's route
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
@@ -974,6 +975,20 @@ tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : {
   for (const c of tryv(() => openCommitments(), [])) if (!before.has(c.id)) touchTodo(c.id); // one it made (a new to-do, a block's new task)
   return out;
 } })));
+// Local-only build (round 2, item 7: the rest of feature 39 on Claude's route; modelchanges.mjs). A change Claude chose
+// to a to-do or the calendar, in his own request: a model turn that calls two changes runs neither (code's line asks for
+// one at a time; endsHere ends the request); the times, days and lengths his sentence holds are code's, read and placed
+// as on the local route, in place of Claude's. Logged as model_change with the tool, how and the fields (times and
+// ids only, never words). Runs inside the title-to-id wrapper below, so it sees ids.
+tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? t : { ...t, execute: async (args, ctx, ...rest) => {
+  if (!ctx?.toolCallId || ctx?.seePrivate || !askNow?.own) return t.execute(args, ctx, ...rest);
+  const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content', 'note', 'notes'].includes(k)));
+  if (twoChanges(await oneCall.turnNames(ctx.toolCallId))) { logLine('model_change', { tool: t.name, how: 'one' }); return ONE_CHANGE_RESULT; }
+  let p = { args, placed: [], kept: [] };
+  try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: askNow.text, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: titleOf(String(args?.id ?? args?.todo ?? '')) ?? String(args?.title ?? '') }); } catch { p = { args, placed: [], kept: [] }; }
+  logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: shown(Object.fromEntries(Object.entries(p.args ?? {}).filter(([k]) => [...(TIME_FIELDS[t.name] ?? []), 'id', 'todo', 'kind', 'status'].includes(k)))) });
+  return t.execute(p.args, ctx, ...rest);
+} })));
 // Local-only build (round 2, item 3, the owner's 2b): a to-do's exact title where its id is expected is taken as its id
 // when exactly one open to-do has it (the done words' rule); none or several: as before, the tool's own error. On both
 // routes; a call from Claude's route never matches a private to-do (privacy.mjs). Logged by tool and count only.
@@ -1004,9 +1019,13 @@ const titleOf = (id) => { const all = [...openCommitments(), ...tryv(() => { con
  *  longer open), and the title of the to-do update_commitment changes. */
 async function endsHere(name, args, raw, sent, ctx, out, before) {
   if (!ctx?.toolCallId || typeof raw !== 'string' || sent !== raw || redact(raw, before.priv) !== raw) return out;
-  const line = lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
+  // Round 2, item 7: a turn's second change, not run: the request ends with code's line asking for one at a time.
+  const line = raw === ONE_CHANGE_RESULT ? ONE_AT_A_TIME : lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
   if (line === null) return out;
-  if (!(await oneCall.single(ctx.toolCallId))) { logLine('one_call', { tool: name, ended: false }); return out; }
+  // Round 2, item 7: after a change Claude chose in his own request, code's line ends the request, alone in its turn or
+  // not (one change per request: a second one in the turn was not run).
+  const change = MODEL_CHANGES.has(name) && !!askNow?.own;
+  if (!change && !(await oneCall.single(ctx.toolCallId))) { logLine('one_call', { tool: name, ended: false }); return out; }
   oneCall.end(ctx.toolCallId, line, { tool: name, result: raw }); // the owner, 2026-12-02: what ended it, for the next request
   logLine('one_call', { tool: name, ended: true });
   return agentRoute === 'api' ? { content: out, endRun: true } : out;
@@ -2669,6 +2688,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     timing.sent();
     oneCall.begin(); // the owner's second queue, item 4
     const callIds = () => { const m = agent.getMessages().at(-1); return m?.role === 'assistant' && Array.isArray(m.content) ? m.content.filter((p) => p.type === 'tool_call').map((p) => p.id) : null; };
+    const callParts = () => { const m = agent.getMessages().at(-1); return m?.role === 'assistant' && Array.isArray(m.content) ? m.content.filter((p) => p.type === 'tool_call') : null; };
     apiCall = { open: true, out: 0 }; // round 2: the API route's call in flight (estimateCut)
     for await (const e of agentEvents(agent.prompt(sent))) {
       watch.event(e);
@@ -2693,7 +2713,8 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         const u = e.usage ?? {};
         const seen = (u.inputTokens ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
         if (seen) lastInput = { session: session?.id, tokens: seen, measured: true };
-        oneCall.turnEnd(e.toolCalls !== undefined ? e.toolCalls : agentRoute === 'api' ? callIds() : null); // the tool calls this model call made (onecall.mjs)
+        { const ids = e.toolCalls !== undefined ? e.toolCalls : agentRoute === 'api' ? callIds() : null, parts = agentRoute === 'api' ? callParts() : null;
+          oneCall.turnEnd(ids, Array.isArray(ids) ? ids.map((id) => toolNames.get(id) ?? innerCall(parts?.find((p) => p.id === id)?.name ?? '', parts?.find((p) => p.id === id)?.arguments ?? {}, lookupRare).name ?? '') : null); } // the tool calls this model call made (onecall.mjs); their tools, for one change per request
         use.calls++; use.in += u.inputTokens ?? 0; use.cacheRead += u.cacheRead ?? 0; use.cacheWrite += u.cacheWrite ?? 0; use.out += u.outputTokens ?? 0;
         if (process.env.ROAMIES_USAGE) console.error(`[usage] in=${u.inputTokens ?? '?'} cacheRead=${u.cacheRead ?? 0} cacheWrite=${u.cacheWrite ?? 0} out=${u.outputTokens ?? '?'}`);
       }

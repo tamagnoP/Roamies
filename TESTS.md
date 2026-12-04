@@ -1146,6 +1146,16 @@ In private mode ("Keep this private."), with the local model set up; say "back t
 11. **The block or the deadline.** For a to-do with a block and a due day, say "change <its title> to tomorrow at
     10": "The block or the deadline?"; say "the deadline": its due time is tomorrow at 10:00, the block stays.
 
+### The rest of feature 39 on Claude's route (round 2, item 7, 2026-12-04)
+
+1. **Times by code.** Say "could you find an hour tomorrow at 3 for <a to-do>, it's urgent": booked at 15:00 for an
+   hour (the activity log's `model_change` shows `placed` with date, start and minutes).
+2. **A reminder.** Say "I need to call the bank, remind me at 4": a reminder (not a to-do) at 16:00.
+3. **One at a time.** Say "book <one to-do> and <another> tomorrow morning, an hour each": "One change at a time,
+   please." and nothing booked.
+4. **Code's line.** Say "tell me what else is open, and push <a booked to-do> to 4 pm": moved, and the reply is code's
+   line about the move.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

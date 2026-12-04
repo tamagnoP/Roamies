@@ -1,0 +1,52 @@
+// Round 2, item 7 (the rest of feature 39 on Claude's route): a change Claude chose, with code's times (modelchanges.mjs).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { MODEL_CHANGES, ONE_AT_A_TIME, ONE_CHANGE_RESULT, placeModelTimes, twoChanges } from '../modelchanges.mjs';
+import { createOneCall } from '../onecall.mjs';
+
+const NOW = new Date(2026, 10, 25, 14, 5).getTime();
+const P = (name, args, said, title = '') => placeModelTimes(name, args, { said, now: NOW, title });
+
+// his sentence holds the times: code's, the model's put aside
+assert.deepEqual(P('schedule_block', { todo: 'p2x7', date: 'tomorrow', start: '14:00', minutes: 90 }, 'Could you find an hour tomorrow at 3 for the grant report draft?', 'Grant report draft'),
+  { args: { todo: 'p2x7', date: 'tomorrow', start: '15:00', minutes: 60 }, placed: ['date', 'start', 'minutes'], kept: [] });
+assert.deepEqual(P('move_block', { todo: 'k3f9', start: '10:00', end: '11:45' }, 'Move the budget review from 10 to quarter to twelve.', 'Budget review').args, { todo: 'k3f9', start: '11:45' }, 'from 10: where it is now; the model\'s end goes');
+assert.deepEqual(P('schedule_block', { todo: 't5', date: 'friday', start: '13:00', minutes: 60 }, 'Put the thesis chapter on my calendar on Friday from 1 to 3.', 'Thesis chapter 2').args, { todo: 't5', date: 'friday', start: '13:00', end: '15:00' });
+// a reminder: its kind and due time from his words
+assert.deepEqual(P('remember_commitment', { text: 'Call the bank', due: '2030-01-01T09:00:00' }, 'I need to call the bank, remind me at 4.').args, { text: 'Call the bank', due: '2026-11-25T16:00:00', kind: 'reminder' });
+assert.deepEqual(P('remember_commitment', { text: 'Call Anna', kind: 'reminder', due: 'in 20m' }, 'Remind me in 20 minutes to call Anna.').args, { text: 'Call Anna', kind: 'reminder', due: '2026-11-25T14:25:00' });
+assert.deepEqual(P('remember_commitment', { text: 'Finish the slides', due: '2026-11-27T10:00:00' }, 'Add a to-do: finish the slides by Friday.').args, { text: 'Finish the slides', due: '2026-11-27' }, 'a due day, no hour the model made up');
+// a due time for a to-do; a status change takes none
+assert.deepEqual(P('update_commitment', { id: 'k3f9', due: 'Monday' }, 'Set the deadline for the budget review to Monday.', 'Budget review').args, { id: 'k3f9', due: '2026-11-30' });
+assert.deepEqual(P('update_commitment', { id: 'k3f9', status: 'done' }, 'I finished the budget review yesterday at 5.', 'Budget review'), { args: { id: 'k3f9', status: 'done' }, placed: [], kept: [] });
+// what his sentence doesn't hold stays the model's: an answer, "actually make it 5", a piece missing, a time code can't place
+assert.deepEqual(P('move_block', { todo: 'k3f9', start: '17:00' }, 'Actually make it 5.', 'Budget review'), { args: { todo: 'k3f9', start: '17:00' }, placed: [], kept: ['start'] });
+assert.deepEqual(P('remember_commitment', { text: 'Buy milk', due: '2026-11-27' }, 'Yes please.'), { args: { text: 'Buy milk', due: '2026-11-27' }, placed: [], kept: ['due'] });
+assert.deepEqual(P('schedule_block', { todo: 't5', date: '2026-11-27', start: '09:00', minutes: 30 }, 'Two hours.', 'Thesis chapter 2'), { args: { todo: 't5', date: '2026-11-27', start: '09:00', minutes: 120 }, placed: ['minutes'], kept: ['date', 'start'] });
+assert.deepEqual(P('schedule_block', { todo: 't5', date: 'tomorrow', start: '13:00', minutes: 60 }, 'Book the thesis chapter tomorrow after lunch for an hour.', 'Thesis chapter 2').args, { todo: 't5', date: 'tomorrow', start: '13:00', minutes: 60 }, 'after lunch: code can\'t place it, the model\'s stands');
+assert.deepEqual(P('schedule_block', { todo: 't5', start: '09:00' }, '').args, { todo: 't5', start: '09:00' }, 'a request the app made: nothing placed');
+assert.deepEqual(P('unschedule_block', { todo: 'k3f9' }, 'Take the budget review off on Friday.', 'Budget review'), { args: { todo: 'k3f9' }, placed: [], kept: [] });
+// one change per request
+assert.equal(twoChanges(['schedule_block', 'remember_commitment']), ONE_AT_A_TIME);
+assert.equal(twoChanges(['list_commitments', 'move_block']), '');
+assert.equal(twoChanges(null), '');
+assert.ok(ONE_CHANGE_RESULT.startsWith('Not run: one change per request. Nothing was changed.'));
+assert.deepEqual([...MODEL_CHANGES], ['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block']);
+// the tools of a model call, kept by onecall.mjs
+{
+  const o = createOneCall({ waitMs: 50 });
+  o.begin(); o.turnEnd(['a', 'b'], ['list_commitments', 'move_block']);
+  assert.deepEqual(await o.turnNames('b'), ['list_commitments', 'move_block']);
+  assert.equal(await o.turnNames('z'), null);
+  assert.equal(await o.single('a'), false);
+}
+// the wiring: inside the title-to-id wrapper, his own requests only; endsHere ends after a change, alone or not
+{
+  const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.ok(side.indexOf('tools.map((t) => (!MODEL_CHANGES.has(t.name)') < side.indexOf('tools.map((t) => (!TODO_ARGS[t.name]'), 'it sees ids');
+  assert.match(side, /if \(!ctx\?\.toolCallId \|\| ctx\?\.seePrivate \|\| !askNow\?\.own\) return t\.execute\(args, ctx, \.\.\.rest\);/);
+  assert.match(side, /const change = MODEL_CHANGES\.has\(name\) && !!askNow\?\.own;\n\s*if \(!change && !\(await oneCall\.single\(ctx\.toolCallId\)\)\)/);
+  assert.match(side, /const line = raw === ONE_CHANGE_RESULT \? ONE_AT_A_TIME : lineFor\(/);
+  assert.ok(!/logLine\('model_change', \{[^}]*(?:said|text|title)\b/.test(side), 'times and ids only in the log');
+}
+console.log('model changes (feature 39 on Claude\'s route): passed');

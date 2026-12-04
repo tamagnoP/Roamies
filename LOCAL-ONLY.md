@@ -1817,6 +1817,21 @@ that was you or something else), or pi is started with a command other than `pi`
 Productivity (below), so their titles, times and deadlines can become part of the conversation with your AI
 provider. They do when you ask about them, not with every request:
 
+- **The local route's checks on Claude's route** (round 2, item 7; the rest of feature 39; `modelchanges.mjs`). A change
+  Claude chooses to a to-do or the calendar (`remember_commitment`, `update_commitment`, `schedule_block`,
+  `move_block`, `unschedule_block`), in your own request, goes through the local route's code layer:
+  - **Times by code.** The times, days and lengths your sentence holds are read and placed by code, as on the local
+    route, in place of Claude's ("find an hour tomorrow at 3 for …": 15:00 for an hour, whatever Claude passed). What
+    your sentence doesn't hold stays Claude's: an answer to its question, "actually make it 5", a piece you left out,
+    a time code can't read ("after lunch").
+  - **Reminders and due times by code.** "Remind me" makes it a reminder; its due time, and a to-do's, from your words
+    (a due day without an hour Claude made up).
+  - **One change per request.** A Claude turn that calls two changes runs neither: "One change at a time, please.
+    Nothing was changed: say the first one again."
+  - **Code's line after every change.** A change ends the request with the line code words from the tool's result,
+    also when Claude read something in the same turn: no second call to Claude.
+  The activity log's `model_change` has the tool, how (run, or not run for one at a time), the fields code set and those
+  left as Claude gave them, and the times and ids; never words. The local route doesn't change.
 - With every request goes an outline: how many to-dos are open, how many are due today, due this week, overdue and
   without a date, how many were done today, and today's planned blocks in full (time, title). Nothing else of the
   list is in it. The morning briefing uses the same outline (worded by code since the second queue's item 4, so it

@@ -16,6 +16,9 @@
 // TASKS=H9,B1, on the local route: only these tasks (a set's letter and the task's place in it, from 0); bench/rounds.mjs
 // uses it with WARM=0 (no warm-up) to compare variants.
 //
+// Round 2, item 7: a change Claude chose runs with the times code read from his sentence (the model_change log line,
+// times and ids only); it is judged with those, as it ran.
+//
 // Round 2, item 6: a request code does alone (lite.mjs codeRequest) makes no request on either route; on Claude's route
 // it is read from the code_did log line (the tool and its times), memory (a new to-do's words) and the stand-in open (an
 // app's name), and judged as the local route judges code's call; its line, said by code, is its reply.
@@ -52,6 +55,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { ANSWERS, SETS } from './local/sets.mjs';
+import { TIME_FIELDS } from '../modelchanges.mjs';
 import { benchFacts } from './facts.mjs';
 import { ASKS, PIECE, extras, judge, judgeClaude, judgeLocal, tally } from './score.mjs';
 import { WRITE_TOOLS } from '../checks.mjs';
@@ -348,7 +352,20 @@ async function claudeRoute() {
         const asId = (v) => { if (typeof v !== 'string') return v; if (ids[v]) return ids[v]; const t = open.filter((c) => sameTitle(v, c.text)); return t.length === 1 ? ids[t[0].id] ?? t[0].id : v; };
         const mapId = (a) => (a && typeof a === 'object' && !Array.isArray(a) ? { ...a, ...(a.id ? { id: asId(a.id) } : {}), ...(a.todo ? { todo: asId(a.todo) } : {}), ...(a.task ? { task: asId(a.task) } : {}), ...(a.name && a.args ? { args: mapId(a.args) } : {}) } : a);
         const both = [...callsAfter(S.session(), said), ...(answeredTyped ? callsAfter(S.session(), answer) : [])];
-        const calls = [...new Map(both.map((c) => [JSON.stringify(c), c])).values()].map((c) => ({ ...c, a: mapId(c.a) }));
+        const calls0 = [...new Map(both.map((c) => [JSON.stringify(c), c])).values()].map((c) => ({ ...c, a: mapId(c.a) }));
+        // round 2, item 7: a change Claude chose ran with code's times (model_change, in order, by tool): judged as it ran
+        const changed = log.split('\n').filter((l) => l.includes(' model_change ')).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
+        const taken = new Map();
+        const calls = calls0.map((c) => {
+          if (!TIME_FIELDS[c.n]) return c;
+          const k = taken.get(c.n) ?? 0, m = changed.filter((x) => x.tool === c.n)[k];
+          taken.set(c.n, k + 1);
+          if (!m) return c;
+          if (m.how === 'one') return { ...c, ok: false };
+          const a = { ...c.a };
+          for (const f of TIME_FIELDS[c.n]) delete a[f];
+          return { ...c, a: { ...a, ...mapId(m.args ?? {}) } };
+        });
         // an action answered by code: the meaning table, or the old phrase lists before it (their own log lines), with no request
         const listed = !usage && (/\smission_phrase \{"open":true,"by":"(?:typed|voice)"/.test(log) ? 'missionOpen' : /\smission_phrase \{"open":false,"by":"(?:typed|voice)"/.test(log) ? 'missionClose'
           : /\squeue_asked /.test(log) ? 'waiting' : /\sself_check_asked /.test(log) ? 'check' : /\sleft_asked /.test(log) ? 'left' : /\sreview_asked /.test(log) ? 'review' : /\swake /.test(log) ? 'wake' : null);

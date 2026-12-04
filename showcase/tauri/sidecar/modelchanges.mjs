@@ -1,0 +1,54 @@
+// Ours (round 2, item 7: the rest of feature 39 on Claude's route). The changes Claude chooses to the to-dos and the
+// calendar go through the same code layer as the local route's (checks.mjs), so Claude's route keeps the local route's
+// checks and the local route doesn't change:
+//   - Times and days read and placed by code: the times, days and lengths in his own sentence are read and placed by
+//     the action's rules (readPlaces) and put in place of the model's. What his sentence doesn't hold (a request that
+//     follows a question, "actually make it 5", a time code can't read) stays the model's.
+//   - Reminders and due times by code: a reminder's or a to-do's due time from his words, "remind me" makes the kind a
+//     reminder.
+//   - One change per request: a model turn that calls two changes runs neither, and the request ends with code's line
+//     asking for one at a time; a change that ran ends the request (sidekick.mjs, endsHere), so no second follows.
+//   - Code-worded lines after every change: the line onecall.mjs words from the tool's result, alone in its turn or not.
+// Pure: no request, no file, no setting.
+import { ACTION_OF, ONE_AT_A_TIME, kindFor, readPlaces } from './checks.mjs';
+import { ymd } from './daily.mjs';
+
+/** The tools whose calls by the model are checked here: those that change a to-do or the calendar. */
+export const MODEL_CHANGES = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block']);
+/** The arguments that are times, by tool. */
+export const TIME_FIELDS = { remember_commitment: ['due'], update_commitment: ['due'], schedule_block: ['date', 'start', 'end', 'minutes'], move_block: ['date', 'start', 'end', 'minutes'], unschedule_block: [] };
+/** What a turn's second change gets back instead of running: nothing was changed. */
+export const ONE_CHANGE_RESULT = `Not run: one change per request. Nothing was changed. The app has told them: "${ONE_AT_A_TIME}"`;
+export { ONE_AT_A_TIME };
+
+const pad = (n) => String(n).padStart(2, '0');
+const isoAt = (ms) => { const d = new Date(ms); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const dueArg = (due) => (due.dayOnly ? ymd(new Date(due.ms)) : isoAt(due.ms));
+
+/** Whether a model turn's calls change more than one thing: → the line asking for one at a time, or ''. */
+export const twoChanges = (names) => ((names ?? []).filter((n) => MODEL_CHANGES.has(n)).length > 1 ? ONE_AT_A_TIME : '');
+
+/** The model's call with code's times in place of its own, where his sentence holds them. said: his words in this
+ *  request ('' for one the app made: nothing is placed); title: the to-do's title, so its words aren't read as times.
+ *  → { args, placed: [the fields code set], kept: [the time fields left as the model gave them] } */
+export function placeModelTimes(name, args = {}, { said = '', now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, title = '' } = {}) {
+  const a = { ...(args ?? {}) }, fields = TIME_FIELDS[name] ?? [], placed = [];
+  if (!MODEL_CHANGES.has(name) || !String(said ?? '').trim()) return { args: a, placed, kept: fields.filter((f) => a[f] != null) };
+  // "remind me": a reminder, whatever kind the model gave
+  if (name === 'remember_commitment' && kindFor(said) === 'reminder' && a.kind !== 'reminder') { a.kind = 'reminder'; placed.push('kind'); }
+  // a due time only where the model's call gives one, or makes a to-do; a status change takes no time
+  if (name === 'update_commitment' && (a.status || a.due == null)) return { args: a, placed, kept: [] };
+  if (!fields.length) return { args: a, placed, kept: [] };
+  const action = ACTION_OF(name, a, said), r = readPlaces(action, said, { now, ...hours, title });
+  const got = r.places ?? r.partial ?? null; // all of it, or what he said when a piece is missing; a time code can't place: none
+  const any = !!got && ['due', 'date', 'start', 'end', 'minutes'].some((f) => got[f] != null);
+  if (r.places && any) for (const f of fields) delete a[f]; // his sentence holds all of it: none of the model's times stay (none in it: the model's, from the conversation)
+  if (got) {
+    if (got.due) { a.due = dueArg(got.due); placed.push('due'); }
+    if (got.date) { a.date = got.date; placed.push('date'); }
+    if (got.start) { a.start = got.start; placed.push('start'); }
+    if (got.end) { a.end = got.end; delete a.minutes; placed.push('end'); }
+    if (got.minutes) { a.minutes = got.minutes; delete a.end; placed.push('minutes'); }
+  }
+  return { args: a, placed, kept: fields.filter((f) => a[f] != null && !placed.includes(f)) };
+}
