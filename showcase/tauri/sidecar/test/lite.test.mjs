@@ -18,7 +18,6 @@ for (const t of LITE_TOOLS) {
   assert.ok(!fields.some((f) => /^(when|day|date|start|end|minutes|from|due|time)$/.test(f)), `${t.function.name}: no time field (${fields})`);
 }
 assert.match(liteState({ name: 'Office', now: NOW }), /^\(From the app, not said by Office\. Now: Wednesday 25 November 2026, 14:05\.\)$/, 'the state is labelled as the app\'s');
-assert.match(liteState({ name: 'Office', now: NOW, known: ['Office plays the cello.', 'Anna is his lab manager.'] }), /^\(From the app, not said by Office\. Now: Wednesday 25 November 2026, 14:05\. What you know about Office that bears on this: Office plays the cello\. Anna is his lab manager\.\)$/, 'round 2, item 4: the facts that bear on it');
 const st = liteState({ name: 'Office', now: NOW, facts: { open: 2, today: 1, week: 1, overdue: 0, none: 1, plan: [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }] } });
 assert.match(st, /To-dos: 2 open.*"Budget review" 10:00 to 11:00\.\)$/); assert.doesNotMatch(st, /k3f9/, 'no ids: the model names a to-do by its title');
 assert.equal(liteBody('gemma-4-e4b', []).temperature, 0);

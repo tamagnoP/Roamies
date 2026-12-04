@@ -30,7 +30,6 @@ export function liteFacts(todos, blocks, now = Date.now()) {
 /**
  * settings() → loadSettings's (local, calendar, persona); userName; tool(name) → the app's tool ({ execute }) by its
  * real name; todos() → the open to-dos [{ id, title, due (ms or null) }]; blocks() → { id: { start, minutes } };
- * facts(said) → the remembered facts that bear on his words, as sentences (round 2, item 4);
  * server: the model server Roamies starts itself (modelserver.mjs), or null; readDaily() → today's daily note as text; confirm({ question }) → true, false or null (the yes/no bubble);
  * record(line) → the ledger; log(kind, data); fetchImpl (tests).
  * stallMs: nothing from the model for this long ends the request with LOCAL_STALL_LINE, as Claude's route has (the
@@ -39,7 +38,7 @@ export function liteFacts(todos, blocks, now = Date.now()) {
  *   ledger lines say so), ready() → '' or the
  *   problem, reset() (the server was started again: check it again), history() }
  */
-export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], facts = () => [], blocks = () => ({}), readDaily = async () => '', confirm = async () => null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS } = {}) {
+export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), readDaily = async () => '', confirm = async () => null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS } = {}) {
   // The ledger's name for the model: the one local.start names (e4b, e2b) when Roamies started the server.
   const label = (model) => { try { const st = settings().local.start; return st?.python ? st.model : model; } catch { return model; } };
   let checked = null; // { address, problem, model }: the live check of the server at that address
@@ -93,7 +92,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     try {
       out = await liteRequest({
         chat: async (body) => { const res = await chatOnce({ address, body, signal, fetchImpl, onChunk: seen }); record({ kind: 'request', where: 'mac', provider: 'local', model: label(r.model), private: priv, ...taken(), tokens: { new: (res.usage?.prompt_tokens ?? 0) - (res.usage?.prompt_tokens_details?.cached_tokens ?? 0), cacheRead: res.usage?.prompt_tokens_details?.cached_tokens ?? 0, out: res.usage?.completion_tokens ?? 0 } }); return res; },
-        run, name: userName, model: r.model, said, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()), known: (() => { try { return facts(said); } catch { return []; } })() }),
+        run, name: userName, model: r.model, said, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
         history: history.slice(-local.historyExchanges), maxSteps: local.maxSteps, now: now(), hours, items,
         confirm: async (p) => paused(() => confirm(p)), confirmChanges: local.confirmChanges, persona: s.persona?.name ?? '',
       });

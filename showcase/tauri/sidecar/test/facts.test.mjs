@@ -275,7 +275,7 @@ assert.equal((side.match(/system: handoverPrompt\(OWNER, selfName\(\)\)/g) ?? []
 assert.doesNotMatch(side, /handoverPrompt\(userName\)|memoryPrompt\(userName\)|foldPrompt\(userName\)/);
 assert.match(side, /limitsFor\(HOME\)\.factsPerRequest/, 'Q19: the limit from settings.json');
 assert.match(side, /factsFor\(hisWords\(agentMasker\?\.active \? agentMasker\.back\(context\) : context\), \{ limit: limitsFor\(HOME\)\.factsPerRequest \?\? 15, given: \[\.\.\.\(given\.get\('facts'\) \?\? \[\]\)\] \}\)/, 'round 2, item 4: by his words, not given yet');
-assert.match(side, /facts: \(said\) => \{ factsEnd\(\); const f = factsFor\(said, \{ limit: limitsFor\(HOME\)\.factsPerRequest \?\? 15 \}\);/, 'the local route: the same pick');
+assert.doesNotMatch(side.slice(side.indexOf('const localRoute = createLocalRoute(')).split('\n});')[0], /facts|Facts/, 'the local route gets no facts (the owner, 2026-12-04; tried again with the larger model in round 5)');
 assert.doesNotMatch(side, /pickFacts\(/, 'the newest five no longer always go');
 { const m = /const hisWords = (\(text\) => [^\n]*?); \/\//.exec(side); assert.ok(m); const hisWords = eval(m[1]);
   assert.equal(hisWords("[Thursday 4 December 2026, 12:34:56 Europe/Lisbon] my cello lesson\n(The app's note on your last request: due 5 December.)"), 'my cello lesson', 'his words only: not the stamp or the app\'s notes'); }

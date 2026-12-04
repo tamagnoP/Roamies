@@ -241,3 +241,11 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   look-up, no request had it, and the stand-in answered in words.
 - **Do differently:** when the tools sent change, check every stand-in that reads the tool list (`grep -n "j.tools"
   bench/ test/`), and let it call a tool outside the list through `use_tool`, as a model does after the look-up.
+
+- **What went wrong:** comparing short forms for H9 (round 2, 2026-12-04), each variant ran ten times in a row. The same
+  code was right 10 of 10 in one block and wrong 10 of 10 in a later one, so the counts said nothing about the variants.
+- **Why:** the model server keeps the prompt's work in its cache, so a run repeated straight after itself gives the same
+  answer: a block of ten is one sample, and which way it falls depends on what ran before.
+- **Do differently:** compare variants on the local route with `bench/rounds.mjs`: independent rounds, each running every
+  variant once, in a shuffled order, with no warm-up; and run the unchanged code twice, so the counts show what the same
+  code gives.

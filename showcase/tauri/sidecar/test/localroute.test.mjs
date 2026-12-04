@@ -61,18 +61,6 @@ fake.answers.push({ content: 'Asked about the results.' });
 await route.oneShot({ kind: 'handover', private: true, system: 's', text: 't' });
 assert.equal(lines.at(-1).private, true);
 assert.deepEqual(route.privateSince(0), [], 'no private exchange in this route yet');
-// round 2, item 4: the facts that bear on his words go in the newest message (the transient part), none when none fits
-{
-  const known = [], r2 = createLocalRoute({ settings: () => s, userName: 'Office', tool, todos: () => TODOS, facts: (said) => { known.push(said); return /cello/.test(said) ? ['Office plays the cello.'] : []; }, now: () => NOW });
-  fake.answers.push({ content: 'Fine.' });
-  await r2.request('When is my cello lesson?');
-  assert.equal(known.at(-1), 'When is my cello lesson?');
-  assert.match(fake.requests.at(-1).transient_context, /What you know about Office that bears on this: Office plays the cello\.\)/);
-  assert.match(JSON.stringify(fake.requests.at(-1).messages[0]), /^\{"role":"system"/, 'the opening unchanged');
-  fake.answers.push({ content: 'Fine.' });
-  await r2.request('Hello.');
-  assert.doesNotMatch(fake.requests.at(-1).transient_context, /What you know/);
-}
 await fake.close();
 // the server gone: a code-worded line, nothing sent anywhere else
 out = await createLocalRoute({ settings: () => s, tool, todos: () => TODOS, now: () => NOW }).request('Hi.');

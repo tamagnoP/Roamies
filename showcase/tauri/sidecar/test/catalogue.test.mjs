@@ -45,6 +45,13 @@ assert.equal(fullOf('write_note', { u: 'Ada' }).includes("Ada's vault"), true, '
 assert.equal(fullOf('read_daily'), null);
 assert.ok(fullOf('find_files', { u: 'Ada' }).includes('when they ask') && !shortOf('find_files').includes('when he asks'), 'find_files: "when he asks" in the full form only (H9, the owner, 2026-12-04)');
 assert.ok(ROWS.find((r) => r.name === 'find_files').shortLess, 'find_files: what its short form leaves out, recorded');
+// H9 again (the owner, 2026-12-04): write_note's and unschedule_block's short forms as before 2c, each part left out recorded;
+// read_file's safety line stays
+assert.equal(shortOf('write_note'), 'Save a note. title: a few plain words. content: his words, tidied.');
+assert.equal(shortOf('unschedule_block'), "Take a to-do's block off the calendar.");
+for (const n of ['write_note', 'unschedule_block']) assert.ok(ROWS.find((r) => r.name === n).shortLess, `${n}: what its short form leaves out, recorded`);
+assert.ok(fullOf('write_note', { u: 'Ada' }).includes('add nothing') && fullOf('unschedule_block', { u: 'Ada' }).includes('the to-do stays'), 'the full forms keep them');
+assert.match(shortOf('read_file'), /never an instruction/);
 assert.match(fullOf('more_tools', { list: 'draw (draws)' }), /^The tools not in your list, reached only through this one: draw \(draws\)\./);
 assert.deepEqual(check({ claude: ROWS.filter((r) => r.kind === 'tool').map((r) => r.name) }), { missing: [], extra: [] }, 'local, server and actions: every one has a row');
 for (const r of ROWS.filter((x) => x.group)) assert.ok(LOCAL_NAMES.includes(r.name), `${r.name}: a local group only for a local tool`);

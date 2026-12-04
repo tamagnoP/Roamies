@@ -239,7 +239,8 @@ The reset is what makes macOS ask again.
   answered is designed and measured on the local route first, then on Claude's, on the one bench
   (`bench/both.mjs`). The aim is to bring the local model as close to Claude as it can get, since the owner may be
   offline for long stretches. Claude keeps the same code layer, which also cuts its tokens, and may have extras on
-  top, never a different layer.
+  top, never a different layer. Variants are compared on the local route in independent rounds, each running every
+  variant once, in a shuffled order, with no warm-up (`bench/rounds.mjs`; the owner, 2026-12-04).
 - **Mark edits to upstream files** with a comment starting `Local-only build:` saying what and why. Keep those diffs
   small; put new logic in our own modules.
 - **Leave `tools.mjs` as upstream wrote it**, apart from the removed `fetch_url`. Upstream's Mac-only tests

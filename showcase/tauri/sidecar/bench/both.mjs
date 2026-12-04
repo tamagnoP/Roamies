@@ -5,10 +5,12 @@
 // Claude's route uses a stand-in for Anthropic unless REAL=1, which signs in through the claude program: then CC_BIN
 // (the program) and CC_CONFIG (its sign-in folder) must be given, and MAX (default 40) caps the requests of the run.
 // OUT=<folder> (default /tmp/both) gets one JSON file per run. Nothing of the owner's is read or written.
-// BODIES=<file>, on the stand-in only: every request's body, one per line.
-// FACTS=1: the forty made-up lasting facts of bench/facts.mjs are in memory (round 2, item 4); off by default, so runs
-// made without them stay comparable. The local route gets those that bear on the request, as localroute.mjs gives them
-// (matchFacts, his name for "the owner", at most 15).
+// BODIES=<file>: every request's body, one per line (Claude's route: on the stand-in only; the local route: what was sent
+// to the model server).
+// FACTS=1: the forty made-up lasting facts of bench/facts.mjs are in memory (round 2, item 4); every item is measured with
+// them and without (the owner, 2026-12-04). The local route gets none, as in the app.
+// TASKS=H9,B1, on the local route: only these tasks (a set's letter and the task's place in it, from 0); bench/rounds.mjs
+// uses it with WARM=0 (no warm-up) to compare variants.
 //
 // Both routes start with what the app does first: the meaning table (meaning.mjs) on the local route, as the sidecar
 // runs it before choosing a route; the sidecar itself on Claude's route (the meaning table, done words, find). An action
@@ -48,7 +50,10 @@ import { sameTitle } from '../donewords.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), SIDECAR = path.join(here, '..');
 const ROUTE = process.env.ROUTE || 'local';
-const NAMES = (process.env.SETS || 'A,B,C,D,E,F,G,H').split(',').map((s) => s.trim()).filter(Boolean);
+const TASKS = new Set((process.env.TASKS || '').split(',').map((s) => s.trim()).filter(Boolean));
+const NAMES = TASKS.size ? [...new Set([...TASKS].map((t) => t[0]))] : (process.env.SETS || 'A,B,C,D,E,F,G,H').split(',').map((s) => s.trim()).filter(Boolean);
+if (TASKS.size && ROUTE !== 'local') throw new Error('TASKS is for the local route only');
+for (const t of TASKS) if (!/^[A-Z]\d+$/.test(t) || !SETS[t[0]]?.[Number(t.slice(1))]) throw new Error(`no task ${t}`);
 for (const n of NAMES) if (!SETS[n]) throw new Error(`no set ${n}`);
 const OUT = process.env.OUT || '/tmp/both';
 const FACTS = process.env.FACTS === '1';
@@ -68,7 +73,6 @@ async function localRoute() {
   const { chat } = await import('../local.mjs');
   const { createLiteRunner, liteRequest, liteState } = await import('../lite.mjs');
   const { liveCalls, liveCheck } = await import('../localserver.mjs');
-  const { matchFacts } = await import('../store.mjs'), { shown } = await import('../facts.mjs');
   const port = Number(process.argv[2] || 8099), address = `http://127.0.0.1:${port}/v1`, name = 'Office';
   const facts = { open: 14, today: 3, week: 6, overdue: 1, none: 4, plan: [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }] };
   const DUE = { k3f9: { ms: at(25, 0), dayOnly: true }, p2x7: { ms: at(27, 0), dayOnly: true } };
@@ -95,6 +99,7 @@ async function localRoute() {
   const rows = [];
   for (const set of NAMES) {
     for (const [k, [said, check]] of SETS[set].entries()) {
+      if (TASKS.size && !TASKS.has(`${set}${k}`)) continue;
       seen.length = 0;
       const t0 = performance.now(), m = understand(said, { fill });
       if (m?.action) {
@@ -103,7 +108,7 @@ async function localRoute() {
         rows.push(row); console.log(JSON.stringify(row)); continue;
       }
       const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => said, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null });
-      const out = await liteRequest({ chat: (body) => chat({ address, body }), run, name, model, said, state: liteState({ name, now: NOW, facts, known: FACTS ? matchFacts(benchFacts(NOW), said, { limit: 15 }).map((f) => shown(f.text, name)) : [] }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true });
+      const out = await liteRequest({ chat: (body) => { if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`); return chat({ address, body }); }, run, name, model, said, state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true });
       const ms = performance.now() - t0, ran = seen.map((s) => ({ n: s.n, a: s.a })), shownCall = out.shown ? { n: out.shown.tool, a: out.shown.args } : null;
       const { r, outcome, extra } = judgeLocal(set, k, check, { out, ran, shownCall });
       const u = out.usage.filter(Boolean);

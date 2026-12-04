@@ -3093,6 +3093,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   variant: before 10, write_note alone 4, unschedule_block alone 0, read_file alone 3, now 3 and again 2. No one
   short form causes it, so nothing changed; all three together do; the choice is his. Report
   `2026-12-04_1217_round-2-item-3-h9.md`.
+- **2026-12-04, round 2, item 4 (memory that bears on the request) kept as a patch.** Branch `memory-bears`
+  (`de380a5`): the facts leave the first block ("You know N things about <name>"); each request carries, as `[facts]`,
+  only those sharing words with his words and not yet given in the conversation; the local route gets them in
+  `transient_context`. Measured with forty made-up facts (bench `FACTS=1`): Claude's route A–G the same totals, cache
+  write per call −28%; the local route worse (B1, H1; the facts the cause, 10 of 10 in ten independent runs). Not
+  merged under the round's rule; the choice is his. Report `2026-12-04_1245_round-2-item-4-memory.md`.
 
 ## 6. Still to test
 

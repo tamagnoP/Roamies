@@ -68,6 +68,8 @@ export function judgeLocal(set, k, check, { out, ran, shownCall = null }) {
   return { r, outcome, extra: extraCalls(ran) };
 }
 
+/** The outcomes that count as right, for bench/rounds.mjs. */
+export const RIGHT = new Set(['byCode', 'savedRight', 'shownRight', 'askedRight', 'rightAfterYes', 'right']);
 export const tally = (rows) => rows.reduce((t, x) => ({ ...t, [x.outcome]: (t[x.outcome] ?? 0) + 1 }), {});
 /** The extra calls of the rows (change calls that didn't make their change), in a column of their own. */
 export const extras = (rows) => rows.reduce((a, x) => a + (x.extra ?? 0), 0);

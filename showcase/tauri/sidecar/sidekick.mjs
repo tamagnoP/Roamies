@@ -2128,8 +2128,6 @@ const localRoute = createLocalRoute({
   settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)),
   tool: (name) => tools.find((t) => t.name === name) ?? null,
   todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null })),
-  // Local-only build (round 2, item 4): the facts that share words with his words, with his name for "the owner"
-  facts: (said) => { factsEnd(); const f = factsFor(said, { limit: limitsFor(HOME).factsPerRequest ?? 15 }); touchFacts(f.map((x) => x.id)); return f.map((x) => (userName === OWNER ? x.text : shown(x.text, userName))); },
   blocks: () => cal.blocks(),
   readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },
   confirm: async ({ question }) => {
