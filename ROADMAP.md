@@ -49,7 +49,8 @@ round starts. Within a round he gives a queue file and the loop is as before: on
 3. **Round 3: a butler's manner.** Feature 17, the double clap, then feature 28, interrupting with "wait" (17 before 28,
    the owner, 2026-12-03). Feature 47, a voice that fits the moment. Feature 35, learned routines. Feature 38,
    Jarvis's lessons. The second opinion on changes, re-tested fairly, built only if it holds.
-4. **Round 4: reach.** Feature 46, Venice by API key. Feature 19, roles and helpers. Feature 15, search mode, with a
+4. **Round 4: reach.** Feature 46, Venice by API key, with feature 48, choosing models, all in settings.json (the
+   owner, 2026-12-04). Feature 19, roles and helpers. Feature 15, search mode, with a
    per-task scheduled check. Feature 20, literature. Feature 36, pi offline.
 5. **Round 5: the Mac mini.** A larger local model on the mini over the owner's SSH tunnel; offline screen reading.
    Features 29 and 30, the run watcher and machine status. A small adapter for the local model, trained on the mini,
@@ -58,7 +59,8 @@ round starts. Within a round he gives a queue file and the loop is as before: on
    on the local route are tried again with the larger model on the mini, on the same bench (`bench/both.mjs` sets A
    to H, `bench/wordings.mjs`), with the same bar: no must-not sentence takes an action. The code as measured on
    Gemma e4b is kept as `~/Documents/roamies-reports/2026-12-03_turn-3/with-tools/seven-tools.patch` (the owner,
-   2026-12-03, turn 3).
+   2026-12-03, turn 3). Feature 49, the workshop (FreeCAD and Blender by their own scripting), and feature 50, flow
+   simulation with OpenFOAM, an experiment before it is a feature (the owner, 2026-12-04).
 
 **Standing principles** (his plan, section 2). The local model first (in `CLAUDE.md` since 2026-12-02). Code does what
 code can: anything with a fixed shape is decided and worded by code; a model is asked only for what code can't decide,
@@ -122,6 +124,9 @@ first, grouped so each group takes a few minutes.
 | 44 | Company: neutral spoken lines and details in bubbles until "we're alone again" | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Company" | `accepted-chain` |
 | 45 | Laying things out: one line a set time before a block, with its linked notes offered | In `next` (review accepted 2026-11-30, second queue item 2); `TESTS.md` "Laying things out" | `accepted-chain` |
 | 47 | A voice that fits the moment: pace, volume and pauses set by code per line | Planned (the owner's plan of 2026-12-02); round 3, after 28; plan first | |
+| 48 | Choosing models, all in settings.json: Claude's model and thinking, Venice, any local model already on the Mac | Recorded 2026-12-04, not started; round 4, with 46; plan first when round 4 comes | |
+| 49 | The workshop (Mac mini): FreeCAD and Blender by their own scripting, through pi | Recorded 2026-12-04, not started; round 5; plan first | |
+| 50 | Flow simulation with OpenFOAM in Docker: an experiment before it is a feature | Recorded 2026-12-04, not started; round 5; plan first | |
 
 Build order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27.
 
@@ -968,8 +973,8 @@ As built:
 ## 3. Queued, in this order
 
 Build order (the owner, 2026-12-03: the plan's order, by rounds; see "The owner's plan of 2026-12-02: rounds"):
-round 2: the rest of 39 with the catalogue plan's steps, and 27; round 3: 17, 28, 47, 35, 38; round 4: 46, 19, 15,
-20, 36; round 5: 29, 30. The subsections below are in the earlier order and the order above is the one that counts.
+round 2: the rest of 39 with the catalogue plan's steps, and 27; round 3: 17, 28, 47, 35, 38; round 4: 46 with 48,
+19, 15, 20, 36; round 5: 29, 30, 49, 50 (48, 49 and 50 added by the owner on 2026-12-04). The subsections below are in the earlier order and the order above is the one that counts.
 
 The earlier order: 24, 18, 33, 25 with 31, 23 with 32, 14, 40, 34, 41, 29, 30, 19, 21, 46, 17, 28, 15, 20, 27. 40 and 34 put after 14
 by the owner on 2026-11-27 (40 "before 34"; their place against 29 and 30 as he says). The owner's order of
@@ -1508,6 +1513,47 @@ Agreed 2026-11-24 (the owner); recorded 2026-11-25.
 Memory, disk and battery of this Mac, and whether the Mac mini answers; read and worded by code; spoken when asked
 or past a threshold.
 
+### 49. The workshop (Mac mini)
+
+Recorded 2026-12-04, not started; nothing built. Round 5. Plan first. In the owner's words:
+
+Design work in FreeCAD and Blender through their own scripting, never by clicking in their windows: the owner
+describes a part or a scene, Jarvis hands it to pi as an edit task in a project folder (seen and sent by him, with
+the undo snapshot), pi writes and runs a script with the program in the background, and a rendered picture comes back
+for Jarvis to show.
+
+- **FreeCAD first, always parametric:** every dimension a named parameter with its unit, so a change is one number and
+  a family of designs is one script. First use: moulds for microfluidics (soft lithography masters, CNC-machined or
+  printed), with the mould derived from the channel layout. Before any export, code checks the design against limits
+  the owner sets once (smallest feature, largest aspect ratio, tool diameter, units), and Jarvis shows a dimensioned
+  drawing and the parameter table for his yes. Exports STEP and STL. Machining toolpaths are not generated; they stay
+  with the owner.
+- **Blender second, for showing ideas and results:** animations driven by the owner's own data (an experimental result
+  read from a file and turned into keyframes by the script, so the animation is exact and repeatable), short
+  explainer scenes, and simple renders. Rendering runs on the Mac mini, and Jarvis says when it is done. Free-form
+  sculpting is not the aim. The owner is new to Blender: start with one small animation of a result he knows well.
+- **Thinking mode (feature 48)** on request for the design reasoning. A picture shown to Claude leaves the Mac like a
+  screen capture and is counted in the ledger. The programs run on the Mac mini; how Jarvis on the Air reaches them is
+  settled when round 5 is planned, with guarantee 1's wording.
+
+### 50. Flow simulation with OpenFOAM
+
+Recorded 2026-12-04, not started; nothing built. Round 5. An experiment before it is a feature. Plan first. In the
+owner's words:
+
+The owner runs OpenFOAM's official Docker image, which works well on his Mac; Docker is allowed per project. He has
+the official tutorial cases and community ones. The chain: geometry from FreeCAD, meshing, the case, the run in
+Docker, post-processing to pictures.
+
+- **Start from tutorials:** first run one official tutorial unchanged, to prove the chain; then the closest tutorial
+  to a straight rectangular channel with pressure-driven flow, compared with its exact solution. A new case is always
+  made by copying the closest working tutorial and changing it, never from nothing.
+- A community case's run script is shown and explained before it is run the first time.
+- Every run reports its own health (convergence, mass balance, the result on a finer mesh) before any picture is
+  shown.
+- Only if the known case agrees is a feature planned. Long runs belong to the Mac mini and the run watcher
+  (feature 29).
+
 ### 19. Roles and helpers (Prompt F, draft)
 
 A role is pi started with its own instructions and skills, its own permissions and its own thinking level. Roamies
@@ -1599,6 +1645,21 @@ Feature 46: a third model option, Venice.ai by API key. Plan first, after part (
 
 What the plan can start from: `2026-11-28_1625_providers-fixed-list-report.md` (what a third entry still needs, and
 which deleted keychain code would come back from `b1ef502^`).
+
+### 48. Choosing models, all in settings.json
+
+Recorded 2026-12-04, not started; nothing built. Round 4, with feature 46. Plan first when round 4 comes. In the
+owner's words:
+
+- **Claude:** the model is chosen in settings.json (the menu shows it, read-only), from the list's models.
+  Thinking: a setting for the default (off) and phrases answered by code that turn it on for one request ("think it
+  through", "take your time on this one"). The ledger and Mission Control show when a request used it.
+- **Venice (feature 46):** a venice block for use and model; the key never in settings.json, typed into a box the
+  model never sees and kept in the Keychain.
+- **The local model:** `local.start.model` accepts any model already on the Mac, not only Gemma e4b, with its drafter
+  named when it has one. Before it is used for requests, Roamies runs the bench on it (sets A to H and the wording
+  sets) and shows its score beside Gemma's in Mission Control; nothing is downloaded by Roamies. This prepares the
+  Mac mini round.
 
 ### 42. Self-check
 
@@ -3004,6 +3065,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   first tries it directly), total sent about even; `draw` never reached. Claude's route A–G 35 / 2 / 0 / 5 before and
   after, cache read per call −37%: `core-set` merged into `round-2` (`742a647`). Report
   `2026-12-04_1054_round-2-item-3-answers.md`.
+- **2026-12-04, three features recorded (the owner); nothing built.** Feature 48, choosing models, all in
+  settings.json (Claude's model and thinking, Venice's block with the key in the Keychain, any local model already on
+  the Mac, benched before use): round 4, with 46; plan first when round 4 comes. Feature 49, the workshop on the Mac
+  mini (FreeCAD parametric moulds first, Blender data-driven animations second, through pi's scripts): round 5, plan
+  first. Feature 50, flow simulation with OpenFOAM in Docker, an experiment from the tutorials before it is a feature:
+  round 5, plan first. Recorded in the rounds, the status table, section 3's order and their own subsections.
 
 ## 6. Still to test
 
