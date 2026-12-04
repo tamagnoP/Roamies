@@ -3146,6 +3146,16 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   to <time>": code decides when it can: only a block or only a due time, that one; both, "The block or the deadline?"
   with buttons; anything else the model's. Measured with item 7's run, no separate run on Claude's route; the
   tracker-audit step stays skipped until the template is there.
+- **2026-12-04, his answers on item 6 built, and round 2, item 7 (the rest of feature 39 on Claude's route) merged into
+  `round-2`** (branches `code-acts`, `0c8cf9b`, and `rest-of-39`, `8a1cd34`). The answers: `codeNote` on his next
+  request after code acts (codeDid, the done words); part of a title (`partIn`) shown for a yes by code; "change
+  <title> to <time>" decided (`BLOCK_OR_DEADLINE` asked for both). Item 7 (`modelchanges.mjs`): a change Claude chose
+  gets the times his sentence holds, a reminder its kind; two changes in one turn run neither; code's line ends the
+  request after every change. The last part, a change Claude chose shown for a yes, is on `model-yes` (`8bdd376`),
+  unmerged until his yes to the sentence for CLAUDE.md. Bench (with `model-yes`): local only E5 changed (asked, his
+  rule 3), tasks with no request 29 → 33; Claude's requests 31 → 27, A–G 40 → 38 (E5 by his rule; D5 and G5 not
+  through the changed code), the model's changes shown for a yes and judged on code's times: all right. 29 real
+  requests. Report `2026-12-04_2330_round-2-item-7-feature-39.md`.
 
 ## 6. Still to test
 
