@@ -237,6 +237,10 @@ The reset is what makes macOS ask again.
   sentences, layouts and yes/no answers are worked out and worded by code. The model is used for judgment:
   understanding a request, deciding, summarising, conversation. When a feature could do a step either way, choose
   code, and say so in the plan.
+- **A change a model chose is shown for a yes.** On both routes, a change to a to-do or the calendar that a model
+  chose, not code, is first shown as code's question (the to-do's title, the action and the times as code placed
+  them) and saved only after his yes; a no, or no answer, saves nothing. What code decided from his words is saved
+  at once.
 - **The local model first** (the owner, 2026-12-02). Every change to how requests are understood, routed or
   answered is designed and measured on the local route first, then on Claude's, on the one bench
   (`bench/both.mjs`). The aim is to bring the local model as close to Claude as it can get, since the owner may be

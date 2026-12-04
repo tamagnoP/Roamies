@@ -66,8 +66,8 @@ round starts. Within a round he gives a queue file and the loop is as before: on
 
 **Standing principles** (his plan, section 2). The local model first (in `CLAUDE.md` since 2026-12-02). Code does what
 code can: anything with a fixed shape is decided and worded by code; a model is asked only for what code can't decide,
-and a change it chose is shown for a yes (a target: today on the local route only; it goes into `CLAUDE.md` when round
-2 builds it on Claude's route, the owner, 2026-12-03). Ideas from other projects are taken one at a time and built our
+and a change it chose is shown for a yes (in `CLAUDE.md` since 2026-12-04, the owner's yes to the sentence in the item 7
+report). Ideas from other projects are taken one at a time and built our
 way; nothing is installed or merged wholesale. Privacy, security and efficiency, running local: only the conversation
 with the listed provider leaves the Mac; settings live in settings.json, which only the owner edits.
 
