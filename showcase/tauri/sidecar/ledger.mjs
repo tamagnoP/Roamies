@@ -36,10 +36,22 @@ export function shortModel(m) {
 }
 const n = (x) => (Number.isFinite(+x) && +x > 0 ? Math.round(+x) : 0);
 /** One ledger line from what a caller knows: only numbers, names and the kind; anything else is dropped. */
-export function ledgerLine({ t = Date.now(), kind, where = 'provider', provider = '', model = '', tokens = {}, marked = 0, screenshots = 0, photos = 0, windowTexts = 0, fileTexts = 0, fileChars = 0, noteTexts = 0, noteChars = 0, swaps = 0, swapsBack = 0, private: priv = false }) {
+export function ledgerLine({ t = Date.now(), kind, where = 'provider', provider = '', model = '', tokens = {}, estimate = null, marked = 0, screenshots = 0, photos = 0, windowTexts = 0, fileTexts = 0, fileChars = 0, noteTexts = 0, noteChars = 0, swaps = 0, swapsBack = 0, private: priv = false }) {
   if (!KINDS.includes(kind)) throw new Error(`no ledger kind ${kind}`);
   const tok = { new: n(tokens.new), cacheRead: n(tokens.cacheRead), cacheWrite: n(tokens.cacheWrite), out: n(tokens.out) };
-  return { t, kind, where: where === 'mac' ? 'mac' : 'provider', provider: String(provider).slice(0, 40), model: shortModel(model).slice(0, 80), tokens: tok, captures: { marked: n(marked), screenshots: n(screenshots), photos: n(photos) }, windowTexts: n(windowTexts), fileTexts: n(fileTexts), fileChars: n(fileChars), noteTexts: n(noteTexts), noteChars: n(noteChars), swaps: n(swaps), swapsBack: n(swapsBack), private: !!priv };
+  // Round 2 (the owner, 2026-12-03): the part of tokens that is an estimate, for a model call stopped before the provider
+  // reported its count (estimateCall); only on a line that has one.
+  const est = estimate && (n(estimate.new) || n(estimate.out)) ? { estimate: { calls: Math.max(1, n(estimate.calls)), new: Math.min(n(estimate.new), tok.new), out: Math.min(n(estimate.out), tok.out) } } : {};
+  return { t, kind, where: where === 'mac' ? 'mac' : 'provider', provider: String(provider).slice(0, 40), model: shortModel(model).slice(0, 80), tokens: tok, captures: { marked: n(marked), screenshots: n(screenshots), photos: n(photos) }, windowTexts: n(windowTexts), fileTexts: n(fileTexts), fileChars: n(fileChars), noteTexts: n(noteTexts), noteChars: n(noteChars), swaps: n(swaps), swapsBack: n(swapsBack), private: !!priv, ...est };
+}
+/** Round 2 (the owner, 2026-12-03, answer 3 (c)): a model call on the API route stopped before the provider reported its
+ *  tokens (Stop, stand down, a new request, the two-minute limit), estimated as gg-agent estimates its own retries:
+ *  characters ÷ 4. What was sent: the instructions, the tools as sent and the messages; what came back: the characters
+ *  streamed before the stop. → { calls: 1, new, out } */
+export function estimateCall({ system = '', tools = [], messages = [], outChars = 0 } = {}) {
+  let chars = String(system ?? '').length;
+  try { chars += JSON.stringify(tools ?? []).length + JSON.stringify(messages ?? []).length; } catch { /* counted as far as it went */ }
+  return { calls: 1, new: Math.round(chars / 4), out: Math.round(Math.max(0, +outChars || 0) / 4) };
 }
 /** The captures and window texts in a request's tool calls (names only), less the calls that ended in an error
  *  (failed: their names, once per failed call), which carried nothing (the owner, 2026-11-29).
@@ -74,6 +86,8 @@ export function leftLine(lines, now = Date.now()) {
     const ownSent = out.filter((l) => l.kind === 'own').reduce((a, l) => a + l.tokens.new + l.tokens.cacheRead + l.tokens.cacheWrite, 0);
     parts.push(`Sent to ${where} today: ${kinds.length ? `${kinds.join(', ')}; ` : ''}${fmt(sent)} tokens sent (${fmt(cached)} of them read from its cache) and ${fmt(answered)} answered.`);
     if (ownSent) parts.push(`Of these, ${fmt(ownSent)} tokens were requests the claude program reported making by itself.`);
+    const est = out.filter((l) => l.estimate), estTokens = est.reduce((a, l) => a + l.estimate.new + l.estimate.out, 0), estCalls = est.reduce((a, l) => a + l.estimate.calls, 0);
+    if (estTokens) parts.push(`Of the tokens sent and answered, ${fmt(estTokens)} are an estimate (characters ÷ 4), for ${plural(estCalls, 'model call')} stopped before the provider reported ${estCalls === 1 ? 'its count' : 'their counts'}.`);
     parts.push(caps.length ? `Screen captures: ${caps.join(', ')}.` : 'No screen captures.');
     parts.push(wins ? `Window texts: ${fmt(wins)}.` : 'No window texts.');
     parts.push(texts(out, 'file', 'File texts', 'No file texts.'), texts(out, 'note', 'Note texts', 'No note texts.'));

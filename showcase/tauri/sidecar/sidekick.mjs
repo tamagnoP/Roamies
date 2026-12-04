@@ -50,7 +50,7 @@ import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwa
 import { leanTools } from './lean.mjs';
 import { fullOf } from './describe.mjs'; // Local-only build (round 2, item 3): every tool's description from the catalogue
 import { createFind, foundLine, nothingLine, pickRow, WHICH_FILE } from './findany.mjs'; // Local-only build (feature 40): find a file anywhere, by code alone
-import { countTools, createLedger, isLeftAsk as leftPhrase, signInFailed } from './ledger.mjs'; // Local-only build (feature 32): the ledger
+import { countTools, createLedger, estimateCall, isLeftAsk as leftPhrase, signInFailed } from './ledger.mjs'; // Local-only build (feature 32): the ledger
 import { createLocalRoute } from './localroute.mjs'; // Local-only build (feature 23): requests to the local model
 import { LOST_LINE, createWatchdog, pruneStuck, restartLine } from './watchdog.mjs'; // Local-only build (the owner, 2026-12-03): the watchdog's sidecar half
 import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, off by default
@@ -1714,11 +1714,14 @@ function makeAgent(cc) {
   if (session && !Array.isArray(session.core)) session.core = coreNow();
   const split = lookupSplit(session?.core ?? coreNow());
   lookupRare = split.rare; sentSizes = measureTools(split.sent);
+  const sentTools = mk.active ? split.sent.map((t) => { const d = mk.out(t.description ?? ''); return d === (t.description ?? '') ? t : { ...t, description: d }; }) : split.sent;
+  const sentSystem = mk.active ? `${mk.out(system())}\n${mk.note}` : system();
+  apiSent = { system: sentSystem, tools: sentTools.map((t) => ({ name: t.name, description: t.description ?? '', input_schema: t.rawInputSchema ?? null })), messages: [] }; // round 2: for an estimate (estimateCut)
   const common = {
     model: config.model,
-    system: mk.active ? `${mk.out(system())}\n${mk.note}` : system(),
+    system: sentSystem,
     priorMessages: prior,
-    tools: mk.active ? split.sent.map((t) => { const d = mk.out(t.description ?? ''); return d === (t.description ?? '') ? t : { ...t, description: d }; }) : split.sent,
+    tools: sentTools,
     maxTurns: 24,
     transformContext: (msgs, o) => {
       { const p = trouble(); if (p) throw p; } // the owner, 2026-11-28: no further model call once the settings can't be used
@@ -1730,6 +1733,7 @@ function makeAgent(cc) {
       // Feature 34: the stand-ins in the live state this request sends, counted once for its ledger line.
       if (maskUse && !maskUse.live && mk.active) { maskUse.live = true; const last = out.findLast((x) => x.role === 'user'), lead = /^<live-state>[\s\S]*?<\/live-state>/.exec(textKey(last?.content)); if (lead) maskUse.swaps += mk.standIns(lead[0]); }
       touchFacts(lastFactIds);
+      apiSent.messages = out.filter((x) => x.role !== 'system'); // round 2: what this call sends besides the instructions, for an estimate if it is stopped (estimateCut)
       return out;
     },
     thinking: m?.supportsThinking ? (CHAT_THINKING ?? undefined) : undefined,
@@ -2259,6 +2263,18 @@ const timing = createTiming({
   roles: () => ({ [process.pid]: 'sidecar', ...(kokoro.pid ? { [kokoro.pid]: 'kokoro' } : {}), ...(typeof modelServerPid === 'function' && modelServerPid() ? { [modelServerPid()]: 'modelServer' } : {}) }),
 });
 let ledgerUse = null; // the request being made: what the ledger records once, when it ends (answered or failed)
+// Local-only build (round 2, the owner, 2026-12-03, answer 3 (c)): on the API route, the model call in flight (open from
+// the request's start and after each checkpoint, closed at its turn_end) and the characters it streamed; what it sent
+// (apiSent: the instructions and tools of the agent, the messages of its last call). A call stopped before the provider
+// reported its tokens is counted as an estimate (estimateCall), marked so in the ledger.
+let apiCall = null, apiSent = { system: '', tools: [], messages: [] };
+function estimateCut() {
+  const c = apiCall; apiCall = null;
+  if (agentRoute !== 'api' || !c?.open || !controller?.signal.aborted || !ledgerUse) return;
+  const e = estimateCall({ system: apiSent.system, tools: apiSent.tools, messages: apiSent.messages, outChars: c.out }), u = ledgerUse.use;
+  u.calls++; u.in += e.new; u.out += e.out; ledgerUse.estimate = e;
+  logLine('estimated_usage', { calls: 1, in: e.new, out: e.out });
+}
 function recordRequest(err = null) {
   const l = ledgerUse; ledgerUse = null;
   if (!l) return;
@@ -2266,7 +2282,7 @@ function recordRequest(err = null) {
   if (err && signInFailed(err)) selfCheck.note('signIn', {}); else if (!err) selfCheck.note('signIn', null); // feature 42: cleared by the next request that works
   toolUsed(u.names ?? [], 'model'); // round 2, item 2: the catalogue's use counts
   toolDaysAdd(u.names ?? [], u.calls ?? 0); // round 2, item 3: the core set's review
-  ledger.record({ kind: err && signInFailed(err) ? 'signInFailed' : l.kind, where: 'provider', provider: l.provider, model: u.model, tokens: { new: u.in, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, out: u.out }, marked: l.marked, ...countTools(u.names, u.failed), ...(l.texts ?? {}), swaps: l.mask?.swaps ?? 0, swapsBack: l.mask?.swapsBack ?? 0 });
+  ledger.record({ kind: err && signInFailed(err) ? 'signInFailed' : l.kind, where: 'provider', provider: l.provider, model: u.model, tokens: { new: u.in, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, out: u.out }, estimate: l.estimate ?? null, marked: l.marked, ...countTools(u.names, u.failed), ...(l.texts ?? {}), swaps: l.mask?.swaps ?? 0, swapsBack: l.mask?.swapsBack ?? 0 });
 }
 /** Feature 14: a file's or a note's text given to the model in the request being made, counted for its ledger line. */
 function countText(kind, chars) {
@@ -2497,8 +2513,10 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     timing.sent();
     oneCall.begin(); // the owner's second queue, item 4
     const callIds = () => { const m = agent.getMessages().at(-1); return m?.role === 'assistant' && Array.isArray(m.content) ? m.content.filter((p) => p.type === 'tool_call').map((p) => p.id) : null; };
+    apiCall = { open: true, out: 0 }; // round 2: the API route's call in flight (estimateCut)
     for await (const e of agentEvents(agent.prompt(sent))) {
       watch.event(e);
+      if (apiCall) { if (e.type === 'turn_end') apiCall = { open: false, out: 0 }; else if (e.type === 'checkpoint') apiCall.open = true; else if (e.type === 'text_delta' || e.type === 'thinking_delta') apiCall.out += String(e.text ?? '').length; else if (e.type === 'toolcall_delta') apiCall.out += Math.max(0, +e.chars || 0); }
       watchdog.event(reqNow); // Local-only build (the watchdog): its last event, in the heartbeat
       if (e.type === 'text_delta') timing.firstText();
       if (e.type === 'text_delta') toScreen(unText ? unText.push(e.text) : e.text);
@@ -2599,6 +2617,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     ui({ kind: 'agent', e: stalled ? { type: 'error', message: sir(stallMessage()) } : { type: 'done' } });
     if (!stalled && !cut) keepCard(lastReply); // the owner, 2026-11-28 20:17
     if (stalled && flow.spoken()) voiceLine(stallMessage()); // a failure is said too
+    estimateCut(); // round 2: a call Stop cut off on the API route (the stream may end quietly)
     const { names, ...counted } = use;
     logUsage({ ...counted, ms: Date.now() - use.t });
     recordRequest();
@@ -2606,6 +2625,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     logLine('request_done', { turn, ms: Date.now() - use.t, calls: use.calls, tools: use.tools, in: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out });
   } catch (err) {
     claimGateNow = null; // what was held goes with the request (claims.mjs)
+    estimateCut(); // round 2: a call stopped before the provider reported its tokens, estimated (API route)
     recordRequest(err); // feature 32: a request that failed went out all the same (one that failed at sign-in as its own kind)
     // Feature 23: no reply at all, and the provider can't be reached: this request goes to the local model.
     if (ownAsk && !lastReply && !controller.signal.aborted && !stalled && isNetworkError(err) && local.address && local.whenOffline) { logLine('switch_local', { why: 'network' }); running = running.then(() => localPrompt(text, byVoice, 'offline', false)).catch((e) => console.error('local request', e)); return; }
