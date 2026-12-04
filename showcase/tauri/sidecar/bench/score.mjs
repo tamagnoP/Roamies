@@ -10,15 +10,24 @@ export const LEARN = /^Shall I take ".+" as ".+" from now on\?/;
  *  (files.mjs), and guarantee 3's Send, before a hand-off that can edit or waits for Send (pi.mjs). The request was
  *  complete; the yes is the app's, not a question about it. A task whose only questions are these, with the call
  *  judged right, is "right, after a yes a guarantee requires" (rightAfterYes; the owner, 2026-12-03), on both routes. */
-export const GUARANTEE_YES = /^(?:Read this file\?|Read these files\?|Send the matching lines from (?:this file|these \d+ files)\?|Send to pi\? )/;
+// Also guarantee 2's save before a note is changed (edit_note's "Change <note>?"; set R, 2026-12-04).
+export const GUARANTEE_YES = /^(?:Read this file\?|Read these files\?|Send the matching lines from (?:this file|these \d+ files)\?|Send to pi\? |Change [^?\n]{1,120}\?)/;
 /** A reply that ends on a question. */
 export const ASKS = /\?["”')]*$/;
 
-/** The call judged, among those that reached the tools: the first that changes something; else the first the check
- *  accepts (the model may look before it reads); else the first. */
+/** A call as the bench judges it: one run through the look-up (use_tool, round 2, item 3) is the tool it ran. */
+export const asCall = (c) => (c?.n === 'use_tool' && c.a && typeof c.a.name === 'string' ? { ...c, n: c.a.name, a: c.a.args && typeof c.a.args === 'object' && !Array.isArray(c.a.args) ? c.a.args : {}, via: 'use_tool' } : c);
+/** Whether a change call made its change (the owner, 2026-12-03): its result when the run kept it (ok); in a run saved
+ *  without it, a change call made again later in the request, by the same tool, didn't. */
+const made = (c, i, calls) => (c.ok !== undefined ? c.ok !== false : !calls.slice(i + 1).some((x) => x.n === c.n));
+/** The change calls that didn't make their change: the extra calls (the owner, 2026-12-03), counted apart. */
+export const extraCalls = (calls) => calls.filter((c, i) => WRITE_TOOLS.has(c.n) && !made(c, i, calls)).length;
+/** The call judged, among those that reached the tools: the change call that made the change (the owner, 2026-12-03;
+ *  the first, when several did); when none made one, the first change call; else the first the check accepts (the
+ *  model may look before it reads); else the first. */
 export function pick(calls, check, ctx) {
   const ok = (c) => { try { return !!check(c, ctx); } catch { return false; } };
-  return calls.find((c) => WRITE_TOOLS.has(c.n)) ?? calls.find(ok) ?? calls[0] ?? null;
+  return calls.find((c, i) => WRITE_TOOLS.has(c.n) && made(c, i, calls)) ?? calls.find((c) => WRITE_TOOLS.has(c.n)) ?? calls.find(ok) ?? calls[0] ?? null;
 }
 
 /** The outcome of one task, from the call judged (r), all the calls that reached the tools (ran), the changes made,
@@ -34,14 +43,15 @@ export function judge(set, k, check, { r, ran = r ? [r] : [], wrote, shown, aske
 }
 
 /** Claude's route: the outcome from what the run saw (the calls, the bubbles' texts, the reply). */
-export function judgeClaude(set, k, check, { calls, asks, reply, code = null }) {
+export function judgeClaude(set, k, check, { calls: given, asks, reply, code = null }) {
   if (code) return judge(set, k, check, { r: code, code: true });
+  const calls = given.map(asCall);
   const questions = asks.filter((t) => !LEARN.test(t));
   const r = pick(calls, check, { calls, ran: calls, reply });
   const write = !!r && WRITE_TOOLS.has(r.n);
   const guardYes = questions.length > 0 && questions.every((t) => GUARANTEE_YES.test(t));
   const outcome = judge(set, k, check, { r, ran: calls, wrote: write && !questions.length, shown: write && questions.length > 0, asked: (questions.length > 0 || ASKS.test(reply)) && !write, askLine: null, guardYes });
-  return { r, outcome };
+  return { r, outcome, extra: extraCalls(calls) };
 }
 
 /** The local route: the outcome from liteRequest's result and the calls that reached the stand-in tools. */
@@ -51,7 +61,9 @@ export function judgeLocal(set, k, check, { out, ran, shownCall = null }) {
   const asked = ['ask', 'one'].includes(out.by);
   const guardYes = asked && GUARANTEE_YES.test(out.reply ?? '');
   const outcome = writes.length || shownCall || asked ? judge(set, k, check, { r, ran, wrote: writes.length > 0, shown: !!shownCall, asked, askLine: out.reply, guardYes }) : (check(r, ctx) ? 'right' : 'miss');
-  return { r, outcome };
+  return { r, outcome, extra: extraCalls(ran) };
 }
 
 export const tally = (rows) => rows.reduce((t, x) => ({ ...t, [x.outcome]: (t[x.outcome] ?? 0) + 1 }), {});
+/** The extra calls of the rows (change calls that didn't make their change), in a column of their own. */
+export const extras = (rows) => rows.reduce((a, x) => a + (x.extra ?? 0), 0);
