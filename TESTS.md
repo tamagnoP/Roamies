@@ -1098,6 +1098,16 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    says how many of the tokens are an estimate, for 1 model call stopped before the provider reported its count. The
    request's line in `~/.gg/sidekick/ledger.jsonl` has `estimate`; the activity log has `estimated_usage`.
 
+### Memory that bears on the request (round 2, item 4, 2026-12-04)
+
+1. **Only what fits.** With a few facts remembered (Mission Control → Memory), in a New Chat ask something that
+   shares a word with one of them ("how is my cello practice going?" when one says you play the cello): the answer
+   uses it. Ask something that shares no word with any ("what time is it?"): nothing about you is brought up.
+2. **Once per conversation.** Ask about the same thing again: the answer still uses it (it was given earlier in the
+   conversation).
+3. **Offline.** With the local route (Claude off or private mode), ask the first question again: the answer uses the
+   fact.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.
