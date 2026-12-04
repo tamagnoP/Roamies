@@ -2,7 +2,7 @@
 // (onecall.mjs), and its wiring in sidekick.mjs. Run: npm test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { LINES, ONE_CALL_TOOLS, createOneCall, endedNote, lineFor } from '../onecall.mjs';
+import { LINES, ONE_CALL_TOOLS, codeNote, createOneCall, endedNote, lineFor } from '../onecall.mjs';
 import { createForget } from '../facts.mjs';
 
 // ---- each tool's fixed shape: its line, and what isn't of the shape
@@ -116,6 +116,13 @@ assert.match(ref, /oneCall: \{\n\s*what: /, 'shown under reference');
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   assert.match(side, /oneCall\.end\(ctx\.toolCallId, line, \{ tool: name, result: raw \}\);/);
   assert.match(side, /const quiz = takeQuizNote\(\), ended1 = takeEndedNote\(\), last = ownAsk && !briefing \? ended1 : null;/);
-  assert.match(side, /\$\{last \? `\\n\(\$\{last\}\)` : ''\}`;/, 'on a line of its own after his words');
+  assert.match(side, /\$\{last \? `\\n\(\$\{last\}\)` : ''\}\$\{coded \? `\\n\(\$\{coded\}\)` : ''\}`;/, 'on a line of its own after his words');
+  // the owner, 2026-12-04: what code did, for his next request: the tool, the to-do's id, the day and the times
+  assert.equal(codeNote({ tool: 'schedule_block', args: { id: 'p2x7', date: 'Thursday 2026-11-26', start: '11:00', minutes: 45 } }, { who: 'Tiago' }),
+    'The app\'s note on Tiago\'s last request, not Tiago\'s words: the app did it itself, without asking you: schedule_block (to-do p2x7, day Thursday 2026-11-26, start 11:00, 45 minutes). It worked.');
+  assert.equal(codeNote({ tool: 'update_commitment', args: { id: 'c1', private: true, status: 'done' } }), 'The app\'s note on the owner\'s last request, not the owner\'s words: the app did it itself, without asking you: update_commitment (a private to-do, now done). It worked.');
+  assert.match(codeNote({ tool: 'remember_commitment', args: { id: 'c2', kind: 'reminder', due: '2026-11-25T17:00:00' } }), /remember_commitment \(to-do c2, kind reminder, due 2026-11-25T17:00:00\)/);
+  assert.equal(codeNote({}), null);
+  assert.match(side, /const coded1 = takeCodeNote\(\), coded = ownAsk && !briefing \? coded1 : null;/, 'taken by any request, once');
 }
 console.log('one call after a fixed-shape tool: passed');

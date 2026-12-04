@@ -11,7 +11,7 @@
 // model is asked only for what it must supply (a to-do's or a note's free text). A reply that is a tool call written
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
-import { NOT_SAVED, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOT_SAVED, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
 import { isMissionControl } from './meaning.mjs';
@@ -95,9 +95,9 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
   const changed = (r) => (r.ok ? { ...r, say: r.say ?? r.text } : r);
   return async function liteRun(name, a = {}, place = () => ({ places: {} }), signal, { confirm = null } = {}) {
     // A change, shown first when confirm is given: nothing is saved without a yes.
-    const commit = async (tool, args, title, exec) => {
+    const commit = async (tool, args, title, exec, priv = false) => {
       if (confirm) {
-        const question = changeQuestion({ tool, args, title, now: now() });
+        const question = changeQuestion({ tool, args, title, now: now(), private: priv }); // a private title is never shown or spoken
         let yes = null;
         try { yes = await confirm({ tool, args, question }); } catch { yes = null; }
         if (yes !== true) return { declined: yes === false ? 'no' : 'none', tool, args, question };
@@ -110,7 +110,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
     const titled = ['update_commitment', 'schedule_block', 'move_block', 'unschedule_block'].includes(name);
     const found = titled ? await find(a.todo) : null;
     if (found?.ask) return found;
-    const p = place(name, a, { title: found?.title ?? (titled ? String(a.todo ?? '') : '') });
+    const p = place(name, a, { title: a.words ?? found?.title ?? (titled ? String(a.todo ?? '') : '') }); // the owner, 2026-12-04: the words of a title he said
     if (p.ask) return { ask: p.ask };
     const pl = p.places ?? {};
     switch (name) {
@@ -125,10 +125,10 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
         if (found.none) return which;
         if (pl.from && !sameDue(pl.from, await dueOf(found.id))) return which;
         const args = { id: found.id, ...(a.status ? { status: a.status } : {}), ...(pl.due ? { due: dueArg(pl.due) } : {}) };
-        return commit(name, args, found.title, async () => {
+        return commit(name, args, found.private ? '' : found.title, async () => {
           const r = await run(name, args, signal);
           return r.ok ? { ...r, say: updateLine({ title: found.title, status: a.status ?? '', ms: pl.due?.ms ?? null, dayOnly: !!pl.due?.dayOnly, now: now() }) } : r;
-        });
+        }, !!found.private);
       }
       case 'list_commitments': return run(name, { ...(a.words ? { words: String(a.words) } : {}), ...(pl.due ? { due: pl.due } : {}) }, signal);
       case 'schedule_block': case 'move_block': {
@@ -140,12 +140,12 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
         }
         if (name === 'move_block' && !id) return which;
         const args = { ...(id ? { todo: id } : { title: String(a.todo ?? '').trim() }), ...(pl.date ? { date: pl.date } : {}), ...(pl.start ? { start: pl.start } : {}), ...(pl.end ? { end: pl.end } : {}), ...(pl.minutes ? { minutes: pl.minutes } : {}) };
-        return commit(name, args, found.none ? '' : found.title, async () => {
+        return commit(name, args, found.none || found.private ? '' : found.title, async () => {
           if (blocks[name]) { try { const r = await blocks[name](args, signal); return { ok: true, text: String(r?.text ?? ''), say: String(r?.say ?? r?.text ?? '') }; } catch (err) { return fail(err); } }
           return changed(await run(name, args, signal));
-        });
+        }, !!found.private);
       }
-      case 'unschedule_block': return found.none ? which : commit(name, { todo: found.id }, found.title, async () => changed(await run(name, { todo: found.id }, signal)));
+      case 'unschedule_block': return found.none ? which : commit(name, { todo: found.id }, found.private ? '' : found.title, async () => changed(await run(name, { todo: found.id }, signal)), !!found.private);
       case 'show_day': return run(name, { date: pl.date ?? 'today' }, signal);
       case 'write_note': { const args = { title: String(a.title ?? ''), content: String(a.content ?? ''), ...(a.append === true ? { append: true } : {}) }; return commit(name, args, args.title, async () => changed(await run(name, args, signal))); }
       case 'search_notes': return run(name, { query: String(a.query ?? '') }, signal);
@@ -212,8 +212,8 @@ function decidedCall(d, name, a) {
   const todo = d.title?.title ?? a.todo ?? a.text ?? '';
   switch (d.tool) {
     case 'remember_commitment': return { text: a.text ?? a.content ?? a.todo ?? '' };
-    case 'update_commitment': return { todo, ...(d.status ? { status: d.status } : {}) };
-    case 'unschedule_block': case 'schedule_block': case 'move_block': return { todo };
+    case 'update_commitment': return { todo, ...(d.status ? { status: d.status } : {}), ...(d.words ? { words: d.words } : {}) };
+    case 'unschedule_block': case 'schedule_block': case 'move_block': return { todo, ...(d.words ? { words: d.words } : {}) };
     case 'write_note': return name === 'write_note' ? a : { title: a.title ?? a.todo ?? 'Note', content: a.content ?? a.text ?? '' };
     case 'open': return { app: d.app ?? a.app ?? '' };
     default: return a;
@@ -242,8 +242,8 @@ function decidedCall(d, name, a) {
  *  blocked(id): whether that to-do has a block (a move needs one). → null (not code's: the model's), or { by: 'code'
  *  (done, or the tool's failure said), 'ask' (a question worded by code; nothing saved), 'action' (open naming
  *  Mission Control: out.action), reply, calls: [{ name, args, ok, by: 'code', asked }], action } */
-export async function codeRequest({ said, run, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], persona = '', blocked = () => false, check = null }) {
-  const c = check ?? createRequestCheck({ said, now, hours, items, name: persona, blocked });
+export async function codeRequest({ said, run, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], persona = '', blocked = () => false, hasDue = () => false, confirm = null, check = null }) {
+  const c = check ?? createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
   const place = (n, a, o) => c.place(n, a, o);
   const calls = [];
   const done = (by, reply, more = {}) => ({ by, reply, calls, ...more });
@@ -261,12 +261,21 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
     return done('code', c.lines.join(' '));
   }
   const d0 = c.decided;
+  // The owner, 2026-12-04: which to-do, for part of a title more than one has; the block or the deadline, for a to-do
+  // with both (asked with buttons before this on the app's paths; here, a line).
+  if (d0?.which || (d0?.action === 'change' && d0.both)) { calls.push({ name: d0.tool ?? 'move_block', args: {}, ok: false, by: 'code', asked: true }); return done('ask', d0.which ? 'Which to-do do you mean? Nothing was changed.' : `${BLOCK_OR_DEADLINE} Nothing was changed.`); }
   if (!(d0 && BY_CODE_ALONE.includes(d0.action) && (d0.action === 'show' || d0.action === 'open' ? true : !!d0.title))) return null;
+  // Part of a title: shown first for a yes, always (the owner, 2026-12-04); with no way to ask, not code's.
+  if (d0.partial && !confirm) return null;
   const callName = d0.tool, callArgs = d0.action === 'show' ? {} : decidedCall(d0, callName, {});
   const act = actionCall(callName, callArgs);
   if (act) { calls.push({ name: act, args: {}, ok: true, by: 'code' }); return done('action', '', { action: act }); }
-  const res = await run(callName, callArgs, place);
-  calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}) });
+  const res = await run(callName, callArgs, place, undefined, d0.partial ? { confirm } : {});
+  if (res.declined) {
+    calls.push({ name: callName, args: res.args ?? callArgs, ok: false, by: 'code', shown: true, answer: res.declined });
+    return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED, { shown: { tool: res.tool, args: res.args, question: res.question } });
+  }
+  calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}), ...(d0.partial ? { shown: true, answer: 'yes' } : {}) });
   if (res.ask) return done('ask', res.ask);
   if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${String(res.text || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));
   if (d0.action === 'show') return done('code', dayReply(res.text) || 'Nothing is on the calendar that day.');
@@ -274,17 +283,17 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   return done('code', c.lines.join(' ') || 'Done.');
 }
 
-export async function liteRequest({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false }) { // persona: its name, which may come before "remind me" and the other frames
+export async function liteRequest({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false }) { // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history });
   const messages = [system, { role: 'user', content: newest }];
   const out = { reply: '', by: 'model', calls: [], noStreamRetries: 0, usage: [], firstMs: null };
-  const check = createRequestCheck({ said, now, hours, items, name: persona, blocked });
+  const check = createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
   const place = (n, a, o) => check.place(n, a, o);
   let lastRead = '', seeded = false;
   const done = (by, reply) => { out.by = by; out.reply = reply; return out; };
   // Round 2, item 6: what code does alone, with no model call (codeRequest).
-  const coded = await codeRequest({ said, run, now, hours, items, persona, blocked, check });
-  if (coded) { out.calls.push(...coded.calls); if (coded.action) out.action = coded.action; return done(coded.by, coded.reply); }
+  const coded = await codeRequest({ said, run, now, hours, items, persona, blocked, hasDue, confirm, check });
+  if (coded) { out.calls.push(...coded.calls); if (coded.action) out.action = coded.action; if (coded.shown) out.shown = coded.shown; return done(coded.by, coded.reply); }
   // Feature 14: reading a file he named, decided by code ("read segment.py"): code reads it first (the file tool finds
   // it by name in his folders); the model only words the answer. What the tool refuses is said as it is.
   if (check.decided?.action === 'read') {

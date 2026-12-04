@@ -1137,6 +1137,14 @@ In private mode ("Keep this private."), with the local model set up; say "back t
 7. **Which one.** With two to-dos of the same title, say "make <that title> due on Friday": "Which one?" with both
    as buttons; pick one: only that one changes.
 8. **Offline.** On the local route, 3 and 4 make no request to the local model either.
+9. **What code did, for Claude** (the owner, 2026-12-04). Say "book an hour for <a to-do, its whole title> tomorrow
+   at 3", then "actually make it 5": Claude moves it to 17:00 (after your yes, once a change Claude chose is shown
+   first); "what left the Mac today?" counts one request.
+10. **Part of a title.** Say "book an hour for <two words of a to-do's title> tomorrow at 9": "Book "<whole title>"
+    tomorrow at 09:00 for 1 hour?"; yes books it, with no request. With a private to-do, the question says "a private
+    to-do".
+11. **The block or the deadline.** For a to-do with a block and a due day, say "change <its title> to tomorrow at
+    10": "The block or the deadline?"; say "the deadline": its due time is tomorrow at 10:00, the block stays.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

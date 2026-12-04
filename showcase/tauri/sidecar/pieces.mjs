@@ -15,11 +15,15 @@
 //     three open to-dos share, or one to three near what was heard (the word list's to-dos). The spoken question holds
 //     no title; the buttons hold the titles, a private to-do's as "A private to-do". The pick completes his sentence
 //     with the to-do's whole title.
+//   - The owner, 2026-12-04: a block booked or moved for a to-do named by part of its title that two or three open
+//     to-dos have is asked about the same way ("Which one?"); "change <title> to <time>" for a to-do with a block and a
+//     due time asks "The block or the deadline?" (blockOrDeadline), and the answer makes his sentence a move or a new
+//     deadline.
 //   - What is said counts only when it is a button's label, "the first" to "the third", "never mind", or a piece that
 //     completes his sentence by checks.mjs's own reading (placeTimes); anything else leaves the question open.
 import { dayFrom } from './calendar.mjs';
 import { nearTitles } from './hearing.mjs';
-import { QUESTIONS, decideAction, nameAside, normal, placeTimes, readPlaces } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, QUESTIONS, decideAction, nameAside, normal, placeTimes, readPlaces } from './checks.mjs';
 import { hm, WEEKDAYS } from './when.mjs';
 
 export const NEVER_MIND = 'Never mind';
@@ -44,7 +48,8 @@ export function missingPiece(said, { items = [], now = Date.now(), dayStart = 54
   const t = nameAside(normal(said), name);
   let action = null, title = '';
   const d = decideAction(said, { items, ...hours, name });
-  if (d?.action === 'remind' || d?.action === 'due' || d?.action === 'book') { action = d.action; title = d.action === 'remind' ? '' : d.title?.title ?? ''; }
+  if (d?.which) return null; // which to-do first (whichToDo)
+  if (d?.action === 'remind' || d?.action === 'due' || d?.action === 'book') { action = d.action; title = d.action === 'remind' ? '' : d.words ?? d.title?.title ?? ''; }
   else if (!d && (BOOK.test(t) || PUT.test(t)) && !NOT_BOOK.test(t)) {
     const hit = toDoIn(t, items.filter((i) => (i.kind ?? 'commitment') === 'commitment'));
     if (hit) { action = 'book'; title = hit.words; }
@@ -133,8 +138,11 @@ export const PRIVATE_LABEL = 'A private to-do';
  *  → null (named whole and alone, or not one of these: the words go on as before), or { action, it: true } (the
  *  caller works out which) | { action, which: [{ id, title }], near }, with fill(item) → his sentence completed with
  *  the to-do's whole title. */
-export function whichToDo(said, { items = [], near = [], name = '' } = {}) {
+export function whichToDo(said, { items = [], near = [], name = '', now = Date.now(), dayStart = 540, dayEnd = 1080 } = {}) {
   const t = nameAside(normal(said), name).replace(new RegExp(`^${POLITE}`, 'u'), '').replace(TAIL, '').trim();
+  // The owner, 2026-12-04: part of a title that more than one open to-do has, for a block booked, moved or changed.
+  const d = decideAction(said, { items, now, dayStart, dayEnd, name });
+  if (d?.which) return { action: d.action, which: d.which.map(({ id, title, private: p }) => ({ id, title, ...(p ? { private: true } : {}) })), near: false, fill: (item) => withTitle(said, d.words, item.title) };
   for (const [action, re] of WHICH_FRAMES) {
     const m = re.exec(t);
     if (!m) continue;
@@ -149,6 +157,38 @@ export function whichToDo(said, { items = [], near = [], name = '' } = {}) {
     return close.length ? { action, which: close.map(({ id, title, private: p }) => ({ id, title, ...(p ? { private: true } : {}) })), near: true, fill } : null;
   }
   return null;
+}
+const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** His sentence with the words he said of a title (normal()'s) in place of the whole title. */
+function withTitle(said, words, title) {
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${words.split(' ').map(esc).join('[\\s\\W]+')}(?![\\p{L}\\p{N}])`, 'iu');
+  return `${base(said).replace(re, title)}.`;
+}
+const BLOCK_WORDS = /^(?:the )?(?:block|calendar|slot|time|first|1st|first one|the first one)$/;
+const DEADLINE_WORDS = /^(?:the )?(?:deadline|due date|due day|due time|due|second|2nd|second one|the second one)$/;
+/** The owner, 2026-12-04: "change <title> to <time>" when the to-do has a block and a due time: which of them. → null,
+ *  or { question, choices, clicks, hint, parse(text) → { kind: 'pick', row: 0 (the block) | 1 (the deadline) } |
+ *  { kind: 'none' } | null, fill(answer) → his sentence as a move ("Move …") or a new deadline ("Set the deadline for
+ *  …"), or null }. blocked(id), hasDue(id): what the to-do has. */
+export function blockOrDeadline(said, { items = [], name = '', now = Date.now(), dayStart = 540, dayEnd = 1080, blocked = () => false, hasDue = () => false } = {}) {
+  const d = decideAction(said, { items, now, dayStart, dayEnd, name, blocked, hasDue });
+  if (!(d?.action === 'change' && d.both)) return null;
+  const m = /^(.*?)\b(?:change|update)\b\s+(.+)$/i.exec(base(said));
+  if (!m) return null;
+  const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  const as = [`${cap(`${m[1]}move ${m[2]}`)}.`, `${cap(`${m[1]}set the deadline for ${m[2]}`)}.`];
+  return {
+    question: BLOCK_OR_DEADLINE, choices: ['The block', 'The deadline', NEVER_MIND],
+    clicks: [{ kind: 'pick', row: 0 }, { kind: 'pick', row: 1 }, { kind: 'none' }],
+    hint: '"the block", "the deadline", or "never mind"',
+    parse: (text) => {
+      const p = cleanAnswer(text).toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+      if (!p) return null;
+      if (NONE_WORDS.test(p)) return { kind: 'none' };
+      return BLOCK_WORDS.test(p) ? { kind: 'pick', row: 0 } : DEADLINE_WORDS.test(p) ? { kind: 'pick', row: 1 } : null;
+    },
+    fill: (a) => (a?.kind === 'pick' ? as[a.row] ?? null : null),
+  };
 }
 /** The buttons for which to-do: the titles (a private to-do's as PRIVATE_LABEL, numbered when there are more), then
  *  "Never mind". */

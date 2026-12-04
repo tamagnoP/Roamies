@@ -99,6 +99,25 @@ export function endedNote({ tool, result, line }, { who = 'the owner', program =
   return `The app's note on your last request, not ${who}'s words: you called ${tool}, and its result was "${result.replace(/\s+/g, ' ').trim()}". The app ended that request there, as it does after that one call, and ${told}. It worked; nothing was stopped${program ? ' ("[Request interrupted by user]" in your record marks where the app ended it)' : ''}.`;
 }
 
+/** The owner, 2026-12-04: after code did a request alone on Claude's route (no request: a reminder, a to-do, a block
+ *  booked, moved or taken off, a due day, done, an app), his next request carries what code did, so "actually make it
+ *  5" can follow it: the tool, the to-do's id (a private one's never: "a private to-do"), the day and the times, as
+ *  the tools take them. Worded by code; nothing of his words. done: { tool, args: { id, private, date, start, end,
+ *  minutes, due, status, kind } }. → the line, or null. */
+export function codeNote({ tool, args = {} } = {}, { who = 'the owner' } = {}) {
+  if (!tool) return null;
+  const a = args ?? {}, parts = [];
+  if (a.private) parts.push('a private to-do'); else if (a.id) parts.push(`to-do ${a.id}`);
+  if (a.kind) parts.push(`kind ${a.kind}`);
+  if (a.status) parts.push(`now ${a.status}`);
+  if (a.date) parts.push(`day ${a.date}`);
+  if (a.start) parts.push(`start ${a.start}`);
+  if (a.end) parts.push(`end ${a.end}`);
+  if (a.minutes) parts.push(`${a.minutes} minutes`);
+  if (a.due) parts.push(`due ${a.due}`);
+  return `The app's note on ${who}'s last request, not ${who}'s words: the app did it itself, without asking you: ${tool}${parts.length ? ` (${parts.join(', ')})` : ''}. It worked.`;
+}
+
 /** The line for one tool's result, or null (not one of these tools, or not of the fixed shape). */
 export function lineFor(name, args, result, look = {}) {
   if (typeof result !== 'string' || !Object.hasOwn(LINES, name)) return null;

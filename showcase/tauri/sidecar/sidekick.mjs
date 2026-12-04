@@ -77,7 +77,7 @@ import { START_SECONDS as CHECK_START_SECONDS, createSelfCheck, isCheckAsk as ch
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
 import { daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
 import { shortWhen, stampWords, whenWords } from './when.mjs'; // Local-only build (the owner, 2026-12-02): one wording for dates and times
-import { createOneCall, endedNote, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
+import { codeNote, createOneCall, endedNote, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
@@ -88,7 +88,7 @@ import { localAddress } from './local.mjs'; // Local-only build: Mission Control
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, nearQuestion, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
-import { WHICH_QUESTION, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
+import { WHICH_QUESTION, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
 import { codeRequest, createLiteRunner } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { looseName, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
@@ -921,6 +921,7 @@ async function doneByCode(target) {
   }
   const linked = !!tryv(() => cal.state().links?.[t.id], null);
   await markDone(t.id); // as a check-in's "Done": a block still to come is freed first, then Super Productivity follows
+  noteCodeDid('update_commitment', { id: t.id, status: 'done' }); // the owner, 2026-12-04
   const r = linked ? await cal.sync('change').catch(() => ({ ok: false })) : null;
   aloud(doneLine(t.title, !linked ? 'only' : r?.ok ? 'both' : 'here'), 'happy');
   flow.settle();
@@ -1847,12 +1848,12 @@ function pieceAsked(text, byVoice) {
   askPiece(text, m, byVoice).catch((e) => { pieceOpen = false; console.error('piece', e?.name ?? 'error'); flow.settle(); });
   return true;
 }
-async function askPiece(text, m, byVoice) {
+async function askPiece(text, m, byVoice, logKind = 'piece_answer') {
   let a = null;
   pieceOpen = true; const ctl = pieceCtl = new AbortController();
   try { a = await answers.ask({ placeholder: m.question, spoken: m.question, choices: m.choices, clicks: m.clicks, hint: m.hint, parse: m.parse }, ctl.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; } finally { pieceOpen = false; if (pieceCtl === ctl) pieceCtl = null; }
   if (ctl.signal.aborted) return; // dropped for what he typed, which goes on as his request
-  logLine('piece_answer', { by: a?.kind ?? 'nobody' });
+  logLine(logKind, { by: a?.kind ?? 'nobody', ...(logKind !== 'piece_answer' && a?.kind === 'pick' ? { row: a.row } : {}) });
   if (a?.kind === 'none') { flow.endNow('none'); return; } // nothing is changed, nothing said
   const filled = m.fill(a);
   if (!filled) { flow.settle(); return; } // no answer: nothing is changed
@@ -1865,8 +1866,8 @@ async function askPiece(text, m, byVoice) {
 // whole title, which then goes on (a missing piece asked, code, or the model). → true when taken.
 function whichAsked(text, byVoice) {
   let w, items;
-  try { items = openCommitments().map((c) => ({ id: c.id, title: c.text, ...(c.private ? { private: true } : {}) })); w = whichToDo(text, { items, near: nearItems(items), name: personaName() }); } catch { return false; }
-  if (!w) return false;
+  try { const c = settingsNow().calendar; items = openCommitments().map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment', ...(x.private ? { private: true } : {}) })); w = whichToDo(text, { items, near: nearItems(items), name: personaName(), now: Date.now(), dayStart: c.dayStart, dayEnd: c.dayEnd }); } catch { return false; }
+  if (!w) return blockAsked(text, byVoice);
   const target = w.it ? whichIt(itLevels(items)) : w;
   if (!target) return false; // "it" with nothing to point at: the words go on as before
   if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
@@ -1888,13 +1889,31 @@ async function askWhich(w, target, byVoice) {
     t = t.which[a.row];
   }
   const filled = w.fill(t);
-  pickedFor = { base: filled.replace(/\.$/, ''), id: t.id };
-  if (!pieceAsked(filled, byVoice)) enqueue(filled, { interrupt: true, byVoice });
+  pickedFor = { base: filled.replace(/\.$/, ''), id: t.id, ...(t.private ? { private: true } : {}) };
+  if (!blockAsked(filled, byVoice, true) && !pieceAsked(filled, byVoice)) enqueue(filled, { interrupt: true, byVoice });
+}
+// The owner, 2026-12-04: "change <title> to <time>" for a to-do with a block and a due time: "The block or the
+// deadline?" with buttons (pieces.mjs, blockOrDeadline); the answer makes his sentence a move or a new deadline, which
+// goes on as his request (code does it). Only a block or only a due time: code does that one (checks.mjs). → true when
+// asked.
+function blockAsked(text, byVoice, already = false) {
+  let m = null;
+  try {
+    const c = settingsNow().calendar, open = openCommitments(), b = tryv(() => cal.blocks(), {}) ?? {};
+    m = blockOrDeadline(text, { items: open.map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment' })), name: personaName(), now: Date.now(), dayStart: c.dayStart, dayEnd: c.dayEnd, blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null) });
+  } catch { return false; }
+  if (!m) return false;
+  if (byVoice && !already) { ui({ kind: 'heard' }); flow.start(); }
+  logLine('block_or_deadline', { asked: true });
+  askPiece(text, m, byVoice, 'block_or_deadline_answer').catch((e) => { pieceOpen = false; console.error('block or deadline', e?.name ?? 'error'); flow.settle(); });
+  return true;
 }
 // The to-do picked (or that "it" meant), for the sentence it completed: when two to-dos share its title, code's tools
 // and the local route see that one only. Taken once.
 let pickedFor = null;
 function pickedOnly(text) { const p = pickedFor; pickedFor = null; return p && String(text).startsWith(p.base) ? p.id : null; }
+/** Whether his sentence was completed with a private to-do's title (a pick): never sent to Claude. */
+const pickedPrivate = (text) => !!pickedFor?.private && String(text).startsWith(pickedFor.base);
 const withPicked = (items, id) => { const mine = id && items.find((i) => i.id === id), k = (x) => String(x ?? '').toLowerCase().replace(/\s+/g, ' ').trim(); return mine ? items.filter((i) => i.id === id || k(i.title) !== k(mine.title)) : items; };
 // Round 2, item 6 (the catalogue plan's point 4): on Claude's route, a request code can do alone (lite.mjs,
 // codeRequest, as on the local route): a reminder or a to-do read whole, a due day, done, off the calendar, a block
@@ -1903,28 +1922,50 @@ const withPicked = (items, id) => { const mine = id && items.find((i) => i.id ==
 // no request is made and nothing is sent. Logged as code_did with the tool and the times only, never words. → true
 // when code did it (or asked).
 async function codeDid(text, byVoice) {
-  let out = null, lastRun = null;
+  let out = null, lastRun = null, before = null;
   try {
     const c = settingsNow().calendar, open = openCommitments(), b = tryv(() => cal.blocks(), {}) ?? {};
-    const items = withPicked(open.map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment' })), pickedOnly(text));
+    before = new Set(open.map((x) => x.id));
+    const items = withPicked(open.map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment', ...(x.private ? { private: true } : {}) })), pickedOnly(text));
     const planOf = async (day) => { const d = dayFrom(day, Date.now()); if (!d) return []; const t0 = d.getTime(); return Object.entries(b).filter(([, x]) => x && x.start >= t0 && x.start < t0 + 864e5).map(([id, x]) => ({ todo: id, title: open.find((o) => o.id === id)?.text ?? '', start: x.start, minutes: x.minutes })); };
     const dueOf = async (id) => { const x = open.find((o) => o.id === id); return typeof x?.due === 'number' ? { ms: x.due, dayOnly: false } : null; };
     const real = (name) => { const t = tools.find((x) => x.name === name); return t ? { execute: (a, ctx) => { lastRun = { name, args: a }; return t.execute(a, { ...ctx, seePrivate: true, heard: text }); } } : null; };
     const blockLine = (name) => async (a) => { const r = String(await real(name).execute(a, {}) ?? ''); return { text: r, say: r.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim() }; };
     const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf });
     reqSeq++; // "it" after this: the to-do code touched (doneAsked, whichAsked)
-    out = await codeRequest({ said: text, run, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, items, persona: personaName(), blocked: (id) => !!b[id] });
+    // The owner, 2026-12-04: a to-do named by part of its title is shown first for a yes (the whole title, a private
+    // one as "a private to-do"); no answer changes nothing.
+    const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'] })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') return null; throw e; } };
+    out = await codeRequest({ said: text, run, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, items, persona: personaName(), blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null), confirm });
   } catch (e) { console.error('code did', e?.name ?? 'error'); return false; }
   if (!out) return false;
   for (const call of out.calls) if (!call.asked) codeUsed(call.name);
   const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content'].includes(k)));
   const ran = out.calls.at(-1);
-  logLine('code_did', { tool: ran?.name ?? null, by: out.by, ok: !!ran?.ok, ...(lastRun ? { args: shown(lastRun.args) } : {}) });
+  logLine('code_did', { tool: ran?.name ?? null, by: out.by, ok: !!ran?.ok, ...(ran?.shown ? { shown: true } : {}), ...(lastRun ? { args: shown(lastRun.args) } : ran?.shown ? { args: shown(ran.args) } : {}) });
+  // The owner, 2026-12-04: what code did, for his next request to Claude (codeDidNote).
+  if (ran?.ok && lastRun && NOTED_TOOLS.has(lastRun.name)) {
+    const made = lastRun.name === 'remember_commitment' ? openCommitments().find((x) => !before?.has(x.id))?.id ?? null : null;
+    noteCodeDid(lastRun.name, { ...shown(lastRun.args), ...(made ? { id: made } : {}) });
+  }
   if (out.action === 'open_mission_control') { logLine('mission_phrase', { open: true, by: 'code' }); send({ type: 'mission_show' }); flow.settle(); return true; }
   if (out.reply) aloud(sir(out.reply), out.by === 'code' && ran?.ok ? 'happy' : 'concerned');
   flow.settle();
   return true;
 }
+// The owner, 2026-12-04: after code acts on Claude's route (codeDid, the done words), his next request to Claude in the
+// same conversation carries one line of what code did: the tool, the to-do's id (a private one's as "a private to-do"),
+// the day and the times (onecall.mjs, codeNote). Worded by code, sent once, masked with his message.
+const NOTED_TOOLS = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'open']);
+let codeDone = null;
+function noteCodeDid(tool, args) {
+  const id = args.id ?? args.todo ?? null, priv = !!id && openCommitments().concat(tryv(() => { const L = listItems(); return [...L.today, ...L.later]; }, [])).some((x) => x.id === id && x.private);
+  const { id: _i, todo: _t, ...rest } = args;
+  const day = rest.date ? dayFrom(rest.date, Date.now()) : null;
+  if (day) rest.date = `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][day.getDay()]} ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  codeDone = { tool, args: { ...rest, ...(id && !priv ? { id } : {}), ...(priv ? { private: true } : {}) }, session: session?.id, at: Date.now() };
+}
+const takeCodeNote = () => { const d = codeDone; codeDone = null; return d && d.session === session?.id ? codeNote(d, { who: userName, now: Date.now() }) : null; };
 // A next-step button on a drawing: ask sends its words as a new request; open and copy are checked again first.
 function onInkButton(part) {
   const a = ink.button(part);
@@ -2233,7 +2274,7 @@ process.on('exit', () => { try { modelServer.stop('quit'); } catch { /* not runn
 const localRoute = createLocalRoute({
   settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)),
   tool: (name) => tools.find((t) => t.name === name) ?? null,
-  todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment' })),
+  todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment', ...(c.private ? { private: true } : {}) })),
   blocks: () => cal.blocks(),
   readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },
   confirm: async ({ question }) => {
@@ -2539,7 +2580,9 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (route === 'skip' && briefing) return localBriefing(briefing, byVoice); // answer 9: worded by the local model
   if (route === 'skip') { logLine('local_system_skipped', { kind }); return; } // an instruction for Claude while it isn't used: not sent
   if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : 'offline', priv); }
+  const privatePick = pickedPrivate(text);
   if (ownAsk && !briefing && kind === 'request' && !image && await codeDid(text, byVoice)) return; // round 2, item 6: no request
+  if (privatePick) { logLine('private_unsent', { why: 'pick' }); aloud('That to-do is private, so it isn\'t sent to Claude. Nothing was changed.', 'concerned'); flow.settle(); return; } // a title code put in his sentence
   const backLine = announcer.before('claude');
   if (backLine) { say(backLine, 'happy'); if (byVoice || flow.spoken()) voiceLine(forVoice(backLine)); }
   ownWords = briefing || text.startsWith('(') ? '' : text; ownTurn++; // Local-only build (feature 18): for item_dealt_with; feature 14: the file tools and edit_note
@@ -2600,7 +2643,9 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     frontNow = guard.front(where.line, where.app); // Local-only build: an app on the never-look list isn't named; its name decides
     addressNow = addressClock.reply(); // Local-only build: code decides whether this reply carries the form of address
     const quiz = takeQuizNote(), ended1 = takeEndedNote(), last = ownAsk && !briefing ? ended1 : null; // taken by any request: "your last request" is the one just before
-    const stamped = `[${stampNow()}] ${text}${quiz ? `\n(${quiz})` : ''}${last ? `\n(${last})` : ''}`;
+    const coded1 = takeCodeNote(), coded = ownAsk && !briefing ? coded1 : null; // the owner, 2026-12-04: what code did, once
+    if (coded) logLine('code_note', {});
+    const stamped = `[${stampNow()}] ${text}${quiz ? `\n(${quiz})` : ''}${last ? `\n(${last})` : ''}${coded ? `\n(${coded})` : ''}`;
     // An area snap rides along as an image in the same message.
     const content = image ? [{ type: 'text', text: `${stamped}\n(Attached: the area of the screen I ${note ? 'marked' : 'selected'}.${note ? ` ${note}` : ''})` }, image] : stamped;
     // Feature 34: sent masked; kept as he made it (agentPlain, for the saved conversation).

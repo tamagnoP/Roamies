@@ -133,7 +133,7 @@ try {
   await waitFor(() => asks(from).some((m) => /^When should I remind you/.test(m.placeholder ?? '')), 5000, 'the question');
   await typed('What is the capital of Peru?');
   await waitFor(() => anthropic.bodies.length === 1, 10_000, 'the request');
-  assert.match(lastSaid(), /What is the capital of Peru\?$/);
+  assert.match(lastSaid(), /What is the capital of Peru\?\n\(The app's note on .+: the app did it itself, without asking you: remember_commitment \(to-do \w+, kind reminder, due [\d:T-]+\)\. It worked\.\)$/, 'with what code did just before (the owner, 2026-12-04)');
   assert.doesNotMatch(lastSaid(), /bank/);
   await activity.has(/ piece_dropped \{\}/);
   await sleep(1500);
@@ -154,8 +154,14 @@ try {
   assert.ok(!q.choices.join(' ').includes('Thesis') && !(q.placeholder ?? '').includes('Thesis'), 'no title in the question or its buttons');
   assert.match(q.choices[0], /^\d\d:\d\d$/);
   tell({ type: 'answer', id: q.id, text: 'yes' });
-  await waitFor(() => anthropic.bodies.length === 2, 10_000, 'the request (part of the title: the model\'s)');
-  assert.match(lastSaid(), new RegExp(`Book two hours for the thesis chapter on Thursday at ${q.choices[0]}\\.`));
+  // part of the title, one open to-do with it (the owner, 2026-12-04): code asks for a yes with the whole title and the
+  // times; a no changes nothing, and no request is made
+  await waitFor(() => asks(from).some((m) => /^Book "Thesis chapter 2"/.test(m.placeholder ?? '')), 8000, 'the yes');
+  { const y = asks(from).find((m) => /^Book "Thesis chapter 2"/.test(m.placeholder ?? ''));
+    assert.match(y.placeholder.split('\n')[0], new RegExp(`^Book "Thesis chapter 2" (?:today at |tomorrow at |on Thursday \\d+ \\w+, )${q.choices[0]} for 2 hours\\?$`));
+    tell({ type: 'answer', id: y.id, text: 'no' }); }
+  await waitFor(() => said(from).some((t) => /^Nothing was changed/.test(t)), 8000, 'nothing changed');
+  assert.equal(anthropic.bodies.length, 1, 'no request');
   await activity.has(/ piece_answer \{"by":"pick"\}/);
   await sleep(1500);
 
@@ -163,7 +169,7 @@ try {
   from = await typed('Remind me in 20 minutes to call Anna.');
   await waitFor(() => /I'll remind you to call Anna (?:tomorrow )?at \d\d:\d\d\./.test(said(from).join(' ')), 10_000, 'code\'s line');
   assert.equal(asks(from).filter((m) => /^When should I remind you|^What time/.test(m.placeholder ?? '')).length, 0, 'nothing asked');
-  assert.equal(anthropic.bodies.length, 2, 'no request');
+  assert.equal(anthropic.bodies.length, 1, 'no request');
 
   const log = await activity.settled();
   for (const w of ['plumber', 'Marco', 'plants', 'Thesis', 'at 5 pm', 'Anna', 'bank', 'Peru']) assert.ok(!log.includes(w), `not in the log: ${w}`);

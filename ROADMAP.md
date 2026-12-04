@@ -3138,6 +3138,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   isn't an answer drops code's question. Tasks with no request: local 20 → 29 of 63, Claude's 6 → 32; Claude's
   requests 57 → 31, A–G right 37 → 40; E2 asked (E1 now books the draft, so no block is at 3). 31 real requests.
   Report `2026-12-04_2014_round-2-item-6-no-model.md`.
+- **2026-12-04, his answers on item 6** (accepted as merged; E2 is the bench's shared state): (1) after code acts on
+  Claude's route, his next request carries a one-line note of what code did (the tool, the to-do's id, the day and
+  time), worded by code, masked like the rest, sent once; "actually make it 5" must then work. (2) A to-do named by
+  part of its title (two words or more) that exactly one open to-do has: code asks for a yes with the whole title and
+  the day, time and length, then does it; a private title never spoken; two or more: "Which one?". (3) "Change <title>
+  to <time>": code decides when it can: only a block or only a due time, that one; both, "The block or the deadline?"
+  with buttons; anything else the model's. Measured with item 7's run, no separate run on Claude's route; the
+  tracker-audit step stays skipped until the template is there.
 
 ## 6. Still to test
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   ACTION_OF, DECIDED, NOTHING_CHANGED, ONE_AT_A_TIME, PLACES, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle,
   oneChange, placeTimes, promised, readTimes, reminderByCode, reminderLine, startSaid, todoByCode, timesIn, titleIn, unconfirmed, updateLine, whenLine, whenSaid,
-  appClaims, asksLocalChange, claimedNow,
+  appClaims, asksLocalChange, claimedNow, partIn,
 } from '../checks.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
@@ -224,7 +224,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 {
   const OPEN = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
   const D = (s) => { const d = decideAction(s, { items: OPEN, now: NOW }); return d ? `${d.action}${d.status ? `:${d.status}` : ''}${d.title ? `@${d.title.id}` : ''}` : null; };
-  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'note', 'open', 'read', 'show']);
+  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'change', 'note', 'open', 'read', 'show']);
   for (const [said, want] of [
     // remind: the sentence starts with "remind me" (polite words aside)
     ['Remind me at half past four to pick up the parcel.', 'remind'], ['Can you remind me tomorrow to call Bo?', 'remind'], ['Remind me by Friday to read the budget review.', 'remind@k3f9'],
@@ -259,7 +259,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
     ['Schedule 45 minutes for the grant report draft tomorrow at 11.', 'book@p2x7'], ['Book two hours for the grant report draft on Thursday.', 'book@p2x7'],
     ['Put the budget review on my calendar on Friday at 9 for two hours.', 'book@k3f9'], ['Could you block out an hour tomorrow at 3 for the thesis chapter 2, please', 'book@t5'],
     ['Book a meeting with Anna about the budget review tomorrow at 3.', null], ['Book the budget review deadline for Friday.', 'due@k3f9'], ['Book the budget review and remind me at 5', null],
-    ['Put the budget review on Friday at 9.', null], ['Book the grant report draft.', null], ['Book 30 minutes tomorrow at 4 for the thesis chapter.', null],
+    ['Put the budget review on Friday at 9.', null], ['Book the grant report draft.', null], ['Book 30 minutes tomorrow at 4 for the thesis chapter.', 'book@t5'],
     // no row: the model's choice, shown for a yes (a move needs the to-do on the calendar: below)
     ['Move the budget review to Friday at 3.', null], ['Push the grant report draft to Thursday.', null], ['Drop the budget review, I won\'t do it.', null], ['Book an hour for the literature search on Monday at 2.', null],
   ]) assert.equal(D(said), want, said);
@@ -269,9 +269,36 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
     ['Move the budget review to Friday at 3.', 'move@k3f9'], ['Push the budget review to Thursday at 9.', 'move@k3f9'], ['Move the grant report draft from 3 to half past four.', 'move@p2x7'],
     ['Please move the block for the budget review to 16:30', 'move@k3f9'], ['Reschedule the grant report draft to tomorrow at 10, thanks', 'move@p2x7'],
     ['Move the thesis chapter 2 to Friday at 3.', null], ['Push the budget review deadline to Friday.', 'due@k3f9'], ['Move the budget review to Room 4.', null],
-    ['Change the budget review to tomorrow at 10.', null], ['Move the budget review to Friday at 3 and remind me at 5', null], ['Move the budget review off the calendar', 'unbook@k3f9'],
+    ['Change the budget review to tomorrow at 10.', 'move@k3f9'], ['Move the budget review to Friday at 3 and remind me at 5', null], ['Move the budget review off the calendar', 'unbook@k3f9'],
   ]) assert.equal(DB(said), want, said);
   assert.equal(decideAction('Open Visual Studio Code, please', { items: OPEN, now: NOW }).app, 'Visual Studio Code', 'the app in his words');
+  // the owner, 2026-12-04: part of a title, two words or more in a row of it, one open to-do with them: decided, shown
+  // for a yes (partial); more than one: which; one word, or small words only: not
+  const TWO = [...OPEN, { id: 't6', title: 'Thesis chapter 3' }];
+  const DP = (s, items = OPEN, o = {}) => { const d = decideAction(s, { items, now: NOW, blocked: (id) => id !== 't5', ...o }); return d ? `${d.action}${d.title ? `@${d.title.id}` : ''}${d.partial ? ' part' : ''}${d.which ? ` which:${d.which.map((x) => x.id).join(',')}` : ''}${d.both ? ' both' : ''}` : null; };
+  for (const [said, want, items] of [
+    ['Book 30 minutes tomorrow at 4 for the thesis chapter.', 'book@t5 part'], ['Put the thesis chapter on my calendar on Friday from 1 to 3.', 'book@t5 part'],
+    ['Book an hour for chapter 2 tomorrow at 9.', 'book@t5 part'], ['Move the report draft to 5.', 'move@p2x7 part'], ['Push the grant report to Thursday at 9.', 'move@p2x7 part'],
+    ['Book 30 minutes tomorrow at 4 for the thesis chapter.', 'book which:t5,t6', TWO], ['Move the thesis chapter to Friday at 3.', 'move which:t5,t6', TWO],
+    ['Book 30 minutes tomorrow at 4 for the thesis.', null], ['Book an hour for the review tomorrow at 9.', null], ['Take the grant report off the calendar', null],
+    ['The grant report is due on Friday.', null], ['Book a meeting about the grant report tomorrow at 3.', null],
+  ]) assert.equal(DP(said, items), want, said);
+  assert.deepEqual(partIn('for the thesis chapter', TWO), { which: [TWO[2], TWO[3]], words: 'thesis chapter' });
+  assert.deepEqual(partIn('the report draft', OPEN), { item: OPEN[1], words: 'report draft' });
+  assert.equal(DP('Move the grant report draft to 5.'), 'move@p2x7', 'the whole title: no yes');
+  assert.equal(partIn('book it for the weekend', [{ id: 'x', title: 'Slides for the talk' }]), null, 'small words only are not a part');
+  assert.equal(decideAction('Book 30 minutes tomorrow at 4 for the thesis chapter.', { items: OPEN, now: NOW }).words, 'thesis chapter');
+  // "change <title> to <time>": only a block, a move; only a due time, a due time; both, asked; neither, the model's
+  const DC = (s, b, d, items = OPEN) => DP(s, items, { blocked: (id) => b.includes(id), hasDue: (id) => d.includes(id) });
+  assert.equal(DC('Change the budget review to tomorrow at 10.', ['k3f9'], []), 'move@k3f9');
+  assert.equal(DC('Change the budget review to tomorrow at 10.', [], ['k3f9']), 'due@k3f9');
+  assert.equal(DC('Change the budget review to tomorrow at 10.', ['k3f9'], ['k3f9']), 'change@k3f9 both');
+  assert.equal(DC('Change the budget review to tomorrow at 10.', [], []), null);
+  assert.equal(DC('Please update the grant report draft to Friday at 2', ['p2x7'], []), 'move@p2x7');
+  assert.equal(DC('Change the grant report to 5.', ['p2x7'], ['p2x7']), 'change@p2x7 part both');
+  for (const said of ['Change the budget review block to tomorrow at 10.', 'Change the budget review deadline to Friday.', 'Change the budget review to the big room.', 'Change the budget review title to Budget.', 'Change the budget review to tomorrow at 10 and remind me at 5'])
+    assert.equal(DC(said, ['k3f9'], ['k3f9']) === 'change@k3f9 both' ? said : null, null, said);
+  assert.equal(changeQuestion({ tool: 'schedule_block', args: { todo: 't5', date: '2026-11-27', start: '09:00', minutes: 120 }, title: 'Thesis chapter 2', now: NOW, private: true }), 'Book a private to-do on Friday 27 November, 09:00 for 2 hours?', 'a private title is never in the question');
   assert.equal(titleIn('Move the thesis chapter', OPEN), null, 'part of a title is not a title in his sentence');
   assert.equal(titleIn('the budget review and the grant report draft', OPEN), null, 'two titles: neither');
   assert.equal(titleIn('THE BUDGET REVIEW, please', OPEN).id, 'k3f9');

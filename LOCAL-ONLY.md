@@ -1729,17 +1729,31 @@ and the conversation so far. Two things keep that from growing without end.
   9"; "move", "push", "shift" or "reschedule"); an app opened by its name; a day looked up. Booking and moving take
   only the verb, the whole title, the times and a few small words ("for", "on my calendar", "please"): "book a
   meeting with Anna about the budget review" or a part of a title ("the thesis chapter") goes to the model as before.
-  On Claude's route nothing is sent: the line is said by code, and the conversation with Claude doesn't hear of it
-  (as with the done words). The activity log's `code_did` has the tool, whether it worked and its times (day, start,
-  length, due, an id), never words.
+  On Claude's route nothing is sent: the line is said by code. His next request to Claude in the same conversation
+  carries one line of what code did (here and for the done words): the tool, the to-do's id (a private one's never:
+  "a private to-do"), the day and the times, worded by code, masked with his message, sent once (the owner,
+  2026-12-04), so "actually make it 5" can follow a booking. The activity log's `code_did` has the tool, whether it
+  worked and its times (day, start, length, due, an id), never words; `code_note` that the line went.
+- **Part of a title** (the owner, 2026-12-04). A block booked, moved or changed for a to-do named by two words or more
+  in a row of its title ("the thesis chapter" for "Thesis chapter 2"), when exactly one open to-do has those words:
+  code shows it for a yes, with the whole title and the day, time and length ("Book "Thesis chapter 2" on Friday 27
+  November, 09:00 for 2 hours?"; a private one's as "a private to-do", never spoken or shown), then does it; no answer
+  or a no changes nothing, and no model is asked. Two or three to-dos with those words: "Which one?", as below.
+- **"Change <title> to <time>"** (the owner, 2026-12-04; "update" too, the title and his times only). The to-do has
+  only a block: code moves it; only a due time: code gives it the new one; both: "The block or the deadline?" with
+  the buttons The block, The deadline and Never mind, and the answer makes his sentence a move or a new deadline,
+  which code does. Neither, or anything more in the sentence ("change the budget review block to …", "change it to
+  the big room"): the model's, as before. Logged as `block_or_deadline` and `block_or_deadline_answer` (the row
+  picked).
 - **Which to-do** (round 2, item 6; the owner, 2026-12-04). For a block moved or taken off the calendar and a due day,
   as the done words have it: "it" or "that" ("take it off the calendar", "move it to Friday at 2", "it's due on
   Monday") is the to-do a check-in has just asked about, a block under way or just ended, or what the last request's
   tools touched; a title two or three to-dos share, or one near what was heard (with `understanding.nearly`), is asked
   about: "Which one?" (no title is spoken), the titles as buttons (a private to-do's as "A private to-do") and "Never
   mind". The pick completes your sentence with the to-do's whole title, which then goes on (a missing piece asked,
-  code, or the model; when two to-dos share the title, the one you picked). Logged as `which_by_code` (the action,
-  how, whether asked) and `which_answer`.
+  code, or the model; when two to-dos share the title, the one you picked). A private to-do picked never goes to Claude:
+  if code can't do the sentence, "That to-do is private, so it isn't sent to Claude. Nothing was changed." Logged as
+  `which_by_code` (the action, how, whether asked) and `which_answer`.
 
 ## Safeguards
 

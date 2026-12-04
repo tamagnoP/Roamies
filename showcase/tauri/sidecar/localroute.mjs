@@ -75,7 +75,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     const s = settings(), local = s.local, address = localAddress(local.address);
     const open = (() => { try { return todos(); } catch { return []; } })(), b = (() => { try { return blocks(); } catch { return {}; } })();
     const picked = only && open.find((t) => t.id === only), same = (t) => String(t.title).toLowerCase().trim() === String(picked.title).toLowerCase().trim();
-    const items = open.filter((t) => !picked || t.id === only || !same(t)).map((t) => ({ id: t.id, title: t.title, ...(t.kind ? { kind: t.kind } : {}) }));
+    const items = open.filter((t) => !picked || t.id === only || !same(t)).map((t) => ({ id: t.id, title: t.title, ...(t.kind ? { kind: t.kind } : {}), ...(t.private ? { private: true } : {}) }));
     const planOf = async (day) => { const d = dayFrom(day, now()); if (!d) return []; const t0 = d.getTime(); return Object.entries(b).filter(([, x]) => x.start >= t0 && x.start < t0 + 864e5).map(([id, x]) => ({ todo: id, title: open.find((t) => t.id === id)?.title ?? '', start: x.start, minutes: x.minutes })); };
     const dueOf = async (id) => { const t = open.find((x) => x.id === id); return typeof t?.due === 'number' ? { ms: t.due, dayOnly: false } : null; };
     // seePrivate: the local route sees private items (privacy.mjs); Claude's calls never carry it. Feature 14: the
@@ -95,7 +95,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
         chat: async (body) => { const res = await chatOnce({ address, body, signal, fetchImpl, onChunk: seen }); record({ kind: 'request', where: 'mac', provider: 'local', model: label(r.model), private: priv, ...taken(), tokens: { new: (res.usage?.prompt_tokens ?? 0) - (res.usage?.prompt_tokens_details?.cached_tokens ?? 0), cacheRead: res.usage?.prompt_tokens_details?.cached_tokens ?? 0, out: res.usage?.completion_tokens ?? 0 } }); return res; },
         run, name: userName, model: r.model, said, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
         history: history.slice(-local.historyExchanges), maxSteps: local.maxSteps, now: now(), hours, items,
-        confirm: async (p) => paused(() => confirm(p)), confirmChanges: local.confirmChanges, persona: s.persona?.name ?? '', blocked: (id) => !!b?.[id],
+        confirm: async (p) => paused(() => confirm(p)), confirmChanges: local.confirmChanges, persona: s.persona?.name ?? '', blocked: (id) => !!b?.[id], hasDue: (id) => open.some((t) => t.id === id && t.due != null),
       });
     } catch (e) {
       watch.stop();

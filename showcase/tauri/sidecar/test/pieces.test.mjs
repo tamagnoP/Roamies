@@ -1,7 +1,7 @@
 // Round 2, item 5 (the catalogue plan's point 3): code asks for a missing piece (pieces.mjs), and the sidecar's wiring.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { NEVER_MIND, missingPiece } from '../pieces.mjs';
+import { NEVER_MIND, PRIVATE_LABEL, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from '../pieces.mjs';
 import { SETS } from '../bench/local/sets.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(), at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -92,5 +92,32 @@ assert.match(fn, /answers\.ask\(\{ placeholder: m\.question, spoken: m\.question
 assert.match(fn, /if \(a\?\.kind === 'none'\) \{ flow\.endNow\('none'\); return; \}/, 'never mind: nothing changed, nothing said');
 assert.match(fn, /enqueue\(filled, \{ interrupt: true, byVoice \}\);/, 'then his sentence, completed, as a request');
 assert.ok(!/logLine\('piece_[a-z]+', \{[^}]*(?:text|filled|question)/.test(side), 'the log has the action, the piece and how it was answered, never the words');
+
+// ---- round 2, item 6: which to-do; the owner, 2026-12-04: part of a title more than one has, and the block or the deadline
+{
+  const NOW2 = new Date(2026, 10, 25, 14, 5).getTime();
+  const ITEMS = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }, { id: 't6', title: 'Thesis chapter 3', private: true }, { id: 'q1', title: 'Poster' }, { id: 'q2', title: 'Poster' }];
+  const W = (s) => whichToDo(s, { items: ITEMS, now: NOW2 });
+  assert.equal(W('Take it off the calendar').it, true);
+  assert.deepEqual(W('Move the poster to Friday at 2').which.map((x) => x.id), ['q1', 'q2']);
+  assert.equal(W('Move the poster to Friday at 2').fill(ITEMS[4]), 'Move Poster to friday at 2.');
+  assert.equal(W('Take the budget review off the calendar'), null, 'named whole and alone');
+  const b = W('Book 30 minutes tomorrow at 4 for the thesis chapter.');
+  assert.deepEqual([b.action, b.which.map((x) => x.id), b.near], ['book', ['t5', 't6'], false]);
+  assert.equal(b.fill(ITEMS[2]), 'Book 30 minutes tomorrow at 4 for the Thesis chapter 2.');
+  assert.deepEqual(whichLabels(b.which), ['Thesis chapter 2', PRIVATE_LABEL, NEVER_MIND], 'a private title is never a button');
+  assert.deepEqual(whichAnswer('the second', b.which), { kind: 'pick', row: 1 });
+  assert.equal(W('Move the thesis chapter to Friday at 3.').action, 'move');
+  assert.equal(W('Book 30 minutes tomorrow at 4 for the grant report.'), null, 'one to-do has those words: shown for a yes instead');
+  const C = (s, o = {}) => blockOrDeadline(s, { items: ITEMS, now: NOW2, blocked: () => true, hasDue: () => true, ...o });
+  const m = C('Please change the budget review to tomorrow at 10.');
+  assert.deepEqual([m.question, m.choices], ['The block or the deadline?', ['The block', 'The deadline', NEVER_MIND]]);
+  assert.equal(m.fill(m.parse('the block')), 'Please move the budget review to tomorrow at 10.');
+  assert.equal(m.fill(m.parse('deadline')), 'Please set the deadline for the budget review to tomorrow at 10.');
+  assert.deepEqual([m.parse('never mind'), m.parse('the first'), m.parse('due date'), m.parse('what?')], [{ kind: 'none' }, { kind: 'pick', row: 0 }, { kind: 'pick', row: 1 }, null]);
+  assert.equal(m.fill({ kind: 'pick', row: 1 }).includes('Budget review'), false, 'his own words, no title added');
+  assert.equal(C('Change the budget review to tomorrow at 10.', { hasDue: () => false }), null, 'only a block: code moves it');
+  assert.equal(C('Change the thesis chapter 2 to Friday.', { blocked: () => false, hasDue: () => false }), null, 'neither: the model\'s');
+}
 
 console.log('missing pieces tests: passed');

@@ -231,6 +231,23 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['move_block', { todo: 'k3f9', date: 'thursday', start: '09:00' }]]);
   ({ out, f } = await req('Move the grant report draft from 3 to half past four.', [{ content: 'x' }], { blocked: () => true }));
   assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['move_block', { todo: 'p2x7', start: '16:30' }]]);
+  // the owner, 2026-12-04: part of a title (two words or more, one open to-do): code shows it for a yes, the whole
+  // title and all the times; no answer saves nothing; a yes books it; no model call either way
+  asked.length = 0;
+  ({ out, f } = await req('Book 30 minutes tomorrow at 4 for the thesis chapter.', [{ content: 'x' }], { confirm: answer(null) }));
+  assert.deepEqual([out.by, out.reply, f.bodies.length, seen.length, asked.pop()], ['unanswered', 'Nothing was changed.', 0, 0, 'Book "Thesis chapter 2" tomorrow at 16:00 for 30 minutes?']);
+  assert.deepEqual(out.shown, { tool: 'schedule_block', args: { todo: 't5', date: 'tomorrow', start: '16:00', minutes: 30 }, question: 'Book "Thesis chapter 2" tomorrow at 16:00 for 30 minutes?' });
+  ({ out, f } = await req('Book 30 minutes tomorrow at 4 for the thesis chapter.', [{ content: 'x' }], { confirm: answer(true) }));
+  assert.deepEqual([out.by, f.bodies.length, seen.pop(), out.calls[0].answer], ['code', 0, ['schedule_block', { todo: 't5', date: 'tomorrow', start: '16:00', minutes: 30 }], 'yes']);
+  ({ out, f } = await req('Move the report draft to 5.', [{ content: 'x' }], { confirm: answer(false), blocked: () => true }));
+  assert.deepEqual([out.by, f.bodies.length, seen.length, asked.pop()], ['declined', 0, 0, 'Move the block for "Grant report draft" to 17:00?']);
+  // "change <title> to <time>": only a block, a move by code; only a due time, a due time by code; both, asked
+  ({ out, f } = await req('Change the budget review to tomorrow at 10.', [{ content: 'x' }], { blocked: (id) => id === 'k3f9' }));
+  assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['move_block', { todo: 'k3f9', date: 'tomorrow', start: '10:00' }]]);
+  ({ out, f } = await req('Change the budget review to tomorrow at 10.', [{ content: 'x' }], { hasDue: (id) => id === 'k3f9' }));
+  assert.deepEqual([out.by, f.bodies.length, seen.pop()[0]], ['code', 0, 'update_commitment']);
+  ({ out, f } = await req('Change the budget review to tomorrow at 10.', [{ content: 'x' }], { blocked: () => true, hasDue: () => true }));
+  assert.deepEqual([out.by, out.reply, f.bodies.length, seen.length], ['ask', 'The block or the deadline? Nothing was changed.', 0, 0]);
 
   // the model chose: shown, and with no answer nothing is saved
   ({ out } = await req('Move the budget review to tomorrow at 10.', [{ calls: [['move_block', { todo: 'Budget review' }]] }], { confirm: answer(null) }));
