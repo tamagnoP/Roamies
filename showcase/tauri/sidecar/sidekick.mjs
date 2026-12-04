@@ -986,7 +986,9 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   if (twoChanges(await oneCall.turnNames(ctx.toolCallId))) { logLine('model_change', { tool: t.name, how: 'one' }); return ONE_CHANGE_RESULT; }
   let p = { args, placed: [], kept: [] };
   try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: askNow.text, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: titleOf(String(args?.id ?? args?.todo ?? '')) ?? String(args?.title ?? '') }); } catch { p = { args, placed: [], kept: [] }; }
-  logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: shown(Object.fromEntries(Object.entries(p.args ?? {}).filter(([k]) => [...(TIME_FIELDS[t.name] ?? []), 'id', 'todo', 'kind', 'status'].includes(k)))) });
+  const known = (v) => (typeof v === 'string' && titleOf(v) != null ? v : 'unknown'); // an id the model gave that is no to-do's may be words
+  const logged = Object.fromEntries(Object.entries(shown(p.args)).filter(([k]) => [...(TIME_FIELDS[t.name] ?? []), 'id', 'todo', 'kind', 'status'].includes(k)).map(([k, v]) => [k, k === 'id' || k === 'todo' ? known(v) : v]));
+  logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: logged });
   return t.execute(p.args, ctx, ...rest);
 } })));
 // Local-only build (round 2, item 3, the owner's 2b): a to-do's exact title where its id is expected is taken as its id

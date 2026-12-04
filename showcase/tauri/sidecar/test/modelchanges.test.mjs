@@ -48,5 +48,6 @@ assert.deepEqual([...MODEL_CHANGES], ['remember_commitment', 'update_commitment'
   assert.match(side, /const change = MODEL_CHANGES\.has\(name\) && !!askNow\?\.own;\n\s*if \(!change && !\(await oneCall\.single\(ctx\.toolCallId\)\)\)/);
   assert.match(side, /const line = raw === ONE_CHANGE_RESULT \? ONE_AT_A_TIME : lineFor\(/);
   assert.ok(!/logLine\('model_change', \{[^}]*(?:said|text|title)\b/.test(side), 'times and ids only in the log');
+  assert.match(side, /const known = \(v\) => \(typeof v === 'string' && titleOf\(v\) != null \? v : 'unknown'\);/, 'an id that is no to-do\'s is not logged');
 }
 console.log('model changes (feature 39 on Claude\'s route): passed');
