@@ -3155,7 +3155,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   unmerged until his yes to the sentence for CLAUDE.md. Bench (with `model-yes`): local only E5 changed (asked, his
   rule 3), tasks with no request 29 → 33; Claude's requests 31 → 27, A–G 40 → 38 (E5 by his rule; D5 and G5 not
   through the changed code), the model's changes shown for a yes and judged on code's times: all right. 29 real
-  requests. Report `2026-12-04_2330_round-2-item-7-feature-39.md`.
+  requests. Report `2026-12-04_2244_round-2-item-7-feature-39.md`.
 
 ## 6. Still to test
 
