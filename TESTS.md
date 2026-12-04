@@ -1079,6 +1079,13 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    "Back to Claude.". On the Tools page, `stand_down` and `private_mode` show their uses by code. The line under the
    title says wordings are forgotten on the Settings page; the Tools page has no Forget.
 
+### A Stop mid-call on the API route (round 2, the owner's answer of 2026-12-03)
+
+1. **Counted as an estimate.** Signed in with an API key, ask for something long ("Tell me the history of the
+   microscope in detail") and press Stop while the answer is being written. Ask "What left the Mac today?": the answer
+   says how many of the tokens are an estimate, for 1 model call stopped before the provider reported its count. The
+   request's line in `~/.gg/sidekick/ledger.jsonl` has `estimate`; the activity log has `estimated_usage`.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

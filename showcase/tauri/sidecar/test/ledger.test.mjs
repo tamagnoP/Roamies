@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { KINDS, UNSEEN, countTools, createLedger, isLeftAsk, leftLine, ledgerLine, shortModel, signInFailed } from '../ledger.mjs';
+import { KINDS, UNSEEN, countTools, createLedger, estimateCall, isLeftAsk, leftLine, ledgerLine, shortModel, signInFailed } from '../ledger.mjs';
 
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
 // A line holds numbers, names and the kind; whatever else a caller passes is not kept.
@@ -91,4 +91,21 @@ const brainSrc = fs.readFileSync(new URL('../brain.mjs', import.meta.url), 'utf8
 assert.match(brainSrc, /else if \(e\.type === 'own_usage'\) for \(const \[m, tokens\] of Object\.entries\(e\.byModel\)\) \{ try \{ onUsage\?\.\(\{ provider: 'claude-code', model: m, tokens, own: true \}\);/, 'side calls: the program\'s own requests too');
 assert.match(sideSrc, /const sideUse = \(kind\) => \(u\) => ledger\.record\(\{ kind: u\.own \? 'own' : kind,/);
 assert.ok(docs.replace(/\s+/g, ' ').includes(UNSEEN.replace("Roamies can't", "Roamies can't")), 'LOCAL-ONLY.md says the same sentence');
+// Round 2 (the owner, 2026-12-03, answer 3 (c)): a model call on the API route stopped before the provider reported its
+// tokens is counted as an estimate, characters ÷ 4, marked so in its line and in "what left the Mac today?"
+const est = estimateCall({ system: 'x'.repeat(4000), tools: [{ name: 'open', description: 'Opens an app.', input_schema: { type: 'object' } }], messages: [{ role: 'user', content: 'Hello' }], outChars: 120 });
+assert.deepEqual(est, { calls: 1, new: Math.round((4000 + JSON.stringify([{ name: 'open', description: 'Opens an app.', input_schema: { type: 'object' } }]).length + JSON.stringify([{ role: 'user', content: 'Hello' }]).length) / 4), out: 30 });
+assert.deepEqual(estimateCall(), { calls: 1, new: 1, out: 0 }, 'empty lists still have their brackets');
+const cut = ledgerLine({ t: at(26, 11), kind: 'request', provider: 'anthropic', model: 'claude-x', tokens: { new: 1000 + est.new, cacheRead: 5000, out: 40 + est.out }, estimate: est });
+assert.deepEqual(cut.estimate, { calls: 1, new: est.new, out: 30 }, 'the estimated part, kept with the line');
+assert.equal(Object.hasOwn(ledgerLine({ t: at(26, 11), kind: 'request', tokens: { new: 5 } }), 'estimate'), false, 'a line with nothing estimated has no field');
+assert.equal(Object.hasOwn(ledgerLine({ t: at(26, 11), kind: 'request', tokens: { new: 5 }, estimate: { new: 0, out: 0 } }), 'estimate'), false);
+assert.equal(ledgerLine({ t: at(26, 11), kind: 'request', tokens: { new: 5 }, estimate: { new: 900, out: 2, words: 'secret' } }).estimate.new, 5, 'never more than the line counts; nothing but numbers');
+const plainDay = ledgerLine({ t: at(26, 12), kind: 'request', provider: 'anthropic', tokens: { new: 100, out: 10 } });
+const said = leftLine([cut, plainDay], at(26, 20));
+assert.match(said, new RegExp(`Of the tokens sent and answered, ${(est.new + est.out).toLocaleString('en-GB')} are an estimate \\(characters ÷ 4\\), for 1 model call stopped before the provider reported its count\\.`));
+assert.doesNotMatch(leftLine([plainDay], at(26, 20)), /estimate/, 'nothing said when nothing was estimated');
+assert.match(leftLine([cut, { ...cut, t: at(26, 13) }], at(26, 20)), /for 2 model calls stopped before the provider reported their counts\./);
+assert.match(sideSrc, /estimateCut\(\); \/\/ round 2: a call Stop cut off/, 'counted when the stream ends quietly');
+assert.match(sideSrc, /estimateCut\(\); \/\/ round 2: a call stopped before the provider reported its tokens, estimated \(API route\)\n    recordRequest\(err\);/, 'and when it throws, before the ledger line');
 console.log('ledger tests passed');

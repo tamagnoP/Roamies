@@ -2674,7 +2674,13 @@ request fails with a network error before any reply; and in private mode. A slow
   per-model usage in each result, beyond the request's own turns) are counted too. A request ended early on Claude's
   route (an action tool such as "anything waiting?", Stop, stand down, talking over it) is counted with the model calls
   it had started: a call that ended after the stop with its whole usage, a call stopped mid-stream with what it had
-  sent (`late_usage` in the activity log, the number of calls only; round 2, 2026-12-03). Not counted, because Roamies can't
+  sent (`late_usage` in the activity log, the number of calls only; round 2, 2026-12-03). On the API route (a key), a
+  model call stopped before Anthropic reported its tokens (Stop, stand down, talking over it, the two-minute limit) is
+  counted as an estimate, characters ÷ 4, as gg-agent estimates its own retries: the instructions, the tools and the
+  messages it sent, and what it had streamed back (the owner, 2026-12-03). Its ledger line keeps the estimated part
+  apart (`estimate: {calls, new, out}`), the activity log has `estimated_usage` (numbers only), and "What left the Mac
+  today?" says how many of the tokens are an estimate ("Of the tokens sent and answered, 5,120 are an estimate
+  (characters ÷ 4), for 1 model call stopped before the provider reported its count."). Not counted, because Roamies can't
   see them: what the claude program sends to Anthropic by itself without reporting it (it connects when it starts,
   and makes small checks such as counting tokens), and pi's own requests.
 - **The activity log's tool lines** (the owner, 2026-11-26): `tool` has the tool's name and each argument's length
