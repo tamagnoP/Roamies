@@ -144,7 +144,7 @@ try {
   // private, and the local model not answering: a line, and nothing sent anywhere
   await local.close();
   from = out.length;
-  await typed('Remind me about the doctor.');
+  await typed('Remind me about the doctor tomorrow at 9.'); // complete: a reminder with no time is asked about by code first (round 2, item 5)
   await waitFor(() => said(from, /isn't answering; nothing was sent/), 20_000, 'the line');
   assert.match(said(from, /isn't answering; nothing was sent/).text, /^The local model isn't answering; nothing was sent(, sir)?\.$/, 'only what is true: never that it is answering');
   assert.equal(provider.length, before, 'no fallback to the provider');

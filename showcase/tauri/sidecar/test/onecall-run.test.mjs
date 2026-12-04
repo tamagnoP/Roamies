@@ -136,7 +136,7 @@ try {
   await log.has(/ one_call \{"tool":"show_list","ended":false\}/);
 
   // ---- a reminder saved: one call; the next request goes on from it, the result in the conversation
-  from = await ask('remind me to call the bank', 3);
+  from = await ask('remind me to call the bank tomorrow at 10', 3);
   assert.equal(anthropic.bodies.length, 4, 'one call');
   assert.match(shown(from), /^Saved: "Call the bank", due .+\.$/, shown(from));
   from = await ask('what is on my list', 4);
