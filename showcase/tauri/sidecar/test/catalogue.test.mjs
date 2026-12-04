@@ -26,7 +26,10 @@ for (const r of ROWS) {
   assert.ok(r.group === null || ['calendar', 'notes', 'files'].includes(r.group), `${r.name}: group`);
   assert.ok(r.meaning === null || ACTIONS[r.meaning], `${r.name}: meaning is a key of meanings.json`);
   assert.equal(r.oneCall, Object.hasOwn(LINES, r.name), `${r.name}: oneCall, from onecall.mjs`);
-  assert.deepEqual(Object.keys(r).sort(), ['byCode', 'does', 'full', 'group', 'kind', 'meaning', 'name', 'needs', 'oneCall', 'short'], `${r.name}: the fields`);
+  assert.deepEqual(Object.keys(r).filter((k) => k !== 'shortLess').sort(), ['byCode', 'does', 'full', 'group', 'kind', 'meaning', 'name', 'needs', 'oneCall', 'short'], `${r.name}: the fields`);
+  // the owner, 2026-12-04: a short form may say less than the full one where the bench shows the local model does
+  // better without a part; the row then says what was left out and why
+  if (Object.hasOwn(r, 'shortLess')) assert.ok(typeof r.short === 'string' && typeof r.shortLess === 'string' && r.shortLess.length > 20, `${r.name}: shortLess, only beside a short form, saying what and why`);
   // round 2, item 3 (the owner's 2c): every description from here; a full form for every tool sent whole, a short form
   // for every tool on the local route, none for the provider's own tool or an action
   assert.equal(typeof r.full === 'string', r.kind === 'tool' && r.name !== 'read_daily', `${r.name}: full`);
@@ -40,6 +43,8 @@ assert.deepEqual(LOCAL_NAMES, LITE_TOOLS.map((t) => t.function.name));
 for (const t of LITE_TOOLS) assert.equal(t.function.description, shortOf(t.function.name), `${t.function.name}: the local route's description is the catalogue's short form`);
 assert.equal(fullOf('write_note', { u: 'Ada' }).includes("Ada's vault"), true, 'the owner\'s name filled in');
 assert.equal(fullOf('read_daily'), null);
+assert.ok(fullOf('find_files', { u: 'Ada' }).includes('when they ask') && !shortOf('find_files').includes('when he asks'), 'find_files: "when he asks" in the full form only (H9, the owner, 2026-12-04)');
+assert.ok(ROWS.find((r) => r.name === 'find_files').shortLess, 'find_files: what its short form leaves out, recorded');
 assert.match(fullOf('more_tools', { list: 'draw (draws)' }), /^The tools not in your list, reached only through this one: draw \(draws\)\./);
 assert.deepEqual(check({ claude: ROWS.filter((r) => r.kind === 'tool').map((r) => r.name) }), { missing: [], extra: [] }, 'local, server and actions: every one has a row');
 for (const r of ROWS.filter((x) => x.group)) assert.ok(LOCAL_NAMES.includes(r.name), `${r.name}: a local group only for a local tool`);
