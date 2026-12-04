@@ -1641,6 +1641,9 @@ Feature 46: a third model option, Venice.ai by API key. Plan first, after part (
   never sent, "What left the Mac today?" names it.
 - The menu's model check must not accept a Venice model before its routing exists;
   close that with this feature.
+
+Short forms for the 33 tools the local route doesn't have are written when Venice's route is built (the owner,
+2026-12-04).
 - Guarantees 1 and 12 are amended with it, for the owner's yes.
 
 What the plan can start from: `2026-11-28_1625_providers-fixed-list-report.md` (what a third entry still needs, and
@@ -3071,6 +3074,16 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   mini (FreeCAD parametric moulds first, Blender data-driven animations second, through pi's scripts): round 5, plan
   first. Feature 50, flow simulation with OpenFOAM in Docker, an experiment from the tutorials before it is a feature:
   round 5, plan first. Recorded in the rounds, the status table, section 3's order and their own subsections.
+- **2026-12-04, item 3 accepted and merged (the owner), with four answers and one change.** (1) Short forms for the
+  33 tools not on the local route: when Venice's route is built (feature 46). (2) The note's save ("Change <note>?",
+  guarantee 2) counts as a yes a guarantee requires on the bench. (3) `find_files`'s "when he asks" taken out of its
+  local short form only, declining a change that showed harm; the catalogue records that a short form may say less
+  than the full one where the bench shows the local model does better without it (`shortLess`). Local route again:
+  A–G identical; H9 still a miss, so that phrase wasn't the cause (`find-files-short`, `816a559`, merged into
+  `round-2`). (4) The next new bench set has a drawing task that needs no file. The change: a rare tool called directly
+  runs after its own check, or gets what more_tools gives. The claude program never passes a call to an undeclared tool
+  on (no bridge call, no canUseTool, no hook; shown with a stand-in API, no tokens), so it works on the API route only;
+  set R not run; kept as a patch, `lookup-direct` (`82e355f`). Report `2026-12-04_1122_round-2-item-3-answers-2.md`.
 
 ## 6. Still to test
 
