@@ -41,6 +41,9 @@ const ASKING_START = new Set(['book', 'schedule', 'add', 'remind', 'move', 'put'
 
 const words = (t) => phraseWords(t).join(' ');
 const bare = (t) => words(t).replace(/^(?:the|my) /, '');
+/** Round 2, item 3 (the owner, 2026-12-03): the exact-title rule the done words use, for a title given where a to-do's id
+ *  is expected: the same words, "the" or "my" at the start aside. */
+export const sameTitle = (a, b) => { const k = bare(String(a ?? '')); return !!k && k === bare(String(b ?? '')); };
 /** The small words and pairs at the start (and the small words at the end) of a clause taken off. */
 function core(clause, fill) {
   const w = phraseWords(clause), f = new Set(fill);

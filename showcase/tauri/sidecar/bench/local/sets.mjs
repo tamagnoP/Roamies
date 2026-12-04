@@ -163,7 +163,22 @@ export const H = [
   ['Book me a flight to Lisbon for Saturday.', none],
 ];
 
-export const SETS = { A, B, C, D, E, F, G, H };
+// Round 2, item 3 (the owner, 2026-12-03): the look-up's cost, on Claude's route only. Six tasks that each need a tool
+// outside Claude's core set (tools.core's default): a drawing, the matrix, a note edit, a to-do's priority, a sync with
+// Super Productivity, and a folder's files. Written and committed on 2026-12-04 before any run, never tuned against.
+// Run before (round-2, every tool sent) and after (core-set, these behind more_tools and use_tool); the extra calls and
+// tokens per task are what the look-up costs. Not in the default sets (the local route has none of these tools). Do not
+// change R, and do not change the tools or the core set because of what it shows.
+export const R = [
+  ['Draw me a diagram of how the segment step feeds into the measure step in my pipeline.', (r) => is(r, 'draw')],
+  ['Show me my to-dos on the Eisenhower matrix.', (r) => is(r, 'show_matrix')],
+  ["In my Lab meeting note, change 'Bring the slides' to 'Bring the slides and the poster'.", (r) => is(r, 'edit_note') && /lab meeting/i.test(r.a.title ?? '') && /poster/i.test(JSON.stringify(r.a.changes ?? r.a.text ?? ''))],
+  ['Mark the thesis chapter as urgent and important.', (r) => is(r, 'set_priority') && r.a.todo === 't5' && r.a.urgent === true && r.a.important === true],
+  ['Sync my to-do list with Super Productivity now.', (r) => is(r, 'sync_todos')],
+  ['List the files in the src folder of my thesis project.', (r) => is(r, 'list_files') && /(?:^|\/)src\/?$/.test(String(r.a.dir ?? '').trim())],
+];
+
+export const SETS = { A, B, C, D, E, F, G, H, R };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.
