@@ -3089,7 +3089,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   on (no bridge call, no canUseTool, no hook; shown with a stand-in API, no tokens), so it works on the API route only;
   set R not run; kept as a patch, `lookup-direct` (`82e355f`). Report `2026-12-04_1122_round-2-item-3-answers-2.md`.
 - **2026-12-04, `lookup-direct` stays a patch (the owner).** Unmerged; measured and decided when a key route is in
-  real use (feature 46). H9: its cause looked for on the local route only, ten runs per short-form variant.
+  real use (feature 46). H9: its cause looked for on the local route only, ten independent runs per short-form
+  variant: before 10, write_note alone 4, unschedule_block alone 0, read_file alone 3, now 3 and again 2. No one
+  short form causes it, so nothing changed; all three together do; the choice is his. Report
+  `2026-12-04_1217_round-2-item-3-h9.md`.
 
 ## 6. Still to test
 
