@@ -361,7 +361,7 @@ async function claudeRoute() {
           const k = taken.get(c.n) ?? 0, m = changed.filter((x) => x.tool === c.n)[k];
           taken.set(c.n, k + 1);
           if (!m) return c;
-          if (m.how === 'one') return { ...c, ok: false };
+          if (m.how === 'one') return { ...c, ok: false, notRun: true };
           const a = { ...c.a };
           for (const f of TIME_FIELDS[c.n]) delete a[f];
           return { ...c, a: { ...a, ...mapId(m.args ?? {}) } };
@@ -388,7 +388,9 @@ async function claudeRoute() {
         }
         const codeSays = did && !usage ? S.page(from0).filter((m) => m.kind === 'say').map((m) => m.text).join(' ').trim() : '';
         const reply = S.page(from0).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() || codeSays;
-        const { r, outcome, extra = 0 } = code ? { r: code, outcome: judge(set, k, check, { r: code, code: true }) } : did?.by === 'ask' && !usage && !code ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: codeSays }) } : codeCall?.shown ? { r: codeCall, outcome: judge(set, k, check, { r: codeCall, ran: [], shown: true }) } : codeCall || (did && !usage) ? judgeClaude(set, k, check, { calls: codeCall ? [codeCall] : [], asks: asks.map((x) => x.text), reply, answered: pieceAnswered }) : judgeClaude(set, k, check, { calls, asks: asks.map((x) => x.text), reply: answeredTyped ? S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() : reply, answered: pieceAnswered });
+        // round 2, item 7: a turn with two changes ran neither: code's line asks for one at a time
+        const oneAtATime = !code && changed.length > 0 && changed.every((x) => x.how === 'one');
+        const { r, outcome, extra = 0 } = oneAtATime ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: reply }) } : code ? { r: code, outcome: judge(set, k, check, { r: code, code: true }) } : did?.by === 'ask' && !usage && !code ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: codeSays }) } : codeCall?.shown ? { r: codeCall, outcome: judge(set, k, check, { r: codeCall, ran: [], shown: true }) } : codeCall || (did && !usage) ? judgeClaude(set, k, check, { calls: codeCall ? [codeCall] : [], asks: asks.map((x) => x.text), reply, answered: pieceAnswered }) : judgeClaude(set, k, check, { calls, asks: asks.map((x) => x.text), reply: answeredTyped ? S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() : reply, answered: pieceAnswered });
         const row = { route: 'claude', set, k, said, outcome, extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
         rows.push(row); console.log(JSON.stringify(row));
         await sleep(1500);
