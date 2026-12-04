@@ -4,6 +4,7 @@
 //     aside); a reminder gets its kind and due time from his words.
 //   - A model turn with two changes runs neither; code's line asks for one at a time and the request ends.
 //   - After a change, code's line ends the request, also when the turn read something too: no second model call.
+//   - A change Claude chose is shown first for a yes, with the times code placed; a no saves nothing.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -142,6 +143,9 @@ try {
 
   // ---- Claude's times put aside: his sentence's, read and placed by code
   let from = await typed('Could you find an hour tomorrow at 3 for the grant report draft, it is urgent');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
+  assert.equal(asks(from)[0].placeholder.split('\n')[0], 'Book "Grant report draft" tomorrow at 15:00 for 1 hour?', 'shown first, with code\'s times');
+  assert.equal(blocks().c_gr, undefined, 'nothing saved before the yes');
   await yesWhileAsked(from, () => !!blocks().c_gr, 10_000);
   assert.ok(blocks().c_gr, 'booked');
   assert.deepEqual([hm(blocks().c_gr.start), blocks().c_gr.minutes], ['15:00', 60], 'at 3, for an hour: his words, not the model\'s 14:00 for 90 minutes');
@@ -173,6 +177,17 @@ try {
   await waitFor((t) => / one_call \{"tool":"move_block","ended":true\}/.test(t), 8000, 'ended by code\'s line');
   await sleep(1000);
   assert.equal(anthropic.bodies.length, n4 + 1, 'no second model call');
+
+  // ---- a no: nothing saved, code's line, no second model call
+  const n5 = anthropic.bodies.length;
+  from = await typed('Could you find an hour tomorrow at 3 for the grant report draft, it is urgent');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
+  tell({ type: 'answer', id: asks(from)[0].id, text: 'no' });
+  await waitFor(() => /Nothing was changed\./.test(shownText(from)), 10_000, 'nothing changed');
+  assert.equal(hm(blocks().c_gr.start), '16:00', 'not moved');
+  await log.has(/ model_change \{"tool":"schedule_block","how":"declined",/);
+  await sleep(1000);
+  assert.equal(anthropic.bodies.length, n5 + 1, 'no second model call');
 
   assert.doesNotMatch(await log.settled(), /grant|thesis|budget|bank/i, 'no words in the log');
 } finally {

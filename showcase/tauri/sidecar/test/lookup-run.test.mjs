@@ -95,6 +95,8 @@ const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, e
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
+  // round 2, item 7: a change Claude chose is shown first for a yes; this test is about what follows it: yes
+  if (m.type === 'ui' && m.msg?.kind === 'ask' && !m.msg.bar && /^(?:Book |Move the block for |Take the block for |Remind you to |Add the to-do |Mark |Make |Change )[^\n]*\?(?:\n|$)/.test(m.msg.placeholder ?? '')) setTimeout(() => tell({ type: 'answer', id: m.msg.id, text: 'yes' }), 100);
   if (m.type === 'ui' && m.msg?.kind === 'speech' && m.msg.mark) tell({ type: 'speech_mark', mark: m.msg.mark });
 });
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });

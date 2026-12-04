@@ -1830,8 +1830,13 @@ provider. They do when you ask about them, not with every request:
     Nothing was changed: say the first one again."
   - **Code's line after every change.** A change ends the request with the line code words from the tool's result,
     also when Claude read something in the same turn: no second call to Claude.
-  The activity log's `model_change` has the tool, how (run, or not run for one at a time), the fields code set and those
-  left as Claude gave them, and the times and ids; never words. The local route doesn't change.
+  - **A change Claude chose is shown for a yes** (as on the local route). Before it runs, code's question from the call
+    as it would run: the to-do's title, the action and the times as code placed them ("Book "Grant report draft"
+    tomorrow at 15:00 for 1 hour?"), with Yes and No, said in an exchange started by voice. A no, or no answer, saves
+    nothing, and the request ends with "Nothing was changed." with no second call to Claude.
+  The activity log's `model_change` has the tool, how (run, declined, unanswered, or not run for one at a time), the
+  fields code set and those left as Claude gave them, and the times and ids (an id only when it is a to-do's); never
+  words. The local route doesn't change.
 - With every request goes an outline: how many to-dos are open, how many are due today, due this week, overdue and
   without a date, how many were done today, and today's planned blocks in full (time, title). Nothing else of the
   list is in it. The morning briefing uses the same outline (worded by code since the second queue's item 4, so it
