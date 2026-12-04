@@ -1658,7 +1658,11 @@ and the conversation so far. Two things keep that from growing without end.
   day's turn). `draw` is outside the default core (the owner, 2026-12-01): a drawing costs one more call to look it up
   the first time in a conversation. Without `web_search` in `tools.core`, web search is off. `tools.core` doesn't
   protect anything: a name that isn't a tool's gives the start-up notice and the default list. The local route is
-  unchanged (its own 14 tools). (`lookup.mjs`)
+  unchanged (its own 14 tools). (`lookup.mjs`) A tool outside the core set that the model calls by its own name (the
+  owner, 2026-12-04): signed in with an API key, it runs, as `use_tool` would, when its arguments pass its own check,
+  and otherwise the model gets its description and arguments, as `more_tools` would give them; nothing runs. Either
+  way one call is saved, and the tools sent don't change. Signed in with Claude, the claude program answers such a call
+  itself ("No such tool available") and never passes it on, so there the look-up works as before.
 - **One description per tool** (round 2, item 3; the owner, 2026-12-03, 2c). Every tool's description comes from the
   catalogue (`catalogue.json`, `describe.mjs`), so a tool is never described one way to one model and another way to
   the next: its full form for Claude's route (and any route that sends the tools' whole schemas), its short form for

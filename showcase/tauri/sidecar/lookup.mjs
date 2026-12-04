@@ -5,6 +5,10 @@
 // ending all wrap it already) after the same argument check (its zod schema). The sidecar shows, logs and counts the
 // call under the inner tool's name (innerCall), so the claims check, onecall.mjs and the catalogue's counts see
 // show_matrix, never use_tool. The split is made once per conversation, so the tool list never changes during one.
+// A rare tool called directly (the owner, 2026-12-04): run, as use_tool would, when its arguments pass its own check;
+// otherwise answered with its description and arguments, as more_tools would. Either way one call is saved. Only the
+// API route can do it (gg-agent's resolveTool): the claude program answers a call to a tool it wasn't given itself
+// ("No such tool available") and never passes it on, to the tool bridge or to canUseTool.
 import { ZodError, prettifyError, z } from 'zod';
 import { fullOf } from './describe.mjs';
 import { stripNulls } from './lean.mjs';
@@ -33,7 +37,30 @@ export function moreTool(rare, does) {
     execute: async ({ name }) => {
       const t = rare.get(name);
       if (!t) return `"${String(name).slice(0, 60)}" isn't one of them. ${rare.size ? `They are: ${[...rare.keys()].join(', ')}.` : ''} A tool in your own list is called directly.`;
-      return `${t.name}: ${t.description ?? ''}\nArguments (JSON schema): ${JSON.stringify(schemaOf(t))}\nCall it with ${USE}: name "${t.name}", args as above.`;
+      return aboutRare(t);
+    },
+  };
+}
+
+const aboutRare = (t) => `${t.name}: ${t.description ?? ''}\nArguments (JSON schema): ${JSON.stringify(schemaOf(t))}\nCall it with ${USE}: name "${t.name}", args as above.`;
+
+/** A rare tool the model called by its own name, for gg-agent's resolveTool (never added to the tools sent, so the
+ *  list stays the same): it runs the tool after its own check, or answers with what more_tools gives, as an error
+ *  (nothing ran). mask: the masking of what goes back (feature 34). undefined for a name that isn't a rare tool. */
+export function directTool(rare, name, mask = (x) => x) {
+  const t = rare?.get(name);
+  if (!t) return undefined;
+  return {
+    ...t,
+    parameters: z.unknown(),
+    rawInputSchema: undefined,
+    execute: async (args, ctx, ...rest) => {
+      let parsed;
+      try { parsed = t.parameters.parse(args ?? {}); } catch (e) {
+        if (e instanceof ZodError) throw new Error(mask(`Not run: ${name} isn't in your list, and its arguments didn't pass its check:\n${prettifyError(e)}\n${aboutRare(t)}`));
+        throw e;
+      }
+      return t.execute(parsed, ctx, ...rest);
     },
   };
 }

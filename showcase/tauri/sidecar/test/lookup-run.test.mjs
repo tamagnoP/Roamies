@@ -6,6 +6,8 @@
 //   - tools.core changed mid-conversation: the conversation keeps its list; the next fresh one takes the new one.
 //   - A to-do's exact title where its id is expected (the owner's 2b): taken when one open to-do has it; two with it,
 //     or a private one on Claude's route: the tool's own error, as before.
+//   - A rare tool called directly (the owner, 2026-12-04): run when its arguments pass, one model call fewer; otherwise
+//     its description and arguments come back and nothing runs; the tools sent stay the same.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -34,12 +36,15 @@ async function standIn() {
     if (/^show_pending: /.test(result)) return { tools: [['use_tool', { name: 'show_pending', args: {} }]] };
     if (/^set_priority: /.test(result)) return { tools: [['use_tool', { name: 'set_priority', args: { id: 'c_grant' } }]] };
     if (/Invalid arguments for tool `set_priority`/.test(result)) return { text: 'That didn\'t work.' };
+    if (/^Not run: set_priority /.test(result)) return { text: 'I need more.' };
     if (parts.some((p) => p.type === 'tool_result')) return { text: 'There it is.' };
     if (/questions are pending/.test(said)) return { tools: [['more_tools', { name: 'show_pending' }]] };
     if (/grant urgent/.test(said)) return { tools: [['more_tools', { name: 'set_priority' }]] };
     if (/done by title/.test(said)) return { tools: [['update_commitment', { id: 'the grant report', status: 'done' }]] };
     if (/lab order done/.test(said)) return { tools: [['update_commitment', { id: 'Lab order', status: 'done' }]] };
     if (/dentist done/.test(said)) return { tools: [['update_commitment', { id: 'Dentist', status: 'done' }]] };
+    if (/pending, called directly/.test(said)) return { tools: [['show_pending', {}]] };
+    if (/priority, called directly/.test(said)) return { tools: [['set_priority', {}]] };
     if (/draw it directly/.test(said)) return { tools: [['use_tool', { name: 'open', args: { target: 'Safari' } }]] };
     return { text: 'Noted.' };
   };
@@ -190,7 +195,26 @@ try {
   assert.match(anthropic.bodies.at(-1), /No commitment with id Dentist/, 'a private to-do isn\'t matched on Claude\'s route');
   assert.equal(mem().find((c) => c.id === 'c_dent').status, 'open');
   assert.equal(count(await log.settled(), / todo_by_title /g), 1);
-  assert.doesNotMatch(await log.settled(), /questions are|grant urgent|anything new|draw it|grant report|lab order|dentist/i, 'no words in the log');
+  // ---- a rare tool called directly: run, as use_tool would, without the look-up's call; wrong arguments: what
+  // more_tools gives, nothing run; the list sent unchanged
+  const listNow = toolsOf(anthropic.bodies.at(-1));
+  n = anthropic.bodies.length;
+  from = await typed('which are pending, called directly');
+  await waitFor((t) => done(t, 9), 20_000, 'the request');
+  assert.equal(anthropic.bodies.length - n, 1, 'one model call: the tool ran, and code worded the line');
+  await log.has(/ one_call \{"tool":"show_pending","ended":true\}/);
+  assert.equal(state().toolUse.show_pending.model, 2, 'counted as itself');
+  n = anthropic.bodies.length;
+  from = await typed('make the grant priority, called directly');
+  await waitFor((t) => done(t, 10), 20_000, 'the request');
+  assert.equal(anthropic.bodies.length - n, 2);
+  const back = JSON.parse(anthropic.bodies.at(-1)).messages.at(-1).content.find((p) => p.type === 'tool_result');
+  assert.equal(back.is_error, true);
+  assert.match(JSON.stringify(back.content), /Not run: set_priority isn't in your list[\s\S]*Arguments \(JSON schema\)[\s\S]*Call it with use_tool/);
+  await log.has(/ tool_error \{"turn":\d+,"id":"[^"]+","name":"set_priority",/);
+  assert.equal(mem().find((c) => c.id === 'c_lab1').urgent, undefined, 'nothing changed');
+  for (const b of anthropic.bodies.slice(n - 1)) assert.deepEqual(toolsOf(b), listNow, 'the tools sent, unchanged');
+  assert.doesNotMatch(await log.settled(), /questions are|grant urgent|anything new|draw it|grant report|lab order|dentist|directly/i, 'no words in the log');
   console.log('the core set and the look-up, the sidecar run: passed');
 } finally {
   clearInterval(timer);

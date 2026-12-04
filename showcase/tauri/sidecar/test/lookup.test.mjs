@@ -7,7 +7,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { ROWS, countDays, doesOf, reviewCore } from '../catalogue.mjs';
 import { leanTools } from '../lean.mjs';
-import { MORE, USE, innerCall, splitTools } from '../lookup.mjs';
+import { MORE, USE, directTool, innerCall, splitTools } from '../lookup.mjs';
 import { LOOKUP_TOOLS, TOOLS, loadSettings } from '../pi.mjs';
 
 const ran = [];
@@ -45,6 +45,19 @@ await assert.rejects(use.execute({ name: 'open', args: { target: 'Safari' } }, {
 await assert.rejects(use.execute({ name: 'use_tool', args: {} }, {}), /isn't a tool/, 'nor itself');
 assert.equal(await use.execute(use.parameters.parse({ name: 'show_matrix', args: null }), {}), 'show_matrix done', 'no arguments');
 assert.equal(ran.length, 2, 'nothing run when refused');
+// a rare tool called directly (the owner, 2026-12-04): run after its own check, as use_tool would; otherwise
+// what more_tools gives, masked, as an error, and nothing run; a core tool or an unknown name: not resolved
+const direct = directTool(rare, 'set_priority', (x) => x.replace(/set_priority/g, 'SP'));
+assert.equal(direct.name, 'set_priority'); assert.equal(direct.timeoutMs, 5000, 'its own timeout');
+assert.equal(await direct.execute(direct.parameters.parse({ id: 'k3f9', urgent: false }), { toolCallId: 'c2' }), 'set_priority done');
+assert.deepEqual(ran.at(-1), ['set_priority', { id: 'k3f9', urgent: false }, 'c2']);
+const before = ran.length;
+await assert.rejects(direct.execute(direct.parameters.parse({ id: 'k3f9' }), {}), (e) => /^Not run: SP isn't in your list, and its arguments didn't pass its check:[\s\S]*urgent[\s\S]*\nSP: SP, the tool\.\nArguments \(JSON schema\): \{"type":"object"[\s\S]*Call it with use_tool: name "SP"/.test(e.message));
+assert.equal(ran.length, before, 'nothing run');
+assert.equal(await directTool(rare, 'show_matrix').execute(undefined, {}), 'show_matrix done', 'no arguments');
+assert.equal(directTool(rare, 'open'), undefined, 'a core tool: sent already');
+assert.equal(directTool(rare, 'made_up'), undefined);
+assert.ok(!sent.some((t) => t.name === 'set_priority'), 'never added to the tools sent');
 // shown, logged and counted as the inner tool
 assert.deepEqual(innerCall(USE, { name: 'set_priority', args: { id: 'k3f9', urgent: true } }, rare), { name: 'set_priority', args: { id: 'k3f9', urgent: true }, via: USE });
 assert.deepEqual(innerCall(USE, { name: 'open', args: {} }, rare), { name: USE, args: { name: 'open', args: {} } }, 'not a rare tool: as called');

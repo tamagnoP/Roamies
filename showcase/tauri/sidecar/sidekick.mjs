@@ -57,7 +57,7 @@ import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, 
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { SP, TOOLS as TOOLS_SETTING, readState, writeState } from './pi.mjs';
-import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
+import { directTool, innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, maskMessage, textKey, unmaskMessage } from './mask.mjs'; // Local-only build (feature 34): masking
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
 import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spokenFor, undecided } from './switches.mjs'; // Local-only build (queue item 5): the switches that protect something, and the shortcuts, in settings.json
@@ -1755,6 +1755,7 @@ function makeAgent(cc) {
     cacheRetention: 'long',
     promptCacheKey: session?.id ? `roamies-${session.id}` : undefined,
     webSearch: !mk.active && split.webSearch, // feature 34: off while the masking list has words; round 2, item 3: and when web_search isn't in the core set
+    resolveTool: (name) => directTool(split.rare, name, maskOut), // the owner, 2026-12-04: a rare tool called directly saves the look-up's call
     resolveCredentials: async () => {
       const c = await credsFor();
       return { apiKey: c.accessToken };
