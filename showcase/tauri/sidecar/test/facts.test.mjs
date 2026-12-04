@@ -202,6 +202,13 @@ assert.ok(FORGET_WORDS.every((w) => w === w.toLowerCase() && !/['’]/.test(w)))
   assert.deepEqual(S.matchFacts(list, 'Porto', { given: ['b', 'c'] }), [], 'given, or set aside: not again');
   assert.deepEqual(S.matchFacts(list, 'What time is it?'), [], 'none fits: none');
   assert.deepEqual(S.matchFacts(list, 'Porto', { limit: 0 }), []);
+  // the owner, 2026-12-04: the app's own everyday words and numbers don't count (E1 got a fact about calendar blocks)
+  const cal = [{ id: 'g', text: "The owner's grant is funded by the science foundation.", createdAt: 1 }, { id: 'm', text: 'The owner likes his calendar blocks to be at least 30 minutes long.', createdAt: 2 },
+    { id: 't', text: 'The owner plans his week on Friday mornings.', createdAt: 3 }];
+  assert.deepEqual(S.matchFacts(cal, 'Schedule 45 minutes for the grant report draft tomorrow at 11.').map((f) => f.id), ['g'], 'E1: the grant, not the calendar blocks');
+  assert.deepEqual(S.matchFacts(cal, 'Put a block of 30 minutes on my calendar on Friday, for the week.'), [], 'only app words and numbers: none');
+  for (const w of ['calendar', 'minutes', 'block', 'task', 'todo', 'note', 'remind', 'today', 'tomorrow', 'friday']) assert.ok(S.APP_WORDS.has(w), `${w} is one of the app's words`);
+  assert.deepEqual(S.matchFacts(cal, 'Is the foundation paying?').map((f) => f.id), ['g'], 'a word of his own still counts');
   assert.deepEqual(S.factsFor('filler number 7', { limit: 3 }).length, 3);
   assert.deepEqual(S.factsFor('quite different words', { limit: 3 }), []);
   // the list's "gone through", and the copy before the rewrite

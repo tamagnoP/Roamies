@@ -473,9 +473,25 @@ export function pickFacts(context = '', limit = 40) {
 // Local-only build (round 2, item 4): only the facts that share a word with the request (the word rule above) and that
 // the conversation hasn't been given (given: their ids), at most `limit`; none when none fits. The most words shared
 // first, then the most recently used; in the order kept. matchFacts takes the list, for the bench.
+// The owner, 2026-12-04: a word of the request counts only when it isn't one of the app's own everyday words (APP_WORDS:
+// the to-do list, the calendar, reminders, notes, files, times and days, the verbs that ask for them) or a number.
+export const APP_WORDS = new Set(`
+  calendar schedule scheduled book booked booking block blocks slot slots plan planned agenda
+  task tasks todo todos list lists item items due deadline done finish finished complete completed open pending
+  remind reminder reminders alarm nudge
+  note notes write wrote written save saved read search find file files folder folders project projects
+  today tomorrow yesterday tonight morning afternoon evening night noon midnight
+  day days week weeks weekend month months year years next last now later soon early late
+  minute minutes min mins hour hours half quarter past clock time times
+  monday tuesday wednesday thursday friday saturday sunday
+  january february march april may june july august september october november december
+  add put move moved take off make set change cancel delete remove mark show tell give get need want wants please new
+  called named
+`.split(/\s+/).filter(Boolean));
+const requestWords = (t) => new Set([...words(t)].filter((w) => !APP_WORDS.has(w) && !/^\d+$/.test(w)));
 export function matchFacts(facts = [], context = '', { limit = 15, given = [] } = {}) {
   if (limit <= 0) return [];
-  const ctx = words(context), skip = new Set(given);
+  const ctx = requestWords(context), skip = new Set(given);
   const chosen = new Set(facts.filter((f) => !f.retired && !skip.has(f.id)).map((f) => {
     let hit = 0; for (const w of words(f.text)) if (ctx.has(w)) hit++;
     return { f, hit, at: f.usedAt ?? f.updatedAt ?? f.createdAt ?? 0 };

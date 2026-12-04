@@ -241,6 +241,7 @@ The reset is what makes macOS ask again.
   offline for long stretches. Claude keeps the same code layer, which also cuts its tokens, and may have extras on
   top, never a different layer. Variants are compared on the local route in independent rounds, each running every
   variant once, in a shuffled order, with no warm-up (`bench/rounds.mjs`; the owner, 2026-12-04).
+  Every item is measured with the bench's made-up facts in memory and without (`FACTS=1`; the owner, 2026-12-04).
 - **Mark edits to upstream files** with a comment starting `Local-only build:` saying what and why. Keep those diffs
   small; put new logic in our own modules.
 - **Leave `tools.mjs` as upstream wrote it**, apart from the removed `fetch_url`. Upstream's Mac-only tests

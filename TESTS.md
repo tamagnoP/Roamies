@@ -1105,8 +1105,9 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    uses it. Ask something that shares no word with any ("what time is it?"): nothing about you is brought up.
 2. **Once per conversation.** Ask about the same thing again: the answer still uses it (it was given earlier in the
    conversation).
-3. **Offline.** With the local route (Claude off or private mode), ask the first question again: the answer uses the
-   fact.
+3. **Not the app's words.** With a fact about your calendar habits ("I like my calendar blocks to be at least 30 minutes
+   long"), ask Claude to schedule 45 minutes for a to-do tomorrow: that request's `live` line in the activity log has no
+   `facts` part.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

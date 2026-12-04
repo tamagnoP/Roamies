@@ -1607,13 +1607,16 @@ decided by code (`facts.mjs`). Nothing here makes a request or sends anything.
   things about <name>" (`ownerName`, or "the owner"). Each request carries, as a `[facts]` part in its own live block,
   only the facts that share a word with your words in it (not the time stamp or the app's notes) and that the
   conversation hasn't been given yet: the most words shared first, then the most recently used, at most
-  `factsPerRequest`; none when none fits. A `[facts]` part adds to the earlier ones and is never sent as changed or
+  `factsPerRequest`; none when none fits. A word counts only when it isn't a number or one of the app's own everyday
+  words (`APP_WORDS` in `store.mjs`: calendar, minutes, block, task, note, remind, today, tomorrow, the weekdays and
+  months, the verbs that ask for them, and the like; the owner, 2026-12-04), so "schedule 45 minutes for the grant
+  report" brings a fact about the grant, not one about calendar blocks. A `[facts]` part adds to the earlier ones and is never sent as changed or
   removed, so earlier messages never change and the provider's cache keeps them. Which facts were given is read from
   the blocks still on the conversation's messages, so after a fold, a fresh start or a restart they can be given
-  again. On the local route the facts that fit go in the newest message, the part that isn't kept (`transient_context`),
-  with your name for "the owner", every request; before, it got none. A fact counts as used (for the monthly list of
+  again. The local route gets no facts, as before: with them the bench's local model chose the wrong tool (B1, H1;
+  the owner, 2026-12-04: tried again with the larger model in round 5). A fact counts as used (for the monthly list of
   old facts) only when it was sent, so facts that never fit a request reach that list sooner. (`live.mjs`,
-  `matchFacts` in `store.mjs`, `lite.mjs`)
+  `matchFacts` in `store.mjs`)
 - **The model's `forget_fact`** (narrowed in `gateTools`) sets a fact aside at once only when your own words in that
   request say forget ("forget that", "forget it", "that's wrong", "delete that", …; not after "don't" or "never", not
   in a question). Otherwise a bubble asks "Forget "…"?" with **Forget it** and **Keep it**. Logged
