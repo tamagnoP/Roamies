@@ -9,6 +9,7 @@ import CATALOGUE from './catalogue.json' with { type: 'json' };
 import { LITE_TOOLS } from './lite.mjs';
 import { ACTIONS } from './meaning.mjs';
 import { LINES } from './onecall.mjs';
+import { sameTitle } from './donewords.mjs';
 
 export const ROWS = Object.freeze(CATALOGUE.rows.map((r) => Object.freeze({ ...r, oneCall: Object.hasOwn(LINES, r.name) })));
 const ROW = new Map(ROWS.map((r) => [r.name, r]));
@@ -21,6 +22,43 @@ export const LOCAL_NAMES = Object.freeze(LITE_TOOLS.map((t) => t.function.name))
 export const SERVER_NAMES = Object.freeze(['web_search']);
 /** Round 2, item 3: the look-up's two tools (lookup.mjs), sent on Claude's route whenever a tool is outside the core set. */
 export const LOOKUP = Object.freeze(['more_tools', 'use_tool']);
+
+/** Round 2, item 3 (the owner, 2026-12-03, 2a and 2b): the arguments that take a to-do, per tool ("items[].todo": in each
+ *  of items). Each tool's description says of each that it is the to-do's id (test/todoargs.test.mjs), and code takes a
+ *  to-do's exact title there too (byTitle). */
+export const TODO_ARGS = Object.freeze({ update_commitment: ['id'], write_note: ['task'], link_note: ['task'], notes_for: ['task'], schedule_block: ['todo'], move_block: ['todo'], unschedule_block: ['todo'], set_priority: ['todo'], plan_day: ['items[].todo'], sort_tasks: ['proposals[].todo'] });
+/** Problems with a description of a tool that takes a to-do: an argument it names without saying it is the to-do's id,
+ *  or leaning on another tool's wording ("as in schedule_block"). → [problem] */
+export function todoArgProblems(description, args = []) {
+  const d = String(description ?? ''), out = [];
+  for (const a of args) { const leaf = a.split('.').at(-1); if (!new RegExp(`\\b${leaf}: the to-do's id\\b`).test(d)) out.push(`${a}: not said to be the to-do's id`); }
+  const lean = /\bas in [a-z]+_[a-z_]+\b/.exec(d);
+  if (lean) out.push(`leans on another tool's wording ("${lean[0]}")`);
+  return out;
+}
+
+/** Round 2, item 3 (the owner, 2026-12-03, 2b): a to-do's title given where its id is expected (paths: TODO_ARGS's) is
+ *  taken as its id when exactly one of items (the open to-dos the call may see, { id, title }) has that title by the done
+ *  words' exact-title rule; a value that is an id already (known), or that none or several have, stays as it was, so
+ *  the tool gives its error as now. → { args, swapped: [path] } */
+export function byTitle(args, paths = [], { items = [], known = () => false } = {}) {
+  const swapped = [];
+  const one = (v, p) => {
+    if (typeof v !== 'string' || !v.trim() || known(v)) return v;
+    const hits = items.filter((i) => sameTitle(v, i.title));
+    if (hits.length !== 1) return v;
+    swapped.push(p);
+    return hits[0].id;
+  };
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return { args, swapped };
+  const out = { ...args };
+  for (const p of paths) {
+    const m = /^(\w+)\[\]\.(\w+)$/.exec(p);
+    if (m) { if (Array.isArray(out[m[1]])) out[m[1]] = out[m[1]].map((x) => (x && typeof x === 'object' && m[2] in x ? { ...x, [m[2]]: one(x[m[2]], p) } : x)); }
+    else if (p in out) out[p] = one(out[p], p);
+  }
+  return { args: swapped.length ? out : args, swapped };
+}
 
 /** Tokens, as the catalogue plan counted them: characters ÷ 4. */
 export const tokensOf = (chars) => (chars == null ? null : Math.round(chars / 4));

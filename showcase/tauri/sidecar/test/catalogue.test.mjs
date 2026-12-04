@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { z } from 'zod';
-import { LOCAL_NAMES, PHRASE_ACTIONS, ROWS, ROW_OF_MEANING, SERVER_NAMES, check, claudeChars, countUse, localChars, measureTools, tokensOf, toolsSnapshot } from '../catalogue.mjs';
+import { LOCAL_NAMES, PHRASE_ACTIONS, TODO_ARGS, byTitle, ROWS, ROW_OF_MEANING, SERVER_NAMES, check, claudeChars, countUse, localChars, measureTools, tokensOf, toolsSnapshot } from '../catalogue.mjs';
 import { LITE_TOOLS } from '../lite.mjs';
 import { fullOf, placesOf, shortOf } from '../describe.mjs';
 import { ACTIONS, TOOL_OF } from '../meaning.mjs';
@@ -92,4 +92,15 @@ assert.deepEqual(side.match(/[^\n]*from '\.\/catalogue\.mjs'[^\n]*/g).length, 1)
 const localSrc = fs.readFileSync(`${SIDECAR}/lite.mjs`, 'utf8') + fs.readFileSync(`${SIDECAR}/localroute.mjs`, 'utf8');
 assert.doesNotMatch(localSrc, /from '\.\/catalogue\.(?:mjs|json)'/, 'the local route doesn\'t read the counts');
 assert.deepEqual(localSrc.match(/[^\n]*from '\.\/describe\.mjs'[^\n]*/g), ["import { shortOf } from './describe.mjs';"]);
+// a to-do's exact title where its id is expected (round 2, item 3, the owner's 2b): one open to-do with it, its id;
+// none or several, or an id already: as it was, so the tool gives its own error
+const items = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 'l1', title: 'Lab order' }, { id: 'l2', title: 'Lab order' }];
+const known = (v) => items.some((i) => i.id === v);
+assert.deepEqual(byTitle({ todo: 'the budget review', start: '11:45' }, TODO_ARGS.move_block, { items, known }), { args: { todo: 'k3f9', start: '11:45' }, swapped: ['todo'] });
+assert.deepEqual(byTitle({ id: 'Grant report draft.', status: 'done' }, TODO_ARGS.update_commitment, { items, known }).args, { id: 'p2x7', status: 'done' }, 'the done words\' rule: case, punctuation, "the"');
+assert.deepEqual(byTitle({ todo: 'Lab order' }, TODO_ARGS.unschedule_block, { items, known }), { args: { todo: 'Lab order' }, swapped: [] }, 'two have it');
+assert.deepEqual(byTitle({ todo: 'Budget' }, TODO_ARGS.set_priority, { items, known }).swapped, [], 'part of a title is not the title');
+assert.deepEqual(byTitle({ todo: 'k3f9' }, TODO_ARGS.move_block, { items: [...items, { id: 'x', title: 'k3f9' }], known }).args, { todo: 'k3f9' }, 'an id stays an id');
+assert.deepEqual(byTitle({ items: [{ todo: 'Budget review', minutes: 30 }, { todo: 'p2x7', minutes: 60 }], date: 'today' }, TODO_ARGS.plan_day, { items, known }).args.items, [{ todo: 'k3f9', minutes: 30 }, { todo: 'p2x7', minutes: 60 }], 'inside a list');
+assert.deepEqual(byTitle({ title: 'Lab meeting', task: 'grant report draft' }, TODO_ARGS.link_note, { items, known }).args, { title: 'Lab meeting', task: 'p2x7' }, 'a note\'s title is never touched');
 console.log('the tool catalogue: passed');

@@ -1665,6 +1665,13 @@ and the conversation so far. Two things keep that from growing without end.
   the local route's 14 tools, whose arguments are smaller (no time, day or length; a to-do by its title). The files
   that define the tools keep their own texts, which are no longer sent. `{{u}}` in a full form is your name
   (`ownerName`); draw's limits and the to-do list's page size are filled in the same way.
+- **A to-do by its id, or its exact title** (round 2, item 3; the owner, 2026-12-03, 2a and 2b). Every tool that takes
+  a to-do says in its own description that the argument is the to-do's id (`todo`, `task`, `id`; `TODO_ARGS` in
+  `catalogue.mjs`), without pointing to another tool's wording ("as in schedule_block"). When a model gives a to-do's
+  title there instead, code takes it as that to-do when exactly one open to-do has that title, by the exact-title rule
+  the done words use (the same words, "the" or "my" at the start aside); none or several give the tool's own error, as
+  before. On both routes; a call on Claude's route never matches a private to-do. The activity log's `todo_by_title`
+  line has the tool and the count only.
 - **The core set's review.** `state.json` keeps, for Claude's route, each day's model calls and each tool's calls
   (`"toolDays"`, the last 30 days, names and numbers only) and the first day counted (`"toolSince"`). Once 30 days are
   counted, Mission Control's Tools page suggests a tool outside the core used in more than 1 call in 20 for the core,

@@ -4,6 +4,8 @@
 //   - A rare tool: more_tools, then use_tool; logged, shown and counted (toolUse, toolDays) as the tool itself.
 //   - Wrong arguments get the tool's own check and nothing runs; a core tool is never run through use_tool.
 //   - tools.core changed mid-conversation: the conversation keeps its list; the next fresh one takes the new one.
+//   - A to-do's exact title where its id is expected (the owner's 2b): taken when one open to-do has it; two with it,
+//     or a private one on Claude's route: the tool's own error, as before.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -35,6 +37,9 @@ async function standIn() {
     if (parts.some((p) => p.type === 'tool_result')) return { text: 'There it is.' };
     if (/questions are pending/.test(said)) return { tools: [['more_tools', { name: 'show_pending' }]] };
     if (/grant urgent/.test(said)) return { tools: [['more_tools', { name: 'set_priority' }]] };
+    if (/done by title/.test(said)) return { tools: [['update_commitment', { id: 'the grant report', status: 'done' }]] };
+    if (/lab order done/.test(said)) return { tools: [['update_commitment', { id: 'Lab order', status: 'done' }]] };
+    if (/dentist done/.test(said)) return { tools: [['update_commitment', { id: 'Dentist', status: 'done' }]] };
     if (/draw it directly/.test(said)) return { tools: [['use_tool', { name: 'open', args: { target: 'Safari' } }]] };
     return { text: 'Noted.' };
   };
@@ -80,7 +85,8 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
 const memFile = path.join(home, '.gg', 'sidekick', 'memory.json');
-fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c_grant', text: 'Grant report', due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' }] }));
+fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c_grant', text: 'Grant report', due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' },
+  ...[['c_lab1', 'Lab order'], ['c_lab2', 'Lab order'], ['c_dent', 'Dentist', true]].map(([id, text, priv]) => ({ id, text, due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', ...(priv ? { private: true } : {}) }))] }));
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
@@ -168,7 +174,23 @@ try {
   const tp = out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.id === 'tools').at(-1)?.msg.page;
   assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[0].v, /^28 tools, about [\d,]+ tokens$/);
   assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[1].v, /^19 tools, about [\d,]+ tokens$/);
-  assert.doesNotMatch(await log.settled(), /questions are|grant urgent|anything new|draw it/i, 'no words in the log');
+  // ---- a title where an id is expected (the owner's 2b): one open to-do with it, taken; two, or a private one, not
+  const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8')).commitments;
+  from = await typed('mark it done by title');
+  await waitFor((t) => done(t, 6), 20_000, 'the request');
+  await log.has(/ todo_by_title \{"tool":"update_commitment","count":1\}/, 'the title taken as its id');
+  assert.equal(mem().find((c) => c.id === 'c_grant').status, 'done', '"the grant report" was Grant report');
+  from = await typed('lab order done');
+  await waitFor((t) => done(t, 7), 20_000, 'the request');
+  await log.has(/ tool_error \{"turn":\d+,"id":"[^"]+","name":"update_commitment",/);
+  assert.match(anthropic.bodies.at(-1), /No commitment with id Lab order/, 'two have it: the tool\'s own error, as before');
+  assert.deepEqual(mem().filter((c) => c.text === 'Lab order').map((c) => c.status), ['open', 'open']);
+  from = await typed('dentist done');
+  await waitFor((t) => done(t, 8), 20_000, 'the request');
+  assert.match(anthropic.bodies.at(-1), /No commitment with id Dentist/, 'a private to-do isn\'t matched on Claude\'s route');
+  assert.equal(mem().find((c) => c.id === 'c_dent').status, 'open');
+  assert.equal(count(await log.settled(), / todo_by_title /g), 1);
+  assert.doesNotMatch(await log.settled(), /questions are|grant urgent|anything new|draw it|grant report|lab order|dentist/i, 'no words in the log');
   console.log('the core set and the look-up, the sidecar run: passed');
 } finally {
   clearInterval(timer);

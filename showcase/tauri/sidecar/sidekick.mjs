@@ -90,7 +90,7 @@ import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: 
 import { doneAsk, doneLine, isWhichNone, nearQuestion, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { looseName, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
-import { ROW_OF_MEANING, countDays, countUse, doesOf, measureTools, toolsSnapshot } from './catalogue.mjs'; // Local-only build (round 2, item 2): the tool catalogue
+import { ROW_OF_MEANING, TODO_ARGS, byTitle, countDays, countUse, doesOf, measureTools, toolsSnapshot } from './catalogue.mjs'; // Local-only build (round 2, item 2): the tool catalogue
 import { ACTIONS as MEANING_ACTIONS, ACTION_OF_TOOL, LEARN, addWording, learnable, understand, usedWording, wordingKey } from './meaning.mjs'; // Local-only build (the owner's second queue, item 5, 39a): understanding what he means // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
 
 console.log = console.info = (...a) => console.error(...a);
@@ -970,6 +970,16 @@ tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : {
   touchTodo(args?.id ?? args?.todo);
   for (const c of tryv(() => openCommitments(), [])) if (!before.has(c.id)) touchTodo(c.id); // one it made (a new to-do, a block's new task)
   return out;
+} })));
+// Local-only build (round 2, item 3, the owner's 2b): a to-do's exact title where its id is expected is taken as its id
+// when exactly one open to-do has it (the done words' rule); none or several: as before, the tool's own error. On both
+// routes; a call from Claude's route never matches a private to-do (privacy.mjs). Logged by tool and count only.
+tools.splice(0, tools.length, ...tools.map((t) => (!TODO_ARGS[t.name] ? t : { ...t, execute: async (args, ctx, ...rest) => {
+  const open = tryv(() => openCommitments(), []), dropped = tryv(() => cal.droppedOpen(), []);
+  const items = [...open.filter((c) => ctx?.seePrivate || !c.private).map((c) => ({ id: c.id, title: c.text })), ...dropped.filter((d) => ctx?.seePrivate || !open.some((c) => c.id === d.id && c.private))];
+  const { args: given, swapped } = byTitle(args, TODO_ARGS[t.name], { items, known: (v) => !!titleOf(v) || dropped.some((d) => d.id === v) });
+  if (swapped.length) logLine('todo_by_title', { tool: t.name, count: swapped.length });
+  return t.execute(given, ctx, ...rest);
 } })));
 const ourTools = tools.map((t) => t.name); // the owner's second queue, item 3: a fact naming one of them is about testing
 // Local-only build (round 2, item 3, the owner's 2c): the values the catalogue's descriptions hold (describe.mjs).
