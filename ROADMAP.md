@@ -47,7 +47,8 @@ round starts. Within a round he gives a queue file and the loop is as before: on
    from the owner's recordings: SpeechTranscriber or DictationTranscriber; Whisper only if both fall short and he
    says yes to the download. One rerun of the meaning-model bench with his own wordings, then its folder is deleted.
 3. **Round 3: a butler's manner.** Feature 17, the double clap, then feature 28, interrupting with "wait" (17 before 28,
-   the owner, 2026-12-03). Feature 47, a voice that fits the moment. Feature 35, learned routines. Feature 38,
+   the owner, 2026-12-03). Feature 47, a voice that fits the moment, with the Qwen3-TTS experiment (the owner,
+   2026-12-04). Feature 35, learned routines. Feature 38,
    Jarvis's lessons. The second opinion on changes, re-tested fairly, built only if it holds.
 4. **Round 4: reach.** Feature 46, Venice by API key, with feature 48, choosing models, all in settings.json (the
    owner, 2026-12-04). Feature 19, roles and helpers. Feature 15, search mode, with a
@@ -1758,6 +1759,17 @@ volume and pause length per line, in small steps:
 Each step is a setting, with one switch to turn it off. No change of voice, no imitation of anyone. The owner is
 auditioning shaped delivery and light sound shaping by ear (2026-12-02); what he picks is the starting point. From
 Libra (another speech model, not used): the idea kept is this feature.
+
+**An experiment for the voice: Qwen3-TTS** (the owner, 2026-12-04; recorded only: nothing built, nothing downloaded
+until round 3 and his yes). [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), Apache-2.0, because it takes a
+plain-language instruction for tone and style and can design a voice from a description, which Kokoro can't.
+- **Report first, before any download:** whether it runs on Apple silicon (MPS, or an MLX port already in the
+  mlx-audio on this Mac), the model sizes on disk, and what his yes would fetch.
+- **Then, with his yes,** in its own environment, sandboxed with no network: design one voice from a description (a
+  calm, dry British butler; nobody's real voice); render the four lines of `tune-voice-3` with and without style
+  instructions; measure the time to the first sound, the speed against real time and the memory held, on the Air and
+  on the Mac mini.
+- He judges by ear against the Kokoro blend. No cloning of any real person's voice.
 
 ### 35. Learned routines
 
