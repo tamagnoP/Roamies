@@ -5,6 +5,9 @@
 // Claude's route uses a stand-in for Anthropic unless REAL=1, which signs in through the claude program: then CC_BIN
 // (the program) and CC_CONFIG (its sign-in folder) must be given, and MAX (default 40) caps the requests of the run.
 // OUT=<folder> (default /tmp/both) gets one JSON file per run. Nothing of the owner's is read or written.
+// BODIES=<file>, on the stand-in only: every request's body, one per line.
+// FACTS=1: the forty made-up lasting facts of bench/facts.mjs are in memory (round 2, item 4); off by default, so runs
+// made without them stay comparable.
 //
 // Both routes start with what the app does first: the meaning table (meaning.mjs) on the local route, as the sidecar
 // runs it before choosing a route; the sidecar itself on Claude's route (the meaning table, done words, find). An action
@@ -38,6 +41,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { SETS } from './local/sets.mjs';
+import { benchFacts } from './facts.mjs';
 import { extras, judge, judgeClaude, judgeLocal, tally } from './score.mjs';
 import { sameTitle } from '../donewords.mjs';
 
@@ -46,6 +50,7 @@ const ROUTE = process.env.ROUTE || 'local';
 const NAMES = (process.env.SETS || 'A,B,C,D,E,F,G,H').split(',').map((s) => s.trim()).filter(Boolean);
 for (const n of NAMES) if (!SETS[n]) throw new Error(`no set ${n}`);
 const OUT = process.env.OUT || '/tmp/both';
+const FACTS = process.env.FACTS === '1';
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // Wednesday 25 November 2026, 14:05, as in the sets
@@ -141,6 +146,7 @@ function startStandIn() {
   const server = http.createServer((req, res) => {
     let raw = ''; req.on('data', (d) => { raw += d; }).on('end', () => {
       let j = {}; try { j = JSON.parse(raw); } catch { /* */ }
+      if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${raw.replace(/\n/g, ' ')}\n`); // BODIES=<file>: what each request sent, on the stand-in only
       const last = j.messages?.at(-1), text = typeof last?.content === 'string' ? last.content : (last?.content ?? []).map((p) => p.text ?? '').join(' ');
       const result = Array.isArray(last?.content) && last.content.some((p) => p.type === 'tool_result');
       const a = !result && /Open Safari\./.test(text) && j.tools?.some((t) => t.name === 'open') ? { tool: ['open', { target: 'Safari' }] } : { text: 'Here it is.' };
@@ -194,7 +200,7 @@ function makeHome(set, modelPort, spPort) {
     fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
   `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-  fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [] }));
+  fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: FACTS ? benchFacts(NOW) : [], commitments: [] }));
   fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: null, sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
   return { home, env, opened };
 }
@@ -257,7 +263,7 @@ async function claudeRoute() {
     sp.add({ title: 'Thesis chapter 2' });
     const model = REAL ? { port: 1, close() {} } : await startStandIn();
     const h = makeHome(set, model.port, sp.port), S = startSide(h);
-    console.log(JSON.stringify({ route: 'claude', set, home: h.home, real: REAL }));
+    console.log(JSON.stringify({ route: 'claude', set, home: h.home, real: REAL, facts: FACTS }));
     try {
       await S.boot();
       await S.until(() => / calendar_adopted /.test(S.log()), 60_000);
@@ -305,7 +311,7 @@ async function claudeRoute() {
       await S.stop(); await sp.close(); model.close();
     }
   }
-  return { route: 'claude', real: REAL, requests: total, rows };
+  return { route: 'claude', real: REAL, facts: FACTS, requests: total, rows };
 }
 
 const result = ROUTE === 'claude' ? await claudeRoute() : await localRoute();
