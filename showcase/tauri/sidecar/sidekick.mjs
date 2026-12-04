@@ -2716,7 +2716,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         const seen = (u.inputTokens ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
         if (seen) lastInput = { session: session?.id, tokens: seen, measured: true };
         { const ids = e.toolCalls !== undefined ? e.toolCalls : agentRoute === 'api' ? callIds() : null, parts = agentRoute === 'api' ? callParts() : null;
-          oneCall.turnEnd(ids, Array.isArray(ids) ? ids.map((id) => toolNames.get(id) ?? innerCall(parts?.find((p) => p.id === id)?.name ?? '', parts?.find((p) => p.id === id)?.arguments ?? {}, lookupRare).name ?? '') : null); } // the tool calls this model call made (onecall.mjs); their tools, for one change per request
+          oneCall.turnEnd(ids, Array.isArray(e.toolCallNames) && e.toolCallNames.length === ids?.length ? e.toolCallNames : Array.isArray(ids) ? ids.map((id) => toolNames.get(id) ?? innerCall(parts?.find((p) => p.id === id)?.name ?? '', parts?.find((p) => p.id === id)?.arguments ?? {}, lookupRare).name ?? '') : null); } // the tool calls this model call made (onecall.mjs); their tools, for one change per request
         use.calls++; use.in += u.inputTokens ?? 0; use.cacheRead += u.cacheRead ?? 0; use.cacheWrite += u.cacheWrite ?? 0; use.out += u.outputTokens ?? 0;
         if (process.env.ROAMIES_USAGE) console.error(`[usage] in=${u.inputTokens ?? '?'} cacheRead=${u.cacheRead ?? 0} cacheWrite=${u.cacheWrite ?? 0} out=${u.outputTokens ?? '?'}`);
       }

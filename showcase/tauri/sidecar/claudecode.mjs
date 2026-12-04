@@ -180,7 +180,8 @@ class SdkMessageMapper {
         // its blocks have come (null when they haven't: then no request ends early).
         const mine = this.#messageId !== null && this.#current?.id === this.#messageId ? this.#current.message.content : null;
         const toolCalls = mine ? mine.filter((p) => p.type === 'tool_call').map((p) => p.id) : null;
-        const out = [{ type: 'turn_end', turn: this.turn, stopReason: this.#stopReason, usage, toolCalls, timing: { startedAt, completedAt, providerDurationMs: completedAt - startedAt } }];
+        const toolCallNames = mine ? mine.filter((p) => p.type === 'tool_call').map((p) => p.name) : null; // round 2, item 7: one change per request (the tools run after this)
+        const out = [{ type: 'turn_end', turn: this.turn, stopReason: this.#stopReason, usage, toolCalls, toolCallNames, timing: { startedAt, completedAt, providerDurationMs: completedAt - startedAt } }];
         if (this.#stopReason === 'max_tokens' || this.#stopReason === 'refusal') out.push({ type: 'truncated', reason: this.#stopReason, continued: false });
         return out;
       }

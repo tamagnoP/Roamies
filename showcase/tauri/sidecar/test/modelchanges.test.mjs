@@ -45,6 +45,9 @@ assert.deepEqual([...MODEL_CHANGES], ['remember_commitment', 'update_commitment'
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   assert.ok(side.indexOf('tools.map((t) => (!MODEL_CHANGES.has(t.name)') < side.indexOf('tools.map((t) => (!TODO_ARGS[t.name]'), 'it sees ids');
   assert.match(side, /if \(!ctx\?\.toolCallId \|\| ctx\?\.seePrivate \|\| !askNow\?\.own\) return t\.execute\(args, ctx, \.\.\.rest\);/);
+  // the tools of a turn come with its end (claudecode.mjs), since the claude program runs them after it
+  assert.match(side, /oneCall\.turnEnd\(ids, Array\.isArray\(e\.toolCallNames\) && e\.toolCallNames\.length === ids\?\.length \? e\.toolCallNames : /);
+  assert.match(fs.readFileSync(new URL('../claudecode.mjs', import.meta.url), 'utf8'), /type: 'turn_end', turn: this\.turn, stopReason: this\.#stopReason, usage, toolCalls, toolCallNames,/);
   assert.match(side, /const change = MODEL_CHANGES\.has\(name\) && !!askNow\?\.own;\n\s*if \(!change && !\(await oneCall\.single\(ctx\.toolCallId\)\)\)/);
   assert.match(side, /const line = raw === ONE_CHANGE_RESULT \? ONE_AT_A_TIME : lineFor\(/);
   assert.ok(!/logLine\('model_change', \{[^}]*(?:said|text|title)\b/.test(side), 'times and ids only in the log');
