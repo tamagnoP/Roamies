@@ -3114,6 +3114,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   right with facts (E4, which gets no fact and flips both ways between runs; F5 asks instead of booking wrong), 37 → 37
   without; cache write per call −30 % with facts, −16 % without. Merged into `round-2` (`2baf73e`). Report
   `2026-12-04_1517_round-2-item-4-merge-and-h9.md`.
+- **2026-12-04, round 2, item 5 (code asks for a missing piece) merged into `round-2`** (branch `missing-piece`,
+  `ecde7b4`). A reminder with no time, a block for an open to-do with no day, time or length, a due day with none:
+  code asks with buttons before any model, on both routes (`pieces.mjs`, `freeStarts`), no title in a question or a
+  button; the answer completes his sentence. Set M (six tasks with his answers, a drawing with no file) committed
+  before any run. Local: M 1 → 6 right, 10 → 2 model requests, A–H unchanged but F5 asked with no request. Claude's:
+  M 3 → 6 right, 8 → 6 requests; A–G 37 → 37 with facts, 37 → 39 without. Also: item 4's merge had committed a
+  `node_modules` link (the 2026-11-29 mistake again); taken out (`387c141`), `.gitignore` matches a link now. Report
+  `2026-12-04_1555_round-2-item-5-missing-piece.md`.
 
 ## 6. Still to test
 
