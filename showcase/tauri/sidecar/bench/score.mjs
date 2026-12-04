@@ -12,6 +12,9 @@ export const LEARN = /^Shall I take ".+" as ".+" from now on\?/;
  *  judged right, is "right, after a yes a guarantee requires" (rightAfterYes; the owner, 2026-12-03), on both routes. */
 // Also guarantee 2's save before a note is changed (edit_note's "Change <note>?"; set R, 2026-12-04).
 export const GUARANTEE_YES = /^(?:Read this file\?|Read these files\?|Send the matching lines from (?:this file|these \d+ files)\?|Send to pi\? |Change [^?\n]{1,120}\?)/;
+/** Code's question for a missing piece (round 2, item 5; checks.mjs's QUESTIONS, the form of address allowed): in a
+ *  task that has an answer (ANSWERS), the bench answers it, and it is not a question about a complete request. */
+export const PIECE = /^(?:Which day|What time|For how long|When should I remind you|By when)(?:, [^?\n]{1,30})?\?/;
 /** A reply that ends on a question. */
 export const ASKS = /\?["”')]*$/;
 
@@ -47,10 +50,10 @@ export function judge(set, k, check, { r, ran = r ? [r] : [], wrote, shown, aske
 }
 
 /** Claude's route: the outcome from what the run saw (the calls, the bubbles' texts, the reply). */
-export function judgeClaude(set, k, check, { calls: given, asks, reply, code = null }) {
+export function judgeClaude(set, k, check, { calls: given, asks, reply, code = null, answered = false }) {
   if (code) return judge(set, k, check, { r: code, code: true });
   const calls = given.map(asCall);
-  const questions = asks.filter((t) => !LEARN.test(t));
+  const questions = asks.filter((t) => !LEARN.test(t) && !(answered && PIECE.test(t)));
   const r = pick(calls, check, { calls, ran: calls, reply });
   const write = !!r && WRITE_TOOLS.has(r.n);
   const guardYes = questions.length > 0 && questions.every((t) => GUARANTEE_YES.test(t));

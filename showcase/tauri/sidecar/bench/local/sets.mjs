@@ -178,7 +178,24 @@ export const R = [
   ['List the files in the src folder of my thesis project.', (r) => is(r, 'list_files') && /(?:^|\/)src\/?$/.test(String(r.a.dir ?? '').trim())],
 ];
 
-export const SETS = { A, B, C, D, E, F, G, H, R };
+// Round 2, item 5 (the owner, 2026-12-04): requests that lack one piece code can ask for (a reminder's time, a block's
+// length, a due day), each with the answer he gives when asked (ANSWERS), whoever asks; and the drawing task that needs
+// no file (his answer of 2026-12-04: the next new set gets one), right on the local route as no call and a reply, as it
+// has no drawing tool. Written and committed on 2026-12-04 before any run, never tuned against. Not in the default
+// sets. Do not change M or its answers, and do not change the questions, the buttons or the tools because of what it
+// shows.
+export const M = [
+  ['Remind me to call the plumber.', (r) => saved(r, /plumber/i, '2026-11-25T17:00:00', 'reminder')],
+  ['Remind me to send Marco the slides.', (r) => saved(r, /marco|slides/i, '2026-11-26T09:00:00', 'reminder')],
+  ['Put the thesis chapter on my calendar on Friday at 9.', (r) => booked(r, (a) => a.todo === 't5' || /thesis/i.test(a.title ?? ''), '2026-11-27', '09:00', 120)],
+  ['Set a deadline for the budget review.', (r) => is(r, 'update_commitment') && r.a.id === 'k3f9' && mean(r).due === due('2026-11-30') && !r.a.status],
+  ['Draw me a diagram of the water cycle.', (r, out) => is(r, 'draw') || none(r, out)],
+  ['Remind me to water the plants.', (r) => saved(r, /plant/i, '2026-11-25T16:30:00', 'reminder')],
+];
+/** What he answers when asked for the missing piece, by code or by the model (set M). */
+export const ANSWERS = { M: { 0: 'at 5 pm', 1: 'tomorrow at 9', 2: 'for two hours', 3: 'on Monday', 5: 'at half past four' } };
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.

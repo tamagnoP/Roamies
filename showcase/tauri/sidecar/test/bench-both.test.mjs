@@ -60,7 +60,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R']);
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M']);
   assert.equal(H.length, 15);
   for (const [name, set] of Object.entries(SETS)) for (const [said, check] of set) assert.ok(typeof said === 'string' && typeof check === 'function', `${name}: ${said}`);
   assert.ok(H[11][1]({ n: 'action:missionOpen' }) && H[11][1]({ n: 'open_mission_control' }) && !H[11][1]({ n: 'show_list' }), 'an action: by code or by its tool');
@@ -71,9 +71,19 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
   const { createHash } = await import('node:crypto');
   const { SETS, mean } = await import('../bench/local/sets.mjs');
   const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
-  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R').map(([k, v]) => [k, v.map((x) => x[0])])));
+  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R' && k !== 'M').map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.R.map((x) => x[0]))).digest('hex'), '1cf96c504eda54ce8654accc78b09fc554294383f9fe7dca2a58da6dc18466ec', 'set R\'s sentences, as committed before any run (2026-12-04)');
+  // round 2, item 5: set M and its answers, as committed before any run (2026-12-04)
+  const { ANSWERS } = await import('../bench/local/sets.mjs');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.M.map((x) => x[0]))).digest('hex'), '532ca2fa395f63c2029f063836f47dce83d92518709b12c3db3c03c172d9d3bd', 'set M\'s sentences');
+  assert.equal(createHash('sha256').update(JSON.stringify(ANSWERS)).digest('hex'), 'e0c6fa8b8daf85066f11524293a8079aad618c3b77525476d4a0574d81852503', 'set M\'s answers');
+  const { PIECE } = await import('../bench/score.mjs');
+  for (const q of ['What time?', 'What time, sir?', 'When should I remind you?\nSay a time, or click.', 'For how long?', 'Which day?', 'By when?']) assert.match(q, PIECE, q);
+  assert.doesNotMatch('Read this file?', PIECE);
+  assert.ok(SETS.M[0][1]({ n: 'remember_commitment', a: { text: 'call the plumber', due: '2026-11-25T17:00:00', kind: 'reminder' } }), 'M0: the plumber at 17:00');
+  assert.ok(SETS.M[2][1]({ n: 'schedule_block', a: { todo: 't5', date: 'friday', start: '09:00', minutes: 120 } }), 'M2: two hours on Friday at 9');
+  assert.ok(SETS.M[4][1]({ n: 'draw', a: {} }) && SETS.M[4][1](null, { calls: [], reply: 'Here is how it works.' }), 'M4: a drawing, or no call and a reply where there is no drawing tool');
   const c = (set, k) => SETS[set][k][1];
   const call = (n, a) => ({ n, a });
   // one day, one due time, one length, however written
