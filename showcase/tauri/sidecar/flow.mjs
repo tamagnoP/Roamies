@@ -342,7 +342,7 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
         asked.delete(q);
         if (!q.open) return;
         q.open = false;
-        if (kept) keep(kept);
+        if (kept && by !== 'time') keep(kept); // its time ran out: nothing is done, and it isn't asked again
         if (win?.q === q) closeWindow(by);
         settle();
       },

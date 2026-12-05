@@ -582,7 +582,7 @@ wrong value gets a notice and its default.
   | `frontReuseSeconds` | 8 | 1 to 60 | Seconds the look-up made when you stop talking stays good. |
   | `calendarTimeoutSeconds` | 20 | 2 to 60 | Seconds each request to Super Productivity may take. The check that the app is there at all always gives up after 1 second. |
   | `answerWindowSeconds` | 10 | 3 to 30 | Seconds the microphone stays open by itself after Roamies has asked something. |
-  | `questionSeconds` | 120 | 30 to 600, whole | Seconds a request's question (a change shown for a yes, a missing piece, which to-do) waits for an answer, typed or spoken. Then nothing is saved, the request ends, and one line says so: "No answer, so nothing was changed." |
+  | `questionSeconds` | 120 | 30 to 600, whole | Seconds any question inside a request waits for an answer, typed or spoken: a change shown for a yes, a missing piece, which to-do, a bare number, the calendar's own (an overlap, "move it or a second one?", which Friday), files' "read this file?", forget and lift. Then nothing is done, the request ends, one line says so ("No answer, so nothing was changed."), and the question isn't kept for later. pi's Send bubble keeps its own rules. |
   | `exchangeEndSeconds` | 20 | 5 to 600 | Quiet seconds after Roamies' last reply that end an exchange. |
   | `pendingKeepHours` | 24 | 1 to 720 | Hours a question nobody answered is kept before it is dropped. |
   | `spokenQuestionChars` | 200 | 40 to 1000, whole | Characters of a question, or of a hand-off's first sentence, that are said aloud. |
@@ -992,9 +992,12 @@ ends the reply's voice, so what Roamies says after your answer is spoken.
   key press isn't the open question's answer, the question closes unanswered (nothing is saved; a question that is
   kept when unanswered is kept, as below) and your words are a new request; a closing phrase among them ends the
   exchange. No later request goes to a closed bubble. pi's Send bubble is not changed by this.
-- A request's own question (a change a model chose, shown for a yes; code's missing piece; which to-do; a bare
-  number) waits `limits.questionSeconds` (120; 30 to 600) at most, typed or spoken (2026-12-05). Then it closes,
-  nothing is saved, the request ends and one line says so: "No answer, so nothing was changed." 
+- Every question inside a request (a change a model chose, shown for a yes; code's missing piece; which to-do; a bare
+  number; the calendar's own: an overlap, "move it or a second one?", which Friday; files' "read this file?"; forget;
+  lift) waits `limits.questionSeconds` (120; 30 to 600) at most, typed or spoken (2026-12-05). Then it closes,
+  nothing is done, the request ends and one line says so: "No answer, so nothing was changed." It isn't kept to be
+  asked again later. Questions outside a request (the calendar's sync questions, the day's questions) and pi's Send
+  bubble keep their own rules.
 - The microphone is closed at the window's end three times over, each on its own: the voice helper is given the
   window's length and stops listening at that time itself; the sidecar's timer sends the cancel at the same time; and
   a phrase marked with a window that is over is discarded. A phrase you finished inside the window is still judged
@@ -1847,7 +1850,8 @@ provider. They do when you ask about them, not with every request:
     stays one per request.
   - **A bare number** (2026-12-05, both routes). A block booked or moved with a number and no unit or time word in
     your sentence ("actually make it 5"): code asks "At 5, or for 5 minutes?" with two buttons, and places your
-    sentence as the answer completes it; then the yes as usual.
+    sentence as the answer completes it; then the yes as usual. "Make it 4" is asked about too: the tools take any
+    whole number of minutes, and a block under 5 minutes (or over 12 hours) is refused by code before any yes.
   - **Titles** (2026-12-05). Code's question shows a to-do's title as stored, whatever case Claude wrote it in; a change
     to a to-do Claude named by its title instead of its id gets code's line too, and ends the request.
   - **Code's line after every change.** A change ends the request with the line code words from the tool's result,

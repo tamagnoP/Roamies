@@ -28,6 +28,9 @@ export const NOT_SAVED_RESULT = `Not saved: the app showed them this change and 
 /** The owner, 2026-12-05: what a change shown for a yes gets back when its question ran out of time
  *  (limits.questionSeconds): nothing was changed, and the request ends with NO_ANSWER. */
 export const NO_ANSWER_RESULT = `Not saved: the app showed them this change and the question ran out of time. Nothing was changed. The app has told them: "${NO_ANSWER}"`;
+/** The owner, 2026-12-05: what a tool gets back when a question of its own inside a request (the calendar's, files'
+ *  "read these?", forget) ran out of time: nothing was done, and the request ends with NO_ANSWER. */
+export const QUESTION_LATE_RESULT = `Not done: the app asked them a question and it ran out of time. Nothing was changed. The app has told them: "${NO_ANSWER}"`;
 export { NOT_SAVED, ONE_AT_A_TIME };
 
 const pad = (n) => String(n).padStart(2, '0');

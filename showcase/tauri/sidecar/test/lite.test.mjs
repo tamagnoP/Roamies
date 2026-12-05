@@ -369,5 +369,10 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   const c = createRequestCheck({ said: 'make it 5', now: NOW });
   assert.equal((await run('move_block', { todo: 'Budget review' }, (n, a, o) => c.place(n, a, o))).declined, 'none', 'no answer: nothing saved');
   const run2 = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => 'make it 5', planOf: async () => PLAN });
-  assert.equal((await run2('move_block', { todo: 'Budget review' }, (n, a, o) => c.place(n, a, o))).ask, 'At 5, or for 5 minutes? Nothing was changed yet.', 'no way to ask: the question is the line'); }
+  assert.equal((await run2('move_block', { todo: 'Budget review' }, (n, a, o) => c.place(n, a, o))).ask, 'At 5, or for 5 minutes? Nothing was changed yet.', 'no way to ask: the question is the line');
+  // the owner, 2026-12-05: "for 4 minutes" is refused by code before anything is run or shown for a yes
+  const said4 = 'Actually make the budget review 4.', c4 = createRequestCheck({ said: said4, now: NOW }), n0 = seen.length;
+  const run4 = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => said4, planOf: async (d) => (d === 'today' ? PLAN : []), choose: async () => 'for' });
+  const r4 = await run4('move_block', { todo: 'Budget review' }, (n, a, o) => c4.place(n, a, o));
+  assert.deepEqual([r4.ok, r4.text], [false, 'A block is between 5 minutes and 12 hours long.']); assert.equal(seen.length, n0, 'nothing run'); }
 console.log('lite tests passed');

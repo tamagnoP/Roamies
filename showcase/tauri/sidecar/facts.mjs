@@ -248,7 +248,7 @@ export function createForget({ find, retire, heard = () => '', ask = async () =>
     let how = 'words';
     if (!saysForget(heard())) {
       let a;
-      try { a = await ask({ placeholder: `Forget "${show(f.text)}"?`, choices: ['Forget it', 'Keep it'] }); } catch (e) { if (e?.name !== 'Unanswered') throw e; log('fact_forget_asked', { answer: 'none' }); return `They gave no answer, so the fact stays. Don't ask about it again now.`; }
+      try { a = await ask({ placeholder: `Forget "${show(f.text)}"?`, choices: ['Forget it', 'Keep it'] }); } catch (e) { if (e?.name !== 'Unanswered' || e.timedOut) throw e; log('fact_forget_asked', { answer: 'none' }); return `They gave no answer, so the fact stays. Don't ask about it again now.`; }
       log('fact_forget_asked', { answer: a ? 'yes' : 'no' });
       if (!a) return `${userName} said to keep it.`;
       how = 'yes';

@@ -20,7 +20,7 @@ for (const name of ['writeFileSync', 'appendFileSync']) { const real = fs[name];
 for (const name of ['writeFile', 'appendFile']) { const real = fs.promises[name]; fs.promises[name] = (file, data, ...rest) => { written.push({ file: String(file), data: String(data) }); return real(file, data, ...rest); }; }
 
 const { CALENDAR, LIMITS, SP, codeReference, loadSettings } = await import('../pi.mjs');
-const { Down, FIELDS, createCalendar, createClient, dayChoice, dayFrom, minutesBetween, nearName, nextDays, noticeVoice, placeDay, quiet, sameName } = await import('../calendar.mjs');
+const { BLOCK_LENGTH, Down, FIELDS, blockMinutes, createCalendar, createClient, dayChoice, dayFrom, minutesBetween, nearName, nextDays, noticeVoice, placeDay, quiet, sameName } = await import('../calendar.mjs');
 const { SECOND, whichAnswer } = await import('../answers.mjs');
 const { settingsNotice, settingsReference } = await import('../reference.mjs');
 
@@ -1494,7 +1494,7 @@ for (const n of ['set_priority', 'sort_tasks', 'show_matrix']) assert.ok(codeRef
   }
 
   // ---- the wiring in sidekick.mjs and in the overlay page (neither runs here; see ROADMAP "still to test")
-  assert.match(side, /const answers = createAnswers\(\{ ask, /); assert.match(side, /const cal = createCalendar\(\{\n  ask: answers\.ask,/);
+  assert.match(side, /const answers = createAnswers\(\{ ask, /); assert.match(side, /const cal = createCalendar\(\{\n  ask: \(opts, signal\) => askInRequest\(opts, signal\),/); assert.match(side, /function askInRequest\(opts, signal\) \{[^}]+\}[^\n]*\n\s*return answers\.ask\(limited, signal\)/);
   assert.match(side, /await cal\.askDeleted\(a\)/, 'the deleted-task bubble too');
   // Feature 22: speech.hush() where this was speech.stop(): what is playing still stops, but the reply's voice is no
   // longer ended, so what Roamies says after the answer is spoken (flow.test.mjs checks hush against stop).
@@ -1567,6 +1567,20 @@ assert.deepEqual(Object.keys(codeReference().superProductivity.synced).length, 7
   assert.deepEqual(cal.freeStarts(day, 60, 3), [t(9), t(10), t(11)]);
   assert.deepEqual(cal.freeStarts(day, 120, 3), [t(9), t(13, 30), t(15, 30)], 'lunch kept free, each after the one before');
   assert.deepEqual(cal.freeStarts(day, 600, 3), [], 'nothing that long fits');
+}
+
+{ // the owner, 2026-12-05: the schema takes 1 minute and up ("make it 4" reaches code's bare-number question); the 5
+  // minutes at least are held by code
+  assert.throws(() => blockMinutes(4), { message: BLOCK_LENGTH }); assert.throws(() => blockMinutes(721), { message: BLOCK_LENGTH });
+  assert.equal(blockMinutes(5), 5); assert.equal(blockMinutes(720), 720); assert.equal(blockMinutes(undefined), undefined); assert.equal(blockMinutes(null), null);
+  const src = fs.readFileSync(new URL('../calendar.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const minutesArg = z\.number\(\)\.int\(\)\.min\(1\)\.max\(720\);/);
+  assert.match(src, /if \(end === undefined \|\| end === null \|\| end === ''\) return blockMinutes\(mins\);/, 'a length given is held by code');
+  assert.match(src, /const length = blockMinutes\(i\.minutes\) \?\? link\.local\.minutes;/, 'plan_day too');
+  const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /if \(t\.name === 'schedule_block' \|\| t\.name === 'move_block'\) blockMinutes\(p\.args\?\.minutes\);\n\s*if \(tryv\(\(\) => settingsNow\(\)\.claude\?\.confirmChanges/, 'refused before the yes, on Claude\'s route');
+  const lite = fs.readFileSync(new URL('../lite.mjs', import.meta.url), 'utf8');
+  assert.match(lite, /if \(pl\.minutes != null\) \{ try \{ blockMinutes\(pl\.minutes\); \} catch \(e\) \{ return fail\(e\); \} \}[^\n]*\n\s*const args = /, 'and on the local route');
 }
 
 server.close(); server.closeAllConnections();

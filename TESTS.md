@@ -1185,7 +1185,11 @@ In private mode ("Keep this private."), with the local model set up; say "back t
 2. **A typed request's question has a time limit.** Type "could you find an hour tomorrow at 3 for <a to-do>, it's
    urgent" and leave "Book …?" unanswered: after `limits.questionSeconds` (120; 30 to 600) "No answer, so nothing was
    changed.", nothing booked, and you can ask the next thing. The same for code's own questions ("What time?", "Which
-   one?").
+   one?") and for every question inside a request: book a to-do over another block and leave "… overlaps … Put it
+   there anyway?" unanswered; ask Claude to book a to-do that already has a block by its name and leave "Move it, or
+   make a second one?"; "look at the code for me" and leave "Read this file?"; "that old preference is outdated now"
+   and leave "Forget …?"; "lift the private mark from <a private to-do>" and leave the yes. Each: the same line,
+   nothing done, and the question doesn't come back later. pi's Send bubble is unchanged.
 3. **The review update.** After the day's review, move one planned to-do to another day, move another's block within
    today, let a missed one go ("drop it"), then say "review my day": `## Review update` lists "Rescheduled: …",
    "Moved: …" and "Let go: …". Say it again at once: "Nothing has changed since …".
@@ -1194,7 +1198,8 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    four" is dropped here. Close it in Super Productivity too?". (A task taken over from Super Productivity has no such
    bubble: its line says it stays there as it is, as since 2026-11-19.)
 5. **A bare number.** See "Requests that need no model", 9. On the local route too: "At 5, or for 5 minutes?" with
-   buttons; "for 5 minutes" makes the block 5 minutes long.
+   buttons; "for 5 minutes" makes the block 5 minutes long. "Make it 4" on both routes: "At 4, or for 4 minutes?";
+   "for 4 minutes": "A block is between 5 minutes and 12 hours long.", no yes asked, nothing changed.
 6. **The matrix by code.** Say "how do my to-dos sort in the matrix?" (or "show me the matrix", "what does my matrix
    look like?"): "In the matrix: N urgent and important, N important but not urgent, N urgent but not important, N
    neither, and N not sorted yet." No request, no offer.

@@ -12,6 +12,7 @@
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
 import { BLOCK_OR_DEADLINE, NOT_SAVED, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { blockMinutes } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
 import { isMissionControl } from './meaning.mjs';
@@ -148,6 +149,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
           id ||= at[0].todo;
         }
         if (name === 'move_block' && !id) return which;
+        if (pl.minutes != null) { try { blockMinutes(pl.minutes); } catch (e) { return fail(e); } } // the owner, 2026-12-05: under 5 minutes refused by code, before a yes
         const args = { ...(id ? { todo: id } : { title: String(a.todo ?? '').trim() }), ...(pl.date ? { date: pl.date } : {}), ...(pl.start ? { start: pl.start } : {}), ...(pl.end ? { end: pl.end } : {}), ...(pl.minutes ? { minutes: pl.minutes } : {}) };
         return commit(name, args, found.none || found.private ? '' : found.title, async () => {
           if (blocks[name]) { try { const r = await blocks[name](args, signal); return { ok: true, text: String(r?.text ?? ''), say: String(r?.say ?? r?.text ?? '') }; } catch (err) { return fail(err); } }

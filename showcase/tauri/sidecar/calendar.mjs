@@ -130,8 +130,16 @@ export function minutesBetween(start, end) {
   if (a === null) throw new Error('The start has to be a time, HH:MM.');
   if (b === null) throw new Error('The end has to be a time, HH:MM.');
   if (b <= a) throw new Error(`The end (${String(end).trim()}) isn't after the start (${String(start).trim()}). Times are on the 24-hour clock: one in the afternoon is 13:00.`);
-  if (b - a < 5 || b - a > 720) throw new Error('A block is between 5 minutes and 12 hours long.');
+  if (b - a < 5 || b - a > 720) throw new Error(BLOCK_LENGTH);
   return b - a;
+}
+export const BLOCK_LENGTH = 'A block is between 5 minutes and 12 hours long.';
+/** A length given in minutes, held to 5 minutes to 12 hours in code (the schema takes 1 and up, the owner 2026-12-05);
+ *  undefined and null pass as they are. */
+export function blockMinutes(mins) {
+  if (mins === undefined || mins === null) return mins;
+  if (mins < 5 || mins > 720) throw new Error(BLOCK_LENGTH);
+  return mins;
 }
 /** A title as it is compared with another: case, the spaces around it and a leading "the" don't count. */
 export const sameName = (t) => title(t).toLowerCase().replace(/^the\s+/, '').trim();
@@ -905,11 +913,13 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     spoken: `Plan for ${dayName(day)}: ${placed.length} block${placed.length === 1 ? '' : 's'}, from ${hm(placed[0].start)}. Put it on the calendar?`,
     pending: keep(kept, 'plan', `Put the plan for ${dayName(day)} on the calendar (${placed.length} block${placed.length === 1 ? '' : 's'})?`, { date: `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`, shown, placed: placed.map((p) => ({ todo: p.todo, title: p.title, start: p.start, minutes: p.minutes })), left: left.map((l) => ({ title: l.title })) }),
   }, signal);
-  const minutesArg = z.number().int().min(5).max(720);
+  // The owner, 2026-12-05: the schema takes any whole number of minutes, so a bare "make it 4" reaches code's
+  // question ("At 4, or for 4 minutes?"); the 5 minutes at least are held here, in code (blockMinutes).
+  const minutesArg = z.number().int().min(1).max(720);
   /** A block's length: from start and end when an end was given, else minutes. An end and a length given together
    *  are taken when they agree, and refused only when they don't. */
   const lengthOf = (start, end, mins) => {
-    if (end === undefined || end === null || end === '') return mins;
+    if (end === undefined || end === null || end === '') return blockMinutes(mins);
     const between = minutesBetween(start, end);
     if (mins && mins !== between) throw new Error(`The end and the length don't agree: ${String(start).trim()} to ${String(end).trim()} is ${between} minutes, and minutes says ${mins}. Nothing was changed. Ask which they meant, then give one of them.`);
     return between;
@@ -961,7 +971,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     try {
       a = whichButton(await ask({ placeholder: `${what}: ${c.question}`, spoken: c.question, choices: c.choices, which: c.which, pending: pending ? keep(kept, 'day', `${what}: ${c.question}`, { ...pending, name: two.name, first: ymd(two.first), second: ymd(two.second) }) : null }, signal), c.choices);
     } catch (e) {
-      if (e?.name === 'Unanswered' && !pending) throw new Error(`They didn't say which ${two.name}, so nothing was done. Don't ask again unless they bring it up.`);
+      if (e?.name === 'Unanswered' && !pending && !e.timedOut) throw new Error(`They didn't say which ${two.name}, so nothing was done. Don't ask again unless they bring it up.`);
       throw e;
     }
     log('calendar_day', { asked: true, answered: a === FIRST || a === SECOND });
@@ -1170,7 +1180,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
         const want = [];
         for (const i of items) {
           const { t, link } = await todoFor(i.todo);
-          const length = i.minutes ?? link.local.minutes;
+          const length = blockMinutes(i.minutes) ?? link.local.minutes;
           if (!length) throw new Error(`How long does ${quote(t.text)} take? Ask, then give its minutes.`);
           want.push({ todo: i.todo, title: t.text, minutes: length });
         }

@@ -195,7 +195,7 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
     const q = `${what === 'read' ? (one ? 'Read this file?' : 'Read these files?') : `Send the matching lines from ${one ? 'this file' : `these ${files.length} files`}?`}\n${list.map((l) => `- ${l}`).join('\n')}`;
     const spoken = what === 'read' ? `Read ${one ? path.basename(files[0]) : plural(files.length, 'file')}?` : `Send the matching lines from ${one ? path.basename(files[0]) : plural(files.length, 'file')}?`;
     let a = null;
-    try { a = await ask({ placeholder: q, spoken, choices: what === 'read' ? [one ? 'Read it' : 'Read them', 'Don\'t'] : ['Send them', 'Don\'t'] }); } catch (e) { if (e?.name !== 'Unanswered') throw e; a = null; }
+    try { a = await ask({ placeholder: q, spoken, choices: what === 'read' ? [one ? 'Read it' : 'Read them', 'Don\'t'] : ['Send them', 'Don\'t'] }); } catch (e) { if (e?.name !== 'Unanswered' || e.timedOut) throw e; a = null; } // timedOut: the request's time limit (the owner, 2026-12-05), the request ends
     log('file_asked', { files: files.length, what, yes: a === FIRST });
     return a === FIRST; // answers.mjs: FIRST is the first button, or a yes said
   }

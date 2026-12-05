@@ -956,5 +956,25 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
   writeSettings(); await reset();
 }
 
+{ // the owner, 2026-12-05: a question inside a request whose time ran out (limits.questionSeconds) is not kept: nothing
+  // is done and it isn't asked again; one closed by words that weren't its answer is kept, as when its window runs out
+  const timed = createAnswers({ ask, log: (k, d) => logs.push([k, d]), question: (q) => flow.question(q), retext: () => {}, limit: () => 0.05 });
+  await exchange();
+  const p = settled(timed.ask({ placeholder: 'Put it there anyway?', choices: ['Yes', 'No'], pending: { kind: 'test', brief: 'Put it there anyway?', data: { n: 9 } }, limit: true }));
+  await tick(); await played();
+  await new Promise((r) => setTimeout(r, 200));
+  const r = await p;
+  assert.equal(r.error?.name, 'Unanswered'); assert.equal(r.error.timedOut, true);
+  assert.deepEqual(pendingNow(), [], 'not kept'); assert.equal(flow.window(), null, 'its window closed');
+  await reset();
+  await exchange();
+  const q = settled(timed.ask({ placeholder: 'Put it there anyway?', choices: ['Yes', 'No'], pending: { kind: 'test', brief: 'Put it there anyway?', data: { n: 10 } } }));
+  await tick(); await played();
+  assert.equal(timed.heard('who wrote Middlemarch'), false, 'the words go on');
+  assert.equal((await q).error?.dropped, true);
+  assert.equal(pendingNow().length, 1, 'kept');
+  await reset();
+}
+
 fs.rmSync(home, { recursive: true, force: true });
 console.log('conversation flow tests: passed');

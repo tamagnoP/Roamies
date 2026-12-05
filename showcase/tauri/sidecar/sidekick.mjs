@@ -69,7 +69,7 @@ import { PART_TWO_SECONDS, createHandover, handoverInput, handoverPrompt, isHand
 import { WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, voiceFor as kokoroVoiceFor } from './kokorovoice.mjs'; // Local-only build (feature 16): the natural voice
 import { PERSONA_DEFAULT, addressRule, createAddressClock, nameRule, opening, personaText, restyle, unaddressed } from './persona.mjs'; // Local-only build (feature 21a): the personality
 import { NO_ANSWER, createAnswers, firstButton, isFillerOnly } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
-import { createCalendar, dayFrom, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
+import { blockMinutes, createCalendar, dayFrom, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
 import { COMPANY_OFF_LINE, COMPANY_ON_LINE, COMPANY_STILL_LINE, companyAsk, createCompany } from './company.mjs'; // Local-only build (feature 44): company
 import { createLayingOut, layLine, SHOW_CHOICES } from './layingout.mjs'; // Local-only build (feature 45): laying things out
 import { SETTLE_SECONDS, createWelcome, welcomeLine } from './welcome.mjs'; // Local-only build (feature 43): welcome back
@@ -78,7 +78,7 @@ import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords 
 import { daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
 import { shortWhen, stampWords, whenWords } from './when.mjs'; // Local-only build (the owner, 2026-12-02): one wording for dates and times
 import { codeNote, createOneCall, endedNote, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
-import { ENTRIES_RESULT, ENTRY_NOT_SAVED, ENTRY_WITH_OTHERS, MODEL_CHANGES, NOT_SAVED, NOT_SAVED_RESULT, NO_ANSWER_RESULT, entriesQuestion, newEntries, ONE_AT_A_TIME, ONE_CHANGE_RESULT, TIME_FIELDS, placeModelTimes, twoChanges } from './modelchanges.mjs'; // round 2, item 7: feature 39 on Claude's route
+import { ENTRIES_RESULT, ENTRY_NOT_SAVED, ENTRY_WITH_OTHERS, MODEL_CHANGES, NOT_SAVED, NOT_SAVED_RESULT, NO_ANSWER_RESULT, QUESTION_LATE_RESULT, entriesQuestion, newEntries, ONE_AT_A_TIME, ONE_CHANGE_RESULT, TIME_FIELDS, placeModelTimes, twoChanges } from './modelchanges.mjs'; // round 2, item 7: feature 39 on Claude's route
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
@@ -636,10 +636,11 @@ function dropTranscript(id) {
 const notes = createNotes({ userName, log: (kind, data) => logLine(kind, data), onNote: (title, task) => dailyDo('note', () => daily.noted(title, task)), todos: () => todoItems(), privateNow: () => privateRequest, onPrivate: (title) => { try { setPrivateNotes([...privateNotes(), title]); } catch (e) { console.error('private notes', e); } }, heard: () => ownWords, ask: (o) => answers.ask(o), counted: (kind, chars) => countText(kind, chars), onEdited: (title) => dailyDo('edited', () => daily.edited(title)), persona: () => personaNow()?.name ?? '' }); // Local-only build (feature 18): the to-dos, for their pages; feature 14: edit_note
 // Local-only build (feature 14): the file tools (files.mjs): only in a request the owner typed or spoke (ownWords), with
 // a bubble for a file his words don't name (fileContents "ask"), counted for the ledger.
-const files = createFiles({ home: HOME, userName, heard: () => ownWords, turn: () => ownTurn, ask: (o) => answers.ask(o), counted: (kind, chars) => countText(kind, chars), log: (kind, data) => logLine(kind, data) });
+const files = createFiles({ home: HOME, userName, heard: () => ownWords, turn: () => ownTurn, ask: (o) => askInRequest(o), counted: (kind, chars) => countText(kind, chars), log: (kind, data) => logLine(kind, data) });
 // Local-only build: the to-do list is mirrored in Super Productivity and kept in step both ways (calendar.mjs). The
 // list itself stays upstream's (store.mjs); this hands it over: the open to-dos and the ones finished today.
 // Local-only build: the calendar's bubbles take a spoken yes or no as well as a click (answers.mjs).
+let requestOn = 0, requestLate = false; // inRequest, askInRequest (below)
 const answers = createAnswers({ ask, log: (kind, data) => logLine(kind, data), question: (q) => flow.question({ ...q, brief: String(q.brief ?? '').slice(0, limitsFor(HOME).spokenQuestionChars) }), retext: (text) => ui({ kind: 'ask_text', text: sir(text, { again: true }) }), heardChars: () => limitsFor(HOME).heardLineChars, limit: () => limitsFor(HOME).questionSeconds }); // the owner, 2026-12-05: a request's question (limit: true) waits limits.questionSeconds at most
 let doneInApp = false; // feature 18: the sync running now found a to-do done in Super Productivity (doneLines)
 // Local-only build (the owner, 2026-12-02): test-only (TEST_ONLY_ENV in sidecar.rs; compiled out of the bundle): the
@@ -647,7 +648,7 @@ let doneInApp = false; // feature 18: the sync running now found a to-do done in
 // SP.port); the run tests with none give port 1, where nothing listens.
 const SP_PORT_TEST = ((typeof ROAMIES_BUNDLED === 'undefined' && process.env.ROAMIES_SP_PORT) || '').trim();
 const cal = createCalendar({
-  ask: answers.ask, log: (kind, data) => logLine(kind, data),
+  ask: (opts, signal) => askInRequest(opts, signal), log: (kind, data) => logLine(kind, data),
   ...(/^\d{1,5}$/.test(SP_PORT_TEST) && +SP_PORT_TEST >= 1 && +SP_PORT_TEST <= 65535 ? { port: +SP_PORT_TEST } : {}),
   // They said yes, in the app's own bubble, to a block for an urgent and important to-do: the day and time are asked
   // for in the usual way, by the model, which is told of this one to-do because they said yes to it.
@@ -963,7 +964,7 @@ function actionTool(name, action, now, result) {
 // The owner's second queue, item 3 (K7, Q18): the model's forget_fact sets a fact aside, never deletes (facts.mjs).
 const forgetTool = createForget({
   find: (id) => listFacts().find((f) => f.id === id), retire: (id, how) => retireFact(id, 'forget', { how }).then(() => menu()),
-  heard: () => ownWords, ask: (o) => answers.ask(o), show: (t) => shown(t, personaNow()?.address), log: (kind, data) => logLine(kind, data), userName,
+  heard: () => ownWords, ask: (o) => askInRequest(o), show: (t) => shown(t, personaNow()?.address), log: (kind, data) => logLine(kind, data), userName,
 });
 tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools, ...PHRASE_TOOLS], { forgetFact: forgetTool, missionControl: (...a) => PHRASE_TOOLS.find((t) => t.name === 'open_mission_control').execute(...a) })); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14); the owner, 2026-11-28 21:26: stand down and Mission Control
 // The owner, 2026-11-28 21:26: which to-dos a request's tools named or made, for "tick it off" after it (doneAsked).
@@ -1007,6 +1008,9 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   // A change Claude chose is shown first for a yes, as on the local route: code's question from the call as it would
   // run; a no or no answer saves nothing, and the request ends with "Nothing was changed." (endsHere). claude.confirmChanges
   // false (the owner, 2026-12-04): saved at once, still with code's times, one change per request and code's line.
+  // The owner, 2026-12-05: the schema takes 1 minute and up; a block shorter than 5 minutes is refused here, by code,
+  // before it is shown for a yes.
+  if (t.name === 'schedule_block' || t.name === 'move_block') blockMinutes(p.args?.minutes);
   if (tryv(() => settingsNow().claude?.confirmChanges, true) === false) { logLine('model_change', { tool: t.name, how: 'run', asked: false, placed: p.placed, kept: p.kept, args: logged }); return t.execute(p.args, ctx, ...rest); }
   const question = changeQuestion({ tool: t.name, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? '', now: Date.now() }); // the owner, 2026-12-05: the stored title's capitals
   let yes = null, late = false;
@@ -1086,13 +1090,13 @@ const titleOf = (id) => { const all = [...openCommitments(), ...tryv(() => { con
 async function endsHere(name, args, raw, sent, ctx, out, before) {
   if (!ctx?.toolCallId || typeof raw !== 'string' || sent !== raw || redact(raw, before.priv) !== raw) return out;
   // Round 2, item 7: a turn's second change, not run: the request ends with code's line asking for one at a time.
-  const line = entryLines.has(ctx.toolCallId) ? entryLines.get(ctx.toolCallId) : raw === ENTRY_WITH_OTHERS || raw === ENTRY_NOT_SAVED ? null : raw === ONE_CHANGE_RESULT ? ONE_AT_A_TIME : raw === NOT_SAVED_RESULT ? NOT_SAVED : raw === NO_ANSWER_RESULT ? NO_ANSWER : lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
+  const line = entryLines.has(ctx.toolCallId) ? entryLines.get(ctx.toolCallId) : raw === ENTRY_WITH_OTHERS || raw === ENTRY_NOT_SAVED ? null : raw === ONE_CHANGE_RESULT ? ONE_AT_A_TIME : raw === NOT_SAVED_RESULT ? NOT_SAVED : raw === NO_ANSWER_RESULT || raw === QUESTION_LATE_RESULT ? NO_ANSWER : lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
   entryLines.delete(ctx.toolCallId);
   if (line === null) return out;
   // Round 2, item 7: after a change Claude chose in his own request, code's line ends the request, alone in its turn or
   // not (one change per request: a second one in the turn was not run).
   const change = MODEL_CHANGES.has(name) && !!askNow?.own;
-  if (!change && !(await oneCall.single(ctx.toolCallId))) { logLine('one_call', { tool: name, ended: false }); return out; }
+  if (!change && raw !== QUESTION_LATE_RESULT && !(await oneCall.single(ctx.toolCallId))) { logLine('one_call', { tool: name, ended: false }); return out; } // a question that ran out of time ends the request (the owner, 2026-12-05)
   oneCall.end(ctx.toolCallId, line, { tool: name, result: raw }); // the owner, 2026-12-02: what ended it, for the next request
   logLine('one_call', { tool: name, ended: true });
   return agentRoute === 'api' ? { content: out, endRun: true } : out;
@@ -1105,7 +1109,11 @@ for (const t of tools) {
     const mk = ctx?.toolCallId && agentMasker?.active ? agentMasker : null;
     const plain = mk ? mk.backDeep(args, maskUse) : args;
     const before = ctx?.toolCallId ? { priv: privateWords(), was: t.name === 'update_commitment' ? titleOf(String(plain?.id ?? '')) ?? storedTitle(plain?.id) : null } : null; // the owner, 2026-12-05: a title in place of the id gets code's line too
-    const raw = await run(plain, ctx, ...rest), r = redactResult(raw, privateWords());
+    let raw;
+    // The owner, 2026-12-05: a question of the tool's own that ran out of time (limits.questionSeconds): nothing was
+    // done, and code's line ends the request (endsHere).
+    try { raw = await run(plain, ctx, ...rest); } catch (e) { if (e?.name === 'Unanswered' && e.timedOut && before) raw = QUESTION_LATE_RESULT; else throw e; }
+    const r = redactResult(raw, privateWords());
     return before ? endsHere(t.name, plain, raw, r, ctx, mk ? mk.outDeep(r, maskUse) : r, before) : (mk ? mk.outDeep(r, maskUse) : r);
   };
 }
@@ -2029,7 +2037,7 @@ async function codeDid(text, byVoice) {
     out = await codeRequest({ said: text, run, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, items, persona: personaName(), blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null), confirm });
   } catch (e) { console.error('code did', e?.name ?? 'error'); return false; }
   if (!out) return false;
-  if (late) out.reply = NO_ANSWER; // the owner, 2026-12-05: its question ran out of time
+  if (late || requestLate) out.reply = NO_ANSWER; // the owner, 2026-12-05: its question, or a tool's, ran out of time
   for (const call of out.calls) if (!call.asked) codeUsed(call.name);
   const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content'].includes(k)));
   const ran = out.calls.at(-1);
@@ -2391,9 +2399,9 @@ async function liftPrivate(title, byVoice) {
   const found = matchTitle(title, [...todos, ...noteList]);
   if (found.ask) { aloud(found.ask, 'concerned'); return; }
   if (found.none) { aloud(LIFT_NONE, 'concerned'); return; }
-  let yes = null;
-  try { yes = (await answers.ask({ placeholder: liftQuestion(found.title), spoken: liftQuestion(found.title), choices: ['Yes', 'No'] })) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; }
-  if (!yes) { aloud('Nothing was changed.', 'happy'); return; }
+  let yes = null, late = false;
+  try { yes = (await answers.ask({ placeholder: liftQuestion(found.title), spoken: liftQuestion(found.title), choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
+  if (!yes) { aloud(late ? NO_ANSWER : 'Nothing was changed.', 'happy'); return; }
   if (found.kind === 'todo') await setCommitmentPrivate(found.id, false);
   else {
     const s = settingsNow(), file = path.join(s.vault, `${found.title}.md`);
@@ -2426,7 +2434,7 @@ async function localPrompt(text, byVoice, why, priv) {
       const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow) }).finally(() => { privateRequest = false; });
       localLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2
-      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = localLate && (out.by === 'unanswered') ? NO_ANSWER : out.reply; first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
+      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : out.reply; first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
     }
     if (brokeDuring) throw brokeDuring;
     if (ctl.signal.aborted) return;
@@ -2658,12 +2666,20 @@ async function dayTurn(byVoice) {
   if (msg) session.messages = [{ role: 'user', content: forClaude(msg) }]; // feature 23: no private title in Claude's new conversation
   return true;
 }
+// The owner, 2026-12-05: every question inside a request (the calendar's own, files' "read these?", forget, lift, and
+// the ones asked with limit: true) waits limits.questionSeconds; when it runs out nothing is done and the request ends
+// with NO_ANSWER. Outside a request (the calendar's sync questions, the daily ones) and pi's Send bubble: as before.
+async function inRequest(run) { requestOn++; requestLate = false; try { return await run(); } finally { requestOn--; } }
+function askInRequest(opts, signal) {
+  const limited = requestOn > 0 && opts?.limit === undefined ? { ...opts, limit: true } : opts;
+  return answers.ask(limited, signal).catch((e) => { if (e?.name === 'Unanswered' && e.timedOut) requestLate = true; throw e; });
+}
 async function prompt(text, image = null, note = '', byVoice = false, briefing = null, kind = 'request') {
   // Local-only build (feature 33): a request still waiting when stand down began is not made (the owner's own next
   // request ends stand down before it is queued). A briefing's is held: it is marked given only once it is made, so
   // it comes again after, while its window is open (the owner, 2026-11-25).
   if (stood?.on()) { if (briefing) logLine('stand_down_held', { what: 'briefing', kind: briefing.kind }); else logLine('stand_down_dropped', { what: 'request' }); return; }
-  return netguard.withRoute('chat', () => promptRun(text, image, note, byVoice, briefing, kind)); // the network guard logs its connections as "chat"
+  return netguard.withRoute('chat', () => inRequest(() => promptRun(text, image, note, byVoice, briefing, kind))); // the network guard logs its connections as "chat"
 }
 async function promptRun(text, image, note, byVoice, briefing, kind) {
   // The owner, 2026-11-28: no request to any model while the settings can't be used. His own gets the line (if the file
