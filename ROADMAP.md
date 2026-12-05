@@ -60,7 +60,9 @@ round starts. Within a round he gives a queue file and the loop is as before: on
    on the local route are tried again with the larger model on the mini, on the same bench (`bench/both.mjs` sets A
    to H, `bench/wordings.mjs`), with the same bar: no must-not sentence takes an action. The code as measured on
    Gemma e4b is kept as `~/Documents/roamies-reports/2026-12-03_turn-3/with-tools/seven-tools.patch` (the owner,
-   2026-12-03, turn 3). Feature 49, the workshop (FreeCAD and Blender by their own scripting), and feature 50, flow
+   2026-12-03, turn 3). The local tool groups (round 2, item 8) are measured again on the mini, with the same bar: G3
+   and H7 right, no outcome worse, the first word's median at most 0.85 s (on the Air: two openings 0.86–1.00 s, four
+   groups with 8 checkpoints 1.34 s; the patch is `local-groups`, the owner, 2026-12-05). Feature 49, the workshop (FreeCAD and Blender by their own scripting), and feature 50, flow
    simulation with OpenFOAM, an experiment before it is a feature (the owner, 2026-12-04). The remembered facts on
    the local route (round 2, item 4, kept out of it because the bench's local model chose the wrong tool with them)
    are tried again with the larger model, on the same bench with `FACTS=1` (the owner, 2026-12-04).
@@ -3182,6 +3184,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   the warm-up warms the four openings. Local A–G 40 → 41, H 12 → 13 (G3, H7 right), nothing worse in outcome, but the
   first word's median 687 → 1,894 ms: the groups' openings push each other out of the server's six checkpoints (cache
   read per request 1,194 → 445 tokens). 0 real requests. Report `2026-12-05_0941_round-2-item-8-local-groups.md`.
+- **2026-12-05, item 8 measured again and closed for the Air** (0 real requests): two openings (all, and files and
+  notes joined; `local-groups` `72beb18`) kept G3 and H7 right with no outcome worse, but the first word's median was
+  1.00 s on the bench and 0.86 s in shuffled rounds (bar 0.85 s); four groups with `APC_CHECKPOINT_ENTRIES` 8 (bench
+  only) 1.34 s, peak footprint 7.12 → 7.16 GB. Not merged; retried on the Mac mini in round 5. `selfcheck-run` gets a
+  fixed clock (`selfcheck-clock`, `c177bef`, merged; LESSONS). Report `2026-12-05_1100_round-2-item-8-measured-again.md`.
 
 ## 6. Still to test
 
