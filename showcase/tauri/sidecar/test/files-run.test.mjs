@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -59,7 +59,7 @@ const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
 const log = activityLog(path.join(home, '.gg', 'sidekick'));
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const ledger = () => { try { return fs.readFileSync(path.join(home, '.gg', 'sidekick', 'ledger.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch { return []; } };
+const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
 /** What the provider was sent as tool results, in order. */
 const results = () => fs.readdirSync(dump).sort().flatMap((f) => { const m = JSON.parse(fs.readFileSync(path.join(dump, f), 'utf8')).at(-1); return Array.isArray(m?.content) ? m.content.filter((p) => p.type === 'tool_result').map((p) => (typeof p.content === 'string' ? p.content : (p.content ?? []).map((x) => x.text ?? '').join(''))) : []; });
 async function typed(text) {
@@ -78,8 +78,7 @@ try {
   await waitFor(() => results().length >= 1, 20_000, 'the briefing\'s tool result');
   assert.match(results()[0], /only in a request they typed or spoke; this one came from the app, so nothing was read/);
   assert.doesNotMatch(results()[0], /0\.61803/);
-  await waitFor(() => ledger().some((l) => l.kind === 'briefing'), 20_000, 'the briefing\'s ledger line');
-  assert.equal(ledger().find((l) => l.kind === 'briefing').fileTexts, 0);
+  assert.equal((await ledger.has((l) => l.kind === 'briefing', 'the briefing\'s ledger line', 20_000)).fileTexts, 0);
   await sleep(1500);
 
   // "Read segment.py": his words name it: read, no bubble; its text to the provider; one file text in the ledger
@@ -89,8 +88,7 @@ try {
   assert.match(results()[1], /^~\/Projects\/thesis\/segment\.py \(\d+ bytes\):\n\ndef segment\(image\):\n {4}threshold = 0\.61803/);
   assert.ok(!page(from).some((m) => m.kind === 'ask' && !m.bar), 'no bubble');
   assert.ok(page(from).some((m) => m.kind === 'agent' && m.e?.type === 'tool' && m.e.anim?.label === 'reading' && m.e.anim.detail === 'segment.py'), 'the bubble\'s tag names the file');
-  await waitFor(() => ledger().filter((l) => l.kind === 'request').length >= 1, 5000, 'the request\'s ledger line');
-  const line = ledger().filter((l) => l.kind === 'request').at(-1);
+  const line = await ledger.has((l) => l.kind === 'request', 'the request\'s ledger line');
   assert.deepEqual([line.fileTexts, line.fileChars > 50, line.noteTexts], [1, true, 0]);
 
   // "What does the loader do?": the bubble names exactly the file; a no reads nothing

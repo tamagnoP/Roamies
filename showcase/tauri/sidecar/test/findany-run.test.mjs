@@ -19,7 +19,7 @@ import readline from 'node:readline';
 import { startModel } from '../bench/fake-model.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -68,7 +68,7 @@ const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map(
 const log = activityLog(path.join(home, '.gg', 'sidekick'));
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const calls = () => (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : []);
-const ledger = () => { try { return fs.readFileSync(path.join(home, '.gg', 'sidekick', 'ledger.jsonl'), 'utf8').trim().split('\n').filter(Boolean); } catch { return []; } };
+const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -139,7 +139,7 @@ try {
   assert.match(said(from, /^I found no/).text, /^I found no file called "zzz\.pdf"\. I look by name with Spotlight in your home folder and on your drives; hidden folders, ~\/Library and the folders you excluded from Spotlight/);
   assert.ok(page(from).some((m) => m.kind === 'found' && m.close), 'the card from before went with this request');
   assert.equal(asked(), before, 'no request to either model for any of it');
-  assert.equal(ledger().length, 0, 'and no ledger line');
+  assert.equal((await ledger.settled()).length, 0, 'and no ledger line');
 
   // anything else goes the usual way
   from = out.length;

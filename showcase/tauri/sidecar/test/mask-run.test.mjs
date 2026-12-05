@@ -24,7 +24,7 @@ import { answerFor } from './mask-script.mjs';
 import { MASK_NOTE, WEB_OFF } from '../mask.mjs';
 import { everydayNotice } from '../reference.mjs';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -126,8 +126,7 @@ const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map(
 const shown = (from = 0) => page(from).map((m) => (m.kind === 'agent' && m.e?.type === 'text' ? m.e.text : m.kind === 'say' ? `\n${m.text}\n` : '')).join('');
 const log = activityLog(path.join(home, '.gg', 'sidekick'));
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const ledgerText = () => { try { return fs.readFileSync(path.join(home, '.gg', 'sidekick', 'ledger.jsonl'), 'utf8'); } catch { return ''; } };
-const ledger = () => ledgerText().trim().split('\n').filter(Boolean).map(JSON.parse);
+const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
 const replied = (from) => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'done');
 const firstText = (from) => out.slice(from).find((o) => o.m.type === 'ui' && o.m.msg?.kind === 'agent' && o.m.msg.e?.type === 'text')?.at;
 async function typed(text) {
@@ -161,7 +160,7 @@ try {
   assert.match(note, /Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./); assert.doesNotMatch(note, /Person|Organisation 1|Project 1|Term 1/);
   assert.match(shown(from), /Saved the note "Zorbina Quell figures"(?:, sir)?\./, 'the line worded by code after the note (the owner\'s second queue, item 4), from the result in his words'); assert.doesNotMatch(shown(from), /Person 2|Project 1|Organisation 1/);
   assert.ok(page(from).some((m) => m.kind === 'agent' && m.e?.type === 'tool'), 'the tool tag');
-  const noteLine = ledger().filter((l) => l.kind === 'request').at(-1);
+  const noteLine = await ledger.has((l) => l.kind === 'request', 'the note request\'s ledger line');
   assert.ok(noteLine.swaps >= 4 && noteLine.swapsBack >= 5, `the ledger counts the swaps (${noteLine.swaps}, ${noteLine.swapsBack})`); // the owner's second queue, item 4: no second call, so no reply to swap back (it was 7 with one)
 
   // spoken: a note read; its text goes masked; the reply in his words
@@ -244,7 +243,7 @@ try {
   // what is kept on the Mac: in his words; the log and the ledger: no word
   assert.match(sessionsText(), /Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./);
   assert.match(sessionsText(), /The file says Fennick Labs owns the Halyard data\./);
-  assert.deepEqual(leaks(await log.settled()), [], 'the log'); assert.deepEqual(leaks(ledgerText()), [], 'the ledger');
+  assert.deepEqual(leaks(await log.settled()), [], 'the log'); assert.deepEqual(leaks(await ledger.settledText()), [], 'the ledger');
   assert.doesNotMatch(await log.settled(), /Person \d|Organisation \d|Project \d|Term \d/, 'nor a stand-in');
   const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
   assert.deepEqual(state.masks.numbers.other, { quellium: 1, gorvane: 2, samples: 3 });

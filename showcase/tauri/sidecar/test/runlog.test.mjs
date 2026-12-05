@@ -9,17 +9,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { activityLog, count, SETTLE_MS } from './runlog.mjs';
+import { activityLog, count, ledgerOf, SETTLE_MS } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const read = (rel) => fs.readFileSync(path.join(SIDECAR, rel), 'utf8');
 const files = fs.readdirSync(path.join(SIDECAR, 'test')).filter((f) => f.endsWith('.mjs') && f !== 'runlog.mjs').map((f) => `test/${f}`);
-const starters = files.filter((f) => /spawn\(process\.execPath, \[(?:\.\.\.pre, )?(?:'sidekick\.mjs'|script)\]/.test(read(f)));
+const starters = files.filter((f) => /spawn\(process\.execPath, \[(?:\.\.\.pre, |'--import', CLOCK, )?(?:'sidekick\.mjs'|script)\]/.test(read(f)));
 assert.ok(starters.length >= 25, `the run tests that start the sidecar are found (${starters.length})`);
 const LOGS_DIR = /(?:[,(]\s*'logs'\s*\))|(?:\/logs\b)|logText/;
 for (const f of starters) {
   assert.doesNotMatch(read(f), LOGS_DIR, `${f} reads the activity log itself: use activityLog from test/runlog.mjs`);
 }
+// The owner, 2026-12-05: the ledger the same way (mask-run had read a request's line before it was written).
+for (const f of starters) assert.doesNotMatch(read(f), /ledger\.jsonl/, `${f} reads the ledger itself: use ledgerOf from test/runlog.mjs`);
+assert.ok(starters.filter((f) => /ledgerOf\(/.test(read(f))).length >= 10, 'the run tests that read the ledger use ledgerOf');
 const readers = starters.filter((f) => /from '\.\/runlog\.mjs'/.test(read(f)));
 assert.ok(readers.length >= 25, `the run tests that read the log use runlog.mjs (${readers.length})`);
 for (const f of readers) assert.match(read(f), /activityLog\((?:path\.join\(home, '\.gg', 'sidekick'\)|sideDir|side_)\)/, `${f}: the log of its own throwaway home`);
@@ -60,7 +63,16 @@ try {
 
   // a line that never comes: has fails, naming what it waited for and the log's last lines
   await assert.rejects(log.has(/ company \{/, 'company on', 300), (e) => /^company on \(the log: .*welcome_skipped/.test(e.message));
+
+  // the ledger: a line on its way is found by waiting; settled() holds one written just after the call
+  const led = ledgerOf(dir), lf = path.join(dir, 'ledger.jsonl');
+  for (const k of Object.keys(led)) { const r = k === 'waitFor' ? led.waitFor(() => true, 0, k) : k === 'has' ? led.has(() => true, k, 0).catch(() => null) : led[k](); assert.ok(r instanceof Promise, `ledger ${k} gives a promise`); await r; }
+  setTimeout(() => fs.appendFileSync(lf, `${JSON.stringify({ kind: 'request', where: 'provider', swaps: 4 })}\n`), 300);
+  assert.equal((await led.has((l) => l.kind === 'request', 'the request')).swaps, 4);
+  setTimeout(() => fs.appendFileSync(lf, `${JSON.stringify({ kind: 'briefing', where: 'provider' })}\n`), 150);
+  assert.equal((await led.settled()).length, 2);
+  await assert.rejects(led.has((l) => l.kind === 'pi', 'a pi line', 300), (e) => /^a pi line \(the ledger: request\/provider \/ briefing\/provider\)/.test(e.message));
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }
-console.log('run tests read the activity log through runlog.mjs: passed');
+console.log('run tests read the activity log and the ledger through runlog.mjs: passed');

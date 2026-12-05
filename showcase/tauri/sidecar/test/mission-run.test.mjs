@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -55,7 +55,7 @@ for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), 
 const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const anthropic = await standIn();
 const dir = path.join(home, 'Documents', 'roamies-pi'), configFile = path.join(home, '.gg', 'sidekick.json'), settingsFile = path.join(dir, 'settings.json');
-const ledgerFile = path.join(home, '.gg', 'sidekick', 'ledger.jsonl');
+const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
 fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
@@ -91,7 +91,7 @@ async function typed(text) {
 }
 const pages = (from = 0) => out.slice(from).filter((o) => o.type === 'mission' && o.msg?.kind === 'page').map((o) => o.msg.page);
 const told = (from, type) => out.slice(from).filter((o) => o.type === type).length;
-const files = () => [configFile, settingsFile, ledgerFile, path.join(home, '.gg', 'auth.json')].map((f) => (fs.existsSync(f) ? `${f}:${fs.statSync(f).mtimeMs}:${fs.readFileSync(f, 'utf8').length}` : `${f}:none`)).join('|');
+const files = () => [configFile, settingsFile, path.join(home, '.gg', 'auth.json')].map((f) => (fs.existsSync(f) ? `${f}:${fs.statSync(f).mtimeMs}:${fs.readFileSync(f, 'utf8').length}` : `${f}:none`)).join('|');
 let timer = null;
 try {
   await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
@@ -115,7 +115,7 @@ try {
   await sleep(1500);
 
   // ---- open, every page, the timer: no request, no ledger line, no file written
-  const bodies = anthropic.bodies.length, before = files(), ledgerBefore = fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8') : '';
+  const bodies = anthropic.bodies.length, before = files(), ledgerBefore = await ledger.settledText();
   from = out.length;
   tell({ type: 'mission_open', page: 'overview' });
   await waitFor(() => pages(from).length >= 1, 3000, 'the Overview');
@@ -167,7 +167,7 @@ try {
   await waitFor(() => said(from).some((t) => /This is how I sound/.test(t)), 3000, 'the test line');
   await sleep(800);
   assert.equal(anthropic.bodies.length, bodies, 'no request: opening, pages, timer, controls');
-  assert.equal(fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8') : '', ledgerBefore, 'no ledger line');
+  assert.equal(await ledger.settledText(), ledgerBefore, 'no ledger line');
   assert.equal(files(), before, 'no file written: sidekick.json, settings.json, the ledger, auth.json');
   assert.ok(!fs.existsSync(opened) || !/passwd/.test(fs.readFileSync(opened, 'utf8')), 'a name not on the list opens nothing');
   assert.ok(!/rm_rf/.test(await log.settled()), 'an unknown control isn\'t even logged');

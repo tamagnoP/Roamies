@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,7 +48,7 @@ const log = activityLog(side_);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text).join('\n');
-const ledger = () => { const f = path.join(side_, 'ledger.jsonl'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []; };
+const ledger = ledgerOf(side_);
 const doneLines = (t) => t.split('\n').filter((l) => / request_done \{/.test(l)).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
 async function typed(text) {
   const from = out.length;
@@ -69,23 +69,23 @@ try {
   await log.has(/ late_usage \{"calls":1\}/, 'its model call counted after the stop');
   const [ended] = doneLines(t);
   assert.deepEqual([ended.calls, ended.in], [1, 40], `the request's own call and tokens, not 0 (${JSON.stringify(ended)})`);
-  await waitFor(() => ledger().some((l) => l.kind === 'request'), 5000, 'its ledger line');
-  const line = ledger().find((l) => l.kind === 'request');
+  const line = await ledger.has((l) => l.kind === 'request', 'its ledger line');
   assert.deepEqual(line.tokens, { new: 40, cacheRead: 0, cacheWrite: 0, out: 0 }, 'the ledger has what it sent');
 
   // "What left the Mac today?" counts them
   const from = await typed('What left the Mac today?');
   await waitFor(() => /Sent to /.test(said(from)), 8000, 'the answer by code');
   const sent = Number(/; ([\d,]+) tokens sent/.exec(said(from))?.[1]?.replace(/,/g, ''));
-  const total = ledger().filter((l) => l.where === 'provider' && l.kind !== 'pi').reduce((a, l) => a + l.tokens.new + l.tokens.cacheRead + l.tokens.cacheWrite, 0);
+  const total = (await ledger.settled()).filter((l) => l.where === 'provider' && l.kind !== 'pi').reduce((a, l) => a + l.tokens.new + l.tokens.cacheRead + l.tokens.cacheWrite, 0);
   assert.ok(sent >= 40 && sent === total, `counted (${sent} of ${total})`);
 
   // a request that ends by itself: counted once, as before
-  const before = ledger().filter((l) => l.kind === 'request').length;
+  const before = (await ledger.settled()).filter((l) => l.kind === 'request').length;
   await typed('Say hello.');
   const t2 = await waitFor((x) => doneLines(x).length >= 2, 20_000, 'the second request ended');
   assert.deepEqual([doneLines(t2)[1].calls, doneLines(t2)[1].in], [1, 40], 'one call, its tokens once');
-  assert.equal(ledger().filter((l) => l.kind === 'request').length, before + 1);
+  await ledger.waitFor((L) => L.filter((l) => l.kind === 'request').length === before + 1, 5000, 'one more request line');
+  assert.equal((await ledger.settled()).filter((l) => l.kind === 'request').length, before + 1);
   assert.equal((await log.settled()).match(/ late_usage /g).length, 1, 'nothing late when nothing was stopped');
   assert.ok(!/ uncaught| unhandled/.test(await log.settled()), 'nothing uncaught');
   console.log('a request an action tool ends, counted in the ledger (Claude\'s route), the sidecar run: passed');

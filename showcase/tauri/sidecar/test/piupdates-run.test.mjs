@@ -19,7 +19,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { answerFor } from './mask-script.mjs';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -128,7 +128,7 @@ async function run(route) {
   const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
   const log = activityLog(path.join(home, '.gg', 'sidekick'));
   const waitFor = (ok, ms, what) => log.waitFor(ok, ms, `${route}: ${what}`);
-  const ledger = () => { try { return fs.readFileSync(path.join(home, '.gg', 'sidekick', 'ledger.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch { return []; } };
+  const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
   const sent = () => (route === 'cc' ? (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean) : []) : bodies);
   const isMain = (raw) => (route === 'cc' ? JSON.parse(raw).tools.length > 0 : (JSON.parse(raw).tools ?? []).length > 0);
   async function typed(text) {
@@ -163,7 +163,7 @@ async function run(route) {
     const fb = updateLines.find((u) => u.how === 'fallback');
     assert.ok(fb && fb.why === 'command' && fb.events.includes('removed') && fb.events.includes('network') && fb.events.includes('pushed'), `${route}: an answer with a command gave code's own sentence (${JSON.stringify(updateLines)})`);
     assert.ok(updateLines.every((u) => u.route === 'provider'));
-    assert.ok(ledger().filter((l) => l.kind === 'piUpdate').length === updateLines.length, 'each update is one request in the ledger');
+    await ledger.waitFor((L) => L.filter((l) => l.kind === 'piUpdate').length === updateLines.length, 5000, 'each update is one request in the ledger');
     assert.ok(!/ pi_update \{"ms"[^\n]*(taking shape|pandas|config)/.test(await log.settled()), 'the log has no sentence or name');
 
     // the closing summary: worded, every event said (code's lines for those left out), then pi's reply
@@ -173,7 +173,8 @@ async function run(route) {
     assert.equal(s, 'The Halyard report is finished, with a bar chart rather than a table. Do you want the raw numbers added too? I\'ve installed 1 package: pandas. I\'ve deleted old.csv and scratch.txt. I\'ve also changed config.yaml, which you didn\'t name. One command went online, to example.com. I\'ve pushed the main branch to origin.');
     const sl = JSON.parse((await log.settled()).split('\n').find((l) => / pi_summary /.test(l)).replace(/^\S+ pi_summary /, ''));
     assert.deepEqual([sl.how, sl.added, sl.events], ['worded', 5, ['install', 'unnamed', 'removed', 'network', 'pushed', 'removed']]);
-    assert.equal(ledger().filter((l) => l.kind === 'piSummary').length, 1);
+    await ledger.has((l) => l.kind === 'piSummary', 'the summary\'s ledger line');
+    assert.equal((await ledger.settled()).filter((l) => l.kind === 'piSummary').length, 1);
     assert.equal(mainBefore(), mainAtEnd, 'no chat turn for the summary');
     const order = page(from).filter((m) => m.kind === 'say').map((m) => m.text);
     assert.ok(order.findIndex((t) => /report is finished/.test(t)) < order.findIndex((t) => /^Here's what pi came back with/.test(t)), 'the summary, then pi\'s reply');

@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,7 +51,7 @@ const log = activityLog(side_);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text).join('\n');
-const ledger = () => { const f = path.join(side_, 'ledger.jsonl'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []; };
+const ledger = ledgerOf(side_);
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -69,8 +69,7 @@ try {
   await waitFor(() => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').length >= 5, 20_000, 'the answer streaming');
   tell({ type: 'menu', id: 'stop' });
   await log.has(/ estimated_usage \{"calls":1,"in":\d+,"out":\d+\}/, 'the stopped call estimated');
-  await waitFor(() => ledger().some((l) => l.kind === 'request'), 8000, 'its ledger line');
-  const line = ledger().find((l) => l.kind === 'request');
+  const line = await ledger.has((l) => l.kind === 'request', 'its ledger line', 8000);
   const sent = provider.find((r) => !r.fold && r.stream);
   assert.ok(line.estimate, `the line has its estimate (${JSON.stringify(line)})`);
   assert.equal(line.estimate.calls, 1);
@@ -85,11 +84,10 @@ try {
 
   // a request that ends by itself: no estimate
   process.env.REPLY_CHARS = '0';
-  const n0 = ledger().filter((l) => l.kind === 'request').length;
+  const n0 = (await ledger.settled()).filter((l) => l.kind === 'request').length;
   const again = await typed('Say hello.');
   await waitFor(() => page(again).some((m) => m.kind === 'agent' && m.e?.type === 'done'), 30_000, 'the second answer');
-  await waitFor(() => ledger().filter((l) => l.kind === 'request').length > n0, 8000, 'its ledger line');
-  assert.equal(ledger().filter((l) => l.kind === 'request').at(-1).estimate, undefined, 'a call that reported its tokens is not estimated');
+  assert.equal((await ledger.waitFor((L) => L.filter((l) => l.kind === 'request').length > n0, 8000, 'its ledger line')).filter((l) => l.kind === 'request').at(-1).estimate, undefined, 'a call that reported its tokens is not estimated');
   assert.equal((await log.settled()).match(/ estimated_usage /g).length, 1, 'nothing estimated when nothing was stopped');
   assert.ok(!/ uncaught| unhandled/.test(await log.settled()), 'nothing uncaught');
   console.log('a Stop mid-call on the API route, counted as an estimate, the sidecar run: passed');

@@ -278,3 +278,21 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   with `BENCH_NOW`, loaded with `--import`) and reckons its own dates from that fixed time; never a guard that waits.
   When the test starts the sidecar more than once, each start's clock goes on from the test's elapsed time: a clock
   set back to the same time at each start made the second start say nothing.
+
+## A run test that read the ledger before it was written (round 2, the end-to-end pass, 2026-12-05)
+
+- **What went wrong:** `test/mask-run.test.mjs` failed one full run in three with "reading 'swaps'": it read the note
+  request's ledger line once, right after the reply, and the line wasn't there yet.
+- **Why:** the ledger is written after a promise, like the activity log, and the 2026-12-03 rule (`test/runlog.mjs`)
+  covered the log only; ten run tests still read `ledger.jsonl` themselves.
+- **Do differently:** run tests read the ledger only through `ledgerOf` in `test/runlog.mjs` (waitFor, has, settled);
+  `test/runlog.test.mjs` fails when a test that starts the sidecar names `ledger.jsonl`.
+
+## A failure reported from a stand-in set up unlike the check (round 2, the end-to-end pass, 2026-12-05)
+
+- **What went wrong:** the pass reported "no Close it in Super Productivity too? bubble" (fixes after installing,
+  check 8) as a failure; the check makes the to-do in Roamies, and the pass's harness had made it in the stand-in Super
+  Productivity, where a task taken over gets a different line by design (2026-11-19).
+- **Why:** the harness's starting list was reused for every check without reading each check's own "Before".
+- **Do differently:** set each check up as its text says (who made the to-do, where), and before reporting a failure,
+  rerun it once set up that way.

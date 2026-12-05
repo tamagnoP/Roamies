@@ -4,6 +4,9 @@
 // waits for is in the log, and settled() gives the log once nothing has been added to it for SETTLE_MS (for a line
 // that must be absent, or a count). There is no synchronous read; test/runlog.test.mjs fails when a run test reads
 // the log any other way.
+// The ledger (`ledger.jsonl`, ledger.mjs) is written the same way, after a promise: a run test reads it only through
+// ledgerOf, with the same waitFor, has and settled, which give its lines parsed (settledText: its text). Added after
+// mask-run read a request's line before it was written (the owner, 2026-12-05).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,5 +53,38 @@ export function activityLog(dir) {
         t = u;
       }
     },
+  };
+}
+/** dir: the sidecar's data folder. The ledger's lines, parsed, read only by waiting (as activityLog). */
+export function ledgerOf(dir) {
+  const file = path.join(dir, 'ledger.jsonl');
+  const text = () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
+  const lines = (t) => t.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const brief = (L) => L.slice(-6).map((l) => `${l.kind}/${l.where}`).join(' / ');
+  const quiet = async () => {
+    const t0 = Date.now();
+    let t = text();
+    for (;;) {
+      await sleep(SETTLE_MS);
+      const u = text();
+      if (u === t || Date.now() - t0 > SETTLE_MAX_MS) return u;
+      t = u;
+    }
+  };
+  return {
+    /** Waits until ok(the lines) holds, ms at most, then gives the lines; fails with what and the last lines' kinds. */
+    async waitFor(ok, ms, what) {
+      const t0 = Date.now();
+      let L = lines(text());
+      while (!ok(L) && Date.now() - t0 < ms) { await sleep(100); L = lines(text()); }
+      assert.ok(ok(L), `${what} (the ledger: ${brief(L)})`);
+      return L;
+    },
+    /** Waits until a line for which pred holds is there; → that line (the last such). */
+    async has(pred, what = 'a ledger line', ms = 5000) { return (await this.waitFor((L) => L.some(pred), ms, what)).findLast(pred); },
+    /** The lines once nothing has been added for SETTLE_MS (for a count, or a line that must be absent). */
+    async settled() { return lines(await quiet()); },
+    /** The text once settled, for a comparison or a search. */
+    settledText: quiet,
   };
 }

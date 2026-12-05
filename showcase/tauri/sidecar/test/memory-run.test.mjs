@@ -20,7 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, ledgerOf } from './runlog.mjs';
 import { dayWords } from '../when.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
@@ -77,7 +77,7 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'memory-run-'
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const anthropic = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi'), side_ = path.join(home, '.gg', 'sidekick'), memFile = path.join(side_, 'memory.json'), ledgerFile = path.join(side_, 'ledger.jsonl');
+const dir = path.join(home, 'Documents', 'roamies-pi'), side_ = path.join(home, '.gg', 'sidekick'), memFile = path.join(side_, 'memory.json'), ledgerLines = ledgerOf(side_);
 fs.mkdirSync(side_, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
@@ -179,7 +179,7 @@ try {
   await log.has(/ fact_dropped \{"why":"testing","n":1\}/); await log.has(/ fact_replaced \{"n":1\}/);
 
   // ---- Mission Control, Memory: shown with his form of address; Keep and Forget; no request, no ledger line
-  const reqs = bodies.length + sides.length, ledger = fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8') : '';
+  const reqs = bodies.length + sides.length, ledger = await ledgerLines.settledText();
   from = out.length;
   tell({ type: 'mission_open', page: 'memory' });
   await waitFor(() => pages(from).some((p) => p.id === 'memory'), 3000, 'the Memory page');
@@ -199,7 +199,7 @@ try {
   await waitFor(() => !fact('f3'), 3000, 'his Forget deletes for good');
   await sleep(500);
   assert.equal(bodies.length + sides.length, reqs, 'no request');
-  assert.equal(fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8') : '', ledger, 'no ledger line');
+  assert.equal(await ledgerLines.settledText(), ledger, 'no ledger line');
   assert.ok(!mem().oldList, 'not gone through yet: one is still on the list');
   tell({ type: 'mission_act', act: 'fact_forget', id: 'f4', confirmed: true }); // (Keep would bring it back beside the one that replaced it: a look-alike pair, listed)
   await waitFor(() => Number.isFinite(mem().oldList?.doneAt), 3000, 'the list gone through');

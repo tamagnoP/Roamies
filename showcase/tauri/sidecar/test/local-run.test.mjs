@@ -18,7 +18,7 @@ import readline from 'node:readline';
 import { startModel } from '../bench/fake-model.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -56,7 +56,7 @@ const beat = () => tell({ type: 'presence', idle: 1, mic: false, net });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
 const log = activityLog(path.join(home, '.gg', 'sidekick'));
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const ledger = () => { try { return fs.readFileSync(path.join(home, '.gg', 'sidekick', 'ledger.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch { return []; } };
+const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -92,7 +92,7 @@ try {
   const r1 = said(from, /local model/);
   assert.match(r1.text, /^Claude can't be reached, so the local model on this Mac is answering\. /); assert.equal(r1.tag, 'local');
   assert.equal(provider.length, sent, 'nothing to the provider');
-  assert.ok(ledger().some((l) => l.kind === 'warmup' && l.where === 'mac') && ledger().some((l) => l.kind === 'request' && l.where === 'mac' && !l.private));
+  await ledger.waitFor((L) => L.some((l) => l.kind === 'warmup' && l.where === 'mac') && L.some((l) => l.kind === 'request' && l.where === 'mac' && !l.private), 5000, 'the warm-up and the request on the Mac');
   // measuring is on: a timing line for it (numbers and tool names), and the shell is asked for memory
   await waitFor((t) => /timing \{"route":"local"/.test(t), 15_000, 'the timing line');
   assert.ok(out.some((o) => o.m.type === 'measure_memory'), 'the shell is asked');
@@ -126,7 +126,7 @@ try {
   await typed('What should I say to the doctor?');
   await waitFor(() => said(from, /private answer/), 20_000, 'the private reply');
   assert.equal(said(from, /private answer/).tag, 'local · private');
-  assert.ok(ledger().some((l) => l.kind === 'request' && l.where === 'mac' && l.private === true));
+  await ledger.has((l) => l.kind === 'request' && l.where === 'mac' && l.private === true, 'the private request on the Mac');
   assert.equal(provider.length, before, 'online, and still nothing to the provider');
   // a reminder made in private mode carries the mark (made by code, no model call)
   from = out.length;
@@ -180,7 +180,7 @@ try {
   await waitFor(() => replied(from), 20_000, 'a reply about something else');
   assert.ok(!page(from).some((m) => m.kind === 'agent' && /private to-do/.test(m.e?.text ?? '')), 'no line after a reply that gives no list or count');
   // nothing private in the log or the ledger
-  assert.doesNotMatch((await log.settled()) + JSON.stringify(ledger()), /doctor|clinic/);
+  assert.doesNotMatch((await log.settled()) + (await ledger.settledText()), /doctor|clinic/);
   console.log('which model answers, the sidecar run: passed');
 } finally {
   clearInterval(timer);

@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -84,7 +84,7 @@ fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
 // pi's records: one hand-off yesterday, one today, both finished
 const day = (plus) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 for (const [plus, name] of [[-1, '_101500'], [0, '_000100']]) fs.writeFileSync(path.join(dir, 'log', `${day(plus)}${name}.jsonl`), `${JSON.stringify({ type: 'roamies_handoff', mode: 'read', prompt: 'Look at the data.' })}\n${JSON.stringify({ type: 'roamies_result', status: 'done' })}\n`);
-const memFile = path.join(sideDir, 'memory.json'), ledgerFile = path.join(sideDir, 'ledger.jsonl');
+const memFile = path.join(sideDir, 'memory.json');
 fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [
   { id: 'c_open', text: 'Grant slides', due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' },
   { id: 'c_priv', text: 'Dentist appointment', due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', private: true },
@@ -106,7 +106,7 @@ const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
 const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const log = activityLog(sideDir);
-const ledger = () => (fs.existsSync(ledgerFile) ? fs.readFileSync(ledgerFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const ledger = ledgerOf(sideDir);
 const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const doneLines = (t) => t.split('\n').filter((l) => / request_done \{/.test(l)).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
@@ -129,7 +129,8 @@ try {
   assert.match(shown(from), /^Here it is\.\n\nYour list is on screen(?:, sir)?\.$/, shown(from));
   assert.deepEqual([doneLines(await log.settled())[0].calls, doneLines(await log.settled())[0].tools], [1, 1]);
   await log.has(/ one_call \{"tool":"show_list","ended":true\}/);
-  assert.equal(ledger().filter((l) => l.kind === 'request').length, 1, 'one ledger line, as before');
+  await ledger.has((l) => l.kind === 'request', 'the request\'s ledger line');
+  assert.equal((await ledger.settled()).filter((l) => l.kind === 'request').length, 1, 'one ledger line, as before');
 
   // ---- two tools in one call: the model reads the results (two calls)
   from = await ask('show my list and the matrix', 2);
@@ -161,7 +162,7 @@ try {
   assert.doesNotMatch(lastUser(6), /The app's note on your last request/, 'told once');
   assert.doesNotMatch(shown(from), /Dentist/); await log.has(/ tool_done \{[^\n]*"name":"update_commitment"/); assert.doesNotMatch(await log.settled(), / one_call \{"tool":"update_commitment"/, 'not even weighed');
   assert.equal(mem().commitments.find((c) => c.id === 'c_priv').status, 'done');
-  const bodiesBefore = anthropic.bodies.length, ledgerBefore = ledger().length;
+  const bodiesBefore = anthropic.bodies.length, ledgerBefore = (await ledger.settled()).length;
 
   // ---- the briefings worded by code: no request, no ledger line
   from = out.length;
@@ -173,7 +174,7 @@ try {
   await waitFor((t) => / briefing \{"kind":"evening","words":"plain"\}/.test(t), 75_000, 'the evening briefing');
   await waitFor(() => said(from).some((t) => /Pi was asked for 1 thing today: 1 finished\./.test(t)), 5000, 'its line');
   await sleep(500);
-  assert.equal(anthropic.bodies.length, bodiesBefore, 'no request'); assert.equal(ledger().length, ledgerBefore, 'no ledger line');
+  assert.equal(anthropic.bodies.length, bodiesBefore, 'no request'); assert.equal((await ledger.settled()).length, ledgerBefore, 'no ledger line');
   const given = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).briefings;
   assert.ok(given?.morning && given?.evening, 'both marked given');
 
