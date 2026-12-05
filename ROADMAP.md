@@ -3192,6 +3192,18 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   1.00 s on the bench and 0.86 s in shuffled rounds (bar 0.85 s); four groups with `APC_CHECKPOINT_ENTRIES` 8 (bench
   only) 1.34 s, peak footprint 7.12 → 7.16 GB. Not merged; retried on the Mac mini in round 5. `selfcheck-run` gets a
   fixed clock (`selfcheck-clock`, `c177bef`, merged; LESSONS). Report `2026-12-05_1100_round-2-item-8-measured-again.md`.
+- **2026-12-05, round 2: fixes after the end-to-end pass** (branch `fixes-after-pass-2`, merged into `round-2`; report
+  `2026-12-05_1735_round-2-fixes-after-pass-2.md`). The owner's answers on item 9: the review update and the drop were
+  bugs, code asking a length for "book a meeting with Anna about …" is wanted (check updated). Built: words after a key
+  press that aren't the open question's answer close it and are a new request; a request's question waits
+  `limits.questionSeconds` (120; 30 to 600); the review update lists what was rescheduled, moved or let go; the matrix
+  by code; "At 5, or for 5 minutes?" for a bare number in a block's change (both routes; new bench set N); two or three
+  new entries in one Claude turn shown together and saved on one yes; a bare hour on a later day is 7 to 11 morning, 12
+  to 6 afternoon; stored titles in code's question; a title for an id gets code's line; the handover starts with the
+  first request whatever answers it; a replaced local reply logs whether it claimed a change; run tests read the ledger
+  through `runlog.mjs`. The drop's bubble (failure 2) was a harness set-up: it comes for a to-do Roamies made. The tray
+  keys were the pass's own settings. 33 real requests. Local bench: A to H unchanged, N 2 → 5 of 6; Claude: A to H 39 →
+  40 of 42, N 5 of 6.
 
 ## 6. Still to test
 
