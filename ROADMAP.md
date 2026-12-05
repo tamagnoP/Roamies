@@ -3210,7 +3210,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   overlap, move it or a second one, which Friday), files' "read this file?", forget and lift; no answer: nothing done,
   "No answer, so nothing was changed.", the request ends, the question isn't kept. pi's Send bubble unchanged. Run test
   `questionlimit-run`. 31 real requests. Local A to H identical, N 5 of 6; Claude A to H 40 → 39 of 42 (G5, a file read,
-  not through the changed code: noise), N 5 → 6 of 6. Reported in the summary, `2026-12-05_2026_round-2-summary.md`.
+  not through the changed code: noise), N 5 → 6 of 6. Reported in the summary, `2026-12-05_2028_round-2-summary.md`.
+- **2026-12-05, round 2, item 10: the summary** (branch `summary`, merged into `round-2`; report
+  `2026-12-05_2028_round-2-summary.md`). A row per item; merged: items 1 to 7, 9's fixes and `selfcheck-clock`; patches:
+  `lookup-direct` (feature 46), `local-groups` (round 5); the bench at round 2's start (rescored) and now on both routes;
+  the three settings round 2 added (`limits.questionSeconds` 120, `claude.confirmChanges` true, `tools.core`); the
+  owner's checks as one script, spoken first. 740 real requests in round 2. Waits for his live test of `next`.
 
 ## 6. Still to test
 
