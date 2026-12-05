@@ -3192,6 +3192,13 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   1.00 s on the bench and 0.86 s in shuffled rounds (bar 0.85 s); four groups with `APC_CHECKPOINT_ENTRIES` 8 (bench
   only) 1.34 s, peak footprint 7.12 → 7.16 GB. Not merged; retried on the Mac mini in round 5. `selfcheck-run` gets a
   fixed clock (`selfcheck-clock`, `c177bef`, merged; LESSONS). Report `2026-12-05_1100_round-2-item-8-measured-again.md`.
+- **2026-12-05, round 2, item 9: the end-to-end pass on `round-2`** (branch `tests-run-3`, report only, nothing fixed;
+  `2026-12-05_1453_round-2-item-9-end-to-end-pass.md`): 325 checks of TESTS.md in throwaway homes with a stand-in Super
+  Productivity, the real Gemma for turn 3; 206 passed, 44 partly, 6 failed, 69 need the owner. 31 real requests on his
+  Claude sign-in, transcripts deleted. Failed: the review update's "Nothing has changed" after reschedules, no "Close it
+  in Super Productivity too?" after a drop, the matrix answer, a memory pass that kept no fact, code asking a length for
+  "book a meeting with Anna about …", and "actually make it 5" read as 5 minutes. `test:all` on `912b2fa`: `mask-run`
+  failed once (a race in the test reading the ledger), the rest passed; `cargo test` 36.
 
 ## 6. Still to test
 
