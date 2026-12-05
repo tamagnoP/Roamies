@@ -3177,6 +3177,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   and done, with the same yes; E5 stays scored "asked" (bench README). Bench: local identical task by task; Claude's
   A–G 38 → 39 (D5 noise; F4 askedRight, the fix measured in item 7's rerun), requests 27 → 27, 27 real requests.
   test:all EXIT 0, cargo test 36.
+- **2026-12-05, round 2, item 8 (the local tool groups) kept as a patch** (branch `local-groups`, `c022541`, not
+  merged): code picks calendar, notes or files by the catalogue's words (`groups`), all when none or more than one;
+  the warm-up warms the four openings. Local A–G 40 → 41, H 12 → 13 (G3, H7 right), nothing worse in outcome, but the
+  first word's median 687 → 1,894 ms: the groups' openings push each other out of the server's six checkpoints (cache
+  read per request 1,194 → 445 tokens). 0 real requests. Report `2026-12-05_0941_round-2-item-8-local-groups.md`.
 
 ## 6. Still to test
 
