@@ -7,7 +7,10 @@
 //   2. A restart the same day, and the voice helper stops for good: only the voice helper is said.
 //   3. A new day (state.json's record of what was said, from the day before): all three said again.
 //   4. settings.json with a stray letter: the self-check says nothing of its own (the settings say themselves).
-// Clock-driven settings are off or far away (LESSONS.md). No real model request is made.
+// Clock-driven settings are off or far away (LESSONS.md). The sidecar's clock is fixed: it starts at Wednesday
+// 25 November 2026, 14:05 (bench/clock.mjs, loaded with --import) and each start goes on from there with the test's
+// time, so the hour of the run can't matter (it failed once
+// across midnight, 2026-12-04). No real model request is made.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,8 +24,8 @@ import { activityLog } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 8 * 60_000) await sleep(left + 30_000); }
-{ const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (m >= 3 * 60 + 50 && m < 4 * 60 + 10) await sleep((4 * 60 + 10 - m) * 60_000); } // away from the 04:00 day turn
+const CLOCK = new URL('../bench/clock.mjs', import.meta.url).pathname, NOW = new Date(2026, 10, 25, 14, 5).getTime(), T0 = Date.now();
+const clockNow = () => String(NOW + (Date.now() - T0)); // each start goes on from where the last one was
 
 const bodies = [];
 const server = http.createServer((req, res) => { let raw = ''; req.on('data', (d) => { raw += d; }).on('end', () => { bodies.push(raw); res.writeHead(500); res.end(); }); });
@@ -54,7 +57,7 @@ const out = [];
 let side, permsAsked = 0;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
 function start() {
-  side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+  side = keepErr(spawn(process.execPath, ['--import', CLOCK, 'sidekick.mjs'], { cwd: SIDECAR, env: { ...env, BENCH_NOW: clockNow() }, stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => {
     let m; try { m = JSON.parse(l); } catch { return; }
     out.push(m);
@@ -121,12 +124,11 @@ try {
   await log.has(/ self_check \{"n":3,"kinds":\["voiceHelper","screen","vault"\]\}\n/);
   clearInterval(timer); await stop();
 
-  // ---- 3. a new day: what state.json says was said, as if said the day before (calendar.dayTurnsAt can't be moved
-  // past the afternoon: it is at most calendar.dayStart); all three again
+  // ---- 3. a new day: what state.json says was said, as if said the day before the sidecar's fixed day; all three again
   const st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
   assert.deepEqual(Object.keys(st.selfCheck.said).sort(), ['screen', 'vault', 'voiceHelper'], 'kept by kind');
   assert.ok(Object.values(st.selfCheck.said).every((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)), 'with the day only');
-  const y = new Date(Date.now() - 864e5);
+  const y = new Date(NOW - 864e5); // the day before the sidecar's (fixed) day
   for (const k of Object.keys(st.selfCheck.said)) st.selfCheck.said[k] = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(st));
   await boot();

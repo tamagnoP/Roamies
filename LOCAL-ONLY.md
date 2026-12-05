@@ -3025,8 +3025,9 @@ request fails with a network error before any reply; and in private mode. A slow
     on Claude's route (the real sidecar in a throwaway home, with stand-ins for Super Productivity and for `open`, so
     no app is started; a stand-in Anthropic unless `REAL=1`, which signs in through the claude program and stops at
     `MAX` requests, 40 by default). Per task: right, asked, saved wrong or a miss, the tokens and the times.
-  - `clock.mjs`: loaded with `node --import` only by `both.mjs` into the sidecar it starts, so the sets' day is "now"
-    there. `BENCH_NOW` is on `TEST_ONLY_ENV` all the same.
+  - `clock.mjs`: loaded with `node --import` only by `both.mjs` and `test/selfcheck-run.test.mjs` (a fixed day, so
+    the hour of the run can't matter) into the sidecar they start, so the given day is "now" there. `BENCH_NOW` is on
+    `TEST_ONLY_ENV` all the same.
   - The voice helper's bench: `voice/bench.swift` is compiled only with `-D ROAMIES_BENCH`, which `build.rs` passes
     only in debug builds, into a separate binary, `src-tauri/target/voice-bench/roamies-voice-bench`, never into
     `binaries/`, so no helper Roamies starts or bundles has it, debug or release. `--bench-status` reads the speech

@@ -266,3 +266,15 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Why:** a branch that waits for the owner was pushed before its base was final, and kept on top of it by rebasing.
 - **Do differently:** push a branch that waits on top of another only once the base is merged and final; to bring it
   up to date after that, merge the base into it, never rebase a pushed branch.
+
+## A run test that waited for the clock instead of fixing it (round 2, item 8, 2026-12-05)
+
+- **What went wrong:** `test/selfcheck-run.test.mjs` failed in a full run that crossed midnight ("said again on the
+  new day"); alone, in the morning, it passed.
+- **Why:** step 3 wrote "the day before" by the calendar date, and between 00:00 and 04:00 that date is still the
+  sidecar's day (its day turns at 04:00). The test's guards waited only near midnight at its start and near 04:00, and
+  its step 3 came just after midnight: the hour of the run decided the result, not the code.
+- **Do differently:** a run test whose result depends on the day gives the sidecar a fixed clock (`bench/clock.mjs`
+  with `BENCH_NOW`, loaded with `--import`) and reckons its own dates from that fixed time; never a guard that waits.
+  When the test starts the sidecar more than once, each start's clock goes on from the test's elapsed time: a clock
+  set back to the same time at each start made the second start say nothing.
