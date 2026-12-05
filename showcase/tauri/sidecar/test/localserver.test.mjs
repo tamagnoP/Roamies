@@ -73,9 +73,10 @@ const good = [[1204, 0], [1212, 1176], [1210, 1190], [1258, 1209], [1205, 1190]]
 let f = fake(good);
 let r = await liveCheck({ ...f, model: 'gemma-4-e4b', name: 'Office' });
 assert.equal(r.problem, ''); assert.deepEqual(r.cached, [1176, 1190]);
-assert.equal(f.bodies.length, 14, 'five, then round 2, item 8\'s groups: three warmed, a tool round in the calendar group, the four checked');
-assert.deepEqual(r.groups, { all: true, calendar: true, notes: true, files: true });
-assert.deepEqual(f.bodies.slice(5, 8).map((b) => b.tools.map((t) => t.function.name).join(',')), ['remember_commitment,update_commitment,list_commitments,schedule_block,move_block,unschedule_block,show_day', 'write_note,search_notes,read_note,read_daily', 'read_file,find_files,open']);
+assert.equal(f.bodies.length, 10, 'five, then round 2, item 8\'s second opening: warmed, a tool round, the two checked');
+assert.deepEqual(r.groups, { all: true, filesNotes: true });
+assert.deepEqual(f.bodies[5].tools.map((t) => t.function.name), ['write_note', 'search_notes', 'read_note', 'read_daily', 'read_file', 'find_files', 'open']);
+assert.equal(f.bodies[6].tools.length, 14, 'the tool round with all the tools, as a calendar request has');
 assert.equal(JSON.stringify(f.bodies[5].messages), JSON.stringify(f.bodies[0].messages), 'the same opening, only the tools differ');
 assert.equal(JSON.stringify(f.bodies[0].messages), JSON.stringify(f.bodies[4].messages), 'the same opening each time');
 assert.ok(f.bodies[2].transient_context && f.bodies[3].messages.some((m) => m.role === 'tool'), 'a request as the app makes one, then its tool round');

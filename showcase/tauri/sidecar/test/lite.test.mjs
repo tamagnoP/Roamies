@@ -348,25 +348,26 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   out = await req('anything for me then', 'Nothing is waiting, sir. Have a good evening.');
   assert.deepEqual([out.by, out.reply], ['replaced', 'I can\'t see what is waiting from here. Say "anything waiting?" to hear it. Have a good evening.']);
 }
-// ---- round 2, item 8: the local tool groups, picked by code from his words; none or more than one: all
+// ---- round 2, item 8 (option (b), 2026-12-05): two openings, all and files-and-notes, picked by code from his words
 {
-  assert.deepEqual(GROUPS, ['all', 'calendar', 'notes', 'files']);
-  assert.deepEqual(Object.values(LITE_GROUPS).flat().sort(), [...LITE_NAMES].sort(), 'every local tool in one group');
-  for (const [said, g] of [['Move the budget review to Friday at 2.', 'calendar'], ['Do I have any to-dos due tomorrow?', 'calendar'], ['Search my notes for the antibody dilution.', 'notes'],
-    ['Read segment.py.', 'files'], ['Where is the config file for the pipeline?', 'files'], ['Draw me a diagram of the water cycle.', 'all'], ['Open Safari.', 'all'],
-    ['Make a note to book the room', 'all'], ['Read the file in my daily note', 'all'], ['Book a slot to read the notes', 'all']]) assert.equal(pickGroup(said), g, said);
-  assert.deepEqual(groupTools('notes').map((t) => t.function.name), ['write_note', 'search_notes', 'read_note', 'read_daily']);
+  assert.deepEqual(GROUPS, ['all', 'filesNotes']);
+  assert.deepEqual(LITE_GROUPS.filesNotes, ['write_note', 'search_notes', 'read_note', 'read_daily', 'read_file', 'find_files', 'open']);
+  assert.deepEqual(LITE_NAMES.filter((n) => !LITE_GROUPS.filesNotes.includes(n)), ['remember_commitment', 'update_commitment', 'list_commitments', 'schedule_block', 'move_block', 'unschedule_block', 'show_day'], 'the calendar tools: in all only');
+  for (const [said, g] of [['Move the budget review to Friday at 2.', 'all'], ['Do I have any to-dos due tomorrow?', 'all'], ['Search my notes for the antibody dilution.', 'filesNotes'],
+    ['Read segment.py.', 'filesNotes'], ['Where is the config file for the pipeline?', 'filesNotes'], ['Draw me a diagram of the water cycle.', 'all'], ['Open Safari.', 'all'],
+    ['Make a note to book the room', 'all'], ['Read the file in my daily note', 'filesNotes'], ['Book a slot to read the notes', 'all']]) assert.equal(pickGroup(said), g, said);
+  assert.deepEqual(groupTools('filesNotes').map((t) => t.function.name), LITE_GROUPS.filesNotes);
   assert.equal(groupTools('all'), LITE_TOOLS); assert.equal(groupTools('nonsense'), LITE_TOOLS);
-  assert.deepEqual(liteBody('m', [], {}, 'files').tools.map((t) => t.function.name), ['read_file', 'find_files', 'open']);
+  assert.deepEqual(liteBody('m', [], {}, 'filesNotes').tools.length, 7);
   assert.equal(liteBody('m', []).tools, LITE_TOOLS, 'no group: all, as before');
   const bodies = [];
   const chat = async (b) => { bodies.push(b); return { content: 'Here.', toolCalls: [], usage: null }; };
   const run = async () => ({ ok: true, text: '' });
   let o = await liteRequest({ chat, run, name: 'Office', model: 'm', said: 'Search my notes for the antibody dilution.', state: '' });
-  assert.deepEqual([o.group, bodies.at(-1).tools.length], ['notes', 4]);
+  assert.deepEqual([o.group, bodies.at(-1).tools.length], ['filesNotes', 7]);
   o = await liteRequest({ chat, run, name: 'Office', model: 'm', said: 'Search my notes for the antibody dilution.', state: '', groups: false });
   assert.deepEqual([o.group, bodies.at(-1).tools.length], ['all', LITE_TOOLS.length]);
-  assert.equal(JSON.stringify(warmBody('m', 'Office', 'notes').messages), JSON.stringify(warmBody('m', 'Office').messages), 'the same opening text');
+  assert.equal(JSON.stringify(warmBody('m', 'Office', 'filesNotes').messages), JSON.stringify(warmBody('m', 'Office').messages), 'the same opening text');
 }
 
 console.log('lite tests passed');

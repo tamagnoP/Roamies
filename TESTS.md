@@ -1167,10 +1167,10 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    thesis chapter off the calendar": "Take the block for "Thesis chapter 2" off the calendar?". Say "mark the report
    draft as done": "Mark "Grant report draft" as done?"; no: still open. No request to Claude in any of them.
 
-### The local tool groups (round 2, item 8, 2026-12-04; branch `local-groups`, kept as a patch)
+### The local tool groups (round 2, item 8, 2026-12-05; branch `local-groups`)
 
 1. **A group.** With the local route answering, say "search my notes for the antibody dilution": the request to the
-   local server offers the four notes tools only (`BODIES=<file>` on the bench shows the body).
+   local server offers the seven notes and files tools only (`BODIES=<file>` on the bench shows the body).
 2. **All.** Say "make a note to book the room" (notes and calendar words): all 14 tools, as before.
 
 ## Group 4: features 17, 28, 15, 20 and 27

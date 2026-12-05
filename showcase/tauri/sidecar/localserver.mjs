@@ -132,12 +132,12 @@ export async function liveCheck({ post, stats, model, name, clock = () => perfor
   const ms = Math.round(clock() - t0), cached = [cachedOf(again), cachedOf(after)];
   if (!promptOf(first) || promptOf(again) <= promptOf(first) || cachedOf(again) < REUSED_SHARE * promptOf(again)) return { problem: 'The local model server doesn\'t keep the opening apart from the request (transient_context), which was tested.', ms, cached };
   if (cachedOf(after) < REUSED_SHARE * promptOf(after)) return { problem: 'The local model server lost the opening after a request with a tool round: it isn\'t keeping 6 checkpoints (APC_CHECKPOINT_ENTRIES), which was tested.', ms, cached };
-  // Round 2, item 8: the three groups' openings are warmed too; then, after a request with a tool round in the
-  // calendar group, whether each of the four is still reused (a group not reused only reads its opening again: slower,
-  // not a problem).
+  // Round 2, item 8: the joined group's opening is warmed too; then, after a request with a tool round (calendar
+  // requests have all the tools), whether each opening is still reused (one not reused only reads its opening again:
+  // slower, not a problem).
   for (const g of GROUPS.filter((x) => x !== 'all')) await post(warmBody(model, name, g));
-  await post({ ...liteBody(model, [ROUND(name)[0]], { transient_context: ROUND(name)[1].content }, 'calendar'), max_tokens: ROUND_TOKENS });
-  await post({ ...liteBody(model, ROUND(name), {}, 'calendar'), max_tokens: ROUND_TOKENS });
+  await post({ ...liteBody(model, [ROUND(name)[0]], { transient_context: ROUND(name)[1].content }), max_tokens: ROUND_TOKENS });
+  await post({ ...liteBody(model, ROUND(name)), max_tokens: ROUND_TOKENS });
   const groups = {};
   for (const g of GROUPS) { const r = await post({ ...warmBody(model, name, g), transient_context: `(From the app, not said by ${name}. A last warm-up: answer with one word.)` }); groups[g] = cachedOf(r) >= REUSED_SHARE * promptOf(r) && promptOf(r) > 0; }
   return { problem: '', ms: Math.round(clock() - t0), cached, groups };

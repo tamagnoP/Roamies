@@ -48,15 +48,16 @@ export const LITE_TOOLS = [
   fn('open', { app: S }, ['app']),
 ];
 export const LITE_NAMES = LITE_TOOLS.map((t) => t.function.name);
-/** Round 2, item 8 (the catalogue plan's step 3): the local tool groups, from the catalogue's rows (group) and words
- *  (groups). Code picks one by his words; the model never picks a group. */
-export const LITE_GROUPS = Object.freeze(Object.fromEntries(['calendar', 'notes', 'files'].map((g) => [g, Object.freeze(LITE_NAMES.filter((n) => groupOf(n) === g))])));
-/** The group his sentence names: exactly one group's words in it (whole words, normal()'s form) → that group; none,
- *  or more than one → 'all'. */
+/** Round 2, item 8 (the catalogue plan's step 3; the owner's option (b), 2026-12-05): two openings, 'all' and one
+ *  joined group of the catalogue's notes and files tools. Code picks by his words; the model never picks a group. */
+const JOINED = Object.freeze({ filesNotes: ['notes', 'files'] });
+export const LITE_GROUPS = Object.freeze(Object.fromEntries(Object.entries(JOINED).map(([g, parts]) => [g, Object.freeze(LITE_NAMES.filter((n) => parts.includes(groupOf(n))))])));
+/** The opening his sentence gets: notes or files words in it (whole words, normal()'s form) and no calendar words →
+ *  'filesNotes'; anything else (calendar requests too) → 'all', as before the groups. */
 export function pickGroup(said) {
   const t = ` ${normal(said)} `;
-  const hit = Object.keys(LITE_GROUPS).filter((g) => GROUP_WORDS[g].some((w) => t.includes(` ${w} `)));
-  return hit.length === 1 ? hit[0] : 'all';
+  const hit = Object.keys(GROUP_WORDS).filter((g) => GROUP_WORDS[g].some((w) => t.includes(` ${w} `)));
+  return Object.keys(JOINED).find((g) => hit.length > 0 && hit.every((h) => JOINED[g].includes(h))) ?? 'all';
 }
 /** A group's tools, in LITE_TOOLS' order ('all': every one, as before). */
 export const groupTools = (group = 'all') => (group === 'all' || !LITE_GROUPS[group] ? LITE_TOOLS : LITE_TOOLS.filter((t) => LITE_GROUPS[group].includes(t.function.name)));
