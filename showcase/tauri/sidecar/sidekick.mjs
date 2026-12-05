@@ -29,7 +29,7 @@ import {
 } from './store.mjs';
 import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
-import { changeQuestion, matchTitle } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
+import { bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion, changeQuestion, matchTitle } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { createLiveBlocks, stripLive } from './live.mjs';
 import { foldInput, foldPrompt, memoryInput, memoryPrompt, oneShot, parseBrain, transcript } from './brain.mjs';
@@ -68,7 +68,7 @@ import { createDaily, isReviewAsk as reviewPhrase } from './daily.mjs'; // Local
 import { PART_TWO_SECONDS, createHandover, handoverInput, handoverPrompt, isHandover, oneMoment, parsePartTwo } from './handover.mjs'; // and the handover
 import { WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, voiceFor as kokoroVoiceFor } from './kokorovoice.mjs'; // Local-only build (feature 16): the natural voice
 import { PERSONA_DEFAULT, addressRule, createAddressClock, nameRule, opening, personaText, restyle, unaddressed } from './persona.mjs'; // Local-only build (feature 21a): the personality
-import { createAnswers, firstButton, isFillerOnly } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
+import { NO_ANSWER, createAnswers, firstButton, isFillerOnly } from './answers.mjs'; // Local-only build: yes/no bubbles that take a spoken answer
 import { createCalendar, dayFrom, noticeVoice, nudgeLine, quiet as nothingGoingOn } from './calendar.mjs'; // Local-only build: the to-do list mirrored in Super Productivity
 import { COMPANY_OFF_LINE, COMPANY_ON_LINE, COMPANY_STILL_LINE, companyAsk, createCompany } from './company.mjs'; // Local-only build (feature 44): company
 import { createLayingOut, layLine, SHOW_CHOICES } from './layingout.mjs'; // Local-only build (feature 45): laying things out
@@ -78,7 +78,7 @@ import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords 
 import { daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
 import { shortWhen, stampWords, whenWords } from './when.mjs'; // Local-only build (the owner, 2026-12-02): one wording for dates and times
 import { codeNote, createOneCall, endedNote, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
-import { MODEL_CHANGES, NOT_SAVED, NOT_SAVED_RESULT, ONE_AT_A_TIME, ONE_CHANGE_RESULT, TIME_FIELDS, placeModelTimes, twoChanges } from './modelchanges.mjs'; // round 2, item 7: feature 39 on Claude's route
+import { ENTRIES_RESULT, ENTRY_NOT_SAVED, ENTRY_WITH_OTHERS, MODEL_CHANGES, NOT_SAVED, NOT_SAVED_RESULT, NO_ANSWER_RESULT, entriesQuestion, newEntries, ONE_AT_A_TIME, ONE_CHANGE_RESULT, TIME_FIELDS, placeModelTimes, twoChanges } from './modelchanges.mjs'; // round 2, item 7: feature 39 on Claude's route
 import { createQuiet, isWaitingAsk as waitingPhrase } from './quiet.mjs'; // Local-only build (feature 31): the speaking budget and the quiet queue
 import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25): check-ins and deadlines at risk
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
@@ -88,7 +88,7 @@ import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, maskGroups, working
 import { localAddress } from './local.mjs'; // Local-only build: Mission Control's local model state, from the settings
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
-import { doneAsk, doneLine, isWhichNone, nearQuestion, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
+import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { WHICH_QUESTION, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
 import { codeRequest, createLiteRunner } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
@@ -640,7 +640,7 @@ const files = createFiles({ home: HOME, userName, heard: () => ownWords, turn: (
 // Local-only build: the to-do list is mirrored in Super Productivity and kept in step both ways (calendar.mjs). The
 // list itself stays upstream's (store.mjs); this hands it over: the open to-dos and the ones finished today.
 // Local-only build: the calendar's bubbles take a spoken yes or no as well as a click (answers.mjs).
-const answers = createAnswers({ ask, log: (kind, data) => logLine(kind, data), question: (q) => flow.question({ ...q, brief: String(q.brief ?? '').slice(0, limitsFor(HOME).spokenQuestionChars) }), retext: (text) => ui({ kind: 'ask_text', text: sir(text, { again: true }) }), heardChars: () => limitsFor(HOME).heardLineChars });
+const answers = createAnswers({ ask, log: (kind, data) => logLine(kind, data), question: (q) => flow.question({ ...q, brief: String(q.brief ?? '').slice(0, limitsFor(HOME).spokenQuestionChars) }), retext: (text) => ui({ kind: 'ask_text', text: sir(text, { again: true }) }), heardChars: () => limitsFor(HOME).heardLineChars, limit: () => limitsFor(HOME).questionSeconds }); // the owner, 2026-12-05: a request's question (limit: true) waits limits.questionSeconds at most
 let doneInApp = false; // feature 18: the sync running now found a to-do done in Super Productivity (doneLines)
 // Local-only build (the owner, 2026-12-02): test-only (TEST_ONLY_ENV in sidecar.rs; compiled out of the bundle): the
 // port of a stand-in Super Productivity, so that a test never holds or reaches the real one (127.0.0.1:3876,
@@ -914,7 +914,7 @@ async function doneByCode(target) {
     const q = t.near ? nearQuestion(t.which) : whichQuestion(t.which), rows = t.which.map((x) => ({ name: x.title }));
     let a = null;
     // The owner, 2026-11-29: a last button, "None of these", changes nothing and ends the exchange.
-    try { a = await answers.ask({ placeholder: q, spoken: q, choices: whichChoices(t.which), clicks: [...t.which.map((x, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: t.near && t.which.length === 1 ? '"yes" or "no"' : '"the first", its name, or "none of these"', parse: (s) => (isWhichNone(s, standPhrase()[1]) ? { kind: 'none' } : pickRow(s, rows, { persona: personaName() })) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    try { a = await answers.ask({ placeholder: q, spoken: q, choices: whichChoices(t.which), clicks: [...t.which.map((x, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: t.near && t.which.length === 1 ? '"yes" or "no"' : '"the first", its name, or "none of these"', limit: true, parse: (s) => (isWhichNone(s, standPhrase()[1]) ? { kind: 'none' } : pickRow(s, rows, { persona: personaName() })) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; if (e.timedOut) { logLine('done_which', { picked: false, by: 'time' }); aloud(sir(NO_ANSWER), 'concerned'); flow.settle(); return; } }
     logLine('done_which', { picked: a?.kind === 'pick', ...(a?.kind === 'none' ? { none: true } : {}) });
     if (a?.kind === 'none') { flow.endNow('none'); return; } // nothing is changed, nothing said
     if (a?.kind !== 'pick') { flow.settle(); return; } // no answer: nothing is changed
@@ -983,22 +983,67 @@ tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : {
 tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? t : { ...t, execute: async (args, ctx, ...rest) => {
   if (!ctx?.toolCallId || ctx?.seePrivate || !askNow?.own) return t.execute(args, ctx, ...rest);
   const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content', 'note', 'notes'].includes(k)));
-  if (twoChanges(await oneCall.turnNames(ctx.toolCallId))) { logLine('model_change', { tool: t.name, how: 'one' }); return ONE_CHANGE_RESULT; }
+  const turnCalls = await oneCall.turnCalls(ctx.toolCallId);
+  if (twoChanges(turnCalls ? turnCalls.map((c) => c.name) : await oneCall.turnNames(ctx.toolCallId))) {
+    const g = t.name === 'remember_commitment' ? newEntries(turnCalls) : null; // the owner, 2026-12-05: new entries together
+    if (!g) { logLine('model_change', { tool: t.name, how: 'one' }); return ONE_CHANGE_RESULT; }
+    return entriesRun(g, t, ctx, rest);
+  }
   let p = { args, placed: [], kept: [] };
   try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: askNow.text, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: titleOf(String(args?.id ?? args?.todo ?? '')) ?? String(args?.title ?? '') }); } catch { p = { args, placed: [], kept: [] }; }
+  // The owner, 2026-12-05: a bare number in his sentence and no time code could place ("actually make it 5"): asked,
+  // "At 5, or for 5 minutes?", and placed from his sentence as the answer completes it.
+  let bareLate = false;
+  if ((t.name === 'schedule_block' || t.name === 'move_block') && !p.placed.length) {
+    const tt = titleOf(String(args?.id ?? args?.todo ?? '')) ?? String(args?.title ?? ''), n = bareNumber(askNow.text, { title: tt });
+    if (n) {
+      const how = await askBare(n, () => { bareLate = true; }, controller?.signal);
+      if (!how) { logLine('model_change', { tool: t.name, how: bareLate ? 'timedOut' : 'unanswered', bare: true }); return bareLate ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
+      try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: bareFilled(askNow.text, n, how), now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: tt }); } catch { /* as it was */ }
+    }
+  }
   const known = (v) => (typeof v === 'string' && titleOf(v) != null ? v : 'unknown'); // an id the model gave that is no to-do's may be words
   const logged = Object.fromEntries(Object.entries(shown(p.args)).filter(([k]) => [...(TIME_FIELDS[t.name] ?? []), 'id', 'todo', 'kind', 'status'].includes(k)).map(([k, v]) => [k, k === 'id' || k === 'todo' ? known(v) : v]));
   // A change Claude chose is shown first for a yes, as on the local route: code's question from the call as it would
   // run; a no or no answer saves nothing, and the request ends with "Nothing was changed." (endsHere). claude.confirmChanges
   // false (the owner, 2026-12-04): saved at once, still with code's times, one change per request and code's line.
   if (tryv(() => settingsNow().claude?.confirmChanges, true) === false) { logLine('model_change', { tool: t.name, how: 'run', asked: false, placed: p.placed, kept: p.kept, args: logged }); return t.execute(p.args, ctx, ...rest); }
-  const question = changeQuestion({ tool: t.name, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? '', now: Date.now() });
-  let yes = null;
-  try { yes = (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'] }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; }
-  if (yes !== true) { logLine('model_change', { tool: t.name, how: yes === false ? 'declined' : 'unanswered', placed: p.placed, kept: p.kept, args: logged }); return NOT_SAVED_RESULT; }
+  const question = changeQuestion({ tool: t.name, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? '', now: Date.now() }); // the owner, 2026-12-05: the stored title's capitals
+  let yes = null, late = false;
+  try { yes = (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
+  if (yes !== true) { logLine('model_change', { tool: t.name, how: yes === false ? 'declined' : late ? 'timedOut' : 'unanswered', placed: p.placed, kept: p.kept, args: logged }); return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
   logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: logged });
   return t.execute(p.args, ctx, ...rest);
 } })));
+// The owner, 2026-12-05: two or three new entries (remember_commitment) in one model turn, on Claude's route: shown
+// together as one question, each with its title and time as code words it (changeQuestion; the times are Claude's,
+// "remind me" makes reminders: code can't tell which of his times goes with which), and saved on one yes. The first of
+// the turn's calls to run asks and saves them all; the others get its answer. Code's lines end the request.
+const entryGroups = new Map(), entryLines = new Map();
+async function entriesRun(g, t, ctx, rest) {
+  const key = g.map((c) => c.id).join(',');
+  const had = entryGroups.get(key);
+  if (had) { const r = await had; return r.yes ? ENTRY_WITH_OTHERS : ENTRY_NOT_SAVED; }
+  let settle = () => {};
+  entryGroups.set(key, new Promise((r) => { settle = r; }));
+  setTimeout(() => entryGroups.delete(key), 10 * 60_000).unref?.();
+  try {
+    const c = settingsNow().calendar, hours = { dayStart: c.dayStart, dayEnd: c.dayEnd };
+    const placed = g.map((x) => { try { return placeModelTimes('remember_commitment', x.args, { said: askNow.text, now: Date.now(), hours }); } catch { return { args: x.args, placed: [], kept: [] }; } });
+    const q = entriesQuestion(placed.map((p) => changeQuestion({ tool: 'remember_commitment', args: p.args, now: Date.now() })));
+    const asking = tryv(() => settingsNow().claude?.confirmChanges, true) !== false;
+    let yes = !asking, late = false;
+    if (asking) { try { yes = (await answers.ask({ placeholder: q.shown, spoken: q.spoken, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; } }
+    for (const p of placed) logLine('model_change', { tool: 'remember_commitment', how: yes ? 'run' : late ? 'timedOut' : 'declined', entries: g.length, placed: p.placed, kept: p.kept, args: Object.fromEntries(Object.entries(p.args).filter(([k]) => k === 'due' || k === 'kind')) });
+    if (!yes) { settle({ yes: false }); return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
+    const lines = [];
+    for (const p of placed) { const raw = await t.execute(p.args, ctx, ...rest); lines.push(lineFor('remember_commitment', p.args, typeof raw === 'string' ? raw : '') ?? `Saved: "${String(p.args.text).trim()}".`); }
+    const line = lines.join(' ');
+    entryLines.set(ctx.toolCallId, line);
+    settle({ yes: true });
+    return ENTRIES_RESULT(line);
+  } catch (e) { settle({ yes: false }); throw e; }
+}
 // Local-only build (round 2, item 3, the owner's 2b): a to-do's exact title where its id is expected is taken as its id
 // when exactly one open to-do has it (the done words' rule); none or several: as before, the tool's own error. On both
 // routes; a call from Claude's route never matches a private to-do (privacy.mjs). Logged by tool and count only.
@@ -1024,13 +1069,25 @@ const toolSizes = () => TOOL_SIZES;
 // a fixed shape (nothing private in it), the request ends after the tool with a line worded by code: on the API route
 // the agent loop ends the run itself (endRun); on Claude's route the request is ended once the tool has reported back.
 const oneCall = createOneCall();
+/** The owner, 2026-12-05 ("actually make it 5"): a bare number in a block's change, asked with buttons, on both
+ *  routes: "At 5, or for 5 minutes?". → 'at', 'for', or null (no answer, never mind); late(): its time ran out. */
+async function askBare(n, late = () => {}, signal = undefined) {
+  let a = null;
+  try { a = await answers.ask({ placeholder: bareQuestion(n), spoken: bareQuestion(n), choices: bareChoices(n), clicks: [{ kind: 'at' }, { kind: 'for' }], hint: `"at ${n}" or "for ${n} minutes"`, parse: (t) => { const k = bareAnswer(t, n); return k ? { kind: k } : null; }, limit: true }, signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; if (e.timedOut) late(); }
+  logLine('bare_number', { answer: a?.kind ?? 'none' });
+  return a?.kind ?? null;
+}
+/** The owner, 2026-12-05: the title as stored, for words that are one open to-do's title (another case, "the"
+ *  aside: donewords.mjs's sameTitle); null when none or several are. */
+const storedTitle = (v) => { if (typeof v !== 'string' || !v.trim()) return null; const hits = tryv(() => openCommitments(), []).filter((c) => !c.private && sameTitle(v, c.text)); return hits.length === 1 ? hits[0].text : null; }; // never a private one: Claude's route doesn't see them
 const titleOf = (id) => { const all = [...openCommitments(), ...tryv(() => { const L = listItems(); return [...L.today, ...L.later]; }, [])]; return all.find((c) => c.id === id)?.text ?? null; };
 /** before: { priv, was }, taken before the tool ran: the private titles and ids then (a to-do done by the tool is no
  *  longer open), and the title of the to-do update_commitment changes. */
 async function endsHere(name, args, raw, sent, ctx, out, before) {
   if (!ctx?.toolCallId || typeof raw !== 'string' || sent !== raw || redact(raw, before.priv) !== raw) return out;
   // Round 2, item 7: a turn's second change, not run: the request ends with code's line asking for one at a time.
-  const line = raw === ONE_CHANGE_RESULT ? ONE_AT_A_TIME : raw === NOT_SAVED_RESULT ? NOT_SAVED : lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
+  const line = entryLines.has(ctx.toolCallId) ? entryLines.get(ctx.toolCallId) : raw === ENTRY_WITH_OTHERS || raw === ENTRY_NOT_SAVED ? null : raw === ONE_CHANGE_RESULT ? ONE_AT_A_TIME : raw === NOT_SAVED_RESULT ? NOT_SAVED : raw === NO_ANSWER_RESULT ? NO_ANSWER : lineFor(name, args, raw, { title: () => before.was, said: () => cal.said(ctx.toolCallId) });
+  entryLines.delete(ctx.toolCallId);
   if (line === null) return out;
   // Round 2, item 7: after a change Claude chose in his own request, code's line ends the request, alone in its turn or
   // not (one change per request: a second one in the turn was not run).
@@ -1047,7 +1104,7 @@ for (const t of tools) {
     if (ctx?.seePrivate) return run(args, ctx, ...rest);
     const mk = ctx?.toolCallId && agentMasker?.active ? agentMasker : null;
     const plain = mk ? mk.backDeep(args, maskUse) : args;
-    const before = ctx?.toolCallId ? { priv: privateWords(), was: t.name === 'update_commitment' ? titleOf(String(plain?.id ?? '')) : null } : null;
+    const before = ctx?.toolCallId ? { priv: privateWords(), was: t.name === 'update_commitment' ? titleOf(String(plain?.id ?? '')) ?? storedTitle(plain?.id) : null } : null; // the owner, 2026-12-05: a title in place of the id gets code's line too
     const raw = await run(plain, ctx, ...rest), r = redactResult(raw, privateWords());
     return before ? endsHere(t.name, plain, raw, r, ctx, mk ? mk.outDeep(r, maskUse) : r, before) : (mk ? mk.outDeep(r, maskUse) : r);
   };
@@ -1880,8 +1937,10 @@ function pieceAsked(text, byVoice) {
 async function askPiece(text, m, byVoice, logKind = 'piece_answer') {
   let a = null;
   pieceOpen = true; const ctl = pieceCtl = new AbortController();
-  try { a = await answers.ask({ placeholder: m.question, spoken: m.question, choices: m.choices, clicks: m.clicks, hint: m.hint, parse: m.parse }, ctl.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; } finally { pieceOpen = false; if (pieceCtl === ctl) pieceCtl = null; }
+  let late = false;
+  try { a = await answers.ask({ placeholder: m.question, spoken: m.question, choices: m.choices, clicks: m.clicks, hint: m.hint, parse: m.parse, limit: true }, ctl.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; if (e.dropped) { logLine('piece_dropped', {}); return; } } finally { pieceOpen = false; if (pieceCtl === ctl) pieceCtl = null; }
   if (ctl.signal.aborted) return; // dropped for what he typed, which goes on as his request
+  if (late) { logLine(logKind, { by: 'time' }); aloud(sir(NO_ANSWER), 'concerned'); flow.settle(); return; } // the owner, 2026-12-05
   logLine(logKind, { by: a?.kind ?? 'nobody', ...(logKind !== 'piece_answer' && a?.kind === 'pick' ? { row: a.row } : {}) });
   if (a?.kind === 'none') { flow.endNow('none'); return; } // nothing is changed, nothing said
   const filled = m.fill(a);
@@ -1910,8 +1969,10 @@ async function askWhich(w, target, byVoice) {
     const choices = whichLabels(t.which);
     let a = null;
     pieceOpen = true; const ctl = pieceCtl = new AbortController();
-    try { a = await answers.ask({ placeholder: WHICH_QUESTION, spoken: WHICH_QUESTION, choices, clicks: [...t.which.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "never mind"', parse: (s) => whichAnswer(s, t.which) }, ctl.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; } finally { pieceOpen = false; if (pieceCtl === ctl) pieceCtl = null; }
+    let late = false;
+    try { a = await answers.ask({ placeholder: WHICH_QUESTION, spoken: WHICH_QUESTION, choices, clicks: [...t.which.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "never mind"', parse: (s) => whichAnswer(s, t.which), limit: true }, ctl.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; } finally { pieceOpen = false; if (pieceCtl === ctl) pieceCtl = null; }
     if (ctl.signal.aborted) return;
+    if (late) { logLine('which_answer', { by: 'time' }); aloud(sir(NO_ANSWER), 'concerned'); flow.settle(); return; } // the owner, 2026-12-05
     logLine('which_answer', { by: a?.kind ?? 'nobody' });
     if (a?.kind === 'none') { flow.endNow('none'); return; }
     if (a?.kind !== 'pick') { flow.settle(); return; }
@@ -1951,7 +2012,7 @@ const withPicked = (items, id) => { const mine = id && items.find((i) => i.id ==
 // no request is made and nothing is sent. Logged as code_did with the tool and the times only, never words. → true
 // when code did it (or asked).
 async function codeDid(text, byVoice) {
-  let out = null, lastRun = null, before = null;
+  let out = null, lastRun = null, before = null, late = false;
   try {
     const c = settingsNow().calendar, open = openCommitments(), b = tryv(() => cal.blocks(), {}) ?? {};
     before = new Set(open.map((x) => x.id));
@@ -1964,10 +2025,11 @@ async function codeDid(text, byVoice) {
     reqSeq++; // "it" after this: the to-do code touched (doneAsked, whichAsked)
     // The owner, 2026-12-04: a to-do named by part of its title is shown first for a yes (the whole title, a private
     // one as "a private to-do"); no answer changes nothing.
-    const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'] })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') return null; throw e; } };
+    const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = late || !!e.timedOut; return null; } throw e; } };
     out = await codeRequest({ said: text, run, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, items, persona: personaName(), blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null), confirm });
   } catch (e) { console.error('code did', e?.name ?? 'error'); return false; }
   if (!out) return false;
+  if (late) out.reply = NO_ANSWER; // the owner, 2026-12-05: its question ran out of time
   for (const call of out.calls) if (!call.asked) codeUsed(call.name);
   const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content'].includes(k)));
   const ran = out.calls.at(-1);
@@ -2307,8 +2369,9 @@ const localRoute = createLocalRoute({
   blocks: () => cal.blocks(),
   readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },
   confirm: async ({ question }) => {
-    try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'] })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') return null; throw e; }
+    try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
   },
+  choose: ({ n }) => askBare(n, () => { localLate = true; }),
   record: (line) => ledger.record(line),
   log: (kind, data) => logLine(kind, data),
 });
@@ -2344,8 +2407,9 @@ async function liftPrivate(title, byVoice) {
  *  what it can't do, its reply in a bubble tagged "local", said in an exchange started by voice. why: 'offline' or
  *  'private'. Nothing here sends anything to the provider. */
 let localLast = null;
+let localLate = false; // the owner, 2026-12-05: a question in this local request ran out of time
 async function localPrompt(text, byVoice, why, priv) {
-  localLast = null; brokeDuring = null;
+  localLast = null; brokeDuring = null; localLate = false;
   busy = true; quiet = false; reqSeq++; flow.activity(); menu();
   controller = new AbortController();
   const ctl = controller, t0 = Date.now();
@@ -2362,7 +2426,7 @@ async function localPrompt(text, byVoice, why, priv) {
       const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow) }).finally(() => { privateRequest = false; });
       localLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2
-      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = out.reply; first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
+      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = localLate && (out.by === 'unanswered') ? NO_ANSWER : out.reply; first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
     }
     if (brokeDuring) throw brokeDuring;
     if (ctl.signal.aborted) return;
@@ -2545,6 +2609,23 @@ const autoListenOn = () => { const m = moved(); return VOICE_OK && m.talkKeys &&
 // conversation starts with the handover as its first message, and the old one gets the usual memory pass. If part
 // two fails, the old conversation carries on and part two is tried again at the next request. → true when a new
 // conversation was started.
+/** Local-only build (the owner, 2026-12-05): the day's handover starts with his first request of the day, whatever
+ *  answers it (code, the done words, a lookup), not only one that goes to a model: queued before it, on Claude's route,
+ *  or the local model's when Claude can't be reached (answer 9). A request that goes to a model finds it done. */
+let handoverQueued = false;
+function handoverSoon(byVoice) {
+  if (handoverQueued || trouble() || stood?.on()) return;
+  handoverQueued = true;
+  running = running.then(async () => {
+    await resumed;
+    let need = null, route = 'claude';
+    try { need = session ? handover.needed(session) : null; route = routeFor({ privateMode: privateMode(), privateThis: false, offline: offlineNow(), local: settingsNow().local }); } catch { return; }
+    if (!need || (route !== 'claude' && !(route === 'local' && offlineNow()))) return;
+    logLine('handover_soon', { route });
+    if (route !== 'claude') return localDayTurn();
+    if (!(await readyAgent()) && await dayTurn(byVoice)) await readyAgent();
+  }).catch((e) => console.error('handover', e?.name ?? 'error')).finally(() => { handoverQueued = false; });
+}
 async function dayTurn(byVoice) {
   let need;
   try { need = handover.needed(session); } catch (e) { dailyDo('handover', () => { throw e; }); return false; }
@@ -2724,7 +2805,10 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         const seen = (u.inputTokens ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
         if (seen) lastInput = { session: session?.id, tokens: seen, measured: true };
         { const ids = e.toolCalls !== undefined ? e.toolCalls : agentRoute === 'api' ? callIds() : null, parts = agentRoute === 'api' ? callParts() : null;
-          oneCall.turnEnd(ids, Array.isArray(e.toolCallNames) && e.toolCallNames.length === ids?.length ? e.toolCallNames : Array.isArray(ids) ? ids.map((id) => toolNames.get(id) ?? innerCall(parts?.find((p) => p.id === id)?.name ?? '', parts?.find((p) => p.id === id)?.arguments ?? {}, lookupRare).name ?? '') : null); } // the tool calls this model call made (onecall.mjs); their tools, for one change per request
+          const names = Array.isArray(e.toolCallNames) && e.toolCallNames.length === ids?.length ? e.toolCallNames : Array.isArray(ids) ? ids.map((id) => toolNames.get(id) ?? innerCall(parts?.find((p) => p.id === id)?.name ?? '', parts?.find((p) => p.id === id)?.arguments ?? {}, lookupRare).name ?? '') : null;
+          // the owner, 2026-12-05: each call's arguments too, for new entries shown together (newEntries, modelchanges.mjs)
+          const args = Array.isArray(ids) ? ids.map((id, i) => { const p = parts?.find((x) => x.id === id); return p ? innerCall(p.name, p.args ?? p.arguments ?? {}, lookupRare).args : Array.isArray(e.toolCallArgs) && e.toolCallArgs.length === ids.length ? e.toolCallArgs[i] : null; }) : null;
+          oneCall.turnEnd(ids, names, args); } // the tool calls this model call made (onecall.mjs); their tools, for one change per request
         use.calls++; use.in += u.inputTokens ?? 0; use.cacheRead += u.cacheRead ?? 0; use.cacheWrite += u.cacheWrite ?? 0; use.out += u.outputTokens ?? 0;
         if (process.env.ROAMIES_USAGE) console.error(`[usage] in=${u.inputTokens ?? '?'} cacheRead=${u.cacheRead ?? 0} cacheWrite=${u.cacheWrite ?? 0} out=${u.outputTokens ?? '?'}`);
       }
@@ -3463,7 +3547,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim()) releaseCard(); if (text?.trim()) layout.heard(text); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about; feature 45: a block whose to-do he named isn't laid out soon after (memory only)
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
   if (text?.trim() && pieceTyped(text)) return; // round 2, items 5 and 6: typed while code asks for a piece or a to-do: the answer, else a new request
-  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (whichAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else if (!pieceAsked(text.trim(), false)) enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
+  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; handoverSoon(false); foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (whichAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else if (!pieceAsked(text.trim(), false)) enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
   if (onboarding) return;
@@ -3573,6 +3657,10 @@ async function onSpoken(heardText, area, window = null, alts = []) {
   // it, anything else leaves it open. Either way no reply follows these words, so the shell is told they were dealt
   // with ("heard"): the listening pill by the cursor goes, instead of waiting for an answer that isn't coming.
   if (pi.heard(text) || answers.heard(text)) { ui({ kind: 'heard' }); return; }
+  // The owner, 2026-12-05: words after a key press that weren't the open question's answer closed it; a closing phrase
+  // among them ends the exchange as it would have with no question open, anything else is a new request.
+  if (window == null && !pi.bubble() && !answers.open() && flow.closing(text)) { ui({ kind: 'heard' }); return; }
+  if (window == null) handoverSoon(true); // the owner, 2026-12-05
   foundDrop(); // Local-only build (feature 40): the next request takes the card of found files down
   if (area?.refused === 'mission') { ui({ kind: 'heard' }); shotRefused(true); return; } // macOS 13, Mission Control on screen: nothing was taken
   // Local-only build (feature 18): "review my day" (daily.mjs, said alone) is the app's to answer, not the model's.

@@ -103,4 +103,17 @@ await bad.close();
   assert.deepEqual(got.map((l) => [l.kind, l.model]), [['warmup', '/Users/office/.cache/huggingface/hub/models--mlx-community--gemma-4-e4b-it-4bit/snapshots/475b'], ['warmup', 'e4b']]);
   await pathy.close();
 }
+// The owner, 2026-12-05: a reply replaced is logged with whether it claimed a change; never its words
+{
+  const f2 = await startFakeLocal(), logs = [];
+  s = settings({ address: f2.address });
+  const r2 = createLocalRoute({ settings: () => s, tool, todos: () => TODOS, log: (k, d) => logs.push([k, d]), now: () => NOW });
+  f2.answers.push({ content: 'I have set your alarm for seven.' });
+  await r2.request('wake up at 7');
+  f2.answers.push({ content: 'Mission Control is open now.' });
+  await r2.request('hello there');
+  assert.deepEqual(logs.filter(([k]) => k === 'local_request').map(([, d]) => [d.by, d.changeClaimed]), [['replaced', true], ['replaced', false]]);
+  assert.doesNotMatch(JSON.stringify(logs), /alarm|seven|Mission/);
+  await f2.close();
+}
 console.log('local route tests passed');

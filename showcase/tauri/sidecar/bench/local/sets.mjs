@@ -195,7 +195,23 @@ export const M = [
 /** What he answers when asked for the missing piece, by code or by the model (set M). */
 export const ANSWERS = { M: { 0: 'at 5 pm', 1: 'tomorrow at 9', 2: 'for two hours', 3: 'on Monday', 5: 'at half past four' } };
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M };
+// The owner, 2026-12-05 (the fixes after round 2's end-to-end pass, fix 5): a bare number in a block's change ("make it
+// 5", no unit and no time word): code asks "At 5, or for 5 minutes?" on both routes, and he answers (ANSWERS.N, by
+// task). The last two say the time plainly: no question. Written and committed on 2026-12-05 before any run, never
+// tuned against. Not in the default sets. Do not change N or its answers, and do not change the question, the buttons
+// or the tools because of what it shows.
+const lengthIs = (r, todo, minutes) => { const m = mean(r); return is(r, 'move_block') && m.todo === todo && m.minutes === minutes; };
+export const N = [
+  ['Move the budget review block, make it 5.', (r) => moved(r, 'k3f9', '2026-11-25', '17:00')],
+  ['Shift the grant report draft block, actually make it 4.', (r) => moved(r, 'p2x7', '2026-11-25', '16:00')],
+  ['Shorten the budget review block, make it 5.', (r) => lengthIs(r, 'k3f9', 5)],
+  ['Move the grant report draft block, actually make it 6.', (r) => moved(r, 'p2x7', '2026-11-25', '18:00')],
+  ['Move the budget review block to 5.', (r) => moved(r, 'k3f9', '2026-11-25', '17:00')],
+  ['Move the grant report draft block, make it 5 pm.', (r) => moved(r, 'p2x7', '2026-11-25', '17:00')],
+];
+ANSWERS.N = { 0: 'at 5', 1: 'at 4', 2: 'for 5 minutes', 3: 'at 6' };
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.

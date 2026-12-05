@@ -6,8 +6,14 @@
 //   - Words count only while such a bubble is open, and only when they are made of the phrases below and nothing
 //     else: one of them, or several of the same kind ("no, no", "yes, go ahead"). Anything else leaves the bubble
 //     open and changes nothing, and the bubble is then as ready for an answer as when it opened.
-//   - While a bubble is open, what is said goes to the bubble and nowhere else: it is not a new request, and
-//     starting to talk doesn't cancel what Roamies is doing.
+//   - While a bubble is open, starting to talk doesn't cancel what Roamies is doing, and what is said after a key press
+//     is taken as its answer when it is one. When it isn't, the bubble is closed unanswered (nothing is saved; a
+//     question that is kept when unanswered is kept) and the words go on as a new request (the owner, 2026-12-05: a
+//     question left open used to take every later spoken request). Hands-free, in an answer window, what isn't an
+//     answer still goes nowhere (flow.mjs).
+//   - A request's question (opts.limit) waits limit() seconds at most, spoken or typed (the owner, 2026-12-05,
+//     limits.questionSeconds): then it closes, nothing is saved, and ask() rejects with Unanswered marked timedOut;
+//     the caller ends the request with NO_ANSWER.
 //   - A click answers as it always did.
 //   - Feature 22 (flow.mjs). In an exchange started by voice the question is also said, and the microphone then opens
 //     by itself for a set time (the answer window). What is heard there hands-free is judged by the phrases alone;
@@ -118,6 +124,8 @@ export class Unanswered extends Error {
     this.name = 'Unanswered';
   }
 }
+/** The one line after a request's question ran out of time (the owner, 2026-12-05). */
+export const NO_ANSWER = 'No answer, so nothing was changed.';
 /** What a question says aloud when it gives no wording of its own: its first line. */
 export const briefOf = (placeholder) => String(placeholder ?? '').split('\n').map((l) => l.trim()).find(Boolean) ?? '';
 
@@ -135,14 +143,15 @@ export const heardShape = (text) => { const w = plain(text).split(' ').filter(Bo
  *     when the answer window runs out; ask() then rejects with Unanswered.
  *   listening(): the owner has started talking. True when a bubble is open, which is when the caller must not
  *     cancel the turn or close anything.
- *   heard(text, { handsFree }): what they said. True when a bubble is open (the words were for it, whatever they
- *     were). handsFree: heard in an answer window, not after a key press: the phrases alone, no filler words.
+ *   heard(text, { handsFree }): what they said. True when the words were for the open bubble: its answer, or,
+ *     hands-free, anything. After a key press, words that aren't its answer close it and give false: they are a new
+ *     request. handsFree: heard in an answer window, not after a key press: the phrases alone, no filler words.
  *   unheard(): they stopped and nothing was heard. True when a bubble is open.
  *   state(): null (no bubble), 'listening' (a bubble is open and they are talking) or 'idle' (open, waiting).
  *     After words that were not an answer, and after nothing was heard, it is 'idle' again: nothing is carried
  *     over from one thing said to the next.
  */
-export function createAnswers({ ask, log = () => {}, question = null, retext = () => {}, heardChars = () => 80 }) {
+export function createAnswers({ ask, log = () => {}, question = null, retext = () => {}, heardChars = () => 80, limit = () => 120 }) {
   // question: flow.mjs's (says the question, opens the answer window, keeps it when unanswered). retext(text): the
   // open bubble's text, changed on screen. Without them it is the bubble as it was before feature 22.
   const waiting = []; // the bubbles that are open, the newest last
@@ -150,14 +159,15 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
   function askSpoken(opts, signal) {
     const closing = new AbortController();
     const inner = signal ? AbortSignal.any([signal, closing.signal]) : closing.signal;
-    const { spoken, pending, which = null, always = false, parse = null, clicks = [], hint = '', ...shown } = opts;
+    const { spoken, pending, which = null, always = false, parse = null, clicks = [], hint = '', limit: limited = false, ...shown } = opts;
     const button = (a) => { const w = whichButton(a, opts.choices); return w === FIRST ? clicks[0] ?? null : w === SECOND ? clicks[1] ?? null : a === THIRD ? clicks[2] ?? null : a === FOURTH ? clicks[3] ?? null : null; };
     return new Promise((resolve, reject) => {
+      let timer = null;
       const entry = {
         settle(answer, by) {
           const i = waiting.indexOf(entry);
           if (i < 0) return;
-          waiting.splice(i, 1);
+          waiting.splice(i, 1); clearTimeout(timer);
           log('bubble_answer', { by, ...(parse ? { kind: answer?.kind ?? null } : { yes: answer === FIRST, ...(which ? { second: answer === SECOND } : {}) }) });
           resolve(answer);
           entry.window?.close(!signal?.aborted); // an answer clears every pending copy of the question (flow.mjs); a bubble taken down with its request is not one
@@ -167,9 +177,22 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
         unanswered() {
           const i = waiting.indexOf(entry);
           if (i < 0) return;
-          waiting.splice(i, 1);
+          waiting.splice(i, 1); clearTimeout(timer);
           log('bubble_answer', { by: 'nobody' });
           reject(new Unanswered());
+          closing.abort();
+        },
+        // The owner, 2026-12-05: closed without an answer, by words after a key press that weren't one (by 'dropped'),
+        // or by its time running out (by 'time'): as when its answer window runs out, nothing is changed and a question
+        // that is kept when unanswered is kept.
+        closed(by) {
+          const i = waiting.indexOf(entry);
+          if (i < 0) return;
+          waiting.splice(i, 1); clearTimeout(timer);
+          log('bubble_answer', { by });
+          entry.window?.unanswered?.(by);
+          const e = new Unanswered(); if (by === 'time') e.timedOut = true; if (by === 'dropped') e.dropped = true;
+          reject(e);
           closing.abort();
         },
         // What was heard and not taken, as the bubble's last line (in place of the hint) until the next phrase.
@@ -182,6 +205,7 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
         },
       };
       waiting.push(entry);
+      if (limited) { const sec = Number(limit()); if (sec > 0) timer = setTimeout(() => entry.closed('time'), sec * 1000); }
       entry.window = question?.({ brief: spoken ?? briefOf(opts.placeholder), pending: pending ?? null, always, onTimeout: () => entry.unanswered() }) ?? null;
       // which: the overlay answers the second button with SECOND instead of nothing (host.js).
       Promise.resolve(ask({ ...shown, ...(which || parse ? { second: SECOND } : {}), ...(parse && clicks.length > 2 ? { third: THIRD } : {}), ...(parse && clicks.length > 3 ? { fourth: FOURTH } : {}), placeholder: `${opts.placeholder}\n${which ? `Say ${which.hint}, or click.` : parse ? `Say ${hint}, or click.` : SPOKEN_HINT}` }, inner))
@@ -199,8 +223,11 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
       talking = false;
       if (!waiting.length) return false;
       const a = waiting.at(-1).judge(text, handsFree);
-      if (a) waiting.at(-1).settle(a[0], 'voice');
-      else { log('bubble_heard', { taken: false, ...heardShape(text), ...(handsFree ? { handsFree: true } : {}) }); if (String(text ?? '').trim()) waiting.at(-1).refused(text); }
+      if (a) { waiting.at(-1).settle(a[0], 'voice'); return true; }
+      log('bubble_heard', { taken: false, ...heardShape(text), ...(handsFree ? { handsFree: true } : {}) });
+      // The owner, 2026-12-05: after a key press, words that aren't its answer close it, and go on as a new request.
+      if (!handsFree && String(text ?? '').trim()) { waiting.at(-1).closed('dropped'); return false; }
+      if (String(text ?? '').trim()) waiting.at(-1).refused(text);
       return true;
     },
     unheard() { talking = false; return waiting.length > 0; },

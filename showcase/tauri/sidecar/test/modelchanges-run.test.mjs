@@ -57,6 +57,12 @@ async function standIn() {
     if (/I need to call the bank/i.test(u)) return { tools: [['remember_commitment', { text: 'Call the bank', due: '2030-01-01T09:00:00' }]] };
     if (/find two hours on Friday at 10 for the thesis chapter 2/i.test(u)) return { tools: [['schedule_block', { todo: 'c_th', date: 'friday', start: '11:00', minutes: 60 }]] };
     if (/make that budget thing a proper to-do/i.test(u)) return { tools: [['update_commitment', { id: 'c_bu', kind: 'commitment' }]] };
+    // the owner, 2026-12-05 (the fixes after the second pass)
+    if (/actually make the grant one 5/i.test(u)) return { tools: [['move_block', { todo: 'c_gr', minutes: 5 }]] };
+    if (/my talk at the institute is on Tuesday, and the grant is due on Friday/i.test(u)) return { tools: [['remember_commitment', { text: 'Talk at the institute', due: '2030-01-08' }], ['remember_commitment', { text: 'Grant due', due: '2030-01-11' }]] };
+    if (/that thesis thing is now due on Monday/i.test(u)) return { tools: [['update_commitment', { id: 'thesis chapter 2', due: '2030-01-07' }]] };
+    if (/an hour for the thesis tomorrow at 9/i.test(u)) return { tools: [['schedule_block', { title: 'thesis chapter 2', date: 'tomorrow', start: '09:00', minutes: 60 }]] };
+    if (/budget thing back on the calendar on Friday at 2/i.test(u)) return { tools: [['schedule_block', { todo: 'c_bu', date: 'friday', start: '14:00', minutes: 60 }]] };
     if (/what else is open, and push the grant report draft/i.test(u)) return { tools: [['list_commitments', {}], ['move_block', { todo: 'c_gr', start: '16:00' }]] };
     return { text: 'Noted.' };
   };
@@ -212,7 +218,56 @@ try {
   await sleep(1000);
   assert.equal(anthropic.bodies.length, n7 + 1, 'no second model call');
 
-  assert.doesNotMatch(await log.settled(), /grant|thesis|budget|bank/i, 'no words in the log');
+  // ---- the owner, 2026-12-05 (the fixes after round 2's end-to-end pass); confirmChanges back on
+  { const f = path.join(dir, 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.claude.confirmChanges = true; d.limits.questionSeconds = 30; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
+  await sleep(1200);
+  // a bare number: "At 5, or for 5 minutes?" first, with buttons; "At 5" places 17:00 from his sentence; then the yes
+  from = await typed('Actually make the grant one 5.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the bare-number question');
+  assert.equal(asks(from)[0].placeholder.split('\n')[0], 'At 5, or for 5 minutes?'); assert.deepEqual(asks(from)[0].choices, ['At 5', 'For 5 minutes']);
+  asks(from)[0].done = true; tell({ type: 'answer', id: asks(from)[0].id, text: 'yes' }); // the first button: at 5
+  await waitFor(() => asks(from).length > 1, 10_000, 'then the yes');
+  assert.match(asks(from)[1].placeholder, /^Move the block for "Grant report draft" to 17:00\?/);
+  await yesWhileAsked(from, () => hm(blocks().c_gr?.start ?? 0) === '17:00', 10_000);
+  assert.equal(hm(blocks().c_gr.start), '17:00', 'at 5: 17:00, not 5 minutes'); assert.equal(blocks().c_gr.minutes, 60, 'its length as it was');
+  await log.has(/ bare_number \{"answer":"at"\}/);
+  await sleep(1500);
+  // two new entries in one turn: one question, both titles and times, saved on one yes, code's line, one model call
+  const n8 = anthropic.bodies.length;
+  from = await typed('My talk at the institute is on Tuesday, and the grant is due on Friday.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the one question');
+  assert.equal(asks(from).length, 1, 'one question for both');
+  assert.match(asks(from)[0].placeholder, /^Save both\?\n- Add the to-do "Talk at the institute", due on Tuesday 8 January\n- Add the to-do "Grant due", due on Friday 11 January\n/);
+  await yesWhileAsked(from, () => mem().commitments.filter((c) => /Talk at the institute|Grant due/.test(c.text)).length === 2, 10_000);
+  assert.equal(mem().commitments.filter((c) => /Talk at the institute|Grant due/.test(c.text)).length, 2, 'both saved');
+  await waitFor(() => /Saved: "Talk at the institute"[^"]*Saved: "Grant due"/.test(shownText(from)), 10_000, 'one line for both');
+  await sleep(1000);
+  assert.equal(anthropic.bodies.length, n8 + 1, 'no second model call');
+  await log.has(/ model_change \{"tool":"remember_commitment","how":"run","entries":2,/);
+  // a title in place of the id: code finds the to-do, its line ends the request
+  const n9 = anthropic.bodies.length;
+  from = await typed('That thesis thing is now due on Monday.');
+  await yesWhileAsked(from, () => /"Thesis chapter 2" is now due/.test(shownText(from)), 10_000);
+  assert.match(shownText(from), /"Thesis chapter 2" is now due/, 'code\'s line'); await sleep(1000);
+  assert.equal(anthropic.bodies.length, n9 + 1, 'no second model call');
+  // code's question with the stored title's capitals
+  from = await typed('Find me an hour for the thesis tomorrow at 9.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
+  assert.match(asks(from)[0].placeholder, /^Book "Thesis chapter 2" tomorrow at 09:00 for 1 hour\?/);
+  tell({ type: 'answer', id: asks(from)[0].id, text: 'no' }); asks(from)[0].done = true;
+  await waitFor(() => /Nothing was changed\./.test(shownText(from)), 10_000, 'nothing changed');
+  await sleep(1000);
+  // a typed request's question with no answer: limits.questionSeconds (30 here), then nothing saved, one line, the end
+  const n10 = anthropic.bodies.length;
+  from = await typed('Put the budget thing back on the calendar on Friday at 2.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
+  await waitFor(() => /No answer, so nothing was changed\./.test(shownText(from)), 45_000, 'its time ran out');
+  assert.equal(blocks().c_bu, undefined, 'nothing saved');
+  await log.has(/ model_change \{"tool":"schedule_block","how":"timedOut",/); await log.has(/ bubble_answer \{"by":"time"\}/);
+  await sleep(1000);
+  assert.equal(anthropic.bodies.length, n10 + 1, 'the request ended');
+
+  assert.doesNotMatch(await log.settled(), /grant|thesis|budget|bank|institute/i, 'no words in the log');
 } finally {
   clearInterval(timer);
   side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }

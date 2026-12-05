@@ -1,7 +1,7 @@
 // Round 2, item 7 (the rest of feature 39 on Claude's route): a change Claude chose, with code's times (modelchanges.mjs).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MODEL_CHANGES, ONE_AT_A_TIME, ONE_CHANGE_RESULT, placeModelTimes, twoChanges } from '../modelchanges.mjs';
+import { MODEL_CHANGES, ONE_AT_A_TIME, ONE_CHANGE_RESULT, entriesQuestion, newEntries, placeModelTimes, twoChanges } from '../modelchanges.mjs';
 import { createOneCall } from '../onecall.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime();
@@ -48,14 +48,34 @@ assert.deepEqual([...MODEL_CHANGES], ['remember_commitment', 'update_commitment'
   // claude.confirmChanges false (the owner, 2026-12-04): saved at once, after code's times and the one-change check
   assert.match(side, /if \(tryv\(\(\) => settingsNow\(\)\.claude\?\.confirmChanges, true\) === false\) \{ logLine\('model_change', \{ tool: t\.name, how: 'run', asked: false, [^\n]*return t\.execute\(p\.args, ctx, \.\.\.rest\); \}\n\s*const question = changeQuestion/);
   // the tools of a turn come with its end (claudecode.mjs), since the claude program runs them after it
-  assert.match(side, /oneCall\.turnEnd\(ids, Array\.isArray\(e\.toolCallNames\) && e\.toolCallNames\.length === ids\?\.length \? e\.toolCallNames : /);
-  assert.match(fs.readFileSync(new URL('../claudecode.mjs', import.meta.url), 'utf8'), /type: 'turn_end', turn: this\.turn, stopReason: this\.#stopReason, usage, toolCalls, toolCallNames,/);
+  assert.match(side, /const names = Array\.isArray\(e\.toolCallNames\) && e\.toolCallNames\.length === ids\?\.length \? e\.toolCallNames : /);
+  assert.match(side, /oneCall\.turnEnd\(ids, names, args\);/, 'with each call\'s arguments (the owner, 2026-12-05: new entries together)');
+  assert.match(fs.readFileSync(new URL('../claudecode.mjs', import.meta.url), 'utf8'), /type: 'turn_end', turn: this\.turn, stopReason: this\.#stopReason, usage, toolCalls, toolCallNames, toolCallArgs,/);
   assert.match(side, /const change = MODEL_CHANGES\.has\(name\) && !!askNow\?\.own;\n\s*if \(!change && !\(await oneCall\.single\(ctx\.toolCallId\)\)\)/);
-  assert.match(side, /const line = raw === ONE_CHANGE_RESULT \? ONE_AT_A_TIME : raw === NOT_SAVED_RESULT \? NOT_SAVED : lineFor\(/);
+  assert.match(side, /const line = entryLines\.has\(ctx\.toolCallId\) \? entryLines\.get\(ctx\.toolCallId\) : raw === ENTRY_WITH_OTHERS \|\| raw === ENTRY_NOT_SAVED \? null : raw === ONE_CHANGE_RESULT \? ONE_AT_A_TIME : raw === NOT_SAVED_RESULT \? NOT_SAVED : raw === NO_ANSWER_RESULT \? NO_ANSWER : lineFor\(/);
   // a change Claude chose: shown for a yes first, code's question from the call as it would run; nothing saved without it
-  assert.match(side, /const question = changeQuestion\(\{ tool: t\.name, args: p\.args, [^\n]*\n[^\n]*\n\s*try \{ yes = \(await answers\.ask\(\{ placeholder: question, spoken: question, choices: \['Yes', 'No'\] \}, controller\?\.signal\)\) === 'yes'; \}/);
-  assert.match(side, /if \(yes !== true\) \{ logLine\('model_change', [^\n]*return NOT_SAVED_RESULT; \}\n\s*logLine\('model_change', \{ tool: t\.name, how: 'run'[^\n]*\n\s*return t\.execute\(p\.args, ctx, \.\.\.rest\);/);
+  assert.match(side, /const question = changeQuestion\(\{ tool: t\.name, args: p\.args, [^\n]*\n[^\n]*\n\s*try \{ yes = \(await answers\.ask\(\{ placeholder: question, spoken: question, choices: \['Yes', 'No'\], limit: true \}, controller\?\.signal\)\) === 'yes'; \}/);
+  assert.match(side, /if \(yes !== true\) \{ logLine\('model_change', [^\n]*return late \? NO_ANSWER_RESULT : NOT_SAVED_RESULT; \}\n\s*logLine\('model_change', \{ tool: t\.name, how: 'run'[^\n]*\n\s*return t\.execute\(p\.args, ctx, \.\.\.rest\);/);
   assert.ok(!/logLine\('model_change', \{[^}]*(?:said|text|title)\b/.test(side), 'times and ids only in the log');
   assert.match(side, /const known = \(v\) => \(typeof v === 'string' && titleOf\(v\) != null \? v : 'unknown'\);/, 'an id that is no to-do\'s is not logged');
+}
+// The owner, 2026-12-05: two or three new entries in one turn are shown together, saved on one yes; a change to an
+// existing to-do or block, or more than three, stays one per request
+{
+  const R = (text, due) => ({ name: 'remember_commitment', args: { text, ...(due ? { due } : {}) } });
+  assert.equal(newEntries(null), null, 'arguments not known: one at a time');
+  assert.deepEqual(newEntries([{ id: 'a', ...R('Talk at the institute', '2026-12-08') }, { id: 'b', ...R('Grant due', '2026-12-11') }]).map((c) => c.id), ['a', 'b']);
+  assert.equal(newEntries([{ id: 'a', ...R('Talk') }, { id: 'b', name: 'move_block', args: { todo: 'c1' } }]), null, 'a change to an existing one');
+  assert.equal(newEntries([1, 2, 3, 4].map((i) => ({ id: `x${i}`, ...R(`T${i}`) }))), null, 'four');
+  assert.equal(newEntries([{ id: 'a', ...R('Talk') }, { id: 'b', name: 'list_commitments', args: {} }]), null, 'one change only: not a group');
+  assert.equal(newEntries([{ id: 'a', ...R('Talk') }, { id: 'b', name: 'remember_commitment', args: { text: ' ' } }]), null, 'an entry with no text');
+  const q = entriesQuestion(['Add the to-do "Talk", due on Tuesday 8 December?', 'Add the to-do "Grant", due on Friday 11 December?']);
+  assert.equal(q.shown, 'Save both?\n- Add the to-do "Talk", due on Tuesday 8 December\n- Add the to-do "Grant", due on Friday 11 December');
+  assert.equal(q.spoken, 'Add the to-do "Talk", due on Tuesday 8 December; Add the to-do "Grant", due on Friday 11 December. Save both?');
+  assert.match(entriesQuestion(['a?', 'b?', 'c?']).shown, /^Save all 3\?/);
+  const o = createOneCall();
+  o.turnEnd(['a', 'b'], ['remember_commitment', 'remember_commitment'], [{ text: 'x' }, { text: 'y' }]);
+  assert.deepEqual(await o.turnCalls('b'), [{ id: 'a', name: 'remember_commitment', args: { text: 'x' } }, { id: 'b', name: 'remember_commitment', args: { text: 'y' } }]);
+  o.turnEnd(['c'], ['open'], null); assert.equal(await o.turnCalls('c'), null, 'no arguments: none');
 }
 console.log('model changes (feature 39 on Claude\'s route): passed');

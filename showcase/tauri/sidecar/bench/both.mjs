@@ -55,6 +55,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { ANSWERS, SETS } from './local/sets.mjs';
+import { bareAnswer } from '../checks.mjs'; // the owner, 2026-12-05: set N's answers to the bare-number question
 import { TIME_FIELDS } from '../modelchanges.mjs';
 import { benchFacts } from './facts.mjs';
 import { ASKS, PIECE, extras, judge, judgeClaude, judgeLocal, tally } from './score.mjs';
@@ -140,7 +141,7 @@ async function localRoute() {
       }
       const text = filled ?? said;
       const send = async (words, history) => {
-        const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null });
+        const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
         return liteRequest({ chat: (body) => { if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`); return chat({ address, body }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id] });
       };
       let out = await send(text), first = null;

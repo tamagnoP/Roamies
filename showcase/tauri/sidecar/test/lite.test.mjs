@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { NOTHING_CHANGED, ONE_AT_A_TIME, createRequestCheck } from '../checks.mjs';
-import { LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, actionCall, createLiteRunner, dayReply, liteBody, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
+import { LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, actionCall, createLiteRunner, dayReply, liteBody, matrixReply, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -150,6 +150,12 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   const out4 = await liteRequest({ chat: g2.chat, run: async () => ({ ok: true, text: 'Thursday 27 November:\n09:00 to 10:00 (60 min): Lab meeting [m1]\n10:30 to 11:00: taken by a task of their own in Super Productivity' }), name: 'Office', model: 'm', said: 'What\'s on Thursday?', state: state1 });
   assert.deepEqual([out4.by, out4.reply, g2.bodies.length, out4.calls], ['code', 'Thursday 27 November: 09:00 to 10:00, Lab meeting; 10:30 to 11:00, taken by a task of their own in Super Productivity.', 0, [{ name: 'show_day', args: {}, ok: true, by: 'code' }]]);
   assert.equal(dayReply('Nothing is on the calendar Friday 28 November.'), 'Nothing is on the calendar Friday 28 November.');
+  // the owner, 2026-12-05: the matrix asked in so many words: show_matrix by code, the five boxes counted, no model, no offer
+  const mx = fake([{ content: 'I can sort them for you.' }]), ran = [];
+  const outM = await liteRequest({ chat: mx.chat, run: async (n, a) => { ran.push(n); return { ok: true, text: 'Urgent and important: 2\nImportant, not urgent: 1\nUrgent, not important: 0\nNeither urgent nor important: 3\nEvery to-do is sorted.\nTitles: list_commitments with quadrant, when they ask.' }; }, name: 'Office', model: 'm', said: 'How do my to-dos sort in the matrix?', state: state1 });
+  assert.deepEqual([outM.by, outM.reply, mx.bodies.length, ran], ['code', 'In the matrix: 2 urgent and important, 1 important but not urgent, 0 urgent but not important, 3 neither, and 0 not sorted yet.', 0, ['show_matrix']]);
+  assert.equal(matrixReply('There are no open to-dos to sort.'), 'There are no open to-dos to sort.');
+  assert.equal(matrixReply('Urgent and important: 1\nImportant, not urgent: 0\nUrgent, not important: 0\nNeither urgent nor important: 0\nNot sorted yet: 5\nTitles: list_commitments with quadrant, when they ask.\nThe sync with Super Productivity is late.'), 'In the matrix: 1 urgent and important, 0 important but not urgent, 0 urgent but not important, 0 neither, and 5 not sorted yet.');
   assert.equal(dayReply('Friday 28 November:\n09:00 to 10:00 (60 min): Lab meeting [m1]\nThe sync with Super Productivity is late.'), 'Friday 28 November: 09:00 to 10:00, Lab meeting. The sync with Super Productivity is late.');
   // an empty answer after a read the model chose: the result itself, without its ids
   const h = fake([{ calls: [['show_day', {}]] }, { content: '' }]);
@@ -341,11 +347,27 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
     ['Remind me about the seminar.', 'Noted.'],
     ['Add milk to my list.', 'I have added milk.'],
     ['Book the poster.', 'I can book that for you. It is booked.'],
-  ]) { const out = await req(said, reply); assert.deepEqual([out.by, out.reply], ['replaced', NOTHING_CHANGED], said); }
+  ]) { const out = await req(said, reply); assert.deepEqual([out.by, out.reply, out.changeClaimed], ['replaced', NOTHING_CHANGED, true], said); }
   // what only the app can say, with no tool: replaced by its own line, as on Claude's route
   let out = await req('hello there', 'Mission Control is open now.');
-  assert.deepEqual([out.by, out.reply], ['replaced', 'Mission Control isn\'t open. Say "bring up Mission Control" if you want it.']);
+  assert.deepEqual([out.by, out.reply, out.changeClaimed], ['replaced', 'Mission Control isn\'t open. Say "bring up Mission Control" if you want it.', false], 'the owner, 2026-12-05: logged as no change claimed');
   out = await req('anything for me then', 'Nothing is waiting, sir. Have a good evening.');
   assert.deepEqual([out.by, out.reply], ['replaced', 'I can\'t see what is waiting from here. Say "anything waiting?" to hear it. Have a good evening.']);
 }
+// The owner, 2026-12-05: a bare number in a block's change: code asks at or for (choose), and places his sentence so
+{ const seen = [], asked = [];
+  const tool = (n) => ({ execute: async (a) => { seen.push([n, a]); return `ok ${n}`; } });
+  for (const [how, want] of [['at', { todo: 'k3f9', start: '17:00' }], ['for', { todo: 'k3f9', minutes: 5 }]]) {
+    const said = 'Actually make the budget review 5.';
+    const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => said, planOf: async (d) => (d === 'today' ? PLAN : []), choose: async (q) => { asked.push(q.n); return how; } });
+    const c = createRequestCheck({ said, now: NOW });
+    await run('move_block', { todo: 'Budget review' }, (n, a, o) => c.place(n, a, o));
+    assert.deepEqual(seen.pop(), ['move_block', want], how);
+  }
+  assert.deepEqual(asked, [5, 5]);
+  const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => 'make it 5', planOf: async () => PLAN, choose: async () => null });
+  const c = createRequestCheck({ said: 'make it 5', now: NOW });
+  assert.equal((await run('move_block', { todo: 'Budget review' }, (n, a, o) => c.place(n, a, o))).declined, 'none', 'no answer: nothing saved');
+  const run2 = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => 'make it 5', planOf: async () => PLAN });
+  assert.equal((await run2('move_block', { todo: 'Budget review' }, (n, a, o) => c.place(n, a, o))).ask, 'At 5, or for 5 minutes? Nothing was changed yet.', 'no way to ask: the question is the line'); }
 console.log('lite tests passed');

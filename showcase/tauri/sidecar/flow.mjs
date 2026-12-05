@@ -336,6 +336,16 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
         if (win?.q === q) closeWindow('answered');
         settle();
       },
+      /** The owner, 2026-12-05: closed with no answer, by words after a key press that weren't one, or by its time
+       *  (answers.mjs): as when its window runs out, it is kept when it is kept unanswered, and nothing is changed. */
+      unanswered(by = 'dropped') {
+        asked.delete(q);
+        if (!q.open) return;
+        q.open = false;
+        if (kept) keep(kept);
+        if (win?.q === q) closeWindow(by);
+        settle();
+      },
     };
   }
 

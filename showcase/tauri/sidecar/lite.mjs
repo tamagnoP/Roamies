@@ -11,7 +11,7 @@
 // model is asked only for what it must supply (a to-do's or a note's free text). A reply that is a tool call written
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
-import { BLOCK_OR_DEADLINE, NOT_SAVED, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOT_SAVED, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
 import { isMissionControl } from './meaning.mjs';
@@ -79,7 +79,7 @@ export function liteState({ name, now = Date.now(), facts = null }) {
  *  (the request's check); confirm({ tool, args, question }) → true (yes), false (no) or null (no answer), asked
  *  before a change is saved, when given. → { ok, text, say } (say: the line for him, for a tool that changes
  *  something), { ask } (a code-worded line), or { declined: 'no' | 'none', tool, args, question } (shown, not saved). */
-export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null }) {
+export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null }) {
   const fail = (e) => ({ ok: false, text: String(e?.message ?? e).slice(0, 600) });
   const run = async (name, args, signal) => {
     const t = tool(name);
@@ -110,7 +110,16 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
     const titled = ['update_commitment', 'schedule_block', 'move_block', 'unschedule_block'].includes(name);
     const found = titled ? await find(a.todo) : null;
     if (found?.ask) return found;
-    const p = place(name, a, { title: (titled ? a.titleWords : null) ?? found?.title ?? (titled ? String(a.todo ?? '') : '') }); // the owner, 2026-12-04: the words of a title he said
+    const tw = (titled ? a.titleWords : null) ?? found?.title ?? (titled ? String(a.todo ?? '') : '');
+    let p = place(name, a, { title: tw }); // the owner, 2026-12-04: the words of a title he said
+    // The owner, 2026-12-05: a bare number ("actually make it 5"): code asks "At 5, or for 5 minutes?" with buttons
+    // (choose), and places his sentence as the answer completes it. No way to ask: the question is the line.
+    if (p.bare && choose) {
+      const how = await choose({ n: p.bare });
+      const words = how ? bareFilled(said(), p.bare, how) : null;
+      if (!words) return { declined: 'none', tool: name, args: {}, question: bareQuestion(p.bare) };
+      p = place(name, a, { title: tw, words });
+    }
     if (p.ask) return { ask: p.ask };
     const pl = p.places ?? {};
     switch (name) {
@@ -147,6 +156,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
       }
       case 'unschedule_block': return found.none ? which : commit(name, { todo: found.id }, found.private ? '' : found.title, async () => changed(await run(name, { todo: found.id }, signal)), !!found.private);
       case 'show_day': return run(name, { date: pl.date ?? 'today' }, signal);
+      case 'show_matrix': return run(name, {}, signal); // the owner, 2026-12-05: by code only, never one of the local model's tools
       case 'write_note': { const args = { title: String(a.title ?? ''), content: String(a.content ?? ''), ...(a.append === true ? { append: true } : {}) }; return commit(name, args, args.title, async () => changed(await run(name, args, signal))); }
       case 'search_notes': return run(name, { query: String(a.query ?? '') }, signal);
       case 'read_note': return run(name, { title: String(a.title ?? '') }, signal);
@@ -203,7 +213,7 @@ export const WRITTEN_CALL = 'I couldn\'t do that here. Nothing was changed.';
 export const WRITTEN_CALL_AFTER = 'I couldn\'t do the rest of that here; nothing more was changed.';
 /** The actions code decided that need nothing from the model: done by code alone (show is a read and never asks).
  *  Round 2, item 6: a block booked for an open to-do and a block moved, too. */
-export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move'];
+export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'matrix'];
 
 /** What a call runs when code decided the action (checks.mjs's DECIDED): code's tool, with the to-do whose whole
  *  title is in his sentence (a change to a to-do is decided only then), the app as he named it, and the model's text
@@ -242,6 +252,16 @@ function decidedCall(d, name, a) {
  *  blocked(id): whether that to-do has a block (a move needs one). → null (not code's: the model's), or { by: 'code'
  *  (done, or the tool's failure said), 'ask' (a question worded by code; nothing saved), 'action' (open naming
  *  Mission Control: out.action), reply, calls: [{ name, args, ok, by: 'code', asked }], action } */
+const MATRIX_BOXES = [['Urgent and important', 'urgent and important'], ['Important, not urgent', 'important but not urgent'], ['Urgent, not important', 'urgent but not important'], ['Neither urgent nor important', 'neither']];
+/** The owner, 2026-12-05: show_matrix's result, worded by code: the count in each of the five boxes, no offer. */
+export function matrixReply(text) {
+  const t = String(text ?? '');
+  if (/^There are no open to-dos to sort\./.test(t)) return 'There are no open to-dos to sort.';
+  const n = MATRIX_BOXES.map(([k]) => { const m = new RegExp(`^${k}: (\\d+)$`, 'm').exec(t); return m ? +m[1] : null; });
+  const u = /^Not sorted yet: (\d+)$/m.exec(t), all = /^Every to-do is sorted\.$/m.test(t);
+  if (n.includes(null) || (!u && !all)) return 'That didn\'t work: the matrix couldn\'t be read.';
+  return `In the matrix: ${n.map((x, i) => `${x} ${MATRIX_BOXES[i][1]}`).join(', ')}, and ${u ? u[1] : 0} not sorted yet.`;
+}
 export async function codeRequest({ said, run, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], persona = '', blocked = () => false, hasDue = () => false, confirm = null, check = null }) {
   const c = check ?? createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
   const place = (n, a, o) => c.place(n, a, o);
@@ -264,10 +284,10 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   // The owner, 2026-12-04: which to-do, for part of a title more than one has; the block or the deadline, for a to-do
   // with both (asked with buttons before this on the app's paths; here, a line).
   if (d0?.which || (d0?.action === 'change' && d0.both)) { calls.push({ name: d0.tool ?? 'move_block', args: {}, ok: false, by: 'code', asked: true }); return done('ask', d0.which ? 'Which to-do do you mean? Nothing was changed.' : `${BLOCK_OR_DEADLINE} Nothing was changed.`); }
-  if (!(d0 && BY_CODE_ALONE.includes(d0.action) && (d0.action === 'show' || d0.action === 'open' ? true : !!d0.title))) return null;
+  if (!(d0 && BY_CODE_ALONE.includes(d0.action) && (['show', 'open', 'matrix'].includes(d0.action) ? true : !!d0.title))) return null;
   // Part of a title: shown first for a yes, always (the owner, 2026-12-04); with no way to ask, not code's.
   if (d0.partial && !confirm) return null;
-  const callName = d0.tool, callArgs = d0.action === 'show' ? {} : decidedCall(d0, callName, {});
+  const callName = d0.tool, callArgs = d0.action === 'show' || d0.action === 'matrix' ? {} : decidedCall(d0, callName, {});
   const act = actionCall(callName, callArgs);
   if (act) { calls.push({ name: act, args: {}, ok: true, by: 'code' }); return done('action', '', { action: act }); }
   const res = await run(callName, callArgs, place, undefined, d0.partial ? { confirm } : {});
@@ -279,6 +299,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   if (res.ask) return done('ask', res.ask);
   if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${String(res.text || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));
   if (d0.action === 'show') return done('code', dayReply(res.text) || 'Nothing is on the calendar that day.');
+  if (d0.action === 'matrix') return done('code', matrixReply(res.text));
   c.result(callName, res);
   return done('code', c.lines.join(' ') || 'Done.');
 }
@@ -362,6 +383,6 @@ export async function liteRequest({ chat, run, name, model, said, state, history
   // An empty answer after a read: the result itself, without its ids.
   const empty = !out.reply && lastRead;
   const f = check.finish(empty ? plainResult(lastRead) : out.reply);
-  if (f.replaced) out.replaced = f.replaced;
+  if (f.replaced) { out.replaced = f.replaced; out.changeClaimed = !!f.changeClaimed; } // the owner, 2026-12-05: logged, never the words
   return done(f.by === 'model' && empty ? 'empty' : f.by, f.reply);
 }

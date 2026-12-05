@@ -356,6 +356,7 @@ wrong value gets a notice and its default.
     "frontReuseSeconds": 8,
     "calendarTimeoutSeconds": 20,
     "answerWindowSeconds": 10,
+    "questionSeconds": 120,
     "exchangeEndSeconds": 20,
     "pendingKeepHours": 24,
     "spokenQuestionChars": 200,
@@ -581,6 +582,7 @@ wrong value gets a notice and its default.
   | `frontReuseSeconds` | 8 | 1 to 60 | Seconds the look-up made when you stop talking stays good. |
   | `calendarTimeoutSeconds` | 20 | 2 to 60 | Seconds each request to Super Productivity may take. The check that the app is there at all always gives up after 1 second. |
   | `answerWindowSeconds` | 10 | 3 to 30 | Seconds the microphone stays open by itself after Roamies has asked something. |
+  | `questionSeconds` | 120 | 30 to 600, whole | Seconds a request's question (a change shown for a yes, a missing piece, which to-do) waits for an answer, typed or spoken. Then nothing is saved, the request ends, and one line says so: "No answer, so nothing was changed." |
   | `exchangeEndSeconds` | 20 | 5 to 600 | Quiet seconds after Roamies' last reply that end an exchange. |
   | `pendingKeepHours` | 24 | 1 to 720 | Hours a question nobody answered is kept before it is dropped. |
   | `spokenQuestionChars` | 200 | 40 to 1000, whole | Characters of a question, or of a hand-off's first sentence, that are said aloud. |
@@ -986,7 +988,13 @@ ends the reply's voice, so what Roamies says after your answer is spoken.
 - A read-only countdown still sends itself when nothing is said. The microphone opening by itself doesn't stop it;
   anything you say does.
 - A key press to talk works at any time and takes the window over: what you say then is judged the wider way (the
-  send words, filler words allowed), and the bubble waits as it used to. A click always works.
+  send words, filler words allowed). A click always works. Since 2026-12-05 (the owner): when what you say after a
+  key press isn't the open question's answer, the question closes unanswered (nothing is saved; a question that is
+  kept when unanswered is kept, as below) and your words are a new request; a closing phrase among them ends the
+  exchange. No later request goes to a closed bubble. pi's Send bubble is not changed by this.
+- A request's own question (a change a model chose, shown for a yes; code's missing piece; which to-do; a bare
+  number) waits `limits.questionSeconds` (120; 30 to 600) at most, typed or spoken (2026-12-05). Then it closes,
+  nothing is saved, the request ends and one line says so: "No answer, so nothing was changed." 
 - The microphone is closed at the window's end three times over, each on its own: the voice helper is given the
   window's length and stops listening at that time itself; the sidecar's timer sends the cancel at the same time; and
   a phrase marked with a window that is over is discarded. A phrase you finished inside the window is still judged
@@ -1832,7 +1840,16 @@ provider. They do when you ask about them, not with every request:
   - **Reminders and due times by code.** "Remind me" makes it a reminder; its due time, and a to-do's, from your words
     (a due day without an hour Claude made up).
   - **One change per request.** A Claude turn that calls two changes runs neither: "One change at a time, please.
-    Nothing was changed: say the first one again."
+    Nothing was changed: say the first one again." Except new entries (2026-12-05): two or three new to-dos or
+    reminders (`remember_commitment`) and nothing else in the turn are shown together as one question, "Save both?"
+    with each title and time, and saved on one yes, with one line from code. Their times are Claude's, shown before
+    the yes: code can't tell which of the times you said goes with which. A change to an existing to-do or block
+    stays one per request.
+  - **A bare number** (2026-12-05, both routes). A block booked or moved with a number and no unit or time word in
+    your sentence ("actually make it 5"): code asks "At 5, or for 5 minutes?" with two buttons, and places your
+    sentence as the answer completes it; then the yes as usual.
+  - **Titles** (2026-12-05). Code's question shows a to-do's title as stored, whatever case Claude wrote it in; a change
+    to a to-do Claude named by its title instead of its id gets code's line too, and ends the request.
   - **Code's line after every change.** A change ends the request with the line code words from the tool's result,
     also when Claude read something in the same turn: no second call to Claude. A result with one of the app's extra
     sentences gets code's line too, with that sentence in code's words (the owner's answer 3 on item 7): the sync
@@ -2272,7 +2289,9 @@ after.
   `reference.dailyNote.reviewPhrases`) on its own. It lists each planned to-do as **done**, **missed** (its time is
   over) or **still open today** (its time is still ahead). Two sentences worded by code follow, then the missed ones
   again under **Needs a new time**. Roamies then says the counts. A second review adds `## Review update (HH:MM)`
-  with only what changed.
+  with only what changed: a status that changed, and, by code (2026-12-05), each planned to-do rescheduled to another
+  day ("Rescheduled: <title> (<day>, <time>)"), moved within today ("Moved: <title> (now …)") or let go ("Let go:
+  <title>") since the last review. "Nothing has changed since HH:MM." only when nothing did.
 - **Questions.** Roamies never picks a new time itself; it asks "When will you do it?", in a bubble that is said and
   gets its answer window.
   - When: after the review, about each missed to-do. In the morning, about each to-do under Needs a new time: after
@@ -2282,7 +2301,9 @@ after.
   - Your answer is judged by code, never by the AI:
     - **A day and a time** ("tomorrow at 10", "Friday 14:30", "half past three on Monday"). An hour from 1 to 6
       without am, pm, "in the morning" or "tonight" is the afternoon, whatever the working day (the owner,
-      2026-11-30); from 7 to 12 it is the one inside the working day, and when neither is, the morning. This is how
+      2026-11-30); from 7 to 12 it is the one inside the working day, and when neither is, the morning. On a day after
+      today named with it ("at seven tomorrow", "Monday at 8"), 7 to 11 is the morning and 12 to 6 the afternoon,
+      whatever the working day (the owner, 2026-12-05); today, or with no day named, as before. This is how
       every time said or typed is read, reminders too: "half past four" said at night is 16:30 tomorrow. An hour written with a
       leading zero ("04:30", "09:15") is the 24-hour clock and means exactly that, unless am, pm or words like "in the
       afternoon" say otherwise (the owner, 2026-12-01); "4:30" without the zero is still 16:30. The block moves there
@@ -2302,7 +2323,8 @@ after.
     the next morning.
 - **The first request of the day**, typed or spoken, writes the day's Plan if it isn't written yet.
 - **Handover, and a fresh conversation each day.** At the first request of a new day (typed, spoken, or a
-  briefing), the conversation that ends is handed over in two parts, both written under `## Handover` in the daily
+  briefing; since 2026-12-05 whatever answers it, code or a model: one code answers starts it, queued before the
+  next request), the conversation that ends is handed over in two parts, both written under `## Handover` in the daily
   note of its last day:
   - **Part one, by code:** the to-dos and reminders made, changed, done or dropped that day, each to-do linked to
     its task page when it has one; the questions still waiting; the blocks kept until Super Productivity is open.
@@ -2538,7 +2560,10 @@ the to-do's flags.
 - "Sort my to-dos": Roamies proposes a quadrant for each to-do that has no place yet. The whole proposal is shown in
   a bubble, quadrant by quadrant, and applied only after your yes. A to-do that already has its place is not
   re-sorted this way.
-- "Show me the matrix": the four quadrants and what isn't sorted yet, said briefly.
+- "Show me the matrix": the four quadrants and what isn't sorted yet, said briefly. Since 2026-12-05 code answers it,
+  with no model and no offer, when the whole sentence asks for it ("how do my to-dos sort in the matrix?", "show me the
+  matrix", "what does my matrix look like?", "how many to-dos in each quadrant?"): "In the matrix: N urgent and
+  important, N important but not urgent, N urgent but not important, N neither, and N not sorted yet." On both routes.
 - A to-do that is urgent and important and has no block: the app asks, once for each to-do, whether it became so
   here or in the app: "Write report is urgent and important and has no block. Book one?", with Yes and No. It is a
   question like the others: said, with an answer window in a spoken exchange, kept when unanswered and asked again

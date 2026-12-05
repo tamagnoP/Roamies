@@ -155,8 +155,10 @@ function timePart(str) {
  *  to 6 is the afternoon (the owner, 2026-11-30: "half past four" said at night is 16:30, tomorrow when it has passed
  *  today), whatever the working day; an hour from 7 to 12 is the one inside the working day (dayStart to dayEnd), and
  *  when neither is, the morning. An hour written with a leading zero ("04:30", "09:15") is the 24-hour clock and means
- *  exactly that (the owner, 2026-12-01), unless am, pm or words like "in the afternoon" say otherwise. */
-function minutesOf({ h, m, mer, exact }, pm, dayStart, dayEnd) {
+ *  exactly that (the owner, 2026-12-01), unless am, pm or words like "in the afternoon" say otherwise.
+ *  laterDay: the time is on a day after today, named with it. Then 7 to 11 is the morning and 12 to 6 the afternoon,
+ *  whatever the working day ("at seven tomorrow" is 07:00; the owner, 2026-12-05). */
+function minutesOf({ h, m, mer, exact }, pm, dayStart, dayEnd, laterDay = false) {
   if (h > 23 || m > 59) return null;
   if (mer) { if (h < 1 || h > 12) return null; return ((h % 12) + (mer === 'pm' ? 12 : 0)) * 60 + m; }
   if (exact) return h * 60 + m;
@@ -164,6 +166,7 @@ function minutesOf({ h, m, mer, exact }, pm, dayStart, dayEnd) {
   if (h === 12) return 12 * 60 + m;
   const am = h * 60 + m, later = (h + 12) * 60 + m;
   if (pm || h <= 6) return later;
+  if (laterDay) return am;
   if (am >= dayStart && am < dayEnd) return am;
   if (later >= dayStart && later < dayEnd) return later;
   return h < 7 ? later : am;
@@ -171,9 +174,9 @@ function minutesOf({ h, m, mer, exact }, pm, dayStart, dayEnd) {
 /** Feature 23: a clock time as said ("2", "16:30", "half past four", "at 9 am"), read as parseWhen reads one.
  *  asWritten false: the written forms already read (a span of a sentence that went through writtenTimes: "10 to 11"
  *  there is two times, not 10:50). → minutes after midnight, or null when it is not a time alone. */
-export function clockSaid(text, { dayStart = 540, dayEnd = 1080, asWritten = true } = {}) {
+export function clockSaid(text, { dayStart = 540, dayEnd = 1080, asWritten = true, laterDay = false } = {}) {
   const t = timePart(words(text, asWritten));
-  return t ? minutesOf(t, false, dayStart, dayEnd) : null;
+  return t ? minutesOf(t, false, dayStart, dayEnd, laterDay) : null;
 }
 /** What was said, as the answer to "When will you do it?": { kind: 'at', start } (a day and a time; a time alone is
  *  the next one to come), { kind: 'day', day } (a day alone: 00:00), { kind: 'leave' }, { kind: 'drop' },
@@ -192,7 +195,7 @@ export function parseWhen(text, { now = Date.now(), dayStart = 540, dayEnd = 108
     for (const [ds, ts] of [[left, right], [right, left]]) {
       const t = ts ? timePart(ts) : null;
       if (ds && /^(?:on )?next [a-z]+$/.test(ds) && (!ts || t)) {
-        const mins = t ? minutesOf(t, false, dayStart, dayEnd) : null;
+        const mins = t ? minutesOf(t, false, dayStart, dayEnd, true) : null;
         if (t && mins === null) return null;
         const two = nextDays(ds, now, (day) => day.getTime() + (mins ?? dayEnd) * 60_000 <= now);
         if (two) return { kind: 'next', name: two.name, first: two.first, second: two.second, mins };
@@ -205,7 +208,7 @@ export function parseWhen(text, { now = Date.now(), dayStart = 540, dayEnd = 108
         if (d.weekday) return { kind: 'day', day: new Date(d.day.getFullYear(), d.day.getMonth(), d.day.getDate() + 7) };
         return null;
       }
-      const mins = minutesOf(t, !!d?.pm, dayStart, dayEnd);
+      const mins = minutesOf(t, !!d?.pm, dayStart, dayEnd, !!d && d.day > today);
       if (mins === null) return null;
       const on = d ? d.day : today;
       let start = new Date(on.getFullYear(), on.getMonth(), on.getDate(), 0, mins).getTime();
@@ -441,11 +444,29 @@ export function createDaily({ home = os.homedir(), userName = 'the user', todos 
     let text;
     if (!before) text = `\n## Review (${at})\n${rows.length ? rows.map(reviewLine).join('\n') : '- Nothing was planned.'}\n\n${summary(rows, extra, day.noted ?? 0)}\n${needsText}`;
     else {
-      const changed = rows.filter((r) => before[r.id] !== r.status);
-      text = `\n## Review update (${at})\n${changed.length ? changed.map(reviewLine).join('\n') : `- Nothing has changed since ${day.review.at}.`}\n\n${summary(rows, extra, day.noted ?? 0)}\n${needsText}`;
+      // The owner, 2026-12-05: what was rescheduled, moved or let go since the last review is listed too, by code; "Nothing
+      // has changed" only when nothing did. times and letGo: as they were at the last review (none kept before this).
+      const wasAt = day.review.times ?? null, wasGone = new Set(day.review.letGo ?? []), inRows = new Set(rows.map((r) => r.id));
+      const letGoNow = (r) => gone[r.id] !== undefined && gone[r.id] === latestTime(all.get(r.id) ?? {}, b[r.id]) && !wasGone.has(r.id);
+      const lines = [];
+      for (const r of rows) {
+        if (letGoNow(r)) { lines.push(`- Let go: ${r.title}`); continue; }
+        const w = wasAt?.[r.id];
+        if (w && (w.at !== r.x.at || w.end !== r.x.end) && r.status !== 'done') lines.push(`- Moved: ${r.title} (now ${r.x.block ? `${hm(r.x.at)} to ${hm(r.x.end)}` : `due ${hm(r.x.at)}`})`);
+        else if (before[r.id] !== r.status) lines.push(reviewLine(r));
+      }
+      for (const id of Object.keys(before)) {
+        if (inRows.has(id)) continue;
+        const t = all.get(id), title = t ? oneLine(t.text) : day.planned?.[id]?.title ?? 'A to-do';
+        if (!t || t.status !== 'open') { if (t?.status !== 'done') lines.push(`- Let go: ${title}`); continue; }
+        const next = latestTime(t, b[id]);
+        lines.push(typeof next === 'number' ? `- Rescheduled: ${title} (${dayLong(new Date(next))}, ${hm(next)})` : `- Taken off today: ${title}`);
+      }
+      text = `\n## Review update (${at})\n${lines.length ? lines.join('\n') : `- Nothing has changed since ${day.review.at}.`}\n\n${summary(rows, extra, day.noted ?? 0)}\n${needsText}`;
     }
     vault.append(t0.rel, text);
-    editDay(t0.key, (d) => { d.review = { at: before ? d.review.at : at, status: Object.fromEntries(rows.map((r) => [r.id, r.status])) }; });
+    const goneNow = rows.filter((r) => gone[r.id] !== undefined && gone[r.id] === latestTime(all.get(r.id) ?? {}, b[r.id])).map((r) => r.id);
+    editDay(t0.key, (d) => { d.review = { at: before ? d.review.at : at, status: Object.fromEntries(rows.map((r) => [r.id, r.status])), times: Object.fromEntries(rows.map((r) => [r.id, { at: r.x.at, end: r.x.end }])), letGo: goneNow }; });
     const count = (s) => rows.filter((r) => r.status === s).length;
     log('daily_review', { by, update: !!before, planned: rows.length, done: count('done'), missed: count('missed'), open: count('open') });
     const line = rows.length ? `Day review: ${count('done')} of ${plural(rows.length, 'planned to-do')} done${count('missed') ? `, ${count('missed')} missed` : ''}${count('open') ? `, ${count('open')} still open` : ''}. It's in today's note.` : 'Day review: nothing was planned for today. It\'s in today\'s note.';

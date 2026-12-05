@@ -194,6 +194,16 @@ for (const [said, want] of [
   assert.equal(early('at 7'), 'Fri Nov 27 2026 07:00', '7 to 12: inside the working day, as before');
   assert.equal(early('at 7', 540, 1080), 'Fri Nov 27 2026 07:00', '7 with neither inside the day: the morning, as before');
   assert.equal(early('16:30'), 'Fri Nov 27 2026 16:30'); }
+// The owner, 2026-12-05: a bare hour on a day after today, named with it: 7 to 11 is the morning, 12 to 6 the
+// afternoon, whatever the working day; today (no day named, or "today") it stays as above.
+{ const at1400 = at(26, 14, 0), on = (text, dayStart = 480, dayEnd = 1200) => { const r = parseWhen(text, { now: at1400, dayStart, dayEnd }); return r?.kind === 'at' ? new Date(r.start).toString().slice(0, 21) : r; };
+  assert.equal(on('seven tomorrow'), 'Fri Nov 27 2026 07:00', 'at seven tomorrow: 07:00, even with a working day to 20:00');
+  assert.equal(on('tomorrow at 11'), 'Fri Nov 27 2026 11:00'); assert.equal(on('tomorrow at 12'), 'Fri Nov 27 2026 12:00');
+  assert.equal(on('on Monday at 5'), 'Mon Nov 30 2026 17:00'); assert.equal(on('tomorrow at 6'), 'Fri Nov 27 2026 18:00');
+  assert.equal(on('at 7'), 'Thu Nov 26 2026 19:00', 'today: the working day decides, as before');
+  assert.equal(on('today at 7'), 'Thu Nov 26 2026 19:00'); assert.equal(on('tonight at 7'), 'Thu Nov 26 2026 19:00');
+  assert.equal(on('tomorrow at 7 pm'), 'Fri Nov 27 2026 19:00', 'pm still says so');
+  assert.equal(clockSaid('7', { dayStart: 480, dayEnd: 1200, laterDay: true }), 420); }
 // The owner, 2026-12-01 (second queue, item 1): an hour written with a leading zero is the 24-hour clock: "04:30" is 04:30.
 { const at2339 = at(26, 23, 39), early = (text, dayStart = 5, dayEnd = 1439, now = at2339) => { const r = parseWhen(text, { now, dayStart, dayEnd }); return r?.kind === 'at' ? new Date(r.start).toString().slice(0, 21) : r; };
   assert.equal(early('04:30'), 'Fri Nov 27 2026 04:30', 'typed with a leading zero: 04:30, not 16:30');
@@ -214,8 +224,19 @@ for (const [said, want] of [
   let p = ans.ask(opts());
   assert.equal(shown[0].second, SECOND); assert.equal(shown[0].placeholder, 'Q?\nSay a day and a time, a day, "leave it" or "drop it", or click.');
   assert.equal(ans.heard('banana', { handsFree: true }), true); assert.equal(texts.at(-1), 'Q?\nHeard "banana". Say a day and a time, a day, "leave it" or "drop it".'); assert.ok(ans.open(), 'not an answer: it stays open');
-  assert.equal(ans.heard('yes'), true); assert.ok(ans.open(), 'a yes is not an answer to it');
+  assert.equal(ans.heard('yes', { handsFree: true }), true); assert.ok(ans.open(), 'a yes is not an answer to it');
   ans.heard('tomorrow at 10', { handsFree: true }); assert.deepEqual(await p, { kind: 'at', start: at(27, 10) });
+  // The owner, 2026-12-05: after a key press, words that aren't its answer close it, unanswered, and go on (false)
+  p = ans.ask(opts()).then((v) => ({ v }), (e) => ({ e }));
+  assert.equal(ans.heard('what is on my calendar on Friday?'), false, 'a new request'); assert.ok(!ans.open(), 'closed');
+  { const r = await p; assert.equal(r.e?.name, 'Unanswered'); assert.equal(r.e?.dropped, true); }
+  p = ans.ask(opts()); assert.equal(ans.heard('um, tomorrow at 10'), true, 'its answer still is one'); assert.deepEqual(await p, { kind: 'at', start: at(27, 10) });
+  // The owner, 2026-12-05: a request's question (limit: true) closes when limits.questionSeconds run out; others wait
+  { const logged = [], timed = createAnswers({ ask: () => new Promise(() => {}), limit: () => 0.1, log: (k, d) => logged.push([k, d]) });
+    const q1 = timed.ask({ ...opts(), limit: true }).then((v) => ({ v }), (e) => ({ e })), q2 = timed.ask(opts()).then((v) => ({ v }), (e) => ({ e }));
+    const r1 = await q1; assert.equal(r1.e?.name, 'Unanswered'); assert.equal(r1.e?.timedOut, true);
+    assert.equal(await Promise.race([q2, new Promise((r) => setTimeout(() => r('waiting'), 150))]), 'waiting', 'a question without the limit still waits');
+    assert.deepEqual(logged.filter(([k]) => k === 'bubble_answer'), [['bubble_answer', { by: 'time' }]]); }
   p = ans.ask(opts()); click(SECOND); assert.deepEqual(await p, { kind: 'drop' });
   p = ans.ask(opts()); click('yes'); assert.deepEqual(await p, { kind: 'leave' });
   p = ans.ask(opts()); click(null); assert.equal(await p, null, 'Esc: no answer');
@@ -370,6 +391,34 @@ assert.match(side, /\$\{b\.note\}\$\{cal\.dayNote\(\)\}\$\{daily\.morningNote\(\
 assert.ok(!/enqueue\(`[^`]*daily\./.test(side) && !/enqueue\([^`)]*daily\./.test(side), 'nothing of the daily note is sent as a request');
 const src = fs.readFileSync(new URL('../daily.mjs', import.meta.url), 'utf8');
 assert.ok(!/oneShot|enqueue|fetch\(|http/.test(src), 'daily.mjs makes no request');
+
+// The owner, 2026-12-05 (the end-to-end pass of round 2): a review update lists what was rescheduled, moved or let go
+// since the last review; "Nothing has changed" only when nothing did.
+{ const home2 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-update-'))), vault2 = path.join(home2, 'Documents', 'roamies-vault');
+  let c2 = at(26, 8);
+  const T = [
+    { id: 'x', text: 'Old figure fix', kind: 'commitment', status: 'open', due: at(26, 10), doneAt: null },
+    { id: 'y', text: 'Email the vendor', kind: 'commitment', status: 'open', due: at(26, 11), doneAt: null },
+    { id: 'z', text: 'Check the gels', kind: 'commitment', status: 'open', due: at(26, 12), doneAt: null },
+    { id: 'v', text: 'Order tips', kind: 'commitment', status: 'open', due: null, doneAt: null },
+    { id: 'w', text: 'Lab notebook', kind: 'commitment', status: 'open', due: at(26, 14), doneAt: null },
+  ];
+  const B = { v: { start: at(26, 13), minutes: 30, kept: false } };
+  const d2 = createDaily({ home: home2, userName: 'Tiago', todos: () => T.map((t) => ({ ...t })), blocks: () => ({ ...B }), now: () => c2 });
+  const note2 = () => fs.readFileSync(path.join(vault2, 'Daily', '2026-11-26.md'), 'utf8');
+  d2.ensure(); c2 = at(26, 15); d2.review({ by: 'time' });
+  c2 = at(26, 15, 5); assert.equal(d2.review({ by: 'asked' }) && /- Nothing has changed since 15:00\./.test(note2()), true, 'nothing changed: said so');
+  T[0].due = at(28, 10); // rescheduled to another day
+  await d2.answerWhen({ id: 'z', title: 'Check the gels' }, { kind: 'drop' }, { ask: async () => null, say: async () => {}, logLine: () => {} }); // let go
+  T[1].status = 'dropped'; // dropped from the list
+  B.v = { start: at(26, 16), minutes: 30, kept: false }; // moved within today
+  c2 = at(26, 15, 30); d2.review({ by: 'asked' });
+  const upd = note2().split('## Review update (15:30)\n')[1].split('\n\n')[0].split('\n');
+  assert.deepEqual(upd.sort(), ['- Let go: Check the gels', '- Let go: Email the vendor', '- Moved: Order tips (now 16:00 to 16:30)', '- Rescheduled: Old figure fix (Saturday 28 November, 10:00)'], upd.join(' | '));
+  assert.doesNotMatch(note2().split('## Review update (15:30)')[1], /Nothing has changed/);
+  c2 = at(26, 15, 40); d2.review({ by: 'asked' });
+  assert.match(note2().split('## Review update (15:40)')[1], /^\n- Nothing has changed since 15:00\./, 'and nothing after that');
+  fs.rmSync(home2, { recursive: true, force: true }); }
 
 fs.rmSync(home, { recursive: true, force: true });
 console.log('daily note tests: passed');

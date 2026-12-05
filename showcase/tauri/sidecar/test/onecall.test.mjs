@@ -103,12 +103,12 @@ assert.deepEqual(Object.keys(LINES), ONE_CALL_TOOLS);
 
 // ---- the wiring
 const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
-assert.match(side, /const before = ctx\?\.toolCallId \? \{ priv: privateWords\(\), was: t\.name === 'update_commitment' \? titleOf\(String\(plain\?\.id \?\? ''\)\) : null \} : null;\n\s*const raw = await run\(plain, ctx, \.\.\.rest\), r = redactResult\(raw, privateWords\(\)\);\n\s*return before \? endsHere\(t\.name, plain, raw, r, ctx, mk \? mk\.outDeep\(r, maskUse\) : r, before\) : \(mk \? mk\.outDeep\(r, maskUse\) : r\);/, 'decided on his words, before redacting and masking; the model gets the result as before');
+assert.match(side, /const before = ctx\?\.toolCallId \? \{ priv: privateWords\(\), was: t\.name === 'update_commitment' \? titleOf\(String\(plain\?\.id \?\? ''\)\) \?\? storedTitle\(plain\?\.id\) : null \} : null;[^\n]*\n\s*const raw = await run\(plain, ctx, \.\.\.rest\), r = redactResult\(raw, privateWords\(\)\);\n\s*return before \? endsHere\(t\.name, plain, raw, r, ctx, mk \? mk\.outDeep\(r, maskUse\) : r, before\) : \(mk \? mk\.outDeep\(r, maskUse\) : r\);/, 'decided on his words, before redacting and masking; the model gets the result as before');
 assert.match(side, /if \(!ctx\?\.toolCallId \|\| typeof raw !== 'string' \|\| sent !== raw \|\| redact\(raw, before\.priv\) !== raw\) return out;/, 'a private title or id in the result, before or after the tool ran: the model words it');
 assert.match(side, /if \(!change && !\(await oneCall\.single\(ctx\.toolCallId\)\)\) \{ logLine\('one_call', \{ tool: name, ended: false \}\); return out; \}/, 'alone in its turn, but for a change Claude chose in his request (round 2, item 7)');
 assert.match(side, /return agentRoute === 'api' \? \{ content: out, endRun: true \} : out;/, 'the API route: the agent loop ends the run');
 assert.match(side, /if \(agentRoute !== 'api' && oneCall\.ends\(e\.toolCallId\)\) interruptQuietly\(\);/, 'Claude\'s route: ended once the tool has reported back');
-assert.match(side, /const ids = e\.toolCalls !== undefined \? e\.toolCalls : agentRoute === 'api' \? callIds\(\) : null, [^\n]*\n\s*oneCall\.turnEnd\(ids, /);
+assert.match(side, /const ids = e\.toolCalls !== undefined \? e\.toolCalls : agentRoute === 'api' \? callIds\(\) : null, [^\n]*\n(?:[^\n]*\n){0,3}\s*oneCall\.turnEnd\(ids, /);
 assert.match(side, /if \(ended\) \{ const line = sir\(ended\); reply\.finish\(\); reply\.emit\(\{ type: 'text', text: `\$\{lastReply\.trim\(\) \? '\\n\\n' : ''\}\$\{line\}` \}\); lastReply = line; \}/, 'shown and said as the reply');
 const ref = fs.readFileSync(new URL('../pi.mjs', import.meta.url), 'utf8');
 assert.match(ref, /oneCall: \{\n\s*what: /, 'shown under reference');

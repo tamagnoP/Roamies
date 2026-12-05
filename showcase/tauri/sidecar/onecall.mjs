@@ -151,16 +151,26 @@ export function lineFor(name, args, result, look = {}) {
  *  end(id, line, what) and line(): the request ends with this line; ended(): what ended it, { tool, result, line }
  *  (the owner, 2026-12-02: the next request is told, endedNote). */
 export function createOneCall({ waitMs = 5000 } = {}) {
-  let sizes = new Map(), names = new Map(), waiting = [], ending = null;
+  let sizes = new Map(), names = new Map(), calls = new Map(), waiting = [], ending = null;
   const wake = () => { const w = waiting; waiting = []; for (const f of w) f(); };
   const known = async (id) => { const until = Date.now() + waitMs; while (!sizes.has(id) && Date.now() < until) await new Promise((r) => { const t = setTimeout(r, Math.max(1, until - Date.now())); waiting.push(() => { clearTimeout(t); r(); }); }); };
   return {
-    begin() { sizes = new Map(); names = new Map(); ending = null; wake(); },
+    begin() { sizes = new Map(); names = new Map(); calls = new Map(); ending = null; wake(); },
     /** names: the tools of those calls, in the same order (round 2, item 7: one change per request). */
-    turnEnd(ids, called = null) { if (Array.isArray(ids)) for (const id of ids) { sizes.set(id, ids.length); if (Array.isArray(called)) names.set(id, called); } wake(); },
+    turnEnd(ids, called = null, args = null) {
+      if (Array.isArray(ids)) for (const id of ids) {
+        sizes.set(id, ids.length);
+        if (Array.isArray(called)) names.set(id, called);
+        // the owner, 2026-12-05: each call of the turn with its arguments, when all of them are known
+        if (Array.isArray(called) && Array.isArray(args) && args.length === ids.length && args.every((a) => a && typeof a === 'object')) calls.set(id, ids.map((x, i) => ({ id: x, name: called[i], args: args[i] })));
+      }
+      wake();
+    },
     async single(id) { await known(id); return sizes.get(id) === 1; },
     /** The tools the model call that asked for this one called, or null when not known. */
     async turnNames(id) { await known(id); return names.get(id) ?? null; },
+    /** The calls of the model call that asked for this one, [{ id, name, args }], or null when not all are known. */
+    async turnCalls(id) { await known(id); return calls.get(id) ?? null; },
     end(id, line, what = {}) { ending = { id, line, tool: what.tool ?? null, result: what.result ?? null }; },
     ends: (id) => ending?.id === id,
     line: () => (ending ? ending.line : null),

@@ -88,6 +88,7 @@ function spoken(text, window = null) {
   if (window != null) { if (flow.windowPhrase(text, window) !== 'request') return 'heard'; }
   else if (!pi.bubble() && !answers.open() && flow.closing(text)) return 'heard';
   if (pi.heard(text) || answers.heard(text)) return 'heard';
+  if (window == null && !pi.bubble() && !answers.open() && flow.closing(text)) return 'heard'; // the owner, 2026-12-05: a question closed by words that weren't its answer
   flow.start(); enqueued.push(text);
   return 'request';
 }
@@ -473,9 +474,12 @@ const pendingNow = () => readState(dir).pending ?? [];
   flow.activity(); const done = speak('ok'); flow.settle(done); await played();
   const p = settled(answers.ask({ placeholder: 'Q?', choices: ['Yes', 'No'] }));
   await tick(); await played();
-  assert.equal(await byKey('thanks'), 'heard'); assert.equal(bubble().open, true, 'said to an open question it is just not an answer');
-  assert.equal(overlay.shown.length, 0);
-  click(true); await p; await reset();
+  // The owner, 2026-12-05 (was: said to an open question it is just not an answer, and the question stayed open): not
+  // its answer, so the question closes unanswered, and "thanks" then ends the exchange as a closing phrase.
+  assert.equal(await byKey('thanks'), 'heard'); assert.equal(answers.open(), false, 'the question is closed');
+  assert.equal((await p).error?.name, 'Unanswered', 'nothing was answered');
+  assert.deepEqual(overlay.shown, ['Any time.'], 'the closing reply, as with no question open'); assert.equal(endings.at(-1), 'phrase');
+  await reset();
 }
 { // the oldest first, one per exchange; one that no longer applies is dropped with one line; an old one is dropped
   const asked = [];

@@ -14,6 +14,7 @@
 //     nothing, and the request ends with "Nothing was changed.".
 // Pure: no request, no file, no setting.
 import { ACTION_OF, NOT_SAVED, ONE_AT_A_TIME, kindFor, readPlaces } from './checks.mjs';
+import { NO_ANSWER } from './answers.mjs';
 import { ymd } from './daily.mjs';
 
 /** The tools whose calls by the model are checked here: those that change a to-do or the calendar. */
@@ -24,12 +25,35 @@ export const TIME_FIELDS = { remember_commitment: ['due'], update_commitment: ['
 export const ONE_CHANGE_RESULT = `Not run: one change per request. Nothing was changed. The app has told them: "${ONE_AT_A_TIME}"`;
 /** What a change shown for a yes gets back when he said no or didn't answer: nothing was changed. */
 export const NOT_SAVED_RESULT = `Not saved: the app showed them this change and they didn't say yes. Nothing was changed. The app has told them: "${NOT_SAVED}"`;
+/** The owner, 2026-12-05: what a change shown for a yes gets back when its question ran out of time
+ *  (limits.questionSeconds): nothing was changed, and the request ends with NO_ANSWER. */
+export const NO_ANSWER_RESULT = `Not saved: the app showed them this change and the question ran out of time. Nothing was changed. The app has told them: "${NO_ANSWER}"`;
 export { NOT_SAVED, ONE_AT_A_TIME };
 
 const pad = (n) => String(n).padStart(2, '0');
 const isoAt = (ms) => { const d = new Date(ms); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 const dueArg = (due) => (due.dayOnly ? ymd(new Date(due.ms)) : isoAt(due.ms));
 
+/** The owner, 2026-12-05: new entries in one request, on Claude's route: when every change of a model turn is a new to-do
+ *  or reminder (remember_commitment), two or three of them, they are shown together as one question and saved on one
+ *  yes. calls: the turn's calls [{ id, name, args }]. → those calls, or null (one change at a time, as before). A change
+ *  to an existing to-do or block stays one per request. */
+export const MAX_NEW_ENTRIES = 3;
+export function newEntries(calls) {
+  if (!Array.isArray(calls)) return null;
+  const changes = calls.filter((c) => MODEL_CHANGES.has(c.name));
+  if (changes.length < 2 || changes.length > MAX_NEW_ENTRIES || !changes.every((c) => c.name === 'remember_commitment' && c.args && typeof c.args.text === 'string' && c.args.text.trim())) return null;
+  return changes;
+}
+/** The one question for new entries: each as changeQuestion words it, its title and time. lines: those words. */
+export function entriesQuestion(lines) {
+  const all = lines.length === 2 ? 'both' : `all ${lines.length}`;
+  return { shown: `Save ${all}?\n${lines.map((l) => `- ${l.replace(/\?$/, '')}`).join('\n')}`, spoken: `${lines.map((l) => l.replace(/\?$/, '')).join('; ')}. Save ${all}?` };
+}
+/** What the first call of new entries gets back once they were saved together, and the others. */
+export const ENTRIES_RESULT = (line) => `Saved together, after one yes. The app has told them: "${line}"`;
+export const ENTRY_WITH_OTHERS = 'Saved with the others in this turn, after one yes.';
+export const ENTRY_NOT_SAVED = 'Not saved, with the others in this turn: they didn\'t say yes. Nothing was changed.';
 /** Whether a model turn's calls change more than one thing: → the line asking for one at a time, or ''. */
 export const twoChanges = (names) => ((names ?? []).filter((n) => MODEL_CHANGES.has(n)).length > 1 ? ONE_AT_A_TIME : '');
 

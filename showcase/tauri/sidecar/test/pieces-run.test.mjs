@@ -171,8 +171,35 @@ try {
   assert.equal(asks(from).filter((m) => /^When should I remind you|^What time/.test(m.placeholder ?? '')).length, 0, 'nothing asked');
   assert.equal(anthropic.bodies.length, 1, 'no request');
 
+  // ---- the owner, 2026-12-05: a spoken question left open, then the talk keys and words that aren't its answer: the
+  // question closes (nothing saved), the words are a new request, and every later spoken request reaches Roamies
+  const key = (text) => { tell({ type: 'voice_state', state: 'listening' }); tell({ type: 'voice_state', state: 'processing' }); tell({ type: 'voice', text, ms: 300, via: 'recognizer' }); tell({ type: 'voice_state', state: 'idle' }); };
+  const n0 = anthropic.bodies.length;
+  from = out.length; key('Remind me to call the dentist.');
+  await waitFor(() => asks(from).some((m) => /^When should I remind you/.test(m.placeholder ?? '')), 5000, 'the spoken question');
+  await sleep(800);
+  from = out.length; key('Who wrote Middlemarch?');
+  await activity.has(/ bubble_answer \{"by":"dropped"\}/, 'closed by words that were not its answer');
+  await activity.has(/ piece_dropped \{\}/);
+  await waitFor(() => anthropic.bodies.length === n0 + 1, 10_000, 'the words went on as a request'); assert.match(lastSaid(), /Who wrote Middlemarch\?/);
+  assert.ok(!JSON.parse(fs.readFileSync(path.join(sideDir, 'memory.json'), 'utf8')).commitments.some((c) => /dentist/i.test(c.text)), 'nothing saved for the question');
+  const heardBefore = (await activity.settled()).split('\n').filter((l) => / bubble_heard /.test(l)).length;
+  from = out.length; key('What is the capital of Peru?');
+  await waitFor(() => anthropic.bodies.length === n0 + 2, 10_000, 'a request to the model'); await waitFor(() => /Noted/.test(shown(from) + said(from).join(' ')), 10_000, 'its reply');
+  await sleep(1500);
+  from = out.length; key('Remind me in 30 minutes to stretch.');
+  await waitFor(() => /I'll remind you to stretch (?:tomorrow )?at \d\d:\d\d\./.test(said(from).join(' ')), 10_000, 'made by code');
+  await sleep(1500);
+  from = out.length; key('What is on my calendar today?');
+  await waitFor(() => said(from).some((t) => /today|calendar/i.test(t)), 10_000, 'answered by code');
+  await sleep(1500);
+  from = out.length; key('Thanks.');
+  await sleep(1500);
+  assert.equal((await activity.settled()).split('\n').filter((l) => / bubble_heard /.test(l)).length, heardBefore, 'no later request went to a bubble');
+  assert.equal(asks(0).filter((m) => /^When should I remind you/.test(m.placeholder ?? '')).length >= 1, true);
+
   const log = await activity.settled();
-  for (const w of ['plumber', 'Marco', 'plants', 'Thesis', 'at 5 pm', 'Anna', 'bank', 'Peru']) assert.ok(!log.includes(w), `not in the log: ${w}`);
+  for (const w of ['plumber', 'Marco', 'plants', 'Thesis', 'at 5 pm', 'Anna', 'bank', 'Peru', 'dentist', 'stretch', 'Middlemarch']) assert.ok(!log.includes(w), `not in the log: ${w}`);
   console.log('missing pieces, the sidecar run: passed');
 } finally {
   clearInterval(timer);

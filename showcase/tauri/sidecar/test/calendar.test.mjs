@@ -1328,12 +1328,13 @@ for (const n of ['set_priority', 'sort_tasks', 'show_matrix']) assert.ok(codeRef
       // they start talking: the bubble stays, and the turn is not cancelled
       assert.equal(voiced.listening(), true, `${name}: talking is for the bubble`);
       assert.equal(voiced.state(), 'listening');
-      // something unclear, three times over, with a take where nothing was heard in between: the words are taken
-      // (they are not a new request), nothing happens, and after each the bubble is idle, as when it opened
+      // something unclear, three times over, hands-free in its answer window, with a take where nothing was heard in
+      // between: the words are taken (they are not a new request), nothing happens, and after each the bubble is idle,
+      // as when it opened. (After a key press, words that aren't its answer close it: the owner, 2026-12-05, below.)
       assert.equal(voiced.unheard(), true); assert.equal(voiced.state(), 'idle');
       for (const unclear of ['maybe later', 'hmm, what was the second one?', 'yes but later']) {
         assert.equal(voiced.listening(), true); assert.equal(voiced.state(), 'listening');
-        assert.equal(voiced.heard(unclear), true);
+        assert.equal(voiced.heard(unclear, { handsFree: true }), true);
         assert.equal(voiced.state(), 'idle', `${name}: idle after "${unclear}"`); assert.equal(overlay.open.size, 1); assert.equal(overlay.closed.length, closedBefore, 'the bubble was not taken down and put back');
       }
       assert.equal(voiced.listening(), true, `${name}: and talking again is for the bubble again`);
@@ -1394,15 +1395,16 @@ for (const n of ['set_priority', 'sort_tasks', 'show_matrix']) assert.ok(codeRef
   const cut = settled(V('plan_day').execute({ date: '2026-11-22', items: [{ todo: v1.id, minutes: 60 }] }, { signal: stop.signal }));
   await shown(); stop.abort();
   assert.match((await cut).error, /didn't say yes to the plan/); assert.equal(overlay.open.size, 0); assert.equal(voiced.listening(), false);
-  // ---- one unclear phrase then yes; one then no; "no" said twice over (as a recogniser may write it)
+  // ---- one unclear phrase (hands-free, in its answer window) then yes; one then no; "no" said twice over (as a
+  // recogniser may write it)
   for (const [first, then, want] of [['maybe later', 'Yes.', true], ['maybe later', 'No.', false], ['maybe later', 'No, no.', false], ['later', 'yes, yes', true]]) {
     const p = settled(calV.askDeleted(gone)); await shown();
-    voiced.listening(); voiced.heard(first); assert.equal(voiced.state(), 'idle'); assert.equal(await pending(p), true);
+    voiced.listening(); voiced.heard(first, { handsFree: true }); assert.equal(voiced.state(), 'idle'); assert.equal(await pending(p), true);
     voiced.listening(); voiced.heard(then);
     assert.equal((await p).value, want, `${first}, then ${then}`); assert.equal(voiced.state(), null);
   }
   // ---- what was said and not taken is on record by its size only: enough to see next time why it wasn't an answer
-  assert.deepEqual(heardLog.find(([k, d]) => k === 'bubble_heard' && d.chars === 13), ['bubble_heard', { taken: false, chars: 13, words: 3, yesWord: true, noWord: false }], '"yes but later"');
+  assert.deepEqual(heardLog.find(([k, d]) => k === 'bubble_heard' && d.chars === 13), ['bubble_heard', { taken: false, chars: 13, words: 3, yesWord: true, noWord: false, handsFree: true }], '"yes but later"');
   assert.ok(!JSON.stringify(heardLog).includes('later'));
   // ---- which way each answer came is on record, without what was asked
   assert.ok(heardLog.some(([k, d]) => k === 'bubble_answer' && d.by === 'voice' && d.yes) && heardLog.some(([, d]) => d.by === 'click' && !d.yes)); assert.ok(!JSON.stringify(heardLog).includes('Voice:'));
@@ -1500,9 +1502,9 @@ for (const n of ['set_priority', 'sort_tasks', 'show_matrix']) assert.ok(codeRef
   assert.match(side, /update: async \(id, change\) => \{ await updateCommitment\(id, change\);[^\n]*if \(change\?\.status === 'done'\) doneInApp = true; \}/, 'feature 18: the sync notes a to-do found done in Super Productivity');
   assert.match(side, /cal\.sync\('timer'\)\.catch\(\(e\) => failed\('calendar', e\)\)\.finally\(\(\) => \{ try \{ doneLines\(\); \} catch \(e\) \{ failed\('calendar', e\); \} calTick\(\); \}\)/, 'feature 18: its Done line is written right after that sync, not at the next 30 s check');
   assert.match(side, /const doneLines = \(\) => \{ if \(!doneInApp\) return; doneInApp = false; dailyDo\('tick', \(\) => daily\.tick\(\)\); \};/);
-  assert.match(side, /if \(text\?\.trim\(\)\) \{ standUp\('typed'\); companyDay\(\); if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) return; foundDrop\(\); const fq = finder\.ask\(text, personaName\(\)\); if \(doneAsked\(text, false\)\) return; if \(whichAsked\(text, false\)\) return; if \(isReviewAsk\(text\)\) reviewAsked\(false\); else if \(isWaitingAsk\(text\)\) waitingAsked\(false\); else if \(isLeftAsk\(text\)\) leftAsked\(\); else if \(isCheckAsk\(text\)\) checkAsked\(false\); else if \(meaningTaken\(text, false\)\) return; else if \(fq\) findAsked\(fq\)[^;]*; else if \(!pieceAsked\(text\.trim\(\), false\)\) enqueue\(/, 'typed, the phrases code answers are the app\'s, as when they are spoken');
+  assert.match(side, /if \(text\?\.trim\(\)\) \{ standUp\('typed'\); companyDay\(\); if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) return; handoverSoon\(false\); foundDrop\(\); const fq = finder\.ask\(text, personaName\(\)\); if \(doneAsked\(text, false\)\) return; if \(whichAsked\(text, false\)\) return; if \(isReviewAsk\(text\)\) reviewAsked\(false\); else if \(isWaitingAsk\(text\)\) waitingAsked\(false\); else if \(isLeftAsk\(text\)\) leftAsked\(\); else if \(isCheckAsk\(text\)\) checkAsked\(false\); else if \(meaningTaken\(text, false\)\) return; else if \(fq\) findAsked\(fq\)[^;]*; else if \(!pieceAsked\(text\.trim\(\), false\)\) enqueue\(/, 'typed, the phrases code answers are the app\'s, as when they are spoken');
   assert.match(side, /if \(text\?\.trim\(\) && isStandDown\(text, \.\.\.standPhrase\(\)\)\) \{ standDownNow\('typed'\); return; \}/, 'the stand-down phrase typed alone (the owner, 2026-11-26)');
-  assert.match(side, /if \(pi\.heard\(text\) \|\| answers\.heard\(text\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}\n(?:  foundDrop\(\);[^\n]*\n)?(?:  if \(area\?\.refused === 'mission'\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isReviewAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isWaitingAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isLeftAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isCheckAsk\(text\)\)[^\n]*\n)?(?:(?:  \/\/[^\n]*\n)+  if \(!area\?\.file && meaningTaken\(text, true, alts\)\) return;\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && doneAsked\(text, true\)\) return;\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && whichAsked\(text, true\)\) return;\n)?(?:  \/\/[^\n]*\n  const fq = area\?\.file \? null : finder\.ask\(text, personaName\(\)\);\n  if \(fq\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && pieceAsked\(text, true\)\) return;\n)?  if \(!area\?\.file\) return enqueue\(/, 'what is said goes to the bubble before it can become a request, and the shell is told the words were dealt with');
+  assert.match(side, /if \(pi\.heard\(text\) \|\| answers\.heard\(text\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}\n(?:(?:  \/\/[^\n]*\n)*  if \(window == null && !pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\)[^\n]*\n)?(?:  if \(window == null\) handoverSoon\(true\);[^\n]*\n)?(?:  foundDrop\(\);[^\n]*\n)?(?:  if \(area\?\.refused === 'mission'\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isReviewAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isWaitingAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isLeftAsk\(text\)\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && isCheckAsk\(text\)\)[^\n]*\n)?(?:(?:  \/\/[^\n]*\n)+  if \(!area\?\.file && meaningTaken\(text, true, alts\)\) return;\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && doneAsked\(text, true\)\) return;\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && whichAsked\(text, true\)\) return;\n)?(?:  \/\/[^\n]*\n  const fq = area\?\.file \? null : finder\.ask\(text, personaName\(\)\);\n  if \(fq\)[^\n]*\n)?(?:  \/\/[^\n]*\n  if \(!area\?\.file && pieceAsked\(text, true\)\) return;\n)?  if \(!area\?\.file\) return enqueue\(/, 'what is said goes to the bubble before it can become a request, and the shell is told the words were dealt with');
   assert.match(side, /m\.state === 'idle' && \(pi\.unheard\(\) \|\| answers\.unheard\(\)\)/);
   const shell = fs.readFileSync(new URL('../../src-tauri/src/main.rs', import.meta.url), 'utf8');
   assert.match(shell.slice(shell.indexOf('fn shows_answer')), /^[^}]*Some\("summon" \| "say" \| "ask" \| "list" \| "heard"\) => true/, 'on "heard" the shell lets the listening pill go (to_overlays: handoff)');

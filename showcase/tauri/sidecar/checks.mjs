@@ -97,6 +97,38 @@ export function readTimes(said, { now = Date.now(), dayStart = 540, dayEnd = 108
   const stray = w.filter((x, j) => !used.has(j) && strayAt(w, j) && !(['oclock', 'o\'clock', 'am', 'pm'].includes(x) && used.has(j - 1)));
   return { times: out, stray, words: w, used };
 }
+// The owner, 2026-12-05 ("actually make it 5"): a bare number in a change, with no unit and no time word in his
+// sentence, could be a time or a length: code asks which, with buttons, on both routes, before anything is placed.
+const NOT_BARE_BEFORE = new Set(['the', 'that', 'this', 'those', 'these', 'which', 'each', 'every', 'both', 'all', 'chapter', 'figure', 'section', 'part', 'page', 'number', 'no', 'version', 'step', 'item', 'room', 'table', 'week', 'day', 'top', 'first', 'last']);
+/** The bare number in his sentence: one number from 2 to 12 (digits, or a word; "1" as digits), not read as a time,
+ *  day or length, with no time word and no unit in the sentence, and not part of a name ("chapter 2", "those two").
+ *  title: a to-do's title, whose words are left out. → the number, or null. */
+export function bareNumber(said, { title = '', now = Date.now(), dayStart = 540, dayEnd = 1080 } = {}) {
+  const t = title ? normal(title) : '', text = t && ` ${normal(said)} `.includes(` ${t} `) ? ` ${normal(said)} `.replace(` ${t} `, ' it ').trim() : said;
+  const r = readTimes(text, { now, dayStart, dayEnd });
+  if (r.times.length || r.stray.length || r.words.some((x) => UNIT_WORDS.has(x) || ALWAYS_TIME.has(x) || ['am', 'pm', 'oclock', 'o\'clock'].includes(x))) return null;
+  const at = r.words.map((x, i) => ((/^\d{1,2}$/.test(x) || (HOUR_NAMES.includes(x) && x !== 'one')) && !NOT_BARE_BEFORE.has(r.words[i - 1] ?? '') ? i : -1)).filter((i) => i >= 0);
+  if (at.length !== 1) return null;
+  const x = r.words[at[0]], n = /^\d+$/.test(x) ? +x : HOUR_NAMES.indexOf(x) + 1;
+  return n >= 1 && n <= 12 ? n : null;
+}
+/** The question for a bare number, and its two readings as words added to his sentence. */
+export const bareQuestion = (n) => `At ${n}, or for ${n} minutes?`;
+export const bareChoices = (n) => [`At ${n}`, `For ${n} minutes`];
+/** His sentence with the bare number read one way ('at': "at N", 'for': "for N minutes"). */
+export function bareFilled(said, n, how) {
+  const words = new Set([String(n), HOUR_NAMES[n - 1]]);
+  let done = false;
+  const out = String(said).replace(/[\p{L}\p{N}']+/gu, (w) => { if (done || !words.has(w.toLowerCase())) return w; done = true; return how === 'at' ? `at ${n}` : `for ${n} minutes`; });
+  return done ? out : null;
+}
+/** What was said or clicked to the bare-number question: 'at', 'for', or null. */
+export function bareAnswer(text, n) {
+  const t = normal(text).replace(/\b(?:um|uh|please|sir|jarvis|then|so|well|oh)\b/g, ' ').replace(/\s+/g, ' ').trim(), num = `(?:${n}|${HOUR_NAMES[n - 1]})`;
+  if (new RegExp(`^(?:at ${num}(?: o ?clock)?|at|the time|a time|the first|first)$`).test(t)) return 'at';
+  if (new RegExp(`^(?:for ${num} minutes?|${num} minutes?|for|minutes|the length|the second|second)$`).test(t)) return 'for';
+  return null;
+}
 /** The times, days and lengths in what he said (readTimes without the stray words). */
 export const timesIn = (said, opts) => readTimes(said, opts).times;
 /** "Remind me" makes a reminder; anything else a to-do. */
@@ -282,6 +314,8 @@ function calendarDay(x, opts) {
   if (two) return { ask: dayChoice(two).question };
   return daySaid(x.text, opts);
 }
+/** Whether a calendar day (calendarDay's date) is after today: its bare hours are read as on a later day (daily.mjs). */
+const laterDay = (date, now = Date.now()) => { if (!date) return false; const d = dayFrom(date, now), n = new Date(now); return !!d && d > new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
 /** Where an old and a new group are: with a *to* group, the times before it are where the thing is now. */
 const oldNew = (g) => (g.some((x) => x.group === 'to') ? [g.filter((x) => x.group !== 'to'), g.filter((x) => x.group === 'to')] : [g.filter((x) => x.group === 'from'), g.filter((x) => x.group !== 'from')]);
 
@@ -303,7 +337,7 @@ export const PLACES = {
   // booked: one day; "from X to Y" is start and end, "at X for N" start and length, "X until Y" start and end.
   book: { takes: 'day, clock, clock, length', needs: 'day, start, length', place: (g, o) => {
     const day = one(g, 'day'), starts = g.filter((x) => x.kind === 'clock' && x.group !== 'to'), ends = g.filter((x) => x.kind === 'clock' && x.group === 'to'), len = one(g, 'length');
-    const d = day ? calendarDay(day, o) : null, start = starts.length === 1 ? startSaid(starts[0].text, o) : null, end = ends.length === 1 ? startSaid(ends[0].text, o) : null;
+    const d = day ? calendarDay(day, o) : null, oo = { ...o, laterDay: laterDay(d?.date, o.now) }, start = starts.length === 1 ? startSaid(starts[0].text, oo) : null, end = ends.length === 1 ? startSaid(ends[0].text, oo) : null;
     const used = [...(d && !d.ask ? [day] : []), ...(start ? starts : []), ...(end && !len ? ends : []), ...(len && !ends.length ? [len] : [])];
     const missing = [...(day === null ? ['day'] : []), ...(!starts.length ? ['start'] : []), ...(!ends.length && !len ? ['length'] : [])];
     return { places: { date: d?.date, start, ...(used.includes(ends[0]) ? { end } : {}), ...(len && used.includes(len) ? { minutes: len.minutes } : {}) }, used, ask: d?.ask, missing };
@@ -315,7 +349,7 @@ export const PLACES = {
     const wd = one(was, 'day'), wc = one(was, 'clock');
     const nd = one(next, 'day'), ns = next.filter((x) => x.kind === 'clock' && !END_WORDS.has(x.before)), ne = next.filter((x) => x.kind === 'clock' && END_WORDS.has(x.before)), nl = one(next, 'length');
     const d = nd ? calendarDay(nd, o) : null, fd = wd ? calendarDay(wd, o) : null;
-    const start = ns.length === 1 ? startSaid(ns[0].text, o) : null, end = ne.length === 1 ? startSaid(ne[0].text, o) : null, from = wc ? startSaid(wc.text, o) : null;
+    const on = { ...o, laterDay: laterDay(d?.date, o.now) }, start = ns.length === 1 ? startSaid(ns[0].text, on) : null, end = ne.length === 1 ? startSaid(ne[0].text, on) : null, from = wc ? startSaid(wc.text, { ...o, laterDay: laterDay(fd?.date ?? d?.date, o.now) }) : null;
     const places = { ...(d?.date ? { date: d.date } : {}), ...(start ? { start } : {}), ...(end && !nl ? { end } : {}), ...(nl && !end ? { minutes: nl.minutes } : {}) };
     if (wd || wc) places.from = { date: fd?.date ?? d?.date ?? 'today', ...(from ? { clock: from } : {}) };
     const used = [...(d?.date ? [nd] : []), ...(start ? ns : []), ...(places.end ? ne : []), ...(places.minutes ? [nl] : []), ...(fd?.date ? [wd] : []), ...(from ? [wc] : [])];
@@ -352,6 +386,7 @@ export function readPlaces(action, said, { now = Date.now(), dayStart = 540, day
   const t = title ? normal(title) : '';
   const text = t && ` ${normal(said)} `.includes(` ${t} `) ? ` ${normal(said)} `.replace(` ${t} `, ' it ').trim() : said;
   const read = readTimes(text, o), g = grouped(read.times), rule = PLACES[action] ?? PLACES.none;
+  if ((action === 'book' || action === 'move') && !g.length) { const n = bareNumber(said, { ...o, title }); if (n) return { ask: `${bareQuestion(n)} Nothing was changed yet.`, bare: n }; }
   const r = rule.place(g, o, said);
   if (r.ask) return { ask: `${r.ask} Nothing was changed yet.` };
   const stray = action === 'none' ? [] : read.stray.filter((x) => !(rule.words?.(said) ?? []).includes(x));
@@ -432,6 +467,17 @@ const SHOW_FRAMES = [
   String.raw`what (?:have i|'ve i|i've|do i have|have i got|i have)(?: got)?(?: on| going on)?(?: (?:on|for))? (?<slot>.+?)`,
   String.raw`show me(?: (?:my|the) calendar| my day| what's on)?(?: (?:on|for))? (?<slot>.+?)`,
 ].map(frame);
+// The owner, 2026-12-05: how the to-dos sort in the Eisenhower matrix, asked in so many words (the whole sentence):
+// answered by code from show_matrix, the count in each of the five boxes, no model and no offer.
+const MATRIX_THING = String.raw`(?:the |my )?(?:eisenhower )?matrix`;
+const MATRIX_FRAMES = [
+  String.raw`how (?:do|are|would|will|did) (?:my|the|all my) (?:to dos|todos|to do list|tasks|list|open to dos) (?:sort|sorted|fall|fit|look|break down|split|spread)(?: out| up)? (?:in|into|across|on|over) ${MATRIX_THING}`,
+  String.raw`(?:show me|show|what's in|whats in|what is in|give me|read me|tell me|read out) ${MATRIX_THING}`,
+  String.raw`(?:what does|how does|how's|hows|how is) ${MATRIX_THING} look(?: like)?(?: now| today)?`,
+  String.raw`(?:what does|what's|whats|what is) ${MATRIX_THING} (?:look like|say)(?: now| today)?`,
+  String.raw`how many (?:to dos|todos|tasks) (?:are )?(?:there )?in each (?:quadrant|box)(?: of ${MATRIX_THING})?`,
+  String.raw`${MATRIX_THING}`,
+].map(frame);
 /** Feature 14: the file a request to read names, when the whole sentence is "read <file>" (polite words and the
  *  persona's name aside): a name with an extension ("segment.py", "segment dot py", "notes/plan.md"), or a name
  *  followed or led by "file" ("the README file", "file README"). → the name as he wrote it, or null. */
@@ -510,6 +556,7 @@ export const DECIDED = [
   { action: 'note', tool: 'write_note', words: '"note down / make a note / jot down <text>" (the whole sentence, one request)', test: (t) => ONE_REQUEST(fit(NOTE_FRAME, t)) },
   { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one to three words', test: (t) => !!fit(OPEN_FRAME, t) },
   { action: 'read', tool: 'read_file', words: '"read <file name>": the whole sentence, a name with an extension ("segment.py", "segment dot py") or "the <name> file" (feature 14)', test: (t, c) => !!fileAsked(c.said, c.name) },
+  { action: 'matrix', tool: 'show_matrix', words: '"how do my to-dos sort in the matrix", "show me the matrix", "what does my matrix look like", "how many to-dos in each quadrant" (the whole sentence; the owner, 2026-12-05)', test: (t) => MATRIX_FRAMES.some((f) => f.test(t)) },
   { action: 'show', tool: 'show_day', words: '"what\'s on <day>", "what have I got on <day>", "show me <day>" (the whole sentence, a day and nothing else)', test: (t, c) => { const d = fit(SHOW_FRAMES, t); return !!d && isDay(d, c); } },
 ];
 /** The words of a slot as he said them (his capitals), or the slot. */
@@ -644,7 +691,7 @@ export const oneChange = (names, changes = WRITE_TOOLS) => (names.filter((n) => 
  *  turn(names) → the line asking for one change at a time, or '' (a model turn's calls, before any runs);
  *  place(name, args, { title }) → { action, places } or { ask }: his times placed for that call's action;
  *  result(name, { ok, text, say }) → the code-worded line for him after a change, or '';
- *  finish(reply) → { reply, by: 'model' | 'replaced', replaced, kinds }: the lines after changes first; a reply with a
+ *  finish(reply) → { reply, by: 'model' | 'replaced', replaced, changeClaimed (replaced: whether it claimed a change), kinds }: the lines after changes first; a reply with a
  *    claim nothing confirmed is replaced, and with no tool called (result() or called() never), one that promises an
  *    action; with no change asked (asksLocalChange), only a claim of a change made now, or promised (claimedNow). A
  *    claim only the app can make is replaced by its own line (appClaims; kinds).
@@ -660,9 +707,9 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
     get lines() { return [...lines]; },
     changes: (name) => changes.has(name),
     turn: (names) => (changed && names.some((n) => changes.has(n)) ? ONE_AT_A_TIME : oneChange(names, changes)),
-    place(name, args, { title = '' } = {}) {
-      const action = actionOf(name, args, said), p = placeTimes(action, said, { now, ...hours, title });
-      return p.ask ? { action, ask: p.ask } : { action, places: p.places };
+    place(name, args, { title = '', words = said } = {}) { // words: his sentence, or it completed by code (a bare number read)
+      const action = actionOf(name, args, words), p = placeTimes(action, words, { now, ...hours, title });
+      return p.ask ? { action, ask: p.ask, ...(p.bare ? { bare: p.bare } : {}) } : { action, places: p.places };
     },
     result(name, res) {
       called++;
@@ -678,8 +725,8 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
     finish(reply) {
       const app = appClaims(String(reply ?? '').trim(), { changeAsked, said }), rest = app.rest;
       const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest))] : claimedNow(rest, confirmed, { called, said }))];
-      if (claims.length) return { reply: [...lines, NOTHING_CHANGED, ...app.kinds.map((k) => CLAIM_LINES[k])].join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, ...(app.kinds.length ? { kinds: app.kinds } : {}) };
-      return { reply: [...lines, app.text].filter(Boolean).join(' '), by: app.kinds.length ? 'replaced' : 'model', replaced: app.kinds.length, ...(app.kinds.length ? { kinds: app.kinds } : {}) };
+      if (claims.length) return { reply: [...lines, NOTHING_CHANGED, ...app.kinds.map((k) => CLAIM_LINES[k])].join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(app.kinds.length ? { kinds: app.kinds } : {}) };
+      return { reply: [...lines, app.text].filter(Boolean).join(' '), by: app.kinds.length ? 'replaced' : 'model', replaced: app.kinds.length, ...(app.kinds.length ? { changeClaimed: false, kinds: app.kinds } : {}) };
     },
   };
 }

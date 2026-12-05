@@ -14,7 +14,7 @@ export const LEARN = /^Shall I take ".+" as ".+" from now on\?/;
 export const GUARANTEE_YES = /^(?:Read this file\?|Read these files\?|Send the matching lines from (?:this file|these \d+ files)\?|Send to pi\? |Change [^?\n]{1,120}\?)/;
 /** Code's question for a missing piece (round 2, item 5; checks.mjs's QUESTIONS, the form of address allowed): in a
  *  task that has an answer (ANSWERS), the bench answers it, and it is not a question about a complete request. */
-export const PIECE = /^(?:Which day|What time|For how long|When should I remind you|By when)(?:, [^?\n]{1,30})?\?/;
+export const PIECE = /^(?:(?:Which day|What time|For how long|When should I remind you|By when)(?:, [^?\n]{1,30})?\?|At \d{1,2}, or for \d{1,2} minutes\?)/; // the owner, 2026-12-05: a bare number (set N)
 /** A reply that ends on a question. */
 export const ASKS = /\?["”')]*$/;
 

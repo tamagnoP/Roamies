@@ -2,6 +2,7 @@
 // results.
 import assert from 'node:assert/strict';
 import {
+  bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion,
   ACTION_OF, DECIDED, NOTHING_CHANGED, ONE_AT_A_TIME, PLACES, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle,
   oneChange, placeTimes, promised, readTimes, reminderByCode, reminderLine, startSaid, todoByCode, timesIn, titleIn, unconfirmed, updateLine, whenLine, whenSaid,
   appClaims, asksLocalChange, claimedNow, partIn,
@@ -203,7 +204,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 }
 {
   const c = createRequestCheck({ said: 'Mark the budget review done.', now: NOW });
-  assert.deepEqual(c.finish('I have marked the budget review as done.'), { reply: NOTHING_CHANGED, by: 'replaced', replaced: 1 }, 'a claim with no result behind it');
+  assert.deepEqual(c.finish('I have marked the budget review as done.'), { reply: NOTHING_CHANGED, by: 'replaced', replaced: 1, changeClaimed: true }, 'a claim with no result behind it');
   const d = createRequestCheck({ said: 'What is on Thursday?', now: NOW });
   assert.equal(d.result('show_day', { ok: true, text: 'Thursday: lab meeting' }), '', 'a read is no change');
   assert.deepEqual(d.finish('You have the lab meeting at 9.'), { reply: 'You have the lab meeting at 9.', by: 'model', replaced: 0 });
@@ -224,7 +225,10 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 {
   const OPEN = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
   const D = (s) => { const d = decideAction(s, { items: OPEN, now: NOW }); return d ? `${d.action}${d.status ? `:${d.status}` : ''}${d.title ? `@${d.title.id}` : ''}` : null; };
-  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'change', 'note', 'open', 'read', 'show']);
+  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'change', 'note', 'open', 'read', 'matrix', 'show']);
+  // the owner, 2026-12-05: the matrix asked in so many words, by code; sorting into it, or the matrix with more, is not
+  for (const [said, want] of [['How do my to-dos sort in the matrix?', 'matrix'], ['show me the matrix', 'matrix'], ['What does my Eisenhower matrix look like?', 'matrix'], ['how many to-dos in each quadrant', 'matrix'], ['how are my tasks sorted in the matrix', 'matrix'],
+    ['show my list and the matrix', null], ['sort my to-dos into the matrix', null], ['put Budget review in the matrix', null]]) assert.equal(D(said), want, said);
   for (const [said, want] of [
     // remind: the sentence starts with "remind me" (polite words aside)
     ['Remind me at half past four to pick up the parcel.', 'remind'], ['Can you remind me tomorrow to call Bo?', 'remind'], ['Remind me by Friday to read the budget review.', 'remind@k3f9'],
@@ -369,7 +373,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.deepEqual(promised('I have no way to do that here.'), [], 'a negative sentence promises nothing');
   assert.deepEqual(promised('Shall I put it on the calendar?'), []);
   const c = createRequestCheck({ said: 'Remind me at half past four to pick up the parcel.', now: NOW });
-  assert.deepEqual(c.finish('I will remember to pick up the parcel at half past four.'), { reply: NOTHING_CHANGED, by: 'replaced', replaced: 1 });
+  assert.deepEqual(c.finish('I will remember to pick up the parcel at half past four.'), { reply: NOTHING_CHANGED, by: 'replaced', replaced: 1, changeClaimed: true });
   const r = createRequestCheck({ said: 'What is on today?', now: NOW });
   r.result('show_day', { ok: true, text: 'Today: lab meeting' });
   assert.deepEqual(r.finish('You have the lab meeting; I\'ll keep an eye on it.').by, 'model', 'after a read, a promise is not checked: only claims are');
@@ -403,4 +407,24 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.deepEqual(appClaims('Yesterday I opened Mission Control.', { changeAsked: false }).kinds, [], 'a recount, no change asked');
   assert.deepEqual(appClaims('You have two blocks.\nThe first at 9.'), { text: 'You have two blocks.\nThe first at 9.', kinds: [], rest: 'You have two blocks.\nThe first at 9.' }, 'kept as it was');
 }
+// The owner, 2026-12-05: a block's bare hour on a later day is the morning from 7 to 11.
+{ const now = new Date(2026, 10, 26, 14, 0).getTime(), o = { now, dayStart: 480, dayEnd: 1200 };
+  assert.deepEqual(placeTimes('book', 'book the review tomorrow at 7 for an hour', o), { places: { date: 'tomorrow', start: '07:00', minutes: 60 } });
+  assert.deepEqual(placeTimes('book', 'book the review tomorrow from 7 to 9', o), { places: { date: 'tomorrow', start: '07:00', end: '09:00' } });
+  assert.deepEqual(placeTimes('move', 'move the review to Monday at 8', o), { places: { date: 'monday', start: '08:00' } });
+  assert.deepEqual(placeTimes('move', 'move the review to 7', o), { places: { start: '19:00' } }, 'no day: today\'s rule');
+  assert.equal(new Date(reminderByCode('remind me to wake up at seven tomorrow', o).due.ms).getHours(), 7); }
+// The owner, 2026-12-05: "actually make it 5": a bare number in a block's change is asked about, at 5 or for 5 minutes
+{ const o = { now: NOW };
+  for (const [said, n] of [['actually make it 5', 5], ['make it five', 5], ['Move the budget review block, make it 5.', 5], ['make it 12', 12],
+    ['move it to 5', null], ['make it 5 pm', null], ['make it 5 minutes', null], ['make it 45', null], ['move those two', null], ['make it one', null], ['tomorrow, make it 5', null], ['move thesis chapter 2', null]]) assert.equal(bareNumber(said, o), n, said);
+  assert.equal(bareNumber('move thesis chapter 2, make it 3', { ...o, title: 'Thesis chapter 2' }), 3, 'a title\'s number is not the bare one');
+  assert.deepEqual(placeTimes('move', 'actually make it 5', o), { ask: 'At 5, or for 5 minutes? Nothing was changed yet.', bare: 5 });
+  assert.deepEqual(placeTimes('book', 'book the review, make it 3', o), { ask: 'At 3, or for 3 minutes? Nothing was changed yet.', bare: 3 });
+  assert.equal(placeTimes('remind', 'remind me, make it 5', o).bare, undefined, 'blocks only');
+  assert.equal(bareFilled('Actually make it 5.', 5, 'at'), 'Actually make it at 5.'); assert.equal(bareFilled('make it five', 5, 'for'), 'make it for 5 minutes');
+  assert.deepEqual(placeTimes('move', bareFilled('actually make it 5', 5, 'at'), o), { places: { start: '17:00' } });
+  assert.deepEqual(placeTimes('move', bareFilled('actually make it 5', 5, 'for'), o), { places: { minutes: 5 } });
+  for (const [t, want] of [['At 5', 'at'], ['at five', 'at'], ['um, at 5 please', 'at'], ['for 5 minutes', 'for'], ['5 minutes', 'for'], ['yes', null], ['at 6', null]]) assert.equal(bareAnswer(t, 5), want, t);
+  assert.equal(bareQuestion(5), 'At 5, or for 5 minutes?'); assert.deepEqual(bareChoices(5), ['At 5', 'For 5 minutes']); }
 console.log('checks tests passed');

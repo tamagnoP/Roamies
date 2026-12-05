@@ -38,7 +38,7 @@ export function liteFacts(todos, blocks, now = Date.now()) {
  *   ledger lines say so), ready() → '' or the
  *   problem, reset() (the server was started again: check it again), history() }
  */
-export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), readDaily = async () => '', confirm = async () => null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS } = {}) {
+export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), readDaily = async () => '', confirm = async () => null, choose = null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS } = {}) {
   // The ledger's name for the model: the one local.start names (e4b, e2b) when Roamies started the server.
   const label = (model) => { try { const st = settings().local.start; return st?.python ? st.model : model; } catch { return model; } };
   let checked = null; // { address, problem, model }: the live check of the server at that address
@@ -86,7 +86,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     const taken = () => { const t = { ...texts }; for (const k of Object.keys(texts)) texts[k] = 0; return t; };
     const call = (name) => { const t = tool(name); return t ? { execute: (a, ctx) => paused(() => t.execute(a, { ...ctx, signal, seePrivate: true, local: true, heard: said, turn, count })) } : null; };
     const blockLine = (name) => async (a) => { const text = String(await paused(() => tool(name).execute(a, { signal, seePrivate: true })) ?? ''); return { text, say: plain(text) }; };
-    const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily, now, said: () => said, planOf, dueOf });
+    const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily, now, said: () => said, planOf, dueOf, choose: choose ? (q) => paused(() => choose(q)) : null }); // the owner, 2026-12-05: a bare number
     const hours = { dayStart: s.calendar.dayStart, dayEnd: s.calendar.dayEnd };
     const t0 = now();
     let out;
@@ -106,7 +106,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
       return { problem: NOT_ANSWERING };
     }
     watch.stop();
-    log('local_request', { ms: now() - t0, by: out.by, calls: out.calls.map((c) => c.name), steps: out.usage.length, firstMs: out.firstMs, retries: out.noStreamRetries });
+    log('local_request', { ms: now() - t0, by: out.by, ...(out.by === 'replaced' ? { changeClaimed: !!out.changeClaimed } : {}), calls: out.calls.map((c) => c.name), steps: out.usage.length, firstMs: out.firstMs, retries: out.noStreamRetries });
     if (out.reply) history.push({ said, reply: out.reply, at: now(), private: !!priv });
     while (history.length > 20) history.shift();
     return out;

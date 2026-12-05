@@ -249,7 +249,9 @@ due 10 minutes from now; a to-do due tomorrow morning with no block. `speakNotic
 1. **Wi-Fi off, then ask "What's on my calendar on Friday?"**
    You should see: after the server starts (about 10 s the first time), "Claude can't be reached, so the local model
    on this Mac is answering." and the answer, in a bubble tagged "local", worded by code with no model call ("Friday
-   28 November: 09:00 to 10:00, …", or "Nothing is on the calendar …"; since the feature 14 review). **Then, in Terminal:**
+   28 November: 09:00 to 10:00, …", or "Nothing is on the calendar …"; since the feature 14 review). Since round 2,
+   item 6, code answers this before any route, so the "Claude can't be reached …" line comes with the first request
+   that goes to a model (ask "Who wrote Middlemarch?" after it). **Then, in Terminal:**
    `p=$(pgrep -f mlx_vlm.server); for x in $p $(ps -o ppid= -p $p); do /usr/bin/python3 -c "import ctypes,sys;
    l=ctypes.CDLL('/usr/lib/libsandbox.1.dylib'); print(sys.argv[1], 'sandboxed' if l.sandbox_check(int(sys.argv[1]),
    None, 0) else 'not sandboxed')" $x; done` (one line). You should see: `<pid> sandboxed` for the model server, then
@@ -259,9 +261,11 @@ due 10 minutes from now; a to-do due tomorrow morning with no block. `speakNotic
    You should see: "I'll remind you to pick up the parcel at 16:30." at once (made by code, no model); "tomorrow at
    16:30" when it is already past 16:30.
 3. **Say "Move the budget review to Friday at 3pm."**
-   You should see: a yes/no bubble "Move the block for "Budget review" to Friday …, 15:00?" ("to tomorrow at 15:00"
-   on a Thursday), said aloud with the answer window; no answer gives "Nothing was changed.", saves nothing and keeps
-   nothing.
+   You should see (since round 2, item 6): moved by code at once, with no question and no request to the local model,
+   when "Budget review" is on the calendar ("Budget review" is now Friday …, 15:00 to …). To see the yes/no bubble, say
+   it so code can't decide it ("Could you shift the budget thing to Friday at 3pm?"): "Move the block for "Budget
+   review" to Friday …, 15:00?", said aloud with the answer window; no answer gives "Nothing was changed.", saves nothing
+   and keeps nothing.
 4. **Wi-Fi on, ask anything.** You should see: "Claude is answering again." first.
 5. **Say "Keep this private." then "Add a to-do: call the clinic."** You should see: the "private" mark under the
    character, the bubble tagged "local · private", and the to-do on the list. **Then "Back to Claude." and "What's
@@ -1058,8 +1062,10 @@ In private mode ("Keep this private."), with the local model set up; say "back t
 
 1. **No change asked, nothing replaced.** Say "the mission went well", then "wake up at 7": a reply in words, never
    "Nothing was changed." (unless it says it set something).
-2. **A change claimed and not made, replaced.** Say "Remind me about the seminar." If the reply is only "Noted." or "I
-   will remember it", you get "Nothing was changed." instead.
+2. **A change claimed and not made, replaced.** Since round 2, item 5, "Remind me about the seminar." gets code's
+   question first ("When should I remind you?"); say "never mind". To see the replacement, say "Note that the seminar
+   moved." (no time to ask about): if the reply is only "Noted." or "I will remember it", you get "Nothing was changed."
+   instead, and the activity log's `local_request` line has `"by":"replaced","changeClaimed":true` (2026-12-05).
 3. **Mission Control is Roamies' own.** Say "Could you open the Mission Control app?": either code takes it, or the
    model's `open` does. Either way Roamies' window opens, with no "Open Mission Control?" question, and macOS's
    Mission Control (all windows spread out) never appears.
@@ -1069,10 +1075,10 @@ In private mode ("Keep this private."), with the local model set up; say "back t
 
 ### The tool catalogue (round 2, item 2, 2026-12-03)
 
-1. **The Tools page.** Open Mission Control and go to Tools: "What is sent" says how many tools go to Claude (45) and
-   to the local model (14), with their tokens; "The catalogue" says every tool has a row and every row a tool.
-2. **Uses counted.** Say "open Mission Control" (by code), then ask Claude "what's on my calendar tomorrow?". Reopen
-   the Tools page: `open_mission_control` shows one more use "by code", `show_day` one more use, both today.
+1. **The Tools page.** Open Mission Control and go to Tools: "What is sent" says how many tools go to Claude with
+   every request (27; since round 2, item 3), through the look-up (20) and to the local model (14), with their tokens; "The catalogue" says every tool has a row and every row a tool.
+2. **Uses counted.** Say "open Mission Control" (by code), then "what's on my calendar tomorrow?" (by code since round
+   2, item 6). Reopen the Tools page: `open_mission_control` and `show_day` each show one more use "by code", today.
 3. **Nothing written by looking.** Opening the Tools page makes no request and adds no ledger line (What left the Mac
    today? is unchanged).
 4. **Phrases counted, and where to forget.** Say "stand down", then "wake up", and type "Keep this private." then
@@ -1132,14 +1138,16 @@ In private mode ("Keep this private."), with the local model set up; say "back t
 3. **A block.** Say "book an hour for <a to-do, its whole title> tomorrow at 3": booked by code; Super Productivity
    shows it.
 4. **A move.** Say "push <a to-do on today's calendar, its whole title> to tomorrow at 10": moved, no request.
-5. **Not code's.** Say "book a meeting with Anna about <a to-do's title> tomorrow at 3": it goes to Claude as before.
+5. **Not code's.** Say "book a meeting with Anna about <a to-do's title> tomorrow at 3": code asks "For how long?"
+   first (the missing piece, item 5; the owner, 2026-12-05: wanted); answer "an hour": the sentence then goes to Claude,
+   which offers the block for a yes.
 6. **"It".** After 2, type "it's due on Monday": "Buy milk" is now due on Monday, no request.
 7. **Which one.** With two to-dos of the same title, say "make <that title> due on Friday": "Which one?" with both
    as buttons; pick one: only that one changes.
 8. **Offline.** On the local route, 3 and 4 make no request to the local model either.
 9. **What code did, for Claude** (the owner, 2026-12-04). Say "book an hour for <a to-do, its whole title> tomorrow
-   at 3", then "actually make it 5": Claude moves it to 17:00 (after your yes, once a change Claude chose is shown
-   first); "what left the Mac today?" counts one request.
+   at 3", then "actually make it 5": code asks "At 5, or for 5 minutes?" (2026-12-05); say "at 5": "Move the block for
+   "<title>" to tomorrow at 17:00?"; yes: moved to 17:00; "what left the Mac today?" counts one request.
 10. **Part of a title.** Say "book an hour for <two words of a to-do's title> tomorrow at 9": "Book "<whole title>"
     tomorrow at 09:00 for 1 hour?"; yes books it, with no request. With a private to-do, the question says "a private
     to-do".
@@ -1166,6 +1174,38 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    on Friday" (for "Grant report draft"): "Make "Grant report draft" due Friday …?"; yes: due Friday. Say "take the
    thesis chapter off the calendar": "Take the block for "Thesis chapter 2" off the calendar?". Say "mark the report
    draft as done": "Mark "Grant report draft" as done?"; no: still open. No request to Claude in any of them.
+
+### Fixes after round 2's end-to-end pass (2026-12-05, `fixes-after-pass-2`)
+
+1. **A question left open, then the talk keys.** Say "remind me to call the dentist": "When should I remind you?".
+   Press the talk keys and say "who wrote Middlemarch?": the question goes, nothing is set, and Claude answers. Then
+   say three more things with the keys ("what's on today?", "remind me in 30 minutes to stretch", "thanks"): each is
+   answered as usual; none goes to a bubble (the log has `bubble_answer {"by":"dropped"}` once and no `bubble_heard`
+   after it). Said while the question is open, "at five" still answers it.
+2. **A typed request's question has a time limit.** Type "could you find an hour tomorrow at 3 for <a to-do>, it's
+   urgent" and leave "Book …?" unanswered: after `limits.questionSeconds` (120; 30 to 600) "No answer, so nothing was
+   changed.", nothing booked, and you can ask the next thing. The same for code's own questions ("What time?", "Which
+   one?").
+3. **The review update.** After the day's review, move one planned to-do to another day, move another's block within
+   today, let a missed one go ("drop it"), then say "review my day": `## Review update` lists "Rescheduled: …",
+   "Moved: …" and "Let go: …". Say it again at once: "Nothing has changed since …".
+4. **A drop Claude chose.** Make "throwaway four" ("add a to-do: throwaway four"), then "drop throwaway four, I won't do
+   it": "Mark "Throwaway four" as dropped?"; yes: ""Throwaway four" is off the list. …", then the bubble ""Throwaway
+   four" is dropped here. Close it in Super Productivity too?". (A task taken over from Super Productivity has no such
+   bubble: its line says it stays there as it is, as since 2026-11-19.)
+5. **A bare number.** See "Requests that need no model", 9. On the local route too: "At 5, or for 5 minutes?" with
+   buttons; "for 5 minutes" makes the block 5 minutes long.
+6. **The matrix by code.** Say "how do my to-dos sort in the matrix?" (or "show me the matrix", "what does my matrix
+   look like?"): "In the matrix: N urgent and important, N important but not urgent, N urgent but not important, N
+   neither, and N not sorted yet." No request, no offer.
+7. **New entries together.** On Claude's route, say "my talk at the institute is next Tuesday, and the grant is due on
+   Friday": one question, "Save both?" with each title and day; yes: both on the list, one line for both. A change to an
+   existing to-do and a new one together: still "One change at a time, please."
+8. **A bare hour on a later day.** Say "remind me to wake up at seven tomorrow": 07:00, whatever your working day.
+   "Book <a to-do> tomorrow at 5 for an hour": 17:00. Today, "remind me at 7 to stretch" still follows your working day.
+9. **Small ones.** Claude's question shows the title as stored ("Book "Thesis chapter 2" …", even when Claude wrote it
+   in lower case). The first request of the day starts the handover even when code answers it ("One moment, sir: I'm
+   wrapping up yesterday.").
 
 ## Group 4: features 17, 28, 15, 20 and 27
 
