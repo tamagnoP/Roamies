@@ -3204,6 +3204,13 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   through `runlog.mjs`. The drop's bubble (failure 2) was a harness set-up: it comes for a to-do Roamies made. The tray
   keys were the pass's own settings. 33 real requests. Local bench: A to H unchanged, N 2 → 5 of 6; Claude: A to H 39 →
   40 of 42, N 5 of 6.
+- **2026-12-05, round 2: his answers on the fixes** (branch `schema-and-limits`, merged into `round-2`). The block tools
+  take 1 minute and up, and code holds the 5 minutes (`blockMinutes`, before any yes), so "make it 4" gets "At 4, or for
+  4 minutes?" on both routes. `limits.questionSeconds` covers every question inside a request: the calendar's own (an
+  overlap, move it or a second one, which Friday), files' "read this file?", forget and lift; no answer: nothing done,
+  "No answer, so nothing was changed.", the request ends, the question isn't kept. pi's Send bubble unchanged. Run test
+  `questionlimit-run`. 31 real requests. Local A to H identical, N 5 of 6; Claude A to H 40 → 39 of 42 (G5, a file read,
+  not through the changed code: noise), N 5 → 6 of 6. Reported in the summary, `2026-12-05_2026_round-2-summary.md`.
 
 ## 6. Still to test
 
