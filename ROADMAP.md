@@ -62,7 +62,10 @@ round starts. Within a round he gives a queue file and the loop is as before: on
    Gemma e4b is kept as `~/Documents/roamies-reports/2026-12-03_turn-3/with-tools/seven-tools.patch` (the owner,
    2026-12-03, turn 3). The local tool groups (round 2, item 8) are measured again on the mini, with the same bar: G3
    and H7 right, no outcome worse, the first word's median at most 0.85 s (on the Air: two openings 0.86–1.00 s, four
-   groups with 8 checkpoints 1.34 s; the patch is `local-groups`, the owner, 2026-12-05). Feature 49, the workshop (FreeCAD and Blender by their own scripting), and feature 50, flow
+   groups with 8 checkpoints 1.34 s; the patch is `local-groups`, the owner, 2026-12-05). Before measuring them again,
+   first find out why the openings share only their first ~217 tokens and still evict each other at 8 checkpoints, and
+   whether putting the tool list after the part that never changes lets them share more (the owner, 2026-12-05;
+   nothing to build now). Feature 49, the workshop (FreeCAD and Blender by their own scripting), and feature 50, flow
    simulation with OpenFOAM, an experiment before it is a feature (the owner, 2026-12-04). The remembered facts on
    the local route (round 2, item 4, kept out of it because the bench's local model chose the wrong tool with them)
    are tried again with the larger model, on the same bench with `FACTS=1` (the owner, 2026-12-04).
