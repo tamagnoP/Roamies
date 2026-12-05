@@ -148,6 +148,9 @@ try {
   await waitFor(() => anthropic.bodies.length >= 1, 10_000, 'the request');
   const note = userText(anthropic.bodies[0]);
   assert.match(note, /\n\[[^\]]+\] Actually make it 5\.\n\(The app's note on .+'s last request, not .+'s words: the app did it itself, without asking you: schedule_block \(to-do c_gr, day \w+day \d{4}-\d\d-\d\d, start 11:00, 45 minutes\)\. It worked\.\)$/, note);
+  // the owner, 2026-12-05: a bare number is asked about first, "At 5, or for 5 minutes?"; its first button is at 5
+  await waitFor(() => asks(from).some((m) => /^At 5, or for 5 minutes\?/.test(m.placeholder ?? '')), 10_000, 'the bare-number question');
+  { const b = asks(from).find((m) => /^At 5, or for 5 minutes\?/.test(m.placeholder ?? '')); b.done = true; tell({ type: 'answer', id: b.id, text: 'yes' }); }
   for (let i = 0; i < 40 && hm(blocks().c_gr?.start ?? 0) !== '17:00'; i++) { const q = asks(from).find((m) => /^Move the block for "Grant report draft"/.test(m.placeholder ?? '')); if (q && !q.done) { tell({ type: 'answer', id: q.id, text: 'yes' }); q.done = true; } await sleep(250); }
   assert.equal(hm(blocks().c_gr.start), '17:00', 'moved to 5');
   await log.has(/ code_note \{\}/);
