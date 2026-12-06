@@ -3280,6 +3280,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   open items, check-ins and the day's questions, the calendar's choices, a missing piece), under the same rules, all
   through one place (`spokenForm` in `sidekick.mjs`), both routes. (5) Rule 5: no yes in advance; if his call check
   shows a call doesn't block the yes, what the reading showed and what could fix it are reported, and he decides.
+- **2026-12-06, round 3, item 3 (plan): Venice and choosing models (features 46 and 48)**; report
+  `2026-12-06_2047_round-3-item-3-plan-venice-and-choosing-models.md`. Nothing built. Found: thinking is on ("low")
+  today for every Claude model that can think, set only by `ROAMIES_THINKING`; the local route's history holds private
+  exchanges, so Venice needs its own. Waits for his yes: questions 1 to 12 and the wording for guarantees 1, 11 and 12.
 - **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
   that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
   blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
