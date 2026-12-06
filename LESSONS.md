@@ -296,3 +296,21 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Why:** the harness's starting list was reused for every check without reading each check's own "Before".
 - **Do differently:** set each check up as its text says (who made the to-do, where), and before reporting a failure,
   rerun it once set up that way.
+
+## A gate placed before a check the start-up relies on (round 3, item 1, 2026-12-06)
+
+- **What went wrong:** the first version of "one question at a time" returned from the calendar's quiet-moment step
+  when no question could start yet, before `cal.there()`. `netguard-run` failed: the start-up `GET /health` it watches
+  for never came in the first two minutes.
+- **Why:** `cal.there()` is both the first-time question's condition and the start-up's first look at Super
+  Productivity; the gate was put at the top of the step instead of right before the question.
+- **Do differently:** put a gate on asking right before the ask (`ownBegin` after the checks), never in front of the
+  checks that feed it; grep what a step does besides the thing being gated.
+
+## A run test that read a weekday from the real clock (round 3, item 1, 2026-12-06)
+
+- **What went wrong:** `nomodel-run` failed on a Sunday, on `round-2` too: "due on Monday" was said "due tomorrow".
+- **Why:** it started the sidecar on the real clock; the rule of 2026-12-05 (a fixed clock for a run test whose result
+  depends on the day) had been applied to `selfcheck-run` only.
+- **Do differently:** it now loads `bench/clock.mjs` at the sets' day. The other run tests that name weekdays were
+  read: they check the day by number (`getDay()`) or accept "today"/"tomorrow", so they don't depend on the day.

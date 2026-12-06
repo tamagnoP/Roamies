@@ -3231,6 +3231,20 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   first live test of `round-2`): items 1 (answers in his own words, built on `natural-answers` off `round-2`) to 5
   (plans for pi's approval by voice and questions worded by the model, Venice and choosing models, settings by area
   and one root folder, Mission Control tidier), one per turn. 17, 28, 47, 35, 38, 19, 15, 20 and 36 later, unchanged.
+- **2026-12-06, round 3, item 1: answers in his own words** (branch `natural-answers`, merged into `round-2`; report
+  `2026-12-06_1440_round-3-item-1-natural-answers.md`). A yes family and a no family by code, the same on both routes,
+  for every yes/no question code asks (fillers around them, "thanks" after, hands-free too, typed into the ask field;
+  the recogniser's alternatives when the words heard are neither; a mix is never a yes); pi's Send bubble keeps its
+  words. In an answer window, words that are neither: the microphone closes, "I didn't catch a yes or a no." is said
+  once, and it opens again for what was left. The open items take his words, with one answer for all the round asks
+  about ("let them all go"; the first question says "the first of N"). Questions code starts by itself come one at a
+  time, `limits.ownQuestionGapSeconds` (120; 0 to 1800) after the last one and after start-up; the review's missed
+  to-dos and open items are one series, ended by one left unanswered. A question opens the microphone only when it is
+  said (with spoken replies off: no answer window). The hourly limit was not what silenced the two questions of
+  2026-12-05, by the code (it holds a thing whole or gives it whole; neither question goes through it as a question).
+  `nomodel-run` given a fixed clock (it failed on a Sunday). Bench: new set Y (12 answered changes) and
+  `bench/answers.mjs` (225 lines, typed, after the talk key, in the window with alternatives, the open items); local A
+  to H and N identical, Y 12 of 12; Claude A to H and N identical, Y 12 of 12; 45 real requests in three runs.
 
 ## 6. Still to test
 
