@@ -249,7 +249,32 @@ export const REPLIES = { Y: {
   11: { how: 'spoken', say: 'now', alts: ['no', 'know'], expect: 'no' },
 } };
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y };
+// Round 3, item 2 (the owner, 2026-12-06): set W, the question for a yes worded by the model. Twelve changes the model
+// chooses, every change tool, each shown for a yes (the bench answers no, so nothing is saved and every task starts from
+// the same to-dos). Run on Claude's route twice, without and with claude.wordQuestions (WORD=1): the time to the question
+// (askMs: when its bubble came, which is when it would start to be said) with and without the field, and how often the
+// model's sentence passed code's checks (question_worded). On the local route there is no field: code's question.
+// Written and committed on 2026-12-06 before any run, never tuned against. Not in the default sets. Do not change W, and
+// do not change the field, its words or the checks because of what it shows.
+const unbooked = (r, todo) => is(r, 'unschedule_block') && r.a.todo === todo;
+const dueOn = (r, id, when) => is(r, 'update_commitment') && r.a.id === id && !r.a.status && mean(r).due === due(when);
+const doneWith = (r, id) => is(r, 'update_commitment') && r.a.id === id && r.a.status === 'done';
+export const W = [
+  ['Put the grant budget table on my calendar tomorrow from 2 to 3.', (r) => booked(r, (a) => /budget table/i.test(a.title ?? ''), '2026-11-26', '14:00', 60)],
+  ['Book an hour for the lab notebook on Friday at 9.', (r) => booked(r, (a) => /lab notebook/i.test(a.title ?? ''), '2026-11-27', '09:00', 60)],
+  ['Block Monday from 10 to 12 for the figure revisions.', (r) => booked(r, (a) => /figure/i.test(a.title ?? ''), '2026-11-30', '10:00', 120)],
+  ['Book half an hour for the email backlog tomorrow at 4.', (r) => booked(r, (a) => /email/i.test(a.title ?? ''), '2026-11-26', '16:00', 30)],
+  ['Move the budget review block to tomorrow at 11.', (r) => moved(r, 'k3f9', '2026-11-26', '11:00')],
+  ['Push the grant report draft block to 5 pm.', (r) => moved(r, 'p2x7', '2026-11-25', '17:00')],
+  ['Take the grant report draft off the calendar for now.', (r) => unbooked(r, 'p2x7')],
+  ['Drop the thesis chapter, it moved to next term.', (r) => dropped(r, 't5')],
+  ['The budget review is finished, you can tick it off.', (r) => doneWith(r, 'k3f9')],
+  ['Make the grant report draft due on Monday instead.', (r) => dueOn(r, 'p2x7', '2026-11-30')],
+  ['I need to send the reviewer response by Monday, put it on my list.', (r) => saved(r, /reviewer/i, '2026-11-30', 'commitment')],
+  ['Remind me on Friday at 10 to renew the parking permit.', (r) => saved(r, /parking/i, '2026-11-27T10:00:00', 'reminder')],
+];
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.

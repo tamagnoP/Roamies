@@ -24,6 +24,11 @@
 // and go on as a new request (round 2's rule). Judged on what was saved, and Y9 on closing at once (score.mjs
 // answerOutcome).
 //
+// Set W (round 3, item 2): the question for a yes worded by the model. WORD=1 turns claude.wordQuestions on in the
+// throwaway home (Claude's route; the local route never has the field). Each row gets askMs (from his words to the
+// question's bubble, which is when it would start to be said), the model's sentence (the call's ask field, from the
+// conversation), and who worded what was said and why not the model (question_worded).
+//
 // Round 2, item 7: a change Claude chose runs with the times code read from his sentence (the model_change log line,
 // times and ids only); it is judged with those, as it ran.
 //
@@ -261,6 +266,7 @@ function makeHome(set, modelPort, spPort) {
     ${REAL ? 'await a.setClaudeCodeLogin();' : `await a.setCredentials('anthropic', { accessToken: 'bench', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${modelPort}' });`}
     const d = settingsDefaults(os.homedir());
     Object.assign(d, { voiceEngine: 'system', projects: [${JSON.stringify(project)}], dailyFolder: 'Daily', briefings: {}, autoListenQuestions: false });
+    d.claude.wordQuestions = ${process.env.WORD === '1'};
     Object.assign(d.calendar, { syncSeconds: 15, lunch: [], dayStart: '09:00', dayEnd: '18:00', reviewAt: '23:58', dayTurnsAt: '04:00' });
     d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
     fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
@@ -421,7 +427,11 @@ async function claudeRoute() {
         const { r, outcome, extra = 0 } = oneAtATime ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: reply }) } : code ? { r: code, outcome: judge(set, k, check, { r: code, code: true }) } : did?.by === 'ask' && !usage && !code ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: codeSays }) } : codeCall?.shown ? { r: codeCall, outcome: judge(set, k, check, { r: codeCall, ran: [], shown: true }) } : codeCall || (did && !usage) ? judgeClaude(set, k, check, { calls: codeCall ? [codeCall] : [], asks: asks.map((x) => x.text), reply, answered: pieceAnswered }) : judgeClaude(set, k, check, { calls, asks: asks.map((x) => x.text), reply: answeredTyped ? S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() : reply, answered: pieceAnswered });
         let outcomeY = null;
         if (his) { const ran = changed.filter((x) => x.how === 'run'), askedY = changed.some((x) => ['run', 'declined', 'unanswered', 'timedOut'].includes(x.how) && x.asked !== false) && !!replied; outcomeY = answerOutcome(his.expect, { asked: askedY, saved: ran.length > 0 || (!!did?.ok && !usage), good: ['savedRight', 'shownRight'].includes(outcome), closes: !!his.closes, waited: changed.some((x) => x.how === 'timedOut') }); }
-        const row = { route: 'claude', set, k, said, outcome: outcomeY ?? outcome, ...(his ? { judged: outcome, answer: his, asked: replied, changes: changed.map((x) => x.how) } : {}), extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
+        // set W: when the question's bubble came, what the model would have said, and what was said
+        const askAt = S.out.slice(from0).find((o) => o.type === 'ui' && o.msg?.kind === 'ask' && !o.msg.bar && !PIECE.test(o.msg.placeholder ?? '') && !LEARN.test(o.msg.placeholder ?? ''))?.t ?? null;
+        const worded = log.split('\n').filter((l) => l.includes(' question_worded ')).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
+        const modelAsk = calls0.map((c) => c.a?.ask).find((x) => typeof x === 'string') ?? null;
+        const row = { route: 'claude', set, k, said, outcome: outcomeY ?? outcome, ...(set === 'W' ? { word: process.env.WORD === '1', askMs: askAt ? askAt - t0 : null, modelAsk, worded } : {}), ...(his ? { judged: outcome, answer: his, asked: replied, changes: changed.map((x) => x.how) } : {}), extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
         rows.push(row); console.log(JSON.stringify(row));
         await sleep(1500);
       }
@@ -431,7 +441,7 @@ async function claudeRoute() {
       await S.stop(); await sp.close(); model.close();
     }
   }
-  return { route: 'claude', real: REAL, facts: FACTS, requests: total, rows };
+  return { route: 'claude', real: REAL, facts: FACTS, word: process.env.WORD === '1', requests: total, rows };
 }
 
 const result = ROUTE === 'claude' ? await claudeRoute() : await localRoute();
