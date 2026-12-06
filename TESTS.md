@@ -1212,6 +1212,43 @@ In private mode ("Keep this private."), with the local model set up; say "back t
    in lower case). The first request of the day starts the handover even when code answers it ("One moment, sir: I'm
    wrapping up yesterday.").
 
+### Answers in your own words (round 3, item 1, 2026-12-06, `natural-answers`)
+
+Before: add `"ownQuestionGapSeconds": 120` to `limits` in `settings.json`. Spoken replies on, unless a check says
+otherwise. The spoken ones (1 to 7) are yours; 8 to 10 Claude Code ran in the run tests and the bench.
+
+1. **Spoken: the yes family.** Ask by voice for something Claude books for you ("put the poster printing on my calendar
+   tomorrow from 9 to 10"). When "Book …?" is said, answer hands-free "sure", "yes please", "go ahead", "yes, go ahead",
+   "please do", "yeah, go ahead, thanks" or "um, yes, sir" (one per try): each saves it. The same with the talk keys.
+2. **Spoken: the no family.** The same request; answer "no wait", "not now", "leave it", "don't", "never mind" or "nope":
+   nothing is saved; "Nothing was changed." Never a yes.
+3. **Spoken: unclear.** The same request; answer hands-free "hmm, which one was that?": the microphone closes, Roamies
+   says "I didn't catch a yes or a no" (with "sir" when its clock allows), then the microphone opens again (the listening
+   sound) for what was left of the window. Say "the other one": no second line, the bubble shows `Heard "…"`. Then
+   "yes": saved. Or say nothing: the window runs out and nothing is saved. The log has `answer_unclear` once.
+4. **Spoken: the learning question.** Ask in new words of your own for something code knows ("what's sitting in the
+   queue for me?"): after the answer, "Shall I take … from now on?" comes once what was waiting has been given. Answer
+   "sure": kept. Another time, "not now": not kept.
+5. **Spoken: the open items in your words.** With three open items older than `openItemAskDays` (or set it to 1), say
+   "review my day". The first question says "…, the first of 3. Keep it open?". Answer "let the to-dos go": all three
+   go, in one line naming them ("I've let go of all 3: …"); the note has three `Let go` lines; the log
+   `open_items_asked` has `"all":"go"` and no title. Another evening: "keep them": all kept. "Keep that one", then "let
+   it go": one at a time. "Leave it": "I didn't catch that", and the question stays.
+6. **Spoken: one question at a time.** Start Roamies: for the first two minutes no question comes by itself (no
+   first-time Super Productivity question, no check-in, no pending question). Answer or leave one question Roamies
+   starts by itself (a check-in, a learning question): the next one of its kind waits two minutes after it ended. The
+   day's review asks its missed to-dos and then its open items one after another, with no gap; leave one unanswered and
+   the open items aren't asked that evening. The log has `own_question_wait` for a pending question that waited.
+7. **Spoken: no silent microphone.** Switch spoken replies off (tray menu), then ask by voice for something Claude
+   books: "Book …?" is shown, nothing is said, and the microphone does not open (no listening sound; the log has
+   `question_unspoken`). Click or use the talk keys to answer. pi's Send bubble the same.
+8. **Typed.** With a "Book …?" question open, type "sure, go ahead" in the ask field: saved, and nothing goes to Claude.
+   Type "not now": nothing saved. (Claude Code: bench set Y, typed rows.)
+9. **The recogniser's alternatives.** (Claude Code: `bench/answers.mjs` and set Y: heard "yet" with alternatives "yes",
+   "yeah" is a yes; heard "now" with "no", "know" is a no; alternatives that disagree are neither.)
+10. **What counts against the hourly limit.** (Claude Code, from the code: see LOCAL-ONLY.md, "Speaking budget and quiet
+   queue", rule 5.) Mission Control's "Spoke unasked N of M" counts what was given unasked, shown or said.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

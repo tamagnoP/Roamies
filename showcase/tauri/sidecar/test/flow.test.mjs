@@ -29,7 +29,8 @@ out({ type: 'agent_settled', aborted: false });
 process.env.PATH = `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH}`;
 loadSettings(home);
 const settingsFile = path.join(dir, 'settings.json');
-const writeSettings = (more = {}) => fs.writeFileSync(settingsFile, JSON.stringify({ pi: fakePi, sandbox: false, autoSendReadOnly: 0, progressSeconds: 0, ...more }));
+// round 3, item 1: no gap between the questions code starts by itself here, but where a test sets one (its own section)
+const writeSettings = (more = {}) => fs.writeFileSync(settingsFile, JSON.stringify({ pi: fakePi, sandbox: false, autoSendReadOnly: 0, progressSeconds: 0, ...more, limits: { ownQuestionGapSeconds: 0, ...more.limits } }));
 writeSettings();
 const calls = () => (fs.existsSync(path.join(home, 'calls.log')) ? fs.readFileSync(path.join(home, 'calls.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
 
@@ -223,12 +224,21 @@ const pendingNow = () => readState(dir).pending ?? [];
   const heard = logs.filter(([k]) => k === 'bubble_heard').at(-1)[1];
   assert.deepEqual(heard, { taken: false, chars: 39, words: 8, yesWord: false, noWord: false, handsFree: true });
   assert.ok(!JSON.stringify(logs).includes('second one'), 'the words are in no log');
-  // ...the microphone opens again for what is left of the window, without a second sound
+  // round 3, item 1 (the owner, 2026-12-06): the microphone closes, one line is said, and once it has played the
+  // microphone opens again for what was left of the window; the window's time doesn't run while the line is said
+  assert.equal(mic.listens.length, 1); assert.equal(mic.cancels.length, 1); assert.deepEqual(mic.windows.at(-1), [false, 'pause']);
+  assert.equal(overlay.said.at(-1), "I didn't catch a yes or a no.");
+  assert.deepEqual(logs.filter(([k]) => k === 'answer_unclear'), [['answer_unclear', {}]]);
+  await advance(30_000); assert.notEqual(flow.window(), null, 'paused while the line plays');
+  await played();
   assert.equal(mic.listens.length, 2); assert.deepEqual([mic.listens[1].seconds, mic.listens[1].again, mic.listens[1].window], [8, true, mic.listens[0].window]);
-  // hands-free, filler words don't make an answer; the plain word does
-  assert.equal(await inWindow('well, yes'), 'heard'); assert.equal(bubble().open, true);
+  assert.deepEqual(mic.windows.at(-1), [true, 'open']);
+  // the line is said once: words that are no answer again only show on screen
+  assert.equal(await inWindow('the second one, I mean'), 'heard'); assert.equal(bubble().open, true);
+  assert.equal(overlay.said.filter((x) => x === "I didn't catch a yes or a no.").length, 1); assert.equal(mic.listens.length, 3, 'reopened at once, as before');
+  // hands-free, filler words around an answer and a thanks after it don't spoil it (round 3, item 1)
   await advance(1000);
-  assert.equal(await inWindow('Yes.'), 'heard');
+  assert.equal(await inWindow('well, yes, thanks'), 'heard');
   assert.equal((await p).value, 'yes'); assert.equal(flow.window(), null);
   assert.deepEqual(mic.windows.at(-1), [false, 'answered']);
   assert.deepEqual(pendingNow(), [], 'answered: nothing is kept');
@@ -866,7 +876,7 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
 {
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   // words from an answer window are judged by flow.mjs before anything else, and only 'request' goes on
-  assert.match(side, /async function onSpoken\(heardText, area, window = null, alts = \[\]\) \{\n\s*const text = nameHeard\(heardText\);[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*if \(isStandDown\(text, \.\.\.standPhrase\(\)\)\) \{ ui\(\{ kind: 'heard' \}\); standDownNow\('phrase'\); return; \}\n\s*if \(missionPhrase\(text, 'voice'\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}[^\n]*\n\s*if \(companyPhrase\(text, 'voice'\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}[^\n]*\n\s*if \(settingsGate\(true\)\) return;[^\n]*\n\s*if \(isFillerOnly\(text, personaWords\(\)\)\) \{ ui\(\{ kind: 'heard' \}\); if \(window != null\) flow\.windowPhrase\(text, window\); else logLine\('filler_dropped', \{ by: 'voice' \}\); return; \}[^\n]*\n\s*releaseCard\(\);[^\n]*\n\s*if \(isWake\(text, standPhrase\(\)\[1\]\)\) \{ ui\(\{ kind: 'heard' \}\); wakeAsked\(true\); return; \}[^\n]*\n\s*if \(window == null\) \{ standUp\('voice'\); companyDay\(\); \}\n(?:\s*\/\/[^\n]*\n)*\s*if \(window != null\) \{ if \(flow\.windowPhrase\(text, window\) !== 'request'\) \{ ui\(\{ kind: 'heard' \}\); return; \} \}\n(?:\s*\/\/[^\n]*\n)*\s*else if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}\n\s*(?:\/\/[^\n]*\n\s*)*if \(pi\.heard\(text\) \|\| answers\.heard\(text\)\)/);
+  assert.match(side, /async function onSpoken\(heardText, area, window = null, alts = \[\]\) \{\n\s*const text = nameHeard\(heardText\);[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*if \(isStandDown\(text, \.\.\.standPhrase\(\)\)\) \{ ui\(\{ kind: 'heard' \}\); standDownNow\('phrase'\); return; \}\n\s*if \(missionPhrase\(text, 'voice'\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}[^\n]*\n\s*if \(companyPhrase\(text, 'voice'\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}[^\n]*\n\s*if \(settingsGate\(true\)\) return;[^\n]*\n\s*if \(isFillerOnly\(text, personaWords\(\)\)\) \{ ui\(\{ kind: 'heard' \}\); if \(window != null\) flow\.windowPhrase\(text, window\); else logLine\('filler_dropped', \{ by: 'voice' \}\); return; \}[^\n]*\n\s*releaseCard\(\);[^\n]*\n\s*if \(isWake\(text, standPhrase\(\)\[1\]\)\) \{ ui\(\{ kind: 'heard' \}\); wakeAsked\(true\); return; \}[^\n]*\n\s*if \(window == null\) \{ standUp\('voice'\); companyDay\(\); \}\n(?:\s*\/\/[^\n]*\n)*\s*if \(window != null\) \{ if \(flow\.windowPhrase\(text, window, alts\) !== 'request'\) \{ ui\(\{ kind: 'heard' \}\); return; \} \}\n(?:\s*\/\/[^\n]*\n)*\s*else if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}\n\s*(?:\/\/[^\n]*\n\s*)*if \(pi\.heard\(text\) \|\| answers\.heard\(text, \{ alts \}\)\)/);
   assert.match(side, /onSpoken\(m\.text\.trim\(\), m\.area, m\.window \?\? null, Array\.isArray\(m\.alts\) \? m\.alts\.filter\(\(a\) => typeof a === 'string'\)\.slice\(0, 10\) : \[\]\)/, 'the alternatives: for matching only');
   assert.match(side, /if \(m\.type === 'voice_state'\) flow\.voice\(voiceState, m\.window \?\? null\);/);
   assert.match(side, /m\.state === 'listening' && m\.window != null\) \{ \/\*/, 'the window\'s own listening interrupts nothing');
@@ -974,6 +984,74 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
   assert.equal((await q).error?.dropped, true);
   assert.equal(pendingNow().length, 1, 'kept');
   await reset();
+}
+
+// ================= round 3, item 1 (the owner, 2026-12-06)
+{ // a question that can't be said (replies not spoken) is shown with no answer window: never silent with the microphone open
+  const logs2 = [], listens = [];
+  const f2 = createFlow({ home, speak, timers, now: () => t, canSpeak: () => false, listen: (o) => listens.push(o), cancel: () => {}, bubbles: () => [], idle: () => true, onWindow: () => {}, log: (k, d) => logs2.push([k, d]) });
+  f2.start();
+  const said0 = overlay.said.length, h = f2.question({ brief: 'Put it there anyway?' });
+  await tick(); await played();
+  assert.equal(h.windowed, false); assert.equal(f2.window(), null); assert.deepEqual(listens, []);
+  assert.equal(overlay.said.length, said0, 'nothing said'); assert.deepEqual(logs2.filter(([k]) => k === 'question_unspoken'), [['question_unspoken', {}]]);
+  h.close(); await played(); await advance(3_600_000);
+  // said: its window opens as before
+  const f3 = createFlow({ home, speak, timers, now: () => t, canSpeak: () => true, listen: (o) => listens.push(o), cancel: () => {}, bubbles: () => [], idle: () => true, onWindow: () => {}, log: () => {} });
+  f3.start(); const h3 = f3.question({ brief: 'Put it there anyway?' }); await tick(); await played();
+  assert.equal(h3.windowed, true); assert.equal(listens.length, 1);
+  h3.close(); await played(); await advance(3_600_000);
+}
+{ // the unclear line, with less left of the window than is worth reopening for: the window ends after the line
+  await exchange();
+  const p = settled(answers.ask({ placeholder: 'Put it there anyway?', choices: ['Yes', 'No'], pending: { kind: 'test', brief: 'Put it there anyway?', data: { n: 11 } } }));
+  await tick(); await played();
+  await advance(9500);
+  assert.equal(await inWindow('what was that about'), 'heard');
+  assert.equal(overlay.said.at(-1), "I didn't catch a yes or a no.");
+  await played();
+  assert.equal(mic.listens.length, 1, 'not opened again for half a second'); assert.equal(flow.window(), null);
+  assert.ok((await p).error instanceof Unanswered); assert.equal(pendingNow().length, 1, 'kept, as when its window runs out');
+  await reset();
+}
+{ // a phrase from before the pause that answers it, while the line is said: taken, and the microphone stays closed
+  await exchange();
+  const p = settled(answers.ask({ placeholder: 'Put it there anyway?', choices: ['Yes', 'No'] }));
+  await tick(); await played();
+  const id = flow.window().id;
+  assert.equal(await inWindow('hmm hang on what'), 'heard');
+  flow.voice('idle', id); await tick(); assert.equal(mic.listens.length, 1, 'the helper going idle while the line is said opens nothing');
+  assert.equal(spoken('no, wait', id), 'heard');
+  assert.equal((await p).value, null); assert.equal(flow.window(), null);
+  await played(); assert.equal(mic.listens.length, 1, 'answered: not opened again after the line');
+  await reset();
+}
+{ // questions code starts by itself: one at a time, limits.ownQuestionGapSeconds after the last one and after start-up
+  writeSettings({ limits: { ownQuestionGapSeconds: 120 } });
+  const logs4 = [];
+  let idle4 = true;
+  const f4 = createFlow({ home, speak, timers, now: () => t, listen: () => {}, cancel: () => {}, bubbles: () => [], idle: () => idle4, onWindow: () => {}, log: (k, d) => logs4.push([k, d]) });
+  assert.equal(f4.ownFree(), false, 'not right after start-up'); assert.equal(f4.ownIn(), 120_000);
+  assert.equal(await f4.series(async () => {}), false);
+  await advance(120_000);
+  assert.equal(f4.ownFree(), true);
+  let inside = null;
+  const run = f4.series(async () => { inside = f4.ownFree(); await advance(5000); });
+  assert.equal(f4.ownBegin('wording'), false, 'never two at once'); assert.equal(f4.ownIn(), Infinity);
+  assert.equal(await run, true); assert.equal(inside, false);
+  assert.equal(f4.ownFree(), false, 'the gap starts when one ends'); assert.equal(f4.ownIn(), 120_000);
+  await advance(119_999); assert.equal(f4.ownFree(), false); await advance(1); assert.equal(f4.ownFree(), true);
+  assert.equal(f4.ownBegin('calendar'), true); f4.ownEnd(false); assert.equal(f4.ownFree(), true, 'nothing asked after all: no gap');
+  assert.equal(await f4.own('x', async () => {}), true); assert.equal(await f4.own('y', async () => {}), false);
+  // a pending question asked again waits too: tried once the gap has passed, when no exchange is open
+  fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...readState(dir), pending: [{ id: 'q1', at: new Date(t).toISOString(), kind: 'later4', brief: 'Later?', data: {} }] }));
+  let asked4 = 0;
+  f4.resume('later4', async () => ({ ask: async () => { asked4++; } }));
+  assert.equal(await f4.raise(), false); assert.equal(asked4, 0);
+  assert.deepEqual(logs4.filter(([k]) => k === 'own_question_wait').map(([, d]) => d), [{ what: 'pending', seconds: 120 }]);
+  await advance(120_500); await tick();
+  assert.equal(asked4, 1, 'asked once the gap has passed');
+  writeSettings(); await reset();
 }
 
 fs.rmSync(home, { recursive: true, force: true });

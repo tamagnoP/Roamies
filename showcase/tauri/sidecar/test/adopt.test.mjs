@@ -266,7 +266,7 @@ const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8'
 assert.ok(side.includes('const memory = `${cal.outline()}\n') && !side.includes('Open commitments:') && !side.includes('function commitmentsText') && !side.includes('function doneTodayText'), 'the memory section is the outline');
 assert.ok(side.includes('commitmentsText: () => cal.outline(),'), 'and upstream\'s list_commitments, were it ever left in, has nothing else to give');
 assert.ok(side.includes("adopt: async (text, due) => { const c = await addCommitment(text, due, 'commitment', { reminded: due !== null && due <= Date.now() });"), 'a task adopted with a due time already past gets no nudge');
-assert.ok(side.includes('if (!adoptOffered && cal.adoptable()) {'), 'the first-time question waits for a quiet moment, once per start');
+assert.ok(side.includes("if (!adoptOffered && cal.adoptable() && flow.ownBegin('calendar')) {"), 'the first-time question waits for a quiet moment, once per start (round 3, item 1: and for the gap after start-up)');
 // 2026-11-19: the offer of a block is the app's own bubble; only a yes hands that one to-do to the model, to ask for the day and time
 assert.ok(side.includes('for (const o of offers) {') && side.includes('await cal.askOffer(o)'));
 assert.ok(/book: \(\{ todo, title \}\) => enqueue\(`\(System, not \$\{userName\}: in a bubble of the app's own, \$\{userName\} has just said yes to booking a calendar block for the to-do "\$\{title\}" \[\$\{todo\}\]/.test(side));

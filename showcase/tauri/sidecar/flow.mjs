@@ -82,8 +82,14 @@ export const sameKey = (q) => `${q?.kind}:${JSON.stringify((SAME[q?.kind] ?? ((d
  *   (the daily note's morning questions) as a series, before any pending question is raised.
  * ended(by): an exchange started by voice has ended (feature 33: the line left by a stand down that ended at the day
  *   turn waits for it).
+ * canSpeak(): replies are spoken now (round 3, item 1): a question that can't be said opens no answer window.
+ *
+ * Round 3, item 1 (the owner, 2026-12-06): questions code starts by itself (a wording to learn, the open items, the
+ * daily note's, check-ins, the calendar's, a pending question asked again; anything not answering his request) come
+ * one at a time: none starts within limits.ownQuestionGapSeconds of the last one's end, or of start-up. A series (the
+ * day's review: the missed to-dos, then the open items) is one; the first left unanswered ends it (its caller's rule).
  */
-export function createFlow({ home = os.homedir(), settings = () => loadSettings(home), speak = async () => {}, announce = async () => {}, listen = () => {}, cancel = () => {}, bubbles = () => [], idle = () => true, onWindow = () => {}, onPending = () => {}, actions = () => [], queue = { due: () => false, run: async () => {} }, afterExchange = { due: () => false, run: async () => {} }, ended = () => {}, cardAsked = () => false, fill = () => SMALL_WORDS, persona = () => [], log = () => {}, now = () => Date.now(), timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) } } = {}) {
+export function createFlow({ home = os.homedir(), settings = () => loadSettings(home), speak = async () => {}, announce = async () => {}, listen = () => {}, cancel = () => {}, bubbles = () => [], idle = () => true, onWindow = () => {}, onPending = () => {}, actions = () => [], queue = { due: () => false, run: async () => {} }, afterExchange = { due: () => false, run: async () => {} }, ended = () => {}, canSpeak = () => true, cardAsked = () => false, fill = () => SMALL_WORDS, persona = () => [], log = () => {}, now = () => Date.now(), timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) } } = {}) {
   let ex = null; // the exchange started by voice, while it is open: { gen, timer }
   let raising = false; // a pending question is being asked again
   let replyQ = null; // the model's own question, until its reply has finished playing
@@ -98,6 +104,22 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
   //   { ask: async () => ({ say }) }   it still applies: ask() asks it again (throws Unanswered when nobody answers)
   const resumers = new Map();
   const spokenNow = () => !!ex || raising;
+  // ---- round 3, item 1: one question code starts by itself at a time, with a gap after the last one, and after start-up
+  let ownBusy = null, ownLast = now(), ownRetry = null;
+  const ownGap = () => { try { return settings().limits.ownQuestionGapSeconds * 1000; } catch { return 0; } };
+  /** Whether a question code starts by itself may start now. */
+  const ownFree = () => !ownBusy && now() - ownLast >= ownGap();
+  /** How long until one may: 0 now, Infinity while one is open. */
+  const ownIn = () => (ownBusy ? Infinity : Math.max(0, ownGap() - (now() - ownLast)));
+  /** One starts (→ false when it may not); ownEnd() when it is over, answered or not. */
+  const ownBegin = (kind) => { if (!ownFree()) return false; ownBusy = String(kind); return true; };
+  const ownEnd = (asked = true) => { ownBusy = null; if (asked) ownLast = now(); }; // asked false: nothing was asked after all
+  /** Runs fn as one, if one may start now. → whether it ran. */
+  async function own(kind, fn) {
+    if (!ownBegin(kind)) return false;
+    try { await fn(); } finally { ownEnd(); }
+    return true;
+  }
   const hook = (event, q) => { try { onPending(event, q); } catch (e) { console.error('pending hook', e); } };
 
   // ---- pending questions, in state.json under "pending": [{ id, at, kind, brief, data }]
@@ -157,6 +179,7 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
    *  One whose thing was done meanwhile is cleared without a word, and the next one is looked at. */
   async function raise(skip = new Set()) {
     if (raising || win || !idle()) return false;
+    if (!ownFree()) { laterRaise(skip); return false; }
     const passed = new Set(skip);
     raising = true;
     try {
@@ -171,6 +194,7 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
         if (r.later) continue;
         if (win || !idle()) return false; // something started while it was looked at: it stays for the next time
         if (r.dropped) { forget(q.id); log('pending_dropped', { kind: q.kind, why: 'stale' }); hook('dropped', q); await announce(String(r.dropped)); return true; }
+        if (!ownBegin('pending')) { laterRaise(skip); return false; }
         log('pending_raised', { kind: q.kind });
         try {
           // It stays kept while it is asked: an answer clears it (clear, from its bubble closing), no answer keeps
@@ -181,19 +205,28 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
           if (a?.say) await announce(String(a.say));
         } catch (e) {
           if (e?.name !== 'Unanswered') { log('pending_failed', { kind: q.kind }); console.error('pending question', e); }
-        }
+        } finally { ownEnd(); }
         return true;
       }
     } finally { raising = false; }
+  }
+
+  /** Round 3, item 1: a pending question that had to wait for the gap is tried again once it has passed, when no
+   *  exchange is open (one that is open raises it at its own end). */
+  function laterRaise(skip) {
+    if (ownRetry || !pending().some((x) => !skip.has(x.id))) return;
+    const w0 = ownIn(), wait = Number.isFinite(w0) ? w0 : ownGap(); // one open now: looked at again after a gap
+    log('own_question_wait', { what: 'pending', seconds: Math.ceil(wait / 1000) });
+    ownRetry = timers.set(() => { ownRetry = null; if (!ex) raise(skip).catch((e) => console.error('pending question', e)); }, wait + 500);
   }
 
   /** Feature 18: questions the app asks one after another (the daily note's). While they run, each is said and gets
    *  its answer window, as a pending question asked again does. Only when nothing else is going on.
    *  → false when it couldn't start. */
   async function series(fn) {
-    if (raising || win || !idle()) return false;
+    if (raising || win || !idle() || !ownBegin('series')) return false;
     raising = true;
-    try { await fn(); } finally { raising = false; }
+    try { await fn(); } finally { raising = false; ownEnd(); }
     return true;
   }
   const afterDue = () => { try { return !!afterExchange.due(); } catch { return false; } };
@@ -318,7 +351,11 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
    *  the bubble. → { close(answered), windowed }. close(): the question was answered (a yes or a no, said or
    *  clicked), so every pending copy of it is cleared; close(false): it was taken down without an answer. */
   function question({ brief = '', pending: kept = null, onTimeout = () => {}, always = false } = {}) {
-    const voiced = spokenNow();
+    // Round 3, item 1 (the owner, 2026-12-06): a question that opens the microphone is spoken. When replies aren't
+    // spoken it is shown and gets no answer window: never shown silently with the microphone open.
+    const exchange = spokenNow(), said = (() => { try { return !!canSpeak(); } catch { return false; } })();
+    const voiced = exchange && said;
+    if (exchange && !said) log('question_unspoken', {});
     const q = { kind: 'bubble', open: true, pending: kept, onTimeout };
     asked.add(q);
     activity();
@@ -328,6 +365,30 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     }
     return {
       windowed: voiced,
+      /** Round 3, item 1: words in its window were no answer. The microphone closes, line is said, and once it has
+       *  finished playing the microphone opens again for what was left of the window. → false when its window isn't
+       *  open (nothing is said). */
+      again(line) {
+        const w = win;
+        if (!q.open || !w || w.q !== q || w.expired || w.paused) return false;
+        w.paused = true;
+        timers.clear(w.timer);
+        const left = Math.max(0, w.until - now());
+        cancel();
+        onWindow(false, 'pause');
+        log('window_paused', { seconds: Math.round(left / 100) / 10 });
+        Promise.resolve(speak(line)).then(() => {
+          if (win !== w || !q.open) return;
+          w.paused = false;
+          if (left < WINDOW.reopenMinSeconds * 1000) { w.expired = true; finish(w); return; }
+          w.until = now() + left;
+          w.timer = timers.set(() => expire(w), left);
+          onWindow(true, 'open');
+          log('window_open', { kind: q.kind, seconds: Math.round(left / 100) / 10, again: true });
+          listen({ seconds: left / 1000, window: w.id, again: true });
+        }, () => {});
+        return true;
+      },
       close(answered = true) {
         asked.delete(q);
         if (!q.open) return;
@@ -375,6 +436,7 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     else if (state === 'idle') {
       w.processing = false;
       if (w.expired) return finish(w);
+      if (w.paused) return; // round 3, item 1: its line is being said; the microphone opens again after it
       // A phrase ended (or nothing was heard) and the window isn't over: the microphone opens again for the rest.
       const left = (w.until - now()) / 1000;
       if (left >= WINDOW.reopenMinSeconds) listen({ seconds: left, window: w.id, again: true });
@@ -384,11 +446,11 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
   /** Words heard in an answer window (they carry its id). → 'request' only for the answer to the model's own
    *  question; 'closing' when that was a closing phrase; otherwise 'kept': they settled the open question or were
    *  dropped, and in neither case do they go anywhere else. */
-  function windowPhrase(text, window) {
+  function windowPhrase(text, window, alts = []) {
     const w = win;
     if (!w || w.id !== window) { log('window_heard', { taken: false, late: true, ...heardShape(text) }); return 'kept'; }
     w.processing = false;
-    const took = bubbles().some((b) => b.heard(text, { handsFree: true }));
+    const took = bubbles().some((b) => b.heard(text, { handsFree: true, alts }));
     // Hesitation alone ("so", "um") is never an answer: dropped, and the microphone opens again for the rest.
     if (!took && isFillerOnly(text, persona())) { log('window_heard', { taken: false, filler: true, ...heardShape(text) }); if (win === w && w.expired) finish(w); return 'kept'; }
     if (!took && w.q.kind === 'reply') { closeWindow('answered'); return closing(text) ? 'closing' : 'request'; }
@@ -434,6 +496,7 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
 
   return {
     tools, question, replyWindow, voice, windowPhrase, closing, raise, series, standDown,
+    own, ownFree, ownIn, ownBegin, ownEnd, // round 3, item 1
     /** A request was made by voice: the exchange is open. */
     start() { ex ??= { gen: 0, timer: null }; activity(); },
     activity, settle,

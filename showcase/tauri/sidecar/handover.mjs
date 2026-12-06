@@ -24,7 +24,7 @@ import { randomBytes } from 'node:crypto';
 import os from 'node:os';
 import { z } from 'zod';
 import { REDACTION_MARKER, environmentSecrets, redactText } from '@kenkaiiii/gg-ai';
-import { only, unfilled } from './answers.mjs';
+import { only, spokenAnswer, unfilled } from './answers.mjs';
 import { createVault } from './notes.mjs';
 import { limitsFor, loadSettings, readState, writeState } from './pi.mjs';
 import { TICKS_MINUTES, noteDay, readTicks, ymd } from './daily.mjs';
@@ -44,9 +44,32 @@ export const DONE_WORDS = ['done', 'its done', 'thats done', 'all done', 'dealt 
 const NEGATIONS = new Set(['not', 'isnt', 'havent', 'hasnt', 'didnt', 'wasnt', 'arent', 'werent', 'never', 'no', 'yet', 'wont', 'cant', 'dont']);
 const NO_NEGATION = new Set(['no longer needed', 'not needed anymore', 'dont need it anymore']);
 // The answers to "Keep it open?" at the evening review, said alone; the buttons are the same two.
-export const KEEP_WORDS = ['keep it', 'keep', 'keep it open', 'leave it open', 'yes', 'yes keep it'];
-export const GO_WORDS = ['let it go', 'let go', 'drop it', 'close it', 'no', 'forget it'];
-const KEEP = only(KEEP_WORDS), GO = only(GO_WORDS);
+export const KEEP_WORDS = ['keep it', 'keep', 'keep it open', 'leave it open', 'yes', 'yes keep it', 'keep that one', 'keep this one', 'keep that', 'keep that open'];
+export const GO_WORDS = ['let it go', 'let go', 'drop it', 'close it', 'no', 'forget it', 'nope', 'nah', 'let that one go', 'let that go', 'drop that one', 'drop that', 'close that one'];
+// Round 3, item 1 (the owner, 2026-12-06): one answer for all the items the round asks about: this one and the ones it
+// would ask next. A yes of the yes family keeps it; of the no family only the plain no lets it go ("leave it", "not now"
+// are no answer to "Keep it open?").
+export const KEEP_ALL_WORDS = ['keep them', 'keep them all', 'keep them open', 'keep all of them', 'keep all', 'keep them both', 'leave them open', 'yes keep them', 'keep the to dos', 'keep the todos', 'keep the items'];
+export const GO_ALL_WORDS = ['let them go', 'let them all go', 'let all of them go', 'let them both go', 'let the to dos go', 'let the todos go', 'let the items go', 'let go of them', 'let go of them all', 'drop them', 'drop them all', 'drop all of them', 'close them', 'close them all', 'forget them', 'forget them all'];
+const KEEP = only(KEEP_WORDS), GO = only(GO_WORDS), KEEP_ALL = only(KEEP_ALL_WORDS), GO_ALL = only(GO_ALL_WORDS);
+const openItemOne = (t) => {
+  const p = unfilled(t);
+  if (!p) return null;
+  if (KEEP_ALL.test(p)) return { kind: 'keep', all: true };
+  if (GO_ALL.test(p)) return { kind: 'go', all: true };
+  if (KEEP.test(p)) return { kind: 'keep' };
+  if (GO.test(p)) return { kind: 'go' };
+  return spokenAnswer(t) === 'yes' ? { kind: 'keep' } : null;
+};
+/** His answer to "Keep it open?": { kind: 'keep' | 'go', all? } or null. alts: the recogniser's alternatives, taken when
+ *  the words heard are no answer and every alternative that is one gives the same. */
+export function openItemAnswer(text, { alts = [] } = {}) {
+  const top = openItemOne(text);
+  if (top) return top;
+  const found = new Map();
+  for (const alt of (Array.isArray(alts) ? alts : []).slice(0, 10)) { if (typeof alt !== 'string') continue; const r = openItemOne(alt); if (r) found.set(`${r.kind}${r.all ? '+' : ''}`, r); }
+  return found.size === 1 ? [...found.values()][0] : null;
+}
 const plainWords = (t) => String(t ?? '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z]+/g, ' ').trim();
 /** Whether the owner's own words say an item is dealt with (DONE_WORDS). */
 export function saysDone(text) {
@@ -282,19 +305,26 @@ export function createHandover({ home = os.homedir(), userName = 'the user', log
    *  asked again after as many days; let it go: closed, with a "Let go" line. The first left unanswered ends the
    *  round. io: { ask, say } as for the daily note's questions. → { asked, left }. */
   async function askStale(io = { ask, say }) {
-    const all = stale(), most = limitsFor(home).reviewQuestions, counts = { kept: 0, go: 0 };
-    let asked = 0, ended = '';
-    for (const i of all.slice(0, most)) {
-      const q = `"${oneLine(i.text)}" has been open since ${dayLong(i.day)}. Keep it open?`;
+    const all = stale(), most = limitsFor(home).reviewQuestions, counts = { kept: 0, go: 0 }, round = all.slice(0, most);
+    let asked = 0, ended = '', both = '';
+    const keep = (i) => { edit((h) => { const x = h.items.find((y) => y.id === i.id); if (x) { x.askedAt = now(); if (x.testing) { delete x.testing; x.keptAt = now(); } } }); counts.kept++; };
+    for (const [n, i] of round.entries()) {
+      const more = round.length - n - 1; // round 3, item 1: the first says how many the round holds; a plural answer takes them all
+      const q = `"${oneLine(i.text)}" has been open since ${dayLong(i.day)}${n === 0 && more ? `, the first of ${round.length}` : ''}. Keep it open?`;
       let a;
-      try { a = await io.ask({ placeholder: q, spoken: q, choices: ['Keep it', 'Let it go'], clicks: [{ kind: 'keep' }, { kind: 'go' }], hint: '"keep it" or "let it go"', parse: (t) => { const p = unfilled(t); return KEEP.test(p) ? { kind: 'keep' } : GO.test(p) ? { kind: 'go' } : null; } }); } catch (e) { if (e?.name !== 'Unanswered') throw e; ended = 'unanswered'; asked++; break; }
+      try { a = await io.ask({ placeholder: q, spoken: q, choices: ['Keep it', 'Let it go'], clicks: [{ kind: 'keep' }, { kind: 'go' }], hint: more ? '"keep it", "let it go", or "let them all go"' : '"keep it" or "let it go"', parse: (t, o) => openItemAnswer(t, o) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; ended = 'unanswered'; asked++; break; }
       asked++;
       if (!a) { ended = 'closed'; break; }
-      if (a.kind === 'keep') { edit((h) => { const x = h.items.find((y) => y.id === i.id); if (x) { x.askedAt = now(); if (x.testing) { delete x.testing; x.keptAt = now(); } } }); counts.kept++; continue; }
-      if (close(i.id, 'go')) { counts.go++; await io.say(`I've let go of "${oneLine(i.text)}".`); }
+      const these = a.all ? round.slice(n) : [i];
+      if (a.all) both = a.kind;
+      if (a.kind === 'keep') { these.forEach(keep); if (a.all) break; continue; }
+      const gone = these.filter((x) => close(x.id, 'go')).map((x) => `"${oneLine(x.text)}"`);
+      counts.go += gone.length;
+      if (gone.length) await io.say(`I've let go of ${gone.length === 1 ? gone[0] : `all ${gone.length}: ${gone.slice(0, -1).join(', ')} and ${gone.at(-1)}`}.`);
+      if (a.all) break;
     }
-    log('open_items_asked', { total: all.length, asked, ...counts, ...(ended ? { ended } : {}) });
-    return { asked, left: all.length - asked };
+    log('open_items_asked', { total: all.length, asked, ...counts, ...(both ? { all: both } : {}), ...(ended ? { ended } : {}) });
+    return { asked, left: all.length - (both ? round.length : asked), ...(ended ? { ended } : {}) };
   }
 
   const tools = [{

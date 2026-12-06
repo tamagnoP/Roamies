@@ -81,6 +81,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.talkKeys = false; d.briefings = {}; // clock-driven, off (LESSONS.md)
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false;
+  d.limits.ownQuestionGapSeconds = 0; // round 3, item 1: the learning question right after start-up and after another (the gap is flow.test.mjs's)
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));

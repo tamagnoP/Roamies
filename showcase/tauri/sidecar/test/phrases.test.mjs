@@ -103,7 +103,7 @@ assert.deepEqual(announced.at(-1), ['Any time.', true], 'a closing phrase keeps 
 assert.match(side, /else if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) \{ ui\(\{ kind: 'heard' \}\); return; \}/, 'spoken: closing only with no bubble open');
 assert.match(side, /if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) return;/, 'typed: the same');
 const fsrc = read('flow.mjs');
-assert.match(fsrc, /const took = bubbles\(\)\.some\(\(b\) => b\.heard\(text, \{ handsFree: true \}\)\);\n(?:\s*\/\/[^\n]*\n)*\s*if \(!took && isFillerOnly\(text, persona\(\)\)\)[^\n]*\n\s*if \(!took && w\.q\.kind === 'reply'\) \{ closeWindow\('answered'\); return closing\(text\) \? 'closing' : 'request'; \}/, 'in an answer window: the bubbles first, then hesitation, then closing');
+assert.match(fsrc, /const took = bubbles\(\)\.some\(\(b\) => b\.heard\(text, \{ handsFree: true, alts \}\)\);\n(?:\s*\/\/[^\n]*\n)*\s*if \(!took && isFillerOnly\(text, persona\(\)\)\)[^\n]*\n\s*if \(!took && w\.q\.kind === 'reply'\) \{ closeWindow\('answered'\); return closing\(text\) \? 'closing' : 'request'; \}/, 'in an answer window: the bubbles first, then hesitation, then closing');
 assert.ok(DISMISS_PHRASES.includes('leave it'));
 
 fs.rmSync(home, { recursive: true, force: true });

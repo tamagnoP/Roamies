@@ -29,6 +29,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   import { settingsDefaults } from './pi.mjs';
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.speaking.perHour = 1; d.selfCheck.on = false; // feature 42's timer, off: clock-driven (LESSONS.md)
+  d.limits.ownQuestionGapSeconds = 0; // round 3, item 1: its questions right after start-up (the gap is flow.test.mjs's)
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));

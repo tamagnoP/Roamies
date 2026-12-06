@@ -282,7 +282,7 @@ for (const [said, want] of [
   // Asked again the same evening: only what wasn't answered. No answer ends the round and changes nothing.
   now2 = at(26, 21); asked.length = 0; said.length = 0; moved.length = 0; script = ['nobody'];
   d2.review({ by: 'asked' });
-  assert.deepEqual(await d2.ask('review', io), { asked: 1, left: 1 }, 'Call Ana (due 20:00) is missed by now too');
+  assert.deepEqual(await d2.ask('review', io), { asked: 1, left: 1, ended: 'unanswered' }, 'Call Ana (due 20:00) is missed by now too');
   assert.deepEqual(asked.map((o) => o.placeholder.split(' was')[0]), ['Book bench']); assert.deepEqual(moved, []);
   assert.deepEqual(said, ['1 more needs a new time: it\'s in today\'s note under Needs a new time.']);
   // The next morning, no briefing set: asked at the end of the first exchange. The Plan lists what needs a new time,
@@ -293,7 +293,7 @@ for (const [said, want] of [
   assert.ok(note2('2026-11-27').includes('## Plan\n- [ ] 10:00 to 11:00 Draft abstract ^td-m1\n\n### Needs a new time\n- [ ] Old thing (was Tuesday 24 November, 10:00) ^td-n1\n- [ ] Order reagents (was Thursday 26 November, 12:00) ^td-m3\n- [ ] Book bench (was Thursday 26 November, 13:00) ^td-m4\n- [ ] Call Ana (was Thursday 26 November, 20:00) ^td-o1\n'));
   assert.equal(d2.morningNote(), '\n4 to-dos on the list need a new time: every time they had has passed. The app asks about each one itself right after you speak: mention how many in one short sentence, don\'t name them, and don\'t ask about them yourself.', 'the morning briefing counts them, never names them');
   asked.length = 0; said.length = 0; script = ['the 30th', { kind: 'leave' }];
-  assert.deepEqual(await d2.ask('morning', io), { asked: 3, left: 1 });
+  assert.deepEqual(await d2.ask('morning', io), { asked: 3, left: 1, ended: 'closed' }); // round 3, item 1: how the round ended, for its caller
   assert.deepEqual(asked.map((o) => o.placeholder), ['Old thing needs a new time: it was Tuesday 24 November, 10:00. When will you do it?', 'Order reagents needs a new time: it was Thursday 26 November, 12:00. When will you do it?', 'Book bench needs a new time: it was Thursday 26 November, 13:00. When will you do it?']);
   assert.deepEqual(moved.at(-1), ['n1', { day: new Date(2026, 10, 30) }]);
   assert.ok(note2('2026-11-27').endsWith('## Log\n- 09:00 Rescheduled: Old thing → due Monday 30 November\n'));
@@ -340,6 +340,7 @@ for (const [said, want] of [
 {
   const home3 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-flow-')));
   loadSettings(home3);
+  { const f = path.join(home3, 'Documents', 'roamies-pi', 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); fs.writeFileSync(f, JSON.stringify({ ...d, limits: { ...d.limits, ownQuestionGapSeconds: 0 } })); } // round 3, item 1: the gap is flow.test.mjs's
   let idle = true, ran = 0, spokenInside = null, due = true;
   const flow = createFlow({ home: home3, idle: () => idle, afterExchange: { due: () => due, run: async () => { ran++; spokenInside = flow.spoken(); } }, timers: { set: (fn) => { fn(); return 0; }, clear: () => {} } });
   assert.equal(await flow.series(async () => { spokenInside = flow.spoken(); }), true); assert.equal(spokenInside, true, 'each question is said and gets its window');
@@ -384,7 +385,7 @@ assert.match(side, /daily\.reviewDue\(\) && calQuietBase\(\)/, 'by the clock, wh
 assert.match(side, /if \(by === 'time'\) \{ const t0 = dailyDo\('review', \(\) => daily\.today\(\)\); if \(t0 && !queue\.offer\(\{ kind: 'review', data: \{ key: t0\.key, line: r\.line \}, until: t0\.w\.until \}\)\) return; \}/, 'feature 31: its line goes through the speaking budget');
 assert.match(side, /afterExchange: \{ due: \(\) => daily\.morningDue\(\), run: \(\) => daily\.ask\('morning', dailyIO\) \}/, 'no morning briefing: the end of the first exchange asks');
 assert.match(side, /\.then\(\(\) => \(given\.given && b\.kind === 'morning' && !daily\.morningAsked\(\) \? dailyAsk\('morning'\) : null\)\)/, 'after the morning briefing (feature 33: when it was given)');
-assert.match(side, /say\(line, 'happy'\); await lineDone\(forVoice\(line\)\);\n\s*await dailyAsk\('review'\);/, 'after the review');
+assert.match(side, /say\(line, 'happy'\); await lineDone\(forVoice\(line\)\);\n(?:\s*\/\/[^\n]*\n)*\s*await inSeries\('review', async \(\) => \{ const r = await daily\.ask\('review', dailyIO\);/, 'after the review');
 assert.match(side, /reschedule: \(id, when\) => cal\.reschedule\(id, when\)/);
 assert.match(side, /const first = b\.kind === 'evening' && daily\.reviewWithBriefing\(\) \? dayReview\('briefing'\) : Promise\.resolve\(\);\n\s*first\.then/, 'the evening briefing writes the review first');
 assert.match(side, /\$\{b\.note\}\$\{cal\.dayNote\(\)\}\$\{daily\.morningNote\(\)\}/, 'the morning briefing counts the to-dos that need a new time');

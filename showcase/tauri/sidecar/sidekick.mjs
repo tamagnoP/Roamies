@@ -736,7 +736,8 @@ const dailyIO = {
   say: (text) => { say(text, 'happy'); return lineDone(forVoice(text)); },
 };
 async function inSeries(kind, fn) {
-  for (let i = 0; i < 120; i++) {
+  const tries = 120 + tryv(() => limitsFor(HOME).ownQuestionGapSeconds, 0); // round 3, item 1: a series waits for the gap after the last question code started by itself
+  for (let i = 0; i < tries; i++) {
     try { if (await flow.series(fn)) return; } catch (e) { dailyDo('questions', () => { throw e; }); return; }
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -761,8 +762,9 @@ async function dayReview(by) {
 /** The review's line, then the missed to-dos' questions and the open items open for limits.openItemAskDays. */
 async function reviewSaid(line) {
   say(line, 'happy'); await lineDone(forVoice(line));
-  await dailyAsk('review');
-  await inSeries('items', () => handover.askStale(dailyIO));
+  // Round 3, item 1: the missed to-dos and the open items are one series, so they never wait on each other's gap; one
+  // left unanswered (or closed) ends it, and the open items aren't asked after it.
+  await inSeries('review', async () => { const r = await daily.ask('review', dailyIO); if (!r?.ended) await handover.askStale(dailyIO); });
 }
 // What a sync has to say when nobody asked (a clash, a task deleted in the app, the first-time question) waits until
 // nothing else is going on: no reply being made or spoken, nobody talking, no bubble waiting for an answer. It is
@@ -783,49 +785,56 @@ async function calShow() {
     // Feature 31: the lines go through the speaking budget (kind "calendarLine"); stood down, they go to the quiet queue
     // and the questions stay on the pile until a quiet moment.
     if (cal.hasLines() || (calQuiet() && cal.hasHeld())) {
-      const { items, asks, offers, closeToo = [], blocks } = cal.takeHeld({ linesOnly: !calQuiet() });
-      if (items.length) await unasked({ kind: 'calendarLine', lines: items });
-      if (!calQuiet()) return;
-      for (const a of asks) {
-        calAsking = true;
-        let yes;
-        // Unanswered: its answer window ran out. Nothing is changed, and flow.mjs keeps the question for later.
-        try { yes = await cal.askDeleted(a).finally(() => { calAsking = false; }); } catch (e) { if (e?.name === 'Unanswered') continue; throw e; }
-        if (yes) { await updateCommitment(a.todo, { status: 'dropped' }); menu(); scheduleReminders(); }
-        await cal.answered(a.todo); cal.sync('change'); // kept: it gets a new task
-      }
-      // A block offered for an urgent and important to-do that has none: the app's own question (2026-11-19), once
-      // per to-do. Unanswered, flow.mjs keeps it and asks again. A yes hands the to-do to the model (book, above).
-      for (const o of offers) {
-        calAsking = true;
-        try { await cal.askOffer(o).finally(() => { calAsking = false; }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
-      }
-      // The owner, 2026-11-28 21:26: a to-do Roamies made, dropped here while its task is still open in the app: asked
-      // once, with buttons. Unanswered, flow.mjs keeps it and asks again.
-      for (const o of closeToo) {
-        calAsking = true;
-        try { const line = await cal.askCloseToo(o).finally(() => { calAsking = false; }); if (line) { say(line, 'happy'); if (flow.spoken() || noticesOn()) voiceLine(forVoice(line)); } } catch (e) { if (e?.name !== 'Unanswered') throw e; }
-      }
-      // A block kept while Super Productivity was closed, which overlaps something now that it is open: the usual
-      // question. Unanswered, flow.mjs keeps it as a pending question.
-      for (const b of blocks) {
-        calAsking = true;
-        try { const line = await cal.placeKept(b).finally(() => { calAsking = false; }); if (line) { say(line, 'happy'); if (flow.spoken() || noticesOn()) voiceLine(forVoice(line)); } } catch (e) { if (e?.name !== 'Unanswered') throw e; }
-      }
+      // Round 3, item 1: its questions are ones code starts by itself: one at a time, after the gap; till then they stay held
+      const mine = calQuiet() && flow.ownBegin('calendar');
+      let asked = false;
+      try {
+        const { items, asks, offers, closeToo = [], blocks } = cal.takeHeld({ linesOnly: !mine });
+        asked = asks.length + offers.length + closeToo.length + blocks.length > 0;
+        if (items.length) await unasked({ kind: 'calendarLine', lines: items });
+        if (!calQuiet()) return;
+        for (const a of asks) {
+          calAsking = true;
+          let yes;
+          // Unanswered: its answer window ran out. Nothing is changed, and flow.mjs keeps the question for later.
+          try { yes = await cal.askDeleted(a).finally(() => { calAsking = false; }); } catch (e) { if (e?.name === 'Unanswered') continue; throw e; }
+          if (yes) { await updateCommitment(a.todo, { status: 'dropped' }); menu(); scheduleReminders(); }
+          await cal.answered(a.todo); cal.sync('change'); // kept: it gets a new task
+        }
+        // A block offered for an urgent and important to-do that has none: the app's own question (2026-11-19), once
+        // per to-do. Unanswered, flow.mjs keeps it and asks again. A yes hands the to-do to the model (book, above).
+        for (const o of offers) {
+          calAsking = true;
+          try { await cal.askOffer(o).finally(() => { calAsking = false; }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+        }
+        // The owner, 2026-11-28 21:26: a to-do Roamies made, dropped here while its task is still open in the app: asked
+        // once, with buttons. Unanswered, flow.mjs keeps it and asks again.
+        for (const o of closeToo) {
+          calAsking = true;
+          try { const line = await cal.askCloseToo(o).finally(() => { calAsking = false; }); if (line) { say(line, 'happy'); if (flow.spoken() || noticesOn()) voiceLine(forVoice(line)); } } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+        }
+        // A block kept while Super Productivity was closed, which overlaps something now that it is open: the usual
+        // question. Unanswered, flow.mjs keeps it as a pending question.
+        for (const b of blocks) {
+          calAsking = true;
+          try { const line = await cal.placeKept(b).finally(() => { calAsking = false; }); if (line) { say(line, 'happy'); if (flow.spoken() || noticesOn()) voiceLine(forVoice(line)); } } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+        }
+      } finally { if (mine) flow.ownEnd(asked); }
       return;
     }
     if (!calQuiet()) return;
     // The first time, once per start: the to-dos that would go into the app, and a yes before any is created.
     if (!calOffered && !cal.state().started && await cal.there()) {
+      if (!flow.ownBegin('calendar')) return;
       calOffered = true; calAsking = true;
-      await cal.offerStart().finally(() => { calAsking = false; }).catch((e) => { if (e?.name !== 'Unanswered') throw e; });
+      await cal.offerStart().finally(() => { calAsking = false; flow.ownEnd(); }).catch((e) => { if (e?.name !== 'Unanswered') throw e; });
       return;
     }
     // Feature 26, the first time, once per start: the open tasks in the app that have no to-do, by count and first
     // titles, and a yes before any is added. After the yes new ones are adopted by the sync, without a bubble.
-    if (!adoptOffered && cal.adoptable()) {
+    if (!adoptOffered && cal.adoptable() && flow.ownBegin('calendar')) {
       adoptOffered = true; calAsking = true;
-      const n = await cal.offerAdopt().finally(() => { calAsking = false; }).catch((e) => { if (e?.name !== 'Unanswered') throw e; return false; });
+      const n = await cal.offerAdopt().finally(() => { calAsking = false; flow.ownEnd(); }).catch((e) => { if (e?.name !== 'Unanswered') throw e; return false; });
       if (n) { const line = `${n} task${n === 1 ? '' : 's'} from Super Productivity ${n === 1 ? 'is' : 'are'} on my to-do list now.`; logLine('calendar_adopt_said', { tasks: n }); say(line, 'happy'); if (flow.spoken()) voiceLine(forVoice(line)); menu(); }
     }
   } catch (e) { console.error('calendar', e); }
@@ -853,6 +862,7 @@ const flow = createFlow({
   cardAsked: () => cardWords, // the owner, 2026-11-28 20:17: "never mind" drops the card he was just asked about
   fill: () => standPhrase()[1], persona: () => personaWords(), // the owner, 2026-11-28 21:26: the small words; hesitation alone dropped
   ended: () => queue?.exchanged(), // features 31 and 33: what waits in the quiet queue is given at the end of the owner's next exchange
+  canSpeak: () => VOICE_ON(), // round 3, item 1: a question opens the microphone only when it is said
   log: (kind, data) => logLine(kind, data),
 });
 for (const [kind, run] of Object.entries({ ...pi.resume, ...cal.resume })) flow.resume(kind, run);
@@ -1326,8 +1336,11 @@ async function giveItem(item) {
       logLine('laying_out', { notes: linked.length });
       if (!linked.length) { say(l.shown, 'happy'); await lineDone(noticesOn() || flow.spoken() ? forVoice(l.said) : null); return; }
       let show = false;
+      // Round 3, item 1: a question code starts by itself: after the gap since the last one, or not at all once the block starts
+      while (!flow.ownFree() && Date.now() < b.start) await new Promise((r) => setTimeout(r, 1000));
+      if (!flow.ownBegin('layingOut')) { logLine('laying_out_show', { show: false, closed: 'started' }); return; }
       const starts = AbortSignal.timeout(Math.max(1, b.start - Date.now())); // the owner, 2026-11-30 (Q12): the question closes when the block starts
-      try { show = firstButton(await answers.ask({ placeholder: l.shown, spoken: l.said, choices: [...SHOW_CHOICES], always: noticesOn() }, starts), SHOW_CHOICES); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+      try { show = firstButton(await answers.ask({ placeholder: l.shown, spoken: l.said, choices: [...SHOW_CHOICES], always: noticesOn() }, starts), SHOW_CHOICES); } catch (e) { if (e?.name !== 'Unanswered') throw e; } finally { flow.ownEnd(); }
       logLine('laying_out_show', { show, ...(starts.aborted ? { closed: 'started' } : {}) });
       if (show && layout.block(item)) notesCard(b, linked, comp);
     } finally { layingOut = false; }
@@ -1569,14 +1582,19 @@ async function offerWording(done) {
     if (u.learn === 'quiet') { keepWording(words, done.ran); return; }
     if (company.on() || stood?.on()) return;
     await whenPlayed(speech.mark()); // the action's own answer first
-    const free = () => !busy && !answers.open() && !pi.bubble() && !reviewing && !flow.window();
-    for (let i = 0; i < 360 && !free(); i++) await new Promise((r) => setTimeout(r, 500));
+    // Round 3, item 1: not while what waits is being given, nor before the gap after the last question code started by itself
+    const free = () => !busy && !answers.open() && !pi.bubble() && !reviewing && !quietGiving && !flow.window() && flow.ownFree();
+    const most = 360 + 2 * tryv(() => limitsFor(HOME).ownQuestionGapSeconds, 0);
+    for (let i = 0; i < most && !free(); i++) await new Promise((r) => setTimeout(r, 500));
     if (!free() || company.on() || stood?.on() || trouble()) return;
-    try { writeState(DIR, { ...readState(DIR), wordingsAsked: { ...wordingsAskedNow(), [key]: Date.now() } }); } catch (e) { console.error('wordings', e?.name ?? 'error'); return; }
-    const q = `Shall I take "${words.join(' ')}" as "${MEANING_ACTIONS[done.ran].label}" from now on?`, choices = ['Yes', 'No'];
-    if (done.byVoice) flow.start();
+    if (!flow.ownBegin('wording')) return;
     let yes = false;
-    try { yes = firstButton(await answers.ask({ placeholder: q, choices }), choices); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    try {
+      try { writeState(DIR, { ...readState(DIR), wordingsAsked: { ...wordingsAskedNow(), [key]: Date.now() } }); } catch (e) { console.error('wordings', e?.name ?? 'error'); return; }
+      const q = `Shall I take "${words.join(' ')}" as "${MEANING_ACTIONS[done.ran].label}" from now on?`, choices = ['Yes', 'No'];
+      if (done.byVoice) flow.start();
+      try { yes = firstButton(await answers.ask({ placeholder: q, choices }), choices); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    } finally { flow.ownEnd(); }
     logLine('wording_asked', { action: done.ran, yes });
     if (yes) { keepWording(words, done.ran); aloud('Done. I\'ll take it that way from now on.', 'happy'); }
     flow.settle();
@@ -3563,6 +3581,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim()) releaseCard(); if (text?.trim()) layout.heard(text); // the owner, 2026-11-28 20:17: what he types next settles the card he was asked about; feature 45: a block whose to-do he named isn't laid out soon after (memory only)
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
   if (text?.trim() && pieceTyped(text)) return; // round 2, items 5 and 6: typed while code asks for a piece or a to-do: the answer, else a new request
+  if (text?.trim() && !pieceOpen && answers.open() && answers.taken(text)) return; // round 3, item 1: typed while a question is open: its answer, when it is one
   if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; handoverSoon(false); foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (whichAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else if (!pieceAsked(text.trim(), false)) enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
@@ -3666,13 +3685,13 @@ async function onSpoken(heardText, area, window = null, alts = []) {
   // Local-only build (feature 22). Heard in an answer window (the helper marks those words with the window's id):
   // flow.mjs judges them. Only the answer to the model's own question comes back as a request; everything else was
   // an answer to the open question or is dropped there, and never goes further.
-  if (window != null) { if (flow.windowPhrase(text, window) !== 'request') { ui({ kind: 'heard' }); return; } }
+  if (window != null) { if (flow.windowPhrase(text, window, alts) !== 'request') { ui({ kind: 'heard' }); return; } }
   // A closing phrase said alone ("thanks") ends the exchange: answered by the app, not sent to the model.
   else if (!pi.bubble() && !answers.open() && flow.closing(text)) { ui({ kind: 'heard' }); return; }
   // Local-only build: a Send bubble or a yes/no bubble is open, and what was said is for it: a clear answer settles
   // it, anything else leaves it open. Either way no reply follows these words, so the shell is told they were dealt
   // with ("heard"): the listening pill by the cursor goes, instead of waiting for an answer that isn't coming.
-  if (pi.heard(text) || answers.heard(text)) { ui({ kind: 'heard' }); return; }
+  if (pi.heard(text) || answers.heard(text, { alts })) { ui({ kind: 'heard' }); return; }
   // The owner, 2026-12-05: words after a key press that weren't the open question's answer closed it; a closing phrase
   // among them ends the exchange as it would have with no question open, anything else is a new request.
   if (window == null && !pi.bubble() && !answers.open() && flow.closing(text)) { ui({ kind: 'heard' }); return; }

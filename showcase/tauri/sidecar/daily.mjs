@@ -550,7 +550,7 @@ export function createDaily({ home = os.homedir(), userName = 'the user', todos 
     const left = all.length - asked;
     if (left > 0) await io.say(`${left} more ${left === 1 ? 'needs' : 'need'} a new time: ${left === 1 ? 'it\'s' : 'they\'re'} in today's note under Needs a new time.`);
     log('daily_questions', { kind, total: all.length, asked, left, ...counts, ...(ended ? { ended } : {}) });
-    return { asked, left };
+    return { asked, left, ...(ended ? { ended } : {}) };
   }
 
   /** Whether the review is due by the clock: "calendar.reviewAt" has come today and today has no review yet. */

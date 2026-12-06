@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { HANDOVER_HEAD, HANDOVER_WORDS, PART_TWO_LINES, createHandover, handoverInput, handoverMessage, handoverPrompt, isHandover, oneMoment, parsePartTwo, sameItem, saysDone } from '../handover.mjs';
+import { GO_ALL_WORDS, HANDOVER_HEAD, HANDOVER_WORDS, KEEP_ALL_WORDS, PART_TWO_LINES, createHandover, openItemAnswer, handoverInput, handoverMessage, handoverPrompt, isHandover, oneMoment, parsePartTwo, sameItem, saysDone } from '../handover.mjs';
 import { Unanswered } from '../answers.mjs';
 import { createDaily } from '../daily.mjs';
 import { createTaskPages } from '../notes.mjs';
@@ -199,7 +199,7 @@ for (const [said, want] of [
   assert.deepEqual(h2.stale().map((i) => i.id), ['oi-x4', 'oi-x7', 'oi-x8']);
   assert.equal(asked.at(-1).parse('banana'), null);
   script = ['nobody'];
-  assert.deepEqual(await h2.askStale(io), { asked: 1, left: 2 }, 'no answer ends the round, and changes nothing');
+  assert.deepEqual(await h2.askStale(io), { asked: 1, left: 2, ended: 'unanswered' }, 'no answer ends the round, and changes nothing');
   script = [{ kind: 'go' }, 'let it go', 'keep'];
   const before = said.length;
   assert.deepEqual(await h2.askStale(io), { asked: 3, left: 0 });
@@ -213,7 +213,33 @@ for (const [said, want] of [
   h2.finish('2026-12-03', { decided: [], remember: [], open: [{ text: 'Return the keys to Anna.', todo: null }] });
   words2 = 'I did that, it\'s sorted';
   await tool.execute({ item: h2.openItems().find((i) => /keys/.test(i.text)).id }); assert.equal(said.at(-1), 'Closed: Return the keys to Anna.');
-  for (const [kk, d] of logs2) assert.ok(!/venue|reagents|parking|train|bank|review|ana|freezer/i.test(JSON.stringify(d)), `${kk}: counts only`);
+  // round 3, item 1 (the owner, 2026-12-06): his words, and one answer for all the items the round asks about
+  const W = (t, alts) => openItemAnswer(t, { alts });
+  for (const t of ['Let it go.', 'let that one go', 'Drop it.', 'No.', 'Nope, let it go.']) assert.deepEqual(W(t), { kind: 'go' }, t);
+  for (const t of ['Keep it.', 'Keep that one.', 'Yes.', 'Sure.', 'Yes please.', 'Keep it open, thanks.'.replace(', thanks', '')]) assert.deepEqual(W(t), { kind: 'keep' }, t);
+  for (const t of ['Let them go.', 'Let the to-dos go.', 'Let them all go.', 'Drop them.', 'drop them all', 'Let go of them.']) assert.deepEqual(W(t), { kind: 'go', all: true }, t);
+  for (const t of ['Keep them.', 'Keep them all.', 'Keep all of them.']) assert.deepEqual(W(t), { kind: 'keep', all: true }, t);
+  for (const t of ['leave it', 'not now', 'no wait', 'never mind', 'keep it, let it go', 'let it go keep them', 'banana', '']) assert.equal(W(t), null, t);
+  assert.deepEqual(W('let them goal', ['let them go']), { kind: 'go', all: true }); assert.equal(W('let them goal', ['let them go', 'keep them']), null);
+  assert.deepEqual([KEEP_ALL_WORDS.includes('keep them'), GO_ALL_WORDS.includes('let the to dos go')], [true, true]);
+  assert.deepEqual(codeReference().handover.openItems.letAllGo, GO_ALL_WORDS);
+  h2.finish('2026-12-04', { decided: [], remember: [], open: [{ text: 'Fix the bike', todo: null }, { text: 'Email Dora', todo: null }, { text: 'Buy stamps', todo: null }, { text: 'Call the vet', todo: null }] });
+  now2 = at(42, 18, 30); asked.length = 0; script = ['Let the to-dos go.'];
+  const b2 = said.length;
+  assert.deepEqual(await h2.askStale(io), { asked: 1, left: 1 }, 'one answer, for the three the round asks about (limits.reviewQuestions, 3)');
+  assert.equal(asked[0].placeholder, '"Fix the bike" has been open since Friday 4 December, the first of 3. Keep it open?');
+  assert.equal(asked[0].hint, '"keep it", "let it go", or "let them all go"');
+  assert.deepEqual(said.slice(b2), ['I\'ve let go of all 3: "Fix the bike", "Email Dora" and "Buy stamps".']);
+  assert.deepEqual(h2.openItems().map((i) => i.text), ['Call the vet'], 'the one the round didn\'t ask about stays');
+  assert.deepEqual(logs2.filter(([k]) => k === 'open_items_asked').at(-1)[1], { total: 4, asked: 1, kept: 0, go: 3, all: 'go' });
+  h2.finish('2026-12-05', { decided: [], remember: [], open: [{ text: 'Plan the trip', todo: null }] });
+  now2 = at(43, 18, 30); asked.length = 0; script = ['keep them'];
+  assert.deepEqual(await h2.askStale(io), { asked: 1, left: 0 });
+  assert.deepEqual(h2.stale(), [], 'kept, both of them'); assert.deepEqual(h2.openItems().map((i) => i.text), ['Call the vet', 'Plan the trip']);
+  assert.deepEqual(logs2.filter(([k]) => k === 'open_items_asked').at(-1)[1], { total: 2, asked: 1, kept: 2, go: 0, all: 'keep' });
+  now2 = at(51, 18, 30); asked.length = 0; script = ['let it go', 'keep that one'];
+  assert.deepEqual(await h2.askStale(io), { asked: 2, left: 0 }); assert.deepEqual(h2.openItems().map((i) => i.text), ['Plan the trip'], 'one at a time, as before');
+  for (const [kk, d] of logs2) assert.ok(!/venue|reagents|parking|train|bank|review|ana|freezer|bike|dora|stamps|vet|trip/i.test(JSON.stringify(d)), `${kk}: counts only`);
   fs.rmSync(home2, { recursive: true, force: true });
 }
 
@@ -231,7 +257,7 @@ assert.match(side, /\.\.\.flow\.tools, \.\.\.handover\.tools(?:, \.\.\.PHRASE_TO
 for (const n of ['item_dealt_with', 'link_note', 'notes_for']) assert.ok(codeReference().tools.allowedWhilePiWorks.includes(n), `${n} works while pi is busy, like the notes`);
 assert.match(side, /ownWords = briefing \|\| text\.startsWith\('\('\) \? '' : text;/, 'the owner\'s own words: never a note from the app, nor a briefing (feature 14)');
 assert.match(side, /handover\.checkDone\(todoItems\(\)\); handover\.checkTicks\(\); notes\.pages\.renames\(\);/);
-assert.match(side, /await dailyAsk\('review'\);\n\s*await inSeries\('items', \(\) => handover\.askStale\(dailyIO\)\);/, 'the evening review asks about the old open items after the missed to-dos');
+assert.match(side, /await inSeries\('review', async \(\) => \{ const r = await daily\.ask\('review', dailyIO\); if \(!r\?\.ended\) await handover\.askStale\(dailyIO\); \}\);/, 'the evening review asks about the old open items after the missed to-dos, in one series (round 3, item 1), not after one left unanswered');
 
 fs.rmSync(home, { recursive: true, force: true });
 console.log('handover tests: passed');

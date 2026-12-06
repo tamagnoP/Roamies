@@ -357,6 +357,7 @@ wrong value gets a notice and its default.
     "calendarTimeoutSeconds": 20,
     "answerWindowSeconds": 10,
     "questionSeconds": 120,
+    "ownQuestionGapSeconds": 120,
     "exchangeEndSeconds": 20,
     "pendingKeepHours": 24,
     "spokenQuestionChars": 200,
@@ -583,6 +584,7 @@ wrong value gets a notice and its default.
   | `calendarTimeoutSeconds` | 20 | 2 to 60 | Seconds each request to Super Productivity may take. The check that the app is there at all always gives up after 1 second. |
   | `answerWindowSeconds` | 10 | 3 to 30 | Seconds the microphone stays open by itself after Roamies has asked something. |
   | `questionSeconds` | 120 | 30 to 600, whole | Seconds any question inside a request waits for an answer, typed or spoken: a change shown for a yes, a missing piece, which to-do, a bare number, the calendar's own (an overlap, "move it or a second one?", which Friday), files' "read this file?", forget and lift. Then nothing is done, the request ends, one line says so ("No answer, so nothing was changed."), and the question isn't kept for later. pi's Send bubble keeps its own rules. |
+  | `ownQuestionGapSeconds` | 120 | 0 to 1800, whole; 0 is no gap | Seconds between two questions Roamies starts by itself (a wording to learn, the open items, the daily note's, a check-in, laying out, the calendar's sync and first-time questions, a pending question asked again), and after start-up: one at a time, never chained (round 3, item 1; see "Conversation flow"). |
   | `exchangeEndSeconds` | 20 | 5 to 600 | Quiet seconds after Roamies' last reply that end an exchange. |
   | `pendingKeepHours` | 24 | 1 to 720 | Hours a question nobody answered is kept before it is dropped. |
   | `spokenQuestionChars` | 200 | 40 to 1000, whole | Characters of a question, or of a hand-off's first sentence, that are said aloud. |
@@ -979,12 +981,45 @@ ends the reply's voice, so what Roamies says after your answer is spoken.
   answer and on nothing else. If the answer never comes, the window never opens.
 - While the window is open nothing is played: speech is held back until it closes. The voice helper also mutes the
   Mac's output while it listens, as it always did.
-- Only answers count. A yes/no question takes the yes and no phrases; a read-only hand-off the send words; a
+- Only answers count. A yes/no question takes the yes and no families (below); a read-only hand-off the send words; a
   hand-off that can edit only "send" or "send it" (with "please"). Anything else is dropped: it is not sent to the
   model, not kept in the conversation or the activity record, and logged only by its shape (size, whether a yes, no
   or send word was in it). It is shown as the bubble's last line (`Heard "…". Say yes or no.`), on screen only.
-  The window stays open until it runs out: after a phrase that wasn't an answer the microphone opens again for the
-  time that is left, without a second sound.
+  The window stays open until it runs out. Round 3, item 1 (the owner, 2026-12-06): the first time in a question's
+  window, the microphone closes and Roamies says one short line, "I didn't catch a yes or a no." ("I didn't catch
+  that." for a question with answers of its own: which of two, a check-in, the open items), with the form of address
+  when its clock allows; nothing is saved or sent. Once the line has finished playing (the overlay's report, as for
+  any question) the microphone opens again for the time that was left when it closed; the window's time doesn't run
+  while the line plays, and with under a second left it isn't opened again. After that, words that aren't an answer
+  only show on screen, and the microphone opens again at once, without a second sound. Logged: `answer_unclear {}`,
+  `window_paused {seconds}`, then `window_open` with `again: true`. Words after a key press that aren't the answer
+  are unchanged: they close the question and go on as a new request (2026-12-05).
+- **The yes and no families** (round 3, item 1), the same on both routes, decided by code for every yes/no question
+  code asks (a change shown for a yes, learn this wording, close it in Super Productivity too, read this file, an
+  overlap, forget, the calendar's sync questions, the found-file card). Yes: "yes", "yes please", "sure", "go ahead",
+  "yes go ahead", "do it", "please do" and near forms ("yeah", "yep", "sure thing", "of course", "okay, go ahead",
+  ...). No: "no", "no wait", "not now", "leave it", "don't", "never mind" and near forms ("nope", "nah", "no thanks",
+  "not yet", "wait, no", ...). The full lists are `reference.spokenAnswers.yes` and `.no`. One phrase, or several of
+  one family ("yes, sure, go ahead"), with the filler words around it ("um", "so", "well", "please", "sir", the
+  persona's name) and "thanks" after it, said hands-free too, or typed into the ask field while the question is open.
+  A mix of the two ("no, go ahead"), "okay" alone, "wait" alone and anything else is neither: never a yes. "Forget it"
+  is in neither (it means yes to "Forget …?"). When the words heard are neither, the recogniser's alternatives are
+  tried, used for matching only (never sent, logged or kept): the answer is the family every alternative that is one
+  agrees on; two families among them is neither. pi's Send bubble keeps its own words.
+- **A question that opens the microphone is spoken** (round 3, item 1). Its answer window opens only when it was
+  said: with spoken replies off, it is shown and gets no answer window (logged `question_unspoken {}`). It is never
+  shown silently with the microphone open. This holds for every question, pi's Send bubble too.
+- **One question code starts by itself at a time** (round 3, item 1). The questions Roamies starts with nobody having
+  asked (a wording to learn, the open items and the day's questions, a check-in, laying out's "show the notes?", the
+  calendar's sync and first-time questions, a pending question asked again) never follow one another: the next starts
+  `limits.ownQuestionGapSeconds` (120) after the last one ended, answered or not, and none comes in the first
+  `ownQuestionGapSeconds` after start-up. Until then they wait where they were: a pending question is asked again once
+  the gap has passed, when no exchange is open (`own_question_wait {what, seconds}`), the calendar's stay held, a series
+  waits, the wording question waits (and isn't asked if it can't start within a few minutes; it is offered the next
+  time the wording is used). One series is one question: the day's review asks its missed to-dos and then its open
+  items without a gap, and one left unanswered ends the series (the open items aren't asked after it). The wording
+  question also waits while what waits in the quiet queue is being given. Questions inside a request (a change shown
+  for a yes, a missing piece, which to-do, read this file, pi's Send) are answers to that request and don't wait.
 - A read-only countdown still sends itself when nothing is said. The microphone opening by itself doesn't stop it;
   anything you say does.
 - A key press to talk works at any time and takes the window over: what you say then is judged the wider way (the
@@ -1224,7 +1259,13 @@ Everything Roamies says or shows unasked goes through one gate (`quiet.mjs`). It
 2. its kind is switched on (`speaking.briefing`, `review`, `checkIn`, `deadlineAtRisk`, `calendarLine`, `notice`);
 3. you are not away: there has been keyboard or mouse input in the last `speaking.awayMinutes` (10; 0 is off);
 4. no other app is using a microphone, with `speaking.quietInCalls` on;
-5. fewer than `speaking.perHour` (3) things were given unasked in the last hour, spoken or shown;
+5. fewer than `speaking.perHour` (3) things were given unasked in the last hour, spoken or shown. What counts (round
+   3, item 1, said plainly): each check-in, deadline warning, laying-out line, self-check line, the day's review at its
+   time, a calendar line from a sync, a briefing, a notice, and welcome back, when given, whether or not it was said.
+   What doesn't: reminders, replies, pi's result, the quiet queue given at an exchange's end or on "anything
+   waiting?", the wording to learn, a pending question asked again, the day's questions after the first exchange.
+   The limit never silences a question: what it holds is held whole, the question with it. Mission Control's
+   "Spoke unasked N of M this hour" counts the same things, given, not only spoken;
 6. nothing was given unasked in the last minute (the owner, queue item 8, answer 7): one unasked line a minute.
    Anything else due in that minute waits. Reminders you set are never delayed by it. What waited for this rule
    alone comes by itself once the minute has passed, one thing at a time, most urgent first, when none of the other
@@ -2358,7 +2399,14 @@ after.
 
   After `limits.openItemAskDays` (7) days, the evening review asks about the item: "… has been open since …. Keep
   it open?". "Keep it" asks again after as many days; "Let it go" closes it with a ticked `Let go` line. At most
-  `limits.reviewQuestions` each time, oldest first; no answer ends the round and changes nothing.
+  `limits.reviewQuestions` each time, oldest first; no answer ends the round and changes nothing. Round 3, item 1 (the
+  owner, 2026-12-06), his words: keep it with "keep it", "keep that one", "keep it open" or the yes family; let it go
+  with "let it go", "let that one go", "drop it", "close it", "no", "nope" or "nah". For all the items the round asks
+  about (this one and the ones it would ask next): "keep them", "keep them all", "let them go", "let them all go",
+  "let the to-dos go", "drop them" (`reference.handover.openItems.keepAll` and `letAllGo`). With more than one in the
+  round, the first question says so ("…, the first of 3."). Let go together, they are named in one line: "I've let go
+  of all 3: …". "Leave it", "not now", "no wait" are no answer here (they could mean either). Logged as
+  `open_items_asked {total, asked, kept, go, all}` (`all`: "keep" or "go" when one answer took them all), never a title.
 - Only to-dos count in the Plan, the Log and the Review. Reminders and timers appear only in the handover's part
   one; pi's work never appears (it stays in the records folder).
 - Nothing in the daily note is sent to the AI, and making it involves no request, apart from part two of the
@@ -2604,8 +2652,10 @@ about a deleted task. A to-do taken off the list is said only inside an exchange
 proposal, a task deleted in the app) has two buttons and can also be answered by voice: hold the talk keys and say
 it. The bubble's last line says so.
 
-- Yes: "yes", "yes please", "go ahead", "do it". No: "no", "don't", "cancel". Only these, said alone, or several of
-  the same kind together ("no, no", "yes, go ahead"); capitals and punctuation don't matter. They are listed under `reference.spokenAnswers` in `settings.default.json`.
+- The yes and no families (round 3, item 1; see "Conversation flow"): "yes", "sure", "go ahead", "please do", "no",
+  "no wait", "not now", "leave it", "never mind" and their near forms, alone or several of one family together ("no,
+  no", "yes, go ahead"); capitals and punctuation don't matter. They are listed under `reference.spokenAnswers` in
+  `settings.default.json`.
 - Anything else you say while the bubble is open does nothing: the bubble stays open, and the words are not taken as
   a new request either. Afterwards the bubble is as ready for an answer as when it opened, any number of times, and
   the listening pill by the cursor goes away (no reply is coming for those words).
@@ -2886,6 +2936,13 @@ request fails with a network error before any reply; and in private mode. A slow
 
 ## Files changed
 
+- `showcase/tauri/sidecar/answers.mjs`, `flow.mjs`, `handover.mjs`, `daily.mjs`, `pi.mjs`, `sidekick.mjs` (round 3,
+  item 1, the owner, 2026-12-06): the yes and no families with the recogniser's alternatives, the unclear line said
+  once with the window paused (`again`), the open items' answers for all of them (`openItemAnswer`), one question code
+  starts by itself at a time (`own`, `ownBegin`, `limits.ownQuestionGapSeconds`), a question opens the microphone only
+  when it is said (`canSpeak`), a typed answer to an open question. `bench/answers.mjs` (new), set Y and `REPLIES` in
+  `bench/local/sets.mjs`, `bench/both.mjs`, `bench/score.mjs`: the answers bench. `test/nomodel-run.test.mjs`: a fixed
+  clock.
 - `showcase/tauri/sidecar/checks.mjs`, `claims.mjs`, `lite.mjs`, `meaning.mjs`, `pi.mjs`, `sidekick.mjs` (the owner,
   2026-12-03, turn 3): the local route's claim check narrowed (`asksLocalChange`, `claimedNow`, `appClaims`;
   `asksChange` takes more words, `namesEarlier`), and Mission Control always Roamies' own (`isMissionControl`; lite's

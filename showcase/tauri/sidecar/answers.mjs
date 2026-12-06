@@ -4,8 +4,10 @@
 // time, a block that overlaps something, a day plan, a sorting proposal, a task deleted in the app) can be answered
 // by clicking or by saying yes or no. What is fixed here, in code:
 //   - Words count only while such a bubble is open, and only when they are made of the phrases below and nothing
-//     else: one of them, or several of the same kind ("no, no", "yes, go ahead"). Anything else leaves the bubble
-//     open and changes nothing, and the bubble is then as ready for an answer as when it opened.
+//     else: one of them, or several of the same kind ("no, no", "yes, go ahead"), with filler words around them and a
+//     "thanks" after (round 3, item 1: the yes and no families, said or typed, hands-free too; the recogniser's
+//     alternatives when the words heard are neither). Anything else leaves the bubble open and changes nothing, and
+//     the bubble is then as ready for an answer as when it opened. In an answer window it says so once (UNCLEAR_LINE).
 //   - While a bubble is open, starting to talk doesn't cancel what Roamies is doing, and what is said after a key press
 //     is taken as its answer when it is one. When it isn't, the bubble is closed unanswered (nothing is saved; a
 //     question that is kept when unanswered is kept) and the words go on as a new request (the owner, 2026-12-05: a
@@ -46,8 +48,19 @@ export const byButton = (ask) => async (opts, signal) => firstButton(await ask(o
 
 import { SMALL_WORDS, saidAlone } from './phrases.mjs';
 
-export const YES_WORDS = ['yes', 'yes please', 'go ahead', 'do it'];
-export const NO_WORDS = ['no', "don't", 'cancel'];
+// Round 3, item 1 (the owner, 2026-12-06): a family of answers each way, the same on both routes, decided by code. His
+// own words first, then their near forms. One phrase, or several of the same family ("yes, go ahead", "no, wait"),
+// with the filler words around them and "thanks" after; anything else, a mix of the two families included ("no, go
+// ahead"), is neither: never a yes. "Forget it" is in neither (it is a yes to "Forget <fact>?"). pi's Send bubble keeps
+// its own words (pi.mjs).
+export const YES_WORDS = ['yes', 'yes please', 'sure', 'go ahead', 'yes go ahead', 'do it', 'please do',
+  'yeah', 'yep', 'yup', 'yes sure', 'sure thing', 'sure go ahead', 'go on', 'go for it', 'yes do it', 'yes do', 'yes please do', 'please go ahead', 'do it please', 'of course', 'absolutely', 'certainly', 'ok go ahead', 'okay go ahead', 'ok do it', 'okay do it', 'ok sure', 'okay sure', 'ok yes', 'okay yes', 'yes ok', 'yes okay', 'that would be great'];
+export const NO_WORDS = ['no', 'no wait', 'not now', 'leave it', "don't", 'never mind',
+  'nope', 'nah', 'no thanks', 'no thank you', 'wait no', 'not yet', 'not right now', 'not at the moment', 'not today', 'leave it for now', 'leave it for later', 'do not', "don't do it", 'do not do it', "don't bother", 'nevermind', 'no need', 'cancel', 'cancel it', 'no dont', 'no not now', 'better not', 'rather not', 'id rather not'];
+/** What a yes/no question says, once, when the words in its answer window were neither family. */
+export const UNCLEAR_LINE = "I didn't catch a yes or a no.";
+/** The same, for a question with answers of its own (two things, a check-in, the open items). */
+export const UNCLEAR_OTHER = "I didn't catch that.";
 export const SPOKEN_HINT = 'Say yes or no, or click.';
 // "Move it, or make a second one?" (calendar.mjs: a block asked for by the title of a to-do that is already booked):
 // the phrases that answer it, alone or several of one side together. A no word answers neither.
@@ -64,10 +77,28 @@ export const only = (words, norm = plain) => new RegExp(`^(?:(?:${words.map(norm
 /** As plain(), with the digits kept: for the answers that name a date. */
 export const plainNum = (t) => String(t ?? '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const YES = only(YES_WORDS), NO = only(NO_WORDS);
-/** What was said, as an answer to a yes/no bubble: 'yes', 'no', or null when it isn't clearly either. */
-export function spokenAnswer(text) {
-  const p = plain(text);
-  return YES.test(p) ? 'yes' : NO.test(p) ? 'no' : null;
+const TRAIL = / (?:thanks|thank you|cheers)$/;
+/** One reading of what was said: 'yes', 'no' or null. As it is, then without the filler words around it, then without
+ *  a "thanks" after it. */
+function familyOf(text) {
+  for (const p of new Set([plain(text), unfilled(text)])) {
+    for (const q of new Set([p, p.replace(TRAIL, ''), unfilled(p.replace(TRAIL, ''))])) {
+      if (!q) continue;
+      if (YES.test(q)) return 'yes';
+      if (NO.test(q)) return 'no';
+    }
+  }
+  return null;
+}
+/** What was said, as an answer to a yes/no bubble: 'yes', 'no', or null when it isn't clearly either. alts: the
+ *  recogniser's alternatives (said, not typed): when the words heard are neither, the family every alternative that
+ *  is one agrees on; two families among them is neither. Used here only: never sent, logged or kept. */
+export function spokenAnswer(text, { alts = [] } = {}) {
+  const top = familyOf(text);
+  if (top) return top;
+  const found = new Set();
+  for (const alt of (Array.isArray(alts) ? alts : []).slice(0, 10)) { if (typeof alt !== 'string') continue; const f = familyOf(alt); if (f) found.add(f); }
+  return found.size === 1 ? [...found][0] : null;
 }
 
 // Words that may come before or after an answer said after a key press, without changing it. Never in the middle,
@@ -143,9 +174,10 @@ export const heardShape = (text) => { const w = plain(text).split(' ').filter(Bo
  *     when the answer window runs out; ask() then rejects with Unanswered.
  *   listening(): the owner has started talking. True when a bubble is open, which is when the caller must not
  *     cancel the turn or close anything.
- *   heard(text, { handsFree }): what they said. True when the words were for the open bubble: its answer, or,
+ *   heard(text, { handsFree, alts }): what they said. True when the words were for the open bubble: its answer, or,
  *     hands-free, anything. After a key press, words that aren't its answer close it and give false: they are a new
- *     request. handsFree: heard in an answer window, not after a key press: the phrases alone, no filler words.
+ *     request. handsFree: heard in an answer window, not after a key press: words that aren't its answer leave it open,
+ *     with one line said once (the question's window has again(), flow.mjs). alts: the recogniser's alternatives.
  *   unheard(): they stopped and nothing was heard. True when a bubble is open.
  *   state(): null (no bubble), 'listening' (a bubble is open and they are talking) or 'idle' (open, waiting).
  *     After words that were not an answer, and after nothing was heard, it is 'idle' again: nothing is carried
@@ -197,11 +229,18 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
         },
         // What was heard and not taken, as the bubble's last line (in place of the hint) until the next phrase.
         refused(text) { retext(`${opts.placeholder}\n${heardLine(text, which ? which.hint : parse ? hint : 'yes or no', heardChars())}`); },
-        // What was said, as an answer to this bubble: → [answer] when it is one, else null.
-        judge(text, handsFree) {
-          if (parse) { const v = parse(text); return v ? [v] : null; }
-          const a = which ? whichAnswer(handsFree ? text : unfilled(text, plainNum), which) : spokenAnswer(handsFree ? text : unfilled(text));
+        // What was said, as an answer to this bubble: → [answer] when it is one, else null. alts: the recogniser's.
+        judge(text, handsFree, alts = []) {
+          if (parse) { const v = parse(text, { alts }); return v ? [v] : null; }
+          const a = which ? whichAnswer(handsFree ? text : unfilled(text, plainNum), which) : spokenAnswer(text, { alts });
           return !a ? null : [a === 'no' ? null : a === 'yes' ? FIRST : a];
+        },
+        // Round 3, item 1 (the owner, 2026-12-06): words in its answer window that are no answer: one short line, said
+        // once, and the question stays open for the rest of its window (flow.mjs pauses the window while it is said).
+        unclear() {
+          if (entry.toldUnclear || !entry.window?.again) return;
+          entry.toldUnclear = true;
+          if (entry.window.again(which || parse ? UNCLEAR_OTHER : UNCLEAR_LINE)) log('answer_unclear', {});
         },
       };
       waiting.push(entry);
@@ -219,15 +258,15 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
     open: () => waiting.length > 0,
     state: () => (waiting.length ? (talking ? 'listening' : 'idle') : null),
     listening() { talking = waiting.length > 0; return talking; },
-    heard(text, { handsFree = false } = {}) {
+    heard(text, { handsFree = false, alts = [] } = {}) {
       talking = false;
       if (!waiting.length) return false;
-      const a = waiting.at(-1).judge(text, handsFree);
+      const a = waiting.at(-1).judge(text, handsFree, alts);
       if (a) { waiting.at(-1).settle(a[0], 'voice'); return true; }
       log('bubble_heard', { taken: false, ...heardShape(text), ...(handsFree ? { handsFree: true } : {}) });
       // The owner, 2026-12-05: after a key press, words that aren't its answer close it, and go on as a new request.
       if (!handsFree && String(text ?? '').trim()) { waiting.at(-1).closed('dropped'); return false; }
-      if (String(text ?? '').trim()) waiting.at(-1).refused(text);
+      if (String(text ?? '').trim()) { const e = waiting.at(-1); e.refused(text); e.unclear(); }
       return true;
     },
     unheard() { talking = false; return waiting.length > 0; },
