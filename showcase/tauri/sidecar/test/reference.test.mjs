@@ -192,7 +192,7 @@ for (const [part, bad] of [['local.address', 'http://example.com:8080/v1'], ['lo
 }
 // round 2, item 7 (the owner, 2026-12-04): claude, Claude's route, protecting; true by default
 put({ ...made, claude: 'yes' }); refused(['claude'], 'claude: "yes"');
-put(made); assert.deepEqual(loadSettings(home).claude, { confirmChanges: true, wordQuestions: false }); // round 3, item 2: wordQuestions
+put(made); assert.deepEqual(loadSettings(home).claude, { confirmChanges: true, wordQuestions: true }); // round 3, item 2: wordQuestions, on by default (set W's time)
 assert.equal(loadSettings(home).editYesByVoice, false, 'round 3, item 2: a yes by voice sends an edit only once he switches it on');
 for (const [key, bad] of [['python', 'python3'], ['model', 'e9b'], ['port', 80], ['sleepAfterMinutes', -1], ['draft', 'yes'], ['waitSeconds', 5]]) {
   put({ ...made, local: { ...made.local, start: { ...made.local.start, [key]: bad } } }); refused([`local.start.${key}`], `local.start.${key}`);

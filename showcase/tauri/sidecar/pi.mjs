@@ -415,8 +415,9 @@ export const MISSION_CONTROL = {
 export const CLAUDE = {
   confirmChanges: { default: true, ok: (v) => typeof v === 'boolean' },
   // Round 3, item 2: the change shown for a yes is said in Claude's own words (the ask field of the same call), when
-  // code's checks pass (worded.mjs); the bubble keeps code's question. false: code's question is said.
-  wordQuestions: { default: false, ok: (v) => typeof v === 'boolean' },
+  // code's checks pass (worded.mjs); the bubble keeps code's question. false: code's question is said. On by default:
+  // set W showed the question's bubble no later with the field (median +0.09 s, the owner's limit 0.3 s).
+  wordQuestions: { default: true, ok: (v) => typeof v === 'boolean' },
 };
 /** Feature 44 (queue item 8a): "company". on: the phrase "we have company" is matched by code (company.mjs); false: it
  *  isn't, and company kept from before is ignored. Protecting: a wrong value refuses requests. */

@@ -289,13 +289,10 @@ try {
   await sleep(1000);
   assert.equal(anthropic.bodies.length, n10 + 1, 'the request ended');
 
-  // ---- round 3, item 2: claude.wordQuestions. Off (the default): the change tools have no ask field. On: they have it, the
-  // bubble keeps code's question, and the model's sentence is said only when code's checks pass (question_worded)
+  // ---- round 3, item 2: claude.wordQuestions. On (the default): the change tools have the field ask, the bubble keeps
+  // code's question, and the model's sentence is said only when code's checks pass (question_worded). Off: no field.
   const schemaOf = (body, name) => (JSON.parse(body).tools ?? []).find((t) => t.name === name)?.input_schema ?? null;
-  assert.equal(schemaOf(anthropic.bodies.at(-1), 'schedule_block')?.properties?.ask, undefined, 'off: no field');
-  { const f = path.join(dir, 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); assert.equal(d.claude.wordQuestions, false, 'false by default'); d.claude.wordQuestions = true; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
-  await sleep(1200);
-  tell({ type: 'menu', id: 'new' }); await sleep(1000); // as tools.core: the tool list is the conversation's, so from the next one
+  { const d = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')); assert.equal(d.claude.wordQuestions, true, 'true by default'); }
   from = await typed('Word it: an hour for the grant report draft tomorrow at 3.');
   await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
   assert.match(schemaOf(anthropic.bodies.at(-1), 'schedule_block')?.properties?.ask?.description ?? '', /^How you would ask him for a yes to exactly this call/, 'on: the field, in what is sent');
@@ -312,6 +309,15 @@ try {
   tell({ type: 'answer', id: asks(from)[0].id, text: 'no' }); asks(from)[0].done = true;
   await waitFor(() => /Nothing was changed\./.test(shownText(from)), 10_000, 'nothing changed');
   await sleep(1000);
+  { const f = path.join(dir, 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.claude.wordQuestions = false; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
+  await sleep(1200);
+  tell({ type: 'menu', id: 'new' }); await sleep(1000); // as tools.core: the tool list is the conversation's, so from the next one
+  const n11 = anthropic.bodies.length;
+  from = await typed('Noted, thanks for that.');
+  await waitFor(() => anthropic.bodies.length > n11, 10_000, 'a request');
+  assert.equal(schemaOf(anthropic.bodies.at(-1), 'schedule_block')?.properties?.ask, undefined, 'off: no field');
+  assert.ok(schemaOf(anthropic.bodies.at(-1), 'schedule_block'), 'the tool itself is there');
+  await sleep(1500);
 
   assert.doesNotMatch(await log.settled(), /grant|thesis|budget|bank|institute/i, 'no words in the log');
 } finally {

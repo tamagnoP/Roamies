@@ -1278,9 +1278,9 @@ are yours; 9 and 10 Claude Code ran in the tests.
    go ahead…", never the word.
 8. **Spoken: the switch off.** Set `"editYesByVoice": false`: the question is "… Say send to send it." again; "sure" doesn't
    send (Roamies says "Say send, or click." once); "send" does.
-9. **Questions worded by Claude** (`claude.wordQuestions`, off by default): with it on and a new conversation, a change
-   Claude chose is said in Claude's sentence when code's checks pass, the bubble keeps code's question
-   (`modelchanges-run`, `worded.test`).
+9. **Questions worded by Claude** (`claude.wordQuestions`, on by default; a change takes effect from the next new
+   conversation): a change Claude chose is said in Claude's sentence when code's checks pass, the bubble keeps code's
+   question (`modelchanges-run`, `worded.test`).
 10. **Each condition** (drawn first, said in full, company, the microphone, the alternatives, the switch, read-only, the
    masking count): `voiceyes.test`, `speaker.test`, `flow.test` (the overlay's cut), `presence.rs` (`cargo test`).
 

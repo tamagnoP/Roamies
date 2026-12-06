@@ -353,7 +353,7 @@ wrong value gets a notice and its default.
                "addressEverySeconds": 180 },
   "standDown": { "phrase": "stand down", "shortcut": "Control+Alt+Period", "endsAtDayTurn": true, "waitSeconds": 1.5 },
   "company": { "on": true },
-  "claude": { "confirmChanges": true, "wordQuestions": false },
+  "claude": { "confirmChanges": true, "wordQuestions": true },
   "selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 },
   "layingOut": { "on": true, "minutesBefore": 5, "spokeMinutes": 15 },
   "welcomeBack": { "on": true, "afterMinutes": 30 },
@@ -1940,7 +1940,8 @@ provider. They do when you ask about them, not with every request:
     the question, still with code's times, one change per request and code's line; the log's `model_change` then has
     `"asked": false`.
   - **The question said in Claude's own words** (round 3, item 2, the owner, 2026-12-06; **`claude.wordQuestions`**,
-    `false` by default, protecting). With it on, the five change tools take one more field, `ask`: how Claude would ask
+    `true` by default, protecting: on set W the question's bubble came a median 0.09 s later with the field, under the
+    owner's limit of 0.3 s; `false` says code's question). With it on, the five change tools take one more field, `ask`: how Claude would ask
     you for a yes to that call, in one sentence. Code still decides that a question is needed, what it holds and
     whether your answer was a yes; the bubble keeps code's question word for word, and a yes runs code's call as the
     bubble shows it. Claude's sentence is only said, and only when code's checks pass (`worded.mjs`): code placed no
