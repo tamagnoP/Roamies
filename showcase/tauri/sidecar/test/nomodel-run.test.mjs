@@ -17,7 +17,10 @@ import { activityLog, count } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 3 * 60_000) await sleep(left + 30_000); }
+// A fixed clock (bench/clock.mjs, LESSONS): Wednesday 25 November 2026, 14:05, going on at its normal pace, so "Monday" is
+// never "tomorrow" and no midnight is crossed (round 3, item 1: it failed on a Sunday).
+const CLOCK = new URL('../bench/clock.mjs', import.meta.url).pathname, NOW = new Date(2026, 10, 25, 14, 5).getTime(), T0 = Date.now();
+const clockNow = () => NOW + (Date.now() - T0);
 
 /** A stand-in for Anthropic's messages API, streamed: the newest words choose the reply (text, tool calls, or both). */
 async function standIn() {
@@ -72,13 +75,13 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
 const memFile = path.join(home, '.gg', 'sidekick', 'memory.json');
-const C = (id, text, more = {}) => ({ id, text, due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', ...more });
+const C = (id, text, more = {}) => ({ id, text, due: null, createdAt: clockNow() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', ...more });
 fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [C('c_p1', 'Poster'), C('c_p2', 'Poster', { private: true }), C('c_bud', 'Budget review')] }));
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, ['--import', CLOCK, 'sidekick.mjs'], { cwd: SIDECAR, env: { ...env, BENCH_NOW: String(clockNow()) }, stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -112,7 +115,7 @@ try {
   let from = await typed('Remind me in 20 minutes to call Anna.');
   await waitFor(() => said(from).length > 0, 8000, 'code\'s line');
   assert.match(said(from)[0], new RegExp(`^I'll remind you to call Anna (?:tomorrow )?at \\d\\d:\\d\\d${sir}\\.$`), said(from).join(' | '));
-  assert.equal(item('call Anna')?.kind, 'reminder'); assert.ok(Math.abs(item('call Anna').due - (Date.now() + 20 * 60_000)) < 3 * 60_000, 'in 20 minutes');
+  assert.equal(item('call Anna')?.kind, 'reminder'); assert.ok(Math.abs(item('call Anna').due - (clockNow() + 20 * 60_000)) < 3 * 60_000, 'in 20 minutes');
   await log.has(/ code_did \{"tool":"remember_commitment","by":"code","ok":true,"args":\{"due":"[\d:T-]+","kind":"reminder"\}\}/);
   assert.equal(anthropic.bodies.length, 0, 'no request');
 
