@@ -3272,6 +3272,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `ask`, and Claude's sentence is said when `worded.mjs`'s checks pass; the bubble keeps code's question. Set W (12
   changes): the question's bubble a median 0.09 s later with the field (paired, 7 questions), 3 of 7 sentences passed.
   The variants for both routes are on `question-variants`, not merged until he has read them.
+- **2026-12-06, round 3, item 2 accepted, his answers** (branch `quiet-variants`, merged into `round-2`). (1) The
+  variants merged, without code's clipped form: it stays the bubble's text and isn't said; a question about what
+  Roamies would do is said "Shall I …?" or "…: shall I …?" only. (2) The checks of Claude's sentence take an end equal
+  to the start plus the length as the length; set W once more on Claude's route: 4 of 7 passed. (3)
+  `claude.wordQuestions` stays on. (4) Spoken forms for the questions that change nothing too (learning a wording, the
+  open items, check-ins and the day's questions, the calendar's choices, a missing piece), under the same rules, all
+  through one place (`spokenForm` in `sidekick.mjs`), both routes. (5) Rule 5: no yes in advance; if his call check
+  shows a call doesn't block the yes, what the reading showed and what could fix it are reported, and he decides.
 - **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
   that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
   blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
