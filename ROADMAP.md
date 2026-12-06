@@ -3302,7 +3302,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   phrases; the local model chosen answers every request; a thinking phrase for one request; the level on the ledger
   line and the last request. Measured: thinking off against low on Claude's route, 28 tasks on both, no faster off
   (first text, paired median low − off −90 ms). Found: with the field's new sentence, Claude left `ask` out for every
-  booking and the to-do on set W (5 of 7). Report `2026-12-06_2315_round-3-item-3-step-1-models-chosen.md`.
+  booking and the to-do on set W (5 of 7). Report `2026-12-06_2351_round-3-item-3-step-1-models-chosen.md`.
 - **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
   that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
   blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
