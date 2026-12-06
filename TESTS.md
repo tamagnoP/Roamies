@@ -1283,6 +1283,10 @@ are yours; 9 and 10 Claude Code ran in the tests.
    question (`modelchanges-run`, `worded.test`).
 10. **Each condition** (drawn first, said in full, company, the microphone, the alternatives, the switch, read-only, the
    masking count): `voiceyes.test`, `speaker.test`, `flow.test` (the overlay's cut), `presence.rs` (`cargo test`).
+11. **Spoken: code's questions in a few ways** (both routes). Ask three times in a row for a change shown for a yes
+   ("put an hour for the budget review tomorrow at 10", answered "no"): the bubble reads "Book …?" each time; what is
+   said goes in turn ("Shall I book …?", "Shall I put … on the calendar …?", "…: shall I book it?"), never "Book …?".
+   The same for a check-in, an open item at the review, and "Which day?" (`variants.test`).
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

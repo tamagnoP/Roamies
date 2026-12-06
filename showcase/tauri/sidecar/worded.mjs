@@ -91,6 +91,13 @@ function meaning(args, now) {
   if (length == null && a.start && a.end) { try { length = minutesBetween(a.start, a.end); } catch { length = null; } }
   return JSON.stringify([a.date ? ymd(dayFrom(String(a.date), now)) ?? String(a.date) : null, hm(a.start), length, a.due == null ? null : String(a.due).replace(/:00(?:\.000)?Z?$/, '')]);
 }
+/** The owner, 2026-12-06: an end equal to the start plus the length says the length ("from 09:00 to 10:00" for an hour). */
+const endOf = (start, minutes) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(start ?? '').trim());
+  if (!m || !Number.isFinite(minutes) || minutes <= 0) return null;
+  const t = +m[1] * 60 + +m[2] + minutes;
+  return t < 24 * 60 ? `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` : null;
+};
 const dueParts = (due) => { const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?/.exec(String(due ?? '')); return m ? { date: m[1], time: m[2] ?? null } : null; };
 
 /**
@@ -148,7 +155,7 @@ export function wordedQuestion({ ask, tool, given = {}, args = {}, title = '', n
     if (!f.said(toks)) return { ok: false, why: 'start' };
   }
   if (!due && (args.end || args.minutes)) {
-    const e = args.end ? clockForms(args.end) : null, l = lengthForms(Number(args.minutes));
+    const e = clockForms(args.end ?? endOf(start, Number(args.minutes))), l = lengthForms(Number(args.minutes));
     e?.allowed.forEach((x) => allowed.add(x)); l?.allowed.forEach((x) => allowed.add(x));
     if (!((e && e.said(toks.slice(toks.findIndex((x) => ['to', 'until', 'till'].includes(x)) + 1 || toks.length))) || (l && l.said(low)))) return { ok: false, why: 'length' };
   }

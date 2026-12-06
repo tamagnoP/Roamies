@@ -27,6 +27,12 @@ no(check('schedule_block', book, 'Data cleaning', 'Data cleaning, Monday at 3 pm
 no(check('schedule_block', book, 'Data cleaning', 'Shall I book Data cleaning at 3 pm for an hour?'), 'day');
 no(check('schedule_block', book, 'Data cleaning', 'Shall I book Data cleaning on Monday for an hour?'), 'start');
 no(check('schedule_block', book, 'Data cleaning', 'Shall I book Data cleaning on Monday at 3 pm?'), 'length');
+// the owner, 2026-12-06: an end equal to the start plus the length says the length; another end doesn't
+ok(check('schedule_block', book, 'Data cleaning', 'Shall I book "Data cleaning" on Monday from 15:00 to 16:00?'));
+ok(check('schedule_block', { title: 'Lab notebook', date: '2026-11-27', start: '09:00', minutes: 60 }, 'Lab notebook', 'Shall I book "lab notebook" on Friday from 09:00 to 10:00?'));
+ok(check('schedule_block', { title: 'Email backlog', date: '2026-11-26', start: '16:00', minutes: 30 }, 'Email backlog', 'Shall I book "email backlog" tomorrow from 16:00 to 16:30?'));
+no(check('schedule_block', book, 'Data cleaning', 'Shall I book "Data cleaning" on Monday from 15:00 to 17:00?'), 'length');
+no(check('schedule_block', { title: 'Late shift', date: '2026-11-26', start: '23:30', minutes: 60 }, 'Late shift', 'Shall I book "Late shift" tomorrow from 23:30 to 00:30?'), 'length');
 no(check('schedule_block', book, 'Data cleaning', 'Shall I book Data cleaning on Tuesday at 3 pm for an hour?'), 'day');
 no(check('schedule_block', book, 'Data cleaning', 'Shall I book Data cleaning on Monday at 3 pm for an hour, before your 5 pm call?'), 'extra');
 no(check('schedule_block', book, 'Data cleaning', 'Shall I book Data cleaning on Monday at 3 pm for an hour, after Budget review?'), 'other');

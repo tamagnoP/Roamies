@@ -1632,7 +1632,7 @@ export function codeReference() {
       logged: 'pi_update and pi_summary { ms, how, why, chars, events, added, cut, route }: numbers and names of kinds only, never the sentence, a name or the digest',
     },
     // Round 3, item 2, part 9: the question for a yes, said in turn in these ways on both routes; the bubble shows code's.
-    questionVariants: { ...Object.fromEntries(Object.entries(VARIANTS).map(([k, v]) => [k, [...v]])), rule: 'each holds exactly the pieces of code\'s question (the title in quotes, the day, the times, the length); taken in turn per kind, never the same twice running; Claude\'s own sentence first when it passes code\'s checks (claude.wordQuestions)' },
+    questionVariants: { ...Object.fromEntries(Object.entries(VARIANTS).map(([k, v]) => [k, [...v]])), rule: 'what is said for each of code\'s questions; the bubble shows code\'s own. Each holds exactly the pieces of code\'s question (titles, days, times, numbers); taken in turn per kind, never the same twice running. Code\'s clipped form ("Book …?", "Which day?") is not said; a question about what Roamies would do is said "Shall I …?" or "…: shall I …?". For a change, Claude\'s own sentence first when it passes code\'s checks (claude.wordQuestions)' },
     sendWords: [...SEND_WORDS],
     handsFreeSendWords: { edit: [...HANDS_FREE_SEND], optional: 'please', readOnly: 'the send words', rule: 'heard in an answer window, a hand-off that can edit is sent only on one of these, said alone' },
     fillerWords: [...FILLER_WORDS],

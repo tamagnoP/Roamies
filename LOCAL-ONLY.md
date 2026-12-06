@@ -1954,6 +1954,16 @@ provider. They do when you ask about them, not with every request:
     (`model` or `code`) and, for code, why in one word; never the words. The field is never part of the call, and the
     local route never has it. Like `tools.core`, the tool list is the conversation's: a change takes effect from the
     next new conversation.
+  - **Code's questions said in a few ways** (round 3, item 2, part 9, the owner, 2026-12-06; `variants.mjs`, both
+    routes). The bubble always shows code's question; what is said is the next of a few spoken forms for its kind,
+    taken in turn, never the same one twice running. Each holds exactly the pieces of code's question (titles, days,
+    times, numbers), nothing more. Code's clipped form ("Book …?", "Keep it open?", "Which day?") is not said; a question
+    about what Roamies would do is said "Shall I …?" or "…: shall I …?" only. It covers the changes shown for a yes,
+    learning a wording, the open items, check-ins and the day's questions, the calendar's choices and a missing piece; a
+    question of another shape, or a form longer than `limits.spokenQuestionChars`, is said as code words it. For a
+    change on Claude's route, Claude's own sentence comes first when it passes. Every form is listed under `reference`
+    → `questionVariants` in `settings.default.json`. Code's checks of Claude's sentence also take an end equal to the
+    start plus the length as the length ("from 09:00 to 10:00" for an hour).
   The activity log's `model_change` has the tool, how (run, declined, unanswered, or not run for one at a time), the
   fields code set and those left as Claude gave them, and the times and ids (an id only when it is a to-do's); never
   words. The local route doesn't change.
