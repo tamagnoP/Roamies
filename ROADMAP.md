@@ -3284,6 +3284,25 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `2026-12-06_2047_round-3-item-3-plan-venice-and-choosing-models.md`. Nothing built. Found: thinking is on ("low")
   today for every Claude model that can think, set only by `ROAMIES_THINKING`; the local route's history holds private
   exchanges, so Venice needs its own. Waits for his yes: questions 1 to 12 and the wording for guarantees 1, 11 and 12.
+- **2026-12-06, round 3, item 3, the owner's answers, and step 1 built** (branch `models-choice`, merged into
+  `round-2`). His answers: guarantees 1, 11 and 12 as in section E, each into CLAUDE.md and LOCAL-ONLY.md with the step
+  that makes it true (11 with step 1; 1 and 12 with step 4); the key in the Keychain, macOS only; anonymized models
+  refused outright; private models first, end-to-end encryption its own step after the protocol is reported (and
+  whether an E2EE model is usable as an ordinary private one); the local route's 14 tools first, Claude's core set for
+  Venice decided by a bench on a real Venice model; offline, the local model by `local.whenOffline`; the menu's list is
+  the same chooser, one place holds the choice; "use Claude", "use Venice", "use the local model", matched exactly,
+  confirmed aloud; the model and the thinking level (off, low, medium, high) his to control, with a ceiling, the
+  phrases at `models.thinkingEffort` (medium), the everyday level his after the measurement (low until then); a list of
+  every job that makes a model request, nothing per job built; rating only on "rate the local model"; the Venice key
+  never reaches the assistant (he types it into his app and runs the first GET and the bench from commands given to
+  him); on a switch, the new route starts from its own history. Order: step 1 now, then the plans for items 4, 5 and
+  6, then steps 2, 3 and 4. Item 2's last question: yes, Claude's clipped sentence isn't used, and the field says so.
+  Step 1 built: `models.mjs`; `models` in settings.json (protecting); `state.json` `models.chosen` / `models.thinking`;
+  sidekick.json's model carried over once; the chooser on Models and voice and the menu's Model and Thinking; the
+  phrases; the local model chosen answers every request; a thinking phrase for one request; the level on the ledger
+  line and the last request. Measured: thinking off against low on Claude's route, 28 tasks on both, no faster off
+  (first text, paired median low − off −90 ms). Found: with the field's new sentence, Claude left `ask` out for every
+  booking and the to-do on set W (5 of 7). Report `2026-12-06_2315_round-3-item-3-step-1-models-chosen.md`.
 - **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
   that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
   blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
