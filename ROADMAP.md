@@ -16,7 +16,7 @@ review, it is merged into `next`. At a round's end Claude Code runs its own end-
 installs once and runs one spoken test script; what he finds is fixed before the next round starts. Only when he says
 the round's live test has passed is `next` merged into `local-only`. The rules are in `CLAUDE.md`, under "Git".
 
-Last updated: 2026-12-03.
+Last updated: 2026-12-06.
 
 ## The owner's plan of 2026-12-02: rounds
 
@@ -69,6 +69,17 @@ round starts. Within a round he gives a queue file and the loop is as before: on
    simulation with OpenFOAM, an experiment before it is a feature (the owner, 2026-12-04). The remembered facts on
    the local route (round 2, item 4, kept out of it because the bench's local model chose the wrong tool with them)
    are tried again with the larger model, on the same bench with `FACTS=1` (the owner, 2026-12-04).
+
+**Round 3's queue replaces the order of rounds 3 and 4** (the owner, 2026-12-06,
+`~/Documents/roamies-reports/jarvis-plan/ROUND-3.md`, written from his first live test of `round-2`). Round 3 is now
+"the interaction feels natural", five items, one per turn: 1, answers in his own words (a yes and a no family by code
+on both routes, unclear is never a yes, the open-items question in his words, one question at a time, a question that
+opens the microphone is spoken), built on `natural-answers` off `round-2`; 2 to 5 plans only, reviewed before
+anything is built: 2, approval by voice for a hand-off to pi and questions worded by the model; 3, Venice and
+choosing models (features 46 and 48, taken from round 4); 4, settings in several files and one root folder; 5,
+Mission Control tidier (a mock-up only). Then a short summary. Features 17, 28, 47 (with the Qwen3-TTS experiment;
+Kokoro stays the live voice), 35, 38, 19, 15, 20 and 36 stay recorded for later, unchanged; round 5 on the Mac mini
+is unchanged. The rounds 3 and 4 listed above keep their text as the record of the earlier order.
 
 **Standing principles** (his plan, section 2). The local model first (in `CLAUDE.md` since 2026-12-02). Code does what
 code can: anything with a fixed shape is decided and worded by code; a model is asked only for what code can't decide,
@@ -3216,6 +3227,10 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `lookup-direct` (feature 46), `local-groups` (round 5); the bench at round 2's start (rescored) and now on both routes;
   the three settings round 2 added (`limits.questionSeconds` 120, `claude.confirmChanges` true, `tools.core`); the
   owner's checks as one script, spoken first. 740 real requests in round 2. Waits for his live test of `next`.
+- **2026-12-06, round 3's queue replaces the order of rounds 3 and 4** (the owner, `jarvis-plan/ROUND-3.md`, after his
+  first live test of `round-2`): items 1 (answers in his own words, built on `natural-answers` off `round-2`) to 5
+  (plans for pi's approval by voice and questions worded by the model, Venice and choosing models, settings by area
+  and one root folder, Mission Control tidier), one per turn. 17, 28, 47, 35, 38, 19, 15, 20 and 36 later, unchanged.
 
 ## 6. Still to test
 
