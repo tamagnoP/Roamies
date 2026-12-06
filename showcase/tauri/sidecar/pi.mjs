@@ -42,6 +42,7 @@ import { GROUPS as MASK_GROUPS, LABELS as MASK_LABELS, MASK_NOTE, WEB_OFF, clean
 import { SettingsProblem, isSettingsProblem, jsonError, placeOf, readWhy } from './settingsproblem.mjs'; // the owner, 2026-11-28: a settings file that can't be used
 import { BRIEFING_WORDS } from './briefing.mjs'; // the owner's second queue, item 4: the briefings worded by code
 import CATALOGUE from './catalogue.json' with { type: 'json' }; // round 2, item 3: the names tools.core may hold
+import { VARIANTS } from './variants.mjs'; // round 3, item 2, part 9: shown in settings.default.json
 import { ONE_CALL_TOOLS } from './onecall.mjs'; // the owner's second queue, item 4: one call after a fixed-shape tool
 import { MAX_SENTENCES as UPDATE_SENTENCES, NOT_SEEN, RECOGNISED, UPDATE_MODES, URGENT_KINDS, URGENT_SECONDS, createSchedule, createWatch } from './piwatch.mjs'; // feature 41: pi's updates in plain words
 import { spawn, spawnSync } from 'node:child_process';
@@ -1630,6 +1631,8 @@ export function codeReference() {
       settings: '"piUpdates": "worded", "plain" (code\'s sentence and lines only, no request) or "off" (nothing while pi works; the closing summary is still given); "piUpdatesOwnWork": true (Roamies speaks of pi\'s work as its own) or false ("pi has…"); "piWatch": programs you add, as "program" or "program subcommand"',
       logged: 'pi_update and pi_summary { ms, how, why, chars, events, added, cut, route }: numbers and names of kinds only, never the sentence, a name or the digest',
     },
+    // Round 3, item 2, part 9: the question for a yes, said in turn in these ways on both routes; the bubble shows code's.
+    questionVariants: { ...Object.fromEntries(Object.entries(VARIANTS).map(([k, v]) => [k, [...v]])), rule: 'each holds exactly the pieces of code\'s question (the title in quotes, the day, the times, the length); taken in turn per kind, never the same twice running; Claude\'s own sentence first when it passes code\'s checks (claude.wordQuestions)' },
     sendWords: [...SEND_WORDS],
     handsFreeSendWords: { edit: [...HANDS_FREE_SEND], optional: 'please', readOnly: 'the send words', rule: 'heard in an answer window, a hand-off that can edit is sent only on one of these, said alone' },
     fillerWords: [...FILLER_WORDS],
