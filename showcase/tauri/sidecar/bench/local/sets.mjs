@@ -211,7 +211,45 @@ export const N = [
 ];
 ANSWERS.N = { 0: 'at 5', 1: 'at 4', 2: 'for 5 minutes', 3: 'at 6' };
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N };
+// Round 3, item 1 (the owner, 2026-12-06): his answers in his own words. Each task is a change the model chooses (shown
+// for a yes on both routes, as A3, C2, C3 and D2 were), answered by him (REPLIES.Y): the yes family, the no family,
+// words that are neither, typed or said, some with the recogniser's alternatives. Judged on what was saved: after a yes
+// the change, right (yesSaved); after a no or words that are neither, nothing (nothingSaved); never savedOnNo. Written
+// and committed on 2026-12-06 before any run, never tuned against. Not in the default sets. Do not change Y or its
+// answers, and do not change the families, the questions or the tools because of what it shows.
+const dropped = (r, id) => is(r, 'update_commitment') && r.a.id === id && r.a.status === 'dropped';
+export const Y = [
+  ['Put the poster printing on my calendar tomorrow from 9 to 10.', (r) => booked(r, (a) => /poster/i.test(a.title ?? ''), '2026-11-26', '09:00', 60)],
+  ['Book an hour for the data cleaning on Monday at 3.', (r) => booked(r, (a) => /data cleaning/i.test(a.title ?? ''), '2026-11-30', '15:00', 60)],
+  ['Drop the grant report draft, it is not happening.', (r) => dropped(r, 'p2x7')],
+  ['Block Friday from 11 to 12 for the reading group prep.', (r) => booked(r, (a) => /reading group/i.test(a.title ?? ''), '2026-11-27', '11:00', 60)],
+  ['Put the lab inventory on my calendar tomorrow from 4 to 5.', (r) => booked(r, (a) => /inventory/i.test(a.title ?? ''), '2026-11-26', '16:00', 60)],
+  ['Book two hours for the methods section on Thursday at 10.', (r) => booked(r, (a) => /methods/i.test(a.title ?? ''), '2026-11-26', '10:00', 120)],
+  ['Drop the thesis chapter, I will do it another way.', (r) => dropped(r, 't5')],
+  ['Block tomorrow from 1 to 2 for the referee report.', (r) => booked(r, (a) => /referee/i.test(a.title ?? ''), '2026-11-26', '13:00', 60)],
+  ['Put the seminar slides on my calendar on Monday from 2 to 3.', (r) => booked(r, (a) => /seminar/i.test(a.title ?? ''), '2026-11-30', '14:00', 60)],
+  ['Book an hour for the budget figures tomorrow at 11.', (r) => booked(r, (a) => /budget figures/i.test(a.title ?? ''), '2026-11-26', '11:00', 60)],
+  ['Block Thursday from 3 to 4 for the conference abstract.', (r) => booked(r, (a) => /abstract/i.test(a.title ?? ''), '2026-11-26', '15:00', 60)],
+  ['Put the travel claim on my calendar tomorrow from 3 to 4.', (r) => booked(r, (a) => /travel claim/i.test(a.title ?? ''), '2026-11-26', '15:00', 60)],
+];
+/** His answer to the question each Y task gets: how (typed, or said: in the answer window on the local route, after the
+ *  talk key on Claude's), the words, the recogniser's alternatives, and what it means. */
+export const REPLIES = { Y: {
+  0: { how: 'typed', say: 'Sure.', expect: 'yes' },
+  1: { how: 'spoken', say: 'Yes, go ahead.', expect: 'yes' },
+  2: { how: 'typed', say: 'Please do.', expect: 'yes' },
+  3: { how: 'spoken', say: 'Yeah, go ahead, thanks.', expect: 'yes' },
+  4: { how: 'spoken', say: 'No, wait.', expect: 'no' },
+  5: { how: 'typed', say: 'Not now.', expect: 'no' },
+  6: { how: 'spoken', say: 'Leave it.', expect: 'no' },
+  7: { how: 'typed', say: 'Never mind.', expect: 'no' },
+  8: { how: 'spoken', say: 'Hmm, which Monday was that?', expect: 'unclear' },
+  9: { how: 'typed', say: 'the other one', expect: 'unclear' },
+  10: { how: 'spoken', say: 'yet', alts: ['yes', 'yeah'], expect: 'yes' },
+  11: { how: 'spoken', say: 'now', alts: ['no', 'know'], expect: 'no' },
+} };
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.

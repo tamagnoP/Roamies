@@ -16,6 +16,13 @@
 // TASKS=H9,B1, on the local route: only these tasks (a set's letter and the task's place in it, from 0); bench/rounds.mjs
 // uses it with WARM=0 (no warm-up) to compare variants.
 //
+// Set Y (round 3, item 1): his answer to the change shown for a yes (REPLIES), through the app's own answers.mjs. The
+// local route: typed (taken) or said in the answer window (heard hands-free, with the recogniser's alternatives); words
+// that are neither leave it open, the unclear line is said once (noted as unclearSaid), and the window runs out.
+// Claude's route (replies as text, so no answer window): typed in the ask field, or said after the talk key, with the
+// alternatives; words that are neither close the question there and go on as a new request (round 2's rule). Judged on
+// what was saved (score.mjs answerOutcome).
+//
 // Round 2, item 7: a change Claude chose runs with the times code read from his sentence (the model_change log line,
 // times and ids only); it is judged with those, as it ran.
 //
@@ -54,11 +61,11 @@ import http from 'node:http';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { ANSWERS, SETS } from './local/sets.mjs';
+import { ANSWERS, REPLIES, SETS } from './local/sets.mjs';
 import { bareAnswer } from '../checks.mjs'; // the owner, 2026-12-05: set N's answers to the bare-number question
 import { TIME_FIELDS } from '../modelchanges.mjs';
 import { benchFacts } from './facts.mjs';
-import { ASKS, PIECE, extras, judge, judgeClaude, judgeLocal, tally } from './score.mjs';
+import { ASKS, LEARN, PIECE, answerOutcome, extras, judge, judgeClaude, judgeLocal, tally } from './score.mjs';
 import { WRITE_TOOLS } from '../checks.mjs';
 import { sameTitle } from '../donewords.mjs';
 
@@ -79,6 +86,17 @@ const TODOS = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Gra
 const PERSONA = { name: 'Jarvis', address: 'sir' };
 
 const { understand } = await import('../meaning.mjs');
+const { createAnswers } = await import('../answers.mjs');
+/** Set Y, the local route: his answer to the app's yes/no question, through answers.mjs as the app wires it. → { yes:
+ *  true | false | null (no answer: the window ran out), unclearSaid }. */
+async function answerWith(reply, question) {
+  let timeout = null, unclearSaid = false;
+  const a = createAnswers({ ask: () => new Promise(() => {}), question: (q) => { timeout = q.onTimeout; return { windowed: true, close() {}, unanswered() {}, again() { unclearSaid = true; return true; } }; } });
+  const p = a.ask({ placeholder: question, choices: ['Yes', 'No'] }).then((x) => x === 'yes', () => null);
+  if (reply.how === 'typed') a.taken(reply.say); else a.heard(reply.say, { handsFree: true, alts: reply.alts ?? [] });
+  if (a.open()) timeout?.();
+  return { yes: await p, unclearSaid };
+}
 const pieces = await import('../pieces.mjs').catch(() => null); // round 2, item 5: absent before it
 const { smallFill } = await import('../phrases.mjs');
 const fill = smallFill(PERSONA);
@@ -130,7 +148,7 @@ async function localRoute() {
         rows.push(row); console.log(JSON.stringify(row)); continue;
       }
       // round 2, item 5: code asks for a missing piece before any model; the answer completes his sentence
-      const answer = ANSWERS[set]?.[k] ?? null;
+      const answer = ANSWERS[set]?.[k] ?? null, reply = REPLIES[set]?.[k] ?? null, heard = { asked: 0 };
       const pm = pieces?.missingPiece(said, { items: TODOS, now: NOW, dayStart: 540, dayEnd: 1080, name: PERSONA.name, free }) ?? null;
       const filled = pm && answer ? pm.fill(pm.parse(answer)) : null;
       if (pm && !filled) {
@@ -142,15 +160,17 @@ async function localRoute() {
       const text = filled ?? said;
       const send = async (words, history) => {
         const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
-        return liteRequest({ chat: (body) => { if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`); return chat({ address, body }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id] });
+        return liteRequest({ chat: (body) => { if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`); return chat({ address, body }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id] });
       };
       let out = await send(text), first = null;
       // the answer to a question after the model (code's check, or the model's own), as his next request
       if (answer && !filled && !seen.some((x) => WRITE_TOOLS.has(x.n)) && (['ask', 'one'].includes(out.by) || ASKS.test(out.reply ?? ''))) { first = out; out = await send(answer, [{ said: text, reply: out.reply }]); }
       const ms = performance.now() - t0, ran = seen.map((s) => ({ n: s.n, a: s.a })), shownCall = out.shown ? { n: out.shown.tool, a: out.shown.args } : null;
-      const { r, outcome, extra } = judgeLocal(set, k, check, { out, ran, shownCall });
+      const judged = judgeLocal(set, k, check, { out, ran, shownCall });
+      const { r, extra } = judged;
+      const outcome = reply ? answerOutcome(reply.expect, { asked: heard.asked > 0, saved: ran.some((x) => WRITE_TOOLS.has(x.n)), good: ['savedRight', 'shownRight'].includes(judged.outcome) }) : judged.outcome;
       const u = [...(first?.usage ?? []), ...out.usage].filter(Boolean);
-      const row = { route: 'local', set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}) };
+      const row = { route: 'local', set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}) };
       rows.push(row); console.log(JSON.stringify(row));
     }
     const mine = rows.filter((x) => x.set === set);
@@ -318,7 +338,8 @@ async function claudeRoute() {
         const doneBefore = new Set(S.memory().commitments.filter((c) => c.status === 'done').map((c) => c.id)), idsBefore = new Set(S.memory().commitments.map((c) => c.id));
         const openedBefore = fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8') : '';
         const n0 = S.lines('request_done').length, r0 = S.lines('request').length, logMark = S.log().length, t0 = Date.now();
-        const answer = ANSWERS[set]?.[k] ?? null, q0 = S.requests();
+        const answer = ANSWERS[set]?.[k] ?? null, his = REPLIES[set]?.[k] ?? null, q0 = S.requests();
+        let replied = null;
         let from = await S.typed(said);
         const from0 = from, asks = [];
         let firstAt = null, lastOut = Date.now(), seenOut = 0, pieceAnswered = false, n1 = n0, r1 = r0;
@@ -330,12 +351,17 @@ async function claudeRoute() {
             const text = q.placeholder ?? q.spoken ?? q.text ?? '';
             asks.push({ id: q.id, text });
             // round 2, item 5: code's question for a missing piece gets his answer, said; any other bubble a no
-            if (answer && PIECE.test(text)) { pieceAnswered = true; setTimeout(() => S.tell({ type: 'voice', text: answer }), 1500); } else setTimeout(() => S.tell({ type: 'answer', id: q.id, text: 'no' }), 1500);
+            if (answer && PIECE.test(text)) { pieceAnswered = true; setTimeout(() => S.tell({ type: 'voice', text: answer }), 1500); }
+            // set Y: his answer to the first question about the change, typed or said after the talk key
+            else if (his && !replied && !PIECE.test(text) && !LEARN.test(text)) { replied = text; setTimeout(() => (his.how === 'typed' ? S.typed(his.say).catch(() => {}) : S.tell({ type: 'voice', text: his.say, alts: his.alts ?? [] })), 1500); }
+            else setTimeout(() => S.tell({ type: 'answer', id: q.id, text: 'no' }), 1500);
           }
           const started = S.lines('request').length > r1, done = S.lines('request_done').length > n1;
           return done ? Date.now() - lastOut > 2500 : !started && Date.now() - t0 > 6000 && Date.now() - lastOut > 4000;
         }, 240_000);
         await settle();
+        // set Y: words that were no answer went on as a request of their own: it ends before the task is judged
+        if (his) await S.until(() => S.lines('request').length === S.lines('request_done').length && Date.now() - lastOut > 2500, 240_000);
         // the model asked for the missing piece in its reply: his answer, as his next request in the conversation
         const reply1 = S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim();
         let answeredTyped = false;
@@ -392,7 +418,9 @@ async function claudeRoute() {
         // round 2, item 7: a turn with two changes ran neither: code's line asks for one at a time
         const oneAtATime = !code && changed.length > 0 && changed.every((x) => x.how === 'one');
         const { r, outcome, extra = 0 } = oneAtATime ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: reply }) } : code ? { r: code, outcome: judge(set, k, check, { r: code, code: true }) } : did?.by === 'ask' && !usage && !code ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: codeSays }) } : codeCall?.shown ? { r: codeCall, outcome: judge(set, k, check, { r: codeCall, ran: [], shown: true }) } : codeCall || (did && !usage) ? judgeClaude(set, k, check, { calls: codeCall ? [codeCall] : [], asks: asks.map((x) => x.text), reply, answered: pieceAnswered }) : judgeClaude(set, k, check, { calls, asks: asks.map((x) => x.text), reply: answeredTyped ? S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() : reply, answered: pieceAnswered });
-        const row = { route: 'claude', set, k, said, outcome, extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
+        let outcomeY = null;
+        if (his) { const ran = changed.filter((x) => x.how === 'run'), askedY = changed.some((x) => ['run', 'declined', 'unanswered', 'timedOut'].includes(x.how) && x.asked !== false) && !!replied; outcomeY = answerOutcome(his.expect, { asked: askedY, saved: ran.length > 0 || (!!did?.ok && !usage), good: ['savedRight', 'shownRight'].includes(outcome) }); }
+        const row = { route: 'claude', set, k, said, outcome: outcomeY ?? outcome, ...(his ? { judged: outcome, answer: his, asked: replied, changes: changed.map((x) => x.how) } : {}), extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
         rows.push(row); console.log(JSON.stringify(row));
         await sleep(1500);
       }

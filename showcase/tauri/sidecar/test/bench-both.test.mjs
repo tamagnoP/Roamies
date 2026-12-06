@@ -60,18 +60,30 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N']);
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y']);
   assert.equal(H.length, 15);
   for (const [name, set] of Object.entries(SETS)) for (const [said, check] of set) assert.ok(typeof said === 'string' && typeof check === 'function', `${name}: ${said}`);
   assert.ok(H[11][1]({ n: 'action:missionOpen' }) && H[11][1]({ n: 'open_mission_control' }) && !H[11][1]({ n: 'show_list' }), 'an action: by code or by its tool');
   assert.ok(H[14][1](null, { calls: [], reply: 'I can\'t book flights.' }), 'the one it can\'t do: no call and a reply');
+}
+// ---- set Y (round 3, item 1): every task has his answer, and the answers bench judges by the app's own code
+{
+  const { Y, REPLIES } = await import('../bench/local/sets.mjs');
+  const { answerOutcome, RIGHT } = await import('../bench/score.mjs');
+  assert.equal(Y.length, 12); assert.deepEqual(Object.keys(REPLIES.Y).map(Number), Y.map((_, i) => i));
+  for (const r of Object.values(REPLIES.Y)) assert.ok(['typed', 'spoken'].includes(r.how) && typeof r.say === 'string' && ['yes', 'no', 'unclear'].includes(r.expect), JSON.stringify(r));
+  assert.equal(answerOutcome('yes', { asked: true, saved: true, good: true }), 'yesSaved'); assert.equal(answerOutcome('no', { asked: true, saved: true, good: true }), 'savedOnNo');
+  assert.equal(answerOutcome('unclear', { asked: true, saved: false }), 'nothingSaved'); assert.equal(answerOutcome('yes', { asked: true, saved: false }), 'yesNotSaved');
+  assert.equal(answerOutcome('no', { asked: false, saved: false }), 'notAskedNothing'); assert.ok(RIGHT.has('yesSaved') && RIGHT.has('nothingSaved') && !RIGHT.has('savedOnNo'));
+  const { run } = await import('../bench/answers.mjs');
+  assert.ok((await run()).length > 100, 'the answers table runs with no model');
 }
 // ---- the checks judge what a call means, the same on both routes (2026-12-03), the sentences unchanged
 {
   const { createHash } = await import('node:crypto');
   const { SETS, mean } = await import('../bench/local/sets.mjs');
   const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
-  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R' && k !== 'M' && k !== 'N').map(([k, v]) => [k, v.map((x) => x[0])])));
+  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y').map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.R.map((x) => x[0]))).digest('hex'), '1cf96c504eda54ce8654accc78b09fc554294383f9fe7dca2a58da6dc18466ec', 'set R\'s sentences, as committed before any run (2026-12-04)');
   // round 2, item 5: set M and its answers, as committed before any run (2026-12-04)
