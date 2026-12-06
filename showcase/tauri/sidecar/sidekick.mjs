@@ -59,7 +59,9 @@ import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocall
 import { SP, TOOLS as TOOLS_SETTING, readState, writeState } from './pi.mjs';
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, listedCount, maskMessage, textKey, unmaskMessage } from './mask.mjs';
-import { ASK_FIELD, wordedQuestion } from './worded.mjs'; // round 3, item 2: the change shown for a yes, said in Claude's words // Local-only build (feature 34): masking
+import { ASK_FIELD, wordedQuestion } from './worded.mjs';
+import { createVariants } from './variants.mjs'; // round 3, item 2, part 9: the question for a yes said in a few ways, both routes
+const variant = createVariants(); // round 3, item 2: the change shown for a yes, said in Claude's words // Local-only build (feature 34): masking
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
 import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spokenFor, undecided } from './switches.mjs'; // Local-only build (queue item 5): the switches that protect something, and the shortcuts, in settings.json
 import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: settings.default.json and the start-up notice
@@ -1037,7 +1039,7 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   if (tryv(() => settingsNow().claude?.confirmChanges, true) === false) { logLine('model_change', { tool: t.name, how: 'run', asked: false, placed: p.placed, kept: p.kept, args: logged }); return t.execute(p.args, ctx, ...rest); }
   const question = changeQuestion({ tool: t.name, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? '', now: Date.now() }); // the owner, 2026-12-05: the stored title's capitals
   let yes = null, late = false;
-  const spoken = wordedSpoken({ tool: t.name, ask: modelAsk, given: args, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? String(p.args?.text ?? p.args?.title ?? '') }) ?? question;
+  const spoken = wordedSpoken({ tool: t.name, ask: modelAsk, given: args, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? String(p.args?.text ?? p.args?.title ?? '') }) ?? variant(question);
   try { yes = (await answers.ask({ placeholder: question, spoken, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
   if (yes !== true) { logLine('model_change', { tool: t.name, how: yes === false ? 'declined' : late ? 'timedOut' : 'unanswered', placed: p.placed, kept: p.kept, args: logged }); return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
   logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: logged });
@@ -2443,7 +2445,7 @@ const localRoute = createLocalRoute({
   blocks: () => cal.blocks(),
   readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },
   confirm: async ({ question }) => {
-    try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
+    try { return (await answers.ask({ placeholder: question, spoken: variant(question), choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
   },
   choose: ({ n }) => askBare(n, () => { localLate = true; }),
   record: (line) => ledger.record(line),
