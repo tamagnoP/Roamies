@@ -1251,6 +1251,39 @@ otherwise. The spoken ones (1 to 7) are yours; 8 to 10 Claude Code ran in the ru
 10. **What counts against the hourly limit.** (Claude Code, from the code: see LOCAL-ONLY.md, "Speaking budget and quiet
    queue", rule 5.) Mission Control's "Unasked N of M this hour" counts what was given unasked, shown or said.
 
+### A yes by voice for pi, and questions worded by Claude (round 3, item 2, 2026-12-06, `voice-yes`)
+
+Before: add `"editYesByVoice": true` at the top level of `settings.json` (beside `"autoSendReadOnly"`). Spoken replies on.
+pi set up with a project you don't mind it editing (or say "don't send" at the end of each). The spoken ones (1 to 8)
+are yours; 9 and 10 Claude Code ran in the tests.
+
+1. **Spoken: a yes sends it.** Ask by voice for an edit by pi ("ask pi to add a docstring to main in util.py"). The bubble
+   shows first, then Roamies says "For pi, with editing allowed, in ‹folder›. ‹first sentence› Shall I go ahead and send
+   it to pi?". Answer hands-free "sure" (or "yes", "go ahead", "yes please"): pi starts. Its record in
+   `~/Documents/roamies-pi/log/` says `"approved_by": "voice-yes"`; the activity log has `handoff_yes
+   {"taken":true,"why":null}`.
+2. **Spoken: a cut question.** The same request; while the question is being said, press Esc (or the talk keys and let go
+   at once). Then answer "sure" in the window: nothing is sent, Roamies says once "Say send, or click.", the bubble's last
+   line says "The question wasn't heard in full: say send, or click." Say "send": it goes.
+3. **Spoken: company.** Say "we have company", then the same request: the question is "A question for you on screen.";
+   "sure" doesn't send ("Not while you have company"); "send" does (as before). Then "we're alone again".
+4. **Spoken: on a call.** Start a FaceTime or Zoom call (or a voice memo recording), then the same request: "sure" doesn't
+   send ("Another app may be using the microphone"); "send" does. End the call and wait 15 s: "sure" sends again.
+5. **Spoken: no and unclear.** The same request; "not now": nothing is sent. Again; "hmm, which file?": "I didn't catch a
+   yes or a no." once, the window reopens; then "no".
+6. **Spoken: a read-only task.** Ask pi to explain a file (read only): "yes please" in its window sends it, with company
+   on too. The countdown is as before.
+7. **Spoken: the masking list.** With a word from your masking list in the request ("ask pi to tidy the notes on
+   ‹listed word›"), the question says "It holds 1 word from your masking list, and pi gets it as it is." before "Shall I
+   go ahead…", never the word.
+8. **Spoken: the switch off.** Set `"editYesByVoice": false`: the question is "… Say send to send it." again; "sure" doesn't
+   send (Roamies says "Say send, or click." once); "send" does.
+9. **Questions worded by Claude** (`claude.wordQuestions`, off by default): with it on and a new conversation, a change
+   Claude chose is said in Claude's sentence when code's checks pass, the bubble keeps code's question
+   (`modelchanges-run`, `worded.test`).
+10. **Each condition** (drawn first, said in full, company, the microphone, the alternatives, the switch, read-only, the
+   masking count): `voiceyes.test`, `speaker.test`, `flow.test` (the overlay's cut), `presence.rs` (`cargo test`).
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

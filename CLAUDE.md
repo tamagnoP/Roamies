@@ -67,9 +67,14 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    outside the vault, and never deletes it. It also writes its own files in `~/Documents/roamies-pi` (`state.json`, the
    records in `log`, `pending.txt`, `settings.default.json`, and those versions), and, for a hand-off that can edit, a folder in the temporary folder made for it and
    removed after it (pi's extension and its record). Questions nobody answered are kept in `state.json` under `pending`, never in the vault. It never writes `settings.json` after making it, and never reads `settings.default.json`.
-3. **A hand-off that can edit is sent only after the owner says send.** Read-only hand-offs may send themselves after
-   the `autoSendReadOnly` countdown. The exact prompt, folder and mode are always shown first. Heard hands-free (in
-   an answer window) only "send" or "send it" sends one that can edit. A pending hand-off is only ever asked again:
+3. **A hand-off that can edit is sent only after the owner says send, or yes to its spoken question.** Read-only
+   hand-offs may send themselves after the `autoSendReadOnly` countdown. The exact prompt, folder and mode are always
+   shown first. Heard hands-free (in an answer window), "send" or "send it" sends one that can edit; a yes from the yes
+   family sends it only when the bubble was on screen before its question was said, the question was said in full
+   (not cut, and not company's neutral line), the yes was heard inside that window from the words themselves (not the
+   recogniser's alternatives), there is no company, and no other app is using the microphone; with `editYesByVoice`
+   false, only "send" or "send it". A spoken question for a prompt holding words on the masking list says how many.
+   After a double clap, no word sends one that can edit. A pending hand-off is only ever asked again:
    it is never sent because it was pending, and has no countdown. A countdown stopped by stand down (feature 33) is
    never resumed: the hand-off is kept and only asked again. A read-only hand-off whose prompt holds words on the
    masking list (feature 34) has no countdown either: the Send bubble gives their count, and it waits for Send.

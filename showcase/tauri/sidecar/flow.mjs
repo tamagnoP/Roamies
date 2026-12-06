@@ -67,7 +67,8 @@ export const sameKey = (q) => `${q?.kind}:${JSON.stringify((SAME[q?.kind] ?? ((d
 
 /**
  * speak(text | null, kind?): says a line when replies are spoken (kind 'question' for a question's brief, feature 44), and resolves when the overlay reports that everything
- *   handed over has finished playing (with null: when nothing is playing). It never resolves on a guess.
+ *   handed over has finished playing (with null: when nothing is playing). It never resolves on a guess. For a
+ *   question it resolves with { whole }: whether it was said in full (round 3, item 2).
  * announce(text): the same for a line that is also shown in a bubble.
  * listen({ seconds, window, again }) opens the microphone hands-free for that long; cancel() closes it.
  * bubbles(): the holders of open questions, each with heard(text, { handsFree }) → true when one was open.
@@ -356,15 +357,18 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     const exchange = spokenNow(), said = (() => { try { return !!canSpeak(); } catch { return false; } })();
     const voiced = exchange && said;
     if (exchange && !said) log('question_unspoken', {});
-    const q = { kind: 'bubble', open: true, pending: kept, onTimeout };
+    const q = { kind: 'bubble', open: true, pending: kept, onTimeout, whole: false };
     asked.add(q);
     activity();
     if (voiced || always) {
       const done = Promise.resolve(speak(brief || null, 'question')); // feature 44: with company, "A question for you on screen."
+      done.then((r) => { q.whole = r?.whole === true; }, () => {}); // round 3, item 2: said in full
       if (voiced) done.then(() => { if (q.open) openWindow(q); }, () => {});
     }
     return {
       windowed: voiced,
+      /** Round 3, item 2: the question was said in full (speak's report): as written, not cut, not company's line. */
+      whole: () => q.whole === true,
       /** Round 3, item 1: words in its window were no answer. The microphone closes, line is said, and once it has
        *  finished playing the microphone opens again for what was left of the window. → false when its window isn't
        *  open (nothing is said). */

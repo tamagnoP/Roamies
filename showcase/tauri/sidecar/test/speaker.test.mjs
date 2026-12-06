@@ -137,3 +137,22 @@ console.log('speaker tests: passed');
   assert.ok(new Set(seen).size > 12, 'they vary');
 }
 console.log('speaker beat variety: passed');
+
+// Round 3, item 2: whether what came before a mark was handed over whole: not cut or stopped, not failed, and no line
+// swapped for company's neutral one. The overlay says apart whether the audio itself was stopped (voice-out.js).
+{
+  class MarkVoice extends FakeVoice {
+    constructor(o) { super(o); this.marks = []; }
+    mark(fn) { this.marks.push(fn); }
+    cut() { for (const fn of this.marks.splice(0)) fn(); }
+    abort() { this.aborted = true; for (const fn of this.marks.splice(0)) fn(); }
+  }
+  const make = (screen = null) => { made.length = 0; const out = []; const sp = createSpeaker({ emit: (m) => out.push(m), MacVoice: MarkVoice, beatPhrases: [], screen }); return { sp, out }; };
+  { const { sp } = make(); sp.enable(); await tick(); const v = sp.start('question'); v.say('Shall I go ahead and send it to pi?'); const n = v.mark(); assert.equal(sp.whole(n), undefined, 'not yet handed over'); made[0].marks.shift()(); assert.equal(sp.whole(n), true, 'handed over whole'); }
+  { const { sp } = make(); sp.enable(); await tick(); const v = sp.start('question'); v.say('Shall I go ahead and send it to pi?'); const n = v.mark(); v.cut(); assert.equal(sp.whole(n), false, 'cut part-way'); }
+  { const { sp } = make(); sp.enable(); await tick(); const v = sp.start('question'); v.say('Shall I go ahead and send it to pi?'); const n = v.mark(); sp.start('reply'); assert.equal(sp.whole(n), false, 'stopped by a new line'); }
+  { const { sp } = make(); sp.enable(); await tick(); const v = sp.start('question'); v.say('x'); made[0].onError(Object.assign(new Error('gone'), { heard: true })); const n = v.mark(); assert.equal(sp.whole(n), false, 'its voice failed: a mark after it is not whole'); }
+  { const { sp } = make((k) => (k === 'question' ? 'A question for you on screen.' : null)); sp.enable(); await tick(); const v = sp.start('question'); v.say('Shall I go ahead and send it to pi?'); const n = v.mark(); made[0].marks.shift()(); assert.equal(sp.whole(n), false, "company's neutral line in its place"); assert.deepEqual(made[0].said, ['A question for you on screen.']); }
+  { const { sp } = make(); sp.enable(); await tick(); assert.equal(sp.whole(sp.mark()), undefined, 'a mark of no voice: nothing said'); }
+}
+console.log('speaker, said in full: passed');

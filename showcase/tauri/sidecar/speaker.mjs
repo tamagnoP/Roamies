@@ -63,6 +63,11 @@ export function createSpeaker({ emit, onProblem = () => {}, log = () => {}, MacV
   // playing; the overlay answers with the mark's name (speech_mark). The microphone is opened on that answer only.
   let marks = 0;
   const markNow = (n) => emit({ kind: 'speech', mark: n });
+  // Round 3, item 2: for a mark made on a voice, whether everything before it was handed over as audio, as written: not
+  // cut or stopped, not failed, and no line swapped for company's neutral one. whole(name) → true, false, or undefined
+  // for a mark of no voice. The overlay says apart whether the audio itself was stopped before it ended (cut).
+  const wholes = new Map();
+  const wholeAt = (n, ok) => { wholes.set(n, ok); if (wholes.size > 200) wholes.delete(wholes.keys().next().value); };
   /** A mark with nothing new said: answered when whatever is playing now has finished. */
   function mark() { const n = `m${++marks}`; markNow(n); return n; }
   /** Stops what is playing and drops what the open reply had waiting, but leaves its voice usable: what the reply
@@ -79,7 +84,7 @@ export function createSpeaker({ emit, onProblem = () => {}, log = () => {}, MacV
     if (!on) return null;
     stopAll();
     const id = `s${++seq}`, said = [];
-    let ended = false, tries = 0, v = null, heard = false, done = false, beat = false, t0 = Date.now(), Impl = null;
+    let ended = false, tries = 0, v = null, heard = false, done = false, beat = false, t0 = Date.now(), Impl = null, broken = false, screenedAny = false;
     const screened = new Set();
     const put = (s) => { said.push(s); v.say(s); };
     const me = {
@@ -88,6 +93,7 @@ export function createSpeaker({ emit, onProblem = () => {}, log = () => {}, MacV
         if (done) return;
         const n = screen ? screen(k) : undefined;
         if (n == null) return put(s);
+        screenedAny = true;
         if (!n || screened.has(n)) return;
         screened.add(n); put(n);
       },
@@ -104,10 +110,10 @@ export function createSpeaker({ emit, onProblem = () => {}, log = () => {}, MacV
       },
       end() { if (done || ended) return; ended = true; v.end(); },
       // Local-only build: see mark() and hush() above. The mark comes after everything said on this voice so far.
-      mark() { const n = `m${++marks}`; if (done || typeof v?.mark !== 'function') markNow(n); else v.mark(() => markNow(n)); return n; },
-      cut() { if (!done) v?.cut?.(); },
+      mark() { const n = `m${++marks}`; if (done || typeof v?.mark !== 'function') { wholeAt(n, false); markNow(n); } else v.mark(() => { wholeAt(n, !broken && !screenedAny); markNow(n); }); return n; },
+      cut() { if (!done) { broken = true; v?.cut?.(); } },
       get done() { return done; },
-      abort() { if (done) return; done = true; v?.abort(); if (current === me) current = null; },
+      abort() { if (done) return; broken = true; done = true; v?.abort(); if (current === me) current = null; },
     };
     // A reply that played to its end also says how much it said (without the voice cues), so the overlay can learn
     // how fast the voice talks and pace drawings to it.
@@ -141,6 +147,7 @@ export function createSpeaker({ emit, onProblem = () => {}, log = () => {}, MacV
             return;
           }
           if (!heard) onProblem(err.message);
+          broken = true;
           finish();
         },
       }).open();
@@ -162,6 +169,7 @@ export function createSpeaker({ emit, onProblem = () => {}, log = () => {}, MacV
     start,
     stop: stopAll,
     mark, hush,
+    whole: (name) => wholes.get(name),
     // Local-only build (features 16 and 21a): the beats are the persona's, and are made again when they change or
     // when the voice that speaks them does (again = true).
     setBeats(list, again = false) {

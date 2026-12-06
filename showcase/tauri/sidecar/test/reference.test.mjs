@@ -181,18 +181,19 @@ put(made); assert.equal(settingsNotice(home), '', 'gone once it is taken out');
 // one in a list that protects something refuses the file, whichever entry it is
 for (const name of ['readOnly', 'toolFoldersOff', 'findLeaveOut']) { put({ ...made, [name]: ['~/Documents/cells', 7] }); refused([name], name); put({ ...made, [name]: ['~/Documents/cells', ''] }); refused([name], name); }
 // the other protecting settings, with an everyday wrong value each; their right values pass
-for (const [name, bad, good] of [['masking', 'yes', false], ['files', 'off', false], ['fileContents', 'always', 'free'], ['findAnywhere', 1, false], ['findDrives', 'no', false], ['autoSendReadOnly', -5, 0], ['piUpdates', 'Off', 'off'], ['maxMinutes', 0, 10], ['keepLogsDays', 'week', 0], ['autoListenQuestions', 'false', false]]) {
+for (const [name, bad, good] of [['editYesByVoice', 'yes', true], ['masking', 'yes', false], ['files', 'off', false], ['fileContents', 'always', 'free'], ['findAnywhere', 1, false], ['findDrives', 'no', false], ['autoSendReadOnly', -5, 0], ['piUpdates', 'Off', 'off'], ['maxMinutes', 0, 10], ['keepLogsDays', 'week', 0], ['autoListenQuestions', 'false', false]]) {
   put({ ...made, [name]: bad }); refused([name], `${name}: ${JSON.stringify(bad)}`);
   put({ ...made, [name]: good }); assert.equal(loadSettings(home)[name === 'autoSendReadOnly' ? 'autoSendReadOnly' : name], good, `${name}: ${JSON.stringify(good)} is his choice`); assert.equal(settingsNotice(home), '');
 }
 // the parts of local and standDown, and local.start
-for (const [part, bad] of [['local.address', 'http://example.com:8080/v1'], ['local.model', 'a b'], ['local.whenOffline', 'yes'], ['local.historyExchanges', 21], ['local.maxSteps', 0], ['local.confirmChanges', 1], ['claude.confirmChanges', 'no'], ['local.start', 'go'], ['standDown.phrase', 'yes'], ['standDown.shortcut', 'Period'], ['standDown.endsAtDayTurn', 'no'], ['standDown.waitSeconds', 9]]) {
+for (const [part, bad] of [['local.address', 'http://example.com:8080/v1'], ['local.model', 'a b'], ['local.whenOffline', 'yes'], ['local.historyExchanges', 21], ['local.maxSteps', 0], ['local.confirmChanges', 1], ['claude.confirmChanges', 'no'], ['claude.wordQuestions', 1], ['local.start', 'go'], ['standDown.phrase', 'yes'], ['standDown.shortcut', 'Period'], ['standDown.endsAtDayTurn', 'no'], ['standDown.waitSeconds', 9]]) {
   const [group, key] = part.split('.');
   put({ ...made, [group]: { ...made[group], [key]: bad } }); refused([part], `${part}: ${JSON.stringify(bad)}`);
 }
 // round 2, item 7 (the owner, 2026-12-04): claude, Claude's route, protecting; true by default
 put({ ...made, claude: 'yes' }); refused(['claude'], 'claude: "yes"');
-put(made); assert.deepEqual(loadSettings(home).claude, { confirmChanges: true });
+put(made); assert.deepEqual(loadSettings(home).claude, { confirmChanges: true, wordQuestions: false }); // round 3, item 2: wordQuestions
+assert.equal(loadSettings(home).editYesByVoice, false, 'round 3, item 2: a yes by voice sends an edit only once he switches it on');
 for (const [key, bad] of [['python', 'python3'], ['model', 'e9b'], ['port', 80], ['sleepAfterMinutes', -1], ['draft', 'yes'], ['waitSeconds', 5]]) {
   put({ ...made, local: { ...made.local, start: { ...made.local.start, [key]: bad } } }); refused([`local.start.${key}`], `local.start.${key}`);
 }

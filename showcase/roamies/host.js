@@ -137,6 +137,7 @@
       ? Roamie.sendCard.open(sendCard, { labels: choices, onChoose: (i) => finishAsk(pick(i)), timer, near: near() })
       : a.prompt({ placeholder: question, mask: m.mask, onPress: focusField, choices, onChoose: (i) => finishAsk(pick(i)) });
     ask = { id: m.id, h, choices, sel: -1, label: null, pick, second };
+    if (m.ack) requestAnimationFrame(() => send({ type: 'ask_shown', id: m.id })); // round 3, item 2: drawn, before its question is said
     if (choices) { ask.label = field.getAttribute('aria-label'); field.setAttribute('aria-label', second ? `${question} Press Tab to choose and Enter to confirm, or N for neither.` : `${question} Press Y to allow or N to decline.`); }
     focusField();
   };
@@ -436,7 +437,7 @@
     // Local-only build: a mark asks when everything said so far has finished playing. The player answers once its last
     // sample has sounded (voice-out.js); the sidecar opens the microphone only on that answer, never on a guess.
     if (m.kind === 'speech' && m.mark && !Roamie.voiceOut) { send({ type: 'speech_mark', mark: m.mark }); return; }
-    if (m.kind === 'speech') { if (Roamie.voiceOut && !Roamie.voiceOut.onFirst) Roamie.voiceOut.onFirst = () => send({ type: 'speech_first' }); /* feature 23: its first sound played */ if (Roamie.voiceOut && !Roamie.voiceOut.onMark) Roamie.voiceOut.onMark = (mark) => send({ type: 'speech_mark', mark }); Roamie.voiceOut?.handle(m); return; } // plays on, even while it changes screens
+    if (m.kind === 'speech') { if (Roamie.voiceOut && !Roamie.voiceOut.onFirst) Roamie.voiceOut.onFirst = () => send({ type: 'speech_first' }); /* feature 23: its first sound played */ if (Roamie.voiceOut && !Roamie.voiceOut.onMark) Roamie.voiceOut.onMark = (mark, cut) => send({ type: 'speech_mark', mark, ...(cut ? { cut: true } : {}) }); Roamie.voiceOut?.handle(m); return; } // plays on, even while it changes screens
     if (m.kind === 'stand') { standDown(m); return; } // Local-only build (feature 33): at once, even while it changes screens
     if (m.kind === 'queue') { for (const t of Roamie.tiles ?? []) t.creature.setQueued?.(m.n); Roamie.wake?.(); return; } // feature 31: the quiet queue's count
     if (m.kind === 'private' || m.kind === 'company') { // feature 23: private mode's mark; feature 44: company's, beside it

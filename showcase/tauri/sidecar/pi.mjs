@@ -15,7 +15,7 @@
 // Only the user edits that file: Roamies makes it the first time and never writes it again. The model can switch
 // between listed projects, after a yes; that choice is kept beside it, in state.json.
 // While pi is working, Roamies' other tools are refused (gateTools): it can talk, keep the to-do list, or stop pi.
-import { BARE_NO_LINE, BARE_NO_PHRASES, CLOSING_PHRASES, DISMISS_PHRASES, FILLER_ONLY_WORDS, FILLER_WORDS, MOVE_WORDS, NEW_WORDS, NO_WORDS, SECOND_WORDS, THAT_WORDS, UNCLEAR_LINE, UNCLEAR_OTHER, Unanswered, YES_WORDS, firstButton, heardLine, heardShape, only, plain, unfilled } from './answers.mjs';
+import { BARE_NO_LINE, BARE_NO_PHRASES, CLOSING_PHRASES, DISMISS_PHRASES, FILLER_ONLY_WORDS, FILLER_WORDS, MOVE_WORDS, NEW_WORDS, NO_WORDS, SECOND_WORDS, THAT_WORDS, UNCLEAR_LINE, UNCLEAR_OTHER, Unanswered, YES_WORDS, firstButton, heardLine, heardShape, isFillerOnly, only, plain, spokenAnswer, unfilled } from './answers.mjs';
 import { WAKE_BEFORE_BRIEFING_MINUTES, voiceNames, voiceProblem } from './kokorovoice.mjs'; // feature 24: shown in settings.default.json; the owner, 2026-11-29: a blend of two voices
 import { MEASURE_SECONDS, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // feature 24, fix 6: shown in settings.default.json
 import { CHFLAGS, EXTENSION, PS, PS_ARGS, RECORD, START_SLACK, endedNotice, offNotice, prepareLeftovers } from './leftovers.mjs'; // feature 24
@@ -88,6 +88,24 @@ export const isDontSend = (text) => DONT.test(said(text));
 // count, and filler words before or after them don't spoil the answer (answers.mjs).
 export const HANDS_FREE_SEND = ['send', 'send it'];
 export const isHandsFreeSend = (text) => HANDS_FREE_SEND.includes(said(text));
+// Round 3, item 2 (the owner, 2026-12-06). With "editYesByVoice" on, a hand-off that can edit is asked with HANDOFF_ASK,
+// and a yes from the yes family (answers.mjs, the words heard: never the recogniser's alternatives), heard hands-free
+// in its answer window, sends it only when all of these hold (YES_WHY names each that failed, for the log and the
+// bubble): the bubble was drawn before the question was said (the overlay's report, within SHOWN_WAIT_MS), the question
+// was said in full (not cut, not company's neutral line), there is no company (when it was asked, and now), and no other
+// app has used a microphone since it was asked (presence.rs, per process). Otherwise "send", "send it" or a click
+// still send it, and YES_SEND_LINE is said once. A read-only hand-off takes the yes family in its window too.
+export const HANDOFF_ASK = 'Shall I go ahead and send it to pi?';
+export const YES_SEND_LINE = 'Say send, or click.';
+export const SHOWN_WAIT_MS = 2000;
+export const YES_WHY = {
+  off: 'A yes sends this only with "editYesByVoice" on',
+  unshown: "The bubble wasn't on screen before the question",
+  cut: "The question wasn't heard in full",
+  company: 'Not while you have company',
+  mic: 'Another app may be using the microphone',
+  alts: 'Only the words heard count here',
+};
 // How long after an answer window's end a phrase that was finished inside it may still arrive and be judged (the
 // microphone is closed by then: only the recogniser is finishing), and the least time left for which the microphone
 // is opened again after a phrase that wasn't an answer.
@@ -396,6 +414,9 @@ export const MISSION_CONTROL = {
  *  request and code's line). Separate from local.confirmChanges. Protecting: a wrong value refuses requests. */
 export const CLAUDE = {
   confirmChanges: { default: true, ok: (v) => typeof v === 'boolean' },
+  // Round 3, item 2: the change shown for a yes is said in Claude's own words (the ask field of the same call), when
+  // code's checks pass (worded.mjs); the bubble keeps code's question. false: code's question is said.
+  wordQuestions: { default: false, ok: (v) => typeof v === 'boolean' },
 };
 /** Feature 44 (queue item 8a): "company". on: the phrase "we have company" is matched by code (company.mjs); false: it
  *  isn't, and company kept from before is ignored. Protecting: a wrong value refuses requests. */
@@ -532,12 +553,12 @@ const limitDefaults = () => Object.fromEntries(Object.entries(LIMITS).map(([k, v
 const limitOk = (name, v) => typeof v === 'number' && Number.isFinite(v) && ((v === 0 && LIMITS[name].off === true) || (v >= LIMITS[name].min && v <= LIMITS[name].max)) && (!LIMITS[name].whole || Number.isInteger(v)); // off: 0 is allowed too (watchdogSeconds)
 // pi's own folder is a subfolder, so the settings file isn't in the folder pi is started in. "projects" is empty
 // because the current project is always on the list, whatever it holds.
-const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, progressSeconds: 90, piUpdates: UPDATE_MODES[0], briefingWords: BRIEFING_WORDS[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: '~/Documents/roamies-vault', dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: false, allowActions: false, muteWhileTalking: true, talkKeys: true, shortcuts: partDefaults(SHORTCUTS), closingReply: 'Any time.', ownerName: '', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), company: partDefaults(COMPANY), claude: partDefaults(CLAUDE), selfCheck: partDefaults(SELF_CHECK), layingOut: partDefaults(LAYING_OUT), welcomeBack: partDefaults(WELCOME_BACK), understanding: partDefaults(UNDERSTANDING), tools: partDefaults(TOOLS), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
+const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, editYesByVoice: false, progressSeconds: 90, piUpdates: UPDATE_MODES[0], briefingWords: BRIEFING_WORDS[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: '~/Documents/roamies-vault', dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: false, allowActions: false, muteWhileTalking: true, talkKeys: true, shortcuts: partDefaults(SHORTCUTS), closingReply: 'Any time.', ownerName: '', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), company: partDefaults(COMPANY), claude: partDefaults(CLAUDE), selfCheck: partDefaults(SELF_CHECK), layingOut: partDefaults(LAYING_OUT), welcomeBack: partDefaults(WELCOME_BACK), understanding: partDefaults(UNDERSTANDING), tools: partDefaults(TOOLS), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
 /** The owner, 2026-11-28: the settings that protect something. A wrong value in one of these (or in a part of one) is
  *  treated like a file that can't be read: requests are refused until it is fixed (SettingsProblem). A wrong value in
  *  any other setting gets a notice and that setting's default, as before. "limits" itself, when it isn't an object,
  *  counts too: it holds the protecting limits. */
-export const PROTECTING = ['mask', 'masking', 'neverLook', 'sandbox', 'readOnly', 'toolFoldersOff', 'findLeaveOut', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'autoSendReadOnly', 'local', 'standDown', 'missionControl', 'company', 'claude', 'piUpdates', 'briefingWords', 'maxMinutes', 'keepLogsDays', 'autoListenQuestions', 'allowActions', 'muteWhileTalking', 'talkKeys', 'limits.maskEntries', 'limits.fileReadChars', 'limits.localFileChars', 'limits.filesPerRequest', 'limits.piReplyChars', 'limits.piStatements', 'limits.piStatementChars', 'limits.factsPerRequest', 'understanding.learn'];
+export const PROTECTING = ['mask', 'masking', 'neverLook', 'sandbox', 'readOnly', 'toolFoldersOff', 'findLeaveOut', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'autoSendReadOnly', 'editYesByVoice', 'local', 'standDown', 'missionControl', 'company', 'claude', 'piUpdates', 'briefingWords', 'maxMinutes', 'keepLogsDays', 'autoListenQuestions', 'allowActions', 'muteWhileTalking', 'talkKeys', 'limits.maskEntries', 'limits.fileReadChars', 'limits.localFileChars', 'limits.filesPerRequest', 'limits.piReplyChars', 'limits.piStatements', 'limits.piStatementChars', 'limits.factsPerRequest', 'understanding.learn'];
 // A group that holds a protecting setting protects too, when it isn't an object at all ("understanding": its learn).
 export const protects = (name) => name === 'limits' || PROTECTING.some((p) => name === p || name.startsWith(`${p}.`) || p.startsWith(`${name}.`));
 const BOOL = 'should be true or false', FOLDERS = 'should be a list of folders, each in quotes', OBJ = 'should be an object, in { }';
@@ -548,10 +569,10 @@ export const SHOULD = {
   neverLook: 'should be a list of app names, each in quotes', sandbox: BOOL,
   readOnly: FOLDERS, toolFoldersOff: FOLDERS, findLeaveOut: FOLDERS,
   files: BOOL, fileContents: `should be ${FILE_CONTENTS.map((v) => `"${v}"`).join(' or ')}`, findAnywhere: BOOL, findDrives: BOOL,
-  autoSendReadOnly: 'should be a number of seconds, 0 or more', get piUpdates() { return `should be ${UPDATE_MODES.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`; }, // read when used: piwatch.mjs may still be loading
+  autoSendReadOnly: 'should be a number of seconds, 0 or more', editYesByVoice: BOOL, get piUpdates() { return `should be ${UPDATE_MODES.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`; }, // read when used: piwatch.mjs may still be loading
   briefingWords: `should be ${BRIEFING_WORDS.map((v) => `"${v}"`).join(' or ')}`, // the owner's second queue, item 4
   maxMinutes: 'should be a number of minutes above 0', keepLogsDays: 'should be a number of days, 0 or more', autoListenQuestions: BOOL, allowActions: BOOL, muteWhileTalking: BOOL, talkKeys: BOOL,
-  local: OBJ, standDown: OBJ, limits: OBJ, 'local.start': OBJ, missionControl: OBJ, 'missionControl.hideFromSharing': BOOL, company: OBJ, 'company.on': BOOL, claude: OBJ, 'claude.confirmChanges': BOOL,
+  local: OBJ, standDown: OBJ, limits: OBJ, 'local.start': OBJ, missionControl: OBJ, 'missionControl.hideFromSharing': BOOL, company: OBJ, 'company.on': BOOL, claude: OBJ, 'claude.confirmChanges': BOOL, 'claude.wordQuestions': BOOL,
   understanding: OBJ, 'understanding.learn': `should be ${LEARN_MODES.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`,
   'local.address': 'should be "" or http://127.0.0.1:<port>/v1', 'local.model': 'should be "" or the model\'s id as its server lists it',
   'local.whenOffline': BOOL, 'local.confirmChanges': BOOL, 'local.historyExchanges': range(LOCAL.historyExchanges), 'local.maxSteps': range(LOCAL.maxSteps),
@@ -588,6 +609,7 @@ const CLEAN = {
   maxMinutes: number((n) => n > 0),
   keepLogsDays: number((n) => n >= 0),
   autoSendReadOnly: number((n) => n >= 0),
+  editYesByVoice: when((v) => typeof v === 'boolean'), // round 3, item 2: a yes by voice sends a hand-off that can edit
   progressSeconds: number((n) => n >= 0),
   piUpdates: when((v) => UPDATE_MODES.includes(v)), // feature 41: "worded", "plain" or "off"
   briefingWords: when((v) => BRIEFING_WORDS.includes(v)), // the owner's second queue, item 4: "plain" (code) or "worded" (the model)
@@ -804,7 +826,7 @@ export function loadSettings(home) {
   // home: where the character rests on the desktop in its default and small sizes (the overlay's home.js): a corner,
   // or { x, y } in screen points.
   const homeSpot = isObj(set.home) ? { x: set.home.x, y: set.home.y } : set.home.trim().toLowerCase();
-  return { dir, file, raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, briefingWords: set.briefingWords, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), ownerName: set.ownerName, speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, company: parts.company, claude: parts.claude, selfCheck: parts.selfCheck, layingOut: parts.layingOut, welcomeBack: parts.welcomeBack, understanding: parts.understanding, tools: parts.tools, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local, allowActions: set.allowActions, muteWhileTalking: set.muteWhileTalking, talkKeys: set.talkKeys, shortcuts: parts.shortcuts };
+  return { dir, file, raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), editYesByVoice: set.editYesByVoice, progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, briefingWords: set.briefingWords, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), ownerName: set.ownerName, speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, company: parts.company, claude: parts.claude, selfCheck: parts.selfCheck, layingOut: parts.layingOut, welcomeBack: parts.welcomeBack, understanding: parts.understanding, tools: parts.tools, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local, allowActions: set.allowActions, muteWhileTalking: set.muteWhileTalking, talkKeys: set.talkKeys, shortcuts: parts.shortcuts };
 }
 
 /** The owner, 2026-11-28: why settings.json can't be used now (a SettingsProblem: its message is the line shown, its
@@ -984,7 +1006,7 @@ export async function tellResult(r, { voiceOn, summarise, show, speak, played, p
   if (voiceOn && r.notice) { await played(); speak(r.notice); }
 }
 
-export function createPi({ home = os.homedir(), userName = 'the user', hold = () => {}, say = () => {}, tell = () => {}, onDone = null, update = null, taskWords = () => '', ask, askYesNo = null, question = null, retext = () => {}, log = () => {}, onChange = () => {}, spawnImpl = spawn, shell = process.env.SHELL || '/bin/zsh', sandboxExec = SANDBOX_EXEC, volumes = VOLUMES, now = () => Date.now(), leftoversTmp = os.tmpdir(), leftoversSpawnSync = spawnSync } = {}) {
+export function createPi({ home = os.homedir(), userName = 'the user', hold = () => {}, say = () => {}, tell = () => {}, onDone = null, update = null, taskWords = () => '', ask, askYesNo = null, question = null, retext = () => {}, log = () => {}, onChange = () => {}, company = () => false, micFree = () => false, spawnImpl = spawn, shell = process.env.SHELL || '/bin/zsh', sandboxExec = SANDBOX_EXEC, volumes = VOLUMES, now = () => Date.now(), leftoversTmp = os.tmpdir(), leftoversSpawnSync = spawnSync } = {}) {
   let job = null; // the hand-off pi is working on
   const openLeftovers = new Set(); // feature 24: hand-off folders not yet removed (leftovers.mjs)
   let last = null; // the one before: { prompt, mode, project, status, reply, at }
@@ -1001,7 +1023,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
   // voice the microphone then opens by itself for the answer. If that window runs out with no answer the bubble
   // closes, nothing is sent, the hand-off is kept as a pending question and approve rejects with Unanswered.
   // kept: the pending question this is, when it is being asked again (it keeps its age).
-  async function approve({ prompt, mode, project, followUp, dir, notes = [], auto = 0, limits = limitDefaults(), kept = null, task = '', sandboxed = null }, signal) {
+  async function approve({ prompt, mode, project, followUp, dir, notes = [], auto = 0, limits = limitDefaults(), kept = null, task = '', sandboxed = null, yesByVoice = false, listed = 0 }, signal) {
     const where = tilde(project, home);
     // auto: a read-only task is sent after this many seconds unless it's stopped. One that can edit always waits for Send.
     const head = `${auto ? `Asking pi in ${auto} s` : 'Send to pi?'}  ${mode === 'edit' ? 'CAN EDIT files and run commands' : 'Read only'} · in ${where}${followUp ? ' · continues the last pi task' : ''}${notes.map((n) => `\n${n}`).join('')}`;
@@ -1011,17 +1033,23 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
       fs.writeFileSync(pendingFile, `${head}\n\n${prompt}\n`);
       body = `${prompt.slice(0, limits.approvalBubbleChars - 100)}… (the whole text is in ${tilde(pendingFile, home)})`;
     }
-    // Said briefly: what it is and the prompt's first sentence. The whole prompt is in the bubble.
+    // Said briefly: what it is and the prompt's first sentence. The whole prompt is in the bubble. Round 3, item 2: with
+    // "editYesByVoice" on, a hand-off that can edit names its folder, says how many words on the masking list the prompt
+    // holds (never which), and asks HANDOFF_ASK.
     const brief = briefly(prompt, limits.spokenQuestionChars);
-    const line = auto ? `Asking pi: ${brief}` : `For pi, ${mode === 'edit' ? 'with editing allowed' : 'read only'}${followUp ? ', continuing the last task' : ''}. ${brief} Say send to send it.`;
+    const editYes = mode === 'edit' && !!yesByVoice;
+    const masked = editYes && listed ? ` It holds ${listed} word${listed === 1 ? '' : 's'} from your masking list, and pi gets ${listed === 1 ? 'it' : 'them'} as ${listed === 1 ? 'it is' : 'they are'}.` : '';
+    const line = auto ? `Asking pi: ${brief}` : `For pi, ${mode === 'edit' ? 'with editing allowed' : 'read only'}${followUp ? ', continuing the last task' : ''}${editYes ? `, in ${path.basename(project)}` : ''}. ${brief}${masked} ${editYes ? HANDOFF_ASK : 'Say send to send it.'}`;
     let noAnswer = () => {}, answered = false;
     const unanswered = new Promise((_, reject) => { noAnswer = () => reject(new Unanswered('nothing went to pi')); });
     unanswered.catch(() => {});
     const keep = { ...(kept ? { id: kept.id, at: kept.at } : {}), kind: 'handoff', brief: `For pi, ${mode === 'edit' ? 'with editing allowed' : 'read only'}: ${briefly(prompt, limits.heardLineChars)}`, data: { prompt, mode, followUp: !!followUp, project, ...(task ? { task } : {}) } };
-    const window = question ? question({ brief: line, always: true, pending: keep, onTimeout: () => noAnswer() }) : (tell(null, line), null);
     const closing = new AbortController();
     const signals = signal ? AbortSignal.any([signal, closing.signal]) : closing.signal;
-    let by = 'click';
+    let by = 'click', window = null, shownFirst = false, askedAt = now(), companyAsked = false, toldSend = false, toldUnclear = false;
+    // Round 3, item 2: why a yes from the yes family can't send this hand-off, or null when it can.
+    const yesBlocked = () => (!editYes ? 'off' : !shownFirst ? 'unshown' : companyAsked || company() ? 'company' : !window?.whole?.() ? 'cut' : !micFree(askedAt) ? 'mic' : null);
+    const once = (line_) => { try { return !!window?.again?.(line_); } catch { return false; } };
     // What is said while the bubble is open: only send words send, only don't-send words decline, and anything else
     // (or nothing heard) leaves the bubble as it was, ready for the next thing said or a click, any number of times.
     const voiced = new Promise((resolve) => {
@@ -1031,21 +1059,33 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         decide: (ok) => { by = 'click'; resolve(ok === true); },
         listening: false, closed: false, talked: false, // talked: they have said something, so the countdown is off for good
         // handsFree: heard in the answer window, not after a key press. Then a hand-off that can edit goes only on
-        // "send" or "send it"; a read-only one on the send words. After a key press: the send words, and filler words
-        // before or after them don't count.
-        answer: (text, { handsFree = false } = {}) => {
+        // "send" or "send it", or a yes under round 3, item 2's conditions; a read-only one on the send words or the yes
+        // family. After a key press: the send words, and filler words before or after them don't count.
+        answer: (text, { handsFree = false, alts = [] } = {}) => {
           approval.listening = false;
           if (String(text ?? '').trim()) approval.talked = true;
           const words = handsFree ? text : unfilled(text);
-          const send = handsFree && mode === 'edit' ? isHandsFreeSend(text) : isSend(words);
+          let send = handsFree && mode === 'edit' ? isHandsFreeSend(text) : isSend(words), viaYes = false, blocked = null;
+          const family = handsFree ? spokenAnswer(text) : null;
+          if (!send && family === 'yes') {
+            if (mode !== 'edit') send = true;
+            else { blocked = yesBlocked(); log?.('handoff_yes', { taken: !blocked, why: blocked }); if (!blocked) { send = true; viaYes = true; } }
+          } else if (!send && handsFree && mode === 'edit' && family == null && spokenAnswer(text, { alts }) === 'yes') { blocked = 'alts'; log?.('handoff_yes', { taken: false, why: 'alts' }); }
+          const no = isDontSend(words) || family === 'no';
           // The bubble itself is gone (it closed while they talked): there is nothing left to answer later.
-          if (!send && !isDontSend(words) && !approval.closed) {
+          if (!send && !no && !approval.closed) {
             log?.('send_heard', { taken: false, ...heardShape(text), sendWord: plain(text).split(' ').includes('send'), ...(handsFree ? { handsFree: true } : {}) });
             // Shown, not swallowed: the bubble's last line says what was heard, until the next phrase. Screen only.
-            if (String(text ?? '').trim()) { const h = heardLine(text, 'send or no', limits.heardLineChars); retext(`${head}\n\n${body}\n${h}`, h); }
+            if (String(text ?? '').trim()) {
+              const h = blocked ? `${heardLine(text, 'send or no', limits.heardLineChars).replace(/ Say send or no\.$/, '')} ${YES_WHY[blocked]}: say send, or click.` : heardLine(text, 'send or no', limits.heardLineChars);
+              retext(`${head}\n\n${body}\n${h}`, h);
+              // Round 3, item 2: said once in the window: why a yes didn't send, or that it wasn't an answer.
+              if (handsFree && blocked && !toldSend) { if (once(YES_SEND_LINE)) { toldSend = true; log?.('answer_unclear', { pi: true, why: blocked }); } }
+              else if (handsFree && !blocked && !toldUnclear && !toldSend && !isFillerOnly(text)) { if (once(UNCLEAR_LINE)) { toldUnclear = true; log?.('answer_unclear', { pi: true }); } }
+            }
             return;
           }
-          by = 'voice'; resolve(send);
+          by = viaYes ? 'voice-yes' : 'voice'; resolve(send);
         },
       };
     });
@@ -1054,7 +1094,14 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     const buttons = [auto ? 'Send now' : 'Send', "Don't send"];
     // Feature 21, part b: the same bubble in the artboard's layout (send-card.js): the parts as fields, the text as before.
     const card = { canEdit: mode === 'edit', sandboxed: sandboxed === null ? null : !!sandboxed, where, prompt: body, followUp: !!followUp, notes: notes.map(String), auto };
-    const clicked = ask({ placeholder: `${head}\n\n${body}`, choices: buttons, send: card }, signals).then((a) => { if (a == null && approval?.listening) { approval.closed = true; return new Promise(() => {}); } return firstButton(a, buttons); });
+    // Round 3, item 2: the bubble first; with a yes by voice possible, its question is said once the overlay has reported
+    // it drawn (or after SHOWN_WAIT_MS without that report: said, but then a yes doesn't send).
+    let shown = () => {};
+    const drawn = new Promise((r) => { shown = () => { shownFirst = true; r(); }; });
+    const clicked = ask({ placeholder: `${head}\n\n${body}`, choices: buttons, send: card, ...(editYes ? { onShown: () => shown() } : {}) }, signals).then((a) => { if (a == null && approval?.listening) { approval.closed = true; return new Promise(() => {}); } return firstButton(a, buttons); });
+    if (editYes && question) { let t = null; await Promise.race([drawn, new Promise((r) => { t = setTimeout(r, SHOWN_WAIT_MS); })]); clearTimeout(t); }
+    askedAt = now(); companyAsked = editYes && !!company();
+    window = question ? question({ brief: line, always: true, pending: keep, onTimeout: () => noAnswer() }) : (tell(null, line), null);
     // The countdown. Once the user starts talking it no longer counts: what they say decides.
     let timer = null;
     const timed = auto ? new Promise((resolve) => { timer = setTimeout(() => { if (approval?.talked) return; by = 'auto'; resolve(true); }, auto * 1000); }) : new Promise(() => {});
@@ -1267,7 +1314,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         // only), and such a hand-off is never sent by the countdown.
         const listed = settings.masking === false ? 0 : listedCount(text, cleanMask(settings.mask, { maxEntries: settings.limits.maskEntries }).entries);
         if (listed) notes.push(`⚠ pi isn't masked: ${listed} word${listed === 1 ? '' : 's'} on your masking list ${listed === 1 ? 'is' : 'are'} in this prompt.`);
-        const { ok, by } = await approve({ prompt: text, mode: m, project: settings.project, followUp: cont, dir: settings.dir, notes, auto: !kept && m === 'read' && !unconfined && !listed ? settings.autoSendReadOnly : 0, limits: settings.limits, kept, task, sandboxed: settings.sandbox ? !!box : false }, signal);
+        const { ok, by } = await approve({ prompt: text, mode: m, project: settings.project, followUp: cont, dir: settings.dir, notes, auto: !kept && m === 'read' && !unconfined && !listed ? settings.autoSendReadOnly : 0, limits: settings.limits, kept, task, sandboxed: settings.sandbox ? !!box : false, yesByVoice: settings.editYesByVoice === true, listed }, signal);
         if (!ok) { log('pi_declined', { mode: m }); return { ok: false, mode: m, project: settings.project }; }
         start({ prompt: text, mode: m, project: settings.project, followUp: cont, settings, by, snap, box, task });
         return { ok: true, mode: m, project: settings.project };

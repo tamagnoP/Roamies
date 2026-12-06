@@ -352,6 +352,9 @@ const pendingNow = () => readState(dir).pending ?? [];
   await until(() => pi.bubble(), 'the Send bubble'); await played();
   await advance(1500); assert.equal(await inWindow('OK, wait.'), 'heard');
   assert.equal(pi.bubble(), 'idle'); assert.equal(overlay.retexts.at(-1).split('\n').at(-1), 'Heard "OK, wait.". Say send or no.');
+  // round 3, item 2: item 1's line, said once with the window paused, then the microphone opens again
+  assert.equal(overlay.said.at(-1), "I didn't catch a yes or a no."); assert.deepEqual(logs.filter(([k]) => k === 'answer_unclear').at(-1), ['answer_unclear', { pi: true }]);
+  await played();
   assert.equal(mic.listens.at(-1).again, true);
   await advance(2000); assert.equal(await inWindow('Send.'), 'heard');
   assert.match((await p).value, /^Sent to pi/); await piDone(); assert.equal(calls().length, before + 1);
@@ -887,8 +890,8 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
   assert.match(side, /m\.state === 'listening' && m\.window != null\) \{ \/\*/, 'the window\'s own listening interrupts nothing');
   // speech is held while the window is open, and the end of speech comes from the overlay
   assert.match(side, /if \(micWindow && !msg\.stop\) \{ heldSpeech\.push\(msg\); return; \}/);
-  assert.match(side, /else if \(m\.type === 'speech_mark'\) \{ const done = played\.get\(m\.mark\); played\.delete\(m\.mark\); done\?\.\(\); \}/);
-  assert.match(side, /speak: \(text, kind\) => lineDone\(text, kind\),/); assert.match(side, /const lineDone = \(text, kind = 'reply'\) => whenPlayed\(\(text && voiceLine\(text, true, false, kind\)\) \|\| speech\.mark\(\)\);/);
+  assert.match(side, /else if \(m\.type === 'speech_mark'\) \{ const done = played\.get\(m\.mark\); played\.delete\(m\.mark\); done\?\.\(\{ cut: m\.cut === true \}\); \}/);
+  assert.match(side, /speak: \(text, kind\) => \(kind === 'question' \? questionSaid\(text\) : lineDone\(text, kind\)\),/); assert.match(side, /async function questionSaid\(text\) \{\n  const comp = tryv\(\(\) => company\.on\(\), true\);\n  const name = text \? voiceLine\(text, true, false, 'question'\) : null;\n  if \(!name\) \{ await whenPlayed\(speech\.mark\(\)\); return \{ whole: false \}; \}\n  const m = await whenPlayed\(name\);\n  return \{ whole: !comp && m\?\.cut !== true && speech\.whole\(name\) === true \};/, 'round 3, item 2: a question, and whether it was said in full'); assert.match(side, /const lineDone = \(text, kind = 'reply'\) => whenPlayed\(\(text && voiceLine\(text, true, false, kind\)\) \|\| speech\.mark\(\)\);/);
   assert.match(side, /cancel: \(\) => send\(\{ type: 'listen_cancel' \}\),/);
   assert.match(side, /if \(interrupt && byVoice\) flow\.start\(\);/);
   assert.match(side, /\$\{b\.kind === 'morning' \? flow\.note\(\) : ''\}/, 'the morning briefing mentions what is pending');
@@ -916,7 +919,8 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
   const ctx = vm.createContext({ window, AudioContext: Ctx, Float32Array, Math, Set, atob: (b) => Buffer.from(b, 'base64').toString('latin1'), setTimeout: (fn, ms) => { timeouts.push({ fn, ms }); return timeouts.length; } });
   vm.runInContext(fs.readFileSync(new URL('../../../roamies/voice-out.js', import.meta.url), 'utf8'), ctx);
   const out = window.Roamie.voiceOut, reported = [];
-  out.onMark = (n) => reported.push(n);
+  const cuts = [];
+  out.onMark = (n, cut) => { reported.push(n); cuts.push(cut); };
   const fire = () => { for (const x of timeouts.splice(0)) x.fn(); };
   const pcm = Buffer.alloc(8).toString('base64');
   // nothing playing: answered after the quiet margin, not at once
@@ -934,8 +938,13 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
   out.handle({ stop: true });
   assert.equal(sources[2].stopped, true); fire(); fire();
   assert.deepEqual(reported, ['m1', 'm2', 'm3']);
+  // round 3, item 2: a mark whose audio was stopped before it ended is answered with cut; the others without
+  assert.deepEqual(cuts, [false, false, true]);
+  out.handle({ id: 's3', rate: 44100, pcm }); out.handle({ mark: 'm4' }); out.handle({ stop: true }); fire(); fire();
+  out.handle({ id: 's4', rate: 44100, pcm }); out.handle({ mark: 'm5' }); sources.at(-1).end(); fire();
+  assert.deepEqual([reported.slice(3), cuts.slice(3)], [['m4', 'm5'], [true, false]], 'the next question, played to its end, is whole again');
   const host = fs.readFileSync(new URL('../../../roamies/host.js', import.meta.url), 'utf8');
-  assert.match(host, /Roamie\.voiceOut\.onMark = \(mark\) => send\(\{ type: 'speech_mark', mark \}\)/);
+  assert.match(host, /Roamie\.voiceOut\.onMark = \(mark, cut\) => send\(\{ type: 'speech_mark', mark, \.\.\.\(cut \? \{ cut: true \} : \{\}\) \}\)/);
   assert.match(host, /else if \(m\.kind === 'ask_text'\) \{ if \(ask && !ask\.bar && ask\.choices\) ask\.h\.placeholder\?\.\(m\.text, m\.heard\); \}/);
   assert.match(host, /if \(ask\?\.choices\) return;/, 'a window opened, or reopened, over a bubble with buttons leaves it as it is'); assert.ok(!/sfx/.test(host), 'feature 21: no listening sound from the page')
   // a question between two things: the second button answers with what the sidecar gave (SECOND), and Y is not a yes there

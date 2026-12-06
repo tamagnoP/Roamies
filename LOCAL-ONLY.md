@@ -15,7 +15,7 @@ agent) after you approve it. Roamies reads files in your project folders itself,
 | Keep notes in your Obsidian vault | Writes only when you ask; can add to a note, and change one you name once you have seen the change and said save (the old version kept); never deletes one |
 | Read, list, find and search files in your project folders | Only in a request you type or speak; a file's text goes to the model only when your words name the file or you say yes to a bubble naming it (feature 14) |
 | Find a file or folder anywhere by name, and show the one you pick in Finder | Only when you ask where it is; answered by code from Spotlight, nothing sent to any model, nothing opened (feature 40) |
-| Hand a task to pi | Read-only tasks after a short countdown you can stop; tasks that can edit only after you say send |
+| Hand a task to pi | Read-only tasks after a short countdown you can stop; tasks that can edit only after you say send, or yes to the spoken question |
 | Swap the words on your masking list for stand-ins before anything goes to the provider, and back before anything is shown, spoken, written or run | Whenever the list has words; the local model gets your words as they are (feature 34) |
 
 Upstream's file and command tools (`read_file`, `list_files`, `search_files`, `write_file`, `run_command`) and
@@ -41,9 +41,28 @@ or named an app) is a rule in its instructions, which the model follows but the 
    project"), mixed ones ("yes no", "send, no wait"), and nothing heard.
    After a key press, filler words before or after the answer don't spoil it ("um, send it now", "and send it",
    "Jarvis, go ahead then"): `fillerWords` under `reference`. In the middle they still do ("send it and then stop").
-   Heard hands-free, in an answer window (see "Conversation flow"), a task that can edit is sent only on "send" or
-   "send it", said alone, with "please" if you like: no "ok", no "yes", no filler words. A read-only task takes
-   the send words there, without filler words.
+   Heard hands-free, in an answer window (see "Conversation flow"), a task that can edit is sent on "send" or "send
+   it", said alone, with "please" if you like; or on a yes ("yes", "sure", "go ahead": the yes family) when the bubble
+   was on screen before "Shall I go ahead and send it to pi?" was said, the question was said in full, the yes came
+   inside its window from the words heard (not the recogniser's alternatives), you don't have company, and no other app
+   is using the microphone. Otherwise a yes leaves it open, and Roamies says once "Say send, or click."
+   (`editYesByVoice` false: only "send" or "send it".)
+   Round 3, item 2 (2026-12-06), how each is known. `editYesByVoice` is off until you switch it on, and protects: a
+   wrong value refuses requests. With it on, the spoken question names the folder ("For pi, with editing allowed, in
+   thesis. Rename the helper in util.py. Shall I go ahead and send it to pi?") and, when the prompt holds words on
+   your masking list, says how many, never which ("It holds 2 words from your masking list, and pi gets them as they
+   are."). The bubble is sent first and the question is said only once the overlay reports it drawn (2 s at most;
+   without that report the question is still said, but a yes doesn't send). Said in full: the voice handed the whole
+   question over (not cut by Esc, Stop or the talk keys, not failed), the overlay played it to its end (a stopped
+   sound marks it cut), and it wasn't company's neutral line. Company: none when it was asked, and none when the yes is
+   heard; "send" still sends with company, as before. The microphone: the shell reads, every 5 s and with no
+   permission, which processes run audio input (macOS 14 and later), and leaves Roamies' own out (the shell and the
+   voice helper), so a call shows even while the answer window listens; a reading older than 12 s, or one that can't
+   tell, counts as another app. Elsewhere than macOS there is no such reading, so a yes never sends one that can
+   edit there. Each yes is logged as `handoff_yes` with whether it was taken and, if not, why in one word (`off`,
+   `unshown`, `company`, `cut`, `mic`, `alts`), never the words; pi's record says `approved_by: "voice-yes"`. Words
+   that are neither get item 1's line once, "I didn't catch a yes or a no.". A read-only task takes the send words
+   and the yes family there, without filler words, with none of these conditions.
    What you said and wasn't taken is shown, not swallowed: the bubble's last line becomes `Heard "…". Say send or
    no.` until your next phrase or until the bubble closes. It is on screen only: not logged, not sent, not kept.
    A click is never judged by words: the first button sends and the other doesn't, whatever the buttons are called
@@ -279,7 +298,7 @@ something, is not run on defaults. Until it is fixed:
 characters, has no letter, has a quotation mark, is a stand-in's own word, an unknown group, a group that isn't a
 list, an `also` that isn't a list or has such a form, more entries than `limits.maskEntries`), `masking`, `neverLook`,
 `sandbox`, `readOnly`, `toolFoldersOff`, `findLeaveOut`, `files`, `fileContents`, `findAnywhere`, `findDrives`,
-`autoSendReadOnly`, every part of `local` and `local.start`, every part of `standDown`, `company` and `company.on`, `claude` and `claude.confirmChanges`, `piUpdates`, `maxMinutes`,
+`autoSendReadOnly`, `editYesByVoice`, every part of `local` and `local.start`, every part of `standDown`, `company` and `company.on`, `claude`, `claude.confirmChanges` and `claude.wordQuestions`, `piUpdates`, `maxMinutes`,
 `keepLogsDays`, `autoListenQuestions`, `allowActions`, `muteWhileTalking`, `talkKeys`, `limits.maskEntries`, `limits.fileReadChars`, `limits.localFileChars`,
 `limits.filesPerRequest`, `limits.piReplyChars`, `limits.piStatements`, `limits.piStatementChars`, and `limits` itself
 when it isn't an object. In a list among them, one entry that can't be used refuses the file. A duplicate on the
@@ -297,6 +316,7 @@ wrong value gets a notice and its default.
   "maxMinutes": 60,
   "keepLogsDays": 30,
   "autoSendReadOnly": 5,
+  "editYesByVoice": false,
   "progressSeconds": 90,
   "piUpdates": "worded",
   "piUpdatesOwnWork": true,
@@ -333,7 +353,7 @@ wrong value gets a notice and its default.
                "addressEverySeconds": 180 },
   "standDown": { "phrase": "stand down", "shortcut": "Control+Alt+Period", "endsAtDayTurn": true, "waitSeconds": 1.5 },
   "company": { "on": true },
-  "claude": { "confirmChanges": true },
+  "claude": { "confirmChanges": true, "wordQuestions": false },
   "selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 },
   "layingOut": { "on": true, "minutesBefore": 5, "spokeMinutes": 15 },
   "welcomeBack": { "on": true, "afterMinutes": 30 },
@@ -981,8 +1001,9 @@ ends the reply's voice, so what Roamies says after your answer is spoken.
   answer and on nothing else. If the answer never comes, the window never opens.
 - While the window is open nothing is played: speech is held back until it closes. The voice helper also mutes the
   Mac's output while it listens, as it always did.
-- Only answers count. A yes/no question takes the yes and no families (below); a read-only hand-off the send words; a
-  hand-off that can edit only "send" or "send it" (with "please"). Anything else is dropped: it is not sent to the
+- Only answers count. A yes/no question takes the yes and no families (below); a read-only hand-off the send words
+  and the yes family; a hand-off that can edit "send" or "send it" (with "please"), or the yes family under the
+  conditions in "Handing a task to pi". Anything else is dropped: it is not sent to the
   model, not kept in the conversation or the activity record, and logged only by its shape (size, whether a yes, no
   or send word was in it). It is shown as the bubble's last line (`Heard "…". Say yes or no.`), on screen only.
   The window stays open until it runs out. Round 3, item 1 (the owner, 2026-12-06): the first time in a question's
@@ -1918,6 +1939,20 @@ provider. They do when you ask about them, not with every request:
     default, protecting, separate from `local.confirmChanges`): `false` saves a change Claude chose at once, without
     the question, still with code's times, one change per request and code's line; the log's `model_change` then has
     `"asked": false`.
+  - **The question said in Claude's own words** (round 3, item 2, the owner, 2026-12-06; **`claude.wordQuestions`**,
+    `false` by default, protecting). With it on, the five change tools take one more field, `ask`: how Claude would ask
+    you for a yes to that call, in one sentence. Code still decides that a question is needed, what it holds and
+    whether your answer was a yes; the bubble keeps code's question word for word, and a yes runs code's call as the
+    bubble shows it. Claude's sentence is only said, and only when code's checks pass (`worded.mjs`): code placed no
+    time differently from Claude's; the to-do's title as it is, the action's verb, the day, the start and the end or
+    the length are all there; nothing else is (no other number, time, day, month or date, no other to-do's title, no
+    path or web address, no word on your masking list outside the title); one sentence ending in "?", within
+    `limits.spokenQuestionChars`; nothing that says it is done already; no other kind of question ("which", "when",
+    "or"…); no word of the no family. Your name and form of address are taken out of it and added back by the clock.
+    Otherwise code's question is said. The activity log's `question_worded` has the tool, who worded what was said
+    (`model` or `code`) and, for code, why in one word; never the words. The field is never part of the call, and the
+    local route never has it. Like `tools.core`, the tool list is the conversation's: a change takes effect from the
+    next new conversation.
   The activity log's `model_change` has the tool, how (run, declined, unanswered, or not run for one at a time), the
   fields code set and those left as Claude gave them, and the times and ids (an id only when it is a to-do's); never
   words. The local route doesn't change.

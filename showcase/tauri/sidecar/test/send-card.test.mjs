@@ -98,8 +98,8 @@ R.sendCard.close();
 // ---- the sidecar: pi's Send question carries the parts; the overlay uses the card only for it
 {
   const pi = fs.readFileSync(new URL('../pi.mjs', import.meta.url), 'utf8'), host = fs.readFileSync(new URL('../../../roamies/host.js', import.meta.url), 'utf8');
-  assert.match(pi, /const card = \{ canEdit: mode === 'edit', sandboxed: sandboxed === null \? null : !!sandboxed, where, prompt: body, followUp: !!followUp, notes: notes\.map\(String\), auto \};\n\s*const clicked = ask\(\{ placeholder: `\$\{head\}\\n\\n\$\{body\}`, choices: buttons, send: card \}, signals\)/, 'the same question and buttons, with its parts');
-  assert.match(pi, /sandboxed: settings\.sandbox \? !!box : false \}/, 'sandboxed: only when the sandbox was applied');
+  assert.match(pi, /const card = \{ canEdit: mode === 'edit', sandboxed: sandboxed === null \? null : !!sandboxed, where, prompt: body, followUp: !!followUp, notes: notes\.map\(String\), auto \};\n(?:\s*\/\/[^\n]*\n)*\s*let shown = [^\n]*\n\s*const drawn = [^\n]*\n\s*const clicked = ask\(\{ placeholder: `\$\{head\}\\n\\n\$\{body\}`, choices: buttons, send: card, \.\.\.\(editYes \? \{ onShown: \(\) => shown\(\) \} : \{\}\) \}, signals\)/, 'the same question and buttons, with its parts');
+  assert.match(pi, /sandboxed: settings\.sandbox \? !!box : false, yesByVoice: settings\.editYesByVoice === true, listed \}/, 'sandboxed: only when the sandbox was applied');
   assert.match(host, /const sendCard = choices && m\.send && typeof m\.send === 'object' && Roamie\.sendCard \? m\.send : null;/);
   assert.match(host, /\? Roamie\.sendCard\.open\(sendCard, \{ labels: choices, onChoose: \(i\) => finishAsk\(pick\(i\)\), timer, near: near\(\) \}\)\n\s*: a\.prompt\(/, 'the same answers as the bubble\'s buttons');
   assert.match(host, /ask\.h\.placeholder\?\.\(m\.text, m\.heard\)/);

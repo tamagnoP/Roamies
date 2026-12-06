@@ -17,12 +17,14 @@
   // "ended" event, also when it was stopped), and the output has then stayed silent for the device's reported
   // delay plus a margin. The sidecar opens the microphone only on that answer.
   const QUIET = 0.4; // seconds of silence after the last sample, at least
+  // Round 3, item 2: a mark whose sounds were stopped before they ended (stop(): Esc, Stop, the talk keys, a new reply)
+  // is answered with cut, so the sidecar knows a question wasn't heard in full.
   const marks = [];
   const settle = () => {
     for (const mk of marks) {
       if (mk.srcs.size || mk.t) continue;
       const wait = Math.max(QUIET, (ac?.outputLatency || 0) + (ac?.baseLatency || 0) + 0.25);
-      mk.t = setTimeout(() => { marks.splice(marks.indexOf(mk), 1); R.voiceOut.onMark?.(mk.n); }, wait * 1000);
+      mk.t = setTimeout(() => { marks.splice(marks.indexOf(mk), 1); R.voiceOut.onMark?.(mk.n, !!mk.cut); }, wait * 1000);
     }
   };
 
@@ -51,6 +53,7 @@
     id = null; endAt = 0;
     if (!ac || !live.length) return;
     const t = ac.currentTime, old = live; live = [];
+    for (const mk of marks) if (old.some((s) => mk.srcs.has(s))) mk.cut = true;
     out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0, t + 0.04);
     for (const s of old) { try { s.stop(t + 0.05); } catch { /* not started */ } }
     // Local-only build: stopped buffers are silent 50 ms from now whether or not their "ended" event comes.

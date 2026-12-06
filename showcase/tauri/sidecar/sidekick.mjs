@@ -58,7 +58,8 @@ import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: t
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { SP, TOOLS as TOOLS_SETTING, readState, writeState } from './pi.mjs';
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
-import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, maskMessage, textKey, unmaskMessage } from './mask.mjs'; // Local-only build (feature 34): masking
+import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, listedCount, maskMessage, textKey, unmaskMessage } from './mask.mjs';
+import { ASK_FIELD, wordedQuestion } from './worded.mjs'; // round 3, item 2: the change shown for a yes, said in Claude's words // Local-only build (feature 34): masking
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
 import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spokenFor, undecided } from './switches.mjs'; // Local-only build (queue item 5): the switches that protect something, and the shortcuts, in settings.json
 import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: settings.default.json and the start-up notice
@@ -523,12 +524,23 @@ const played = new Map(); // a mark's name → what waits for it
 const whenPlayed = (mark) => new Promise((resolve) => { played.set(mark, resolve); if (played.size > 200) played.delete(played.keys().next().value); }); // one never answered (no overlay) just never resolves
 /** Says a line when replies are spoken, and resolves once the overlay reports that nothing of it is still playing. */
 const lineDone = (text, kind = 'reply') => whenPlayed((text && voiceLine(text, true, false, kind)) || speech.mark());
+/** Round 3, item 2: a question said, and once it has finished playing, whether it was said in full: as written (not
+ *  company's neutral line), handed over whole (speaker.mjs), and its audio not stopped before it ended (the overlay's
+ *  cut). → { whole }. */
+async function questionSaid(text) {
+  const comp = tryv(() => company.on(), true);
+  const name = text ? voiceLine(text, true, false, 'question') : null;
+  if (!name) { await whenPlayed(speech.mark()); return { whole: false }; }
+  const m = await whenPlayed(name);
+  return { whole: !comp && m?.cut !== true && speech.whole(name) === true };
+}
 /** In an exchange started by voice, what is shown is also said. */
 const aloud = (text, mood) => { say(text, mood); if (flow.spoken()) voiceLine(forVoice(text)); };
 const pi = createPi({
   userName, ask, hold: (seconds, why) => watchdog.hold(seconds, why), // Local-only build (the watchdog): git that blocks the loop is announced first
   // Feature 22: the Send bubble and the folder question are said, get an answer window, and are kept when unanswered.
-  askYesNo: (opts, signal) => answers.ask(opts, signal), question: (q) => flow.question(q), retext: (text, heard) => ui({ kind: 'ask_text', text: sir(text, { again: true }), ...(heard ? { heard: String(heard) } : {}) }),
+  askYesNo: (opts, signal) => answers.ask(opts, signal), question: (q) => flow.question(q),
+  company: () => tryv(() => company.on(), true), micFree: (since) => micFreeSince(since), // round 3, item 2: a yes for a hand-off that can edit retext: (text, heard) => ui({ kind: 'ask_text', text: sir(text, { again: true }), ...(heard ? { heard: String(heard) } : {}) }),
   say: (text) => say(text),
   tell: (text, spoken) => { if (text) say(text, 'happy'); voiceLine(spoken); },
   taskWords: () => ownWords, // feature 41: the task in his own words, for the digest of pi's work
@@ -848,7 +860,7 @@ const guard = createGuard({ windows: async () => (await hands('windows')).window
 function windowLength(seconds) { try { return Math.max(seconds, settingsNow().limits.answerWindowSeconds); } catch { return seconds; } }
 const flow = createFlow({
   home: HOME,
-  speak: (text, kind) => lineDone(text, kind), // kind 'question' from flow.question (feature 44)
+  speak: (text, kind) => (kind === 'question' ? questionSaid(text) : lineDone(text, kind)), // kind 'question' from flow.question (feature 44); round 3, item 2: whether it was said in full
   // closing: the reply to "thanks" carries the form of address whatever the clock says
   announce: (text, { closing = false } = {}) => { addressClock.allow(closing); try { say(text, 'happy'); return lineDone(forVoice(text)); } finally { addressClock.allow(false); } },
   listen: ({ seconds, window, again }) => { if (VOICE_OK && moved().talkKeys && voiceReady() && !onboarding && !stood?.on()) { kokoro.wake('answer window'); send({ type: 'listen', seconds, window, again }); ui({ kind: 'answer_window', id: window, seconds, total: windowLength(seconds) }); } }, // feature 24: the natural voice wakes for the answer; feature 21: the orb's ring drains with the time left
@@ -991,7 +1003,8 @@ tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : {
 // one at a time; endsHere ends the request); the times, days and lengths his sentence holds are code's, read and placed
 // as on the local route, in place of Claude's. Logged as model_change with the tool, how and the fields (times and
 // ids only, never words). Runs inside the title-to-id wrapper below, so it sees ids.
-tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? t : { ...t, execute: async (args, ctx, ...rest) => {
+tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? t : { ...t, execute: async (args0, ctx, ...rest) => {
+  const { ask: modelAsk, ...args } = args0 ?? {}; // round 3, item 2: the model's wording of the question, never part of the call
   if (!ctx?.toolCallId || ctx?.seePrivate || !askNow?.own) return t.execute(args, ctx, ...rest);
   const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content', 'note', 'notes'].includes(k)));
   const turnCalls = await oneCall.turnCalls(ctx.toolCallId);
@@ -1024,11 +1037,40 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   if (tryv(() => settingsNow().claude?.confirmChanges, true) === false) { logLine('model_change', { tool: t.name, how: 'run', asked: false, placed: p.placed, kept: p.kept, args: logged }); return t.execute(p.args, ctx, ...rest); }
   const question = changeQuestion({ tool: t.name, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? '', now: Date.now() }); // the owner, 2026-12-05: the stored title's capitals
   let yes = null, late = false;
-  try { yes = (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
+  const spoken = wordedSpoken({ tool: t.name, ask: modelAsk, given: args, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? String(p.args?.text ?? p.args?.title ?? '') }) ?? question;
+  try { yes = (await answers.ask({ placeholder: question, spoken, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
   if (yes !== true) { logLine('model_change', { tool: t.name, how: yes === false ? 'declined' : late ? 'timedOut' : 'unanswered', placed: p.placed, kept: p.kept, args: logged }); return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
   logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: logged });
   return t.execute(p.args, ctx, ...rest);
 } })));
+// Round 3, item 2 (the owner, 2026-12-06): with "claude.wordQuestions" on, the change tools take the field ask (the
+// model's wording of the question for a yes, wordQuestionTools), and that sentence is said in place of code's when
+// worded.mjs's checks pass; the bubble keeps code's question, and a yes runs code's call. Logged as question_worded with
+// who worded it and why not the model (one word), never the words. → the sentence to say, or null for code's.
+const wordQuestionsOn = () => tryv(() => settingsNow().claude.wordQuestions === true && settingsNow().claude.confirmChanges !== false, false);
+function wordedSpoken({ tool, ask, given, args, title }) {
+  if (!wordQuestionsOn()) return null;
+  const s = tryv(() => settingsNow(), null), per = tryv(() => personaNow(), null);
+  const masked = (text) => (!s || s.masking === false ? 0 : listedCount(text, cleanMask(s.mask, { maxEntries: s.limits.maskEntries }).entries));
+  const others = tryv(() => openCommitments().filter((c) => !c.private).map((c) => c.text), []);
+  const w = wordedQuestion({ ask, tool, given, args, title, now: Date.now(), others, masked, strip: [per?.address, per?.name], max: s?.limits?.spokenQuestionChars ?? 200, timeFields: TIME_FIELDS[tool] ?? [] });
+  logLine('question_worded', { tool, by: w.ok ? 'model' : 'code', why: w.ok ? null : w.why });
+  return w.ok ? w.text : null;
+}
+/** The tools as sent: with "claude.wordQuestions" on, the change tools that show a yes take the field ask, in the schema
+ *  the model sees (lean.mjs's) and through the check, which keeps it (a string, 400 characters at most) beside the call. */
+const askFieldTools = new WeakMap(); // a tool's schema → its form with the field, made once so the request's tool list stays the same
+const wordQuestionTools = (list) => (!wordQuestionsOn() ? list : list.map((t) => {
+  if (!MODEL_CHANGES.has(t.name) || !t.rawInputSchema || !t.parameters?.parse) return t;
+  let w = askFieldTools.get(t.rawInputSchema);
+  if (!w) {
+    const parameters = Object.create(t.parameters);
+    parameters.parse = (a) => { const { ask, ...rest } = a && typeof a === 'object' ? a : {}; const out = t.parameters.parse(a && typeof a === 'object' ? rest : a); return typeof ask === 'string' && ask.length <= 400 ? { ...out, ask } : out; };
+    w = { rawInputSchema: { ...t.rawInputSchema, properties: { ...t.rawInputSchema.properties, ask: { type: 'string', description: ASK_FIELD } } }, parameters };
+    askFieldTools.set(t.rawInputSchema, w);
+  }
+  return { ...t, ...w };
+}));
 // The owner, 2026-12-05: two or three new entries (remember_commitment) in one model turn, on Claude's route: shown
 // together as one question, each with its title and time as code words it (changeQuestion; the times are Claude's,
 // "remind me" makes reminders: code can't tell which of his times goes with which), and saved on one yes. The first of
@@ -1266,14 +1308,20 @@ const offerStandKeyNotice = () => standKeySaid(uiReady && !onboarding && (!!conf
 // is running for some app (presence.rs). Only those two numbers are read; one older than PRESENCE_FRESH_MS counts as
 // unknown (here, and not on a call). Roamies' own listening (and a moment after it) is never taken for a call.
 const PRESENCE_FRESH_MS = 30_000, OWN_MIC_MS = 10_000;
-let presence = { idle: null, mic: false, at: 0 }, ownMicAt = 0, presenceLogged = '';
+let presence = { idle: null, mic: false, at: 0 }, ownMicAt = 0, presenceLogged = '', othersAt = 0;
+// Round 3, item 2: no other app has used a microphone since `since`, by the shell's reading per process (presence.rs:
+// Roamies' own listening is left out by its process, so this holds while the answer window listens). A reading older
+// than OTHERS_FRESH_MS, or none, or one that can't tell, counts as another app.
+const OTHERS_FRESH_MS = 12_000;
+const micFreeSince = (since) => Date.now() - presence.at < OTHERS_FRESH_MS && presence.others === false && othersAt < since;
 function speakingNow() { try { return loadSettings(HOME).speaking; } catch { return settingsDefaults(HOME).speaking; } }
 const awayNow = () => { const s = speakingNow(); return s.awayMinutes > 0 && Date.now() - presence.at < PRESENCE_FRESH_MS && Number.isFinite(presence.idle) && presence.idle >= s.awayMinutes * 60; };
 // Feature 23: the Mac has no network, by the shell's reading (presence.rs); one too old counts as not known.
 const offlineNow = () => Date.now() - presence.at < PRESENCE_FRESH_MS && presence.net === false;
 const callNow = () => speakingNow().quietInCalls && Date.now() - presence.at < PRESENCE_FRESH_MS && presence.mic === true && voiceState === 'idle' && !micWindow && Date.now() - ownMicAt > OWN_MIC_MS;
 function presenceSeen(m) {
-  presence = { idle: Number.isFinite(m.idle) ? Math.max(0, m.idle) : null, mic: m.mic === true, net: typeof m.net === 'boolean' ? m.net : null, at: Date.now() };
+  presence = { idle: Number.isFinite(m.idle) ? Math.max(0, m.idle) : null, mic: m.mic === true, net: typeof m.net === 'boolean' ? m.net : null, others: typeof m.micOthers === 'boolean' ? m.micOthers : null, at: Date.now() };
+  if (presence.others !== false) othersAt = presence.at; // round 3, item 2: another app on the microphone, or not known
   const now_ = JSON.stringify({ away: awayNow(), call: callNow() });
   if (now_ !== presenceLogged) { presenceLogged = now_; logLine('presence', JSON.parse(now_)); } // true/false only, when it changes
   const back = welcome.idle(presence.idle); // feature 43: input again after an absence
@@ -1833,7 +1881,7 @@ function makeAgent(cc) {
   if (session && !Array.isArray(session.core)) session.core = coreNow();
   const split = lookupSplit(session?.core ?? coreNow());
   lookupRare = split.rare; sentSizes = measureTools(split.sent);
-  const sentTools = mk.active ? split.sent.map((t) => { const d = mk.out(t.description ?? ''); return d === (t.description ?? '') ? t : { ...t, description: d }; }) : split.sent;
+  const sentTools = wordQuestionTools(mk.active ? split.sent.map((t) => { const d = mk.out(t.description ?? ''); return d === (t.description ?? '') ? t : { ...t, description: d }; }) : split.sent); // round 3, item 2
   const sentSystem = mk.active ? `${mk.out(system())}\n${mk.note}` : system();
   apiSent = { system: sentSystem, tools: sentTools.map((t) => ({ name: t.name, description: t.description ?? '', input_schema: t.rawInputSchema ?? null })), messages: [] }; // round 2: for an estimate (estimateCut)
   const common = {
@@ -2981,8 +3029,10 @@ const friendly = (err) => {
 // ---------- asking the user (input bubble in the overlay) ----------
 let askSeq = 0;
 const pending = new Map();
+const shownAsks = new Map(); // round 3, item 2: a bubble's id → what waits for the overlay to report it drawn
 function ask(opts, signal) {
   const id = `a${++askSeq}`;
+  if (typeof opts.onShown === 'function') { const { onShown, ...rest } = opts; shownAsks.set(id, onShown); if (shownAsks.size > 50) shownAsks.delete(shownAsks.keys().next().value); opts = { ...rest, ack: true }; }
   const to = onboarding ? ob : ui;
   // The setup guide has no buttons: its answer box takes a typed y.
   if (onboarding && opts.choices) opts = { ...opts, placeholder: `${opts.placeholder} Type y to allow.` };
@@ -3866,7 +3916,8 @@ function shellMessage(m) {
   // Local-only build (feature 22): the overlay reports that everything before this mark has finished playing.
   else if (m.type === 'measure') pageRebuild?.measured(m); // Local-only build (feature 24, fix 6): "measurePageRebuild", numbers only
   else if (m.type === 'page_rest') pageRebuild?.page(m.on === true, Number.isFinite(m.keep?.spin) ? { spin: m.keep.spin } : null); // Local-only build (feature 24, fix 6)
-  else if (m.type === 'speech_mark') { const done = played.get(m.mark); played.delete(m.mark); done?.(); }
+  else if (m.type === 'speech_mark') { const done = played.get(m.mark); played.delete(m.mark); done?.({ cut: m.cut === true }); }
+  else if (m.type === 'ask_shown') { const f = shownAsks.get(m.id); shownAsks.delete(m.id); f?.(); } // round 3, item 2: the bubble is drawn
   else if (m.type === 'auto_listen') {
     // Still the latest reply, nothing running since, and still switched on: listen once, hands-free.
     if (m.turn !== autoTurn || busy || !autoListenOn() || stood?.on()) return;

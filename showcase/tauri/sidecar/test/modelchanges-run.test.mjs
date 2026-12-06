@@ -8,6 +8,8 @@
 //     aren't its answer close it at once and go on as a new request (the owner, 2026-12-06).
 //   - claude.confirmChanges false (the owner, 2026-12-04): saved at once, still with code's times and code's line; a
 //     result with an extra sentence (calendar.mjs's) gets code's line too (his answer 3).
+//   - claude.wordQuestions (round 3, item 2): the change tools take the field ask only when it is on; the bubble keeps
+//     code's question, the model's sentence is said only when code's checks pass, and the field never reaches the call.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -65,6 +67,9 @@ async function standIn() {
     if (/an hour for the thesis tomorrow at 9/i.test(u)) return { tools: [['schedule_block', { title: 'thesis chapter 2', date: 'tomorrow', start: '09:00', minutes: 60 }]] };
     if (/budget thing back on the calendar on Friday at 2/i.test(u)) return { tools: [['schedule_block', { todo: 'c_bu', date: 'friday', start: '14:00', minutes: 60 }]] };
     if (/what else is open, and push the grant report draft/i.test(u)) return { tools: [['list_commitments', {}], ['move_block', { todo: 'c_gr', start: '16:00' }]] };
+    // round 3, item 2: the question for a yes in Claude's own words (claude.wordQuestions)
+    if (/word it: an hour for the grant report draft tomorrow at 3/i.test(u)) return { tools: [['schedule_block', { todo: 'c_gr', date: 'tomorrow', start: '15:00', minutes: 60, ask: 'Shall I book "Grant report draft" tomorrow at 3 pm for an hour, sir?' }]] };
+    if (/word it badly: an hour for the grant report draft tomorrow at 3/i.test(u)) return { tools: [['schedule_block', { todo: 'c_gr', date: 'tomorrow', start: '15:00', minutes: 60, ask: 'Shall I book "Grant report draft" tomorrow at 3 pm for an hour, right after Budget review?' }]] };
     return { text: 'Noted.' };
   };
   const server = http.createServer((req, res) => {
@@ -283,6 +288,30 @@ try {
   await log.has(/ model_change \{"tool":"schedule_block","how":"timedOut",/); await log.has(/ bubble_answer \{"by":"time"\}/);
   await sleep(1000);
   assert.equal(anthropic.bodies.length, n10 + 1, 'the request ended');
+
+  // ---- round 3, item 2: claude.wordQuestions. Off (the default): the change tools have no ask field. On: they have it, the
+  // bubble keeps code's question, and the model's sentence is said only when code's checks pass (question_worded)
+  const schemaOf = (body, name) => (JSON.parse(body).tools ?? []).find((t) => t.name === name)?.input_schema ?? null;
+  assert.equal(schemaOf(anthropic.bodies.at(-1), 'schedule_block')?.properties?.ask, undefined, 'off: no field');
+  { const f = path.join(dir, 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); assert.equal(d.claude.wordQuestions, false, 'false by default'); d.claude.wordQuestions = true; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
+  await sleep(1200);
+  tell({ type: 'menu', id: 'new' }); await sleep(1000); // as tools.core: the tool list is the conversation's, so from the next one
+  from = await typed('Word it: an hour for the grant report draft tomorrow at 3.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
+  assert.match(schemaOf(anthropic.bodies.at(-1), 'schedule_block')?.properties?.ask?.description ?? '', /^How you would ask him for a yes to exactly this call/, 'on: the field, in what is sent');
+  assert.equal(schemaOf(anthropic.bodies.at(-1), 'show_day')?.properties?.ask, undefined, 'only the change tools');
+  assert.match(asks(from)[0].placeholder, /^Book "Grant report draft" tomorrow at 15:00 for 1 hour\?/, 'the bubble: code\'s question');
+  await log.has(/ question_worded \{"tool":"schedule_block","by":"model","why":null\}/);
+  tell({ type: 'answer', id: asks(from)[0].id, text: 'no' }); asks(from)[0].done = true;
+  await waitFor(() => /Nothing was changed\./.test(shownText(from)), 10_000, 'nothing changed');
+  await log.has(/ model_change \{"tool":"schedule_block","how":"declined",[^\n]*"args":\{"todo":"c_gr","date":"tomorrow","start":"15:00","minutes":60\}\}/, 'the field is never part of the call');
+  await sleep(1000);
+  from = await typed('Word it badly: an hour for the grant report draft tomorrow at 3.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
+  await log.has(/ question_worded \{"tool":"schedule_block","by":"code","why":"other"\}/, 'another to-do named: code\'s question is said');
+  tell({ type: 'answer', id: asks(from)[0].id, text: 'no' }); asks(from)[0].done = true;
+  await waitFor(() => /Nothing was changed\./.test(shownText(from)), 10_000, 'nothing changed');
+  await sleep(1000);
 
   assert.doesNotMatch(await log.settled(), /grant|thesis|budget|bank|institute/i, 'no words in the log');
 } finally {
