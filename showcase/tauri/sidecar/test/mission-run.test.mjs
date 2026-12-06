@@ -123,7 +123,7 @@ try {
   for (const p of pages(from)) assert.doesNotMatch(JSON.stringify(p), /couldn't be built/, `${p.id} builds`);
   { // round 2, item 2: the Tools page, from the sidecar's own tools: every tool has a row, and every row a tool
     const boxes = pages(from).filter((x) => x.id === 'tools').at(-1).columns.flat(), cat = boxes.find((b) => b.title === 'The catalogue');
-    assert.ok(cat && !cat.tone && /^Every tool has a row, and every row a tool \(53 rows\)\.$/.test(cat.note), `the catalogue and the tools agree (${JSON.stringify(cat)})`);
+    assert.ok(cat && !cat.tone && /^Every tool has a row, and every row a tool \(54 rows\)\.$/.test(cat.note), `the catalogue and the tools agree (${JSON.stringify(cat)})`);
     assert.match(pages(from).filter((x) => x.id === 'tools').at(-1).lead, /to forget one, go to Settings, under Your wordings\.$/, 'where a wording is forgotten');
     assert.match(boxes.find((b) => b.title === 'What is sent').rows[0].v, /^27 tools, about [\d,]+ tokens$/, 'Claude\'s core set and the look-up (round 2, item 3)');
     assert.match(boxes.find((b) => b.title === 'What is sent').rows[1].v, /^20 tools, about [\d,]+ tokens$/, 'through the look-up');
@@ -134,7 +134,7 @@ try {
   { const box = () => pages(from).filter((p) => p.id === 'models').at(-1)?.columns.flat().find((x) => x.title === 'The last request, in seconds');
     const until = Date.now() + 12_000; while (!box() && Date.now() < until) { tell({ type: 'mission_page', page: 'models' }); await sleep(1000); }
     const b = box();
-    assert.ok(b, 'the typed request before: its timing, kept in memory with measuring off'); assert.match(b.note, /^Claude, at \d\d:\d\d\. Typed, so there is no hearing time\./);
+    assert.ok(b, 'the typed request before: its timing, kept in memory with measuring off'); assert.match(b.note, /^Claude, thought \(low\), at \d\d:\d\d\. Typed, so there is no hearing time\./); // round 3, item 3, step 1: the level it thought at
     assert.ok(!/ timing \{/.test(await log.settled()), 'and not written to the log'); }
   const pv = pages(from).find((p) => p.id === 'privacy');
   assert.match(JSON.stringify(pv), /1 people, 1 projects/); assert.ok(!/Alice Example|Project Zebra/.test(JSON.stringify(pages(from))), 'never a masked word');
@@ -207,7 +207,7 @@ try {
     assert.ok(!ids.includes('panel'), 'no Open Panel…');
     assert.deepEqual(menuNow().find((i) => i.id === 'moved_head'), { id: 'moved_head', label: 'Set in settings.json', enabled: false });
     assert.ok(ids.indexOf('moved_head') > ids.indexOf('sound') && ids.indexOf('actions') > ids.indexOf('moved_head'), 'under the heading, after the menu\'s own switches');
-    assert.deepEqual(menuNow().find((i) => i.id === 'models').items.map((i) => [i.id, i.checked]).find(([id]) => id === 'model:anthropic:claude-haiku-5-5'), ['model:anthropic:claude-haiku-5-5', true], 'Claude\'s models, the current one ticked');
+    assert.deepEqual(menuNow().find((i) => i.id === 'models').items.map((i) => [i.id, i.checked]).find(([id]) => id === 'choose:claude-haiku-5-5'), ['choose:claude-haiku-5-5', true], 'the models settings.json lists, the current one ticked (round 3, item 3, step 1)');
     assert.deepEqual(menuNow().find((i) => i.id === 'actions'), { id: 'actions', label: 'Allow File Edits & Commands', checked: false, enabled: false });
     const f = out.length; tell({ type: 'mission_page', page: 'settings' });
     await waitFor(() => pages(f).length > 0, 3000, 'the Settings page');

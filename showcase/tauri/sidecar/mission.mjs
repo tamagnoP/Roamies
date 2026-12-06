@@ -6,6 +6,11 @@
 // module builds each page from a snapshot of what the sidecar already knows (`src`, gathered by sidekick.mjs) and
 // imports nothing that can reach a model, the network or a file it would write (test/mission.test.mjs checks its
 // imports: none). Every page is worded here, by code.
+//
+// Round 3, item 3, step 1 (feature 48, guarantee 11's third control of its own): the chooser, on the Models and voice
+// page. It sets which of the models listed in settings.json (models.choices) answers, and the thinking level, as the
+// menu does; what it writes is state.json only, it sends nothing and makes no request, and a model not listed there
+// can't be chosen (sidekick.mjs chooseModel and chooseThinking check it again).
 
 export const PAGES = Object.freeze(['overview', 'today', 'privacy', 'models', 'pi', 'memory', 'tools', 'safeguards', 'settings']);
 export const TITLES = Object.freeze({ overview: 'Overview', today: 'Today', privacy: 'Privacy', models: 'Models and voice', pi: 'Pi', memory: 'Memory', tools: 'Tools', safeguards: 'Safeguards', settings: 'Settings' });
@@ -14,7 +19,7 @@ export const TITLES = Object.freeze({ overview: 'Overview', today: 'Today', priv
 export const TIMED = Object.freeze(new Set(['overview', 'today', 'models']));
 export const TEST_LINE = 'This is how I sound. Mission Control asked for a test line.';
 /** Controls that change something; everything else only shows, copies or opens. */
-export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'test_line', 'show_private', 'hide_private', 'open']);
+export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set']);
 /** What "Open …" may open: Roamies' own files and folders only, by name (the page never sends a path). */
 export const OPENABLE = Object.freeze(['settings', 'reference', 'logs', 'records', 'local-only', 'daily']);
 
@@ -280,8 +285,23 @@ const ROUTE = { claude: 'Claude', 'local': 'the local model', 'local-private': '
 function lastRequest(tm) {
   const bars = [['hearing', secs(tm.hearing)], ['reading the prompt', secs(tm.reading)], ['the reply', secs(tm.reply)], ['voice', secs(tm.voice)]].filter(([, v]) => v != null);
   const total = secs(tm.toFirstSound);
-  const where = ROUTE[tm.route] ?? 'Claude';
+  const where = `${ROUTE[tm.route] ?? 'Claude'}${tm.thinking ? `, thought (${tm.thinking})` : ''}`;
   return { title: 'The last request, in seconds', bars, note: `${where}${tm.at ? `, at ${hm(tm.at)}` : ''}. ${total != null ? `From the end of your words to the first spoken word: ${total} s.` : tm.hearing == null ? 'Typed, so there is no hearing time.' : 'Not spoken back.'} Kept in memory only, never written.` };
+}
+const LEVELS = Object.freeze(['off', 'low', 'medium', 'high']);
+const LEVEL_LABELS = Object.freeze({ off: 'Off', low: 'Low', medium: 'Medium', high: 'High' });
+/** Round 3, item 3, step 1: the chooser. Each model settings.json lists, where a request goes with it, and Use; the
+ *  thinking levels up to the ceiling. */
+function chooser(c) {
+  if (!c) return { title: 'Choose the model', note: 'settings.json can\'t be used, so nothing can be chosen.' };
+  const ceiling = LEVELS.indexOf(c.ceiling);
+  return {
+    title: 'Choose the model',
+    items: c.entries.map((e) => ({ text: e.name, sub: `${e.where === 'this Mac' ? 'this Mac, nothing sent out' : `sent to ${e.where}`}${e.usable ? '' : e.where === 'this Mac' ? ' · off (local.address)' : ' · not signed in'}`, ...(e.entry === c.chosen ? { tag: 'chosen', tone: 'accent' } : {}),
+      actions: [act('model_choose', 'Use', { id: e.entry, disabled: e.entry === c.chosen || !e.usable })] })),
+    note: `Thinking: ${c.thinking}. Every day: ${c.everyday}, at most ${c.ceiling}; "think it through" asks for ${c.effort} once (models in settings.json). Only the models settings.json lists can be chosen; this writes state.json and sends nothing.`,
+    actions: LEVELS.map((l, i) => act('thinking_set', LEVEL_LABELS[l], { id: l, ...(l === c.thinking ? { tone: 'accent' } : {}), disabled: i > ceiling || l === c.thinking })),
+  };
 }
 function models(s) {
   const tm = s.timing;
@@ -289,8 +309,9 @@ function models(s) {
     lead: 'Who answers, who speaks, and how long it takes.',
     columns: [
       [
+        chooser(s.chooser),
         { title: s.answering ?? 'Claude', rows: [row('Model', s.model ?? 'not signed in'), row('Reached through', s.reach ?? ''), row('Conversation', s.conversation ?? '', { mono: true })] },
-        ((l) => ({ title: `Local model · ${l.word}`, rows: [row('Model', l.model), row('Where', l.where, { mono: true }), row('Used when', 'Claude can\'t be reached, or private mode'), row('Last used', s.local?.last && dayOf(s.local.last) === dayOf(s.now) ? hm(s.local.last) : 'not today')], note: l.means }))(localState(s)),
+        ((l) => ({ title: `Local model · ${l.word}`, rows: [row('Model', l.model), row('Where', l.where, { mono: true }), row('Used when', 'chosen, Claude can\'t be reached, or private mode'), row('Last used', s.local?.last && dayOf(s.local.last) === dayOf(s.now) ? hm(s.local.last) : 'not today')], note: l.means }))(localState(s)),
         ...(tm ? [lastRequest(tm)] : []),
       ],
       [

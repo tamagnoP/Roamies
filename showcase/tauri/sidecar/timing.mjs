@@ -42,11 +42,11 @@ export function createTiming({ on = () => false, log = () => {}, now = () => Dat
       mine.timer = timers.set(() => { if (t === mine) self.finish(meta); }, soundWaitMs);
     },
     /** One line, numbers and tool names only. */
-    finish({ route = 'claude', tools = [], tokens = null } = {}) {
+    finish({ route = 'claude', tools = [], tokens = null, thinking = null } = {}) {
       if (t?.timer) timers.clear(t.timer);
       if (!t) return null;
       const d = (a, b) => (t[a] != null && t[b] != null ? t[b] - t[a] : null);
-      const line = { route, hearing: d('speechEnd', 'heard'), ready: d('heard', 'sent'), reading: d('sent', 'firstText'), voice: d('firstText', 'firstSound'), toFirstSound: d('speechEnd', 'firstSound'), reply: d('firstText', 'replied'), tools: [...tools].slice(0, 20).map((x) => String(x).slice(0, 40)), ...(tokens ? { tokens } : {}) };
+      const line = { route, hearing: d('speechEnd', 'heard'), ready: d('heard', 'sent'), reading: d('sent', 'firstText'), voice: d('firstText', 'firstSound'), toFirstSound: d('speechEnd', 'firstSound'), reply: d('firstText', 'replied'), tools: [...tools].slice(0, 20).map((x) => String(x).slice(0, 40)), ...(tokens ? { tokens } : {}), ...(['low', 'medium', 'high'].includes(thinking) ? { thinking } : {}) };
       last = Object.freeze({ ...line, tools: Object.freeze(line.tools), at: now() }); t = null;
       if (!on()) return null;
       log('timing', line);

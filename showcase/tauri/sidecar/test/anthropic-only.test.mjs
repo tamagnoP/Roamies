@@ -165,7 +165,9 @@ assert.match(side, /function oauthLogin\(provider, via, id = [^\n]*\{ return net
 assert.match(side, /function apiKeyLogin\(id, given, via\) \{ return netguard\.withRoute\('sign-in', \(\) => apiKeyLoginRun\(id, given, via\)\); \}\nasync function apiKeyLoginRun\(id, given, via\) \{\n  if \(!gate\.allows\(id, 'key'\)\) return refuseOther\(via, 'key', id\);\n  const key = /, 'a key is refused before it is asked for or stored');
 assert.match(side, /await auth\.setCredentials\(gate\.entry\(id\)\.id, \{ accessToken: key\.trim\(\), refreshToken: '', expiresAt: [^,]+ \}\);/, 'a key is stored under the list\'s entry, with no address of its own');
 assert.equal((side.match(/auth\.setCredentials\(/g) ?? []).length, 1, 'nothing else stores a credential');
-assert.match(side, /if \(!gate\.allowsModel\(p, model, getModelsForProvider\)\) return refuseOther\('menu', 'model'\);\n    config\.model = model;/, 'a model is refused unless it is one of a listed provider\'s own');
+assert.match(side, /if \(!gate\.allowsModel\(p, model, getModelsForProvider\)\) return refuseOther\('menu', 'model'\);\n    const line = chooseModel\(model, 'menu'\);/, 'a model is refused unless it is one of a listed provider\'s own');
+// round 3, item 3, step 1: every choice (the menu, Mission Control, the phrases) goes through chooseModel, which checks the gate too
+assert.match(side, /if \(isClaude\(entry\) && !gate\.allowsModel\(PROVIDER, entry, getModelsForProvider\)\) \{ refuseOther\(/);
 assert.match(side, /else if \(id\.startsWith\('login:'\)\) oauthLogin\(id\.slice\(6\), 'menu'\);\n  else if \(id\.startsWith\('key:'\)\) apiKeyLogin\(id\.slice\(4\), undefined, 'menu'\);/);
 assert.match(side, /m\.type === 'ob_login'\) oauthLogin\(String\(m\.provider \?\? ''\), 'guide', /);
 assert.match(side, /m\.type === 'ob_apikey'\) apiKeyLogin\(String\(m\.provider \?\? ''\), String\(m\.key \?\? ''\), 'guide'\)/);

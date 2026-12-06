@@ -14,7 +14,13 @@ const no = (r, why) => assert.deepEqual(r, { ok: false, why });
 // a booking: every piece, in the forms code accepts
 const book = { title: 'Data cleaning', date: '2026-11-30', start: '15:00', minutes: 60 };
 ok(check('schedule_block', book, 'Data cleaning', 'Shall I book "Data cleaning" on Monday at 3 pm for an hour, sir?'), 'Shall I book "Data cleaning" on Monday at 3 pm for an hour?');
-ok(check('schedule_block', book, 'Data cleaning', 'Book "Data cleaning" on Monday 30 November, 15:00 for 1 hour?'));
+// the owner, 2026-12-06: the clipped form is not used: the bubble's own question, or a sentence starting with the bare verb
+no(check('schedule_block', book, 'Data cleaning', 'Book "Data cleaning" on Monday 30 November, 15:00 for 1 hour?'), 'clipped');
+no(check('schedule_block', book, 'Data cleaning', 'Okay, put "Data cleaning" on the calendar on Monday at 3 pm for an hour?'), 'clipped');
+no(check('schedule_block', book, 'Data cleaning', 'Shall I book "Data cleaning" on Monday 30 November, 15:00 for 1 hour?', { bubble: 'Shall I book "Data cleaning" on Monday 30 November, 15:00 for 1 hour?' }), 'clipped');
+no(check('schedule_block', book, 'Data cleaning', 'Sir, Book "Data cleaning" on Monday 30 November, 15:00 for 1 hour?', { bubble: 'Book "Data cleaning" on Monday 30 November, 15:00 for 1 hour?' }), 'clipped');
+ok(check('schedule_block', book, 'Data cleaning', '"Data cleaning" on Monday at 3 pm for an hour: shall I book it?', { bubble: 'Book "Data cleaning" on Monday 30 November, 15:00 for 1 hour?' }));
+ok(check('schedule_block', { ...book, title: 'Book club' }, 'Book club', '"Book club" on Monday at 3 pm for an hour: shall I put it in?'), undefined);
 ok(check('schedule_block', book, 'Data cleaning', 'Sir, shall I put data cleaning on the calendar on the 30th at 3 o\'clock for sixty minutes?'), 'Shall I put data cleaning on the calendar on the 30th at 3 oclock for sixty minutes?'.replace('oclock', 'o\'clock'));
 ok(check('schedule_block', book, 'Data cleaning', 'Shall I block Monday from 3 pm to 4 pm for Data cleaning?', { args: { ...book, minutes: undefined, end: '16:00' }, given: { ...book, minutes: undefined, end: '16:00' } }));
 ok(check('schedule_block', { title: 'Poster printing', date: '2026-11-26', start: '09:00', end: '10:00' }, 'Poster printing', 'Shall I put "Poster printing" in tomorrow from 9 to 10?'));
@@ -55,7 +61,8 @@ ok(check('schedule_block', book, 'Data cleaning', 'May I book Data cleaning on M
 ok(check('update_commitment', { id: 't5', status: 'dropped' }, 'Thesis chapter 2', 'Shall I drop "Thesis chapter 2"?'));
 // the other actions
 ok(check('update_commitment', { id: 'k3f9', status: 'done' }, 'Budget review', 'Shall I mark Budget review as done?'));
-ok(check('update_commitment', { id: 'k3f9', status: 'done' }, 'Budget review', 'Tick off "Budget review"?'));
+no(check('update_commitment', { id: 'k3f9', status: 'done' }, 'Budget review', 'Tick off "Budget review"?'), 'clipped');
+ok(check('update_commitment', { id: 'k3f9', status: 'done' }, 'Budget review', 'Shall I tick off "Budget review"?'));
 no(check('update_commitment', { id: 'k3f9', status: 'done' }, 'Budget review', 'Shall I drop Budget review?'), 'verb');
 no(check('update_commitment', { id: 'p2x7', status: 'dropped' }, 'Grant report draft', 'Grant report draft is dropped now, all right?'), 'claim');
 ok(check('update_commitment', { id: 'p2x7', due: '2026-11-27' }, 'Grant report draft', 'Shall I make Grant report draft due on Friday?'));
@@ -66,13 +73,15 @@ no(check('move_block', { todo: 'k3f9', start: '17:00' }, 'Budget review', 'Shall
 ok(check('unschedule_block', { todo: 'p2x7' }, 'Grant report draft', 'Shall I take Grant report draft off the calendar?'));
 no(check('unschedule_block', { todo: 'p2x7' }, 'Grant report draft', 'Shall I take Grant report draft off the calendar for today?'), 'extra');
 ok(check('remember_commitment', { text: 'call Anna', kind: 'reminder', due: '2026-11-25T14:25' }, 'call Anna', 'Shall I remind you to call Anna at 14:25?'));
-ok(check('remember_commitment', { text: 'call Anna', kind: 'reminder', due: '2026-11-25T14:25' }, 'call Anna', 'Remind you at 2:25 pm to call Anna?'));
+no(check('remember_commitment', { text: 'call Anna', kind: 'reminder', due: '2026-11-25T14:25' }, 'call Anna', 'Remind you at 2:25 pm to call Anna?'), 'clipped');
+ok(check('remember_commitment', { text: 'call Anna', kind: 'reminder', due: '2026-11-25T14:25' }, 'call Anna', 'Call Anna at 2:25 pm: shall I remind you?'));
 no(check('remember_commitment', { text: 'call Anna', kind: 'reminder', due: '2026-11-25T14:25' }, 'call Anna', 'Shall I remind you to call Anna in 20 minutes?'), 'start');
 ok(check('remember_commitment', { text: 'finish the slides', due: '2026-11-27' }, 'finish the slides', 'Shall I add "finish the slides" to your list, due Friday?'));
 no(check('remember_commitment', { text: 'finish the slides', due: '2026-11-27' }, 'finish the slides', 'Shall I remind you to finish the slides on Friday?'), 'verb');
 // every reason is named, and nothing else
-assert.ok(['none', 'placed', 'form', 'long', 'title', 'verb', 'day', 'start', 'length', 'extra', 'other', 'path', 'masked', 'claim', 'kind', 'no'].every((w) => WHY.includes(w)));
+assert.ok(['none', 'placed', 'form', 'long', 'clipped', 'title', 'verb', 'day', 'start', 'length', 'extra', 'other', 'path', 'masked', 'claim', 'kind', 'no'].every((w) => WHY.includes(w)));
 assert.match(ASK_FIELD, /^How you would ask him for a yes to exactly this call/);
+assert.ok(ASK_FIELD.includes('a sentence that is the bare action ("Book …?") is not used'), 'the field says the clipped form is not used');
 
 // the sidecar: Claude's route only, the bubble keeps code's question, and the field is never part of the call
 {

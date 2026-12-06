@@ -36,13 +36,13 @@ export function shortModel(m) {
 }
 const n = (x) => (Number.isFinite(+x) && +x > 0 ? Math.round(+x) : 0);
 /** One ledger line from what a caller knows: only numbers, names and the kind; anything else is dropped. */
-export function ledgerLine({ t = Date.now(), kind, where = 'provider', provider = '', model = '', tokens = {}, estimate = null, marked = 0, screenshots = 0, photos = 0, windowTexts = 0, fileTexts = 0, fileChars = 0, noteTexts = 0, noteChars = 0, swaps = 0, swapsBack = 0, private: priv = false }) {
+export function ledgerLine({ t = Date.now(), kind, where = 'provider', provider = '', model = '', tokens = {}, estimate = null, marked = 0, screenshots = 0, photos = 0, windowTexts = 0, fileTexts = 0, fileChars = 0, noteTexts = 0, noteChars = 0, swaps = 0, swapsBack = 0, private: priv = false, thinking = null }) {
   if (!KINDS.includes(kind)) throw new Error(`no ledger kind ${kind}`);
   const tok = { new: n(tokens.new), cacheRead: n(tokens.cacheRead), cacheWrite: n(tokens.cacheWrite), out: n(tokens.out) };
   // Round 2 (the owner, 2026-12-03): the part of tokens that is an estimate, for a model call stopped before the provider
   // reported its count (estimateCall); only on a line that has one.
   const est = estimate && (n(estimate.new) || n(estimate.out)) ? { estimate: { calls: Math.max(1, n(estimate.calls)), new: Math.min(n(estimate.new), tok.new), out: Math.min(n(estimate.out), tok.out) } } : {};
-  return { t, kind, where: where === 'mac' ? 'mac' : 'provider', provider: String(provider).slice(0, 40), model: shortModel(model).slice(0, 80), tokens: tok, captures: { marked: n(marked), screenshots: n(screenshots), photos: n(photos) }, windowTexts: n(windowTexts), fileTexts: n(fileTexts), fileChars: n(fileChars), noteTexts: n(noteTexts), noteChars: n(noteChars), swaps: n(swaps), swapsBack: n(swapsBack), private: !!priv, ...est };
+  return { t, kind, where: where === 'mac' ? 'mac' : 'provider', provider: String(provider).slice(0, 40), model: shortModel(model).slice(0, 80), tokens: tok, captures: { marked: n(marked), screenshots: n(screenshots), photos: n(photos) }, windowTexts: n(windowTexts), fileTexts: n(fileTexts), fileChars: n(fileChars), noteTexts: n(noteTexts), noteChars: n(noteChars), swaps: n(swaps), swapsBack: n(swapsBack), private: !!priv, ...est, ...(['low', 'medium', 'high'].includes(thinking) ? { thinking } : {}) }; // thinking: round 3, item 3, step 1, the level a request on Claude's route thought at (none: off)
 }
 /** Round 2 (the owner, 2026-12-03, answer 3 (c)): a model call on the API route stopped before the provider reported its
  *  tokens (Stop, stand down, a new request, the two-minute limit), estimated as gg-agent estimates its own retries:

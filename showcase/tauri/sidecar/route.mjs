@@ -11,6 +11,8 @@
 //   - No automatic fallback otherwise: the local model failing never sends a request to the provider, and a reply
 //     the provider has begun is never taken over.
 //   - Asks for pi, the screen, drawing or clicking are refused on the local route by a code-worded line.
+//   - Chosen (round 3, item 3, step 1): with the local model chosen (models.mjs), every request goes to it, as it does
+//     offline; it isn't private mode. Off (no local.address): nothing is sent anywhere.
 import { plainNum } from './answers.mjs';
 import { SMALL_WORDS, afterSmall, phraseWords, saidAlone } from './phrases.mjs';
 
@@ -50,6 +52,7 @@ export function cantLocally(text) {
 
 export const SWITCH_OFFLINE = 'Claude can\'t be reached, so the local model on this Mac is answering.';
 export const SWITCH_PRIVATE = 'Private: the local model on this Mac is answering, and nothing goes to Claude.';
+export const SWITCH_CHOSEN = 'The local model on this Mac is answering, as you chose.';
 export const PRIVATE_ON = 'Private mode is on: the local model on this Mac answers, and nothing goes to Claude until you say "back to Claude".';
 export const PRIVATE_OFF = 'Private mode is off.';
 export const BACK_AGAIN = 'Claude is answering again.';
@@ -57,11 +60,12 @@ export const LOCAL_TAG = 'local';
 export const PRIVATE_TAG = 'local · private';
 
 /** Where a request goes. privateMode: the mode is on; privateThis: this request is private; offline: the shell says
- *  the Mac has no network; local: loadSettings().local. → 'local' | 'claude' | 'none' (private, and the local model is
- *  off: nothing is sent anywhere). */
-export function routeFor({ privateMode = false, privateThis = false, offline = false, local = {} }) {
+ *  the Mac has no network; local: loadSettings().local; chosen: 'local' when the local model is the one chosen.
+ *  → 'local' | 'claude' | 'none' (private or chosen, and the local model is off: nothing is sent anywhere). */
+export function routeFor({ privateMode = false, privateThis = false, offline = false, local = {}, chosen = 'claude' }) {
   const on = !!local.address;
   if (privateMode || privateThis) return on ? 'local' : 'none';
+  if (chosen === 'local') return on ? 'local' : 'none';
   if (offline && on && local.whenOffline) return 'local';
   return 'claude';
 }
@@ -85,7 +89,7 @@ export function createAnnouncer() {
     before(route, why = '') {
       if (route === 'claude') { const was = last; last = 'claude'; lastWhy = ''; return was === 'local' ? BACK_AGAIN : ''; }
       if (route !== 'local') return '';
-      const line = last !== 'local' || lastWhy !== why ? (why === 'private' ? SWITCH_PRIVATE : SWITCH_OFFLINE) : '';
+      const line = last !== 'local' || lastWhy !== why ? (why === 'private' ? SWITCH_PRIVATE : why === 'chosen' ? SWITCH_CHOSEN : SWITCH_OFFLINE) : '';
       last = 'local'; lastWhy = why;
       return line;
     },

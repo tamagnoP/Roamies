@@ -58,7 +58,7 @@ for (const r of ROWS.filter((x) => x.group)) assert.ok(LOCAL_NAMES.includes(r.na
 assert.deepEqual(SERVER_NAMES, ROWS.filter((r) => r.kind === 'server').map((r) => r.name));
 // the phrases answered by code with no tool and no meaning key have action rows of their own (the owner, 2026-12-03)
 assert.deepEqual(ROWS.filter((r) => r.kind === 'action' && !r.meaning).map((r) => r.name), [...PHRASE_ACTIONS]);
-assert.equal(ROWS.length, 53);
+assert.equal(ROWS.length, 54);
 // the check: a tool with no row, a row with no tool
 assert.deepEqual(check({ claude: [...ROWS.filter((r) => r.kind === 'tool').map((r) => r.name), 'new_tool'] }).missing, ['new_tool'], 'a tool with no row');
 assert.deepEqual(check({ claude: ROWS.filter((r) => r.kind === 'tool' && r.name !== 'draw').map((r) => r.name) }).extra, ['draw'], 'a row with no tool');
@@ -92,7 +92,8 @@ assert.deepEqual(snap.local, { tools: 14, tokens: tokensOf(LITE_TOOLS.reduce((a,
   assert.match(side, /if \(by === 'phrase' \|\| by === 'typed'\) codeUsed\('stand_down'\);/);
   assert.match(side, /if \(!ask \|\| !company\.enabled\(\)\) return false;\n\s*codeUsed\('company'\);/);
   assert.match(side, /if \(pa\?\.mode \|\| pa\?\.back\) codeUsed\('private_mode'\);/);
-  assert.equal((side.match(/codeUsed\('/g) ?? []).length, 5);
+  assert.match(side, /if \(use\) \{ codeUsed\('use_model'\);/); // round 3, item 3, step 1
+  assert.equal((side.match(/codeUsed\('/g) ?? []).length, 6);
   assert.match(mission, /lead: `[^`]*\$\{FORGET_WHERE\}`/);
   assert.doesNotMatch(mission.slice(mission.indexOf('function toolsPage'), mission.indexOf('function toolsPage') + 4000).split('\n}\n')[0], /wording_forget/, 'no Forget on the Tools page');
 }

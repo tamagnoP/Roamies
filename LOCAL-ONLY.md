@@ -298,7 +298,7 @@ something, is not run on defaults. Until it is fixed:
 characters, has no letter, has a quotation mark, is a stand-in's own word, an unknown group, a group that isn't a
 list, an `also` that isn't a list or has such a form, more entries than `limits.maskEntries`), `masking`, `neverLook`,
 `sandbox`, `readOnly`, `toolFoldersOff`, `findLeaveOut`, `files`, `fileContents`, `findAnywhere`, `findDrives`,
-`autoSendReadOnly`, `editYesByVoice`, every part of `local` and `local.start`, every part of `standDown`, `company` and `company.on`, `claude`, `claude.confirmChanges` and `claude.wordQuestions`, `piUpdates`, `maxMinutes`,
+`autoSendReadOnly`, `editYesByVoice`, every part of `local` and `local.start`, every part of `standDown`, `company` and `company.on`, `claude`, `claude.confirmChanges` and `claude.wordQuestions`, every part of `models`, `piUpdates`, `maxMinutes`,
 `keepLogsDays`, `autoListenQuestions`, `allowActions`, `muteWhileTalking`, `talkKeys`, `limits.maskEntries`, `limits.fileReadChars`, `limits.localFileChars`,
 `limits.filesPerRequest`, `limits.piReplyChars`, `limits.piStatements`, `limits.piStatementChars`, and `limits` itself
 when it isn't an object. In a list among them, one entry that can't be used refuses the file. A duplicate on the
@@ -354,6 +354,8 @@ wrong value gets a notice and its default.
   "standDown": { "phrase": "stand down", "shortcut": "Control+Alt+Period", "endsAtDayTurn": true, "waitSeconds": 1.5 },
   "company": { "on": true },
   "claude": { "confirmChanges": true, "wordQuestions": true },
+  "models": { "choices": ["claude-fable-5-1", "claude-opus-5-5", "claude-opus-5-5-fast", "claude-sonnet-5-5", "claude-haiku-5-5"],
+              "default": "claude-haiku-5-5", "thinking": "low", "thinkingCeiling": "high", "thinkingEffort": "medium" },
   "selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 },
   "layingOut": { "on": true, "minutesBefore": 5, "spokeMinutes": 15 },
   "welcomeBack": { "on": true, "afterMinutes": 30 },
@@ -781,8 +783,9 @@ running behind it.
   | Stop pi now | the same as Stop |
   | Dealt with, Let go | closes an open item, one ticked line in today's note, as today |
   | Forget | removes one remembered fact, after a yes in the window |
-  | Keep | on the old facts' box: brings a fact set aside back, or keeps a lasting one off the list for 90 days; writes memory.json only (the owner, 2026-11-30; one of guarantee 11's two controls of their own, see "Memory") |
+  | Keep | on the old facts' box: brings a fact set aside back, or keeps a lasting one off the list for 90 days; writes memory.json only (the owner, 2026-11-30; one of guarantee 11's three controls of their own, see "Memory") |
   | Say a test line | says one fixed line ("This is how I sound. …") |
+  | Use, Off / Low / Medium / High | the chooser, on Models and voice (round 3, item 3, step 1; one of guarantee 11's three controls of their own, see "Choosing the model"): the same as the menu's Model list and Thinking; writes `state.json` only (`models.chosen`, `models.thinking`) |
   | Show them here | shows the private to-dos' and notes' titles in this window only; hidden again on Hide them, when the window closes, or when a call starts (the microphone check `quietInCalls` uses, whether or not that setting is on) |
   | Open …, Show in Finder | Roamies' own files by name only, through `checkOwnOpen` in safety.mjs: settings.json and the reference (opened in their app), LOCAL-ONLY.md (shipped beside the sidecar), the logs and pi's records folders and the day's note (shown in Finder only) |
   | Copy | the undo command of the last hand-off that can edit. Roamies never runs it (guarantee 2) |
@@ -839,12 +842,13 @@ and the panel never exist side by side.
   | Part | Items |
   |---|---|
   | Basics | Open Mission Control, Show, Ask…, Ask About an Area…, Show List, New Chat, Stop |
-  | Claude | Claude Model (Claude's models, the one in use ticked), Sign In… (the setup guide: Claude's sign-in or an Anthropic API key) |
+  | Claude | Model (the models settings.json lists in `models.choices`, the one chosen ticked; round 3, item 3, step 1), Thinking (Off, Low, Medium, High; above `models.thinkingCeiling` greyed), Sign In… (the setup guide: Claude's sign-in or an Anthropic API key) |
   | Switches (ticked when on) | Spoken Replies, Sound Cues, Open at Login |
   | Set in settings.json (greyed, ticked when on; queue item 5) | Talk Keys, Mute Mac While Talking, Auto-Listen, Allow File Edits & Commands |
   | The rest | Show Logs, Save Diagnostics…, the update item when one is out, Quit Roamies |
 
-  The menu's own switches write `sidekick.json`, as they did from the panel; nothing writes `settings.json`. The
+  The menu's own switches write `sidekick.json`, as they did from the panel; Model and Thinking write `state.json`
+  (see "Choosing the model"); nothing writes `settings.json`. The
   greyed four are set in settings.json only (see `talkKeys`).
 - **Mission Control's Settings page** shows the switches' values in two boxes, "In settings.json" and "In the
   menu", with no controls. While one of the four isn't in the file yet, the first box says which.
@@ -858,7 +862,7 @@ and the panel never exist side by side.
   gone), the Ken Kai links (the credit is in Mission Control's About) and the Wayland Copy buttons (the setup guide
   still has them; Linux is not worked on).
 - **The words Roamies says** about where things are now point to the menu or the setup guide ("Sign in again in
-  the setup guide (Sign In… in my menu bar icon's menu).", "Pick another one in the Claude Model list in my menu bar
+  the setup guide (Sign In… in my menu bar icon's menu).", "Pick another one in the Model list in my menu bar
   icon's menu."), and the model's description of the app names Mission Control and the menu instead of the panel.
 - `roamies --panel` (bound to keys on Wayland) opens Mission Control. The global Esc closes Mission Control when it
   has the keyboard.
@@ -1492,7 +1496,7 @@ take. At most 50 are kept, the oldest unused dropped first.
 - **Where:** `state.json`, `"wordings"`: the words, the action, when learned, how often used; `"wordingsAsked"`: the
   keys of the wordings asked about in the last 30 days.
 - **Mission Control:** Settings → "Your wordings", each with Forget (asked first). That control has no bubble, phrase
-  or tool for a twin: it takes the wording out of `state.json` and does nothing else (one of guarantee 11's two controls of their own).
+  or tool for a twin: it takes the wording out of `state.json` and does nothing else (one of guarantee 11's three controls of their own).
 - **Recorded:** `meaning {action, by}` (by: exact, near, alternative, learned), `meaning_unsure {why}`,
   `phrase_tool {tool}`, `wording_asked {action, yes}`, `wording_learned {action}`, `wording_used {action}`,
   `wording_forgotten {action}`. Never the words.
@@ -1705,7 +1709,7 @@ decided by code (`facts.mjs`). Nothing here makes a request or sends anything.
   many"), the facts saved over 60 days ago and not sent for 60 days, and look-alike pairs. It shows from the 1st of
   each month, or 30 days after it was last gone through (nothing left on it), and at once the first time. **Keep**
   brings a fact set aside back, without its tie; a kept fact isn't listed again for 90 days. It writes memory.json
-  only, sends nothing and makes no request (one of guarantee 11's two controls of their own). **Forget** deletes for good, after
+  only, sends nothing and makes no request (one of guarantee 11's three controls of their own). **Forget** deletes for good, after
   a yes in the window.
 - **Open items** get the same rules: the names on disk, no new one about testing, and an existing one about testing
   marked (not handed over; asked about at the next evening review, Keep it or Let it go). An item whose date has
@@ -1949,7 +1953,9 @@ provider. They do when you ask about them, not with every request:
     the length are all there; nothing else is (no other number, time, day, month or date, no other to-do's title, no
     path or web address, no word on your masking list outside the title); one sentence ending in "?", within
     `limits.spokenQuestionChars`; nothing that says it is done already; no other kind of question ("which", "when",
-    "or"…); no word of the no family. Your name and form of address are taken out of it and added back by the clock.
+    "or"…); no word of the no family; not the clipped form, neither the bubble's own question nor a sentence that starts
+    with the bare verb ("Book …?", "Take … off the calendar?"; the owner, 2026-12-06, logged with why `clipped`), and
+    the field's description says so. Your name and form of address are taken out of it and added back by the clock.
     Otherwise code's question is said. The activity log's `question_worded` has the tool, who worded what was said
     (`model` or `code`) and, for code, why in one word; never the words. The field is never part of the call, and the
     local route never has it. Like `tools.core`, the tool list is the conversation's: a change takes effect from the
@@ -2782,7 +2788,8 @@ Venice.ai by API key (feature 46, planned after part (b); nothing built for it y
 - **One provider in use.** `PROVIDER` (`'anthropic'`) is the list's entry every request is routed to. Every request is routed to it:
   the chat (the claude program, or Anthropic's API with a key), the side calls, the context window and the ledger.
   sidekick.json's `provider` is no longer read, and goes at its next save.
-- **The model is always one of Anthropic's,** from gg-core's list for Anthropic: the saved one, else
+- **Claude's model is always one of Anthropic's,** from gg-core's list for Anthropic: the one chosen (see "Choosing the
+  model"; before round 3, item 3, the one sidekick.json saved), else
   `claude-haiku-5-5` (the default it already had), else the first of Anthropic's that can run. A sidekick.json that
   named another provider's model starts on Claude's, and says so once ("Roamies works with Anthropic only now, so
   I've switched to Claude Haiku 5.5."; logged `model_reset {signedIn}`). If Roamies isn't signed in to Anthropic, the
@@ -2823,6 +2830,55 @@ Venice.ai by API key (feature 46, planned after part (b); nothing built for it y
     (a stand-in, key only) changes no answer about anything else, and the gate's source.
   - `test/anthropic-only-run.test.mjs` runs the real sidecar and sends 13 hand-written messages for other providers:
     all are refused, and nothing is stored or opened.
+
+## Choosing the model (round 3, item 3, step 1; feature 48; the owner, 2026-12-06)
+
+settings.json says which models may be chosen; `state.json` says which one is chosen now. Venice (feature 46) comes
+in step 4; nothing of it is built, and a `"venice:…"` entry is refused.
+
+- **`models` in settings.json** (protecting: a wrong value refuses requests, named):
+
+  | Part | Default | What it is |
+  |---|---|---|
+  | `choices` | Anthropic's models in gg-core's list | The models that can be chosen: Anthropic's ids, and `"local"` for the local model as `local` sets it (only while `local.address` is set). At most 20, none twice. |
+  | `default` | `"claude-haiku-5-5"` | The one used until another is chosen; one of `choices`. Not written: the first of `choices`. |
+  | `thinking` | `"low"` | The everyday thinking level: `"off"`, `"low"`, `"medium"` or `"high"`. `"low"` is what every request had before; it stays so until the owner sets it after the measurement of off against low. |
+  | `thinkingCeiling` | `"high"` | No level above it is used: a level above it is used at it, and the chooser greys the levels above. |
+  | `thinkingEffort` | `"medium"` | The level a thinking phrase asks for, one request at a time (`"low"`, `"medium"` or `"high"`), under the ceiling and never below the everyday level. |
+
+- **`state.json` → `models`:** `chosen` and `thinking`, written only by the chooser: Mission Control's Models and voice
+  page (one of guarantee 11's three controls of their own), the menu's Model and Thinking, and the phrases. A choice
+  settings.json no longer lists falls back to `default`; the line ("Claude Sonnet 5.5 isn't among models.choices in
+  settings.json any more, so Claude Haiku 5.5 answers now.") is said once, before the next reply, and `state.json`
+  then holds the default (logged `model_fell_back`).
+- **Carried over once:** the model `sidekick.json` kept before is written to `state.json` (`models.chosen`) at the
+  first start, when `state.json` holds no choice and settings.json lists it (logged `model_carried`); `sidekick.json`
+  no longer keeps a model, from its next save. One place holds the choice.
+- **The chooser** (Models and voice, "Choose the model"): each model listed, where a request goes with it ("sent to
+  Anthropic", "this Mac, nothing sent out"), Use, and Off / Low / Medium / High. It writes `state.json` only, sends
+  nothing and makes no request; a model not listed can't be chosen (`chooseModel` checks it again, and the provider
+  list's gate checks Anthropic's ids). The switch is shown and said ("Switched to Claude Sonnet 5.5."); logged
+  `model_chosen {by, entry}`, `thinking_chosen {by, level}`, or `model_refused` / `thinking_refused` with why.
+- **The phrases,** matched exactly by code with the small words every phrase shares, never by meaning, never learned,
+  counted on the catalogue's `use_model` row:
+  - "use Claude": the one chosen if it is Claude's, else `default` if it is, else the first of Claude's listed.
+  - "use the local model": `"local"`, when listed.
+  - "use Venice": nothing changes ("Venice isn't set up yet, so nothing changed.").
+  - Each is confirmed aloud: "Switched to …", "… is already answering.", or why nothing changed.
+- **The local model chosen:** every request goes to it, as offline (its reply tagged "local"); it isn't private mode,
+  so memory and saving work as usual. The switch is said when it is made, not again before the next reply
+  ("The local model on this Mac is answering, as you chose." comes only after another route answered in between).
+  pi's updates are worded by it too, and the handover's second part isn't asked of Claude. With `local.address` empty
+  nothing is sent anywhere. Side jobs (the memory pass, folding) still use Claude's model: they read Claude's
+  conversation, which isn't added to while the local model is chosen.
+- **Thinking:** the level chosen, else `models.thinking`, under the ceiling, for every model of Claude's that can
+  think, on both ways in (the claude program and an API key). "Think it through", "take your time on this one" or
+  "think hard about this", at the start or the end of a request with more said, raise it to `models.thinkingEffort`
+  for that request only; the phrase is taken out of what is sent (logged `think_phrase {route, level}`). On the local
+  route the level stays off and the phrase only shows in the log. The side calls never think harder than the everyday
+  level, as before. Thinking is never shown or said. The ledger line of a request that thought has `thinking` (its
+  level), and Mission Control's last request says "thought (low)". `ROAMIES_THINKING` stays a measuring switch only;
+  the shell clears it.
 
 ## The network guard (the owner, 2026-11-28 17:53; guarantee 12)
 

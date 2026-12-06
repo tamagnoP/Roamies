@@ -1,0 +1,98 @@
+// Round 3, item 3, step 1 (feature 48): the models that may be chosen (settings.json "models"), what is chosen
+// (state.json), the thinking levels and the phrases, matched exactly (models.mjs); the route with the local model chosen.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { MODELS, THINK_PHRASES, anthropicIds, chosen, crossCheck, effortOf, nameOf, phraseLevel, pickFor, thinkAsk, underCeiling, useAsk } from '../models.mjs';
+import { SWITCH_CHOSEN, createAnnouncer, routeFor } from '../route.mjs';
+import { ledgerLine } from '../ledger.mjs';
+import { STAND_RESERVED, loadSettings, settingsDefaults } from '../pi.mjs';
+
+const H = 'claude-haiku-5-5', S = 'claude-sonnet-5-5';
+const models = { choices: [H, S, 'local'], default: H, thinking: 'low', thinkingCeiling: 'medium', thinkingEffort: 'high' };
+
+// the defaults: every Anthropic model, Haiku, thinking low as before, the ceiling high, a phrase medium
+assert.deepEqual(settingsDefaults('/Users/x').models, { choices: anthropicIds(), default: H, thinking: 'low', thinkingCeiling: 'high', thinkingEffort: 'medium' });
+assert.ok(anthropicIds().includes(H) && anthropicIds().includes(S));
+
+// the parts, one by one
+assert.ok(MODELS.choices.ok([H, 'local']));
+for (const bad of [[], [H, H], ['gpt-5'], ['venice:llama-3.3-70b'], 'claude-haiku-5-5', [H, 3]]) assert.ok(!MODELS.choices.ok(bad), JSON.stringify(bad));
+assert.match(MODELS.choices.why(['venice:x']), /Venice isn't built yet/);
+assert.match(MODELS.choices.why(['gpt-5']), /"gpt-5" is not one of Anthropic's models/);
+for (const l of ['off', 'low', 'medium', 'high']) assert.ok(MODELS.thinking.ok(l) && MODELS.thinkingCeiling.ok(l));
+assert.ok(!MODELS.thinking.ok('max') && !MODELS.thinkingEffort.ok('off'));
+
+// across the parts: "local" needs local.address; the default must be listed (one not written is the first listed)
+assert.deepEqual(crossCheck(models, { localAddress: 'http://127.0.0.1:8080/v1' })[1], []);
+assert.deepEqual(crossCheck(models, { localAddress: '' })[1].map((p) => p.name), ['models.choices']);
+assert.deepEqual(crossCheck({ ...models, default: 'claude-opus-5-5' }, { written: { default: 'claude-opus-5-5' }, localAddress: 'x' })[1].map((p) => p.name), ['models.default']);
+assert.equal(crossCheck({ ...models, choices: [S], default: H }, { written: {} })[0].default, S);
+
+// what is chosen: state.json's when listed, else the default (fell names what it held); the level under the ceiling
+assert.deepEqual(chosen(models, {}), { entry: H, local: false, thinking: 'low', fell: null });
+assert.deepEqual(chosen(models, { models: { chosen: 'local', thinking: 'medium' } }), { entry: 'local', local: true, thinking: 'medium', fell: null });
+assert.deepEqual(chosen(models, { models: { chosen: 'claude-opus-5-5', thinking: 'high' } }), { entry: H, local: false, thinking: 'medium', fell: 'claude-opus-5-5' });
+assert.equal(chosen(models, { models: { thinking: 'loud' } }).thinking, 'low');
+assert.equal(underCeiling('high', 'low'), 'low');
+assert.equal(underCeiling('off', 'low'), 'off');
+// a phrase: thinkingEffort under the ceiling, never below the everyday level
+assert.equal(phraseLevel(models, 'low'), 'medium');
+assert.equal(phraseLevel({ ...models, thinkingCeiling: 'high' }, 'low'), 'high');
+assert.equal(phraseLevel({ ...models, thinkingEffort: 'low' }, 'medium'), 'medium');
+assert.equal(effortOf('off'), null); assert.equal(effortOf('medium'), 'medium'); assert.equal(effortOf('max'), null);
+assert.equal(nameOf('local'), 'The local model');
+assert.equal(nameOf(H, () => ({ name: 'Claude Haiku 5.5' })), 'Claude Haiku 5.5');
+
+// "use …": said alone, with the small words; never inside a sentence, never by meaning
+assert.equal(useAsk('use Claude'), 'claude');
+assert.equal(useAsk('Please use Venice.'), 'venice');
+assert.equal(useAsk('use the local model, please'), 'local');
+for (const t of ['use Claude to write this', 'switch to the local model', 'can I use Claude for this?', 'use the local one', 'go local']) assert.equal(useAsk(t), null, t);
+// a thinking phrase: at the start or the end, with more said; the request without it
+assert.deepEqual(thinkAsk('Think it through: should I move the review?'), { text: 'should I move the review?' });
+assert.deepEqual(thinkAsk('Please think hard about this, is the grant worth it?'), { text: 'is the grant worth it?' });
+assert.deepEqual(thinkAsk('Plan my week. Take your time on this one.'), { text: 'Plan my week.' });
+assert.deepEqual(thinkAsk('Plan my week, think it through'), { text: 'Plan my week.' });
+assert.deepEqual(thinkAsk('Is it worth it? Think hard about this.'), { text: 'Is it worth it?' });
+for (const t of ['think it through', 'I need to think it through', 'I think it through each time', 'Do you think hard about things?']) assert.equal(thinkAsk(t), null, t);
+assert.equal(THINK_PHRASES.length, 3);
+// the entry each picks
+assert.equal(pickFor('claude', models, S), S, 'the current Claude');
+assert.equal(pickFor('claude', models, 'local'), H, 'the default');
+assert.equal(pickFor('claude', { ...models, default: 'local' }, 'local'), H, 'the first Claude listed');
+assert.equal(pickFor('local', models, H), 'local');
+assert.equal(pickFor('local', { ...models, choices: [H] }, H), null);
+assert.equal(pickFor('venice', models, H), null);
+// they can't be the stand-down phrase
+assert.ok(['use claude', 'use venice', 'use the local model'].every((p) => STAND_RESERVED().includes(p)));
+
+// the route: with the local model chosen, every request to it; off: nowhere; private and offline as before
+const on = { address: 'http://127.0.0.1:8080/v1', whenOffline: true };
+assert.equal(routeFor({ local: on, chosen: 'local' }), 'local');
+assert.equal(routeFor({ local: { address: '' }, chosen: 'local' }), 'none');
+assert.equal(routeFor({ local: on, chosen: 'claude' }), 'claude');
+assert.equal(routeFor({ local: on, privateThis: true, chosen: 'claude' }), 'local');
+assert.equal(routeFor({ local: on, offline: true }), 'local');
+{ const a = createAnnouncer(); assert.equal(a.before('local', 'chosen'), SWITCH_CHOSEN); assert.equal(a.before('local', 'chosen'), ''); assert.equal(a.before('claude'), 'Claude is answering again.'); }
+
+// the ledger: the level a request thought at, only when it did
+assert.equal(ledgerLine({ kind: 'request', thinking: 'medium' }).thinking, 'medium');
+assert.equal('thinking' in ledgerLine({ kind: 'request', thinking: null }), false);
+assert.equal('thinking' in ledgerLine({ kind: 'request', thinking: 'secret words' }), false);
+
+// settings.json: protecting; a wrong value refuses requests, named
+{
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'models-'));
+  try {
+    loadSettings(home);
+    const f = path.join(home, 'Documents', 'roamies-pi', 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const tryWith = (m) => { fs.writeFileSync(f, JSON.stringify({ ...d, models: { ...d.models, ...m } })); try { return loadSettings(home).models; } catch (e) { return e.message; } };
+    assert.match(tryWith({ thinking: 'max' }), /models\.thinking should be "off", "low", "medium" or "high"/);
+    assert.match(tryWith({ choices: [H, 'local'] }), /models\.choices should be/, '"local" without local.address');
+    assert.match(tryWith({ default: S, choices: [H] }), /models\.default should be one of models\.choices/);
+    assert.deepEqual(tryWith({ choices: [S, H], default: S, thinking: 'off' }), { choices: [S, H], default: S, thinking: 'off', thinkingCeiling: 'high', thinkingEffort: 'medium' });
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+}
+console.log('the models chosen and how much they think (round 3, item 3, step 1): passed');

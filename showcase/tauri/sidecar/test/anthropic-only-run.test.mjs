@@ -98,7 +98,7 @@ try {
 
   // ---- sidekick.json named another provider's model: Claude's default, said once
   await waitFor(() => said(0).some((t) => /^Roamies works with Anthropic only now, so I've switched to Claude Haiku 5\.5(, sir)?\.$/.test(t)), 6000, 'the switch is said');
-  await waitFor(() => JSON.parse(fs.readFileSync(configFile, 'utf8')).model === 'claude-haiku-5-5', 3000, 'Claude\'s model saved');
+  await waitFor(() => !('model' in JSON.parse(fs.readFileSync(configFile, 'utf8'))), 3000, 'the other provider\'s model gone: the choice is state.json\'s now (round 3, item 3, step 1)');
   assert.ok(!('provider' in JSON.parse(fs.readFileSync(configFile, 'utf8'))), 'the saved provider is gone');
   await log.has(/ model_reset \{"signedIn":true\}/);
 

@@ -55,6 +55,7 @@ import { createLocalRoute } from './localroute.mjs'; // Local-only build (featur
 import { LOST_LINE, createWatchdog, pruneStuck, restartLine } from './watchdog.mjs'; // Local-only build (the owner, 2026-12-03): the watchdog's sidecar half
 import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, off by default
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
+import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { SP, TOOLS as TOOLS_SETTING, readState, writeState } from './pi.mjs';
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
@@ -238,6 +239,7 @@ const MODEL_DIR = modelDir();
 const voiceModel = { status: !NEEDS_MODEL || isReady(MODEL_DIR) ? 'ready' : 'missing', done: 0, total: totalBytes(), error: null };
 const voiceReady = () => voiceModel.status === 'ready';
 let config = { ...DEFAULTS };
+let savedModel = null; // the model sidekick.json named at start-up (round 3, item 3, step 1)
 let leftProvider = false; // sidekick.json named another provider's model at start-up
 let keptMoved = false; // Local-only build (queue item 5): what the menu had was kept at this start
 let diagnosing = false; // a diagnostics file is being made (diagnostics.mjs)
@@ -250,10 +252,11 @@ let shellInfo = null; // resolves the shell's reply to it: screens, tray, Missio
   if (saved && typeof saved === 'object' && !Array.isArray(saved)) config = { ...DEFAULTS, ...Object.fromEntries(Object.entries(saved).filter(([k]) => KNOWN.has(k))) };
   // The owner, 2026-11-28 15:33: a model that isn't Anthropic's is not kept; Claude's is picked (ensureModel), and said once.
   if (config.model != null && !isModel(config.model, anthropicModels())) { config.model = null; leftProvider = true; }
+  savedModel = config.model; // round 3, item 3, step 1: carried into state.json once (choiceNow), then no longer kept here
   // Local-only build (queue item 5): what the menu had, from the file as it was read, kept once and never changed.
   if (!config.moved || typeof config.moved !== 'object' || Array.isArray(config.moved)) { config.moved = { ...menuHad(saved), keptAt: new Date().toISOString() }; keptMoved = !!saved; }
 }
-const saveConfig = () => writeJson(CONFIG_PATH, config, { backup: true });
+const saveConfig = () => writeJson(CONFIG_PATH, { ...config, model: undefined }, { backup: true }); // round 3, item 3, step 1: the choice is state.json's alone
 if (keptMoved) saveConfig(); // Local-only build (queue item 5): the old switches go from sidekick.json, kept under "moved"
 
 // ---------- local-only build ----------
@@ -422,7 +425,7 @@ const TRAY = MAC ? 'menu bar' : 'system tray';
 // click), sign-in is in the setup guide, and Mission Control (left click) shows the switches' values, read-only.
 const MENU_AT = `my ${TRAY} icon's menu`;
 const SIGN_IN_AT = `the setup guide (Sign In… in ${MENU_AT})`;
-const MODEL_AT = `the Claude Model list in ${MENU_AT}`;
+const MODEL_AT = `the Model list in ${MENU_AT}`;
 // What the shortcuts are on Wayland: whatever keys they bound to these commands in their desktop's settings.
 // ROAMIES_LAUNCH: how this copy is started (the app says: plain roamies for a package, the AppImage's path for one).
 const LAUNCH = process.env.ROAMIES_LAUNCH || 'roamies';
@@ -442,10 +445,82 @@ const runnable = () => anthropicModels().filter((m) => canRun(m.id));
 /** The model is always one of Anthropic's: the saved one, else the default (providers.mjs). There is no other provider
  *  to fall back to. */
 function ensureModel() {
-  const id = pickModel(config.model, anthropicModels(), canRun);
+  const id = pickModel(claudeWanted(), anthropicModels(), canRun);
   if (!id) return false;
-  if (id !== config.model) { config.model = id; saveConfig(); }
+  if (id !== config.model) { config.model = id; agent = null; }
   return true;
+}
+// Round 3, item 3, step 1 (feature 48, the owner's answers of 2026-12-06): the model chosen and its thinking, from
+// settings.json's "models" (what may be chosen) and state.json's (what is chosen now), models.mjs. The model sidekick.json
+// kept before is carried into state.json once, when that holds no choice and settings.json lists it. config.model is
+// Claude's model in memory: the one chosen, or (while the local model is chosen) the one side jobs use.
+let carried = false, fellSaid = false, fellNote = '';
+function choiceNow() {
+  const s = settingsNow();
+  let st = readState(DIR);
+  if (!carried) {
+    carried = true;
+    if (typeof st.models?.chosen !== 'string' && isClaude(savedModel) && s.models.choices.includes(savedModel) && savedModel !== s.models.default) {
+      st = { ...st, models: { ...(st.models ?? {}), chosen: savedModel } };
+      try { writeState(DIR, st); logLine('model_carried', {}); } catch (e) { console.error('model carried', e?.code ?? 'error'); }
+    }
+    saveConfig();
+  }
+  const c = chosenOf(s.models, st);
+  if (c.fell && !fellSaid) {
+    fellSaid = true;
+    try { writeState(DIR, { ...st, models: { ...st.models, chosen: c.entry } }); } catch { /* said again at the next start */ }
+    logLine('model_fell_back', {});
+    const line = `${nameOf(c.fell, getModel)} isn't among models.choices in settings.json any more, so ${nameOf(c.entry, getModel).replace(/^The /, 'the ')} answers now.`;
+    fellNote = line; // said before the next reply (promptRun), once
+  }
+  return { ...c, models: s.models };
+}
+const choiceOr = () => tryv(() => choiceNow(), null);
+const localChosen = () => choiceOr()?.local === true;
+/** Claude's model to use: the chosen one; while the local model is chosen, the default when it is Claude's, else the
+ *  first of Claude's listed. */
+function claudeWanted() {
+  const c = choiceOr();
+  if (!c) return config.model;
+  if (isClaude(c.entry)) return c.entry;
+  return isClaude(c.models.default) ? c.models.default : c.models.choices.find(isClaude) ?? config.model;
+}
+const choiceName = (entry) => (entry === LOCAL_CHOICE ? 'the local model on this Mac' : nameOf(entry, getModel));
+/** The chooser (Mission Control's Models and voice page, the menu's Model list) and the phrases: one entry of
+ *  models.choices, written to state.json only. → the line to say, or '' when nothing changed (logged). */
+function chooseModel(entry, by) {
+  const c = choiceOr();
+  if (!c || typeof entry !== 'string' || !c.models.choices.includes(entry)) { logLine('model_refused', { by, why: c ? 'unlisted' : 'settings' }); return c ? 'That model isn\'t among the models in settings.json (models.choices), so nothing changed.' : ''; }
+  if (isClaude(entry) && !gate.allowsModel(PROVIDER, entry, getModelsForProvider)) { refuseOther(by === 'menu' ? 'menu' : 'guide', 'model'); return ''; }
+  if (entry === c.entry) return `${choiceName(entry).replace(/^the /, 'The ')} is already answering.`;
+  writeState(DIR, { ...readState(DIR), models: { ...(readState(DIR).models ?? {}), chosen: entry } });
+  logLine('model_chosen', { by, entry: entry === LOCAL_CHOICE ? 'local' : entry });
+  if (isClaude(entry)) ensureModel();
+  agent = null;
+  announcer.before(entry === LOCAL_CHOICE ? 'local' : 'claude', 'chosen'); // the switch is said here, not again before the next reply
+  menu(); mission();
+  return `Switched to ${choiceName(entry)}.`;
+}
+/** The thinking level chosen (state.json), from the chooser; never above models.thinkingCeiling. → the line, or ''. */
+function chooseThinking(level, by) {
+  const c = choiceOr();
+  if (!c || !THINKING_LEVELS.includes(level) || THINKING_LEVELS.indexOf(level) > THINKING_LEVELS.indexOf(c.models.thinkingCeiling)) { logLine('thinking_refused', { by }); return ''; }
+  if (level === c.thinking) return '';
+  writeState(DIR, { ...readState(DIR), models: { ...(readState(DIR).models ?? {}), thinking: level } });
+  logLine('thinking_chosen', { by, level });
+  menu(); mission();
+  return level === 'off' ? 'Thinking is off now.' : `Thinking is ${level} now.`;
+}
+/** "use Claude", "use Venice", "use the local model": confirmed aloud, whatever it did. */
+function useModel(want) {
+  const c = choiceOr();
+  if (!c) return;
+  if (want === 'venice') { logLine('model_refused', { by: 'phrase', why: 'venice' }); aloud('Venice isn\'t set up yet, so nothing changed.', 'concerned'); return; }
+  const entry = pickFor(want, c.models, c.entry);
+  if (!entry) { logLine('model_refused', { by: 'phrase', why: 'unlisted' }); aloud(want === 'local' ? 'The local model isn\'t among the models in settings.json (models.choices), so nothing changed.' : 'No Claude model is among the models in settings.json (models.choices), so nothing changed.', 'concerned'); return; }
+  const line = chooseModel(entry, 'phrase');
+  if (line) aloud(line, 'happy');
 }
 /** Anthropic's credential for `model`. Refused when it carries an address other than Anthropic's API or a server on
  *  this Mac (addressAllowed), so a hand-edited auth.json can't send the conversation anywhere else. */
@@ -1043,7 +1118,7 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   if (tryv(() => settingsNow().claude?.confirmChanges, true) === false) { logLine('model_change', { tool: t.name, how: 'run', asked: false, placed: p.placed, kept: p.kept, args: logged }); return t.execute(p.args, ctx, ...rest); }
   const question = changeQuestion({ tool: t.name, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? '', now: Date.now() }); // the owner, 2026-12-05: the stored title's capitals
   let yes = null, late = false;
-  const spoken = wordedSpoken({ tool: t.name, ask: modelAsk, given: args, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? String(p.args?.text ?? p.args?.title ?? '') }) ?? question;
+  const spoken = wordedSpoken({ tool: t.name, ask: modelAsk, given: args, args: p.args, bubble: question, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? String(p.args?.text ?? p.args?.title ?? '') }) ?? question;
   try { yes = (await answers.ask({ placeholder: question, spoken, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
   if (yes !== true) { logLine('model_change', { tool: t.name, how: yes === false ? 'declined' : late ? 'timedOut' : 'unanswered', placed: p.placed, kept: p.kept, args: logged }); return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
   logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: logged });
@@ -1054,12 +1129,12 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
 // worded.mjs's checks pass; the bubble keeps code's question, and a yes runs code's call. Logged as question_worded with
 // who worded it and why not the model (one word), never the words. → the sentence to say, or null for code's.
 const wordQuestionsOn = () => tryv(() => settingsNow().claude.wordQuestions === true && settingsNow().claude.confirmChanges !== false, false);
-function wordedSpoken({ tool, ask, given, args, title }) {
+function wordedSpoken({ tool, ask, given, args, title, bubble }) {
   if (!wordQuestionsOn()) return null;
   const s = tryv(() => settingsNow(), null), per = tryv(() => personaNow(), null);
   const masked = (text) => (!s || s.masking === false ? 0 : listedCount(text, cleanMask(s.mask, { maxEntries: s.limits.maskEntries }).entries));
   const others = tryv(() => openCommitments().filter((c) => !c.private).map((c) => c.text), []);
-  const w = wordedQuestion({ ask, tool, given, args, title, now: Date.now(), others, masked, strip: [per?.address, per?.name], max: s?.limits?.spokenQuestionChars ?? 200, timeFields: TIME_FIELDS[tool] ?? [] });
+  const w = wordedQuestion({ ask, tool, given, args, title, bubble, now: Date.now(), others, masked, strip: [per?.address, per?.name], max: s?.limits?.spokenQuestionChars ?? 200, timeFields: TIME_FIELDS[tool] ?? [] });
   logLine('question_worded', { tool, by: w.ok ? 'model' : 'code', why: w.ok ? null : w.why });
   return w.ok ? w.text : null;
 }
@@ -1761,7 +1836,7 @@ Before anything slow (reading a file, looking at the screen, acting in an app, r
 `;
 // Local-only build (feature 21a): who is speaking, and how, comes from the persona (persona.mjs), not from the look.
 const stablePrompt = () => `${opening(personaNow(), userName)} You live in Roamies, a desktop app by Ken Kai (Mac, Windows and Linux) that puts little companions on your screen; this is Roamies ${VERSION}. ${nameRule(personaNow())}
-About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac, page by page: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards and Settings. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Claude Model list, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
+About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac, page by page: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards and Settings. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
 ${replyStyle()}Your body does the acting: to act out a feeling, start your reply with one tag, which is never shown: ${EMOTES.map((e) => `[${e}]`).join(' ')}. hype marks a real win, remind goes with a reminder, wave is hello or goodbye; upset and motivate are not used. Most replies need no tag.
 Lead with the answer: the fact, number, pick or result they asked for, then only the context that makes it useful, then stop. A count or total gathered over several pages, files or results: note each one's count in a few words as you go ("Page 1: two."), add those up, and check the total you lead with against the items you then name. No opener about checking, looking or searching ("Let me see…", "I found…").
 After using a tool, never repeat what you already said; only add what's new.
@@ -1868,10 +1943,16 @@ async function claudeCodeRoute() {
   return { executable, env: claudeCodeEnv() };
 }
 let agentRoute = null;
-// The chat's thinking level (null: off); side calls never think harder than this.
-const CHAT_THINKING = process.env.ROAMIES_THINKING === 'off' ? null : process.env.ROAMIES_THINKING || 'low';
+// The chat's thinking level (null: off); side calls never think harder than the everyday one. Round 3, item 3, step 1:
+// models.thinking in settings.json, or the one chosen (state.json), under models.thinkingCeiling; a thinking phrase
+// raises it for one request (thinkOnce). ROAMIES_THINKING is for measuring only: the shell clears it.
+const THINKING_TEST = process.env.ROAMIES_THINKING || null;
+let thinkOnce = null, thinkPhrase = false, agentThinking;
+const everydayLevel = () => (THINKING_TEST ? (THINKING_TEST === 'off' ? 'off' : THINKING_TEST) : choiceOr()?.thinking ?? 'low');
+const chatThinking = () => (THINKING_TEST && !thinkOnce ? (THINKING_TEST === 'off' ? null : THINKING_TEST) : effortOf(thinkOnce ?? everydayLevel()));
 function makeAgent(cc) {
   const m = getModel(config.model);
+  const level = agentThinking = chatThinking();
   controller = new AbortController();
   let prior = forProvider(session?.messages ?? [], session?.provider, PROVIDER);
   // Feature 34: the agent gets the conversation masked with the list as it is now; reasoning made under another list
@@ -1909,7 +1990,7 @@ function makeAgent(cc) {
       apiSent.messages = out.filter((x) => x.role !== 'system'); // round 2: what this call sends besides the instructions, for an estimate if it is stopped (estimateCut)
       return out;
     },
-    thinking: m?.supportsThinking ? (CHAT_THINKING ?? undefined) : undefined,
+    thinking: m?.supportsThinking ? (level ?? undefined) : undefined,
     signal: controller.signal,
   };
   if (cc) {
@@ -2226,7 +2307,7 @@ function applyPendingFold() {
 // ---------- the memory pass ----------
 // Facts come only from here: what the fold call returns, and a pass over a conversation as it ends.
 async function sideRoute() {
-  return { provider: PROVIDER, model: config.model, cc: await claudeCodeRoute(), credsFor: (m) => credsFor(m), cwd: HOME, chatThinking: CHAT_THINKING };
+  return { provider: PROVIDER, model: config.model, cc: await claudeCodeRoute(), credsFor: (m) => credsFor(m), cwd: HOME, chatThinking: effortOf(everydayLevel()) };
 }
 // Local-only build (the owner's second queue, item 3; facts.mjs): each fact gets the names on disk; one about testing
 // Jarvis or the app is dropped; a date or an open to-do it is tied to is kept with it; the fact it replaces (the
@@ -2389,7 +2470,7 @@ let piUpdating = false;
 async function piWords(watch, final = null) {
   const s = settingsNow(), t0 = Date.now(), kind = final ? 'piSummary' : 'piUpdate', own = s.piUpdatesOwnWork, limits = s.limits;
   const d = watch.digest(final);
-  const route = privateMode() ? (s.local.address ? 'local' : 'none') : offlineNow() ? (s.local.address && s.local.whenOffline ? 'local' : 'none') : config.model ? 'provider' : 'none';
+  const route = privateMode() || localChosen() ? (s.local.address ? 'local' : 'none') : offlineNow() ? (s.local.address && s.local.whenOffline ? 'local' : 'none') : config.model ? 'provider' : 'none';
   const plain = s.piUpdates === 'plain' || route === 'none';
   let raw = null, why = '';
   if (!plain) {
@@ -2606,7 +2687,7 @@ function recordRequest(err = null) {
   if (err && signInFailed(err)) selfCheck.note('signIn', {}); else if (!err) selfCheck.note('signIn', null); // feature 42: cleared by the next request that works
   toolUsed(u.names ?? [], 'model'); // round 2, item 2: the catalogue's use counts
   toolDaysAdd(u.names ?? [], u.calls ?? 0); // round 2, item 3: the core set's review
-  ledger.record({ kind: err && signInFailed(err) ? 'signInFailed' : l.kind, where: 'provider', provider: l.provider, model: u.model, tokens: { new: u.in, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, out: u.out }, estimate: l.estimate ?? null, marked: l.marked, ...countTools(u.names, u.failed), ...(l.texts ?? {}), swaps: l.mask?.swaps ?? 0, swapsBack: l.mask?.swapsBack ?? 0 });
+  ledger.record({ kind: err && signInFailed(err) ? 'signInFailed' : l.kind, where: 'provider', provider: l.provider, model: u.model, tokens: { new: u.in, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, out: u.out }, estimate: l.estimate ?? null, marked: l.marked, ...countTools(u.names, u.failed), ...(l.texts ?? {}), swaps: l.mask?.swaps ?? 0, swapsBack: l.mask?.swapsBack ?? 0, thinking: l.thinking ?? null });
 }
 /** Feature 14: a file's or a note's text given to the model in the request being made, counted for its ledger line. */
 function countText(kind, chars) {
@@ -2653,6 +2734,7 @@ async function readyAgent() {
   let cc;
   try { cc = await claudeCodeRoute(); } catch (e) { return e.message; }
   if (agent && agentRoute !== (cc ? 'claude-code' : 'api')) agent = null; // signed in or out of Claude meanwhile
+  if (agent && agentThinking !== chatThinking()) agent = null; // round 3, item 3, step 1: another thinking level
   if (!cc) { // the owner, 2026-11-28 15:33: Anthropic's key, at Anthropic's address, checked before every request
     let base;
     try { base = (await credsFor()).baseUrl; } catch (e) { if (e.notAnthropic) { agent = null; return e.message; } }
@@ -2699,7 +2781,7 @@ function handoverSoon(byVoice) {
   running = running.then(async () => {
     await resumed;
     let need = null, route = 'claude';
-    try { need = session ? handover.needed(session) : null; route = routeFor({ privateMode: privateMode(), privateThis: false, offline: offlineNow(), local: settingsNow().local }); } catch { return; }
+    try { need = session ? handover.needed(session) : null; route = routeFor({ privateMode: privateMode(), privateThis: false, offline: offlineNow(), local: settingsNow().local, chosen: localChosen() ? 'local' : 'claude' }); } catch { return; }
     if (!need || (route !== 'claude' && !(route === 'local' && offlineNow()))) return;
     logLine('handover_soon', { route });
     if (route !== 'claude') return localDayTurn();
@@ -2757,7 +2839,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   // The owner, 2026-11-28: no request to any model while the settings can't be used. His own gets the line (if the file
   // broke after it was queued); one the app makes is skipped.
   { const p = trouble(); if (p) { if (!briefing && !text.startsWith('(')) refuse(p, byVoice); else skipped(briefing ? 'briefing' : kind); flow.settle(); return; } }
-  brokeDuring = null;
+  brokeDuring = null; thinkOnce = null; thinkPhrase = false; // round 3, item 3, step 1: a thinking phrase's level lasts one request
   if (briefing) { pi.briefing.done(briefing.kind); briefing.given = true; logLine('briefing', { kind: briefing.kind }); }
   if (!text.startsWith('(')) dailyDo('plan', () => daily.ensure()); // Local-only build (feature 18): the first request of the day writes the Plan
   // Local-only build (feature 23, stage 4): which model answers, decided by code (route.mjs).
@@ -2769,15 +2851,23 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     if (pa?.mode) { setPrivateMode(true); announcer.before('local', 'private'); aloud(PRIVATE_ON, 'happy'); flow.settle(); return; }
     if (pa?.back) { const was = privateMode(); setPrivateMode(false); const line = announcer.before('claude'); aloud(was ? `${PRIVATE_OFF} ${BACK_AGAIN}` : line || BACK_AGAIN, 'happy'); flow.settle(); return; }
     if (pa?.request) { privateThis = true; text = pa.request; }
+    // Round 3, item 3, step 1: "use Claude", "use Venice", "use the local model", said alone, matched exactly by code.
+    const use = useAsk(text, standPhrase()[1]);
+    if (use) { codeUsed('use_model'); useModel(use); flow.settle(); return; }
+    const think = thinkAsk(text, standPhrase()[1]);
+    if (think) { text = think.text; thinkPhrase = true; }
     const lift = liftAsk(text);
     if (lift) { await liftPrivate(lift.title, byVoice); flow.settle(); return; }
   }
-  const local = settingsNow().local, priv = privateThis || privateMode();
-  const route = ownAsk ? routeFor({ privateMode: privateMode(), privateThis, offline: offlineNow(), local }) : priv || (offlineNow() && local.address && local.whenOffline) ? 'skip' : 'claude';
+  const local = settingsNow().local, priv = privateThis || privateMode(), mine = localChosen();
+  const route = ownAsk ? routeFor({ privateMode: privateMode(), privateThis, offline: offlineNow(), local, chosen: mine ? 'local' : 'claude' }) : priv || mine || (offlineNow() && local.address && local.whenOffline) ? 'skip' : 'claude';
+  if (thinkPhrase) { thinkPhrase = false; const c = choiceOr(); if (route === 'claude' && c) thinkOnce = phraseLevel(c.models, everydayLevel()); logLine('think_phrase', { route, level: route === 'claude' ? thinkOnce : null }); }
+  if (fellNote && ownAsk) { const f = fellNote; fellNote = ''; say(f, 'concerned'); if (byVoice || flow.spoken()) voiceLine(forVoice(f)); } // round 3, item 3, step 1: a choice settings.json no longer lists
+  if (route === 'none' && !priv) { logLine('local_unsent', { why: 'chosen' }); aloud('The local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'none') { logLine('private_unsent', {}); aloud('Private: the local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'skip' && briefing) return localBriefing(briefing, byVoice); // answer 9: worded by the local model
   if (route === 'skip') { logLine('local_system_skipped', { kind }); return; } // an instruction for Claude while it isn't used: not sent
-  if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : 'offline', priv); }
+  if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : mine && !offlineNow() ? 'chosen' : 'offline', priv); }
   const privatePick = pickedPrivate(text);
   if (ownAsk && !briefing && kind === 'request' && !image && await codeDid(text, byVoice)) return; // round 2, item 6: no request
   if (privatePick) { logLine('private_unsent', { why: 'pick' }); aloud('That to-do is private, so it isn\'t sent to Claude. Nothing was changed.', 'concerned'); flow.settle(); return; } // a title code put in his sentence
@@ -2835,7 +2925,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     logLine('request', { turn, model: config.model, chars: text.length, image: !!image, session: session?.id });
     const use = { t: Date.now(), model: config.model, calls: 0, tools: 0, in: 0, cacheRead: 0, cacheWrite: 0, out: 0, names: [], failed: [] }; // Local-only build: failed, the calls that ended in an error (the ledger counts no capture they didn't make)
     maskUse = { swaps: 0, swapsBack: 0 }; // feature 34: what this request swaps, for its ledger line
-    ledgerUse = { use, kind: briefing ? 'briefing' : kind, marked: image ? 1 : 0, provider: agentRoute === 'claude-code' ? 'claude-code' : PROVIDER, mask: maskUse };
+    ledgerUse = { use, kind: briefing ? 'briefing' : kind, marked: image ? 1 : 0, provider: agentRoute === 'claude-code' ? 'claude-code' : PROVIDER, mask: maskUse, thinking: getModel(config.model)?.supportsThinking ? agentThinking : null };
     const soon = frontSoon; frontSoon = null;
     const where = soon && Date.now() - soon.at < limitsFor(HOME).frontReuseSeconds * 1000 ? await soon.p : await whereFront(); // Local-only build: whereFront, not whereNow
     frontNow = guard.front(where.line, where.app); // Local-only build: an app on the never-look list isn't named; its name decides
@@ -2980,7 +3070,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     const { names, ...counted } = use;
     logUsage({ ...counted, ms: Date.now() - use.t });
     recordRequest();
-    timing.replied(); timing.done({ route: 'claude', tools: names, tokens: { new: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out } });
+    timing.replied(); timing.done({ route: 'claude', thinking: getModel(config.model)?.supportsThinking ? agentThinking : null, tools: names, tokens: { new: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out } });
     logLine('request_done', { turn, ms: Date.now() - use.t, calls: use.calls, tools: use.tools, in: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out });
   } catch (err) {
     claimGateNow = null; // what was held goes with the request (claims.mjs)
@@ -3303,7 +3393,8 @@ function switches() {
       ['allowActions', m.allowActions ? 'allowed' : 'off'],
     ],
     menu: [
-      ['Claude model', current ? current.name : 'not signed in'],
+      ['Model', choiceOr()?.local ? 'the local model' : current ? current.name : 'not signed in'],
+      ['Thinking', choiceOr()?.thinking ?? ''],
       ['Spoken replies', config.replies === 'voice' ? 'on' : 'off'],
       ['Sound cues', config.sound ? 'on' : 'off'],
       ...(login.supported ? [['Open at login', login.on ? 'on' : 'off']] : []),
@@ -3311,10 +3402,14 @@ function switches() {
   };
 }
 function menu() {
-  const current = getModel(config.model);
-  const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : current ? `${current.name} · ${LABEL}` : 'Not signed in';
+  const current = getModel(config.model), ch = choiceOr();
+  const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : ch?.local ? 'The local model · this Mac' : current ? `${current.name} · ${LABEL}` : 'Not signed in';
   const check = (id, label, on, more = {}) => ({ id, label, checked: !!on, ...more });
-  const models = signedIn ? runnable() : [], m = moved();
+  const m = moved();
+  // Round 3, item 3, step 1: the same chooser as Mission Control's, from models.choices; it writes state.json only.
+  const modelItems = !ch ? [{ id: 'nomodel', label: 'settings.json can\'t be used', enabled: false }]
+    : ch.models.choices.map((e) => check(`choose:${e}`, e === LOCAL_CHOICE ? 'The Local Model (This Mac)' : nameOf(e, getModel), e === ch.entry, { enabled: e === LOCAL_CHOICE || (signedIn && canRun(e)) }));
+  const thinkingItems = !ch ? [] : THINKING_LEVELS.map((l) => check(`thinking:${l}`, LEVEL_WORDS[l], l === ch.thinking, { enabled: THINKING_LEVELS.indexOf(l) <= THINKING_LEVELS.indexOf(ch.models.thinkingCeiling) }));
   const items = [
     { id: 'status', label: status, enabled: false },
     { sep: true },
@@ -3326,7 +3421,8 @@ function menu() {
     { id: 'new', label: 'New Chat', enabled: !busy && !!session?.messages.length },
     { id: 'stop', label: pi.busy() ? 'Stop pi' : 'Stop', enabled: busy || pi.busy() },
     { sep: true },
-    { id: 'models', label: 'Claude Model', items: models.length ? models.map((m) => check(`model:${PROVIDER}:${m.id}`, m.name, m.id === config.model)) : [{ id: 'nomodel', label: 'Not signed in', enabled: false }] },
+    { id: 'models', label: 'Model', items: modelItems },
+    ...(thinkingItems.length ? [{ id: 'thinking', label: 'Thinking', items: thinkingItems }] : []),
     { id: 'setup', label: signedIn ? 'Sign In Again or Add a Key…' : 'Sign In…' },
     { sep: true },
     check('replies', 'Spoken Replies', config.replies === 'voice', { enabled: speech.on }),
@@ -3426,14 +3522,16 @@ function missionSource() {
     pending: tryv(() => flow.pending(), []),
     openItems: tryv(() => handover.openItems().map((i) => ({ ...i, text: shown(i.text, address) })), []), handover: hs?.last ? { ...hs.last, decided: (hs.last.decided ?? []).map((t) => shown(t, address)), remember: (hs.last.remember ?? []).map((t) => shown(t, address)) } : null, // the owner's second queue, item 3: "the owner" shown with his form of address
     ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
-    answering: signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
+    answering: localChosen() ? 'The local model, as you chose' : signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
+    // Round 3, item 3, step 1: the chooser, from models.choices (settings.json) and the choice (state.json)
+    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: nameOf(e, getModel), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address : signedIn && canRun(e) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
     conversation: session ? `since ${new Date(session.startedAt ?? now).toTimeString().slice(0, 5)} · ${tryv(() => approxTokens(session.messages), 0).toLocaleString('en-GB')} of ${(lim.historyTokens ?? 0).toLocaleString('en-GB')} tokens` : 'none yet today',
     local: missionLocal(set),
     voice: { engine: set?.voiceEngine ?? '', kokoro: set?.kokoro?.voice ?? '', mac: set?.voice ?? '' },
     voiceHelper: set?.voiceEngine === 'kokoro' ? `${kokoro.state}${kokoro.pid && procs.find((p) => p.pid === kokoro.pid) ? ` · ${Math.round(procs.find((p) => p.pid === kokoro.pid).mb)} MB` : ''}` : 'not used',
     hearing: { keys: VOICE_OK && moved().talkKeys ? talkSymbols() : null, seconds: lim.answerWindowSeconds ?? 10, questions: moved().autoListenQuestions, snap: SNAP_OK ? keyWords(keys().snap) : null, snapSeconds: SNAP_LISTEN_SECONDS }, mic: voiceState === 'listening' || micWindow,
-    phrases: [...standPhrase()[0].length ? [standPhrase()[0].join(' ')] : [], 'keep this private', 'back to Claude', 'anything waiting?', 'what left the Mac today?', 'review my day', 'where is the … file?', 'bring up Mission Control', 'close Mission Control'],
+    phrases: [...standPhrase()[0].length ? [standPhrase()[0].join(' ')] : [], 'keep this private', 'back to Claude', ...SPOKEN_USE, ...THINK_PHRASES.map((p) => `${p} …`), 'anything waiting?', 'what left the Mac today?', 'review my day', 'where is the … file?', 'bring up Mission Control', 'close Mission Control'],
     timing: timing.last(),
     memory: missionMem ? { page: (missionMem.webkit ?? []).reduce((a, p) => a + mbOf(p), 0), shell: mbOf(procs.find((p) => p.pid === process.ppid)), sidecar: mbOf(procs.find((p) => p.pid === process.pid)) } : null,
     machine: { total: os.totalmem(), used: os.totalmem() - os.freemem(), diskFree: disk ? disk.bavail * disk.bsize : null, swap: missionMem?.swapMB ? missionMem.swapMB * 2 ** 20 : 0 },
@@ -3481,6 +3579,8 @@ async function missionAct(m) {
   else if (a === 'show_private') { missionPrivate = [...tryv(() => openCommitments().filter((c) => c.private).map((c) => c.text), []), ...tryv(() => privateNotes(), [])].slice(0, 50); }
   else if (a === 'hide_private') missionPrivate = null;
   else if (a === 'open' && OPENABLE.includes(id)) missionOpenFile(id);
+  else if (a === 'model_choose') { const line = chooseModel(id, 'mission'); if (line) { say(line, 'happy'); voiceLine(line); } } // round 3, item 3, step 1: the chooser, state.json only
+  else if (a === 'thinking_set') { const line = chooseThinking(id, 'mission'); if (line) { say(line, 'happy'); voiceLine(line); } }
   mission();
 }
 /** Roamies' own files, by name only, through safety.mjs (checkOwnOpen). */
@@ -3668,12 +3768,12 @@ async function onMenu(id) {
       if (c && done) ui({ kind: 'agent', e: { type: 'emote', action: 'hype' } }), say(`Done: ${c.text}. That's what I'm talking about!`, 'happy');
     });
   }
-  else if (id.startsWith('model:')) {
+  else if (id.startsWith('model:')) { // the menu before round 3, item 3: a model of a provider, as the gate allows it
     const [, p, ...rest] = id.split(':'), model = rest.join(':');
     if (!gate.allowsModel(p, model, getModelsForProvider)) return refuseOther('menu', 'model');
-    config.model = model; agent = null; saveConfig(); menu();
-    say(`Switched to ${getModel(config.model)?.name ?? config.model}.`, 'happy');
-  } else if (id.startsWith('login:')) oauthLogin(id.slice(6), 'menu');
+    const line = chooseModel(model, 'menu'); if (line) say(line, 'happy');
+  } else if (id.startsWith('choose:')) { const line = chooseModel(id.slice(7), 'menu'); if (line) say(line, 'happy'); } // round 3, item 3, step 1
+  else if (id.startsWith('thinking:')) { const line = chooseThinking(id.slice(9), 'menu'); if (line) say(line, 'happy'); } else if (id.startsWith('login:')) oauthLogin(id.slice(6), 'menu');
   else if (id.startsWith('key:')) apiKeyLogin(id.slice(4), undefined, 'menu');
   else if (id === 'replies:text') setReplies('text');
   else if (id === 'replies:voice') setReplies('voice');

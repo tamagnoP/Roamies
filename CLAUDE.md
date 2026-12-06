@@ -107,11 +107,14 @@ These are the reasons the fork exists. A change that weakens one needs the owner
 11. **Mission Control only shows** (the owner, 2026-11-28 12:06; `mission.mjs`, `showcase/mission/`). Mission Control
    shows only what Roamies already has on the Mac. Opening it, or any page of it, makes no request to any model, sends
    nothing anywhere, adds no line to the ledger and writes no setting. A control in it does exactly what the existing
-   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Two controls are their
+   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Three controls are their
    own. Keep, on the monthly list of old facts, marks a fact kept so it isn't listed again for 90 days; it sends
    nothing, makes no request and writes only Roamies' memory file (the owner, 2026-11-30). Forget, on a wording
    Jarvis learned (the Settings page), takes that wording out of `state.json` after the page's confirmation; it
-   sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30). Claude's
+   sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30). The chooser, on the Models and
+   voice page (feature 48): it sets which of the models listed in settings.json (`models.choices`) answers, and whether
+   thinking is on, as the menu does; it writes only `state.json`, sends nothing and makes no request, and a model not
+   listed there can't be chosen (the owner, 2026-12-06). Claude's
    `open_mission_control` tool opens it as the phrase does and ends the request it was called in (the owner, 2026-11-29).
    Private titles are
    shown only after the owner asks, only in that window, and never reach a model, the conversation, the log or the

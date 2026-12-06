@@ -1287,6 +1287,36 @@ are yours; 9 and 10 Claude Code ran in the tests.
    ("put an hour for the budget review tomorrow at 10", answered "no"): the bubble reads "Book …?" each time; what is
    said goes in turn ("Shall I book …?", "Shall I put … on the calendar …?", "…: shall I book it?"), never "Book …?".
    The same for a check-in, an open item at the review, and "Which day?" (`variants.test`).
+12. **Claude's clipped sentence isn't said** (the owner, 2026-12-06): a sentence of Claude's that is the bubble's own
+   question, or starts with the bare verb ("Book …?", "Take … off the calendar?"), is replaced by a spoken form
+   (`worded.test`, why `clipped`).
+
+### Choosing the model and its thinking (round 3, item 3, step 1, 2026-12-06, `models-choice`)
+
+Before: reinstall from `round-2`. Nothing to add to settings.json for 1 to 5: `models` takes its defaults (every Claude
+model listed, Haiku the default, thinking low as before). For 6, add `"local"` to `models.choices` (it needs
+`local.address`). The spoken ones are yours; 9 Claude Code ran in the tests.
+
+1. **The menu.** Right click the icon: "Model" lists Claude's models with the one you used before ticked (carried over
+   from `sidekick.json` once); "Thinking" has Off, Low (ticked), Medium, High. Pick Claude Sonnet: "Switched to Claude
+   Sonnet 5.5." is shown and said; the next reply comes from Sonnet (Mission Control, Models and voice).
+2. **Mission Control.** Models and voice, "Choose the model": the same list, Sonnet tagged chosen, Use on the others;
+   Off / Low / Medium / High under it. Press Use on Haiku and Medium: the menu ticks them too. Nothing is sent.
+3. **Spoken: "use Claude".** With Haiku chosen: "Claude Haiku 5.5 is already answering." Say "use Venice": "Venice isn't
+   set up yet, so nothing changed."
+4. **Spoken: a thinking phrase.** Say "think it through: should I move the budget review to Friday?". The reply comes
+   (no thinking is shown or said); the ledger line of that request has
+   `"thinking":"medium"`, the next request's `"low"`.
+5. **The ceiling.** Set `"thinkingCeiling": "low"` in `models`: Medium and High are greyed in the menu and in Mission
+   Control; "think hard about this: …" thinks at low.
+6. **Spoken: "use the local model"** (with `"local"` listed): "Switched to the local model on this Mac."; the next
+   replies are tagged "local", and "What left the Mac today?" counts nothing new for Anthropic. "use Claude" brings
+   back the Claude model chosen before.
+7. **A choice no longer listed.** Choose Sonnet, then take it out of `models.choices`: before the next reply, "Claude
+   Sonnet 5.5 isn't among models.choices in settings.json any more, so Claude Haiku 5.5 answers now.", once.
+8. **A wrong value.** Set `"thinking": "max"`: requests are refused with the line naming `models.thinking`; fix it.
+9. **Each rule** (the carry-over, the menu, the chooser, the phrases, the local route, one request's thinking, the
+   ledger, the fallback): `models.test`, `models-run`.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

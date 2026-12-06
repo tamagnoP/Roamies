@@ -15,11 +15,13 @@
 //      word on the masking list outside the title;
 //   4. the right form: one sentence ending in "?", within limits.spokenQuestionChars; nothing that claims it is done; no
 //      other kind of question (which, when, what, where, how, or); no word of the no family;
-//   5. the form of address is code's: the persona's name and address are taken out, and the clock adds them back.
+//   5. the form of address is code's: the persona's name and address are taken out, and the clock adds them back;
+//   6. not the clipped form (the owner, 2026-12-06): neither the bubble's own question nor a sentence that starts with
+//      the bare verb ("Book …?", "Take … off the calendar?"); it is asked, "Shall I …?" or "…: shall I …?".
 import { dayFrom, minutesBetween } from './calendar.mjs';
 
-export const ASK_FIELD = 'How you would ask him for a yes to exactly this call, in one short spoken sentence in your manner, ending in "?": the action, the to-do\'s title as it is, and the day and times of the call. Nothing else: no other date, time or title. Always fill it. The app checks it and says it; the bubble shows its own question.';
-export const WHY = ['none', 'placed', 'form', 'long', 'title', 'verb', 'day', 'start', 'length', 'extra', 'other', 'path', 'masked', 'claim', 'kind', 'no'];
+export const ASK_FIELD = 'How you would ask him for a yes to exactly this call, in one short spoken sentence in your manner, ending in "?": the action, the to-do\'s title as it is, and the day and times of the call. Nothing else: no other date, time or title. Ask it as "Shall I book …?" or "…: shall I book it?"; a sentence that is the bare action ("Book …?") is not used. Always fill it. The app checks it and says it; the bubble shows its own question.';
+export const WHY = ['none', 'placed', 'form', 'long', 'clipped', 'title', 'verb', 'day', 'start', 'length', 'extra', 'other', 'path', 'masked', 'claim', 'kind', 'no'];
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -42,6 +44,10 @@ export const VERBS = {
 const CLAIM = ['ive', 'i have', 'already', 'has been', 'have been', 'is now', 'are now', 'is done', 'are done', 'is dropped', 'is off', 'is booked', 'is moved', 'booked', 'scheduled', 'moved', 'added', 'saved', 'removed', 'ticked', 'marked', 'dropped', 'done'];
 const OTHER_KIND = /\b(?:which|when|what|where|how|or)\b/;
 const NO_WORD = /\b(?:no|not|dont|never|cancel|nope|nah)\b/;
+// The owner, 2026-12-06: the verbs a clipped question starts with, bare ("Book …?"); the words that may come before one.
+const BARE_VERBS = new Set(['book', 'block', 'schedule', 'pencil', 'put', 'slot', 'reserve', 'move', 'push', 'shift', 'reschedule', 'bring', 'take', 'remove', 'unschedule', 'clear', 'cancel', 'delete', 'mark', 'tick', 'complete', 'finish', 'close', 'drop', 'let', 'reopen', 'open', 'make', 'set', 'change', 'update', 'remind', 'add', 'note', 'keep', 'save', 'create', 'log', 'record', 'list', 'plan']);
+const LEAD_WORDS = new Set(['ok', 'okay', 'right', 'alright', 'so', 'then', 'now', 'well', 'and', 'just']);
+const plainQuestion = (t) => flat(t).replace(/["“”]/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
@@ -107,7 +113,7 @@ const dueParts = (due) => { const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?/.
  * persona's name and form of address; max: limits.spokenQuestionChars.
  * → { ok: true, text } (the sentence, the address taken out) or { ok: false, why } (one of WHY).
  */
-export function wordedQuestion({ ask, tool, given = {}, args = {}, title = '', now = Date.now(), others = [], masked = () => 0, strip = [], max = 200, timeFields = [] }) {
+export function wordedQuestion({ ask, tool, given = {}, args = {}, title = '', bubble = '', now = Date.now(), others = [], masked = () => 0, strip = [], max = 200, timeFields = [] }) {
   if (typeof ask !== 'string' || !ask.trim()) return { ok: false, why: 'none' };
   if (timeFields.length && meaning(given, now) !== meaning(args, now)) return { ok: false, why: 'placed' };
   let text = ask.replace(/\s+/g, ' ').trim();
@@ -115,6 +121,7 @@ export function wordedQuestion({ ask, tool, given = {}, args = {}, title = '', n
   text = text.replace(/\s+([,?])/g, '$1').replace(/^[\s,]+/, '').replace(/\s{2,}/g, ' ').trim();
   text = text.charAt(0).toUpperCase() + text.slice(1);
   if (text.length > max) return { ok: false, why: 'long' };
+  if (bubble && plainQuestion(text) === plainQuestion(bubble)) return { ok: false, why: 'clipped' };
   // the title, as it is (case and quotes aside), then taken out so its own words don't count
   const name = String(title ?? '').trim();
   let rest = flat(text);
@@ -125,6 +132,7 @@ export function wordedQuestion({ ask, tool, given = {}, args = {}, title = '', n
     rest = `${rest.slice(0, at)} TITLE ${rest.slice(at + flat(name).replace(/["“”]/g, '').length)}`;
   }
   if (!/^[^.!?]*\?$/.test(rest.trim())) return { ok: false, why: 'form' };
+  { const first = tokens(rest).find((x) => !LEAD_WORDS.has(x)); if (first && BARE_VERBS.has(first)) return { ok: false, why: 'clipped' }; }
   if (/https?:|www\.|[/\\]|~\//.test(rest)) return { ok: false, why: 'path' };
   if (masked(rest.replace('TITLE', ' ')) > 0) return { ok: false, why: 'masked' };
   const low = rest.replace('TITLE', ' ').toLowerCase();
