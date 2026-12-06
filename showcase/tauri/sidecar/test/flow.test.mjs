@@ -236,6 +236,11 @@ const pendingNow = () => readState(dir).pending ?? [];
   // the line is said once: words that are no answer again only show on screen
   assert.equal(await inWindow('the second one, I mean'), 'heard'); assert.equal(bubble().open, true);
   assert.equal(overlay.said.filter((x) => x === "I didn't catch a yes or a no.").length, 1); assert.equal(mic.listens.length, 3, 'reopened at once, as before');
+  // "okay" alone is no answer, and is counted (the owner, 2026-12-06): okay_alone, no words
+  assert.deepEqual(logs.filter(([k]) => k === 'okay_alone'), []);
+  assert.equal(await inWindow('Okay.'), 'heard'); assert.equal(bubble().open, true);
+  assert.equal(await inWindow('um, okay, thanks'), 'heard'); assert.equal(await inWindow('okay, go ahead then wait'), 'heard');
+  assert.deepEqual(logs.filter(([k]) => k === 'okay_alone'), [['okay_alone', {}], ['okay_alone', {}]]);
   // hands-free, filler words around an answer and a thanks after it don't spoil it (round 3, item 1)
   await advance(1000);
   assert.equal(await inWindow('well, yes, thanks'), 'heard');

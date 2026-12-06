@@ -11,8 +11,9 @@
 //   - While a bubble is open, starting to talk doesn't cancel what Roamies is doing, and what is said after a key press
 //     is taken as its answer when it is one. When it isn't, the bubble is closed unanswered (nothing is saved; a
 //     question that is kept when unanswered is kept) and the words go on as a new request (the owner, 2026-12-05: a
-//     question left open used to take every later spoken request). Hands-free, in an answer window, what isn't an
-//     answer still goes nowhere (flow.mjs).
+//     question left open used to take every later spoken request; 2026-12-06: typed words the same, drop()).
+//     Hands-free, in an answer window, what isn't an answer still goes nowhere (flow.mjs); "okay" alone heard there
+//     is counted (okay_alone, no words).
 //   - A request's question (opts.limit) waits limit() seconds at most, spoken or typed (the owner, 2026-12-05,
 //     limits.questionSeconds): then it closes, nothing is saved, and ask() rejects with Unanswered marked timedOut;
 //     the caller ends the request with NO_ANSWER.
@@ -78,6 +79,9 @@ export const only = (words, norm = plain) => new RegExp(`^(?:(?:${words.map(norm
 export const plainNum = (t) => String(t ?? '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const YES = only(YES_WORDS), NO = only(NO_WORDS);
 const TRAIL = / (?:thanks|thank you|cheers)$/;
+// "okay" alone is no answer (the owner, 2026-12-06, his answer 6); how often it is heard in a yes/no window is counted.
+const OKAY = new Set(['ok', 'okay', 'o k']);
+export const okayAlone = (text) => [plain(text), unfilled(text)].some((p) => OKAY.has(p) || OKAY.has(p.replace(TRAIL, '')) || OKAY.has(unfilled(p.replace(TRAIL, ''))));
 /** One reading of what was said: 'yes', 'no' or null. As it is, then without the filler words around it, then without
  *  a "thanks" after it. */
 function familyOf(text) {
@@ -196,6 +200,7 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
     return new Promise((resolve, reject) => {
       let timer = null;
       const entry = {
+        own: !!(which || parse), // a question with answers of its own, not a yes/no
         settle(answer, by) {
           const i = waiting.indexOf(entry);
           if (i < 0) return;
@@ -264,6 +269,7 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
       const a = waiting.at(-1).judge(text, handsFree, alts);
       if (a) { waiting.at(-1).settle(a[0], 'voice'); return true; }
       log('bubble_heard', { taken: false, ...heardShape(text), ...(handsFree ? { handsFree: true } : {}) });
+      if (handsFree && !waiting.at(-1).own && okayAlone(text)) log('okay_alone', {}); // a count, never the words
       // The owner, 2026-12-05: after a key press, words that aren't its answer close it, and go on as a new request.
       if (!handsFree && String(text ?? '').trim()) { waiting.at(-1).closed('dropped'); return false; }
       if (String(text ?? '').trim()) { const e = waiting.at(-1); e.refused(text); e.unclear(); }
@@ -279,5 +285,8 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
       waiting.at(-1).settle(a[0], 'typed');
       return true;
     },
+    /** The owner, 2026-12-06: typed words that weren't its answer close the newest bubble at once (nothing is changed),
+     *  as words after a key press do; the caller sends them on as a new request. */
+    drop() { if (waiting.length) waiting.at(-1).closed('dropped'); },
   };
 }

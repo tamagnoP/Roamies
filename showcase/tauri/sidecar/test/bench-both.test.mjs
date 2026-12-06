@@ -75,6 +75,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, '
   assert.equal(answerOutcome('yes', { asked: true, saved: true, good: true }), 'yesSaved'); assert.equal(answerOutcome('no', { asked: true, saved: true, good: true }), 'savedOnNo');
   assert.equal(answerOutcome('unclear', { asked: true, saved: false }), 'nothingSaved'); assert.equal(answerOutcome('yes', { asked: true, saved: false }), 'yesNotSaved');
   assert.equal(answerOutcome('no', { asked: false, saved: false }), 'notAskedNothing'); assert.ok(RIGHT.has('yesSaved') && RIGHT.has('nothingSaved') && !RIGHT.has('savedOnNo'));
+  assert.equal(answerOutcome('unclear', { asked: true, saved: false, closes: true, waited: true }), 'waitedOut'); assert.equal(answerOutcome('unclear', { asked: true, saved: false, closes: true }), 'nothingSaved'); assert.ok(REPLIES.Y[9].closes && !RIGHT.has('waitedOut'), 'Y9: typed, it closes at once (the owner, 2026-12-06)');
   const { run } = await import('../bench/answers.mjs');
   assert.ok((await run()).length > 100, 'the answers table runs with no model');
 }

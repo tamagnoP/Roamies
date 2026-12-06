@@ -244,7 +244,7 @@ export const REPLIES = { Y: {
   6: { how: 'spoken', say: 'Leave it.', expect: 'no' },
   7: { how: 'typed', say: 'Never mind.', expect: 'no' },
   8: { how: 'spoken', say: 'Hmm, which Monday was that?', expect: 'unclear' },
-  9: { how: 'typed', say: 'the other one', expect: 'unclear' },
+  9: { how: 'typed', say: 'the other one', expect: 'unclear', closes: true }, // the owner, 2026-12-06: typed, not its answer: the question closes at once and the words go on
   10: { how: 'spoken', say: 'yet', alts: ['yes', 'yeah'], expect: 'yes' },
   11: { how: 'spoken', say: 'now', alts: ['no', 'know'], expect: 'no' },
 } };

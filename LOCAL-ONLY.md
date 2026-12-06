@@ -1005,7 +1005,10 @@ ends the reply's voice, so what Roamies says after your answer is spoken.
   A mix of the two ("no, go ahead"), "okay" alone, "wait" alone and anything else is neither: never a yes. "Forget it"
   is in neither (it means yes to "Forget …?"). When the words heard are neither, the recogniser's alternatives are
   tried, used for matching only (never sent, logged or kept): the answer is the family every alternative that is one
-  agrees on; two families among them is neither. pi's Send bubble keeps its own words.
+  agrees on; two families among them is neither. pi's Send bubble keeps its own words. Typed words that aren't the
+  answer close the question at once (nothing is changed; logged `bubble_answer {"by":"dropped"}`) and go on as a new
+  request, as after the talk keys (the owner, 2026-12-06). "Okay" alone heard hands-free in a yes/no answer window is
+  counted, so the owner can decide later from his own use: `okay_alone {}`, never the words.
 - **A question that opens the microphone is spoken** (round 3, item 1). Its answer window opens only when it was
   said: with spoken replies off, it is shown and gets no answer window (logged `question_unspoken {}`). It is never
   shown silently with the microphone open. This holds for every question, pi's Send bubble too.
@@ -1265,7 +1268,8 @@ Everything Roamies says or shows unasked goes through one gate (`quiet.mjs`). It
    What doesn't: reminders, replies, pi's result, the quiet queue given at an exchange's end or on "anything
    waiting?", the wording to learn, a pending question asked again, the day's questions after the first exchange.
    The limit never silences a question: what it holds is held whole, the question with it. Mission Control's
-   "Spoke unasked N of M this hour" counts the same things, given, not only spoken;
+   "Unasked N of M this hour" counts the same things, given, not only spoken (the owner, 2026-12-06: the line was
+   "Spoke unasked");
 6. nothing was given unasked in the last minute (the owner, queue item 8, answer 7): one unasked line a minute.
    Anything else due in that minute waits. Reminders you set are never delayed by it. What waited for this rule
    alone comes by itself once the minute has passed, one thing at a time, most urgent first, when none of the other

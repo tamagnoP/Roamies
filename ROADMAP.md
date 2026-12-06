@@ -3245,6 +3245,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `nomodel-run` given a fixed clock (it failed on a Sunday). Bench: new set Y (12 answered changes) and
   `bench/answers.mjs` (225 lines, typed, after the talk key, in the window with alternatives, the open items); local A
   to H and N identical, Y 12 of 12; Claude A to H and N identical, Y 12 of 12; 45 real requests in three runs.
+- **2026-12-06, item 1 accepted; the owner's answers.** Typed words that aren't the answer close the question at once
+  and go on as a new request (Y9 `closes`, `modelchanges-run`); pi's Send bubble keeps the spoken-or-no-microphone rule;
+  Mission Control reads "Unasked N of M this hour"; `limits.ownQuestionGapSeconds` 120, also after start-up; "okay"
+  alone and "wait" alone are no answer, "okay" alone in a yes/no window is counted (`okay_alone {}`). The two silent
+  questions of 2026-12-05 were the chaining and the unheard answers (his log excerpt), which item 1 fixes.
+- **2026-12-06, round 3, item 2 (plan):** approval by voice for pi and questions worded by the model; report
+  `2026-12-06_1545_round-3-item-2-plan-voice-yes-for-pi-and-worded-questions.md`. Waits for his yes, with guarantee 3's
+  wording.
 
 ## 6. Still to test
 

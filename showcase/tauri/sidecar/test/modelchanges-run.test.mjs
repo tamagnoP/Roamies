@@ -4,7 +4,8 @@
 //     aside); a reminder gets its kind and due time from his words.
 //   - A model turn with two changes runs neither; code's line asks for one at a time and the request ends.
 //   - After a change, code's line ends the request, also when the turn read something too: no second model call.
-//   - A change Claude chose is shown first for a yes, with the times code placed; a no saves nothing.
+//   - A change Claude chose is shown first for a yes, with the times code placed; a no saves nothing; typed words that
+//     aren't its answer close it at once and go on as a new request (the owner, 2026-12-06).
 //   - claude.confirmChanges false (the owner, 2026-12-04): saved at once, still with code's times and code's line; a
 //     result with an extra sentence (calendar.mjs's) gets code's line too (his answer 3).
 import assert from 'node:assert/strict';
@@ -198,6 +199,22 @@ try {
   await log.has(/ model_change \{"tool":"schedule_block","how":"declined",/);
   await sleep(1000);
   assert.equal(anthropic.bodies.length, n5 + 1, 'no second model call');
+
+  // ---- typed words that aren't its answer (the owner, 2026-12-06): the question closes at once, nothing saved, and the
+  // words go on as a new request, as after the talk keys; never the question's time (questionSeconds)
+  const n5b = anthropic.bodies.length;
+  from = await typed('Could you find an hour tomorrow at 3 for the grant report draft, it is urgent');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
+  const t5b = Date.now();
+  await typed('the other one');
+  await log.has(/ bubble_answer \{"by":"dropped"\}/, 'closed by typed words that were not its answer');
+  await log.has(/ model_change \{"tool":"schedule_block","how":"unanswered",/);
+  await waitFor(() => anthropic.bodies.length === n5b + 2, 10_000, 'the words went on as a request');
+  assert.ok(Date.now() - t5b < 15_000, 'at once, not after the question\'s time');
+  assert.match(anthropic.bodies.at(-1), /the other one/);
+  assert.equal(hm(blocks().c_gr.start), '16:00', 'not moved');
+  assert.doesNotMatch(await log.settled(), / model_change \{"tool":"schedule_block","how":"timedOut"/);
+  await sleep(1500);
 
   // ---- claude.confirmChanges false: no yes, code's times, code's line
   { const f = path.join(dir, 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); assert.equal(d.claude.confirmChanges, true, 'true by default'); d.claude.confirmChanges = false; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }

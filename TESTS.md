@@ -1225,7 +1225,8 @@ otherwise. The spoken ones (1 to 7) are yours; 8 to 10 Claude Code ran in the ru
 3. **Spoken: unclear.** The same request; answer hands-free "hmm, which one was that?": the microphone closes, Roamies
    says "I didn't catch a yes or a no" (with "sir" when its clock allows), then the microphone opens again (the listening
    sound) for what was left of the window. Say "the other one": no second line, the bubble shows `Heard "…"`. Then
-   "yes": saved. Or say nothing: the window runs out and nothing is saved. The log has `answer_unclear` once.
+   "yes": saved. Or say nothing: the window runs out and nothing is saved. The log has `answer_unclear` once. Say
+   "okay" alone in the window: no answer, and the log has `okay_alone {}` (a count, no words).
 4. **Spoken: the learning question.** Ask in new words of your own for something code knows ("what's sitting in the
    queue for me?"): after the answer, "Shall I take … from now on?" comes once what was waiting has been given. Answer
    "sure": kept. Another time, "not now": not kept.
@@ -1243,11 +1244,12 @@ otherwise. The spoken ones (1 to 7) are yours; 8 to 10 Claude Code ran in the ru
    books: "Book …?" is shown, nothing is said, and the microphone does not open (no listening sound; the log has
    `question_unspoken`). Click or use the talk keys to answer. pi's Send bubble the same.
 8. **Typed.** With a "Book …?" question open, type "sure, go ahead" in the ask field: saved, and nothing goes to Claude.
-   Type "not now": nothing saved. (Claude Code: bench set Y, typed rows.)
+   Type "not now": nothing saved. Type "the other one": the question closes at once, nothing saved, and the words go
+   on as a new request (2026-12-06). (Claude Code: bench set Y, typed rows; `modelchanges-run`.)
 9. **The recogniser's alternatives.** (Claude Code: `bench/answers.mjs` and set Y: heard "yet" with alternatives "yes",
    "yeah" is a yes; heard "now" with "no", "know" is a no; alternatives that disagree are neither.)
 10. **What counts against the hourly limit.** (Claude Code, from the code: see LOCAL-ONLY.md, "Speaking budget and quiet
-   queue", rule 5.) Mission Control's "Spoke unasked N of M" counts what was given unasked, shown or said.
+   queue", rule 5.) Mission Control's "Unasked N of M this hour" counts what was given unasked, shown or said.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

@@ -91,7 +91,7 @@ export function header(s) {
   return {
     name: s.name || 'Jarvis', state: stood ? 'Stood down' : s.state || 'At rest', tone: stood ? 'grey' : s.state === 'Waiting on you' ? 'amber' : 'accent',
     when: `${longDate(s.now)} · ${hm(s.now)}`,
-    unasked: s.budget ? `Spoke unasked ${num(s.budget.spoken)} of ${num(s.budget.perHour)} this hour` : '',
+    unasked: s.budget ? `Unasked ${num(s.budget.spoken)} of ${num(s.budget.perHour)} this hour` : '',
     standDown: stood ? null : act('stand_down', 'Stand down', { tone: 'amber' }),
   };
 }

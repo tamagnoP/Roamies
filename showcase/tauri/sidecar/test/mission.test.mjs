@@ -70,7 +70,7 @@ for (const id of PAGES) {
   const p = buildPage(id, fx);
   assert.equal(p.id, id); assert.equal(p.title, TITLES[id]); assert.ok(Array.isArray(p.columns) && p.columns.length >= 2, `${id}: columns`);
   assert.deepEqual(p.nav.map((n) => n.id), PAGES);
-  assert.equal(p.header.name, 'Jarvis'); assert.equal(p.header.when, 'Friday 27 November · 14:05'); assert.equal(p.header.unasked, 'Spoke unasked 2 of 4 this hour');
+  assert.equal(p.header.name, 'Jarvis'); assert.equal(p.header.when, 'Friday 27 November · 14:05'); assert.equal(p.header.unasked, 'Unasked 2 of 4 this hour');
   assert.equal(p.header.standDown.act, 'stand_down');
   assert.equal(p.timed, TIMED.has(id));
   const text = JSON.stringify(p);

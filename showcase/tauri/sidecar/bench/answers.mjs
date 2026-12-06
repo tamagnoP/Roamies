@@ -36,7 +36,7 @@ function oneWay(text, how, alts = []) {
   let out = 'open';
   const a = createAnswers({ ask: () => new Promise(() => {}), question: () => ({ windowed: how === 'window', close() {}, unanswered() {}, again() { return true; } }) });
   a.ask({ placeholder: 'Shall I?', choices: ['Yes', 'No'] }).then((x) => { out = x === 'yes' ? 'yes' : 'no'; }, () => { out = null; });
-  if (how === 'typed') a.taken(text); else a.heard(text, { handsFree: how === 'window', alts });
+  if (how === 'typed') { if (!a.taken(text)) a.drop(); } else a.heard(text, { handsFree: how === 'window', alts });
   return new Promise((r) => setImmediate(() => r(out === 'open' ? null : out)));
 }
 
