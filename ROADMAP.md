@@ -77,7 +77,8 @@ on both routes, unclear is never a yes, the open-items question in his words, on
 opens the microphone is spoken), built on `natural-answers` off `round-2`; 2 to 5 plans only, reviewed before
 anything is built: 2, approval by voice for a hand-off to pi and questions worded by the model; 3, Venice and
 choosing models (features 46 and 48, taken from round 4); 4, settings in several files and one root folder; 5,
-Mission Control tidier (a mock-up only). Then a short summary. Features 17, 28, 47 (with the Qwen3-TTS experiment;
+Mission Control tidier (a mock-up only); 6 (the owner, 2026-12-06, after item 2's plan), "the table that learns": a
+plan only, after item 5. Then a short summary. Features 17, 28, 47 (with the Qwen3-TTS experiment;
 Kokoro stays the live voice), 35, 38, 19, 15, 20 and 36 stay recorded for later, unchanged; round 5 on the Mac mini
 is unchanged. The rounds 3 and 4 listed above keep their text as the record of the earlier order.
 
@@ -1743,6 +1744,9 @@ out".
 
 The hands-free way to start talking to Roamies: a double clap opens the microphone, and what is said next is the request. Speech alone never starts a conversation; without the clap, nothing is recognised. The microphone stays open, but until a double clap only loudness is measured: no audio is recognised, stored or sent. If nothing is said within a few seconds of the clap, listening closes again. A clap only ever starts listening; it never runs anything that changes files. New Swift code in the Mac voice helper, written fresh. Replaces the earlier wake-word idea. After the double clap, the first word must be the wake name, "Jarvis" by default (a setting), and the request follows it. If the first word is anything else, what was said is discarded and listening closes. The name is matched loosely, since speech recognition may hear it as a similar word.
 
+Round 3, item 2 (the owner, 2026-12-06, his answer 8; in guarantee 3): after a double clap, no word sends a hand-off
+that can edit: not "send", not a yes. A click or the Y key does.
+
 ### 28. Interrupting
 
 Agreed 2026-11-24 (the owner); recorded 2026-11-25. After 17.
@@ -3253,6 +3257,29 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 - **2026-12-06, round 3, item 2 (plan):** approval by voice for pi and questions worded by the model; report
   `2026-12-06_1545_round-3-item-2-plan-voice-yes-for-pi-and-worded-questions.md`. Waits for his yes, with guarantee 3's
   wording.
+- **2026-12-06, round 3, item 2 built** (the owner's yes to the plan and its nine answers; branch `voice-yes` off
+  `round-2`). Guarantee 3's new wording in `CLAUDE.md` and `LOCAL-ONLY.md`, exactly as the plan's section E.
+  `editYesByVoice` (false by default, protecting): with it on, a hand-off that can edit is asked "… in ‹folder›. ‹first
+  sentence› Shall I go ahead and send it to pi?" (with the masking list's count, never the words), and a yes from the
+  yes family heard hands-free sends it only when the overlay reported the bubble drawn before the question was said,
+  the question was said in full (the speaker's whole hand-over, the overlay's `cut` on a stopped sound, not company's
+  line), no company when asked or now, and no other app on a microphone since it was asked (the shell's per-process
+  reading, `kAudioProcessPropertyIsRunningInput`, Roamies' own processes left out; the existing call check can't tell
+  during Roamies' own listening, this one can); never from the recogniser's alternatives. Otherwise "Say send, or
+  click." once; "send" still sends, with company too. `handoff_yes` logged with one word why; `approved_by:
+  "voice-yes"`. The read-only hand-off takes the yes family in its window. After a double clap no word sends one that
+  can edit (a requirement on feature 17). `claude.wordQuestions` (on by default): the five change tools take the field
+  `ask`, and Claude's sentence is said when `worded.mjs`'s checks pass; the bubble keeps code's question. Set W (12
+  changes): the question's bubble a median 0.09 s later with the field (paired, 7 questions), 3 of 7 sentences passed.
+  The variants for both routes are on `question-variants`, not merged until he has read them.
+- **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
+  that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
+  blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
+  with no model, on both routes. It extends the learned wordings to to-dos and the calendar. Never for pi, forget, or
+  the three fixed phrases; every shape listed in Mission Control with Forget; the table a plain file. Measured first,
+  before planning further: of the bench tasks that reach a model today on each route, how many a learned shape would
+  have caught on a second appearance. A second, smaller use: word pairs from his own to-do titles to choose among the
+  recogniser's alternatives.
 
 ## 6. Still to test
 

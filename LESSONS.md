@@ -314,3 +314,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   depends on the day) had been applied to `selfcheck-run` only.
 - **Do differently:** it now loads `bench/clock.mjs` at the sets' day. The other run tests that name weekdays were
   read: they check the day by number (`getDay()`) or accept "today"/"tomorrow", so they don't depend on the day.
+
+## A field added to a tool's zod schema that the model never saw (round 3, item 2, 2026-12-06)
+
+- **What went wrong:** the `ask` field for `claude.wordQuestions` was added with `parameters.extend()`; the run test
+  found no field in what was sent, twice.
+- **Why:** the tools the model sees are lean (`lean.mjs`): each has its own `rawInputSchema`, which is what is sent,
+  and its `parameters` is a `z.preprocess` pipe with no `extend`. And the agent, with its tool list, is the
+  conversation's: a settings change reaches the tool list only at the next new conversation.
+- **Do differently:** to change what the model sees, change `rawInputSchema`, and make the check keep the new field
+  (`wordQuestionTools` in `sidekick.mjs`); a run test that turns such a setting on starts a new conversation first.
