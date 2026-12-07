@@ -3303,6 +3303,17 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   line and the last request. Measured: thinking off against low on Claude's route, 28 tasks on both, no faster off
   (first text, paired median low − off −90 ms). Found: with the field's new sentence, Claude left `ask` out for every
   booking and the to-do on set W (5 of 7). Report `2026-12-06_2351_round-3-item-3-step-1-models-chosen.md`.
+- **2026-12-07, round 3, item 3, step 1 accepted; the owner's answers 1-7.** (1) The everyday thinking level stays
+  low. (2) Guarantee 11's chooser sentence names the thinking level (off, low, medium or high, up to
+  `models.thinkingCeiling`). (3) The ask field asks for "Shall I …?", never the bare action; code's check kept. (4) While
+  the local model is chosen, no job of any kind makes a request to Anthropic, enforced by code and held by a run test.
+  (5) All five Claude models stay in the default `models.choices`. (6) He uses Sonnet 5.5 as his default and Opus 5.5
+  for hard questions; Claude's bench run once on Sonnet for his choice, no default changed. (7) Venice: he has a key,
+  kept by him; the first model to try is `qwen-4-35b-a3b`, and step 4 first reports how Venice's list marks it
+  (privacy, tools, reasoning). Built on branch `local-held`, merged into `round-2`: `claude_held {job}`, the memory
+  pass waits, signing in refused, no spare claude program (`keepWarm` asked each time), the network guard holds
+  Anthropic's host (`held`), `local-held-run` on both ways in; `MODEL=` in the bench. Report
+  `2026-12-07_1030_round-3-item-3-step-1-answers.md`; then item 4's plan.
 - **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
   that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
   blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
