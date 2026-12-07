@@ -3380,6 +3380,21 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   names it gives, a correction to item 5's report). Word pairs for the recogniser: measured as their own step. Waits
   for his yes on 8 questions. Report `2026-12-07_1225_round-3-item-6-plan-the-table-that-learns.md`.
 
+- **2026-12-07, round 3, item 6 accepted, with his answers** (the owner). 1: the five to-do and calendar tools only.
+  2: learned only after his yes to the change, with code's replay check. 3: (a), a fit is always shown for a yes; the
+  yeses and noes are counted per shape (counts only, no words), so (b) can be decided later from his own use; a shape
+  that gets a no twice is forgotten by code, with one line. 4: its own setting, `understanding.learnShapes`: "ask",
+  "quiet" or "off", default "ask", protecting (his own will be "quiet"); `understanding.learn` stays for wordings
+  only. 5: its own file, `shapes.json` beside `state.json`. 6: word pairs for the recogniser are measured with
+  Kokoro-spoken sentences as their own step, after the builds below; no plan before the numbers. 7: not now; the
+  command is kept ready for after some weeks of real use. 8: yes to both wordings of guarantee 11, the two page names
+  with item 5's build and the fourth control with item 6's. **The order from here, one build per turn, each merged
+  into round-2 with test:all and both benches, local first:** item 5 (Mission Control, with his remarks on the
+  mock-up: the hand-off card's hint follows `editYesByVoice`, "say yes, go ahead" only while it is on, otherwise "say
+  send"; Now with nothing waiting uses its empty lower half for the Footprint line and the next blocks, nothing else;
+  "Systems", not "Helpers", everywhere); then item 6 with set L; then item 3's steps 2, 3 and 4; last item 4 on
+  `one-root`, not merged until his live test is done.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").
