@@ -3409,6 +3409,17 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   8); `ACTS` unchanged. test:all EXIT 0 (2,558 s); local bench 87/87 the same; Claude's (Haiku 5.5, low, WORD=1, 31
   requests) 60 of 63 the same, D5 and G5 better, G0 asked (pi's bubble unanswered in the bench), as runs vary.
 
+- **2026-12-07, round 3, item 6 built, not merged: the sentence shapes** (branch `shapes`, with item 5's three
+  corrections). Stopped before the merge: `shapes.json` is a new file Roamies writes in `~/Documents/roamies-pi`, which
+  guarantee 2 lists by name, and that wording isn't approved yet (report `2026-12-07_1734_…`). Built: `shapes.mjs`; the
+  fit after code's own requests and before the model on both routes, always shown for his yes; learned after his yes
+  with code's replay; `understanding.learnShapes` (ask, quiet, off; default ask; protecting); yes and no counted, two
+  noes forget; Forget under Settings → Keys and wordings (guarantee 11's fourth control, his approved wording). Item 5's
+  corrections: the hand-off card's title line and tags; Now fits 1180 × 820 in every state; Footprint "of which the
+  local model". test:all EXIT 0 (mask-run flaked once, passed alone and the tail from it again). Local bench 87 of 87 the
+  same; set L 7 of 8 taught and taken, 0 near misses. Claude's 58 of 63 the same (B5 worse, right again on a rerun; N0,
+  N1, N3 and G0 better); set L 6 of 8, 0 near misses; 50 requests in four runs.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").
