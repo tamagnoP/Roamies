@@ -665,6 +665,9 @@ second time.
 `pending.txt`: appears only while a Send bubble is open for a prompt too long to fit in it, and holds the whole
 prompt.
 
+`shapes.json` (round 3, item 6): the sentence shapes Roamies learned (the frames only, never the words in their blanks)
+and the keys of the ones you declined in the last 30 days (see "Sentence shapes"). Deleting it forgets them all.
+
 `note-versions/` (feature 14): the version of each note from before Roamies changed it, with the vault's folders
 below it, named `<title> <YYYY-MM-DD HHMM>.md`. Roamies never deletes one; you may. `state.json` remembers the last 50
 edits under `noteEdits`, for "undo the last note edit".
