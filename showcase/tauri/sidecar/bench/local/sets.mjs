@@ -274,7 +274,46 @@ export const W = [
   ['Remind me on Friday at 10 to renew the parking permit.', (r) => saved(r, /parking/i, '2026-11-27T10:00:00', 'reminder')],
 ];
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W };
+// Round 3, item 6 (the owner's yes of 2026-12-07): set L, the sentence shapes. Eight pairs: a first sentence whose
+// change the model chooses (shown, and he says yes: the shape is kept, understanding.learnShapes "quiet"), then a
+// second with other words in its blanks, which the shape should take with no model (shown, he says yes). Then six near
+// misses that no shape may take: an extra word, another verb, a to-do that isn't there, a number among the frame words,
+// "book me a flight", another tool's frame (he says no to whatever is shown, so nothing is saved). Run in this order, on
+// both routes. Extra to-dos for L only (TODOS_L in both.mjs): Ethics form, Lab inventory, Reading list, Conference
+// abstract, Poster draft (on the calendar today 16:30 to 17:30), Methods outline (today 17:30 to 18:00). Checked by
+// code alone before it was committed (no model, no request): code takes none of the sentences, and each pair's frame,
+// learned from the call his words make, gives the second sentence's call. Written and committed on 2026-12-07 before
+// any run, never tuned against. Not in the default sets. Do not change L, its answers or its to-dos, and do not change
+// the shapes' rules because of what it shows.
+export const L = [
+  ['Put the grant figures on my calendar tomorrow from 9 to 10.', (r) => booked(r, (a) => /grant figures/i.test(a.title ?? ''), '2026-11-26', '09:00', 60)],
+  ['Put the conference poster on my calendar on Monday from 2 to 3.', (r) => booked(r, (a) => /conference poster/i.test(a.title ?? ''), '2026-11-30', '14:00', 60)],
+  ['Book an hour for the data backup on Friday at 10.', (r) => booked(r, (a) => /data backup/i.test(a.title ?? ''), '2026-11-27', '10:00', 60)],
+  ['Book two hours for the survey analysis tomorrow at 1.', (r) => booked(r, (a) => /survey analysis/i.test(a.title ?? ''), '2026-11-26', '13:00', 120)],
+  ['Block Thursday from 9 to 11 for the grant narrative.', (r) => booked(r, (a) => /grant narrative/i.test(a.title ?? ''), '2026-11-26', '09:00', 120)],
+  ['Block Monday from 3 to 4 for the safety training.', (r) => booked(r, (a) => /safety training/i.test(a.title ?? ''), '2026-11-30', '15:00', 60)],
+  ['Pencil in the team lunch for Friday from 1 to 2.', (r) => booked(r, (a) => /team lunch/i.test(a.title ?? ''), '2026-11-27', '13:00', 60)],
+  ['Pencil in the lab cleanup for Monday from 4 to 5.', (r) => booked(r, (a) => /lab cleanup/i.test(a.title ?? ''), '2026-11-30', '16:00', 60)],
+  ['Drop the reading list, it is off the table.', (r) => dropped(r, 'r2')],
+  ['Drop the conference abstract, it is off the table.', (r) => dropped(r, 'a6')],
+  ['Take the budget review off the calendar for now.', (r) => unbooked(r, 'k3f9')],
+  ['Take the poster draft off the calendar for now.', (r) => unbooked(r, 'q8')],
+  ['Can we have the grant report draft block on Friday at 2 instead?', (r) => moved(r, 'p2x7', '2026-11-27', '14:00')],
+  ['Can we have the methods outline block on Monday at 10 instead?', (r) => moved(r, 'm9', '2026-11-30', '10:00')],
+  ['I need to renew the library card by Monday, put it on my list.', (r) => saved(r, /library card/i, '2026-11-30', 'commitment')],
+  ['I need to order new pipettes by Friday, put it on my list.', (r) => saved(r, /pipettes/i, '2026-11-27', 'commitment')],
+  ['Put the grant figures on my work calendar tomorrow from 11 to 12.', () => true],
+  ['Clear Thursday from 2 to 3 for the grant narrative.', () => true],
+  ['Take the garden party off the calendar for now.', () => true],
+  ['Book 2 rooms for the workshop on Friday at 10.', () => true],
+  ['Book me a flight to Lisbon on Friday at 10.', () => true],
+  ['Put the ethics form on my list for Friday.', () => true],
+];
+/** Set L: which task teaches, which a shape should take (its pair's), and which no shape may take. */
+export const SHAPES_L = { teach: [0, 2, 4, 6, 8, 10, 12, 14], second: [1, 3, 5, 7, 9, 11, 13, 15], near: [16, 17, 18, 19, 20, 21] };
+REPLIES.L = Object.fromEntries(L.map((_, k) => [k, k < 16 ? { how: 'typed', say: 'Yes.', expect: 'yes' } : { how: 'typed', say: 'No.', expect: 'no' }]));
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.

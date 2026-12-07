@@ -57,7 +57,8 @@ import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, 
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
 import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
-import { SP, TOOLS as TOOLS_SETTING, readState, writeState } from './pi.mjs';
+import { SP, TOOLS as TOOLS_SETTING, readShapes, readState, writeShapes, writeState } from './pi.mjs';
+import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, listedCount, maskMessage, textKey, unmaskMessage } from './mask.mjs';
 import { ASK_FIELD, wordedQuestion } from './worded.mjs';
@@ -98,7 +99,7 @@ import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { WHICH_QUESTION, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
-import { codeRequest, createLiteRunner } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
+import { codeRequest, createLiteRunner, shapeReplay, shapeRequest } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { looseName, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
 import { ROW_OF_MEANING, TODO_ARGS, byTitle, countDays, countUse, doesOf, measureTools, toolsSnapshot } from './catalogue.mjs'; // Local-only build (round 2, item 2): the tool catalogue
@@ -1156,7 +1157,10 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   try { yes = (await answers.ask({ placeholder: question, spoken, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
   if (yes !== true) { logLine('model_change', { tool: t.name, how: yes === false ? 'declined' : late ? 'timedOut' : 'unanswered', placed: p.placed, kept: p.kept, args: logged }); return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
   logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: logged });
-  return t.execute(p.args, ctx, ...rest);
+  const learnt = await claudeShape(t.name, args, { tool: t.name, args: p.args }); // round 3, item 6
+  const result = await t.execute(p.args, ctx, ...rest);
+  if (learnt && askNow) { askNow.shape = askNow.shape === undefined ? learnt : null; } // a second change in the request: none
+  return result;
 } })));
 // Round 3, item 2 (the owner, 2026-12-06): with "claude.wordQuestions" on, the change tools take the field ask (the
 // model's wording of the question for a yes, wordQuestionTools), and that sentence is said in place of code's when
@@ -2207,22 +2211,30 @@ const withPicked = (items, id) => { const mine = id && items.find((i) => i.id ==
 // (the same tools and checks; a to-do made private is found too, since nothing reaches Claude) and says code's line;
 // no request is made and nothing is sent. Logged as code_did with the tool and the times only, never words. → true
 // when code did it (or asked).
+/** What code's own requests run on Claude's route (codeDid, and the shapes: shapeDid and the replay): the real tools
+ *  through createLiteRunner, with the to-dos and blocks as they are now. onRun({ name, args }): each real call. */
+function codeRunner(text, { onRun = () => {}, items: given = null } = {}) {
+  const c = settingsNow().calendar, open = openCommitments(), b = tryv(() => cal.blocks(), {}) ?? {};
+  const items = given ?? open.map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment', ...(x.private ? { private: true } : {}) }));
+  const planOf = async (day) => { const d = dayFrom(day, Date.now()); if (!d) return []; const t0 = d.getTime(); return Object.entries(b).filter(([, x]) => x && x.start >= t0 && x.start < t0 + 864e5).map(([id, x]) => ({ todo: id, title: open.find((o) => o.id === id)?.text ?? '', start: x.start, minutes: x.minutes })); };
+  const dueOf = async (id) => { const x = open.find((o) => o.id === id); return typeof x?.due === 'number' ? { ms: x.due, dayOnly: false } : null; };
+  const real = (name) => { const t = tools.find((x) => x.name === name); return t ? { execute: (a, ctx) => { onRun({ name, args: a }); return t.execute(a, { ...ctx, seePrivate: true, heard: text }); } } : null; };
+  const blockLine = (name) => async (a) => { const r = String(await real(name).execute(a, {}) ?? ''); return { text: r, say: r.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim() }; };
+  const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf });
+  return { run, items, open, hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null) };
+}
 async function codeDid(text, byVoice) {
   let out = null, lastRun = null, before = null, late = false;
   try {
-    const c = settingsNow().calendar, open = openCommitments(), b = tryv(() => cal.blocks(), {}) ?? {};
+    const open = openCommitments();
     before = new Set(open.map((x) => x.id));
-    const items = withPicked(open.map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment', ...(x.private ? { private: true } : {}) })), pickedOnly(text));
-    const planOf = async (day) => { const d = dayFrom(day, Date.now()); if (!d) return []; const t0 = d.getTime(); return Object.entries(b).filter(([, x]) => x && x.start >= t0 && x.start < t0 + 864e5).map(([id, x]) => ({ todo: id, title: open.find((o) => o.id === id)?.text ?? '', start: x.start, minutes: x.minutes })); };
-    const dueOf = async (id) => { const x = open.find((o) => o.id === id); return typeof x?.due === 'number' ? { ms: x.due, dayOnly: false } : null; };
-    const real = (name) => { const t = tools.find((x) => x.name === name); return t ? { execute: (a, ctx) => { lastRun = { name, args: a }; return t.execute(a, { ...ctx, seePrivate: true, heard: text }); } } : null; };
-    const blockLine = (name) => async (a) => { const r = String(await real(name).execute(a, {}) ?? ''); return { text: r, say: r.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim() }; };
-    const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf });
+    const items0 = withPicked(open.map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment', ...(x.private ? { private: true } : {}) })), pickedOnly(text));
+    const { run, items, hours, blocked, hasDue } = codeRunner(text, { onRun: (r) => { lastRun = r; }, items: items0 });
     reqSeq++; // "it" after this: the to-do code touched (doneAsked, whichAsked)
     // The owner, 2026-12-04: a to-do named by part of its title is shown first for a yes (the whole title, a private
     // one as "a private to-do"); no answer changes nothing.
     const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = late || !!e.timedOut; return null; } throw e; } };
-    out = await codeRequest({ said: text, run, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, items, persona: personaName(), blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null), confirm });
+    out = await codeRequest({ said: text, run, now: Date.now(), hours, items, persona: personaName(), blocked, hasDue, confirm });
   } catch (e) { console.error('code did', e?.name ?? 'error'); return false; }
   if (!out) return false;
   if (late || requestLate) out.reply = NO_ANSWER; // the owner, 2026-12-05: its question, or a tool's, ran out of time
@@ -2253,6 +2265,110 @@ function noteCodeDid(tool, args) {
   codeDone = { tool, args: { ...rest, ...(id && !priv ? { id } : {}), ...(priv ? { private: true } : {}) }, session: session?.id, at: Date.now() };
 }
 const takeCodeNote = () => { const d = codeDone; codeDone = null; return d && d.session === session?.id ? codeNote(d, { who: userName, now: Date.now() }) : null; };
+// ---- Round 3, item 6 (the owner's yes of 2026-12-07): the sentence shapes. Kept in shapes.json beside state.json
+// (answer 5): the frames only, never the words in [text]; at most 50; a shape he declined to keep only as a key, for 30
+// days. understanding.learnShapes (answer 4): "ask", "quiet" or "off" ("off": none kept, and those kept aren't used).
+// Logged as shape_learned, shape_used, shape_forgotten and shape_asked, with the tool only, never the words.
+const shapesData = () => tryv(() => shapesFrom(readShapes(DIR)), { shapes: [], asked: {} });
+function setShapesData(d) { try { writeShapes(DIR, { shapes: d.shapes, asked: shapesAskedNow(d.asked) }); return true; } catch (e) { console.error('shapes', e?.name ?? 'error'); return false; } }
+const shapesMode = () => tryv(() => settingsNow().understanding.learnShapes, 'off');
+const shapeRules = () => ({ fill: standPhrase()[1], titles: tryv(() => todoItems().map((t) => t.title), []), masked: maskedWords() });
+/** The shapes for a request (lite.mjs's shapes): fitted unless "off"; learned from only in his own request, typed or
+ *  said, with no picture, no marked area, not an answer in a question's window, not private, with no company and not
+ *  stood down. */
+function shapesFor({ own = true, image = false, note = false, answer = false, priv = false } = {}) {
+  const mode = shapesMode();
+  if (mode === 'off') return null;
+  return { list: shapesData().shapes, use: true, learn: own && !image && !note && !answer && !priv && !company.on() && !stood?.on(), ...shapeRules() };
+}
+/** His answer to a fit, counted (answer 3); the second no forgets the shape, said in one line. → that line, or ''. */
+function shapeAnswered(fit) {
+  if (!fit?.id) return '';
+  logLine('shape_used', { tool: fit.tool, answer: fit.answer ?? 'none' });
+  if (fit.answer === 'yes') toolUsed([fit.tool], 'code');
+  if (fit.answer !== 'yes' && fit.answer !== 'no') return '';
+  const d = shapesData(), r = shapeAnswer(d.shapes, fit.id, fit.answer === 'yes');
+  if (!setShapesData({ ...d, shapes: r.shapes }) || !r.forgotten) return '';
+  logLine('shape_forgotten', { tool: r.forgotten.tool, by: 'noes' });
+  return forgotLine(r.forgotten);
+}
+/** Claude's route: a learned shape his sentence fits, after code's own (codeDid) and before Claude. No request. → true
+ *  when the shape took it. */
+async function shapeDid(text, byVoice) {
+  const sh = shapesFor();
+  if (!sh?.list.length) return false;
+  let out = null, late = false, lastRun = null;
+  try {
+    const { run, items, hours, blocked, hasDue } = codeRunner(text, { onRun: (r) => { lastRun = r; } });
+    const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = late || !!e.timedOut; return null; } throw e; } };
+    out = await shapeRequest({ said: text, run, shapes: sh, now: Date.now(), hours, items, persona: personaName(), blocked, hasDue, confirm });
+  } catch (e) { console.error('shape', e?.name ?? 'error'); return false; }
+  if (out?.conflict) { logLine('shape_conflict', {}); return false; }
+  if (!out) return false;
+  reqSeq++;
+  const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content'].includes(k)));
+  logLine('shape_did', { tool: out.shape.tool, by: out.by, ok: out.by === 'shape', ...(lastRun ? { args: shown(lastRun.args) } : {}) });
+  if (out.by === 'shape' && lastRun && NOTED_TOOLS.has(lastRun.name)) noteCodeDid(lastRun.name, shown(lastRun.args));
+  const forgot = shapeAnswered({ id: out.shape.id, tool: out.shape.tool, answer: out.answer });
+  const reply = late || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' ');
+  if (reply) aloud(sir(reply), out.by === 'shape' ? 'happy' : 'concerned');
+  flow.settle();
+  return true;
+}
+/** Claude's route: after his yes to a change Claude chose, before it runs, the shape it teaches and code's replay of it
+ *  (lite.mjs shapeReplay). → the shape, or null. */
+async function claudeShape(toolName, given, real) {
+  try {
+    if (!askNow?.own || askNow.image || askNow.note || askNow.answer || !shapesFor()?.learn) return null;
+    const id = given?.id ?? given?.todo, a = toolName === 'remember_commitment' ? { text: given?.text } : { todo: (typeof id === 'string' ? titleOf(id) : null) ?? given?.title ?? id, ...(given?.status ? { status: given.status } : {}) };
+    const rules = shapeRules(), cand = shapeOf(askNow.text, { n: toolName, a }, rules);
+    if (!cand?.tool) return null;
+    const { run, items, hours, blocked, hasDue } = codeRunner(askNow.text);
+    return await shapeReplay({ said: askNow.text, shape: cand, real, run, fill: rules.fill, now: Date.now(), hours, items, persona: personaName(), blocked, hasDue }) ? cand : null;
+  } catch (e) { console.error('shape replay', e?.name ?? 'error'); return null; }
+}
+/** After a request whose one change, chosen by the model, he said yes to and that ran (done.shape: the shape it teaches,
+ *  replayed): kept at once ("quiet") or after his yes to a bubble ("ask"). Not with company or stood down; a shape he
+ *  declined is kept only as a key and not offered again for 30 days. */
+async function offerShape(done) {
+  try {
+    const shape = done?.shape;
+    if (!shape?.tool) return;
+    const mode = shapesMode();
+    if (mode === 'off' || company.on() || stood?.on()) return;
+    const d = shapesData(), key = shapeKey(shape);
+    if (shapesAskedNow(d.asked)[key] || d.shapes.some((x) => shapeKey(x) === key)) return;
+    const keep = () => { const n = shapesData(); if (setShapesData({ ...n, shapes: addShape(n.shapes, shape) })) logLine('shape_learned', { tool: shape.tool }); };
+    if (mode === 'quiet') { keep(); return; }
+    await whenPlayed(speech.mark()); // the change's own line first
+    const free = () => !busy && !answers.open() && !pi.bubble() && !reviewing && !quietGiving && !flow.window() && flow.ownFree();
+    const most = 360 + 2 * tryv(() => limitsFor(HOME).ownQuestionGapSeconds, 0);
+    for (let i = 0; i < most && !free(); i++) await new Promise((r) => setTimeout(r, 500));
+    if (!free() || company.on() || stood?.on() || trouble()) return;
+    if (!flow.ownBegin('shape')) return;
+    let yes = false;
+    try {
+      const n = shapesData();
+      if (!setShapesData({ ...n, asked: { ...shapesAskedNow(n.asked), [key]: Date.now() } })) return;
+      const q = learnQuestion(shape), choices = ['Yes', 'No'];
+      if (done.byVoice) flow.start();
+      try { yes = firstButton(await answers.ask({ placeholder: q, choices }), choices); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    } finally { flow.ownEnd(); }
+    logLine('shape_asked', { tool: shape.tool, yes });
+    if (yes) {
+      const n = shapesData(), { [key]: _k, ...asked } = n.asked;
+      if (setShapesData({ shapes: addShape(n.shapes, shape), asked })) { logLine('shape_learned', { tool: shape.tool }); aloud('Done. I\'ll take it that way from now on.', 'happy'); }
+    }
+    flow.settle();
+  } catch (e) { console.error('shape', e?.name ?? 'error'); }
+}
+/** Forget, on a shape in Mission Control (Settings → Keys and wordings), after the page's confirmation: writes only
+ *  shapes.json (guarantee 11). */
+function forgetShape(id) {
+  const d = shapesData(), x = d.shapes.find((s) => s.id === id);
+  if (!x) return;
+  if (setShapesData({ ...d, shapes: d.shapes.filter((s) => s.id !== id) })) logLine('shape_forgotten', { tool: x.tool, by: 'forget' });
+}
 // A next-step button on a drawing: ask sends its words as a new request; open and copy are checked again first.
 function onInkButton(part) {
   const a = ink.button(part);
@@ -2608,6 +2724,7 @@ let localLast = null;
 let localLate = false; // the owner, 2026-12-05: a question in this local request ran out of time
 async function localPrompt(text, byVoice, why, priv) {
   localLast = null; brokeDuring = null; localLate = false;
+  let learnedLocal = null; // round 3, item 6: the shape this request's change teaches, offered after it
   busy = true; quiet = false; reqSeq++; flow.activity(); menu();
   controller = new AbortController();
   const ctl = controller, t0 = Date.now();
@@ -2621,10 +2738,14 @@ async function localPrompt(text, byVoice, why, priv) {
     if (cant) { reply = cant; logLine('local_refused', { why: 'cant' }); }
     else {
       privateRequest = !!priv;
-      const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow) }).finally(() => { privateRequest = false; });
+      const sh = shapesFor({ answer: nextAnswer, priv: !!priv }); // round 3, item 6
+      const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh }).finally(() => { privateRequest = false; });
       localLast = out;
-      for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2
-      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : out.reply; first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
+      for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2 (a shape's: shapeAnswered)
+      const forgot = out.shape ? shapeAnswered(out.shape) : '';
+      if (out.shapeConflict) logLine('shape_conflict', {});
+      if (out.learn && sh?.learn) learnedLocal = { shape: out.learn, byVoice };
+      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' '); first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
     }
     if (brokeDuring) throw brokeDuring;
     if (ctl.signal.aborted) return;
@@ -2643,6 +2764,7 @@ async function localPrompt(text, byVoice, why, priv) {
     busy = false; menu();
     flow.settle(whenPlayed(speech.mark()));
   }
+  if (learnedLocal && !ctl.signal.aborted) { const l = learnedLocal; setImmediate(() => offerShape(l)); }
   // Turn 3 (the owner, 2026-12-03): open naming Mission Control ended the request; Roamies' own window opens, as the
   // phrase opens it, never macOS's.
   if (!ctl.signal.aborted && localLast?.action === 'open_mission_control') setImmediate(() => { logLine('mission_phrase', { open: true, by: 'tool', route: 'local' }); send({ type: 'mission_show' }); });
@@ -2908,6 +3030,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : mine && !offlineNow() ? 'chosen' : 'offline', priv); }
   const privatePick = pickedPrivate(text);
   if (ownAsk && !briefing && kind === 'request' && !image && await codeDid(text, byVoice)) return; // round 2, item 6: no request
+  if (ownAsk && !briefing && kind === 'request' && !image && !note && await shapeDid(text, byVoice)) return; // round 3, item 6: a learned shape, no request
   if (privatePick) { logLine('private_unsent', { why: 'pick' }); aloud('That to-do is private, so it isn\'t sent to Claude. Nothing was changed.', 'concerned'); flow.settle(); return; } // a title code put in his sentence
   const backLine = announcer.before('claude');
   if (backLine) { say(backLine, 'happy'); if (byVoice || flow.spoken()) voiceLine(forVoice(backLine)); }
@@ -3148,6 +3271,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // No usage reported: estimate what the last call sent.
     if (!lastInput && session) lastInput = { session: session.id, tokens: approxTokens(session.messages) + Math.round(system().length / 3.6), measured: false };
     menu();
+    if (askNow?.shape && askNow.called.length === 1) { const done = askNow; setImmediate(() => offerShape(done)); } // round 3, item 6: the shape his change taught
     { const then = afterRun, done = askNow; afterRun = null; askNow = null; if (then || done?.ran) setImmediate(() => { then?.(); offerWording(done); }); } // the owner's second queue, item 5 (39a)
   }
 }
@@ -3581,7 +3705,7 @@ function missionSource() {
     facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: shown(f.text, address) })), []),
     oldFacts: tryv(() => oldFacts(listFacts({ all: true }), { now, address, doneAt: oldListDoneAt() }), { due: false, items: [] }), // the owner's second queue, item 3 (K6): shown only, never said
     tools: missionTab === 'tools' ? tryv(() => { const st = readState(DIR), core = session?.core ?? coreNow(); return toolsSnapshot({ sizes: toolSizes(), sent: session?.core && sentSizes ? sentSizes : measureTools(lookupSplit(core).sent), core, toolUse: st.toolUse, toolDays: st.toolDays, toolSince: st.toolSince, today: new Date().toLocaleDateString('en-CA'), wordings: wordingsNow().map((w) => ({ words: w.words.join(' '), action: w.action })) }); }, null) : null, // round 2, items 2 and 3
-    wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
+    wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), shapes: shapesData().shapes.map((x) => ({ id: String(x.id), words: shapeWords(x), action: shapeAction(x), learned: x.learned, used: x.used ?? 0, no: x.no ?? 0 })), learnShapes: tryv(() => settingsNow().understanding.learnShapes, null), // round 3, item 6 learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
     pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
@@ -3615,6 +3739,7 @@ async function missionAct(m) {
   else if (a === 'fact_forget') { if (m.confirmed === true && id) { const was = oldDue(); await forgetFact(id); await oldGoneThrough(was); } }
   else if (a === 'fact_keep') { if (id) { const was = oldDue(); await keepFact(id); await oldGoneThrough(was); } } // the owner's second queue, item 3 (one of guarantee 11's two controls of their own): memory.json only
   else if (a === 'wording_forget') { if (m.confirmed === true && id) forgetWording(id); } // the owner's second queue, item 5 (39a)
+  else if (a === 'shape_forget') { if (m.confirmed === true && id) forgetShape(id); } // round 3, item 6
   else if (a === 'test_line') { say(TEST_LINE, 'happy'); voiceLine(TEST_LINE); }
   else if (a === 'show_private' && company.on()) logLine('mission_private_refused', { why: 'company' }); // feature 44: not while there is company
   else if (a === 'show_private') { missionPrivate = [...tryv(() => openCommitments().filter((c) => c.private).map((c) => c.text), []), ...tryv(() => privateNotes(), [])].slice(0, 50); }

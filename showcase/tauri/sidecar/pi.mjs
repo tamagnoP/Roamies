@@ -55,7 +55,7 @@ import { z } from 'zod';
 const READ_TOOLS = 'read,grep,find,ls';
 // The sizes, times and counts are settings ("limits" in settings.json, see LIMITS below); none lives only here.
 // The folder Roamies keeps beside the owner's settings, and what is in it.
-const PATHS = { folder: path.join('Documents', 'roamies-pi'), settings: 'settings.json', reference: 'settings.default.json', state: 'state.json', log: 'log', workspace: 'workspace', pending: 'pending.txt' };
+const PATHS = { folder: path.join('Documents', 'roamies-pi'), settings: 'settings.json', reference: 'settings.default.json', state: 'state.json', log: 'log', workspace: 'workspace', pending: 'pending.txt', shapes: 'shapes.json' }; // shapes: round 3, item 6 (the owner, 2026-12-07, answer 5)
 
 // Tools taken out of Roamies: files and commands are pi's job.
 export const REMOVED = new Set(['read_file', 'list_files', 'search_files', 'write_file', 'edit_file', 'run_command', 'fetch_url']);
@@ -475,6 +475,10 @@ export const UNDERSTANDING = {
   on: { default: true, ok: (v) => typeof v === 'boolean' },
   nearly: { default: true, ok: (v) => typeof v === 'boolean' },
   learn: { default: 'ask', ok: (v) => LEARN_MODES.includes(v) },
+  // Round 3, item 6 (the owner, 2026-12-07, answer 4): the sentence shapes (shapes.mjs), apart from the wordings. "ask":
+  // a shape is kept after his yes to a bubble; "quiet": kept without asking; "off": none kept, and those kept aren't
+  // used. Protecting: the frame words are kept on disk, in shapes.json, until Forget.
+  learnShapes: { default: 'ask', ok: (v) => LEARN_MODES.includes(v) },
   privateTitles: { default: false, ok: (v) => typeof v === 'boolean' },
 };
 /** The parts of "persona": how Roamies speaks, and nothing about what it may do (persona.mjs). address may be "". */
@@ -561,7 +565,7 @@ const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [],
  *  treated like a file that can't be read: requests are refused until it is fixed (SettingsProblem). A wrong value in
  *  any other setting gets a notice and that setting's default, as before. "limits" itself, when it isn't an object,
  *  counts too: it holds the protecting limits. */
-export const PROTECTING = ['mask', 'masking', 'neverLook', 'sandbox', 'readOnly', 'toolFoldersOff', 'findLeaveOut', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'autoSendReadOnly', 'editYesByVoice', 'local', 'standDown', 'missionControl', 'company', 'claude', 'models', 'piUpdates', 'briefingWords', 'maxMinutes', 'keepLogsDays', 'autoListenQuestions', 'allowActions', 'muteWhileTalking', 'talkKeys', 'limits.maskEntries', 'limits.fileReadChars', 'limits.localFileChars', 'limits.filesPerRequest', 'limits.piReplyChars', 'limits.piStatements', 'limits.piStatementChars', 'limits.factsPerRequest', 'understanding.learn'];
+export const PROTECTING = ['mask', 'masking', 'neverLook', 'sandbox', 'readOnly', 'toolFoldersOff', 'findLeaveOut', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'autoSendReadOnly', 'editYesByVoice', 'local', 'standDown', 'missionControl', 'company', 'claude', 'models', 'piUpdates', 'briefingWords', 'maxMinutes', 'keepLogsDays', 'autoListenQuestions', 'allowActions', 'muteWhileTalking', 'talkKeys', 'limits.maskEntries', 'limits.fileReadChars', 'limits.localFileChars', 'limits.filesPerRequest', 'limits.piReplyChars', 'limits.piStatements', 'limits.piStatementChars', 'limits.factsPerRequest', 'understanding.learn', 'understanding.learnShapes'];
 // A group that holds a protecting setting protects too, when it isn't an object at all ("understanding": its learn).
 export const protects = (name) => name === 'limits' || PROTECTING.some((p) => name === p || name.startsWith(`${p}.`) || p.startsWith(`${name}.`));
 const BOOL = 'should be true or false', FOLDERS = 'should be a list of folders, each in quotes', OBJ = 'should be an object, in { }';
@@ -576,7 +580,7 @@ export const SHOULD = {
   briefingWords: `should be ${BRIEFING_WORDS.map((v) => `"${v}"`).join(' or ')}`, // the owner's second queue, item 4
   maxMinutes: 'should be a number of minutes above 0', keepLogsDays: 'should be a number of days, 0 or more', autoListenQuestions: BOOL, allowActions: BOOL, muteWhileTalking: BOOL, talkKeys: BOOL,
   local: OBJ, standDown: OBJ, limits: OBJ, 'local.start': OBJ, missionControl: OBJ, 'missionControl.hideFromSharing': BOOL, company: OBJ, 'company.on': BOOL, claude: OBJ, 'claude.confirmChanges': BOOL, 'claude.wordQuestions': BOOL, models: OBJ, ...MODELS_SHOULD,
-  understanding: OBJ, 'understanding.learn': `should be ${LEARN_MODES.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`,
+  understanding: OBJ, 'understanding.learn': `should be ${LEARN_MODES.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`, 'understanding.learnShapes': `should be ${LEARN_MODES.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`,
   'local.address': 'should be "" or http://127.0.0.1:<port>/v1', 'local.model': 'should be "" or the model\'s id as its server lists it',
   'local.whenOffline': BOOL, 'local.confirmChanges': BOOL, 'local.historyExchanges': range(LOCAL.historyExchanges), 'local.maxSteps': range(LOCAL.maxSteps),
   'local.start.python': 'should be "" or a full path, starting with /', 'local.start.model': `should be ${LOCAL_MODELS.map((v) => `"${v}"`).join(' or ')}`,
@@ -702,6 +706,11 @@ export function readState(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.state), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
 }
 export const writeState = (dir, state) => fs.writeFileSync(path.join(dir, PATHS.state), `${JSON.stringify(state, null, 2)}\n`);
+/** Round 3, item 6: the sentence shapes Roamies learned (shapes.mjs), in their own plain file beside state.json. */
+export function readShapes(dir) {
+  try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.shapes), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
+}
+export const writeShapes = (dir, data) => fs.writeFileSync(path.join(dir, PATHS.shapes), `${JSON.stringify(data, null, 2)}\n`);
 
 /** Reads ~/Documents/roamies-pi/settings.json, making the folder and the file the first time. After that the file is
  *  the owner's alone: nothing here, or anywhere else in Roamies, writes it.

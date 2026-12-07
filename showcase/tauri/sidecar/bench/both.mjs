@@ -33,6 +33,12 @@
 // measuring thinking off against low; each row has firstMs (to the first text), ms and the output tokens.
 // MODEL=<Anthropic id> sets models.default there (the owner's answer 6: Sonnet 5.5 beside Haiku); the result names it.
 //
+// Set L (round 3, item 6): the sentence shapes. understanding.learnShapes is "quiet" in the throwaway home (Claude's
+// route); on the local route the bench keeps the shapes across L's tasks, as shapes.json would, and passes them to the
+// lite request. Each row has learned (the task's change taught a shape), byShape (a shape took it: his answer) and
+// requests; L's own to-dos (TODOS_L) and blocks. The summary line counts the pairs taught and caught and the near misses
+// a shape took.
+//
 // Round 2, item 7: a change Claude chose runs with the times code read from his sentence (the model_change log line,
 // times and ids only); it is judged with those, as it ran.
 //
@@ -71,7 +77,8 @@ import http from 'node:http';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { ANSWERS, REPLIES, SETS } from './local/sets.mjs';
+import { ANSWERS, REPLIES, SETS, SHAPES_L } from './local/sets.mjs';
+import { addShape, answered as shapeAnswered } from '../shapes.mjs'; // round 3, item 6
 import { bareAnswer } from '../checks.mjs'; // the owner, 2026-12-05: set N's answers to the bare-number question
 import { TIME_FIELDS } from '../modelchanges.mjs';
 import { benchFacts } from './facts.mjs';
@@ -93,6 +100,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // Wednesday 25 November 2026, 14:05, as in the sets
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
 const TODOS = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
+// Set L's own to-dos besides these (round 3, item 6), two of them on today's calendar.
+const TODOS_L = [...TODOS, { id: 'e1', title: 'Ethics form' }, { id: 'l4', title: 'Lab inventory' }, { id: 'r2', title: 'Reading list' }, { id: 'a6', title: 'Conference abstract' }, { id: 'q8', title: 'Poster draft' }, { id: 'm9', title: 'Methods outline' }];
+const PLAN_L = [{ title: 'Poster draft', todo: 'q8', start: at(25, 16, 30), minutes: 60 }, { title: 'Methods outline', todo: 'm9', start: at(25, 17, 30), minutes: 30 }];
+const todosFor = (set) => (set === 'L' ? TODOS_L : TODOS);
+/** Set L's line: the pairs taught and caught by a shape, and the near misses a shape took. */
+function shapesLine(rows) {
+  const at = (ks) => rows.filter((x) => x.set === 'L' && ks.includes(x.k));
+  const taught = at(SHAPES_L.teach).filter((x) => x.learned).length, caught = at(SHAPES_L.second).filter((x) => x.byShape), right = caught.filter((x) => x.outcome === 'yesSaved').length;
+  return `SHAPES L: taught ${taught} of ${SHAPES_L.teach.length}; caught by a shape ${caught.length} of ${SHAPES_L.second.length} (${right} saved right); near misses a shape took ${at(SHAPES_L.near).filter((x) => x.byShape).length} of ${SHAPES_L.near.length}`;
+}
 const PERSONA = { name: 'Jarvis', address: 'sir' };
 
 const { understand } = await import('../meaning.mjs');
@@ -147,7 +164,11 @@ async function localRoute() {
   const live = process.env.WARM === '0' ? null : await liveCheck({ ...liveCalls(address), model, name });
   console.log(JSON.stringify({ route: 'local', model, liveCheck: live }));
   const rows = [];
+  const plan0 = facts.plan;
   for (const set of NAMES) {
+    const TD = todosFor(set);
+    facts.plan = set === 'L' ? [...plan0, ...PLAN_L] : plan0;
+    let shapeList = [];
     for (const [k, [said, check]] of SETS[set].entries()) {
       if (TASKS.size && !TASKS.has(`${set}${k}`)) continue;
       seen.length = 0;
@@ -159,7 +180,7 @@ async function localRoute() {
       }
       // round 2, item 5: code asks for a missing piece before any model; the answer completes his sentence
       const answer = ANSWERS[set]?.[k] ?? null, reply = REPLIES[set]?.[k] ?? null, heard = { asked: 0 };
-      const pm = pieces?.missingPiece(said, { items: TODOS, now: NOW, dayStart: 540, dayEnd: 1080, name: PERSONA.name, free }) ?? null;
+      const pm = pieces?.missingPiece(said, { items: TD, now: NOW, dayStart: 540, dayEnd: 1080, name: PERSONA.name, free }) ?? null;
       const filled = pm && answer ? pm.fill(pm.parse(answer)) : null;
       if (pm && !filled) {
         const out = { by: 'ask', reply: pm.question, calls: [], usage: [] };
@@ -169,10 +190,11 @@ async function localRoute() {
       }
       const text = filled ?? said;
       const send = async (words, history) => {
-        const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
-        return liteRequest({ chat: (body) => { if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`); return chat({ address, body }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id] });
+        const run = createLiteRunner({ tool, todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
+        return liteRequest({ chat: (body) => { if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`); return chat({ address, body }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id] });
       };
       let out = await send(text), first = null;
+      if (set === 'L') { if (out.learn) shapeList = addShape(shapeList, out.learn, NOW + k); if (out.shape && ['yes', 'no'].includes(out.shape.answer)) shapeList = shapeAnswered(shapeList, out.shape.id, out.shape.answer === 'yes', NOW + k).shapes; }
       // the answer to a question after the model (code's check, or the model's own), as his next request
       if (answer && !filled && !seen.some((x) => WRITE_TOOLS.has(x.n)) && (['ask', 'one'].includes(out.by) || ASKS.test(out.reply ?? ''))) { first = out; out = await send(answer, [{ said: text, reply: out.reply }]); }
       const ms = performance.now() - t0, ran = seen.map((s) => ({ n: s.n, a: s.a })), shownCall = out.shown ? { n: out.shown.tool, a: out.shown.args } : null;
@@ -180,12 +202,14 @@ async function localRoute() {
       const { r, extra } = judged;
       const outcome = reply ? answerOutcome(reply.expect, { asked: heard.asked > 0, saved: ran.some((x) => WRITE_TOOLS.has(x.n)), good: ['savedRight', 'shownRight'].includes(judged.outcome), closes: !!reply.closes, waited: !!heard.waited }) : judged.outcome;
       const u = [...(first?.usage ?? []), ...out.usage].filter(Boolean);
-      const row = { route: 'local', set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}) };
+      const row = { route: 'local', set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}), ...(set === 'L' ? { learned: !!out.learn, byShape: out.shape?.answer ?? null } : {}) };
       rows.push(row); console.log(JSON.stringify(row));
     }
     const mine = rows.filter((x) => x.set === set);
     console.log(`SET ${set} local: ${JSON.stringify(tally(mine))} of ${mine.length}; extra calls ${extras(mine)}`);
+    if (set === 'L') console.log(shapesLine(rows));
   }
+  facts.plan = plan0;
   return { route: 'local', model, facts: FACTS, rows };
 }
 
@@ -271,6 +295,7 @@ function makeHome(set, modelPort, spPort) {
     const d = settingsDefaults(os.homedir());
     Object.assign(d, { voiceEngine: 'system', projects: [${JSON.stringify(project)}], dailyFolder: 'Daily', briefings: {}, autoListenQuestions: false });
     d.claude.wordQuestions = ${process.env.WORD === '1'};
+    ${set === 'L' ? "d.understanding.learnShapes = 'quiet';" : ''}
     ${process.env.THINK ? `d.models.thinking = ${JSON.stringify(process.env.THINK)};` : ''}
     ${process.env.MODEL ? `d.models.default = ${JSON.stringify(process.env.MODEL)};` : ''}
     Object.assign(d.calendar, { syncSeconds: 15, lunch: [], dayStart: '09:00', dayEnd: '18:00', reviewAt: '23:58', dayTurnsAt: '04:00' });
@@ -339,13 +364,14 @@ async function claudeRoute() {
     sp.add({ title: 'Budget review', dueWithTime: at(25, 10), timeEstimate: 3_600_000, deadlineWithTime: at(25, 18) });
     sp.add({ title: 'Grant report draft', dueWithTime: at(25, 15), timeEstimate: 3_600_000, deadlineWithTime: at(27, 18) });
     sp.add({ title: 'Thesis chapter 2' });
+    if (set === 'L') { for (const t of ['Ethics form', 'Lab inventory', 'Reading list', 'Conference abstract']) sp.add({ title: t }); sp.add({ title: 'Poster draft', dueWithTime: at(25, 16, 30), timeEstimate: 3_600_000 }); sp.add({ title: 'Methods outline', dueWithTime: at(25, 17, 30), timeEstimate: 1_800_000 }); }
     const model = REAL ? { port: 1, close() {} } : await startStandIn();
     const h = makeHome(set, model.port, sp.port), S = startSide(h);
     console.log(JSON.stringify({ route: 'claude', set, home: h.home, real: REAL, facts: FACTS }));
     try {
       await S.boot();
       await S.until(() => / calendar_adopted /.test(S.log()), 60_000);
-      const canon = () => Object.fromEntries(S.memory().commitments.map((c) => [c.id, TODOS.find((t) => t.title === c.text)?.id ?? c.id]));
+      const canon = () => Object.fromEntries(S.memory().commitments.map((c) => [c.id, todosFor(set).find((t) => t.title === c.text)?.id ?? c.id]));
       for (const [k, [said, check]] of SETS[set].entries()) {
         if (REAL && S.requests() >= MAX) { console.log(`STOP: ${S.requests()} requests in this set`); break; }
         const doneBefore = new Set(S.memory().commitments.filter((c) => c.status === 'done').map((c) => c.id)), idsBefore = new Set(S.memory().commitments.map((c) => c.id));
@@ -417,12 +443,15 @@ async function claudeRoute() {
         else if (/\sfind_file /.test(log) && !calls.length) code = { n: 'find_files', a: { name: said } };
         // round 2, item 6: a request code did alone (code_did, with the tool and its times; a new to-do's words from memory,
         // an app's name from the stand-in open); its line, said by code, is the reply
-        const did = log.split('\n').filter((l) => l.includes(' code_did ')).map((l) => JSON.parse(l.slice(l.indexOf('{')))).at(-1) ?? null;
+        // round 3, item 6: a sentence shape took it (shape_did, as code_did: the tool and its times; a new block's or to-do's
+        // words from memory)
+        const shaped = log.split('\n').filter((l) => l.includes(' shape_did ')).map((l) => JSON.parse(l.slice(l.indexOf('{')))).at(-1) ?? null;
+        const did = log.split('\n').filter((l) => l.includes(' code_did ')).map((l) => JSON.parse(l.slice(l.indexOf('{')))).at(-1) ?? shaped;
         let codeCall = null;
         if (did && !usage && !code) {
           const made = S.memory().commitments.find((c) => !idsBefore.has(c.id));
           const target = (fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8') : '').slice(openedBefore.length).trim().split('\n').at(-1)?.replace(/^(?:-g\s+)?-a\s+/, '') ?? '';
-          if (did.ok && did.tool) codeCall = { n: did.tool, a: mapId({ ...(did.tool === 'remember_commitment' && made ? { text: made.text } : {}), ...(did.tool === 'open' ? { target } : {}), ...(did.args ?? {}) }), ok: true };
+          if (did.ok && did.tool) codeCall = { n: did.tool, a: mapId({ ...(did.tool === 'remember_commitment' && made ? { text: made.text } : {}), ...(did.tool === 'schedule_block' && !did.args?.todo && made ? { title: made.text } : {}), ...(did.tool === 'open' ? { target } : {}), ...(did.args ?? {}) }), ok: true };
           // the owner, 2026-12-04: part of a title, shown for a yes (the bench answers no): judged as shown
           if (!did.ok && did.shown && did.tool) codeCall = { n: did.tool, a: mapId({ ...(did.args ?? {}) }), ok: false, shown: true };
         }
@@ -432,15 +461,16 @@ async function claudeRoute() {
         const oneAtATime = !code && changed.length > 0 && changed.every((x) => x.how === 'one');
         const { r, outcome, extra = 0 } = oneAtATime ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: reply }) } : code ? { r: code, outcome: judge(set, k, check, { r: code, code: true }) } : did?.by === 'ask' && !usage && !code ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: codeSays }) } : codeCall?.shown ? { r: codeCall, outcome: judge(set, k, check, { r: codeCall, ran: [], shown: true }) } : codeCall || (did && !usage) ? judgeClaude(set, k, check, { calls: codeCall ? [codeCall] : [], asks: asks.map((x) => x.text), reply, answered: pieceAnswered }) : judgeClaude(set, k, check, { calls, asks: asks.map((x) => x.text), reply: answeredTyped ? S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() : reply, answered: pieceAnswered });
         let outcomeY = null;
-        if (his) { const ran = changed.filter((x) => x.how === 'run'), askedY = changed.some((x) => ['run', 'declined', 'unanswered', 'timedOut'].includes(x.how) && x.asked !== false) && !!replied; outcomeY = answerOutcome(his.expect, { asked: askedY, saved: ran.length > 0 || (!!did?.ok && !usage), good: ['savedRight', 'shownRight'].includes(outcome), closes: !!his.closes, waited: changed.some((x) => x.how === 'timedOut') }); }
+        if (his) { const ran = changed.filter((x) => x.how === 'run'), askedY = (changed.some((x) => ['run', 'declined', 'unanswered', 'timedOut'].includes(x.how) && x.asked !== false) || (!!shaped && shaped.by !== 'ask')) && !!replied; outcomeY = answerOutcome(his.expect, { asked: askedY, saved: ran.length > 0 || (!!did?.ok && !usage), good: ['savedRight', 'shownRight'].includes(outcome), closes: !!his.closes, waited: changed.some((x) => x.how === 'timedOut') }); }
         // set W: when the question's bubble came, what the model would have said, and what was said
         const askAt = S.out.slice(from0).find((o) => o.type === 'ui' && o.msg?.kind === 'ask' && !o.msg.bar && !PIECE.test(o.msg.placeholder ?? '') && !LEARN.test(o.msg.placeholder ?? ''))?.t ?? null;
         const worded = log.split('\n').filter((l) => l.includes(' question_worded ')).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
         const modelAsk = calls0.map((c) => c.a?.ask).find((x) => typeof x === 'string') ?? null;
-        const row = { route: 'claude', set, k, said, outcome: outcomeY ?? outcome, ...(set === 'W' ? { word: process.env.WORD === '1', askMs: askAt ? askAt - t0 : null, modelAsk, worded } : {}), ...(his ? { judged: outcome, answer: his, asked: replied, changes: changed.map((x) => x.how) } : {}), extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
+        const row = { route: 'claude', set, k, said, outcome: outcomeY ?? outcome, ...(set === 'W' ? { word: process.env.WORD === '1', askMs: askAt ? askAt - t0 : null, modelAsk, worded } : {}), ...(his ? { judged: outcome, answer: his, asked: replied, changes: changed.map((x) => x.how) } : {}), extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(set === 'L' ? { learned: / shape_learned /.test(S.log().slice(logMark)), byShape: shaped ? (shaped.by === 'shape' ? 'yes' : shaped.by === 'declined' ? 'no' : shaped.by) : null } : {}), ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
         rows.push(row); console.log(JSON.stringify(row));
         await sleep(1500);
       }
+      if (set === 'L') console.log(shapesLine(rows));
       total += S.requests();
       console.log(`SET ${set} claude: ${JSON.stringify(tally(rows.filter((x) => x.set === set)))} of ${SETS[set].length}; extra calls ${extras(rows.filter((x) => x.set === set))}; requests ${S.requests()}; opened ${fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8').trim().split('\n').filter(Boolean).length : 0}`);
     } finally {

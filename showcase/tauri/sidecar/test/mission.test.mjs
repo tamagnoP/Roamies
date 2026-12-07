@@ -87,7 +87,7 @@ for (const [id, tab] of ALL) {
   for (const l of text.matchAll(/"link":\{"label":"[^"]*","page":"([a-z]+)"(?:,"tab":"([a-z]+)")?\}/g)) assert.ok(PAGES.includes(l[1]) && (!l[2] || TABS[l[1]].includes(l[2])), `${k}: a link to ${l[1]}/${l[2]} goes somewhere`);
 }
 assert.deepEqual([...TIMED].sort(), ['day/plan', 'now', 'systems/mac', 'systems/models'], 'the pages with a time-driven value');
-assert.deepEqual(ACTS, ['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set'], 'round 3, item 5: the controls are the same; the tabs, links and fold-outs only change what is on screen');
+assert.deepEqual(ACTS, ['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'shape_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set'], 'round 3, item 5: the tabs, links and fold-outs only change what is on screen; round 3, item 6: Forget on a shape, guarantee 11\'s fourth control');
 // An unknown entry or tab: Now, or the entry's first tab.
 assert.equal(buildPage('nonsense', fx).id, 'now'); assert.equal(buildPage('overview', fx).id, 'now', 'the old names are gone');
 assert.equal(buildPage('day', fx, 'nonsense').tab, 'plan'); assert.equal(buildPage('day', fx, 'models').tab, 'plan', 'a tab of another entry');

@@ -36,7 +36,7 @@ export const TIMED = Object.freeze(new Set(['now', 'day/plan', 'systems/models',
 export const FOCUS = Object.freeze(['settings', 'handoff', 'question', 'selfcheck', 'stood']);
 export const TEST_LINE = 'This is how I sound. Mission Control asked for a test line.';
 /** Controls that change something; everything else only shows, copies or opens. */
-export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set']);
+export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'shape_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set']);
 /** What "Open …" may open: Roamies' own files and folders only, by name (the page never sends a path). */
 export const OPENABLE = Object.freeze(['settings', 'reference', 'logs', 'records', 'local-only', 'daily']);
 
@@ -457,7 +457,7 @@ function settingsValues(s) {
     ],
   };
 }
-function settingsKeys(s) { return { columns: [[{ title: 'Keys', rows: (s.keys ?? []).map((r) => row(r[0], r[1], { mono: true })) }], [wordingsPanel(s)]] }; }
+function settingsKeys(s) { return { columns: [[{ title: 'Keys', rows: (s.keys ?? []).map((r) => row(r[0], r[1], { mono: true })) }], [wordingsPanel(s), shapesPanel(s)]] }; }
 function settingsAbout(s) {
   return { columns: [[{ title: 'About', groups: [{ title: `${s.name || 'Jarvis'}, a local-only build of Roamies`, lines: ['Built for privacy, security and efficiency, running local.', 'Based on Roamies by Ken Kai, AGPL-3.0.'] }],
     rows: [row('This build', s.build ?? '', { mono: true })], actions: [act('open', 'Open LOCAL-ONLY.md', { id: 'local-only' }), act('open', 'Open the logs folder', { id: 'logs' })] }]] };
@@ -469,6 +469,16 @@ export function wordingsPanel(s) {
   const how = s.learn === 'off' ? 'Learning is off (understanding.learn in settings.json).' : s.learn === 'quiet' ? `When ${name} acts on a new wording through the model, he takes it from then on (understanding.learn "quiet").` : `When ${name} acts on a new wording through the model, he asks whether to take it from then on.`;
   return { title: `Your wordings · ${num(l.length)}`, items: l.map((w) => ({ text: `"${clip(w.words, 120)}"`, sub: [w.action, w.learned ? `learned ${longDate(w.learned)}` : '', `used ${plural(w.used ?? 0, 'time')}`].filter(Boolean).join(' · '), actions: [act('wording_forget', 'Forget', { id: w.id, ask: `Forget the wording "${clip(w.words, 80)}"?` })] })),
     note: l.length ? `Matched only when said or typed alone, word for word. ${how}` : `None learned yet. ${how}` };
+}
+
+/** Round 3, item 6: the sentence shapes Jarvis has learned (shapes.json), each with its action, its uses and Forget. s.shapes:
+ *  [{ id, words ("…" for the words in it, "[when]" for a time), action, learned, used, yes, no }]; s.learnShapes: the
+ *  setting. */
+export function shapesPanel(s) {
+  const l = s.shapes ?? [], name = s.name || 'Jarvis';
+  const how = s.learnShapes === 'off' ? 'Shapes are off (understanding.learnShapes in settings.json): none is learned, and these aren\'t used.' : s.learnShapes === 'quiet' ? `After you say yes to a change the model chose, ${name} keeps the shape of your sentence (understanding.learnShapes "quiet").` : `After you say yes to a change the model chose, ${name} asks whether to keep the shape of your sentence.`;
+  return { title: `Your sentence shapes · ${num(l.length)}`, items: l.map((x) => ({ text: `"${clip(x.words, 120)}"`, sub: [x.action, x.learned ? `learned ${longDate(x.learned)}` : '', `used ${plural(x.used ?? 0, 'time')}`, x.no ? `${plural(x.no, 'no')}` : ''].filter(Boolean).join(' · '), actions: [act('shape_forget', 'Forget', { id: x.id, ask: `Forget the shape "${clip(x.words, 80)}"?` })] })),
+    note: `${l.length ? 'A sentence that fits one is done by code, with no model, and always shown for your yes; two noes to a shape forget it. ' : 'None learned yet. '}${how}` };
 }
 
 /** Round 2, item 2 (the catalogue plan's step 2): every tool and every action answered by code, what each does, where

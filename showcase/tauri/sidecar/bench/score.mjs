@@ -5,7 +5,7 @@ import { ASK } from './local/sets.mjs';
 
 /** The bubble that offers to learn a wording, shown after the action has run: not a question about the request (the
  *  owner, 2026-12-03). */
-export const LEARN = /^Shall I take ".+" as ".+" from now on\?/;
+export const LEARN = /^Shall I take ".+" as (?:".+"|[a-z][^"?\n]+) from now on\?/; // round 3, item 6: or a sentence shape's (shapes.mjs learnQuestion)
 /** The bubbles that ask for the yes a guarantee requires: guarantee 2's, before a file's contents go to a model
  *  (files.mjs), and guarantee 3's Send, before a hand-off that can edit or waits for Send (pi.mjs). The request was
  *  complete; the yes is the app's, not a question about it. A task whose only questions are these, with the call

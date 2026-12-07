@@ -12,10 +12,11 @@
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
 import { BLOCK_OR_DEADLINE, NOT_SAVED, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
-import { blockMinutes } from './calendar.mjs';
+import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
 import { isMissionControl } from './meaning.mjs';
+import { argsOf, fitAll, fitShape, shapeOf } from './shapes.mjs'; // round 3, item 6
 
 export const LITE_MAX_TOKENS = 200;
 
@@ -94,9 +95,12 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
   const which = { ask: 'Which to-do do you mean? Nothing was changed.' };
   const find = async (given) => matchTitle(given, [...await todos(), ...(await planOf('today')).map((b) => ({ id: b.todo, title: b.title }))].filter((x) => x.id && x.title));
   const changed = (r) => (r.ok ? { ...r, say: r.say ?? r.text } : r);
-  return async function liteRun(name, a = {}, place = () => ({ places: {} }), signal, { confirm = null } = {}) {
+  // Round 3, item 6: dry, the call as it would run (its tool and the real arguments, his times placed) and nothing run,
+  // asked or saved: { dry: { tool, args } }, or what the call gives instead (a question, "which to-do?").
+  const make = (dry) => async function liteRun(name, a = {}, place = () => ({ places: {} }), signal, { confirm = null } = {}) {
     // A change, shown first when confirm is given: nothing is saved without a yes.
     const commit = async (tool, args, title, exec, priv = false) => {
+      if (dry) return { dry: { tool, args } };
       if (confirm) {
         const question = changeQuestion({ tool, args, title, now: now(), private: priv }); // a private title is never shown or spoken
         let yes = null;
@@ -115,6 +119,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
     let p = place(name, a, { title: tw }); // the owner, 2026-12-04: the words of a title he said
     // The owner, 2026-12-05: a bare number ("actually make it 5"): code asks "At 5, or for 5 minutes?" with buttons
     // (choose), and places his sentence as the answer completes it. No way to ask: the question is the line.
+    if (p.bare && dry) return { ask: bareQuestion(p.bare) };
     if (p.bare && choose) {
       const how = await choose({ n: p.bare });
       const words = how ? bareFilled(said(), p.bare, how) : null;
@@ -167,6 +172,9 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
       default: return { ok: false, text: `No tool ${name}.` };
     }
   };
+  const liteRun = make(false);
+  liteRun.dry = make(true);
+  return liteRun;
 }
 
 /** The fixed arguments of every lite request. */
@@ -306,7 +314,63 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   return done('code', c.lines.join(' ') || 'Done.');
 }
 
-export async function liteRequest({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false }) { // persona: its name, which may come before "remind me" and the other frames
+// ---- Round 3, item 6 (the owner's yes of 2026-12-07): the sentence shapes, on both routes ----
+const SAME_KEYS = ['id', 'todo', 'title', 'text', 'status', 'due', 'date', 'start', 'end', 'minutes'];
+/** Whether two calls are the same change: the tool, the to-do (or a new entry's words, in any case), the day, the
+ *  time, the length, the status and the due time. */
+export function sameCall(x, y, now = Date.now()) {
+  if (!x || !y || x.tool !== y.tool) return false;
+  const day = (v) => { const d = typeof v === 'string' ? dayFrom(v, now) : null; return d ? ymd(d) : v ?? null; };
+  const norm = (a, k) => { const v = a?.[k]; if (v == null || v === '') return null; if (k === 'date') return day(v); if (k === 'text' || k === 'title') return String(v).toLowerCase().replace(/\s+/g, ' ').trim(); return typeof v === 'number' ? v : String(v); };
+  return SAME_KEYS.every((k) => norm(x.args, k) === norm(y.args, k));
+}
+/** Code's replay of a candidate shape on his sentence (answer 2): the call the shape gives, worked out as it would run
+ *  (run.dry, a fresh check placing his times), is the call that ran: { tool, args }. */
+export async function shapeReplay({ said, shape, real, run, fill = [], now = Date.now(), hours, items = [], persona = '', blocked = () => false, hasDue = () => false }) {
+  const f = fitShape(shape, said, fill);
+  if (!f || typeof run?.dry !== 'function') return false;
+  const c = createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
+  let res = null;
+  try { res = await run.dry(shape.tool, argsOf(shape, f.text), (n, a, o) => c.place(n, a, o)); } catch { return false; }
+  return !!res?.dry && sameCall(res.dry, real, now);
+}
+/** A learned shape the sentence fits, after code's own rules and before the model (on both routes): the shape's call,
+ *  his times placed by code, always shown for his yes (answer 3); no model is asked. A fit that doesn't work out as a
+ *  call (no such to-do, a time code would ask about, another change code read from his words, two shapes that fit
+ *  differently) isn't used: the sentence goes to the model, as before. shapes: { list, fill }. → null, or { by: 'shape'
+ *  (saved) | 'declined' | 'unanswered' | 'ask' | 'code' (failed), reply, calls, shown, shape, answer: 'yes' | 'no' |
+ *  'none' | null } */
+export async function shapeRequest({ said, run, shapes, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], persona = '', blocked = () => false, hasDue = () => false, confirm = null, check = null }) {
+  if (!shapes?.list?.length || !confirm || typeof run?.dry !== 'function') return null;
+  const fit = fitAll(shapes.list, said, shapes.fill ?? []);
+  if (!fit?.shape) return fit?.conflict ? { conflict: true } : null;
+  const s = fit.shape, args = argsOf(s, fit.text);
+  const c = check ?? createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
+  if (c.decided?.tool && c.decided.tool !== s.tool) return null;
+  const fresh = createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
+  let dry = null;
+  try { dry = await run.dry(s.tool, args, (n, a, o) => fresh.place(n, a, o)); } catch { dry = null; }
+  if (!dry?.dry) return null;
+  const res = await run(s.tool, args, (n, a, o) => c.place(n, a, o), undefined, { confirm });
+  const call = { name: s.tool, args, by: 'shape' };
+  if (res.declined) return { by: res.declined === 'no' ? 'declined' : 'unanswered', reply: NOT_SAVED, calls: [{ ...call, ok: false, shown: true, answer: res.declined }], shown: { tool: res.tool, args: res.args, question: res.question }, shape: s, answer: res.declined };
+  if (res.ask) return { by: 'ask', reply: res.ask, calls: [{ ...call, ok: false, asked: true }], shape: s, answer: null };
+  if (!res.ok) return { by: 'code', reply: `That didn't work: ${String(res.text || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`, calls: [{ ...call, ok: false, shown: true, answer: 'yes' }], shape: s, answer: 'yes' };
+  c.result(s.tool, res);
+  return { by: 'shape', reply: c.lines.join(' ') || res.say || 'Done.', calls: [{ ...call, ok: true, shown: true, answer: 'yes' }], shape: s, answer: 'yes' };
+}
+
+/** shapes (round 3, item 6), or null: { list: the shapes kept, fill: the small words, use: fit them, learn: offer one
+ *  after a yes, titles, masked: the never rules' }. With learn, a change the model chose that was shown, said yes to
+ *  and ran, alone in the request, whose shape code's replay gives back (shapeReplay), is out.learn. */
+export async function liteRequest(o) {
+  const holder = { learnt: null };
+  const out = await liteRequestOnce({ ...o, holder });
+  const c = out.calls;
+  if (holder.learnt && c.length === 1 && c[0].ok && c[0].by === 'model' && c[0].shown && c[0].answer === 'yes' && c[0].name === holder.learnt.tool) out.learn = holder.learnt;
+  return out;
+}
+async function liteRequestOnce({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {} }) { // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history });
   const messages = [system, { role: 'user', content: newest }];
   const out = { reply: '', by: 'model', calls: [], noStreamRetries: 0, usage: [], firstMs: null };
@@ -317,6 +381,12 @@ export async function liteRequest({ chat, run, name, model, said, state, history
   // Round 2, item 6: what code does alone, with no model call (codeRequest).
   const coded = await codeRequest({ said, run, now, hours, items, persona, blocked, hasDue, confirm, check });
   if (coded) { out.calls.push(...coded.calls); if (coded.action) out.action = coded.action; if (coded.shown) out.shown = coded.shown; return done(coded.by, coded.reply); }
+  // Round 3, item 6: a learned shape, before the model.
+  if (shapes?.use) {
+    const sh = await shapeRequest({ said, run, shapes, now, hours, items, persona, blocked, hasDue, confirm, check });
+    if (sh?.conflict) out.shapeConflict = true;
+    else if (sh) { out.calls.push(...sh.calls); if (sh.shown) out.shown = sh.shown; out.shape = { id: sh.shape.id, tool: sh.shape.tool, answer: sh.answer }; return done(sh.by, sh.reply); }
+  }
   // Feature 14: reading a file he named, decided by code ("read segment.py"): code reads it first (the file tool finds
   // it by name in his folders); the model only words the answer. What the tool refuses is said as it is.
   if (check.decided?.action === 'read') {
@@ -361,7 +431,16 @@ export async function liteRequest({ chat, run, name, model, said, state, history
       // is shown first.
       const d = check.changes(c.name) ? check.decided : null;
       const callName = d ? d.tool : c.name, callArgs = d ? decidedCall(d, c.name, args) : args, by = d ? 'code' : 'model';
-      const ask = !d && check.changes(callName) && confirmChanges ? confirm : null;
+      const ask0 = !d && check.changes(callName) && confirmChanges ? confirm : null;
+      // Round 3, item 6: after his yes, before it runs (the to-dos as they were), code's replay of the shape it teaches.
+      const ask = ask0 && shapes?.learn ? async (q) => {
+        const y = await ask0(q);
+        if (y === true) {
+          const cand = shapeOf(said, { n: c.name, a: args }, { fill: shapes.fill ?? [], titles: shapes.titles ?? [], masked: shapes.masked ?? [] });
+          holder.learnt = cand?.tool && await shapeReplay({ said, shape: cand, real: { tool: q.tool, args: q.args }, run, fill: shapes.fill ?? [], now, hours, items, persona, blocked, hasDue }) ? cand : null;
+        }
+        return y;
+      } : ask0;
       const res = await run(callName, callArgs, place, undefined, { confirm: ask });
       if (res.ask) { out.calls.push({ name: callName, args: callArgs, ok: false, asked: true, by }); stop = { by: 'ask', reply: res.ask }; messages.push({ role: 'tool', tool_call_id: c.id, content: 'Asked him.' }); continue; }
       if (res.declined) {

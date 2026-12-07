@@ -107,11 +107,13 @@ These are the reasons the fork exists. A change that weakens one needs the owner
 11. **Mission Control only shows** (the owner, 2026-11-28 12:06; `mission.mjs`, `showcase/mission/`). Mission Control
    shows only what Roamies already has on the Mac. Opening it, or any page of it, makes no request to any model, sends
    nothing anywhere, adds no line to the ledger and writes no setting. A control in it does exactly what the existing
-   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Three controls are their
+   bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Four controls are their
    own. Keep, on the monthly list of old facts, marks a fact kept so it isn't listed again for 90 days; it sends
    nothing, makes no request and writes only Roamies' memory file (the owner, 2026-11-30). Forget, on a wording
    Jarvis learned (Settings → Keys and wordings), takes that wording out of `state.json` after the page's confirmation; it
-   sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30). The chooser, under Systems →
+   sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30). Forget, on a shape Jarvis
+   learned (the same tab), takes that shape out of `shapes.json` after the page's confirmation; it sends nothing, makes
+   no request and writes only `shapes.json`. The chooser, under Systems →
    Models (feature 48): it sets which of the models listed in settings.json (`models.choices`) answers, and its
    thinking level (off, low, medium or high, up to `models.thinkingCeiling`), as the menu does; it writes only
    `state.json`, sends nothing and makes no request, and a model not listed there can't be chosen (the owner,
