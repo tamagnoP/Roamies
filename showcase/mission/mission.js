@@ -1,12 +1,15 @@
 // Mission Control's page (feature 21, part b). It shows what the sidecar sends ({ kind: 'page', page }) and sends back
 // which page is wanted and the controls pressed. Everything is built with text nodes; nothing here reaches the network
 // (the page's Content-Security-Policy allows no connection). Still at rest: it draws only when a page arrives.
+// Round 3, item 5: five entries (⌘1 to ⌘5), tabs (the arrows move between them), fold-outs as <details>. Each entry's
+// tab is remembered while the window is open, here in memory; the window is made anew when opened, so it opens on Now.
 (() => {
   'use strict';
   const invoke = window.__TAURI__?.core?.invoke ?? (async () => {});
   const send = (msg) => invoke('sidecar_send', { msg }).catch(() => {});
   const $ = (id) => document.getElementById(id);
-  let current = 'overview', last = null, pendingConfirm = null;
+  let current = 'now', currentTab = null, last = null, pendingConfirm = null;
+  const tabOf = {}; // each entry's tab, while the window is open
 
   const el = (tag, attrs = {}, ...kids) => {
     const e = document.createElement(tag);
@@ -68,57 +71,100 @@
 
   function panel(p) {
     if (!p) return null;
-    const box = el('section', { class: `panel${p.tone === 'amber' ? ' amber' : ''}` });
+    const box = el('section', { class: `panel${p.tone === 'amber' ? ' amber' : ''}${p.focus ? ' focus' : ''}${p.compact ? ' compact' : ''}` });
     box.append(el('h2', {}, p.title ?? '', p.chip ? el('span', { class: `chip${p.chip.tone ? ` ${p.chip.tone}` : ''}` }, p.chip.text) : null));
+    if (p.headline) box.append(el('p', { class: `headline${p.focus ? ' large' : ''}` }, p.headline));
+    if (p.sub) box.append(el('span', { class: 'item-sub' }, p.sub));
+    if (Number.isFinite(p.bar)) box.append(el('div', { class: 'meter', role: 'img', 'aria-label': `${p.bar}% of the block done` }, el('i', { style: `width:${p.bar}%` })));
     if (p.big && typeof p.big === 'string') box.append(el('div', { class: 'stat' }, el('span', { class: 'big' }, p.big), el('span', { class: 'note' }, p.bigNote ?? '')));
     if (p.dial) { const cv = el('canvas', { class: `dial${p.big === true ? ' big' : ''}`, role: 'img' }); box.append(cv); requestAnimationFrame(() => drawDial(cv, p.dial)); }
     if (p.stats) box.append(el('div', { class: 'stats' }, p.stats.map((s) => el('div', { class: 'stat' }, el('span', { class: 'big' }, s.big), el('span', {}, s.text)))));
-    if (p.rows?.length) box.append(el('dl', { class: 'rows' }, p.rows.flatMap((r) => [el('dt', {}, r.k), el('dd', { class: r.mono ? 'mono' : '' }, r.v)])));
-    if (p.items?.length) box.append(el('ul', { class: 'items', role: 'list' }, p.items.map((i) => el('li', {},
-      el('div', { class: 'item-text' }, el('span', { class: i.tone ? `tone-${i.tone}` : '' }, i.text), i.sub ? el('span', { class: 'item-sub' }, i.sub) : null),
-      i.tag ? el('span', { class: `tag${i.tone ? ` tone-${i.tone}` : ''}` }, i.tag) : null,
-      i.actions?.length ? el('div', { class: 'row' }, i.actions.map((a) => button({ ...a, small: true }))) : null))));
+    body(box, p);
     if (p.groups?.length) box.append(el('div', { class: 'groups' }, p.groups.flatMap((g) => [el('h3', {}, g.title), ...g.lines.map((l) => el('p', {}, l))])));
-    if (p.table) box.append(el('table', { class: 'ledger' }, el('thead', {}, el('tr', {}, p.table.head.map((h) => el('th', { scope: 'col' }, h)))), el('tbody', {}, p.table.rows.map((r) => el('tr', {}, r.map((c) => el('td', {}, c)))))));
-    if (p.list?.length) box.append(el('ol', { class: 'guar' }, p.list.map((g) => el('li', {}, el('span', { class: 'gn' }, g.n), el('div', {}, el('div', {}, g.text), g.sub ? el('span', { class: 'item-sub' }, g.sub) : null), g.state ? el('span', { class: `chip${g.state === 'on' ? ' accent' : ' amber'}` }, g.state) : el('span')))));
+    if (p.list?.length) box.append(el('div', { class: 'guar' }, p.list.map((g) => el('details', {}, el('summary', {}, el('span', { class: 'gn' }, g.n), el('span', { class: 'gt' }, g.text), g.state ? el('span', { class: `chip${g.state === 'on' ? ' accent' : ' amber'}` }, g.state) : null), g.sub ? el('p', { class: 'item-sub' }, g.sub) : null))));
     if (p.bars?.length) { const most = Math.max(...p.bars.map(([, v]) => v), 0.1); box.append(el('div', { class: 'bars' }, p.bars.map(([k, v]) => el('div', { class: 'bar' }, el('span', {}, k), el('i', { style: `width:${Math.round((v / most) * 100)}%` }), el('span', { class: 'mono' }, String(v)))))); }
-    if (p.words?.length) box.append(el('ul', { class: 'words', role: 'list' }, p.words.map((w) => el('li', {}, w))));
+    if (p.more) box.append(el('details', { class: 'more' }, el('summary', {}, p.more.label), body(el('div', {}), p.more)));
     if (p.code) box.append(el('pre', { class: 'code' }, p.code));
     if (p.copy) box.append(copyButton(p.copy));
     if (p.note) box.append(el('p', { class: 'note' }, p.note));
     if (p.actions?.length) box.append(el('div', { class: 'row' }, p.actions.map(button)));
+    if (p.link) box.append(el('div', { class: 'row' }, linkButton(p.link)));
     return box;
   }
+  /** The parts a panel and its fold-out share: rows, items (an item with detail folds out), a table, words. */
+  function body(box, p) {
+    if (p.rows?.length) box.append(el('dl', { class: 'rows' }, p.rows.flatMap((r) => [el('dt', {}, r.k), el('dd', { class: r.mono ? 'mono' : '' }, r.v)])));
+    if (p.items?.length) box.append(el('ul', { class: 'items', role: 'list' }, p.items.map((i) => {
+      const text = el('div', { class: 'item-text' }, el('span', { class: i.tone ? `tone-${i.tone}` : '' }, i.text), i.sub ? el('span', { class: 'item-sub' }, i.sub) : null);
+      return el('li', {}, i.detail ? el('details', { class: 'item-more' }, el('summary', {}, text), el('p', { class: 'item-sub' }, i.detail)) : text,
+        i.tag ? el('span', { class: `tag${i.tone ? ` tone-${i.tone}` : ''}` }, i.tag) : null,
+        i.link ? linkButton(i.link) : null,
+        i.actions?.length ? el('div', { class: 'row' }, i.actions.map((a) => button({ ...a, small: true }))) : null);
+    })));
+    if (p.table) box.append(el('table', { class: 'ledger' }, el('thead', {}, el('tr', {}, p.table.head.map((h) => el('th', { scope: 'col' }, h)))), el('tbody', {}, p.table.rows.map((r) => el('tr', {}, r.map((c) => el('td', {}, c)))))));
+    if (p.words?.length) box.append(el('ul', { class: 'words', role: 'list' }, p.words.map((w) => el('li', {}, w))));
+    return box;
+  }
+  /** A link to another entry or tab: it only changes what is on screen. */
+  const linkButton = (l) => el('button', { type: 'button', class: 'link', onclick: () => go(l.page, l.tab ?? null) }, l.label);
 
   function render(page) {
-    last = page; current = page.id;
-    $('nav').replaceChildren(...page.nav.map((n) => el('li', {}, el('button', { type: 'button', 'aria-current': n.id === page.id ? 'page' : null, onclick: () => go(n.id) }, n.title))));
+    last = page; current = page.id; currentTab = page.tab ?? null;
+    if (currentTab) tabOf[current] = currentTab;
+    $('nav').replaceChildren(...page.nav.map((n) => el('li', {}, el('button', { type: 'button', 'aria-current': n.id === page.id ? 'page' : null, 'aria-keyshortcuts': `Meta+${n.key.slice(1)}`, onclick: () => go(n.id) },
+      el('span', { class: 'nt' }, n.title), n.count ? el('span', { class: 'count' }, String(n.count)) : null, el('span', { class: 'key' }, n.key)))));
     const h = page.header;
     $('brand-sub').textContent = `${h.name} · this Mac`;
     $('top').replaceChildren(...[
       el('div', { class: 'who' }, el('span', { class: 'name' }, h.name), el('span', { class: `state tone-${h.tone}`, role: 'status' }, h.state)),
       el('p', { class: 'when' }, h.when), el('div', { class: 'spacer' }), h.unasked ? el('p', { class: 'unasked' }, h.unasked) : null,
       h.standDown ? button(h.standDown) : null].filter(Boolean)); // replaceChildren writes a null as the text "null"
+    const parts = page.focus ? [] : [el('h1', { class: 'title' }, page.title)]; // Now: the sidebar names it, and the focus card comes first
+    if (page.lead) parts.push(el('p', { class: 'lead' }, page.lead));
+    if (page.tabs?.length) parts.push(el('div', { class: 'tabrow', role: 'tablist', 'aria-label': page.title }, page.tabs.map((t) => el('button', { type: 'button', role: 'tab', 'aria-selected': t.id === page.tab ? 'true' : 'false', tabindex: t.id === page.tab ? '0' : '-1', onclick: () => go(page.id, t.id) },
+      t.title, t.badge ? el('span', { class: `badge${t.tone ? ` ${t.tone}` : ''}` }, t.badge) : null))));
+    if (page.focus) parts.push(panel(page.focus));
+    if (page.grid?.length) parts.push(el('div', { class: 'cols grid2' }, page.grid.map(panel)));
+    if (page.below?.length) parts.push(el('div', { class: 'cols grid2' }, page.below.map(panel)));
+    if (page.foot?.length) parts.push(el('div', { class: 'foot' }, page.foot.map((f) => el('p', { class: 'note' }, f.text, f.link ? linkButton(f.link) : null))));
     const cols = page.columns ?? [];
-    const grid = el('div', { class: 'cols', style: `grid-template-columns: repeat(${Math.max(1, cols.length)}, minmax(0, 1fr))` }, cols.map((c) => el('div', { class: 'col' }, c.map(panel))));
-    $('page').replaceChildren(...[el('h1', { class: 'title' }, page.title), page.lead ? el('p', { class: 'lead' }, page.lead) : null, grid].filter(Boolean));
-    document.title = `Mission Control · ${page.title}`;
+    if (cols.length) parts.push(el('div', { class: 'cols', style: `grid-template-columns: repeat(${Math.max(1, cols.length)}, minmax(0, 1fr))` }, cols.map((c) => el('div', { class: 'col' }, c.map(panel)))));
+    $('page').replaceChildren(...parts);
+    document.title = `Mission Control · ${page.title}${page.tab ? ` · ${page.tabs.find((t) => t.id === page.tab)?.title ?? ''}` : ''}`;
   }
 
-  function go(id) {
-    if (id === current && last) return;
-    current = id;
-    send({ type: 'mission_page', page: id });
+  /** An entry, and a tab of it: the one asked for, else the one last shown in it while the window is open. */
+  function go(id, tab = null) {
+    const t = tab ?? tabOf[id] ?? null;
+    if (id === current && (t ?? currentTab) === currentTab && last) return;
+    current = id; currentTab = t;
+    send({ type: 'mission_page', page: id, ...(t ? { tab: t } : {}) });
     $('page').focus();
+  }
+  /** The arrows: the tab before or after this one. */
+  function step(by) {
+    const tabs = last?.tabs ?? [];
+    if (!tabs.length) return;
+    const i = Math.max(0, tabs.findIndex((t) => t.id === last.tab));
+    go(last.id, tabs[(i + by + tabs.length) % tabs.length].id);
   }
 
   window.__mission = (m) => { if (m?.kind === 'page' && m.page) render(m.page); };
   const close = (why) => invoke('mission_close', { why }).catch(() => {});
   $('close').addEventListener('click', () => close('button'));
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (!$('confirm').hidden) { closeConfirm(); return; }
-    close('esc');
+    if (e.key === 'Escape') {
+      if (!$('confirm').hidden) { closeConfirm(); return; }
+      close('esc');
+      return;
+    }
+    if (!$('confirm').hidden || !last) return;
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
+      const n = last.nav?.[Number(e.key) - 1];
+      if (n) { e.preventDefault?.(); go(n.id); }
+      return;
+    }
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault?.(); step(e.key === 'ArrowRight' ? 1 : -1); }
   });
   send({ type: 'mission_open', page: current });
 })();

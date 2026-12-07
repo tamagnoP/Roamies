@@ -117,43 +117,56 @@ try {
   // ---- open, every page, the timer: no request, no ledger line, no file written
   const bodies = anthropic.bodies.length, before = files(), ledgerBefore = await ledger.settledText();
   from = out.length;
-  tell({ type: 'mission_open', page: 'overview' });
-  await waitFor(() => pages(from).length >= 1, 3000, 'the Overview');
-  for (const p of ['today', 'privacy', 'models', 'pi', 'memory', 'tools', 'safeguards', 'settings']) { tell({ type: 'mission_page', page: p }); await waitFor(() => pages(from).some((x) => x.id === p), 3000, p); }
-  for (const p of pages(from)) assert.doesNotMatch(JSON.stringify(p), /couldn't be built/, `${p.id} builds`);
+  tell({ type: 'mission_open', page: 'now' });
+  await waitFor(() => pages(from).length >= 1, 3000, 'Now');
+  assert.equal(pages(from)[0].id, 'now');
+  // round 3, item 5: every entry and every tab; a tab another entry has, or none, gives the entry's first
+  const TABS_ALL = [['day', 'plan'], ['day', 'items'], ['day', 'handover'], ['day', 'remembered'], ['systems', 'models'], ['systems', 'voice'], ['systems', 'pi'], ['systems', 'tools'], ['systems', 'mac'], ['privacy', 'today'], ['privacy', 'modes'], ['privacy', 'guarantees'], ['settings', 'files'], ['settings', 'values'], ['settings', 'keys'], ['settings', 'about']];
+  for (const [p, t] of TABS_ALL) { tell({ type: 'mission_page', page: p, tab: t }); await waitFor(() => pages(from).some((x) => x.id === p && x.tab === t), 3000, `${p}/${t}`); }
+  { const f = out.length; tell({ type: 'mission_page', page: 'day', tab: 'models' }); await waitFor(() => pages(f).length > 0, 3000, 'day, another entry\'s tab'); assert.equal(pages(f).at(-1).tab, 'plan'); }
+  { const f = out.length; tell({ type: 'mission_page', page: 'overview' }); await sleep(400); assert.equal(pages(f).length, 0, 'an old page name asks for nothing'); }
+  for (const p of pages(from)) assert.doesNotMatch(JSON.stringify(p), /couldn't be built/, `${p.id}/${p.tab} builds`);
   { // round 2, item 2: the Tools page, from the sidecar's own tools: every tool has a row, and every row a tool
-    const boxes = pages(from).filter((x) => x.id === 'tools').at(-1).columns.flat(), cat = boxes.find((b) => b.title === 'The catalogue');
+    const boxes = pages(from).filter((x) => x.tab === 'tools').at(-1).columns.flat(), cat = boxes.find((b) => b.title === 'The catalogue');
     assert.ok(cat && !cat.tone && /^Every tool has a row, and every row a tool \(54 rows\)\.$/.test(cat.note), `the catalogue and the tools agree (${JSON.stringify(cat)})`);
-    assert.match(pages(from).filter((x) => x.id === 'tools').at(-1).lead, /to forget one, go to Settings, under Your wordings\.$/, 'where a wording is forgotten');
+    assert.match(pages(from).filter((x) => x.tab === 'tools').at(-1).lead, /to forget one, go to Settings → Keys and wordings\.$/, 'where a wording is forgotten');
     assert.match(boxes.find((b) => b.title === 'What is sent').rows[0].v, /^27 tools, about [\d,]+ tokens$/, 'Claude\'s core set and the look-up (round 2, item 3)');
     assert.match(boxes.find((b) => b.title === 'What is sent').rows[1].v, /^20 tools, about [\d,]+ tokens$/, 'through the look-up');
     assert.match(boxes.find((b) => b.title === 'What is sent').rows[2].v, /^14 tools, about [\d,]+ tokens$/, 'the local model\'s');
     assert.match(boxes.find((b) => b.title === 'The core set').note, /^Reviewed once 30 days/);
   }
   // (written once its first sound plays or 8 s on: replies here are text only)
-  { const box = () => pages(from).filter((p) => p.id === 'models').at(-1)?.columns.flat().find((x) => x.title === 'The last request, in seconds');
-    const until = Date.now() + 12_000; while (!box() && Date.now() < until) { tell({ type: 'mission_page', page: 'models' }); await sleep(1000); }
+  { const box = () => pages(from).filter((p) => p.tab === 'models').at(-1)?.columns.flat().find((x) => x.title === 'The last request, in seconds');
+    const until = Date.now() + 12_000; while (!box() && Date.now() < until) { tell({ type: 'mission_page', page: 'systems', tab: 'models' }); await sleep(1000); }
     const b = box();
     assert.ok(b, 'the typed request before: its timing, kept in memory with measuring off'); assert.match(b.note, /^Claude, thought \(low\), at \d\d:\d\d\. Typed, so there is no hearing time\./); // round 3, item 3, step 1: the level it thought at
     assert.ok(!/ timing \{/.test(await log.settled()), 'and not written to the log'); }
-  const pv = pages(from).find((p) => p.id === 'privacy');
+  const pv = pages(from).filter((p) => p.id === 'privacy');
   assert.match(JSON.stringify(pv), /1 people, 1 projects/); assert.ok(!/Alice Example|Project Zebra/.test(JSON.stringify(pages(from))), 'never a masked word');
   assert.match(JSON.stringify(pv), /"14:\d\d"|"\d\d:\d\d","request","Anthropic/, 'the earlier request is in the ledger table');
-  tell({ type: 'mission_page', page: 'overview' });
+  { // round 3, item 5: Last heard, in memory only: the reply to the typed request (shown; replies here are text only), and his words, typed
+    const lh = pages(from).find((p) => p.id === 'now').grid.find((b) => b.title === 'Last heard');
+    assert.match(lh.sub, /^Jarvis, \d\d:\d\d · shown$/, `the reply, marked shown (${JSON.stringify(lh)})`); assert.match(lh.note, /^Typed, \d\d:\d\d: “bring up the mission control slides”$/); }
+  tell({ type: 'mission_page', page: 'now' });
   const t0 = pages(from).length;
   await sleep(3500);
-  assert.ok(pages(from).length - t0 >= 2, 'the Overview refreshes on its timer (every second here)');
+  assert.ok(pages(from).length - t0 >= 2, 'Now refreshes on its timer (every second here)');
   assert.ok(told(from, 'measure_memory') >= 2, 'and asks the shell for memory');
-  tell({ type: 'memory', asked: 'mission', processes: [{ pid: process.pid, parent: 1, name: 'node', mb: 50 }], webkit: [{ pid: 9, name: 'WebKit', mb: 80 }], pressure: 1, swapMB: 0 });
-  await waitFor(() => /page 80 MB/.test(JSON.stringify(pages(from).at(-1))), 3000, 'memory shown');
-  tell({ type: 'mission_page', page: 'settings' });
+  // Footprint: by part, from the shell's reading (round 3, item 5, answer 7)
+  tell({ type: 'memory', asked: 'mission', processes: [{ pid: 1, parent: 0, name: 'roamies', mb: 91 }, { pid: side.pid, parent: 1, name: 'node', mb: 50 }, { pid: 77, parent: 1, name: 'roamies-voice', mb: 34 }, { pid: 78, parent: side.pid, name: 'claude', mb: 20 }], webkit: [{ pid: 9, name: 'WebKit', mb: 80 }], pressure: 1, swapMB: 0 });
+  await waitFor(() => pages(from).at(-1)?.below?.find((b) => b.title === 'Footprint')?.headline === '275 MB', 3000, 'the Footprint line on Now, in its lower half while nothing is waiting');
+  { const f = out.length; tell({ type: 'mission_page', page: 'systems', tab: 'mac' }); await waitFor(() => pages(f).length > 0, 3000, 'This Mac');
+    const fp = pages(f).at(-1).columns[0][0];
+    assert.deepEqual(fp.rows.map((r) => [r.k, r.v]), [['Shell', '91 MB'], ['Sidecar', '50 MB'], ['The claude program', '20 MB'], ['Hearing helper', '34 MB'], ["The pages' web content", '80 MB']], 'the sidecar known by its own pid');
+    const t2 = pages(f).length; await sleep(2500); assert.ok(pages(f).length - t2 >= 1, 'This Mac refreshes on its timer'); }
+  tell({ type: 'mission_page', page: 'settings', tab: 'files' });
   await sleep(300); const t1 = pages(from).length; await sleep(2500);
   assert.equal(pages(from).length, t1, 'a page with no live value is not sent again');
 
   // ---- controls that need nothing waiting
-  tell({ type: 'mission_page', page: 'privacy' }); await sleep(300);
+  tell({ type: 'mission_page', page: 'privacy', tab: 'today' }); await sleep(300);
   // A private to-do: its title only after Show them here, and hidden again when a call starts (the microphone is on)
-  { const f = out.length; tell({ type: 'mission_page', page: 'privacy' }); await waitFor(() => pages(f).length > 0, 3000, 'privacy');
+  { const f = out.length; tell({ type: 'mission_page', page: 'privacy', tab: 'modes' }); await waitFor(() => pages(f).length > 0, 3000, 'privacy');
     assert.ok(!/Call the clinic/.test(JSON.stringify(pages(f))), 'no private title before it is asked for');
     tell({ type: 'mission_act', act: 'show_private' }); await waitFor(() => /Call the clinic/.test(JSON.stringify(pages(f).at(-1))), 3000, 'shown when asked');
     clearInterval(timer); tell({ type: 'presence', idle: 1, mic: true, net: true });
@@ -178,15 +191,16 @@ try {
   await waitFor(() => pages(from).at(-1)?.header?.state === 'Stood down', 3000, 'shown stood down');
   from = await typed('bring up Mission Control');
   await waitFor(() => told(from, 'mission_show') === 1, 3000, 'opens while stood down');
-  { const f = out.length; tell({ type: 'mission_page', page: 'overview' }); await waitFor(() => pages(f).length > 0, 3000, 'a page'); assert.equal(pages(f).at(-1).header.state, 'Stood down', 'and stand down goes on'); }
+  { const f = out.length; tell({ type: 'mission_page', page: 'now' }); await waitFor(() => pages(f).length > 0, 3000, 'a page'); assert.equal(pages(f).at(-1).header.state, 'Stood down', 'and stand down goes on'); assert.equal(pages(f).at(-1).focus.title, 'Stood down', 'the focus card says so'); }
   const good = fs.readFileSync(settingsFile, 'utf8');
   fs.writeFileSync(settingsFile, good.replace('{', '{ oops'));
   await sleep(1200);
   from = await typed('bring up Mission Control');
   await waitFor(() => told(from, 'mission_show') === 1, 3000, 'opens while settings.json can\'t be used');
   from = out.length;
-  tell({ type: 'mission_page', page: 'settings' });
+  tell({ type: 'mission_page', page: 'settings', tab: 'files' });
   await waitFor(() => /The file can't be used/.test(JSON.stringify(pages(from).at(-1) ?? {})), 3000, 'its Settings page shows the line');
+  { const f = out.length; tell({ type: 'mission_page', page: 'now' }); await waitFor(() => pages(f).length > 0, 3000, 'Now'); assert.match(pages(f).at(-1).focus.title, /^Requests are refused/, 'first on Now, before stand down'); }
   { const f = out.length; tell({ type: 'mission_open', page: 'settings' }); await sleep(500);
     assert.equal(told(f, 'mission_sharing'), 0, 'while the file can\'t be used, nothing changes (still hidden)'); }
   // (readable again: said then, or at the next open, whichever comes first; once either way)
@@ -209,7 +223,7 @@ try {
     assert.ok(ids.indexOf('moved_head') > ids.indexOf('sound') && ids.indexOf('actions') > ids.indexOf('moved_head'), 'under the heading, after the menu\'s own switches');
     assert.deepEqual(menuNow().find((i) => i.id === 'models').items.map((i) => [i.id, i.checked]).find(([id]) => id === 'choose:claude-haiku-5-5'), ['choose:claude-haiku-5-5', true], 'the models settings.json lists, the current one ticked (round 3, item 3, step 1)');
     assert.deepEqual(menuNow().find((i) => i.id === 'actions'), { id: 'actions', label: 'Allow File Edits & Commands', checked: false, enabled: false });
-    const f = out.length; tell({ type: 'mission_page', page: 'settings' });
+    const f = out.length; tell({ type: 'mission_page', page: 'settings', tab: 'values' });
     await waitFor(() => pages(f).length > 0, 3000, 'the Settings page');
     const box = (t) => pages(f).at(-1).columns.flat().find((b) => b.title === t);
     assert.ok(box('In settings.json') && !box('In settings.json').actions && box('In the menu') && !box('In the menu').actions, 'two boxes, with no controls');
@@ -222,26 +236,26 @@ try {
     assert.match(JSON.stringify(pages(f).at(-1)), /allowActions[^\]]*off/);
     // set in settings.json: shown at the next look, and the tools follow at the next use
     fs.writeFileSync(settingsFile, good.replace('"allowActions": false', '"allowActions": true'));
-    const g = out.length; tell({ type: 'mission_page', page: 'settings' });
+    const g = out.length; tell({ type: 'mission_page', page: 'settings', tab: 'files' }); tell({ type: 'mission_page', page: 'settings', tab: 'values' });
     await waitFor(() => pages(g).length > 0 && /allowActions[^\]]*allowed/.test(JSON.stringify(pages(g).at(-1))), 3000, 'Mission Control shows it');
     // while settings.json can't be used: the strict side (file edits off), whatever the file said
     fs.writeFileSync(settingsFile, good.replace('"allowActions": false', '"allowActions": true').replace('{', '{ oops'));
-    const h = out.length; tell({ type: 'mission_page', page: 'settings' });
+    const h = out.length; tell({ type: 'mission_page', page: 'settings', tab: 'files' }); tell({ type: 'mission_page', page: 'settings', tab: 'values' });
     await waitFor(() => pages(h).length > 0 && /allowActions[^\]]*off/.test(JSON.stringify(pages(h).at(-1))), 3000, 'the strict side while the file is broken');
     fs.writeFileSync(settingsFile, good); await sleep(1200);
     from = out.length; tell({ type: 'menu', id: 'mission' }); await waitFor(() => told(from, 'mission_show') === 1, 3000, 'Open Mission Control in the menu'); }
 
   // ---- closed: nothing more is sent
-  tell({ type: 'mission_page', page: 'overview' }); await sleep(200);
+  tell({ type: 'mission_page', page: 'now' }); await sleep(200);
   tell({ type: 'mission_closed', why: 'phrase' });
   await sleep(300); from = out.length; await sleep(2500);
   assert.equal(pages(from).length, 0, 'nothing sent after closing'); assert.equal(told(from, 'measure_memory'), 0, 'its timer stopped');
-  tell({ type: 'mission_act', act: 'test_line' }); tell({ type: 'mission_page', page: 'pi' }); await sleep(500);
+  tell({ type: 'mission_act', act: 'test_line' }); tell({ type: 'mission_page', page: 'systems', tab: 'pi' }); await sleep(500);
   assert.equal(pages(from).length, 0, 'and a stray message from the page does nothing');
   assert.equal(anthropic.bodies.length, bodies, 'still no request');
   assert.ok(!/ uncaught| unhandled/.test(await log.settled()), 'nothing uncaught');
   assert.equal(side.exitCode, null, 'still running');
-  console.log('  the phrase (typed; stood down; settings broken), eight pages, the timer, the controls: no request, no ledger line, nothing written; closed: nothing sent');
+  console.log('  the phrase (typed; stood down; settings broken), every entry and tab, the timers, the controls: no request, no ledger line, nothing written; closed: nothing sent');
 } finally {
   clearInterval(timer);
   try { side.kill('SIGKILL'); } catch { /* gone */ }

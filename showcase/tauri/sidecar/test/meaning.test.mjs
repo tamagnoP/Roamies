@@ -180,7 +180,7 @@ assert.equal(panel.title, 'Your wordings · 1');
 assert.deepEqual(panel.items[0].actions, [{ act: 'wording_forget', label: 'Forget', id: 'w1', ask: 'Forget the wording "show me the control room"?' }]);
 assert.equal(panel.items[0].sub, 'open Mission Control · learned Monday 30 November · used 2 times');
 assert.match(wordingsPanel({ learn: 'off' }).note, /^None learned yet\. Learning is off/);
-assert.ok(JSON.stringify(buildPage('settings', { wordings: [], learn: 'ask' })).includes('Your wordings'));
+assert.ok(JSON.stringify(buildPage('settings', { wordings: [], learn: 'ask' }, 'keys')).includes('Your wordings'), 'under Settings → Keys and wordings (round 3, item 5)');
 
 // ---- 13. the wiring
 const side = read('sidekick.mjs');

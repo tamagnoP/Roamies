@@ -152,7 +152,7 @@ try {
 
   // ---- Mission Control: listed with Forget; Forget after the confirmation
   from = out.length;
-  tell({ type: 'mission_open', page: 'settings' });
+  tell({ type: 'mission_open', page: 'settings', tab: 'keys' }); // round 3, item 5: Settings → Keys and wordings
   await waitFor(() => shell(from, 'mission').some((m) => JSON.stringify(m).includes('Your wordings · 1')), 5000, 'the list');
   const pg = JSON.stringify(shell(from, 'mission').at(-1));
   assert.ok(pg.includes('\\"make mission control go away\\"') && pg.includes('wording_forget'));

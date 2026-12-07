@@ -277,7 +277,7 @@ something, is not run on defaults. Until it is fixed:
   made once the file can be used again (logged `memory_later {why}`). It is lost if Roamies quits first.
 - **A pi task approved before** runs on. Its summary isn't requested: the line, then code's lines for the events and
   pi's reply word for word, as with text replies.
-- **Still working**: Quit, Mission Control (its Settings page shows the line until the file can be used), stop speaking, the
+- **Still working**: Quit, Mission Control (Now and Settings → Files show the line until the file can be used), stop speaking, the
   stand-down shortcut and phrase (the shortcut the shell already has is kept; at a start with a broken file it is the
   default one), and the talk keys.
 - **At start-up** the line is given once, as a notice, outside the speaking budget.
@@ -740,18 +740,66 @@ running behind it.
   Mission Control" (or "bring", "open", "show" or "show me" Mission Control) with the small words around it ("Jarvis,
   uh, please bring Mission Control"; see "Small words" under the conversation). The phrase
   is matched by code and never reaches a model. It opens while stood down (stand down goes on) and while settings.json
-  can't be used (its Settings page shows the line). The orb doesn't open it.
+  can't be used (Now and Settings → Files show the line). The orb doesn't open it.
 - **Closing it:** Esc, its Close button, the window's own close, or "close Mission Control".
 - **Claude's tool** (the owner, 2026-11-28 21:26): `open_mission_control`, with no arguments, for a wording the phrase
   doesn't match. It does exactly what the phrase does (logged `mission_phrase {open: true, by: "tool"}`) and ends the
   request at once, so no request follows the opening and no more ledger lines than the request that called it, which
   was made for his words anyway. Guarantee 11 says so (the owner, 2026-11-29): "Claude's `open_mission_control` tool
   opens it as the phrase does and ends the request it was called in."
-- **The pages,** in this order: Overview, Today, Privacy, Models and voice, Pi, Memory, Tools, Safeguards, Settings. Each is
-  built by code (`mission.mjs`) from what Roamies already has: the ledger, state.json, memory, the calendar, pi's
-  records, the settings, and the memory per process the shell reads (`memory.rs`). Today's dial is the working day
-  (`calendar.dayStart` to `dayEnd`), with its blocks, the lunch break and the now line.
-- **The Tools page** (round 2, items 2 and 3; the catalogue plan's steps 2 and 4): every tool, on Claude's route or the local
+- **The pages** (round 3, item 5, the owner, 2026-12-07): five entries in the sidebar, ⌘1 to ⌘5, the last four with
+  tabs (the arrows move between them), and fold-outs for long lists. Each is built by code (`mission.mjs`) from what
+  Roamies already has: the ledger, state.json, memory, the calendar, pi's records, the settings, and the memory per
+  process the shell reads (`memory.rs`).
+
+  | Entry | Its tabs |
+  |---|---|
+  | **Now** (⌘1) | none: the focus card, four tiles and a bottom line (below) |
+  | **Day** (⌘2) | Plan (the plan, due, the questions waiting, the quiet queue, the dial) · Open items · Handover · Remembered (old facts, facts, the vault) |
+  | **Systems** (⌘3) | Models (the chooser, Claude, the local model, the last request) · Voice and hearing (with the phrases answered by code) · Pi · Tools · This Mac (Footprint, the self-check, the Mac's memory, disk and swap) |
+  | **Privacy** (⌘4) | Today (the totals, the ledger, left this Mac today) · Private, company, masking (and files) · Guarantees (with Authority, never looked at, checked now, not covered) |
+  | **Settings** (⌘5) | Files (a file problem first, then Open, then the missing settings) · As they are now (with the switches in settings.json and in the menu) · Keys and wordings · About |
+
+  Every panel of the nine pages before has one place, and a test lists the 56. The hand-off card alone is shown twice,
+  on Now and under Systems → Pi: the same card, with the same two buttons. Each entry's tab is remembered while the
+  window is open, in the page only; closing it forgets the tab, and it opens again on Now. A tab, a link ("Choose the
+  model →") or a fold-out only changes what is on screen. The Day dial is the working day (`calendar.dayStart` to
+  `dayEnd`), with its blocks, the lunch break and the now line.
+- **Calm, with one colour for what needs you:** no boxes but the focus card; a section is a label and a thin line.
+  Amber is for what needs you only: a count beside Day (questions waiting, old facts to look at), Systems (a hand-off
+  waiting, self-check problems) and Settings (a file problem), and on their tabs ("Pi · 1 waiting"). Blue is for what
+  is live or chosen. Nothing moves.
+- **Now** answers four questions under one focus card. The card holds the single thing that needs you most, the first
+  of: a settings fault that refuses requests; a hand-off waiting for your send (with Send and Don't send); a question
+  waiting for your answer; a self-check problem; stood down. Otherwise it holds the block you are in, large, with its
+  time left and a thin bar ("No block now · next: …", or "No plan for today"). The tiles:
+  - **Doing** (only when the card holds something else): the calendar's block now, its time left, the next two blocks,
+    and pi's task while it works. Jarvis's own state stays in the header.
+  - **Answering:** the model and its thinking level, how it is reached, the voice and the local model's word, with a
+    link to the chooser.
+  - **Waiting:** the hand-off, the questions, the quiet queue and the open items, each a count with a link to its tab;
+    "Nothing needs you." when neither a hand-off nor a question waits.
+  - **Last heard:** Jarvis's last line, with its time, marked "spoken" when it was handed to a voice or "shown" when it
+    was only shown (company, text mode, a bubble not said); under it your own last words, "Heard" or "Typed", with
+    their time. Kept by the sidecar in memory only, never written; a line company swapped for its neutral one counts
+    as shown.
+  - **The bottom line:** what left this Mac today (requests, screen captures, answered on this Mac), the self-check's
+    last result, and Jarvis's memory as one number. With nothing waiting, the lower half holds the next blocks and that
+    memory line, and nothing else.
+- **The hand-off card's hint** follows `editYesByVoice`: "Or say "yes, go ahead" while its bubble is open." only while
+  it is on; otherwise "Or say "send" while its bubble is open."
+- **Footprint** (the owner, 2026-12-07): Jarvis's memory, as one number on Now and by part under Systems → This Mac:
+  the shell, the sidecar, the claude program, the hearing helper, the voice helper (Kokoro), the local model's server
+  while it is loaded, the pages' web content, and other programs it started (pi and its commands among them). It is the
+  shell's usual reading (`memory.rs`): each process's memory footprint, as Activity Monitor shows it, for the shell, the
+  processes it or the sidecar started, and the WebKit processes macOS holds the app responsible for. A process counts
+  in the part of its nearest known parent (the sidecar's own pid, Kokoro's and the model server's; the hearing helper
+  and the claude program by name). The web content is all of Roamies' windows together: the shell can't tell one
+  window's share from another's, and the tab says so. While Roamies' own local model server is loaded, a note says what
+  it holds: the model's weights (4-bit), its drafter when its files are there, and the cache of recent prompts, in
+  memory only; and when Roamies stops it (`local.start.sleepAfterMinutes`). No model request, nothing leaves the Mac,
+  no new control. Elsewhere than macOS it reads "not measured".
+- **Systems → Tools** (round 2, items 2 and 3; the catalogue plan's steps 2 and 4): every tool, on Claude's route or the local
   route, and every action answered by code, from the catalogue (`catalogue.json`, a row each: what it does, what it
   needs, its meaning key, whether code does it, its local group). For each: where it is sent (on Claude's route, in the
   core set or through the look-up) and its size there
@@ -760,8 +808,8 @@ running behind it.
   many tools go with every request to Claude (the core set and the look-up), how many are reached through the look-up,
   and how many go to the local model, with their tokens; the core set's review (see "What goes with each request");
   and whether every tool has a
-  row and every row a tool. The page only shows: a line under its title says that Forget on a wording stays on the
-  Settings page (the owner, 2026-12-03). The uses are kept in `state.json`, `"toolUse"`: per row, how often a model
+  row and every row a tool; each tool folds out to its details. The tab only shows: a line under its title says that
+  Forget on a wording stays under Settings → Keys and wordings (the owner, 2026-12-03). The uses are kept in `state.json`, `"toolUse"`: per row, how often a model
   called it, how often code answered it with no model, and the last day; names and numbers only, never an argument or
   a word. Code's answers counted: the fixed phrase lists, the meaning table and your wordings; the done words
   (`update_commitment`); find (its own row, `find`); the stand-down phrase, said or typed (`stand_down`; not the
@@ -771,9 +819,9 @@ running behind it.
 - **Nothing it does reaches out.** Opening it, or any page, makes no request to any model, sends nothing anywhere,
   adds no line to the ledger and writes no file. `mission.mjs` imports nothing. The page's Content-Security-Policy
   lets it reach only the shell.
-- **Refresh:** the Overview, Today and Models pages, which show a clock, a now line or memory, are sent again every
-  `limits.missionRefreshSeconds` (1 to 60, default 5) while shown. The other pages are sent again only when something
-  on them changes. While it is closed nothing is built or sent.
+- **Refresh:** Now, Day → Plan, Systems → Models and Systems → This Mac, which show a clock, a now line or memory, are
+  sent again every `limits.missionRefreshSeconds` (1 to 60, default 5) while shown, each time with the shell's memory
+  reading. The others are sent again only when something on them changes. While it is closed nothing is built or sent.
 - **Its controls,** each the same as the bubble, phrase or tool it stands for, with the same checks:
 
   | Control | Does |
@@ -785,24 +833,24 @@ running behind it.
   | Forget | removes one remembered fact, after a yes in the window |
   | Keep | on the old facts' box: brings a fact set aside back, or keeps a lasting one off the list for 90 days; writes memory.json only (the owner, 2026-11-30; one of guarantee 11's three controls of their own, see "Memory") |
   | Say a test line | says one fixed line ("This is how I sound. …") |
-  | Use, Off / Low / Medium / High | the chooser, on Models and voice (round 3, item 3, step 1; one of guarantee 11's three controls of their own, see "Choosing the model"): the same as the menu's Model list and Thinking; writes `state.json` only (`models.chosen`, `models.thinking`) |
+  | Use, Off / Low / Medium / High | the chooser, under Systems → Models (round 3, item 3, step 1; one of guarantee 11's three controls of their own, see "Choosing the model"): the same as the menu's Model list and Thinking; writes `state.json` only (`models.chosen`, `models.thinking`) |
   | Show them here | shows the private to-dos' and notes' titles in this window only; hidden again on Hide them, when the window closes, or when a call starts (the microphone check `quietInCalls` uses, whether or not that setting is on) |
   | Open …, Show in Finder | Roamies' own files by name only, through `checkOwnOpen` in safety.mjs: settings.json and the reference (opened in their app), LOCAL-ONLY.md (shipped beside the sidecar), the logs and pi's records folders and the day's note (shown in Finder only) |
   | Copy | the undo command of the last hand-off that can edit. Roamies never runs it (guarantee 2) |
 
   Logged `mission_open`, `mission_file {id, ok}`, `mission_closed {why, ms}`, `mission_act {act}` and `mission_phrase {open, by}`: never a
   title, a fact or a path.
-- **The last request's wait,** on Models and voice: hearing, reading the prompt, the reply and the voice, in seconds,
+- **The last request's wait,** under Systems → Models: hearing, reading the prompt, the reply and the voice, in seconds,
   with the route. `timing.mjs` keeps that one line in memory whether or not `measureRequests` is on; it is written
   to the log only while that is on, as before.
-- **Masking:** the Privacy page shows how many words each group has, never the words.
+- **Masking:** Privacy → Private, company, masking shows how many words each group has, never the words.
 - **One state, one wording** (the owner, 2026-11-29): a state shown on more than one page is worded once in
   `mission.mjs`, so two pages can't disagree:
-  - **Masking** (Privacy, guarantee 09 on Safeguards, and its Checked now row) is on only when it is on in settings.json
+  - **Masking** (Privacy's tab, guarantee 09 under Privacy → Guarantees, and its Checked now row) is on only when it is on in settings.json
     *and* the list has a word that is used. On in settings with nothing listed shows "off, no words listed", since
     nothing is masked.
-  - **pi's sandbox:** the Pi page and Safeguards.
-  - **The local model:** Overview and Models and voice. Its word comes from the settings and the server Roamies starts,
+  - **pi's sandbox:** Systems → Pi and Privacy → Guarantees.
+  - **The local model:** Now's Answering tile and Systems → Models. Its word comes from the settings and the server Roamies starts,
     never by asking the server:
     - "off": `local.address` is empty;
     - "running": Roamies started its server and it is up;
@@ -811,10 +859,10 @@ running behind it.
 
     Model and Where are always filled, and the panel says what its word means. Last used is the time of today's last
     request answered on this Mac.
-  - **The voice:** Overview and Models and voice. It is the voice's name from the settings (`Kokoro, bm_george`, a
+  - **The voice:** Now's Answering tile and Systems → Voice and hearing. It is the voice's name from the settings (`Kokoro, bm_george`, a
     blend as `Kokoro, bm_george and bm_daniel, blended`, or the Mac's voice and its name).
 - **The working day** on Settings and the dials is shown in clock times ("09:00 to 18:00 · lunch 12:30 to 13:30").
-- **Hearing,** on Models and voice, lists every way the microphone opens, each with the switch or setting it needs:
+- **Hearing,** under Systems → Voice and hearing, lists every way the microphone opens, each with the switch or setting it needs:
   - the talk keys;
   - a question with buttons, after it is said, when you asked by voice;
   - Jarvis's own question, which needs `autoListenQuestions` in settings.json;
@@ -850,15 +898,15 @@ and the panel never exist side by side.
   The menu's own switches write `sidekick.json`, as they did from the panel; Model and Thinking write `state.json`
   (see "Choosing the model"); nothing writes `settings.json`. The
   greyed four are set in settings.json only (see `talkKeys`).
-- **Mission Control's Settings page** shows the switches' values in two boxes, "In settings.json" and "In the
+- **Mission Control's Settings → As they are now** shows the switches' values in two boxes, "In settings.json" and "In the
   menu", with no controls. While one of the four isn't in the file yet, the first box says which.
 - **API keys still used:** Anthropic's only (Claude's sign-in or a Console key, in `~/.gg/auth.json`, added in the
   setup guide). Every other key and its switch is gone: the other providers' (15:33 and 16:15) and Fish Audio's
   (feature 21, part a). Super Productivity's token is read from its own file on each request, never stored.
-- **Gone with the panel:** its Home page (what Mission Control's Overview shows), Memory with Forget Everything
+- **Gone with the panel:** its Home page (what Mission Control's Now shows), Memory with Forget Everything
   without typing FORGET (the menu's `forgetall:yes`, which skipped the question, is deleted; Mission Control's
-  Memory forgets one fact after a yes), the key field, the shortcut editor (the shortcuts are in settings.json, `shortcuts`, since queue item 5;
-  Mission Control's Settings page shows the talk and stand-down keys), the size picker (already
+  Day → Remembered forgets one fact after a yes), the key field, the shortcut editor (the shortcuts are in settings.json, `shortcuts`, since queue item 5;
+  Mission Control's Settings → Keys and wordings shows the talk and stand-down keys), the size picker (already
   gone), the Ken Kai links (the credit is in Mission Control's About) and the Wayland Copy buttons (the setup guide
   still has them; Linux is not worked on).
 - **The words Roamies says** about where things are now point to the menu or the setup guide ("Sign in again in
@@ -1225,7 +1273,7 @@ never says "company" aloud (the owner, 2026-11-30).
 
 **Mission Control** opens and works as usual, because it makes no sound. Private titles shown there hide when company
 starts; while it is on, "Show them here" is replaced by "Not while you have company." (and the control is refused if
-it comes anyway). The Privacy page has a Company box: On, Off, or Switched off.
+it comes anyway). Privacy → Private, company, masking has a Company box: On, Off, or Switched off.
 
 **Recorded** as log lines with true/false only: `company {on, by}` (`by`: `typed` or `voice`), `company_still` at the
 first request of a new day, and `mission_private_refused {why: "company"}`. What was said is never logged.
@@ -1390,8 +1438,9 @@ settings.json can't be used, the settings gate answers instead.
 - One problem: its line. More: "Three things need you: Super Productivity isn't running, and more on screen.", the
   bubble listing them all.
 
-**Mission Control**, Overview: a Self-check box beside Systems, "All well" or each problem with its remedy, and when
-it was checked. Opening the page checks nothing (guarantee 11).
+**Mission Control**, Systems → This Mac: a Self-check box, "All well" or each problem with its remedy, and when it was
+checked; one line on Now, and a problem takes Now's focus card when nothing before it in the order applies. Opening the
+page checks nothing (guarantee 11).
 
 **Recorded** as kinds and counts only: `self_check {n, kinds}`, `self_check_said {kinds}`, `self_check_asked {typed,
 n}`, `voice_stopped`.
@@ -1495,7 +1544,7 @@ take. At most 50 are kept, the oldest unused dropped first.
 
 - **Where:** `state.json`, `"wordings"`: the words, the action, when learned, how often used; `"wordingsAsked"`: the
   keys of the wordings asked about in the last 30 days.
-- **Mission Control:** Settings → "Your wordings", each with Forget (asked first). That control has no bubble, phrase
+- **Mission Control:** Settings → Keys and wordings, "Your wordings", each with Forget (asked first). That control has no bubble, phrase
   or tool for a twin: it takes the wording out of `state.json` and does nothing else (one of guarantee 11's three controls of their own).
 - **Recorded:** `meaning {action, by}` (by: exact, near, alternative, learned), `meaning_unsure {why}`,
   `phrase_tool {tool}`, `wording_asked {action, yes}`, `wording_learned {action}`, `wording_used {action}`,
@@ -1647,7 +1696,7 @@ decided by code (`facts.mjs`). Nothing here makes a request or sends anything.
   changes the account's name (and `ownerName`, when set; whole words, only as a proper name, not "Microsoft Office"
   or "Office 365") to "the owner", and "the companion", "the assistant", "his/their (desktop) companion" to the
   persona's name.
-- **Shown with your form of address.** Mission Control's Memory page shows "the owner" as `persona.address`: "Sir
+- **Shown with your form of address.** Mission Control (Day → Open items, Handover, Remembered) shows "the owner" as `persona.address`: "Sir
   prefers short replies.", "sir's". With no form of address it stays "the owner". The daily note keeps "the owner".
 - **What is already on disk** was rewritten once, at the first start of this build: first a copy of memory.json
   beside it (`memory.json.before-names`, made once and never overwritten) and of the handover inside state.json
@@ -1703,7 +1752,7 @@ decided by code (`facts.mjs`). Nothing here makes a request or sends anything.
   request say forget ("forget that", "forget it", "that's wrong", "delete that", …; not after "don't" or "never", not
   in a question). Otherwise a bubble asks "Forget "…"?" with **Forget it** and **Keep it**. Logged
   `fact_set_aside {how}` and `fact_forget_asked {answer}`.
-- **Old facts: keep or forget?** A box on Mission Control's Memory page, shown only, never said: the facts set aside
+- **Old facts: keep or forget?** A box under Mission Control's Day → Remembered, shown only, never said: the facts set aside
   (with the reason: "its date, 23 November, has passed", "replaced by: …", "about testing Jarvis or the app", "set
   aside when you asked to forget it", "its to-do is done or dropped", "the oldest unused one when there were too
   many"), the facts saved over 60 days ago and not sent for 60 days, and look-alike pairs. It shows from the 1st of
@@ -1780,7 +1829,7 @@ and the conversation so far. Two things keep that from growing without end.
   line has the tool and the count only.
 - **The core set's review.** `state.json` keeps, for Claude's route, each day's model calls and each tool's calls
   (`"toolDays"`, the last 30 days, names and numbers only) and the first day counted (`"toolSince"`). Once 30 days are
-  counted, Mission Control's Tools page suggests a tool outside the core used in more than 1 call in 20 for the core,
+  counted, Mission Control's Systems → Tools suggests a tool outside the core used in more than 1 call in 20 for the core,
   and a core tool not called in that time out of it, with the `tools.core` line that would do it. Roamies only
   suggests; it never writes settings.json.
 - **Code asks for a missing piece** (round 2, item 5; the catalogue plan's point 3). When code knows what you are
@@ -2846,15 +2895,15 @@ in step 4; nothing of it is built, and a `"venice:…"` entry is refused.
   | `thinkingCeiling` | `"high"` | No level above it is used: a level above it is used at it, and the chooser greys the levels above. |
   | `thinkingEffort` | `"medium"` | The level a thinking phrase asks for, one request at a time (`"low"`, `"medium"` or `"high"`), under the ceiling and never below the everyday level. |
 
-- **`state.json` → `models`:** `chosen` and `thinking`, written only by the chooser: Mission Control's Models and voice
-  page (one of guarantee 11's three controls of their own), the menu's Model and Thinking, and the phrases. A choice
+- **`state.json` → `models`:** `chosen` and `thinking`, written only by the chooser: Mission Control's Systems → Models
+  (one of guarantee 11's three controls of their own), the menu's Model and Thinking, and the phrases. A choice
   settings.json no longer lists falls back to `default`; the line ("Claude Sonnet 5.5 isn't among models.choices in
   settings.json any more, so Claude Haiku 5.5 answers now.") is said once, before the next reply, and `state.json`
   then holds the default (logged `model_fell_back`).
 - **Carried over once:** the model `sidekick.json` kept before is written to `state.json` (`models.chosen`) at the
   first start, when `state.json` holds no choice and settings.json lists it (logged `model_carried`); `sidekick.json`
   no longer keeps a model, from its next save. One place holds the choice.
-- **The chooser** (Models and voice, "Choose the model"): each model listed, where a request goes with it ("sent to
+- **The chooser** (Systems → Models, "Choose the model"): each model listed, where a request goes with it ("sent to
   Anthropic", "this Mac, nothing sent out"), Use, and Off / Low / Medium / High. It writes `state.json` only, sends
   nothing and makes no request; a model not listed can't be chosen (`chooseModel` checks it again, and the provider
   list's gate checks Anthropic's ids). The switch is shown and said ("Switched to Claude Sonnet 5.5."); logged
@@ -2934,7 +2983,7 @@ so it is in place before any library.
   - The log: `download_ask {host}`, `download_answer {host, yes}`, `download_done {host, ok, ms, bytes}`. The
     ledger: one `download` line once it is done, named apart in "What left the Mac today?" ("The claude program was
     downloaded from registry.npmjs.org, after your yes; it carried nothing of yours, only the request for the
-    file.") and as its own row on Mission Control's Privacy page, outside the totals.
+    file.") and as its own row in Mission Control's ledger (Privacy → Today), outside the totals.
   - Tested: `netguard.test` section 7 (that host on 443 only inside the download's call, not from elsewhere at the
     same moment, not after, sockets destroyed, one at a time, no other host); `netguard-run` (the bubble, nothing
     tried before the answer or after Don't download, the download route only after Download); `ledger.test`,

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ACTS, OPENABLE, PAGES, TIMED, TITLES, buildPage, clock, dial, guarantees, hearingRows, localState, maskGroups, maskingState, sandboxState, voiceName, workingDay } from '../mission.mjs';
+import { ACTS, FOCUS, OPENABLE, PAGES, PARTS, TABS, TAB_TITLES, TIMED, TITLES, buildPage, clock, dial, doingNow, focusOf, footprint, guarantees, hearingRows, lastLineOf, loadedNote, localState, maskGroups, maskingState, needsYou, pageKey, sandboxState, voiceName, workingDay } from '../mission.mjs';
 import { toolsSnapshot } from '../catalogue.mjs';
 import { isMissionClose, isMissionOpen } from '../phrases.mjs';
 import { STAND_FILL, isStandDown } from '../standdown.mjs';
@@ -65,73 +65,226 @@ const fx = {
   tools: toolsSnapshot({ sizes: new Map([['open', 400], ['show_day', 800]]), toolUse: { open: { model: 2, code: 0, last: '2026-11-27' } }, wordings: [] }),
   settingsProblem: null, missing: ['mask', 'limits.findMatches'], settings: { rows: [['Working day', '09:00 to 18:00', true]] }, keys: [['Talk', 'hold ⌃⌥']], build: '0.1.34',
 };
-assert.deepEqual(PAGES, ['overview', 'today', 'privacy', 'models', 'pi', 'memory', 'tools', 'safeguards', 'settings'], 'the spec\'s order, with the Tools page (round 2, item 2)');
-for (const id of PAGES) {
-  const p = buildPage(id, fx);
-  assert.equal(p.id, id); assert.equal(p.title, TITLES[id]); assert.ok(Array.isArray(p.columns) && p.columns.length >= 2, `${id}: columns`);
-  assert.deepEqual(p.nav.map((n) => n.id), PAGES);
+const ALL = PAGES.flatMap((id) => (TABS[id].length ? TABS[id].map((t) => [id, t]) : [[id, null]]));
+assert.deepEqual(PAGES, ['now', 'day', 'systems', 'privacy', 'settings'], 'round 3, item 5: five entries, ⌘1 to ⌘5 (the owner, 2026-12-07: "Systems", not "Helpers")');
+assert.deepEqual(TABS, { now: [], day: ['plan', 'items', 'handover', 'remembered'], systems: ['models', 'voice', 'pi', 'tools', 'mac'], privacy: ['today', 'modes', 'guarantees'], settings: ['files', 'values', 'keys', 'about'] });
+assert.equal(new Set(Object.values(TABS).flat()).size, Object.values(TABS).flat().length, 'a tab\'s id is unique');
+assert.deepEqual(Object.values(TABS).flat().map((t) => TAB_TITLES[t]), ['Plan', 'Open items', 'Handover', 'Remembered', 'Models', 'Voice and hearing', 'Pi', 'Tools', 'This Mac', 'Today', 'Private, company, masking', 'Guarantees', 'Files', 'As they are now', 'Keys and wordings', 'About']);
+for (const [id, tab] of ALL) {
+  const p = buildPage(id, fx, tab), k = pageKey(id, tab);
+  assert.equal(p.id, id); assert.equal(p.tab, tab); assert.equal(p.title, TITLES[id]);
+  assert.ok(id === 'now' ? p.focus && p.grid.length >= 3 && p.foot.length >= 2 : Array.isArray(p.columns) && p.columns.length >= 1, `${k}: built`);
+  assert.deepEqual(p.nav.map((n) => [n.id, n.key]), PAGES.map((x, i) => [x, `⌘${i + 1}`]));
+  assert.deepEqual(p.tabs.map((t) => t.id), TABS[id]);
   assert.equal(p.header.name, 'Jarvis'); assert.equal(p.header.when, 'Friday 27 November · 14:05'); assert.equal(p.header.unasked, 'Unasked 2 of 4 this hour');
   assert.equal(p.header.standDown.act, 'stand_down');
-  assert.equal(p.timed, TIMED.has(id));
+  assert.equal(p.timed, TIMED.has(k));
   const text = JSON.stringify(p);
-  assert.doesNotMatch(text, /couldn't be built/, `${id} builds`);
-  for (const w of ['Alice Example', 'Bob Example', 'Acme Example']) assert.ok(!text.includes(w), `${id}: never a masked word`);
-  for (const a of text.matchAll(/"act":"([a-z_]+)"/g)) assert.ok(ACTS.includes(a[1]), `${id}: ${a[1]} is a known control`);
-  for (const o of text.matchAll(/"act":"open"[^}]*"id":"([^"]+)"/g)) assert.ok(OPENABLE.includes(o[1]), `${id}: opens ${o[1]} by name`);
+  assert.doesNotMatch(text, /couldn't be built/, `${k} builds`);
+  for (const w of ['Alice Example', 'Bob Example', 'Acme Example']) assert.ok(!text.includes(w), `${k}: never a masked word`);
+  for (const a of text.matchAll(/"act":"([a-z_]+)"/g)) assert.ok(ACTS.includes(a[1]), `${k}: ${a[1]} is a known control`);
+  for (const o of text.matchAll(/"act":"open"[^}]*"id":"([^"]+)"/g)) assert.ok(OPENABLE.includes(o[1]), `${k}: opens ${o[1]} by name`);
+  for (const l of text.matchAll(/"link":\{"label":"[^"]*","page":"([a-z]+)"(?:,"tab":"([a-z]+)")?\}/g)) assert.ok(PAGES.includes(l[1]) && (!l[2] || TABS[l[1]].includes(l[2])), `${k}: a link to ${l[1]}/${l[2]} goes somewhere`);
 }
-assert.deepEqual([...TIMED].sort(), ['models', 'overview', 'today'], 'the pages with a time-driven value');
+assert.deepEqual([...TIMED].sort(), ['day/plan', 'now', 'systems/mac', 'systems/models'], 'the pages with a time-driven value');
+assert.deepEqual(ACTS, ['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set'], 'round 3, item 5: the controls are the same; the tabs, links and fold-outs only change what is on screen');
+// An unknown entry or tab: Now, or the entry's first tab.
+assert.equal(buildPage('nonsense', fx).id, 'now'); assert.equal(buildPage('overview', fx).id, 'now', 'the old names are gone');
+assert.equal(buildPage('day', fx, 'nonsense').tab, 'plan'); assert.equal(buildPage('day', fx, 'models').tab, 'plan', 'a tab of another entry');
 // Stood down: the state, no Stand down button.
-const sd = buildPage('overview', { ...fx, stood: true });
+const sd = buildPage('now', { ...fx, stood: true });
 assert.equal(sd.header.state, 'Stood down'); assert.equal(sd.header.standDown, null); assert.equal(sd.header.tone, 'grey');
 // A part that fails says so; the page still comes.
-assert.match(JSON.stringify(buildPage('privacy', { ...fx, ledger: 7 })), /couldn't be built/);
-assert.equal(buildPage('nonsense', fx).id, 'overview');
+assert.match(JSON.stringify(buildPage('privacy', { ...fx, ledger: 7 }, 'today')), /couldn't be built/);
 
-// Overview
-const ov = buildPage('overview', fx), ovt = JSON.stringify(ov);
-assert.match(ovt, /How is the run going\?/); assert.match(ovt, /Epoch 40 of 60/); assert.match(ovt, /"pi_send"/); assert.match(ovt, /Quiet queue · 1/);
-assert.match(ovt, /"big":"1","bigNote":"requests to Anthropic · 31,000 tokens"/, 'today\'s requests only, and their tokens sent');
-assert.match(ovt, /page 86 MB · shell 25 MB · sidecar 62 MB/);
-// Today: the dial is the working day
+// ---- round 3, item 5: every panel of the nine pages before has one place (the plan's 56), found by its title
+{
+  const PLACES = [
+    // Overview (11)
+    ['overview', 'Now (heard, said)', 'now', null, 'Last heard'], ['overview', 'the hand-off waiting', 'now', null, 'Waiting for your send'], ['overview', 'the quiet queue', 'day', 'plan', /^Quiet queue/],
+    ['overview', 'Today with the dial', 'day', 'plan', 'The day'], ['overview', 'open items', 'day', 'items', /^Open items/], ['overview', 'the handover', 'day', 'handover', /^Handover/],
+    ['overview', 'Systems', 'now', null, 'Answering'], ['overview', 'self-check', 'systems', 'mac', 'Self-check'], ['overview', 'This Mac', 'systems', 'mac', 'This Mac'],
+    ['overview', 'left this Mac today', 'privacy', 'today', 'Left this Mac today'], ['overview', 'Authority', 'privacy', 'guarantees', 'Authority'],
+    // Today (4)
+    ['today', 'the dial', 'day', 'plan', 'The day'], ['today', 'the plan', 'day', 'plan', 'Plan'], ['today', 'due', 'day', 'plan', 'Due'], ['today', 'waiting for your answer', 'day', 'plan', /^Waiting for your answer/],
+    // Privacy (6)
+    ['privacy', "today's totals", 'privacy', 'today', 'Friday 27 November'], ['privacy', 'the ledger', 'privacy', 'today', 'The ledger'], ['privacy', 'private mode', 'privacy', 'modes', 'Private mode'],
+    ['privacy', 'company', 'privacy', 'modes', 'Company'], ['privacy', 'masking', 'privacy', 'modes', 'Masking'], ['privacy', 'files', 'privacy', 'modes', 'Files'],
+    // Models and voice (7)
+    ['models', 'the chooser', 'systems', 'models', 'Choose the model'], ['models', 'Claude', 'systems', 'models', 'Claude Haiku 5.5'], ['models', 'the local model', 'systems', 'models', /^Local model/],
+    ['models', 'the last request', 'systems', 'models', 'The last request, in seconds'], ['models', 'voice', 'systems', 'voice', 'Voice'], ['models', 'hearing', 'systems', 'voice', 'Hearing'], ['models', 'answered by code', 'systems', 'voice', 'Answered by code, no model'],
+    // Pi (6)
+    ['pi', 'the hand-off waiting', 'systems', 'pi', 'Waiting for your send'], ['pi', 'earlier today', 'systems', 'pi', 'Earlier today'], ['pi', 'undo', 'systems', 'pi', 'Undo the last changes'],
+    ['pi', 'where it works', 'systems', 'pi', 'Where it works'], ['pi', 'the sandbox', 'systems', 'pi', 'The sandbox'], ['pi', 'Stop', 'systems', 'pi', 'Stop'],
+    // Memory (5)
+    ['memory', 'open items', 'day', 'items', /^Open items/], ['memory', 'the handover', 'day', 'handover', /^Handover/], ['memory', 'old facts', 'day', 'remembered', /^Old facts/],
+    ['memory', 'facts', 'day', 'remembered', /^Facts it remembers/], ['memory', 'the vault', 'day', 'remembered', 'In the vault'],
+    // Tools (4)
+    ['tools', 'what is sent', 'systems', 'tools', 'What is sent'], ['tools', 'the core set', 'systems', 'tools', 'The core set'], ['tools', 'the catalogue', 'systems', 'tools', 'The catalogue'], ['tools', 'the tools (two lists)', 'systems', 'tools', /^Tools · /],
+    // Safeguards (4)
+    ['safeguards', 'the guarantees', 'privacy', 'guarantees', 'The guarantees'], ['safeguards', 'never looked at', 'privacy', 'guarantees', 'Never looked at'], ['safeguards', 'checked now', 'privacy', 'guarantees', 'Checked now'], ['safeguards', 'not covered', 'privacy', 'guarantees', 'Not covered'],
+    // Settings (9)
+    ['settings', 'a file problem', 'settings', 'files', "The file can't be used"], ['settings', 'missing settings', 'settings', 'files', /settings? missing$/], ['settings', 'files', 'settings', 'files', 'Files'],
+    ['settings', 'as they are now', 'settings', 'values', 'As they are now'], ['settings', 'in settings.json', 'settings', 'values', 'In settings.json'], ['settings', 'in the menu', 'settings', 'values', 'In the menu'],
+    ['settings', 'keys', 'settings', 'keys', 'Keys'], ['settings', 'your wordings', 'settings', 'keys', /^Your wordings/], ['settings', 'About', 'settings', 'about', 'About'],
+  ];
+  assert.equal(PLACES.length, 56, 'the 56 panels of the plan (11 + 4 + 6 + 7 + 6 + 5 + 4 + 4 + 9)');
+  const full = { ...fx, oldFacts: { due: true, items: [{ id: 'o1', text: 'Old', why: 'not used' }] }, settingsProblem: 'settings.json has a mistake on line 3, column 7.', timing: { route: 'claude', hearing: 400, reading: 900, reply: 1200, voice: 500, toFirstSound: 2400, tools: [], at: now },
+    tools: { ...fx.tools, review: { ready: false } } };
+  const boxes = (id, tab) => [full, { ...full, settingsProblem: null }].flatMap((v) => { const p = buildPage(id, v, tab); return [p.focus, ...(p.grid ?? []), ...(p.below ?? []), ...(p.columns ?? []).flat()].filter(Boolean); }); // the problem takes the focus card
+  for (const [from, what, id, tab, title] of PLACES) {
+    const found = boxes(id, tab).some((b) => (typeof title === 'string' ? b.title === title : title.test(b.title ?? '')));
+    assert.ok(found, `${from}: ${what} has its place under ${id}${tab ? ` → ${tab}` : ''}`);
+  }
+  // The hand-off card alone is shown twice: the same card, the same two buttons.
+  const onNow = buildPage('now', fx).focus, onPi = buildPage('systems', fx, 'pi').columns[0][0];
+  assert.deepEqual({ ...onNow, focus: undefined }, { ...onPi, focus: undefined });
+}
+
+// ---- round 3, item 5: Now
+const ov = buildPage('now', fx), ovt = JSON.stringify(ov);
+assert.deepEqual(ov.grid.map((b) => b.title), ['Doing', 'Answering', 'Waiting', 'Last heard'], 'four tiles under the focus card');
+assert.match(ovt, /"act":"pi_send"/); assert.equal(ov.focus.title, 'Waiting for your send');
+assert.equal(ov.grid[0].headline, 'Retrain on plate 4'); assert.match(ov.grid[0].note, /^14:00 to 15:30 · 1 h 25 min left · next: 16:00 \[private\] · pi idle$/);
+assert.equal(ov.grid[0].bar, 6);
+assert.equal(ov.grid[1].headline, 'Claude Haiku 5.5'); assert.match(ov.grid[1].note, /^Voice: Kokoro, bm_george · local model asleep$/); assert.deepEqual(ov.grid[1].link, { label: 'Choose the model →', page: 'systems', tab: 'models' });
+assert.deepEqual(ov.grid[2].items.map((i) => i.text), ['1 hand-off for your send', '1 question for your answer', '1 held in the quiet queue', '1 open item']);
+assert.equal(ov.grid[2].items[0].sub, 'above', 'the hand-off is the focus card');
+assert.equal(ov.foot[0].text, 'Left this Mac today: 1 request to Anthropic, no screen captures · 1 answered on this Mac.', "today's requests only");
+assert.deepEqual(ov.foot[0].link, { label: 'Privacy →', page: 'privacy', tab: 'today' });
+assert.match(ov.foot.at(-1).text, /^Jarvis's memory: reading…\.$/, 'the Footprint line, before the shell\'s first reading');
+// The focus order (the owner, 2026-12-07, answer 4)
+assert.deepEqual(FOCUS, ['settings', 'handoff', 'question', 'selfcheck', 'stood']);
+{
+  const quiet = { ...fx, approval: null, pending: [], selfCheck: { at: now, problems: [] }, stood: false, settingsProblem: null };
+  const all = { settingsProblem: 'settings.json has a mistake on line 3.', approval: fx.approval, pending: fx.pending, selfCheck: { at: now, problems: [{ kind: 'voice', text: 'The voice helper stopped.' }] }, stood: true };
+  const order = [];
+  for (let k = 0; k <= FOCUS.length; k++) { const v = { ...quiet, ...Object.fromEntries(Object.entries(all).filter(([key]) => ['settingsProblem', 'approval', 'pending', 'selfCheck', 'stood'].indexOf(key) >= k)) }; order.push(focusOf(v)); }
+  assert.deepEqual(order, [...FOCUS, 'calm'], 'each comes before the ones after it');
+  const card = (v) => buildPage('now', { ...quiet, ...v }).focus;
+  assert.match(card({ settingsProblem: all.settingsProblem }).title, /^Requests are refused/); assert.deepEqual(card({ settingsProblem: all.settingsProblem }).link, { label: 'Settings → Files', page: 'settings', tab: 'files' });
+  assert.equal(card({ pending: fx.pending }).headline, 'Send to pi: create flow.txt');
+  assert.equal(card({ selfCheck: all.selfCheck }).tone, 'amber');
+  assert.equal(card({ stood: true }).title, 'Stood down');
+  // Nothing waiting: the block now, large; the lower half holds the next blocks and the Footprint line, nothing else
+  const calm = buildPage('now', quiet);
+  assert.deepEqual([calm.focus.headline, calm.focus.chip.text], ['Retrain on plate 4', '14:00 to 15:30']);
+  assert.deepEqual(calm.grid.map((b) => b.title), ['Answering', 'Waiting', 'Last heard'], 'no Doing tile: the card is the block');
+  assert.equal(calm.grid[1].headline, 'Nothing needs you.'); assert.deepEqual(calm.grid[1].items.map((i) => i.text), ['1 held in the quiet queue', '1 open item']);
+  assert.deepEqual(calm.below.map((b) => b.title), ['Next', 'Footprint'], 'the owner\'s remark: the empty lower half, and nothing else');
+  assert.deepEqual(calm.below[0].items.map((i) => [i.text, i.sub]), [['[private]', '16:00 to 17:30']]);
+  assert.ok(!calm.foot.some((f) => /memory/.test(f.text)), 'the Footprint line is not said twice');
+  const noBlock = buildPage('now', { ...quiet, now: at(15, 45) }).focus;
+  assert.equal(noBlock.headline, 'No block now'); assert.match(noBlock.note, /^next: 16:00 \[private\] · pi idle$/);
+  assert.equal(buildPage('now', { ...quiet, blocks: [] }).focus.headline, 'No plan for today');
+  assert.match(buildPage('now', { ...quiet, pi: { ...fx.pi, busy: true, today: [{ at: at(14, 0), task: 'Tidy the imports', status: 'running' }] } }).focus.note, /pi working: Tidy the imports$/);
+  // lunch is one of the next blocks
+  assert.deepEqual(doingNow({ ...quiet, now: at(11, 0) }).next.map((b) => b.title), ['Lunch', 'Retrain on plate 4', '[private]']);
+}
+// The hand-off card's hint follows editYesByVoice (the owner's remark on the mock-up)
+assert.match(buildPage('now', { ...fx, editYesByVoice: true }).focus.note, /Or say "yes, go ahead" while its bubble is open\.$/);
+assert.match(buildPage('now', { ...fx, editYesByVoice: false }).focus.note, /Or say "send" while its bubble is open\.$/);
+assert.doesNotMatch(JSON.stringify(buildPage('systems', fx, 'pi')), /yes, go ahead/, 'not while it is off (the fixture leaves it out)');
+// Last heard: said aloud, or only shown (marked), and his own last words
+{
+  const T = at(14, 4);
+  assert.equal(lastLineOf(null, null), null);
+  assert.deepEqual(lastLineOf({ text: 'Epoch 40 of 60, sir.', at: T }, null), { text: 'Epoch 40 of 60, sir.', at: T, how: 'spoken' });
+  assert.deepEqual(lastLineOf(null, { text: 'Saved.', at: T }), { text: 'Saved.', at: T, how: 'shown' });
+  assert.equal(lastLineOf({ text: 'Epoch 40 of 60, sir.', at: T + 300 }, { text: 'Epoch 40 of 60, sir. The loss is falling.', at: T }).how, 'spoken', 'a reply shown, then said');
+  assert.equal(lastLineOf({ text: 'Epoch 40 of 60.', at: T }, { text: 'Epoch 40 of 60. The loss is falling.', at: T + 900 }).how, 'spoken', 'the shown reply ends after the voice was handed its first sentence');
+  assert.equal(lastLineOf({ text: 'Epoch 40 of 60.', at: T }, { text: 'Saved the note "Methods".', at: T + 900 }).how, 'shown', 'a later line, not said');
+  assert.equal(lastLineOf({ text: 'Epoch 40 of 60.', at: T }, { text: 'Epoch 40 of 60. More.', at: T + 60_000 }).how, 'shown', 'too long after to be the same');
+  assert.equal(lastLineOf({ text: 'Something for you on screen.', at: T + 200, neutral: true }, { text: 'The grant report is due Friday.', at: T }).how, 'shown', 'company: the line was only shown');
+  const lh = (v) => buildPage('now', { ...fx, ...v }).grid.find((b) => b.title === 'Last heard');
+  assert.deepEqual([lh({ lines: { spoken: { text: 'Epoch 40 of 60, sir.', at: T } } }).headline, lh({ lines: { spoken: { text: 'Epoch 40 of 60, sir.', at: T } } }).sub], ['“Epoch 40 of 60, sir.”', 'Jarvis, 14:04 · spoken']);
+  assert.equal(lh({ lines: { shown: { text: 'Saved.', at: T } } }).sub, 'Jarvis, 14:04 · shown');
+  assert.equal(lh({ lastWords: { text: 'How is the run going?', at: T } }).note, 'Heard, 14:04: “How is the run going?”');
+  assert.equal(lh({ lastWords: { text: 'how is the run going', at: T, typed: true } }).note, 'Typed, 14:04: “how is the run going”');
+  assert.equal(lh({}).headline, 'Nothing said yet.');
+}
+// Footprint: Jarvis's memory by part, from the shell's reading; the reference figures at rest (the owner, 2026-12-07)
+{
+  const reading = { processes: [{ pid: 10, parent: 1, name: 'roamies', mb: 91 }, { pid: 11, parent: 10, name: 'node', mb: 135 }, { pid: 12, parent: 11, name: 'claude', mb: 127 }, { pid: 13, parent: 12, name: 'node', mb: 3 },
+    { pid: 14, parent: 10, name: 'roamies-voice', mb: 34 }, { pid: 15, parent: 11, name: 'Python', mb: 375 }, { pid: 16, parent: 11, name: 'Python', mb: 2900 }, { pid: 17, parent: 11, name: 'sh', mb: 1 }, { pid: 18, parent: 17, name: 'pi', mb: 60 }, { pid: 19, parent: 10, name: 'roamies-hands', mb: 12 }],
+    webkit: [{ pid: 30, name: 'com.apple.WebKit.WebContent', mb: 70 }, { pid: 31, name: 'com.apple.WebKit.Networking', mb: 9 }] };
+  const f = footprint(reading, { sidecar: 11, kokoro: 15, modelServer: 16 });
+  assert.deepEqual(f.parts.map((p) => [p.id, p.mb]), [['shell', 91], ['sidecar', 135], ['claude', 130], ['hearing', 34], ['voice', 375], ['model', 2900], ['web', 79], ['other', 73]], 'each process in the part of its nearest known parent');
+  assert.equal(f.total, 3817); assert.deepEqual(PARTS.map(([k]) => k), ['shell', 'sidecar', 'claude', 'hearing', 'voice', 'model', 'web', 'other']);
+  assert.equal(footprint(null), null); assert.deepEqual(footprint({ processes: [], webkit: [] }), { measured: false }, 'elsewhere than macOS the reading is empty');
+  const atRest = footprint({ processes: reading.processes.slice(0, 5).concat([{ pid: 15, parent: 11, name: 'Python', mb: 375 }]), webkit: [] }, { sidecar: 11, kokoro: 15 });
+  assert.deepEqual(atRest.parts.map((p) => p.mb), [91, 135, 130, 34, 375], 'no model server part while it isn\'t loaded');
+  const now2 = buildPage('now', { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 } });
+  assert.equal(now2.foot.at(-1).text, "Jarvis's memory: 3,817 MB."); assert.deepEqual(now2.foot.at(-1).link, { label: 'Systems → This Mac', page: 'systems', tab: 'mac' });
+  const mac = buildPage('systems', { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 }, local: { ...fx.local, running: true, draft: true, sleepAfter: 10 } }, 'mac');
+  const fp = mac.columns[0][0];
+  assert.equal(fp.title, 'Footprint · 3,817 MB'); assert.deepEqual(fp.rows.map((r) => r.k), ['Shell', 'Sidecar', 'The claude program', 'Hearing helper', 'Voice helper', "The local model's server", "The pages' web content", 'Other programs it started']);
+  assert.match(fp.note, /can't tell one window's share from another's/, 'said so: the web content is the app\'s, not one page\'s');
+  assert.match(fp.note, /Measured by the shell from macOS.*Nothing leaves this Mac\.$/);
+  assert.equal(mac.columns[0][1].title, "The local model's server · loaded"); assert.match(mac.columns[0][1].note, /^Loaded: its memory holds the model's weights \(e4b, 4-bit\), its drafter when the drafter's files are here, and the cache of your recent prompts, in memory only, never on disk\. Roamies stops it after 10 minutes without a request/);
+  assert.equal(buildPage('systems', fx, 'mac').columns[0].length, 1, 'no note while it isn\'t loaded');
+  assert.match(loadedNote({ model: 'e4b', sleepAfter: 0 }), /It runs until Roamies quits/);
+  assert.match(JSON.stringify(buildPage('systems', { ...fx, reading: { processes: [], webkit: [] } }, 'mac')), /not measured: the shell reads memory on macOS only/);
+  for (const bad of ['measure_memory', 'send(']) assert.ok(!src.includes(bad), 'Footprint asks for nothing: it reads what the sidecar was given');
+}
+// The counts: amber only for what needs him
+{
+  const n = needsYou({ ...fx, oldFacts: { due: true, items: [1, 2] }, selfCheck: { at: now, problems: [{ text: 'x' }] }, settingsProblem: 'bad' });
+  assert.deepEqual(n.groups, { now: 0, day: 3, systems: 2, privacy: 0, settings: 1 }); assert.deepEqual(n.tabs, { plan: 1, remembered: 2, pi: 1, mac: 1, files: 1 });
+  const p = buildPage('systems', fx, 'models');
+  assert.deepEqual(p.nav.map((x) => x.count), [0, 1, 1, 0, 0]);
+  assert.deepEqual(p.tabs.map((t) => [t.id, t.badge, t.tone]), [['models', '', ''], ['voice', '', ''], ['pi', '1 waiting', 'amber'], ['tools', '', ''], ['mac', '', '']]);
+  assert.deepEqual(buildPage('day', fx).tabs.map((t) => [t.badge, t.tone]), [['1', 'amber'], ['1', ''], ['', ''], ['', '']], 'the open items\' count is not amber');
+  assert.equal(buildPage('day', { ...fx, pending: [] }).nav[1].count, 0);
+}
+// Day → Plan: the dial is the working day
 const d = dial(fx);
 assert.deepEqual([d.start, d.end, d.now], [540, 1080, 845]); assert.deepEqual(d.lunch, [750, 810]); assert.equal(d.blocks.length, 3);
 assert.equal(dial({ ...fx, now: at(20, 0) }).now, null, 'after the working day: no now line');
-const tt = JSON.stringify(buildPage('today', fx));
+const tt = JSON.stringify(buildPage('day', fx, 'plan'));
 assert.match(tt, /"text":"Retrain on plate 4","sub":"14:00 to 15:30","tag":"Now"/); assert.match(tt, /"\[private\]"/); assert.match(tt, /"tag":"Done"/);
-// Privacy: the ledger, today's lines only, never content; private titles only when asked
-const pv = buildPage('privacy', fx), pvt = JSON.stringify(pv);
+// Privacy → Today: the ledger, today's lines only, never content; the first lines, the rest folded out
+const pv = buildPage('privacy', fx, 'today'), pvt = JSON.stringify(pv);
 const table = pv.columns[0][1].table;
 assert.deepEqual(table.head, ['Time', 'Kind', 'Went to', 'Tokens']); assert.equal(table.rows.length, 3, 'yesterday\'s line isn\'t shown');
 assert.deepEqual(table.rows[0], ['14:04', 'request', 'Anthropic · 2 words masked', '31,204']);
 assert.deepEqual(table.rows[1], ['13:41', 'request', 'this Mac, e4b · private', '1,310']);
 assert.deepEqual(table.rows[2], ['13:20', 'hand-off', 'pi', 'not seen']);
-assert.match(pvt, /2 people, 1 organisations/); assert.match(pvt, /"act":"show_private"/); assert.doesNotMatch(pvt, /"act":"hide_private"/);
+{ const many = Array.from({ length: 12 }, (_, i) => ({ ...fx.ledger[3], t: at(9, i) })); const lg = buildPage('privacy', { ...fx, ledger: many }, 'today').columns[0][1];
+  assert.equal(lg.table.rows.length, 8); assert.equal(lg.more.label, '4 more lines today'); assert.equal(lg.more.table.rows.length, 4); assert.deepEqual(lg.more.table.head, lg.table.head); }
+const pm = JSON.stringify(buildPage('privacy', fx, 'modes'));
+assert.match(pm, /2 people, 1 organisations/); assert.match(pm, /"act":"show_private"/); assert.doesNotMatch(pm, /"act":"hide_private"/);
 { // the claude program's download (the owner, 2026-11-28 19:24): its own row, never in the tokens sent
   const dl = { t: new Date(2026, 10, 27, 14, 1).getTime(), kind: 'download', where: 'provider', provider: 'registry.npmjs.org', model: 'claude program', tokens: { new: 0, cacheRead: 0, cacheWrite: 0, out: 0 }, captures: {} };
-  const p2 = buildPage('privacy', { ...fx, ledger: [...fx.ledger, dl] });
+  const p2 = buildPage('privacy', { ...fx, ledger: [...fx.ledger, dl] }, 'today');
   assert.deepEqual(p2.columns[0][1].table.rows[0], ['14:01', "the claude program's download", 'registry.npmjs.org', 'none']);
   assert.equal(JSON.stringify(p2.columns[0][0]), JSON.stringify(pv.columns[0][0]), 'the totals are the same as without it');
 }
-const shown = JSON.stringify(buildPage('privacy', { ...fx, privateShown: ['Call the clinic'] }));
+const shown = JSON.stringify(buildPage('privacy', { ...fx, privateShown: ['Call the clinic'] }, 'modes'));
 assert.match(shown, /Call the clinic/); assert.match(shown, /"act":"hide_private"/);
-assert.ok(!JSON.stringify(buildPage('privacy', fx)).includes('Call the clinic'));
-// Pi: the same Send and Don't send; the undo command to copy, never run
-const pp = JSON.stringify(buildPage('pi', fx));
+for (const [id, tab] of ALL) assert.ok(!JSON.stringify(buildPage(id, fx, tab)).includes('Call the clinic'), `${pageKey(id, tab)}: a private title only when asked`);
+// Systems → Pi: the same Send and Don't send; the undo command to copy, never run
+const pp = JSON.stringify(buildPage('systems', fx, 'pi'));
 assert.match(pp, /"act":"pi_send","label":"Send"/); assert.match(pp, /"act":"pi_dont","label":"Don't send"/); assert.match(pp, /"copy":"git -C/); assert.match(pp, /"act":"pi_stop","label":"Stop pi now","tone":"amber","disabled":true/);
-assert.match(JSON.stringify(buildPage('pi', { ...fx, approval: { ...fx.approval, mode: 'read', auto: 10 } })), /"Asking pi in 10 s".*"Send now"/);
-assert.match(JSON.stringify(buildPage('pi', { ...fx, approval: null })), /No hand-off is waiting/);
-// Memory: Forget asks first; Dealt with and Let go
-const mm = JSON.stringify(buildPage('memory', fx));
+assert.match(JSON.stringify(buildPage('systems', { ...fx, approval: { ...fx.approval, mode: 'read', auto: 10 } }, 'pi')), /"Asking pi in 10 s".*"Send now"/);
+assert.match(JSON.stringify(buildPage('systems', { ...fx, approval: null }, 'pi')), /No hand-off is waiting/);
+// Day: Forget asks first; Dealt with and Let go; the facts past the first five fold out
+const mm = JSON.stringify(buildPage('day', fx, 'remembered')) + JSON.stringify(buildPage('day', fx, 'items'));
 assert.match(mm, /"act":"fact_forget","label":"Forget","id":"f1","ask":"Forget \\"Figures go out as PDF\\"\?"/); assert.match(mm, /"act":"item_dealt","label":"Dealt with","id":"oi-1"/); assert.match(mm, /"act":"item_go","label":"Let go","id":"oi-1"/);
+{ const facts = Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, text: `Fact ${i}` })); const box = buildPage('day', { ...fx, facts }, 'remembered').columns[0][0];
+  assert.equal(box.title, 'Facts it remembers · 8'); assert.equal(box.items.length, 5); assert.deepEqual(box.more.items.map((x) => x.actions[0].id), ['f5', 'f6', 'f7'], 'each folded fact keeps its Forget'); }
+{ const words = Array.from({ length: 11 }, (_, i) => `phrase ${i}`); const box = buildPage('systems', { ...fx, phrases: words }, 'voice').columns[1][0]; assert.equal(box.words.length, 8); assert.deepEqual(box.more, { label: '3 more', words: words.slice(8) }); }
+{ const tl = buildPage('systems', fx, 'tools').columns[1][0]; assert.ok(tl.items.every((i) => i.detail), 'each tool folds out'); }
 // Safeguards: every guarantee, a state only where code checks one
 const g = guarantees(fx);
 assert.deepEqual(g.map((x) => x.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 assert.deepEqual(g.filter((x) => x.state).map((x) => x.n), [9]);
 assert.match(JSON.stringify(g), /6 apps are never looked at/); assert.match(JSON.stringify(g), /Last one: today, 13:20/);
-// Settings: read only, the missing settings, and the problem line when the file can't be used
-const st = JSON.stringify(buildPage('settings', fx));
-assert.match(st, /2 settings missing/); assert.match(st, /Based on Roamies by Ken Kai, AGPL-3\.0\./); assert.doesNotMatch(JSON.stringify(buildPage('settings', fx).columns), /"act":"(?!open")/, 'nothing but Open on Settings (Stand down is in the header)');
-assert.match(JSON.stringify(buildPage('settings', { ...fx, settingsProblem: 'settings.json has a mistake on line 3, column 7.' })), /The file can't be used.*line 3, column 7/);
+// Settings: read only, the missing settings, and the problem line first when the file can't be used
+const st = TABS.settings.map((t) => JSON.stringify(buildPage('settings', fx, t))).join('');
+assert.match(st, /2 settings missing/); assert.match(st, /Based on Roamies by Ken Kai, AGPL-3\.0\./);
+for (const t of TABS.settings) assert.doesNotMatch(JSON.stringify(buildPage('settings', fx, t).columns), /"act":"(?!open"|wording_forget")/, `nothing but Open and Forget on a wording under Settings (Stand down is in the header): ${t}`);
+{ const f = buildPage('settings', { ...fx, settingsProblem: 'settings.json has a mistake on line 3, column 7.' }, 'files'); assert.equal(f.columns[0][0].title, "The file can't be used"); assert.match(f.columns[0][0].note, /line 3, column 7/); assert.deepEqual([f.tabs[0].badge, f.tabs[0].tone, f.nav[4].count], ['1 problem', 'amber', 1]); }
 { const { OWN_FILES } = await import('../safety.mjs'); assert.deepEqual([...OPENABLE].sort(), Object.keys(OWN_FILES).sort(), 'the page offers what safety.mjs allows, no more'); }
 assert.deepEqual(maskGroups({ people: ['a'], organisations: [], other: ['b', 'c'], junk: ['x'] }), { people: 1, other: 2 }); assert.deepEqual(maskGroups(null), {});
 
@@ -148,6 +301,11 @@ const ms = side.slice(side.indexOf('function missionSource('), side.indexOf('con
 for (const bad of ['oneShot', 'enqueue(', 'ledger.record', 'saveConfig', 'writeState', 'writeFile', 'agent.', 'localRoute', 'send(']) assert.ok(!ms.includes(bad), `building a page never calls ${bad}`);
 assert.match(side, /groups: set && set\.masking !== false \? tryv\(\(\) => maskGroups\(Object\.groupBy\(cleanMask\(set\.mask, \{ maxEntries: set\.limits\.maskEntries \}\)\.entries, \(e\) => e\.group\)\), \{\}\) : \{\}/, 'masking: the usable entries, counted, never the words');
 assert.match(side, /const titleOf = \(id\) => \(privIds\.has\(id\) \? PRIVATE_WORD :/, 'a private to-do\'s block is shown as [private]');
+// Round 3, item 5: Last heard is kept in memory only (never written or logged), from the voice, the page and his words
+{ const hl = side.slice(side.indexOf('const heardLines = '), side.indexOf('const heardWords = ')); assert.ok(hl.length > 100 && !/writeState|writeFile|logLine|ledger\./.test(hl), 'memory only');
+  assert.match(side, /onSaid: \(id, text, neutral\) => saidLine\(id, text, neutral\)/); assert.match(side, /  if \(standCatch\(msg\)\) return;\n[\s\S]{0,900}? shownLine\(msg\); \/\/ Local-only build \(the watchdog, B\); shownLine: round 3, item 5, Last heard\n/, 'after stand down has caught what it holds');
+  assert.match(side, /heardWords\(text, true\)/); assert.match(side, /heardWords\(text, false\); \/\/ round 3, item 5/);
+  assert.match(side, /roles: \{ sidecar: process\.pid, kokoro: kokoro\.pid \?\? null, modelServer: modelServer\.pid \?\? null \}/, 'Footprint: the pids the sidecar knows'); }
 // The page: no network and no HTML from data
 const page = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'mission.js'), 'utf8'), html = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'index.html'), 'utf8');
 assert.doesNotMatch(page, /innerHTML|outerHTML|insertAdjacentHTML|fetch\(|XMLHttpRequest|WebSocket|eval\(/);
@@ -182,7 +340,7 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
 // ---- 7. the last request's timing (kept in memory by timing.mjs): seconds, the route, typed or spoken
 {
   const at = new Date(2026, 10, 28, 14, 5).getTime();
-  const box = (tm) => buildPage('models', { timing: tm }).columns.flat().find((b) => b.title === 'The last request, in seconds');
+  const box = (tm) => buildPage('systems', { timing: tm }, 'models').columns.flat().find((b) => b.title === 'The last request, in seconds');
   assert.equal(box(null), undefined, 'nothing before a first request');
   const sp = box({ route: 'claude', hearing: 420, ready: 30, reading: 1830, voice: 610, toFirstSound: 2890, reply: 2400, tools: [], at });
   assert.deepEqual(sp.bars, [['hearing', 0.4], ['reading the prompt', 1.8], ['the reply', 2.4], ['voice', 0.6]]);
@@ -196,14 +354,14 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
 {
   // A: the pages can never disagree on a state they both show. Every state two pages show is worded once
   // (maskingState, sandboxState, localState, voiceName), and every combination is checked here on every page.
-  const textOf = (page, title) => page.columns.flat().filter(Boolean).find((b) => b.title === title || b.title?.startsWith(`${title} ·`));
+  const textOf = (page, title) => [...(page.grid ?? []), ...(page.columns ?? []).flat()].filter(Boolean).find((b) => b.title === title || b.title?.startsWith(`${title} ·`));
   const rowOf = (box, k) => box?.rows?.find((r) => r.k === k)?.v;
   const variants = [];
   for (const setting of [true, false, null]) for (const groups of [{}, { people: 2 }, { other: 1, projects: 3 }]) for (const sandbox of [true, false, null])
     for (const local of [{ address: '' }, { address: 'http://127.0.0.1:8080/v1', own: true, running: true, model: 'e4b' }, { address: 'http://127.0.0.1:8080/v1', own: true, running: false, model: 'e2b' }, { address: 'http://127.0.0.1:9000/v1', own: false, model: '' }])
       for (const voice of [{ engine: 'kokoro', kokoro: 'bm_george' }, { engine: 'mac', mac: 'Daniel' }, { engine: 'kokoro', kokoro: '' }]) variants.push({ ...fx, masking: { setting, groups }, sandbox, local, voice });
   for (const v of variants) {
-    const P = Object.fromEntries(PAGES.map((id) => [id, buildPage(id, v)]));
+    const P = { now: buildPage('now', v), privacy: buildPage('privacy', v, 'modes'), safeguards: buildPage('privacy', v, 'guarantees'), pi: buildPage('systems', v, 'pi'), models: buildPage('systems', v, 'models'), voice: buildPage('systems', v, 'voice') };
     const m = maskingState(v), chip = textOf(P.privacy, 'Masking').chip.text.toLowerCase(), g9 = guarantees(v).find((x) => x.n === 9).state, checked = rowOf(textOf(P.safeguards, 'Checked now'), 'Masking');
     if (m.on === null) { assert.equal(g9, null); assert.equal(checked, ''); }
     else { assert.equal(g9, chip, `masking: Safeguards and Privacy agree (${JSON.stringify(v.masking)})`); assert.ok(checked.startsWith(chip), `masking: Checked now says ${chip} too`); }
@@ -212,9 +370,9 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
     const sb = textOf(P.pi, 'The sandbox').chip.text, sbRow = rowOf(textOf(P.safeguards, 'Checked now'), "pi's sandbox");
     assert.equal(sb, sbRow, `sandbox: Pi and Safeguards agree (${v.sandbox})`); assert.equal(sb, sandboxState(v).word);
     const lm = localState(v), modelsBox = textOf(P.models, 'Local model');
-    assert.equal(rowOf(textOf(P.overview, 'Systems'), 'Local model'), lm.word); assert.equal(modelsBox.title, `Local model · ${lm.word}`, 'local model: Overview and Models agree');
+    assert.match(textOf(P.now, 'Answering').note, new RegExp(` · local model ${lm.word}$`)); assert.equal(modelsBox.title, `Local model · ${lm.word}`, 'local model: Now and Systems → Models agree');
     assert.ok(rowOf(modelsBox, 'Model') && rowOf(modelsBox, 'Where'), 'Model and Where are never blank');
-    assert.equal(rowOf(textOf(P.overview, 'Systems'), 'Voice'), rowOf(textOf(P.models, 'Voice'), 'Speaks with'), 'voice: Overview and Models agree');
+    assert.ok(textOf(P.now, 'Answering').note.startsWith(`Voice: ${rowOf(textOf(P.voice, 'Voice'), 'Speaks with')} · `), 'voice: Now and Systems → Voice agree');
   }
   assert.ok(variants.length >= 300, 'every combination');
   assert.doesNotMatch(src, /g\.masking|g\.sandbox|p\.sandbox|guards\.masking|s\.local\?\.state|row\('Speaks with', s\.voice|row\('Voice', s\.voice|masking\.on \?\? |s\.masking\?\.on/, 'no page words one of these states by itself');
@@ -225,7 +383,7 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.equal(voiceName({ voice: { engine: 'kokoro', kokoro: 'bm_george' } }), 'Kokoro, bm_george');
   assert.equal(voiceName({ voice: { engine: 'mac', mac: 'Daniel' } }), "the Mac's voice, Daniel");
   assert.equal(voiceName({ voice: { engine: 'kokoro', kokoro: 'bm_george,bm_daniel' } }), 'Kokoro, bm_george and bm_daniel, blended', 'the owner, 2026-11-29: a blend');
-  for (const id of ['overview', 'models']) assert.doesNotMatch(JSON.stringify(buildPage(id, fx)), /class extends|constructor\(|=>/, `${id}: no source text`);
+  for (const [id, tab] of [['now', null], ['systems', 'models'], ['systems', 'voice']]) assert.doesNotMatch(JSON.stringify(buildPage(id, fx, tab)), /class extends|constructor\(|=>/, `${id}: no source text`);
   assert.match(side, /^    voice: \{ engine: set\?\.voiceEngine \?\? '', kokoro: set\?\.kokoro\?\.voice \?\? '', mac: set\?\.voice \?\? '' \},$/m, 'the voice from the settings, not from voiceFor (a class)');
   const msrc = side.slice(side.indexOf('function missionSource('), side.indexOf('const tildeOf'));
   assert.ok(!msrc.includes('kokoroVoiceFor'), 'voiceFor is never shown');
@@ -237,7 +395,7 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.equal(localState({ local: { address: 'http://127.0.0.1:9000/v1', own: false, model: '' } }).model, "the server's first model");
   assert.doesNotMatch(JSON.stringify(variants.map((v) => localState(v))), /ready/, 'no "ready" that means nothing');
   assert.ok(!msrc.includes('modelServer.state') && !/probe\(|ensure\(/.test(msrc), 'never by asking the server');
-  { const box = buildPage('models', { ...fx, now: new Date(2026, 10, 27, 14, 5).getTime(), local: { ...fx.local, last: new Date(2026, 10, 27, 13, 41).getTime() } }).columns.flat().find((b) => b.title?.startsWith('Local model'));
+  { const box = buildPage('systems', { ...fx, now: new Date(2026, 10, 27, 14, 5).getTime(), local: { ...fx.local, last: new Date(2026, 10, 27, 13, 41).getTime() } }, 'models').columns.flat().find((b) => b.title?.startsWith('Local model'));
     assert.equal(box.rows.find((r) => r.k === 'Last used').v, '13:41'); assert.ok(box.note); }
   // D: clock times
   assert.equal(workingDay({ dayStart: 540, dayEnd: 1080, lunch: [750, 810] }), '09:00 to 18:00 · lunch 12:30 to 13:30');
@@ -256,9 +414,10 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.deepEqual(hr({ keys: null }), { 'The microphone opens': 'never: talkKeys is off in settings.json' });
   assert.match(side, /snap: SNAP_OK \? keyWords\(keys\(\)\.snap\) : null, snapSeconds: SNAP_LISTEN_SECONDS/); assert.match(side, /Date\.now\(\) - t0 < SNAP_LISTEN_SECONDS \* 1000/, 'the seconds shown are the ones it waits');
   // F: the list shows times and sizes; captures counted as captures
-  const ovf = textOf(buildPage('overview', fx), 'Left this Mac today');
+  const ovf = textOf(buildPage('privacy', fx, 'today'), 'Left this Mac today');
   assert.equal(ovf.note, 'This list shows only the time and size of each request, never what was in it.');
-  { const shot = { ...fx.ledger[3], captures: { marked: 1, screenshots: 2, photos: 0 } }; assert.match(textOf(buildPage('overview', { ...fx, ledger: [...fx.ledger, shot] }), 'Left this Mac today').bigNote, / · 3 screen captures$/); }
+  { const shot = { ...fx.ledger[3], captures: { marked: 1, screenshots: 2, photos: 0 } }; assert.match(textOf(buildPage('privacy', { ...fx, ledger: [...fx.ledger, shot] }, 'today'), 'Left this Mac today').bigNote, / · 3 screen captures$/);
+    assert.match(buildPage('now', { ...fx, ledger: [...fx.ledger, shot] }).foot[0].text, /, 3 screen captures · /); }
 }
 // H: the listening pill in the instrument colours (the orb's and Mission Control's), square and flat
 { const wave = fs.readFileSync(path.join(sidecar, '..', 'src-tauri', 'voice', 'wave.swift'), 'utf8');
@@ -268,5 +427,5 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.doesNotMatch(wave, /0x78 \/ 255|0x4f \/ 255|shadowOpacity|pixelPill/, 'the old green, its glow and the pixel corners are gone');
   const css = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'mission.css'), 'utf8'); assert.match(css, /--ground: #06090F;.*--accent: #62D5F8;/s, 'the same colours as Mission Control'); }
 // The page: a null is never written into it as the word "null" (C: the Overview showed "null" under its heading)
-assert.doesNotMatch(page, /replaceChildren\((?!\.\.\.\[[^;]*\]\.filter\(Boolean\)\)|\.\.\.page\.nav)/, 'replaceChildren is given no null');
+assert.doesNotMatch(page, /replaceChildren\((?!\.\.\.\[[^;]*\]\.filter\(Boolean\)\)|\.\.\.page\.nav|\.\.\.parts\))/, 'replaceChildren is given no null');
 console.log('Mission Control tests: passed');

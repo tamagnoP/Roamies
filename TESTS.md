@@ -1299,8 +1299,8 @@ model listed, Haiku the default, thinking low as before). For 6, add `"local"` t
 
 1. **The menu.** Right click the icon: "Model" lists Claude's models with the one you used before ticked (carried over
    from `sidekick.json` once); "Thinking" has Off, Low (ticked), Medium, High. Pick Claude Sonnet: "Switched to Claude
-   Sonnet 5.5." is shown and said; the next reply comes from Sonnet (Mission Control, Models and voice).
-2. **Mission Control.** Models and voice, "Choose the model": the same list, Sonnet tagged chosen, Use on the others;
+   Sonnet 5.5." is shown and said; the next reply comes from Sonnet (Mission Control, Systems → Models).
+2. **Mission Control.** Systems → Models, "Choose the model": the same list, Sonnet tagged chosen, Use on the others;
    Off / Low / Medium / High under it. Press Use on Haiku and Medium: the menu ticks them too. Nothing is sent.
 3. **Spoken: "use Claude".** With Haiku chosen: "Claude Haiku 5.5 is already answering." Say "use Venice": "Venice isn't
    set up yet, so nothing changed."
@@ -1325,6 +1325,53 @@ model listed, Haiku the default, thinking low as before). For 6, add `"local"` t
 11. **pi's line** (the owner, 2026-12-07). With the local model chosen, ask for a hand-off to pi.
     You should see: the Send bubble has the line "pi uses its own provider, which Roamies doesn't set." Say "use
     Claude" and ask again: the line is gone. Automated: `pi.test`.
+
+### Mission Control, tidier (round 3, item 5, 2026-12-07, `mission-tidy`)
+
+Before: reinstall from `round-2`. Nothing to add to settings.json. The checks you say come first; then the ones you
+look at. Older checks on this page name the nine pages before; where each is now: Overview → Now (its Self-check and
+This Mac under Systems → This Mac, "Left this Mac today" under Privacy → Today); Today → Day → Plan; Memory → Day →
+Open items, Handover and Remembered; Models and voice → Systems → Models, and Systems → Voice and hearing; Pi → Systems
+→ Pi; Tools → Systems → Tools; Privacy → Privacy → Today, and Private, company, masking; Safeguards → Privacy →
+Guarantees; Settings → Settings → Files, As they are now, Keys and wordings, and About.
+
+Said:
+
+1. **It opens on Now.** Say "bring up Mission Control". You should see: Now, with one card at the top and four tiles
+   under it (or three, see 7); the sidebar's five entries, each with its key, ⌘1 to ⌘5.
+2. **Last heard, spoken.** Ask by voice "how long have I got left in this block?". You should see, under Last heard:
+   the line Jarvis said, its time and "spoken"; under it "Heard, HH:MM:" and your words.
+3. **Last heard, shown.** Say "we have company", then type a question. You should see: the reply's line marked
+   "shown", and "Typed, HH:MM:" with your words. Say "we're alone again".
+4. **The hand-off card's hint.** Ask for a hand-off that can edit. You should see, on Now's card and under Systems → Pi:
+   "Or say "send" while its bubble is open." Don't send. With `"editYesByVoice": true` in settings.json, ask again:
+   "Or say "yes, go ahead" while its bubble is open."
+
+Looked at:
+
+5. **The keys.** ⌘3 opens Systems, the arrows move between its tabs and wrap round; ⌘2, then ⌘3 again: Systems on the
+   tab you left. Close it (Esc) and bring it up again: it opens on Now.
+6. **The focus order.** Leave a question unanswered (say nothing to "Shall I …?"): the card holds it, amber, and Day
+   has an amber 1 beside it; Day → Plan's tab carries the count. With a hand-off waiting, the card is the hand-off,
+   whatever else waits but a settings fault. Stand down with nothing waiting: the card says "Stood down".
+7. **Nothing waiting.** In a calendar block with nothing waiting: the card is the block, large, with its time left and
+   a thin bar; there is no Doing tile; the lower half holds the next blocks and "Footprint" with Jarvis's memory, and
+   nothing else. Between blocks: "No block now · next: …". On a day with no block: "No plan for today".
+8. **Footprint against Activity Monitor.** Systems → This Mac. You should see: Footprint, by part (Shell, Sidecar, The
+   claude program, Hearing helper, Voice helper, and the pages' web content), each within a few MB of Activity
+   Monitor's Memory column for Roamies, node, claude, roamies-voice and Python, and a line that the web content is all
+   of Roamies' windows together. Your figures at rest were shell 91, sidecar 135, claude 127, hearing 34 and voice
+   helper 375 MB. Now's bottom line (or its lower half) has the total.
+9. **The local model, loaded.** Say "use the local model" and ask something; look at Systems → This Mac within the
+   minutes before it sleeps. You should see: "The local model's server" in Footprint, and the note "Loaded: its memory
+   holds the model's weights (e4b, 4-bit), …". Say "use Claude".
+10. **Fold-outs.** Privacy → Today: the ledger's first eight lines, then "N more lines today"; each guarantee under
+    Privacy → Guarantees opens to its detail; each tool under Systems → Tools opens to its details.
+11. **Still only shows** (guarantee 11). Open every entry and tab, then ask "What left the Mac today?": nothing new.
+    Automated: `mission.test` (the 56 panels placed, the focus order, Last heard, Footprint, the counts, the controls
+    unchanged, no imports), `mission-page.test` (the sidebar, the tabs, the keys, the links, the fold-outs) and
+    `mission-run` (every entry and tab, the timers, Footprint from a reading: no request, no ledger line, nothing
+    written).
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

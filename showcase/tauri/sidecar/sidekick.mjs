@@ -92,7 +92,7 @@ import { createCheckIns } from './checkin.mjs'; // Local-only build (feature 25)
 import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local-only build (feature 24, fix 6): the overlay page rebuilt after a quiet stretch
 import { createGuard } from './guard.mjs'; // local-only build: apps that are never looked at // local-only build: notes in an Obsidian vault // local-only build: file work goes to pi
 import { activityLogs, buildReport, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
-import { ACTS, OPENABLE, PAGES, TEST_LINE, TIMED, buildPage, maskGroups, workingDay } from './mission.mjs';
+import { ACTS, OPENABLE, PAGES, TABS, TEST_LINE, TIMED, buildPage, maskGroups, pageKey, workingDay } from './mission.mjs';
 import { localAddress } from './local.mjs'; // Local-only build: Mission Control's local model state, from the settings
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
@@ -151,10 +151,28 @@ const ui = (msg) => {
     if (msg.stop) { send({ type: 'onboard', msg }); return send({ type: 'ui', msg }); }
     if (guideVoices.has(msg.id)) { if (msg.end) guideVoices.delete(msg.id); return send({ type: 'onboard', msg }); }
   }
-  if (msg.kind === 'agent' && msg.e?.type === 'start') pageWaits = true; else if (msg.kind === 'agent' && (msg.e?.type === 'done' || msg.e?.type === 'error')) pageWaits = false; // Local-only build (the watchdog, B)
+  if (msg.kind === 'agent' && msg.e?.type === 'start') pageWaits = true; else if (msg.kind === 'agent' && (msg.e?.type === 'done' || msg.e?.type === 'error')) pageWaits = false; shownLine(msg); // Local-only build (the watchdog, B); shownLine: round 3, item 5, Last heard
   if (!PAGE_SETTINGS.has(msg.kind)) pageRebuild?.shown();
   send({ type: 'ui', msg });
 };
+// Round 3, item 5 (the owner, 2026-12-07, answer 3): Mission Control's "Last heard", in memory only, never written: the
+// last line handed to a voice (speaker.mjs onSaid), the last line shown (a bubble, a question, a reply), and his own
+// last words, said or typed. mission.mjs lastLineOf says which of the two lines was last, and whether it was spoken.
+const heardLines = { spoken: null, shown: null, words: null, replyFresh: false };
+function shownLine(msg) {
+  const t = Date.now();
+  if ((msg.kind === 'say' || msg.kind === 'notice' || (msg.kind === 'ask' && !msg.bar)) && typeof msg.text === 'string' && msg.text.trim()) heardLines.shown = { text: msg.text.slice(0, 600), at: t };
+  else if (msg.kind === 'agent' && msg.e?.type === 'start') heardLines.replyFresh = true;
+  else if (msg.kind === 'agent' && msg.e?.type === 'text' && typeof msg.e.text === 'string' && msg.e.text.trim()) {
+    heardLines.shown = heardLines.replyFresh || !heardLines.shown ? { text: msg.e.text.slice(0, 600), at: t } : { text: `${heardLines.shown.text}${msg.e.text}`.slice(0, 600), at: t };
+    heardLines.replyFresh = false;
+  }
+}
+function saidLine(id, text, neutral) {
+  const t = Date.now(), sp = heardLines.spoken;
+  heardLines.spoken = sp?.id === id && !!sp.neutral === !!neutral ? { ...sp, text: `${sp.text} ${text}`.slice(-600), at: t } : { id, text: String(text).slice(0, 600), at: t, neutral: !!neutral };
+}
+const heardWords = (text, typed) => { if (typeof text === 'string' && text.trim()) heardLines.words = { text: text.trim().slice(0, 300), at: Date.now(), typed: !!typed }; };
 const ob = (msg) => send({ type: 'onboard', msg });
 // Local-only build (feature 21a): the persona, as settings.json has it now, and the form of address on a line worded
 // by the app (persona.mjs). say() is such a line; sayAsIs() is for text that isn't the app's own (pi's reply).
@@ -359,6 +377,7 @@ const speech = createSpeaker({
   beatPhrases: beatsNow(),
   emit: (m) => ui(m),
   log: (kind, data) => logLine(kind, data),
+  onSaid: (id, text, neutral) => saidLine(id, text, neutral), // round 3, item 5: Mission Control's "Last heard"
   screen: (kind) => { const n = company.neutral(kind); return n ? sir(n, { said: true }) : n; }, // feature 44: only neutral lines are spoken while there is company
   // Once in a while, not on every reply: the text is there either way.
   onProblem: (what) => {
@@ -500,7 +519,7 @@ function claudeWanted() {
   return isClaude(c.models.default) ? c.models.default : c.models.choices.find(isClaude) ?? config.model;
 }
 const choiceName = (entry) => (entry === LOCAL_CHOICE ? 'the local model on this Mac' : nameOf(entry, getModel));
-/** The chooser (Mission Control's Models and voice page, the menu's Model list) and the phrases: one entry of
+/** The chooser (Mission Control's Systems → Models, the menu's Model list) and the phrases: one entry of
  *  models.choices, written to state.json only. → the line to say, or '' when nothing changed (logged). */
 function chooseModel(entry, by) {
   const c = choiceOr();
@@ -1851,7 +1870,7 @@ Before anything slow (reading a file, looking at the screen, acting in an app, r
 `;
 // Local-only build (feature 21a): who is speaking, and how, comes from the persona (persona.mjs), not from the look.
 const stablePrompt = () => `${opening(personaNow(), userName)} You live in Roamies, a desktop app by Ken Kai (Mac, Windows and Linux) that puts little companions on your screen; this is Roamies ${VERSION}. ${nameRule(personaNow())}
-About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac, page by page: Overview, Today, Privacy, Models and voice, Pi, Memory, Safeguards and Settings. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
+About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac: Now (what is going on and what needs ${userName}), then Day, Systems, Privacy and Settings, each with its tabs. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
 ${replyStyle()}Your body does the acting: to act out a feeling, start your reply with one tag, which is never shown: ${EMOTES.map((e) => `[${e}]`).join(' ')}. hype marks a real win, remind goes with a reminder, wave is hello or goodbye; upset and motivate are not used. Most replies need no tag.
 Lead with the answer: the fact, number, pick or result they asked for, then only the context that makes it useful, then stop. A count or total gathered over several pages, files or results: note each one's count in a few words as you go ("Page 1: two."), add those up, and check the total you lead with against the items you then name. No opener about checking, looking or searching ("Let me see…", "I found…").
 After using a tool, never repeat what you already said; only add what's new.
@@ -2035,7 +2054,7 @@ function makeAgent(cc) {
 let credsBaseUrl;
 // Local-only build (round 2, item 3): tools.core as it is now (its default when the settings can't be read); the split
 // of the tools for a core list, more_tools' result masked like every tool's description (feature 34); the rare tools of
-// the conversation in progress, and the sizes of what it sends (the Tools page).
+// the conversation in progress, and the sizes of what it sends (Systems → Tools).
 const coreNow = () => tryv(() => settingsNow().tools.core, null) ?? [...TOOLS_SETTING.core.default];
 let lookupRare = new Map(), sentSizes = null;
 function lookupSplit(core) {
@@ -3474,15 +3493,15 @@ function menu() {
 // mission.mjs from what is already here, again after each change (at most once per tick) and, for a page with a value
 // that changes with time, every limits.missionRefreshSeconds. Nothing is built or sent while it is closed. Building a
 // page makes no request, writes nothing and adds no ledger line.
-let missionOn = false, missionPage = 'overview', missionQueued = false, missionTimer = null, missionMem = null, missionPrivate = null, missionAt = 0;
+let missionOn = false, missionPage = 'now', missionTab = null, missionQueued = false, missionTimer = null, missionMem = null, missionPrivate = null, missionAt = 0;
 function mission() {
   if (!missionOn || missionQueued) return;
   missionQueued = true;
-  setImmediate(() => { missionQueued = false; if (missionOn) send({ type: 'mission', msg: { kind: 'page', page: buildPage(missionPage, missionSource()) } }); });
+  setImmediate(() => { missionQueued = false; if (missionOn) send({ type: 'mission', msg: { kind: 'page', page: buildPage(missionPage, missionSource(), missionTab) } }); });
 }
 function missionTick() {
   clearTimeout(missionTimer); missionTimer = null;
-  if (!missionOn || !TIMED.has(missionPage)) return;
+  if (!missionOn || !TIMED.has(pageKey(missionPage, missionTab))) return;
   const every = Math.max(1, Math.min(60, Number(limitsFor(HOME).missionRefreshSeconds) || 5)); // works while settings.json can't be used (the owner, 2026-11-28 12:06: the settings gate lets Mission Control open)
   missionTimer = setTimeout(() => { send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }, every * 1000);
   missionTimer.unref?.();
@@ -3493,6 +3512,8 @@ function missionShut(why) {
   logLine('mission_closed', { why: String(why ?? '').slice(0, 20), ms: Date.now() - missionAt });
 }
 const tryv = (fn, d = null) => { try { const v = fn(); return v === undefined ? d : v; } catch { return d; } };
+/** Round 3, item 5: the tab asked for, when it is one of that entry's; else its first. */
+const tabFor = (page, tab) => (TABS[page].includes(tab) ? tab : TABS[page][0] ?? null);
 function missionState() {
   if (stood?.on()) return 'Stood down';
   if (voiceState === 'listening' || micWindow) return 'Listening';
@@ -3526,7 +3547,7 @@ function missionSource() {
     .map(([id, b]) => ({ start: b.start, end: b.start + b.minutes * 60_000, title: titleOf(id), done: byId.get(id)?.status === 'done' }));
   const L = tryv(() => listItems(now), { today: [], later: [] });
   const dueItems = L.today.filter((i) => !i.done && i.due != null).map((i) => ({ title: privIds.has(i.id) ? PRIVATE_WORD : i.text, when: fmtWhen(i.due), overdue: i.overdue }));
-  const procs = missionMem?.processes ?? [], mbOf = (p) => (p?.mb ?? 0) * 2 ** 20;
+  const procs = missionMem?.processes ?? [];
   const cur = getModel(config.model);
   const hs = tryv(() => handover.state(), null), address = set?.persona?.address ?? ''; // address: the owner's second queue, item 3
   if (hs) factsEnd();
@@ -3536,13 +3557,13 @@ function missionSource() {
   return {
     now, name: lookName(), state: missionState(), stood: !!stood?.on(),
     budget: tryv(() => ({ spoken: queue.state().hour.filter((t) => now - t < 3600_000).length, perHour: speakingNow().perHour }), null),
-    recent: [...(lastReply ? [{ kind: 'said', text: lastReply, at: now }] : []), ...activity.recent],
-    approval: tryv(() => pi.waiting(), null), queue: tryv(() => queue.state().items, []),
+    lines: { spoken: heardLines.spoken, shown: heardLines.shown }, lastWords: heardLines.words, // round 3, item 5: Last heard (memory only)
+    approval: tryv(() => pi.waiting(), null), editYesByVoice: set?.editYesByVoice === true, queue: tryv(() => queue.state().items, []),
     calendar: set?.calendar ?? null, blocks, dueItems, due: { today: L.today.filter((i) => !i.done && i.due != null && !i.overdue).length, overdue: L.today.filter((i) => i.overdue).length },
     pending: tryv(() => flow.pending(), []),
     openItems: tryv(() => handover.openItems().map((i) => ({ ...i, text: shown(i.text, address) })), []), handover: hs?.last ? { ...hs.last, decided: (hs.last.decided ?? []).map((t) => shown(t, address)), remember: (hs.last.remember ?? []).map((t) => shown(t, address)) } : null, // the owner's second queue, item 3: "the owner" shown with his form of address
     ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
-    answering: localChosen() ? 'The local model, as you chose' : signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
+    localChosen: localChosen(), answering: localChosen() ? 'The local model, as you chose' : signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
     // Round 3, item 3, step 1: the chooser, from models.choices (settings.json) and the choice (state.json)
     chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: nameOf(e, getModel), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address : signedIn && canRun(e) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
@@ -3553,13 +3574,13 @@ function missionSource() {
     hearing: { keys: VOICE_OK && moved().talkKeys ? talkSymbols() : null, seconds: lim.answerWindowSeconds ?? 10, questions: moved().autoListenQuestions, snap: SNAP_OK ? keyWords(keys().snap) : null, snapSeconds: SNAP_LISTEN_SECONDS }, mic: voiceState === 'listening' || micWindow,
     phrases: [...standPhrase()[0].length ? [standPhrase()[0].join(' ')] : [], 'keep this private', 'back to Claude', ...SPOKEN_USE, ...THINK_PHRASES.map((p) => `${p} …`), 'anything waiting?', 'what left the Mac today?', 'review my day', 'where is the … file?', 'bring up Mission Control', 'close Mission Control'],
     timing: timing.last(),
-    memory: missionMem ? { page: (missionMem.webkit ?? []).reduce((a, p) => a + mbOf(p), 0), shell: mbOf(procs.find((p) => p.pid === process.ppid)), sidecar: mbOf(procs.find((p) => p.pid === process.pid)) } : null,
+    reading: missionMem ? { processes: missionMem.processes ?? [], webkit: missionMem.webkit ?? [] } : null, roles: { sidecar: process.pid, kokoro: kokoro.pid ?? null, modelServer: modelServer.pid ?? null }, // round 3, item 5: Footprint, from the shell's reading
     machine: { total: os.totalmem(), used: os.totalmem() - os.freemem(), diskFree: disk ? disk.bavail * disk.bsize : null, swap: missionMem?.swapMB ? missionMem.swapMB * 2 ** 20 : 0 },
     privateMode: privateMode(), privateItems: { todos: privIds.size, notes: tryv(() => privateNotes().length, 0) }, privateShown: missionPrivate, company: company.on(), companyEnabled: company.enabled(), selfCheck: selfCheck.state(),
     masking: { setting: set ? set.masking !== false : null, groups: set && set.masking !== false ? tryv(() => maskGroups(Object.groupBy(cleanMask(set.mask, { maxEntries: set.limits.maskEntries }).entries, (e) => e.group)), {}) : {} }, sandbox: set ? set.sandbox !== false : null,
     facts: tryv(() => listFacts().slice().reverse().map((f) => ({ id: f.id, text: shown(f.text, address) })), []),
     oldFacts: tryv(() => oldFacts(listFacts({ all: true }), { now, address, doneAt: oldListDoneAt() }), { due: false, items: [] }), // the owner's second queue, item 3 (K6): shown only, never said
-    tools: missionPage === 'tools' ? tryv(() => { const st = readState(DIR), core = session?.core ?? coreNow(); return toolsSnapshot({ sizes: toolSizes(), sent: session?.core && sentSizes ? sentSizes : measureTools(lookupSplit(core).sent), core, toolUse: st.toolUse, toolDays: st.toolDays, toolSince: st.toolSince, today: new Date().toLocaleDateString('en-CA'), wordings: wordingsNow().map((w) => ({ words: w.words.join(' '), action: w.action })) }); }, null) : null, // round 2, items 2 and 3
+    tools: missionTab === 'tools' ? tryv(() => { const st = readState(DIR), core = session?.core ?? coreNow(); return toolsSnapshot({ sizes: toolSizes(), sent: session?.core && sentSizes ? sentSizes : measureTools(lookupSplit(core).sent), core, toolUse: st.toolUse, toolDays: st.toolDays, toolSince: st.toolSince, today: new Date().toLocaleDateString('en-CA'), wordings: wordingsNow().map((w) => ({ words: w.words.join(' '), action: w.action })) }); }, null) : null, // round 2, items 2 and 3
     wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
     pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
@@ -3576,7 +3597,7 @@ function missionLocal(set) {
   const l = set?.local, address = l ? localAddress(l.address) ?? '' : '';
   const own = !!(address && l.start?.python && address === `http://127.0.0.1:${l.start.port}/v1`);
   const last = tryv(() => ledger.lines().filter((x) => x.where === 'mac' && x.kind !== 'pi' && x.kind !== 'warmup').at(-1)?.t ?? null, null);
-  return { address, own, running: own && !!modelServer.running, model: own ? l.start.model : l?.model ?? '', last };
+  return { address, own, running: own && !!modelServer.running, model: own ? l.start.model : l?.model ?? '', last, draft: own ? l.start.draft !== false : false, sleepAfter: own ? l.start.sleepAfterMinutes : null };
 }
 const tildeOf = (p) => (typeof p === 'string' && p.startsWith(HOME) ? `~${p.slice(HOME.length)}` : p ?? '');
 // The owner's second queue, item 3 (K6): the list of old facts counts as gone through once nothing is left on it.
@@ -3747,7 +3768,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   const ctl = barAsk = new AbortController();
   const text = await ask({ placeholder: 'Ask me anything…', bar: true }, ctl.signal);
   if (barAsk === ctl) barAsk = null;
-  if (text?.trim()) timing.heard(); // feature 23, stage 5: a typed request has no end of speech
+  if (text?.trim()) { timing.heard(); heardWords(text, true); } // feature 23, stage 5: a typed request has no end of speech; round 3, item 5: his last words
   // The stand-down phrase and a closing phrase ("thanks") typed alone are taken as said (the owner, 2026-11-26).
   if (text?.trim() && isStandDown(text, ...standPhrase())) { standDownNow('typed'); return; }
   if (text?.trim() && missionPhrase(text, 'typed')) return; // feature 21, part b: opens while stood down and while the settings can't be used
@@ -3847,7 +3868,7 @@ async function areaSnap() {
 let snapping = false;
 // Words said while ⌃⌥ was held, maybe with an area marked by drawing on the screen at the same time.
 async function onSpoken(heardText, area, window = null, alts = []) {
-  const text = nameHeard(heardText); // the owner's second queue, item 6, step 5: the persona's name heard near is read as the name
+  const text = nameHeard(heardText); heardWords(text, false); // round 3, item 5: his last words, for Mission Control (memory only); the owner's second queue, item 6, step 5: the persona's name heard near is read as the name
   // Local-only build (feature 33): the stand-down phrase said alone. The shell acts on it first (stand.rs) and these
   // words never come; this is in case they do. Anything else said with the talk keys is a request, which ends it.
   if (isStandDown(text, ...standPhrase())) { ui({ kind: 'heard' }); standDownNow('phrase'); return; }
@@ -4006,8 +4027,8 @@ function shellMessage(m) {
   else if (m.type === 'restarted' && m.why === 'stuck') stuckRestart(m.request === true, Number.isInteger(m.within) && m.within > 0 ? m.within : watchWithin); // the watchdog: the shell restarted a sidecar that stopped answering
   else if (m.type === 'test_stuck' && TEST_STUCK) testStuck(String(m.how)); // test-only (watchdog-run)
   else if (m.type === 'net_try' && NET_TRY) netguard.withRoute('test', () => fetch(`https://${NET_TRY}/`).catch(() => {})); // test-only (netguard-run)
-  else if (m.type === 'mission_open') { sendSharing(); if (!missionOn) { missionOn = true; missionAt = Date.now(); logLine('mission_open', {}); } missionPage = PAGES.includes(m.page) ? m.page : missionPage; send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }
-  else if (m.type === 'mission_page') { if (missionOn && PAGES.includes(m.page)) { missionPage = m.page; mission(); missionTick(); } }
+  else if (m.type === 'mission_open') { sendSharing(); if (!missionOn) { missionOn = true; missionAt = Date.now(); logLine('mission_open', {}); } if (PAGES.includes(m.page)) { missionPage = m.page; missionTab = tabFor(m.page, m.tab); } send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }
+  else if (m.type === 'mission_page') { if (missionOn && PAGES.includes(m.page)) { missionPage = m.page; missionTab = tabFor(m.page, m.tab); mission(); missionTick(); } }
   else if (m.type === 'mission_act') { if (missionOn) missionAct(m).catch((e) => console.error('mission', e?.name ?? 'error')); }
   else if (m.type === 'mission_closed') missionShut(m.why);
   else if (m.type === 'answer') { pending.get(m.id)?.(m.text ?? null); pending.delete(m.id); }

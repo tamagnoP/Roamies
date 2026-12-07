@@ -13,7 +13,7 @@ const { PROTECTING, SHORTCUTS, SHOULD, codeReference, loadSettings, settingsDefa
 const { isSettingsProblem } = await import('../settingsproblem.mjs');
 const { removedNotice, settingsNotice } = await import('../reference.mjs');
 const { buildPage } = await import('../mission.mjs');
-const settingsPage = (s) => buildPage('settings', s);
+const settingsPage = (s) => buildPage('settings', s, 'values'); // round 3, item 5: Settings → As they are now
 const { writeChord } = await import('../platform.mjs');
 
 const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json');

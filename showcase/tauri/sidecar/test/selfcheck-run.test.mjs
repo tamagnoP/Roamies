@@ -106,9 +106,12 @@ try {
   await log.has(/ self_check_asked \{"typed":true,"n":2\}\n/);
   // Mission Control: the box, as last checked
   from = out.length;
-  tell({ type: 'mission_open', page: 'overview' }); tell({ type: 'mission_page', page: 'overview' });
-  await waitFor(() => pages(from).some((p) => p.id === 'overview'), 4000, 'the Overview');
-  const box = pages(from).filter((p) => p.id === 'overview').at(-1).columns.flat().find((b) => b.title === 'Self-check');
+  tell({ type: 'mission_open', page: 'systems', tab: 'mac' }); tell({ type: 'mission_page', page: 'systems', tab: 'mac' }); // round 3, item 5: Systems → This Mac
+  await waitFor(() => pages(from).some((p) => p.tab === 'mac'), 4000, 'Systems → This Mac');
+  const box = pages(from).filter((p) => p.tab === 'mac').at(-1).columns.flat().find((b) => b.title === 'Self-check');
+  assert.deepEqual(pages(from).filter((p) => p.tab === 'mac').at(-1).tabs.find((t) => t.id === 'mac').badge, '2 to look at', 'its tab says so in amber');
+  { const f = out.length; tell({ type: 'mission_page', page: 'now' }); await waitFor(() => pages(f).some((p) => p.id === 'now'), 4000, 'Now');
+    const now = pages(f).at(-1); assert.equal(now.focus.title, 'Self-check', 'the focus card, with nothing else waiting'); assert.match(now.foot[1].text, /^Self-check \d\d:\d\d: 2 problems\.$/); }
   assert.equal(box.chip.text, '2 need you'); assert.deepEqual(box.items.map((i) => i.text), [words(screenP).shown, words(vaultP).shown]);
   tell({ type: 'mission_closed', why: 'closed' });
   await sleep(500);

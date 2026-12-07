@@ -177,7 +177,7 @@ try {
 
   // ---- Mission Control: the Company box; private titles refused
   from = out.length;
-  tell({ type: 'mission_open', page: 'privacy' }); tell({ type: 'mission_page', page: 'privacy' });
+  tell({ type: 'mission_open', page: 'privacy', tab: 'modes' }); tell({ type: 'mission_page', page: 'privacy', tab: 'modes' }); // round 3, item 5: Privacy → Private, company, masking
   await waitFor(() => pages(from).some((p) => p.id === 'privacy'), 3000, 'the Privacy page');
   const priv = () => pages(from).filter((p) => p.id === 'privacy').at(-1);
   const box = (t) => priv().columns.flat().find((b) => b.title === t);

@@ -7,16 +7,33 @@
 // imports nothing that can reach a model, the network or a file it would write (test/mission.test.mjs checks its
 // imports: none). Every page is worded here, by code.
 //
-// Round 3, item 3, step 1 (feature 48, guarantee 11's third control of its own): the chooser, on the Models and voice
-// page. It sets which of the models listed in settings.json (models.choices) answers, and the thinking level, as the
-// menu does; what it writes is state.json only, it sends nothing and makes no request, and a model not listed there
-// can't be chosen (sidekick.mjs chooseModel and chooseThinking check it again).
+// Round 3, item 3, step 1 (feature 48, guarantee 11's third control of its own): the chooser, under Systems → Models.
+// It sets which of the models listed in settings.json (models.choices) answers, and the thinking level, as the menu
+// does; what it writes is state.json only, it sends nothing and makes no request, and a model not listed there can't
+// be chosen (sidekick.mjs chooseModel and chooseThinking check it again).
+//
+// Round 3, item 5 (the owner, 2026-12-07): five entries in the sidebar (⌘1 to ⌘5), the last four with tabs, and
+// fold-outs for long lists. Now answers four questions (what am I doing, which model answers, what is waiting, what did
+// I last hear) under one focus card: the single thing that needs him most (FOCUS), else the block he is in. Amber means
+// one thing, something that needs him: the counts on the sidebar and the tabs (needsYou). Every panel of the nine pages
+// before has one place (test/mission.test.mjs lists the 56); the hand-off card alone is shown twice, on Now and under
+// Systems → Pi. Footprint: Jarvis's memory, as the shell reads it from macOS for its own processes and those it or the
+// sidecar started (memory.rs), by part; no request, nothing sent, no control.
 
-export const PAGES = Object.freeze(['overview', 'today', 'privacy', 'models', 'pi', 'memory', 'tools', 'safeguards', 'settings']);
-export const TITLES = Object.freeze({ overview: 'Overview', today: 'Today', privacy: 'Privacy', models: 'Models and voice', pi: 'Pi', memory: 'Memory', tools: 'Tools', safeguards: 'Safeguards', settings: 'Settings' });
+/** The sidebar, in order (⌘1 to ⌘5). */
+export const PAGES = Object.freeze(['now', 'day', 'systems', 'privacy', 'settings']);
+export const TITLES = Object.freeze({ now: 'Now', day: 'Day', systems: 'Systems', privacy: 'Privacy', settings: 'Settings' });
+/** Each entry's tabs, in order; Now has none. A tab's id is unique across the entries. */
+export const TABS = Object.freeze({ now: Object.freeze([]), day: Object.freeze(['plan', 'items', 'handover', 'remembered']), systems: Object.freeze(['models', 'voice', 'pi', 'tools', 'mac']), privacy: Object.freeze(['today', 'modes', 'guarantees']), settings: Object.freeze(['files', 'values', 'keys', 'about']) });
+export const TAB_TITLES = Object.freeze({ plan: 'Plan', items: 'Open items', handover: 'Handover', remembered: 'Remembered', models: 'Models', voice: 'Voice and hearing', pi: 'Pi', tools: 'Tools', mac: 'This Mac', today: 'Today', modes: 'Private, company, masking', guarantees: 'Guarantees', files: 'Files', values: 'As they are now', keys: 'Keys and wordings', about: 'About' });
+const LEADS = Object.freeze({ day: "What you're doing today, and what is carried from one day to the next.", systems: 'Who answers, who speaks, who does the work, and with what.', privacy: 'What left this Mac today, what never does, and the guarantees.', settings: 'Yours alone. Jarvis reads settings.json and never writes it, so nothing here is a switch.' });
+/** The entry and tab a page is: "now", or "day/plan". */
+export const pageKey = (id, tab) => (tab ? `${id}/${tab}` : id);
 /** Pages with a value that changes with time alone (a clock, a now line, memory): refreshed every
  *  limits.missionRefreshSeconds while shown. The others are sent again only when something they show changes. */
-export const TIMED = Object.freeze(new Set(['overview', 'today', 'models']));
+export const TIMED = Object.freeze(new Set(['now', 'day/plan', 'systems/models', 'systems/mac']));
+/** What the focus card on Now holds, first that applies (the owner, 2026-12-07, answer 4); else the block now. */
+export const FOCUS = Object.freeze(['settings', 'handoff', 'question', 'selfcheck', 'stood']);
 export const TEST_LINE = 'This is how I sound. Mission Control asked for a test line.';
 /** Controls that change something; everything else only shows, copies or opens. */
 export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set']);
@@ -102,15 +119,17 @@ export function header(s) {
 }
 
 // ---- pieces shared by several pages
-function approvalPanel(s) {
+/** The hand-off waiting for Send, on Now and under Systems → Pi: the same card and the same two buttons as the bubble.
+ *  Its hint follows editYesByVoice (the owner, 2026-12-07): "yes, go ahead" only while it is on, otherwise "send". */
+export function approvalPanel(s) {
   const a = s.approval;
   if (!a) return null;
   return {
-    title: 'Waiting for your send', tone: 'amber',
+    title: 'Waiting for your send', tone: 'amber', chip: { text: 'pi', tone: 'amber' },
     items: [{ text: a.auto ? `Asking pi in ${a.auto} s` : 'Send to pi?', sub: [a.mode === 'edit' ? 'can edit' : 'read only', a.project, a.followUp ? 'continues the last pi task' : ''].filter(Boolean).join(' · ') }],
     code: a.prompt,
     actions: [act('pi_send', a.auto ? 'Send now' : 'Send', { tone: 'accent' }), act('pi_dont', "Don't send")],
-    note: a.mode === 'edit' ? 'It can edit, so it goes only when you send it.' : '',
+    note: [a.mode === 'edit' ? 'It can edit, so it goes only when you send it.' : '', s.editYesByVoice === true ? 'Or say "yes, go ahead" while its bubble is open.' : 'Or say "send" while its bubble is open.'].filter(Boolean).join(' '),
   };
 }
 function todayLedger(s) { return (s.ledger ?? []).filter((l) => dayOf(l.t) === dayOf(s.now)); }
@@ -168,43 +187,7 @@ function handoverPanel(s) {
     note: h.day ? `Daily/${h.day} in the vault` : '',
   };
 }
-function processRows(s) {
-  const m = s.memory ?? {};
-  const roamies = [m.page ? `page ${mb(m.page)}` : '', m.shell ? `shell ${mb(m.shell)}` : '', m.sidecar ? `sidecar ${mb(m.sidecar)}` : ''].filter(Boolean).join(' · ');
-  return roamies || 'reading…';
-}
-
-// ---- the pages
-function overview(s) {
-  const t = ledgerTotals(s);
-  const now = (s.recent ?? []).filter((r) => r.kind === 'ask' || r.kind === 'said').slice(0, 2);
-  const heard = now.find((r) => r.kind === 'ask'), said = now.find((r) => r.kind === 'said');
-  const blocks = blockRows(s).filter((b) => b.tag === 'Now' || b.tag === 'Next').slice(0, 3);
-  const done = (s.blocks ?? []).filter((b) => b.done).length;
-  const queue = s.queue ?? [];
-  return {
-    columns: [
-      [
-        { title: 'Now', rows: [heard ? row(`Heard, ${hm(heard.at)}`, clip(heard.text, 160)) : row('Heard', 'nothing yet today'), said ? row('Said', clip(said.text, 200)) : null].filter(Boolean) },
-        approvalPanel(s),
-        { title: `Quiet queue · ${num(queue.length)}`, items: queue.slice(0, 6).map((q) => ({ text: clip(q.text ?? q.brief ?? q.kind, 140) })), note: queue.length ? 'Given when you next speak, or ask "anything waiting?"' : 'Nothing is waiting.' },
-      ].filter(Boolean),
-      [
-        { title: 'Today', rows: [row('Blocks', `${num(done)} of ${num((s.blocks ?? []).length)} done`), row('Due', s.due ? `${num(s.due.today)} today · ${num(s.due.overdue)} overdue` : '')], items: blocks, dial: dial(s) },
-        { title: `Open items · ${num((s.openItems ?? []).length)}`, items: openItemRows(s, false).slice(0, 4) },
-        handoverPanel(s),
-      ],
-      [
-        { title: 'Systems', rows: [row('Answering', s.answering ?? ''), row('Local model', localState(s).word), row('Voice', voiceName(s)), row('Pi', s.pi?.busy ? 'working' : 'idle'), row('Roamies itself', processRows(s), { mono: true })] },
-        selfCheckPanel(s),
-        { title: 'This Mac', rows: s.machine ? [row('Memory', `${gb(s.machine.used)} of ${gb(s.machine.total)}`, { mono: true }), row('Disk', s.machine.diskFree != null ? `${gb(s.machine.diskFree)} free` : '', { mono: true }), row('Swap', s.machine.swap ? gb(s.machine.swap) : 'none', { mono: true })] : [] },
-        { title: 'Left this Mac today', big: num(t.out.length), bigNote: `requests to ${s.providerLabel ?? 'Anthropic'} · ${num(t.sent)} tokens${t.caps ? ` · ${plural(t.caps, 'screen capture')}` : ''}`, rows: t.out.slice(-3).reverse().map((l) => row(hm(l.t), `${tokensOf(l)} tokens${(l.captures?.screenshots ?? 0) + (l.captures?.marked ?? 0) ? ' · screen capture' : ''}`, { mono: true })), note: 'This list shows only the time and size of each request, never what was in it.' },
-        { title: 'Authority', groups: [{ title: 'Does when told', lines: ['reads, reminders, the calendar'] }, { title: 'Asks first', lines: ['edits through pi, a named note'] }, { title: 'Never', lines: ['deletes, the network, an app you didn\'t name'] }] },
-      ],
-    ],
-  };
-}
-
+// ---- the tabs
 /** Feature 42: the self-check's last result (s.selfCheck: { at, problems: [{ kind, text }] }), as it was: opening the page
  *  checks nothing. */
 export function selfCheckPanel(s) {
@@ -228,57 +211,47 @@ export function dial(s) {
   };
 }
 
-function today(s) {
+// ---- Day
+function dayPlan(s) {
   const due = (s.dueItems ?? []).map((d) => ({ text: clip(d.title, 160), sub: d.when, tone: d.overdue ? 'amber' : '' }));
   const pending = (s.pending ?? []).map((p) => ({ text: clip(p.brief, 160), sub: p.at ? `asked ${hm(p.at)}` : '' }));
+  const queue = s.queue ?? [];
   return {
     lead: `${hm(s.now)} · ${num((s.blocks ?? []).filter((b) => b.done).length)} of ${num((s.blocks ?? []).length)} blocks done`,
     columns: [
-      [{ title: 'The day', dial: dial(s), big: true }],
       [
-        { title: 'Plan', items: blockRows(s) , note: (s.blocks ?? []).length ? '' : 'No blocks planned today.' },
+        { title: 'Plan', items: blockRows(s), note: (s.blocks ?? []).length ? '' : 'No blocks planned today.' },
         { title: 'Due', items: due, note: due.length ? '' : 'Nothing due today or overdue.' },
-        { title: `Waiting for your answer · ${num(pending.length)}`, items: pending, note: pending.length ? 'Asked again when your next exchange ends.' : 'No question is waiting.' },
+        { title: `Waiting for your answer · ${num(pending.length)}`, tone: pending.length ? 'amber' : '', items: pending, note: pending.length ? 'Asked again when your next exchange ends.' : 'No question is waiting.' },
+        { title: `Quiet queue · ${num(queue.length)}`, items: queue.slice(0, 6).map((q) => ({ text: clip(q.text ?? q.brief ?? q.kind, 140) })), ...(queue.length > 6 ? { more: { label: `${num(queue.length - 6)} more`, items: queue.slice(6).map((q) => ({ text: clip(q.text ?? q.brief ?? q.kind, 140) })) } } : {}), note: queue.length ? 'Given when you next speak, or ask "anything waiting?"' : 'Nothing is waiting.' },
       ],
+      [{ title: 'The day', dial: dial(s), big: true }],
     ],
   };
 }
-
-function privacy(s) {
-  const t = ledgerTotals(s), today = todayLedger(s).slice().reverse();
-  const p = s.privateItems ?? { todos: 0, notes: 0 };
-  const shown = s.privateShown ?? null;
-  const masking = maskingState(s);
-  const groups = Object.entries(s.masking?.groups ?? {}).filter(([, n]) => n > 0).map(([g, n]) => `${num(n)} ${g}`);
+function dayItems(s) {
+  return { columns: [[{ title: `Open items · ${num((s.openItems ?? []).length)}`, items: openItemRows(s, true), note: (s.openItems ?? []).length ? 'Your click closes it; no question is asked.' : 'No open items.' }]] };
+}
+function dayHandover(s) { return { columns: [[handoverPanel(s)]] }; }
+const FIRST_FACTS = 5;
+function dayRemembered(s) {
+  const facts = s.facts ?? [], old = s.oldFacts ?? { due: false, items: [] };
+  const fact = (f) => ({ text: clip(f.text, 200), actions: [act('fact_forget', 'Forget', { id: f.id, ask: `Forget "${clip(f.text, 80)}"?` })] });
   return {
-    lead: 'What left this Mac today, and what never does.',
     columns: [
       [
-        { title: longDate(s.now), stats: [
-          { big: num(t.out.length), text: `requests to ${s.providerLabel ?? 'Anthropic'} · ${num(t.sent)} tokens, ${num(t.cached)} of them read from its cache` },
-          { big: num(t.caps), text: `screen capture${t.caps === 1 ? '' : 's'} · ${plural(t.windows, 'window text')} · ${plural(t.files, 'file text')}${t.fileChars ? ` (${num(t.fileChars)} characters)` : ''}` },
-          { big: num(t.mac.length), text: `answered on this Mac · ${num(t.priv)} of them private · ${plural(t.pi, 'hand-off')} to pi` },
-        ] },
-        { title: 'The ledger', table: { head: ['Time', 'Kind', 'Went to', 'Tokens'], rows: today.slice(0, 60).map((l) => [hm(l.t), KIND_WORD[l.kind] ?? l.kind, ledgerWhere(l), tokensOf(l)]) },
-          note: "Times, sizes and kinds only; never what was said. Not counted, because Roamies can't see them: what the claude program sends by itself, and pi's own requests." },
+        ...(old.due ? [{ title: `Old facts: keep or forget? · ${num(old.items.length)}`, tone: 'amber', items: old.items.map((f) => ({ text: clip(f.text, 200), sub: clip(f.why, 240), actions: [act('fact_keep', 'Keep', { id: f.id }), act('fact_forget', 'Forget', { id: f.id, ask: `Forget "${clip(f.text, 80)}" for good?` })] })), note: 'Set aside: not given to Jarvis, and never deleted unless you say Forget. Keep brings one back; a kept fact isn\'t listed again for 90 days.' }] : []), // the owner's second queue, item 3 (K6; guarantee 11)
+        { title: `Facts it remembers · ${num(facts.length)}`, items: facts.slice(0, FIRST_FACTS).map(fact), ...(facts.length > FIRST_FACTS ? { more: { label: `${num(facts.length - FIRST_FACTS)} more`, items: facts.slice(FIRST_FACTS).map(fact) } } : {}), note: facts.length ? '' : 'Nothing remembered yet.' },
       ],
       [
-        { title: 'Private mode', chip: { text: s.privateMode ? 'On' : 'Off', tone: s.privateMode ? 'accent' : '' },
-          rows: [row('Phrases', '"keep this private" · "back to Claude"')],
-          note: `${plural(p.todos, 'private to-do')}, ${plural(p.notes, 'private note')}. Claude gets the count, never a title.`,
-          ...(shown ? { items: shown.map((x) => ({ text: x })), actions: [act('hide_private', 'Hide them')] } : s.company ? { items: p.todos + p.notes ? [{ text: 'Not while you have company.' }] : [] } : { actions: p.todos + p.notes ? [act('show_private', 'Show them here')] : [] }) },
-        { title: 'Company', chip: { text: s.companyEnabled === false ? 'Switched off' : s.company ? 'On' : 'Off', tone: s.company ? 'accent' : '' },
-          rows: [row('Phrases', '"we have company" · "we\'re alone again"')],
-          note: 'While it is on, only neutral lines are spoken ("Something for you on screen"); everything else is shown. It ends only with the phrase.' },
-        { title: 'Masking', chip: { text: masking.on ? 'On' : 'Off', tone: masking.on ? 'accent' : '' },
-          rows: [row('Words', masking.on ? `${masking.words}: ${groups.join(', ')}` : masking.words)],
-          note: `${t.swaps ? `Swapped for stand-ins ${plural(t.swaps, 'time')} in ${plural(t.masked, 'request')} today; ${num(t.back)} swapped back. ` : ''}Not masked: pictures, what pi sends, words not on your list, words misheard.` },
-        { title: 'Files', note: "A file's contents go to a model only when you name it or say yes. Finding a file by name never asks a model." },
+        { title: 'In the vault', rows: [row('Vault', s.vault ?? 'none set', { mono: true }), row("Today's note", s.dailyNote ?? '', { mono: true })],
+          note: 'Notes are only ever added to. A note you name is changed after you see the change and say save. Nothing is deleted.', actions: s.dailyNote ? [act('open', "Show today's note in Finder", { id: 'daily' })] : [] },
       ],
     ],
   };
 }
 
+// ---- Systems
 /** The last request's wait, from timing.mjs's line kept in memory (ms): hearing, prompt reading, reply, voice. */
 const secs = (ms) => (Number.isFinite(ms) && ms >= 0 ? Math.round(ms / 100) / 10 : null);
 const ROUTE = { claude: 'Claude', 'local': 'the local model', 'local-private': 'the local model, private' };
@@ -303,27 +276,30 @@ function chooser(c) {
     actions: LEVELS.map((l, i) => act('thinking_set', LEVEL_LABELS[l], { id: l, ...(l === c.thinking ? { tone: 'accent' } : {}), disabled: i > ceiling || l === c.thinking })),
   };
 }
-function models(s) {
+const localPanel = (s) => ((l) => ({ title: `Local model · ${l.word}`, rows: [row('Model', l.model), row('Where', l.where, { mono: true }), row('Used when', 'chosen, Claude can\'t be reached, or private mode'), row('Last used', s.local?.last && dayOf(s.local.last) === dayOf(s.now) ? hm(s.local.last) : 'not today')], note: l.means }))(localState(s));
+function systemsModels(s) {
   const tm = s.timing;
   return {
-    lead: 'Who answers, who speaks, and how long it takes.',
     columns: [
-      [
-        chooser(s.chooser),
-        { title: s.answering ?? 'Claude', rows: [row('Model', s.model ?? 'not signed in'), row('Reached through', s.reach ?? ''), row('Conversation', s.conversation ?? '', { mono: true })] },
-        ((l) => ({ title: `Local model · ${l.word}`, rows: [row('Model', l.model), row('Where', l.where, { mono: true }), row('Used when', 'chosen, Claude can\'t be reached, or private mode'), row('Last used', s.local?.last && dayOf(s.local.last) === dayOf(s.now) ? hm(s.local.last) : 'not today')], note: l.means }))(localState(s)),
-        ...(tm ? [lastRequest(tm)] : []),
-      ],
-      [
-        { title: 'Voice', rows: [row('Speaks with', voiceName(s)), row('Helper', s.voiceHelper ?? ''), row('If it fails', "the Mac's own voice")], actions: [act('test_line', 'Say a test line')] },
-        { title: 'Hearing', rows: [row('Recognised by', 'this Mac, never sent out'), ...hearingRows(s), row('Right now', s.mic ? 'open' : 'closed')] },
-        { title: 'Answered by code, no model', words: s.phrases ?? [] },
-      ],
+      [chooser(s.chooser), { title: s.answering ?? 'Claude', rows: [row('Model', s.model ?? 'not signed in'), row('Reached through', s.reach ?? ''), row('Conversation', s.conversation ?? '', { mono: true })] }],
+      [localPanel(s), ...(tm ? [lastRequest(tm)] : [])],
     ],
   };
 }
-
-function piPage(s) {
+const FIRST_PHRASES = 8;
+function systemsVoice(s) {
+  const words = s.phrases ?? [];
+  return {
+    columns: [
+      [
+        { title: 'Voice', rows: [row('Speaks with', voiceName(s)), row('Helper', s.voiceHelper ?? ''), row('If it fails', "the Mac's own voice")], actions: [act('test_line', 'Say a test line')] },
+        { title: 'Hearing', rows: [row('Recognised by', 'this Mac, never sent out'), ...hearingRows(s), row('Right now', s.mic ? 'open' : 'closed')] },
+      ],
+      [{ title: 'Answered by code, no model', words: words.slice(0, FIRST_PHRASES), ...(words.length > FIRST_PHRASES ? { more: { label: `${num(words.length - FIRST_PHRASES)} more`, words: words.slice(FIRST_PHRASES) } } : {}) }],
+    ],
+  };
+}
+function systemsPi(s) {
   const p = s.pi ?? {};
   return {
     lead: 'The hands. Pi works on files only after you have seen the task and said send.',
@@ -343,21 +319,69 @@ function piPage(s) {
     ],
   };
 }
-
-function memoryPage(s) {
-  const facts = s.facts ?? [], old = s.oldFacts ?? { due: false, items: [] };
+function systemsMac(s) {
+  const f = footprint(s.reading, s.roles), l = localState(s);
+  const loaded = s.local?.own && s.local?.running;
   return {
-    lead: 'What Jarvis carries from one day to the next. All of it is on this Mac and yours to read.',
     columns: [
       [
-        { title: `Open items · ${num((s.openItems ?? []).length)}`, items: openItemRows(s, true), note: (s.openItems ?? []).length ? '' : 'No open items.' },
-        handoverPanel(s),
+        footprintPanel(f),
+        ...(loaded ? [{ title: "The local model's server · loaded", note: loadedNote(s.local) }] : []),
       ],
       [
-        ...(old.due ? [{ title: `Old facts: keep or forget? · ${num(old.items.length)}`, items: old.items.map((f) => ({ text: clip(f.text, 200), sub: clip(f.why, 240), actions: [act('fact_keep', 'Keep', { id: f.id }), act('fact_forget', 'Forget', { id: f.id, ask: `Forget "${clip(f.text, 80)}" for good?` })] })), note: 'Set aside: not given to Jarvis, and never deleted unless you say Forget. Keep brings one back; a kept fact isn\'t listed again for 90 days.' }] : []), // the owner's second queue, item 3 (K6; guarantee 11)
-        { title: `Facts it remembers · ${num(facts.length)}`, items: facts.map((f) => ({ text: clip(f.text, 200), actions: [act('fact_forget', 'Forget', { id: f.id, ask: `Forget "${clip(f.text, 80)}"?` })] })), note: facts.length ? '' : 'Nothing remembered yet.' },
-        { title: 'In the vault', rows: [row('Vault', s.vault ?? 'none set', { mono: true }), row("Today's note", s.dailyNote ?? '', { mono: true })],
-          note: 'Notes are only ever added to. A note you name is changed after you see the change and say save. Nothing is deleted.', actions: s.dailyNote ? [act('open', "Show today's note in Finder", { id: 'daily' })] : [] },
+        selfCheckPanel(s),
+        { title: 'This Mac', rows: s.machine ? [row('Memory', `${gb(s.machine.used)} of ${gb(s.machine.total)}`, { mono: true }), row('Disk', s.machine.diskFree != null ? `${gb(s.machine.diskFree)} free` : '', { mono: true }), row('Swap', s.machine.swap ? gb(s.machine.swap) : 'none', { mono: true })] : [] },
+        ...(l.word === 'set up' ? [{ title: 'Not counted', note: `Your own server at ${l.where} isn't started by Roamies, so its memory isn't counted here.` }] : []),
+      ],
+    ],
+  };
+}
+
+// ---- Privacy
+const FIRST_LEDGER = 8;
+function privacyToday(s) {
+  const t = ledgerTotals(s), today = todayLedger(s).slice().reverse();
+  const lineRow = (l) => [hm(l.t), KIND_WORD[l.kind] ?? l.kind, ledgerWhere(l), tokensOf(l)];
+  const head = ['Time', 'Kind', 'Went to', 'Tokens'], rows = today.slice(0, 60).map(lineRow);
+  return {
+    columns: [
+      [
+        { title: longDate(s.now), stats: [
+          { big: num(t.out.length), text: `requests to ${s.providerLabel ?? 'Anthropic'} · ${num(t.sent)} tokens, ${num(t.cached)} of them read from its cache` },
+          { big: num(t.caps), text: `screen capture${t.caps === 1 ? '' : 's'} · ${plural(t.windows, 'window text')} · ${plural(t.files, 'file text')}${t.fileChars ? ` (${num(t.fileChars)} characters)` : ''}` },
+          { big: num(t.mac.length), text: `answered on this Mac · ${num(t.priv)} of them private · ${plural(t.pi, 'hand-off')} to pi` },
+        ] },
+        { title: 'The ledger', table: { head, rows: rows.slice(0, FIRST_LEDGER) }, ...(rows.length > FIRST_LEDGER ? { more: { label: `${plural(rows.length - FIRST_LEDGER, 'more line')} today`, table: { head, rows: rows.slice(FIRST_LEDGER) } } } : {}),
+          note: "Times, sizes and kinds only; never what was said. Not counted, because Roamies can't see them: what the claude program sends by itself, and pi's own requests." },
+      ],
+      [
+        { title: 'Left this Mac today', big: num(t.out.length), bigNote: `requests to ${s.providerLabel ?? 'Anthropic'} · ${num(t.sent)} tokens${t.caps ? ` · ${plural(t.caps, 'screen capture')}` : ''}`, rows: t.out.slice(-3).reverse().map((l) => row(hm(l.t), `${tokensOf(l)} tokens${(l.captures?.screenshots ?? 0) + (l.captures?.marked ?? 0) ? ' · screen capture' : ''}`, { mono: true })), note: 'This list shows only the time and size of each request, never what was in it.' },
+      ],
+    ],
+  };
+}
+function privacyModes(s) {
+  const t = ledgerTotals(s);
+  const p = s.privateItems ?? { todos: 0, notes: 0 };
+  const shown = s.privateShown ?? null;
+  const masking = maskingState(s);
+  const groups = Object.entries(s.masking?.groups ?? {}).filter(([, n]) => n > 0).map(([g, n]) => `${num(n)} ${g}`);
+  return {
+    columns: [
+      [
+        { title: 'Private mode', chip: { text: s.privateMode ? 'On' : 'Off', tone: s.privateMode ? 'accent' : '' },
+          rows: [row('Phrases', '"keep this private" · "back to Claude"')],
+          note: `${plural(p.todos, 'private to-do')}, ${plural(p.notes, 'private note')}. Claude gets the count, never a title.`,
+          ...(shown ? { items: shown.map((x) => ({ text: x })), actions: [act('hide_private', 'Hide them')] } : s.company ? { items: p.todos + p.notes ? [{ text: 'Not while you have company.' }] : [] } : { actions: p.todos + p.notes ? [act('show_private', 'Show them here')] : [] }) },
+        { title: 'Company', chip: { text: s.companyEnabled === false ? 'Switched off' : s.company ? 'On' : 'Off', tone: s.company ? 'accent' : '' },
+          rows: [row('Phrases', '"we have company" · "we\'re alone again"')],
+          note: 'While it is on, only neutral lines are spoken ("Something for you on screen"); everything else is shown. It ends only with the phrase.' },
+      ],
+      [
+        { title: 'Masking', chip: { text: masking.on ? 'On' : 'Off', tone: masking.on ? 'accent' : '' },
+          rows: [row('Words', masking.on ? `${masking.words}: ${groups.join(', ')}` : masking.words)],
+          note: `${t.swaps ? `Swapped for stand-ins ${plural(t.swaps, 'time')} in ${plural(t.masked, 'request')} today; ${num(t.back)} swapped back. ` : ''}Not masked: pictures, what pi sends, words not on your list, words misheard.` },
+        { title: 'Files', note: "A file's contents go to a model only when you name it or say yes. Finding a file by name never asks a model." },
       ],
     ],
   };
@@ -382,13 +406,14 @@ export function guarantees(s) {
   ];
 }
 
-function safeguards(s) {
+function privacyGuarantees(s) {
   const g = s.guards ?? {};
   return {
     lead: 'Everything that protects this Mac, in plain words. A state is shown only where code can check it.',
     columns: [
       [{ title: 'The guarantees', list: guarantees(s).map((x) => ({ n: pad(x.n), text: x.text, sub: x.sub, state: x.state ?? null })) }],
       [
+        { title: 'Authority', groups: [{ title: 'Does when told', lines: ['reads, reminders, the calendar'] }, { title: 'Asks first', lines: ['edits through pi, a named note'] }, { title: 'Never', lines: ['deletes, the network, an app you didn\'t name'] }] },
         { title: 'Never looked at', words: g.neverLookNames ?? [], note: 'Never captured, read or worked in, by name and by window.' },
         { title: 'Checked now', rows: [row('pi\'s sandbox', sandboxState(s).word), row('Masking', maskingState(s).line), row('settings.json', s.settingsProblem ? 'can\'t be used' : `${num((s.missing ?? []).length)} missing`)] },
         { title: 'Not covered', note: "pi and the claude program are separate programs with their own connections; Roamies can't see what they send. Nor are the browser it opens links in, the natural voice's helper, the local model's server, or the app's own window." },
@@ -397,28 +422,33 @@ function safeguards(s) {
   };
 }
 
-function settingsPage(s) {
-  const st = s.settings ?? {};
+// ---- Settings
+function settingsFiles(s) {
   const missing = s.missing ?? [];
   return {
-    lead: 'Yours alone. Jarvis reads settings.json and never writes it, so nothing here is a switch.',
+    columns: [[
+      ...(s.settingsProblem ? [{ title: "The file can't be used", tone: 'amber', note: s.settingsProblem }] : []),
+      { title: 'Files', actions: [act('open', 'Open settings.json', { id: 'settings' }), act('open', 'Open the reference', { id: 'reference' })] },
+      ...(missing.length ? [{ title: `${plural(missing.length, 'setting')} missing`, note: 'Missing from your file, so the defaults apply. Copy them from the reference when you want to change them.', words: missing }] : []),
+    ]],
+  };
+}
+function settingsValues(s) {
+  const st = s.settings ?? {};
+  return {
     columns: [
-      [
-        ...(s.settingsProblem ? [{ title: "The file can't be used", tone: 'amber', note: s.settingsProblem }] : []),
-        ...(missing.length ? [{ title: `${plural(missing.length, 'setting')} missing`, tone: 'amber', note: 'Missing from your file, so the defaults apply. Copy them from the reference when you want to change them.', words: missing }] : []),
-        { title: 'Files', actions: [act('open', 'Open settings.json', { id: 'settings' }), act('open', 'Open the reference', { id: 'reference' })] },
-        { title: 'As they are now', rows: (st.rows ?? []).map((r) => row(r[0], r[1], { mono: !!r[2] })) },
-      ],
+      [{ title: 'As they are now', rows: (st.rows ?? []).map((r) => row(r[0], r[1], { mono: !!r[2] })) }],
       [
         { title: 'In settings.json', note: s.switches?.undecided?.length ? `Not in settings.json yet: ${s.switches.undecided.join(', ')}. The stricter value is used until you add ${s.switches.undecided.length > 1 ? 'them' : 'it'}.` : 'Changed only in settings.json; shown here and, greyed, in the icon\'s menu.', rows: (s.switches?.settings ?? []).map((r) => row(r[0], r[1], { mono: true })) },
         { title: 'In the menu', note: 'Set in the icon\'s menu (right click); shown here only.', rows: (s.switches?.menu ?? []).map((r) => row(r[0], r[1])) },
-        { title: 'Keys', rows: (s.keys ?? []).map((r) => row(r[0], r[1], { mono: true })) },
-        wordingsPanel(s),
-        { title: 'About', groups: [{ title: `${s.name || 'Jarvis'}, a local-only build of Roamies`, lines: ['Built for privacy, security and efficiency, running local.', 'Based on Roamies by Ken Kai, AGPL-3.0.'] }],
-          rows: [row('This build', s.build ?? '', { mono: true })], actions: [act('open', 'Open LOCAL-ONLY.md', { id: 'local-only' }), act('open', 'Open the logs folder', { id: 'logs' })] },
       ],
     ],
   };
+}
+function settingsKeys(s) { return { columns: [[{ title: 'Keys', rows: (s.keys ?? []).map((r) => row(r[0], r[1], { mono: true })) }], [wordingsPanel(s)]] }; }
+function settingsAbout(s) {
+  return { columns: [[{ title: 'About', groups: [{ title: `${s.name || 'Jarvis'}, a local-only build of Roamies`, lines: ['Built for privacy, security and efficiency, running local.', 'Based on Roamies by Ken Kai, AGPL-3.0.'] }],
+    rows: [row('This build', s.build ?? '', { mono: true })], actions: [act('open', 'Open LOCAL-ONLY.md', { id: 'local-only' }), act('open', 'Open the logs folder', { id: 'logs' })] }]] };
 }
 
 /** The owner's second queue, item 5 (39a): the wordings Jarvis has learned (state.json), each with Forget. */
@@ -430,9 +460,9 @@ export function wordingsPanel(s) {
 }
 
 /** Round 2, item 2 (the catalogue plan's step 2): every tool and every action answered by code, what each does, where
- *  it is sent, its size and its uses. Shows only: no control. Forget on a wording stays on the Settings page, and a line
- *  says so (the owner, 2026-12-03; guarantee 11 unchanged). */
-export const FORGET_WHERE = 'Your wordings are listed with their tool; to forget one, go to Settings, under Your wordings.';
+ *  it is sent, its size and its uses. Shows only: no control. Forget on a wording stays under Settings → Keys and
+ *  wordings, and a line says so (the owner, 2026-12-03; guarantee 11 unchanged). */
+export const FORGET_WHERE = 'Your wordings are listed with their tool; to forget one, go to Settings → Keys and wordings.';
 const BY_CODE = { alone: 'code does it alone', slots: 'code does it once what it needs is said', model: 'the model only' };
 const KIND_WORDS = { tool: '', server: 'run by Anthropic', action: 'answered by code, no tool' };
 /** Round 2, item 3: the core set's review: what code suggests, and the settings.json line that would do it. Roamies only
@@ -446,15 +476,16 @@ function coreReview(v) {
     row('The line in settings.json', `"tools": { "core": ${JSON.stringify(v.core)} }`, { mono: true }),
   ], note: 'Roamies only suggests; the change is yours to make in settings.json. It takes effect at the next fresh conversation.' };
 }
-function toolsPage(s) {
+function systemsTools(s) {
   const t = s.tools;
-  if (!t) return { columns: [[{ title: 'Tools', note: 'Not known yet.' }], []] };
+  if (!t) return { columns: [[{ title: 'Tools', note: 'Not known yet.' }]] };
   const uses = (r) => r.model + r.code;
   const claudeWhere = (r) => (r.core || !t.core ? 'Claude' : 'Claude, through the look-up');
   const where = (r) => [r.claude ? `${claudeWhere(r)}${r.claudeTokens != null ? ` (about ${num(r.claudeTokens)} tokens)` : ''}` : '', r.local ? `the local model (about ${num(r.localTokens)} tokens)` : '', KIND_WORDS[r.kind] ?? ''].filter(Boolean).join(' · ');
   const item = (r) => ({
     text: r.name,
-    sub: [
+    sub: uses(r) ? `used ${plural(uses(r), 'time')}` : 'not used yet',
+    detail: [
       r.does,
       where(r),
       BY_CODE[r.byCode] ?? '',
@@ -465,7 +496,6 @@ function toolsPage(s) {
     ].filter(Boolean).join(' · '),
   });
   const rows = [...t.rows].sort((a, b) => uses(b) - uses(a) || a.name.localeCompare(b.name));
-  const half = Math.ceil(rows.length / 2);
   const ok = !t.check.missing.length && !t.check.extra.length;
   return {
     lead: `Every tool, and every action answered by code: what it does, where it is sent and how often it was used. Shown only; nothing here changes what is sent. ${FORGET_WHERE}`,
@@ -476,11 +506,8 @@ function toolsPage(s) {
         ...(t.review ? [coreReview(t.review)] : []),
         ok ? { title: 'The catalogue', note: `Every tool has a row, and every row a tool (${plural(t.rows.length, 'row')}).` }
           : { title: 'The catalogue', tone: 'amber', note: 'The catalogue and the tools disagree.', rows: [...(t.check.missing.length ? [row('Tools with no row', t.check.missing.join(', '), { mono: true })] : []), ...(t.check.extra.length ? [row('Rows with no tool', t.check.extra.join(', '), { mono: true })] : [])] },
-        { title: `Tools · ${num(half)}`, items: rows.slice(0, half).map(item) },
       ],
-      [
-        { title: `Tools · ${num(rows.length - half)}`, items: rows.slice(half).map(item) },
-      ],
+      [{ title: `Tools · ${num(rows.length)}`, items: rows.map(item), note: 'Each opens to what it does, where it is sent, its uses and your wordings for it.' }],
     ],
   };
 }
@@ -493,12 +520,154 @@ export function maskGroups(mask) {
   return out;
 }
 
-const BUILDERS = { overview, today, privacy, models, pi: piPage, memory: memoryPage, tools: toolsPage, safeguards, settings: settingsPage };
+// ---- Footprint (the owner, 2026-12-07, answer 7): Jarvis's memory by part, from the shell's reading (memory.rs:
+// { processes: [{ pid, parent, name, mb }] with the shell first, webkit: [...] }) and the pids the sidecar knows
+// (roles: { sidecar, kokoro, modelServer }). A process is counted in the part of its nearest known parent.
+export const PARTS = Object.freeze([['shell', 'Shell'], ['sidecar', 'Sidecar'], ['claude', 'The claude program'], ['hearing', 'Hearing helper'], ['voice', 'Voice helper'], ['model', "The local model's server"], ['web', "The pages' web content"], ['other', 'Other programs it started']]);
+export const WEB_NOTE = "The pages' web content is all of Roamies' windows together (the overlay and Mission Control): macOS holds the app responsible for it, but the shell can't tell one window's share from another's.";
+export function footprint(r, roles = {}) {
+  if (!r) return null;
+  const procs = Array.isArray(r.processes) ? r.processes.filter((p) => p && Number.isFinite(p.pid)) : [];
+  if (!procs.length) return { measured: false };
+  const shell = procs[0], byPid = new Map(procs.map((p) => [p.pid, p])), R = roles ?? {};
+  const own = (p) => (p === shell ? 'shell' : p.pid === R.sidecar ? 'sidecar' : p.pid === R.kokoro ? 'voice' : p.pid === R.modelServer ? 'model'
+    : p.parent === shell.pid && /voice/i.test(p.name ?? '') ? 'hearing' : /^claude$/i.test(p.name ?? '') ? 'claude' : null);
+  const partOf = (p) => {
+    for (let x = p, i = 0; x && i < 64; x = byPid.get(x.parent), i++) { const o = own(x); if (o) return x === p || (o !== 'shell' && o !== 'sidecar') ? o : 'other'; }
+    return 'other';
+  };
+  const mb = {};
+  for (const p of procs) if (typeof p.mb === 'number') { const k = partOf(p); mb[k] = (mb[k] ?? 0) + p.mb; }
+  const web = (Array.isArray(r.webkit) ? r.webkit : []).filter((p) => typeof p?.mb === 'number');
+  if (web.length) mb.web = web.reduce((a, p) => a + p.mb, 0);
+  const parts = PARTS.filter(([k]) => mb[k] > 0).map(([id, label]) => ({ id, label, mb: Math.round(mb[id]) }));
+  return { measured: true, total: parts.reduce((a, p) => a + p.mb, 0), parts, web: web.length > 0 };
+}
+const MEASURED = 'Measured by the shell from macOS, for its own processes and those it or the sidecar started: each one\'s memory footprint, as Activity Monitor shows it. Nothing leaves this Mac.';
+export function footprintLine(f) {
+  if (!f) return 'reading…';
+  if (!f.measured) return 'not measured: the shell reads memory on macOS only';
+  return `${num(f.total)} MB`;
+}
+function footprintPanel(f) {
+  if (!f || !f.measured) return { title: 'Footprint', note: `Jarvis's memory: ${footprintLine(f)}.` };
+  return { title: `Footprint · ${num(f.total)} MB`, rows: f.parts.map((p) => row(p.label, `${num(p.mb)} MB`, { mono: true })), note: `${f.web ? `${WEB_NOTE} ` : ''}${MEASURED}` };
+}
+/** What the local model's server holds while Roamies has it loaded (s.local: { model, draft, sleepAfter }). */
+export function loadedNote(l = {}) {
+  const sleep = Number(l.sleepAfter) > 0 ? `Roamies stops it after ${plural(Number(l.sleepAfter), 'minute')} without a request (local.start.sleepAfterMinutes).` : 'It runs until Roamies quits (local.start.sleepAfterMinutes is 0).';
+  return `Loaded: its memory holds the model's weights (${l.model || 'the model'}, 4-bit)${l.draft ? ', its drafter when the drafter\'s files are here,' : ''} and the cache of your recent prompts, in memory only, never on disk. ${sleep}`;
+}
 
-/** One page, from the snapshot `s`. Never throws: a part that fails says so on the page. */
-export function buildPage(id, s) {
-  const page = PAGES.includes(id) ? id : 'overview';
+// ---- Last heard (the owner, 2026-12-07, answer 3): the last line said aloud, or shown only (company, text mode),
+// marked so; his own last words under it. Kept by sidekick.mjs in memory only. spoken: { text, at, neutral (company's
+// neutral line, said instead of the line shown) }; shown: { text, at }.
+const wordsOf = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
+const overlaps = (a, b) => { const x = wordsOf(a), y = wordsOf(b).slice(0, 4); if (!y.length) return false; const j = x.join(' '); return ` ${j} `.includes(` ${y.join(' ')} `); };
+export function lastLineOf(spoken, shown, nearMs = 10_000) {
+  const sp = spoken?.text ? spoken : null, sh = shown?.text ? shown : null;
+  if (!sp && !sh) return null;
+  const said = sp && { text: sp.text, at: sp.at, how: 'spoken' }, seen = sh && { text: sh.text, at: sh.at, how: 'shown' };
+  if (!sh) return said;
+  if (!sp) return seen;
+  if (sp.neutral && Math.abs(sh.at - sp.at) <= nearMs) return seen;
+  if (sp.at >= sh.at) return said;
+  return sh.at - sp.at <= nearMs && (overlaps(sh.text, sp.text) || overlaps(sp.text, sh.text)) ? said : seen;
+}
+
+// ---- Now
+const dur = (min) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`);
+/** The block now, the ones after it (lunch among them), and whether today has any block. */
+export function doingNow(s) {
+  const now = s.now, bl = (s.blocks ?? []).slice().sort((a, b) => a.start - b.start);
+  const cur = bl.find((b) => b.start <= now && now < b.end && !b.done) ?? null;
+  const day = new Date(now), at = (m) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60).getTime();
+  const l = Array.isArray(s.calendar?.lunch) && s.calendar.lunch.length === 2 ? [minutesOf(s.calendar.lunch[0]), minutesOf(s.calendar.lunch[1])] : null;
+  const lunch = l && l[0] != null && l[1] != null ? [{ start: at(l[0]), end: at(l[1]), title: 'Lunch', lunch: true }] : [];
+  const next = [...bl.filter((b) => b.start > now && !b.done), ...(bl.length ? lunch.filter((x) => x.start > now) : [])].sort((a, b) => a.start - b.start);
+  return { cur, next, none: !bl.length };
+}
+const piLine = (s) => { const p = s.pi ?? {}; if (!p.busy) return 'pi idle'; const t = (p.today ?? []).filter((h) => h.status === 'running').at(-1); return t ? `pi working: ${clip(t.task, 70)}` : 'pi working'; };
+const nextLine = (next, n = 2) => next.slice(0, n).map((b) => `${hm(b.start)} ${clip(b.title, 40)}`).join(' · ');
+const link = (label, page, tab = null) => ({ label, page, ...(tab ? { tab } : {}) });
+/** Which of FOCUS the card holds, or 'calm'. */
+export function focusOf(s) {
+  if (s.settingsProblem) return 'settings';
+  if (s.approval) return 'handoff';
+  if ((s.pending ?? []).length) return 'question';
+  if ((s.selfCheck?.problems ?? []).length) return 'selfcheck';
+  if (s.stood) return 'stood';
+  return 'calm';
+}
+function blockCard(s, d, withNext) {
+  if (d.none) return { title: 'Now', focus: true, headline: 'No plan for today', note: piLine(s) };
+  if (!d.cur) return { title: 'Now', focus: true, headline: 'No block now', note: [d.next.length ? `next: ${nextLine(d.next, withNext ? 2 : 1)}` : 'nothing more planned today', piLine(s)].join(' · ') };
+  const b = d.cur, left = Math.max(0, Math.round((b.end - s.now) / 60000));
+  return { title: 'Now', focus: true, chip: { text: `${hm(b.start)} to ${hm(b.end)}`, tone: 'accent' }, headline: clip(b.title, 80), bar: Math.min(100, Math.max(0, Math.round(((s.now - b.start) / (b.end - b.start)) * 100))),
+    note: [`${dur(left)} left`, withNext && d.next.length ? `next: ${nextLine(d.next)}` : '', piLine(s)].filter(Boolean).join(' · ') };
+}
+function focusCard(s, kind, d) {
+  if (kind === 'settings') return { title: "Requests are refused: the settings can't be used", tone: 'amber', focus: true, note: s.settingsProblem, link: link('Settings → Files', 'settings', 'files') };
+  if (kind === 'handoff') return { ...approvalPanel(s), focus: true };
+  if (kind === 'question') { const q = s.pending; return { title: 'Waiting for your answer', tone: 'amber', focus: true, headline: clip(q[0].brief, 160), note: [q[0].at ? `asked ${hm(q[0].at)}` : '', q.length > 1 ? `and ${plural(q.length - 1, 'more question')}` : '', 'asked again when your next exchange ends'].filter(Boolean).join(' · '), link: link('Day → Plan', 'day', 'plan') }; }
+  if (kind === 'selfcheck') return { ...selfCheckPanel(s), focus: true, link: link('Systems → This Mac', 'systems', 'mac') };
+  if (kind === 'stood') return { title: 'Stood down', tone: 'grey', focus: true, headline: 'Nothing is said or shown unasked.', note: 'What would be waits in the quiet queue. Your next request, spoken or typed, ends it.' };
+  return blockCard(s, d, false);
+}
+function nowPage(s) {
+  const kind = focusOf(s), d = doingNow(s), t = ledgerTotals(s), f = footprint(s.reading, s.roles), l = localState(s), c = s.chooser;
+  const pending = s.pending ?? [], queue = s.queue ?? [], open = s.openItems ?? [];
+  const doing = kind === 'calm' ? null : (() => { const card = blockCard(s, d, true); return { ...card, title: 'Doing', focus: false, chip: undefined, note: card.chip ? `${card.chip.text} · ${card.note}` : card.note }; })();
+  const answering = { title: 'Answering', headline: s.answering ?? '', sub: [c ? `thinking ${c.thinking}` : '', s.localChosen ? 'on this Mac' : s.reach && s.reach !== 'not signed in' ? `through ${s.reach}` : ''].filter(Boolean).join(' · '),
+    note: `Voice: ${voiceName(s)} · local model ${l.word}`, link: link('Choose the model →', 'systems', 'models') };
+  const waits = [
+    ...(s.approval ? [{ text: '1 hand-off for your send', sub: kind === 'handoff' ? 'above' : '', ...(kind === 'handoff' ? {} : { link: link('Systems → Pi', 'systems', 'pi') }), tone: 'amber' }] : []),
+    ...(pending.length ? [{ text: plural(pending.length, 'question') + ' for your answer', sub: pending[0].at ? `since ${hm(pending[0].at)}` : '', link: link('Day →', 'day', 'plan'), tone: 'amber' }] : []),
+    ...(queue.length ? [{ text: `${num(queue.length)} held in the quiet queue`, sub: 'given when you next speak', link: link('Day →', 'day', 'plan') }] : []),
+    ...(open.length ? [{ text: plural(open.length, 'open item'), sub: open[0].day ? `oldest ${shortDay(open.map((i) => i.day).filter(Boolean).sort()[0])}` : '', link: link('Day →', 'day', 'items') }] : []),
+  ];
+  const needs = !!(s.approval || pending.length);
+  const waiting = { title: 'Waiting', compact: true, ...(needs ? {} : { headline: 'Nothing needs you.' }), items: waits.filter((w) => needs || !w.tone) };
+  const line = lastLineOf(s.lines?.spoken, s.lines?.shown), w = s.lastWords;
+  const heard = { title: 'Last heard', ...(line ? { headline: `“${clip(line.text, 220)}”`, sub: `${s.name || 'Jarvis'}, ${hm(line.at)} · ${line.how}` } : { headline: 'Nothing said yet.' }),
+    note: w?.text ? `${w.typed ? 'Typed' : 'Heard'}, ${hm(w.at)}: “${clip(w.text, 160)}”` : '' };
+  const left = `Left this Mac today: ${plural(t.out.length, 'request')} to ${s.providerLabel ?? 'Anthropic'}, ${t.caps ? plural(t.caps, 'screen capture') : 'no screen captures'} · ${num(t.mac.length)} answered on this Mac.`;
+  const sc = s.selfCheck ?? {}, scLine = !Number.isFinite(sc.at) ? 'Self-check: not run yet.' : (sc.problems ?? []).length ? `Self-check ${hm(sc.at)}: ${plural(sc.problems.length, 'problem')}.` : `Self-check ${hm(sc.at)}: all well.`;
+  const memory = `Jarvis's memory: ${footprintLine(f)}.`;
+  const calm = kind === 'calm';
+  return {
+    focus: focusCard(s, kind, d),
+    grid: [doing, answering, waiting, heard].filter(Boolean),
+    below: calm ? [
+      { title: 'Next', items: d.next.slice(0, 5).map((b) => ({ text: clip(b.title, 120), sub: `${hm(b.start)} to ${hm(b.end)}`, tone: b.lunch ? 'quiet' : '' })), note: d.next.length ? '' : d.none ? 'No plan for today.' : 'Nothing more planned today.', link: link('Day → Plan', 'day', 'plan') },
+      { title: 'Footprint', headline: footprintLine(f), sub: "Jarvis's memory, all its parts together", link: link('By part: Systems → This Mac', 'systems', 'mac') },
+    ] : [],
+    foot: [{ text: left, link: link('Privacy →', 'privacy', 'today') }, { text: scLine }, ...(calm ? [] : [{ text: memory, link: link('Systems → This Mac', 'systems', 'mac') }])],
+  };
+}
+
+/** What needs him, counted: the sidebar's and the tabs' amber counts. */
+export function needsYou(s) {
+  const q = (s.pending ?? []).length, old = s.oldFacts?.due ? (s.oldFacts.items ?? []).length : 0, sc = (s.selfCheck?.problems ?? []).length, h = s.approval ? 1 : 0, set = s.settingsProblem ? 1 : 0;
+  return { groups: { now: 0, day: q + old, systems: h + sc, privacy: 0, settings: set }, tabs: { plan: q, remembered: old, pi: h, mac: sc, files: set } };
+}
+const BADGE = { pi: (n) => `${num(n)} waiting`, files: () => '1 problem', mac: (n) => `${num(n)} to look at` };
+
+const BUILDERS = { now: { '': nowPage }, day: { plan: dayPlan, items: dayItems, handover: dayHandover, remembered: dayRemembered }, systems: { models: systemsModels, voice: systemsVoice, pi: systemsPi, tools: systemsTools, mac: systemsMac }, privacy: { today: privacyToday, modes: privacyModes, guarantees: privacyGuarantees }, settings: { files: settingsFiles, values: settingsValues, keys: settingsKeys, about: settingsAbout } };
+
+/** One page: an entry of the sidebar and one of its tabs (its first when none or an unknown one is asked), from the
+ *  snapshot `s`. Never throws: a part that fails says so on the page. */
+export function buildPage(id, s, tab = null) {
+  const page = PAGES.includes(id) ? id : 'now';
+  const tabs = TABS[page], t = tabs.includes(tab) ? tab : tabs[0] ?? null;
   let body;
-  try { body = BUILDERS[page](s); } catch (e) { body = { columns: [[{ title: TITLES[page], note: `This page couldn't be built: ${clip(e?.message ?? e, 120)}` }]] }; }
-  return { id: page, title: TITLES[page], nav: PAGES.map((p) => ({ id: p, title: TITLES[p] })), header: header(s), timed: TIMED.has(page), ...body };
+  try { body = BUILDERS[page][t ?? ''](s); } catch (e) { body = { columns: [[{ title: t ? TAB_TITLES[t] : TITLES[page], note: `This page couldn't be built: ${clip(e?.message ?? e, 120)}` }]] }; }
+  let need = { groups: {}, tabs: {} }; try { need = needsYou(s); } catch { /* the counts are left out */ }
+  const items = (s.openItems ?? []).length;
+  return {
+    id: page, tab: t, title: TITLES[page], lead: LEADS[page] ?? '',
+    nav: PAGES.map((p, i) => ({ id: p, title: TITLES[p], key: `⌘${i + 1}`, count: need.groups[p] || 0 })),
+    tabs: tabs.map((x) => { const n = need.tabs[x] || 0; return { id: x, title: TAB_TITLES[x], badge: n ? (BADGE[x] ?? num)(n) : x === 'items' && items ? num(items) : '', tone: n ? 'amber' : '' }; }),
+    header: header(s), timed: TIMED.has(pageKey(page, t)), ...body,
+  };
 }

@@ -132,8 +132,8 @@ for (const p of ['we have company', "we're alone again", 'we are alone again', '
 // ---- 6. Mission Control: a Company box; private titles refused while it is on
 {
   const base = { now: Date.now(), ledger: [], privateItems: { todos: 2, notes: 1 } };
-  const box = (s) => pageFor('privacy', s).columns[1].find((b) => b.title === 'Private mode');
-  const comp = (s) => pageFor('privacy', s).columns[1].find((b) => b.title === 'Company');
+  const box = (s) => pageFor('privacy', s, 'modes').columns[0].find((b) => b.title === 'Private mode'); // round 3, item 5: Privacy → Private, company, masking
+  const comp = (s) => pageFor('privacy', s, 'modes').columns[0].find((b) => b.title === 'Company');
   assert.deepEqual(box(base).actions.map((a) => a.act), ['show_private']);
   const on = { ...base, company: true, companyEnabled: true };
   assert.equal(box(on).actions, undefined, 'no "Show them here" while there is company');

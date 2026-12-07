@@ -156,3 +156,20 @@ console.log('speaker beat variety: passed');
   { const { sp } = make(); sp.enable(); await tick(); assert.equal(sp.whole(sp.mark()), undefined, 'a mark of no voice: nothing said'); }
 }
 console.log('speaker, said in full: passed');
+
+// Round 3, item 5: onSaid hears each sentence handed to a voice (Mission Control's "Last heard"), company's neutral line
+// marked neutral, and never a beat.
+{
+  made.length = 0;
+  const heard = [];
+  const sp = createSpeaker({ emit: () => {}, MacVoice: FakeVoice, beatPhrases: ['On it.'], onSaid: (id, s, neutral) => heard.push([id, s, neutral]) });
+  sp.enable(); await tick();
+  const r = sp.start(); r.beat(); r.say('Epoch 40 of 60.'); r.say('The loss is falling.'); r.end();
+  assert.deepEqual(heard, [[r.id, 'Epoch 40 of 60.', false], [r.id, 'The loss is falling.', false]], 'the sentences, not the beat');
+  heard.length = 0;
+  const co = createSpeaker({ emit: () => {}, MacVoice: FakeVoice, beatPhrases: [], screen: () => 'Something for you on screen.', onSaid: (id, s, neutral) => heard.push([s, neutral]) });
+  co.enable(); await tick(); const c = co.start(); c.say('The grant report is due Friday.'); c.say('And the poster.');
+  assert.deepEqual(heard, [['Something for you on screen.', true]], 'company: its neutral line, once, marked');
+  assert.doesNotThrow(() => { const q = createSpeaker({ emit: () => {}, MacVoice: FakeVoice }); q.enable(); }, 'onSaid is optional');
+}
+console.log('speaker, what was said: passed');

@@ -172,8 +172,8 @@ try {
   assert.doesNotMatch(descOf(anthropic.bodies.at(-1), 'more_tools'), /draw \(/);
   assert.deepEqual(sessionFile().core, [...CORE, 'draw']);
   // what was sent, on the Tools page
-  tell({ type: 'mission_open', page: 'tools' }); await sleep(1000);
-  const tp = out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.id === 'tools').at(-1)?.msg.page;
+  tell({ type: 'mission_open', page: 'systems', tab: 'tools' }); await sleep(1000); // round 3, item 5: Systems → Tools
+  const tp = out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.tab === 'tools').at(-1)?.msg.page;
   assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[0].v, /^28 tools, about [\d,]+ tokens$/);
   assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[1].v, /^19 tools, about [\d,]+ tokens$/);
   // ---- a title where an id is expected (the owner's 2b): one open to-do with it, taken; two, or a private one, not

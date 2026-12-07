@@ -1,5 +1,6 @@
 /* Mission Control (feature 21, part b): the artboards' colours and sizes, in the system's fonts. Square corners;
-   controls at least 44 points high. */
+   controls at least 44 points high. Round 3, item 5: calm (no boxes but the focus card: a section is a label and a thin
+   line), layered (sidebar, tabs, fold-outs), amber only for what needs him, and no motion. */
 :root {
   --ground: #06090F; --panel: #0B1118; --sel: #101922; --line: #2A333B; --text: #F2F7FB; --quiet: #B4C2CE;
   --accent: #62D5F8; --amber: #F7C078; --grey: #6B7B88;
@@ -15,7 +16,7 @@ button { font: inherit; }
 .brand-name { font-weight: 650; font-size: 17px; }
 .brand-sub { font: 400 12px var(--mono); color: var(--quiet); }
 #nav { list-style: none; margin: 0; padding: 0; }
-#nav button { display: block; width: 100%; min-height: 44px; padding: 0 20px; text-align: left; background: transparent; border: 0; border-left: 2px solid transparent; color: var(--quiet); cursor: pointer; }
+#nav button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 20px; text-align: left; background: transparent; border: 0; border-left: 2px solid transparent; color: var(--quiet); cursor: pointer; }
 #nav button:hover { color: var(--text); }
 #nav button[aria-current="page"] { background: var(--sel); color: var(--text); border-left-color: var(--accent); }
 #nav button:focus-visible, .btn:focus-visible, .close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -32,8 +33,44 @@ h1.title { margin: 0; font-size: 26px; font-weight: 650; }
 .lead { margin: 4px 0 16px; color: var(--quiet); }
 .cols { display: grid; gap: 16px; align-items: start; }
 .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.panel { background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.panel.amber { border-color: var(--amber); }
+.panel { border-top: 1px solid var(--line); padding: 12px 0 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.panel.amber { border-top-color: var(--amber); }
+.panel.focus { background: var(--panel); border: 1px solid var(--line); padding: 16px 18px; margin-top: 4px; }
+.panel.focus.amber { border-color: var(--amber); }
+.headline { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.headline.large { font-size: 24px; font-weight: 600; }
+.meter { height: 4px; background: var(--line); }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.panel.compact ul.items { gap: 0; }
+.panel.compact ul.items li { align-items: center; padding-top: 0; }
+.panel.compact .item-sub { display: inline; margin: 0 0 0 10px; }
+.grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 18px; gap: 18px 28px; }
+.foot { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 6px; display: flex; flex-direction: column; }
+.foot .note { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+button.link { min-height: 44px; padding: 0 4px; background: transparent; border: 0; color: var(--accent); font-size: 13px; cursor: pointer; text-align: left; }
+button.link:hover { text-decoration: underline; }
+button.link:focus-visible, .tabrow button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tabrow { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 16px; flex-wrap: wrap; }
+.tabrow button { min-height: 44px; padding: 0 14px; background: transparent; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--quiet); cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.tabrow button:hover { color: var(--text); }
+.tabrow button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.badge { font: 500 11px var(--mono); color: var(--quiet); }
+.badge.amber { color: var(--amber); }
+#nav .nt { flex: 1; }
+#nav .count { font: 600 11px var(--mono); color: var(--amber); }
+#nav .key { font: 400 11px var(--mono); color: var(--grey); }
+details > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: "+"; font: 500 13px var(--mono); color: var(--grey); width: 12px; flex: none; }
+details[open] > summary::before { content: "−"; }
+details.more { border-top: 1px solid var(--line); }
+details.more > div { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
+details.item-more > summary { min-height: 36px; }
+details.item-more > p { margin: 0 0 4px 22px; }
+.guar details { border-top: 1px solid var(--line); }
+.guar details:first-child { border-top: 0; }
+.guar summary .gt { flex: 1; }
+.guar details > p { margin: 0 0 10px 52px; }
 .panel h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--quiet); display: flex; gap: 8px; align-items: center; }
 .chip { font: 500 11px var(--mono); letter-spacing: 0; text-transform: none; padding: 1px 6px; border: 1px solid var(--line); color: var(--quiet); }
 .chip.accent { border-color: var(--accent); color: var(--accent); } .chip.amber { border-color: var(--amber); color: var(--amber); }
@@ -66,10 +103,7 @@ table.ledger td { border-bottom: 1px solid var(--line); padding: 6px 8px 6px 0; 
 table.ledger td:first-child, table.ledger td:last-child { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .words { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .words li { font: 400 12.5px var(--mono); border: 1px solid var(--line); padding: 3px 8px; }
-ol.guar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-ol.guar li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
-ol.guar li:first-child { border-top: 0; padding-top: 0; }
-.gn { font: 500 13px var(--mono); color: var(--quiet); }
+.gn { font: 500 13px var(--mono); color: var(--quiet); width: 30px; flex: none; }
 .bars { display: flex; flex-direction: column; gap: 6px; }
 .bar { display: grid; grid-template-columns: 80px 1fr 48px; gap: 10px; align-items: center; font-size: 13px; }
 .bar i { display: block; height: 8px; background: var(--accent); }
