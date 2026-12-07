@@ -1378,6 +1378,38 @@ Looked at:
     `mission-run` (every entry and tab, the timers, Footprint from a reading: no request, no ledger line, nothing
     written).
 
+### Sentence shapes (round 3, item 6, 2026-12-07, `shapes`)
+
+Before: reinstall from `round-2`. In settings.json, inside `"understanding"`, `"learnShapes": "ask"` for checks 1 to 5
+(the default, so it may be left out), then `"quiet"` for 6. Use made-up to-dos.
+
+Said:
+
+1. **Taught.** Say "Put the poster printing on my calendar tomorrow from 9 to 10." You should see: the model's change
+   shown for your yes ("Book "poster printing" tomorrow from 09:00 to 10:00?"). Say yes. Then: "Shall I take "put the …
+   on my calendar …" as booking a block from now on?" Say yes: "Done. I'll take it that way from now on."
+2. **Taken by its shape.** Say "Put the seminar slides on my calendar on Friday from 2 to 3." You should see: the
+   change shown at once, with no "thinking" and no line in "What left the Mac today?". Say yes: booked.
+3. **Two noes.** Say two more sentences in that shape and say no to each. After the second: "You've said no to "put the
+   … on my calendar …" twice, so I won't take it that way again." A third sentence in that shape goes to the model.
+4. **Declined.** Teach another shape ("Block Thursday from 9 to 11 for the grant narrative.") and say no to "Shall I
+   take …?". A sentence in that shape still goes to the model, and the question isn't asked again for that shape.
+5. **The local model.** Say "use the local model", then "Drop the reading list, it is off the table." about a made-up
+   to-do; yes, then yes to keep the shape. "Drop the …, it is off the table." about another made-up to-do: shown at
+   once; Systems → Models' last request is still the first one. Say "use Claude".
+
+Looked at:
+
+6. **Quiet.** With `"learnShapes": "quiet"`, teach one: no "Shall I take …?" question.
+7. **Mission Control.** Settings → Keys and wordings, "Your sentence shapes": each with "…" and "[when]", its action and
+   its uses. Forget one (asked first): it is gone, and a sentence in its shape goes to the model.
+8. **Off.** With `"learnShapes": "off"`: a sentence in a kept shape goes to the model; nothing new is kept. A wrong
+   value (`"sometimes"`) refuses requests until it is fixed.
+9. **Nothing of your words kept.** Open `~/Documents/roamies-pi/shapes.json`: only frames ("put", "the", a blank…),
+   never a title or a time. Automated: `shapes.test` (the rules, the fit, the counts, the replay) and `shapes-run`
+   (both routes: taught after a yes, taken with no request and no ledger line, two noes, quiet, Forget writing only
+   shapes.json, off).
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

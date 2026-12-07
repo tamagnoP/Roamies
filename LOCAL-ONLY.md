@@ -841,9 +841,10 @@ running behind it.
   | Stop pi now | the same as Stop |
   | Dealt with, Let go | closes an open item, one ticked line in today's note, as today |
   | Forget | removes one remembered fact, after a yes in the window |
-  | Keep | on the old facts' box: brings a fact set aside back, or keeps a lasting one off the list for 90 days; writes memory.json only (the owner, 2026-11-30; one of guarantee 11's three controls of their own, see "Memory") |
+  | Keep | on the old facts' box: brings a fact set aside back, or keeps a lasting one off the list for 90 days; writes memory.json only (the owner, 2026-11-30; one of guarantee 11's four controls of their own, see "Memory") |
+  | Forget, on a sentence shape | takes it out of `shapes.json` after the page's confirmation, and nothing else (round 3, item 6; one of guarantee 11's four controls of their own, see "Sentence shapes") |
   | Say a test line | says one fixed line ("This is how I sound. …") |
-  | Use, Off / Low / Medium / High | the chooser, under Systems → Models (round 3, item 3, step 1; one of guarantee 11's three controls of their own, see "Choosing the model"): the same as the menu's Model list and Thinking; writes `state.json` only (`models.chosen`, `models.thinking`) |
+  | Use, Off / Low / Medium / High | the chooser, under Systems → Models (round 3, item 3, step 1; one of guarantee 11's four controls of their own, see "Choosing the model"): the same as the menu's Model list and Thinking; writes `state.json` only (`models.chosen`, `models.thinking`) |
   | Show them here | shows the private to-dos' and notes' titles in this window only; hidden again on Hide them, when the window closes, or when a call starts (the microphone check `quietInCalls` uses, whether or not that setting is on) |
   | Open …, Show in Finder | Roamies' own files by name only, through `checkOwnOpen` in safety.mjs: settings.json and the reference (opened in their app), LOCAL-ONLY.md (shipped beside the sidecar), the logs and pi's records folders and the day's note (shown in Finder only) |
   | Copy | the undo command of the last hand-off that can edit. Roamies never runs it (guarantee 2) |
@@ -1555,7 +1556,7 @@ take. At most 50 are kept, the oldest unused dropped first.
 - **Where:** `state.json`, `"wordings"`: the words, the action, when learned, how often used; `"wordingsAsked"`: the
   keys of the wordings asked about in the last 30 days.
 - **Mission Control:** Settings → Keys and wordings, "Your wordings", each with Forget (asked first). That control has no bubble, phrase
-  or tool for a twin: it takes the wording out of `state.json` and does nothing else (one of guarantee 11's three controls of their own).
+  or tool for a twin: it takes the wording out of `state.json` and does nothing else (one of guarantee 11's four controls of their own).
 - **Recorded:** `meaning {action, by}` (by: exact, near, alternative, learned), `meaning_unsure {why}`,
   `phrase_tool {tool}`, `wording_asked {action, yes}`, `wording_learned {action}`, `wording_used {action}`,
   `wording_forgotten {action}`. Never the words.
@@ -1570,6 +1571,45 @@ take. At most 50 are kept, the oldest unused dropped first.
   refuses requests until it is fixed.
 - `privateTitles` (item 6, step 5): `true` or `false` (default). `true`: the private to-dos' titles go into the word
   list too. A wrong value leaves them out (the default), with the start-up line naming it.
+- `learnShapes` (round 3, item 6): `"ask"` (default), `"quiet"` or `"off"`, for the sentence shapes below; `learn`
+  stays for the wordings only. It protects too: a wrong value refuses requests until it is fixed.
+
+**Sentence shapes** (round 3, item 6, the owner's yes of 2026-12-07; `shapes.mjs`). When the model chose one change to
+a to-do or the calendar (`remember_commitment`, `update_commitment` done or dropped, `schedule_block`, `move_block`,
+`unschedule_block`), and nothing else, in a request you typed or said (no picture, no marked area, not an answer to a
+question, not private), the change was shown for your yes, you said yes and it ran, Roamies keeps the shape of your
+sentence: its words in order, with two blanks.
+
+- **[when]:** a run of day, time and length words ("tomorrow from 9 to 10", "an hour"). Code places them, as always.
+- **[text]:** the to-do's title or the new entry's words. Never kept.
+- **Only when code's replay gives the same call.** Before it runs, code replays the shape on your sentence; the tool,
+  the to-do, the day, the time and the length must be the call you said yes to, or nothing is kept (so a call whose
+  words aren't yours, or whose times are in another form, isn't learned).
+- **Never:** frame words holding a number outside [when], a to-do's title or a word on your masking list; more than
+  12 frame words, or fewer than two, or only small words; anything with company or stood down.
+
+From then on, a sentence that fits a shape ("Put the conference poster on my calendar on Monday from 2 to 3." for
+"put the … on my calendar [when]") is done by code with no model: after the fixed phrases, the meaning table, your
+wordings, the missing piece and code's own requests, and before the model, on both routes. It is **always shown for
+your yes**, with code's question, and makes no request and no ledger line. Two shapes that fit differently, a to-do
+that isn't there, or a time code would ask about: the sentence goes to the model, as before. Your yes and no to each
+shape are counted (counts only); **two noes forget it**, with one line: "You've said no to "put the … on my calendar
+…" twice, so I won't take it that way again."
+
+- **Asking first:** with `"ask"`, after the change: "Shall I take "put the … on my calendar …" as booking a block from
+  now on?" A no, or no answer, keeps nothing, and the same shape isn't offered again for 30 days (only a key of it is
+  kept). `"quiet"`: kept without asking. `"off"`: none kept, and those kept aren't used.
+- **Where:** `shapes.json`, beside `state.json` (`~/Documents/roamies-pi`): `"shapes"` (the frame, the tool, the
+  status, when learned, uses, yeses and noes) and `"asked"` (the keys declined in the last 30 days). At most 50, the
+  oldest unused dropped first.
+- **Mission Control:** Settings → Keys and wordings, "Your sentence shapes", shown with "…" for [text] and "[when]"
+  for a time, its action and its uses, each with Forget (asked first). Forget takes the shape out of `shapes.json` and
+  does nothing else (guarantee 11's fourth control of its own).
+- **Recorded:** `shape_learned {tool}`, `shape_used {tool, answer}`, `shape_forgotten {tool, by}` (Forget, or two
+  noes), `shape_asked {tool, yes}`, `shape_did {tool, by, ok, args}` on Claude's route (the times only, as `code_did`),
+  `shape_conflict {}`. Never the words.
+- **Measured** (bench set L, 2026-12-07): eight pairs and six near misses. The local route: 7 of 8 taught and 7 of 8
+  taken by their shape, all saved right; Claude's route: 6 of 8 and 6 of 8; no near miss taken on either.
 
 ### The hearing (the owner's second queue, item 6, step 5, 2026-12-01)
 
@@ -1768,7 +1808,7 @@ decided by code (`facts.mjs`). Nothing here makes a request or sends anything.
   many"), the facts saved over 60 days ago and not sent for 60 days, and look-alike pairs. It shows from the 1st of
   each month, or 30 days after it was last gone through (nothing left on it), and at once the first time. **Keep**
   brings a fact set aside back, without its tie; a kept fact isn't listed again for 90 days. It writes memory.json
-  only, sends nothing and makes no request (one of guarantee 11's three controls of their own). **Forget** deletes for good, after
+  only, sends nothing and makes no request (one of guarantee 11's four controls of their own). **Forget** deletes for good, after
   a yes in the window.
 - **Open items** get the same rules: the names on disk, no new one about testing, and an existing one about testing
   marked (not handed over; asked about at the next evening review, Keep it or Let it go). An item whose date has
@@ -2906,7 +2946,7 @@ in step 4; nothing of it is built, and a `"venice:…"` entry is refused.
   | `thinkingEffort` | `"medium"` | The level a thinking phrase asks for, one request at a time (`"low"`, `"medium"` or `"high"`), under the ceiling and never below the everyday level. |
 
 - **`state.json` → `models`:** `chosen` and `thinking`, written only by the chooser: Mission Control's Systems → Models
-  (one of guarantee 11's three controls of their own), the menu's Model and Thinking, and the phrases. A choice
+  (one of guarantee 11's four controls of their own), the menu's Model and Thinking, and the phrases. A choice
   settings.json no longer lists falls back to `default`; the line ("Claude Sonnet 5.5 isn't among models.choices in
   settings.json any more, so Claude Haiku 5.5 answers now.") is said once, before the next reply, and `state.json`
   then holds the default (logged `model_fell_back`).
