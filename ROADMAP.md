@@ -3346,6 +3346,19 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   data) in `~/Documents/roamies-reports/roamies-design/project/mission-round-3/`, outside the repository, with
   screenshots. Waits for his yes on 7 questions, including when to build it. Report
   `2026-12-07_1206_round-3-item-5-plan-mission-control-tidier.md`.
+- **2026-12-07, round 3, item 5 accepted, with his answers** (the owner). He looks at the mock-up and sends remarks;
+  item 5 is built only after item 6's plan, with them. 1: Now, Day, Privacy, Settings as proposed; "Helpers" becomes
+  "Systems". 2: Doing = the calendar's block now and pi's task; Jarvis's own state stays in the header. 3: Last heard:
+  lines said aloud and lines only shown, marked "shown"; his own last words under it, as "Heard", with their time. 4:
+  the focus order: a settings fault that refuses requests first, then a hand-off waiting for Send, a question, a
+  self-check problem, stood down. 5: ⌘1 to ⌘5 and the arrows. 6: built after item 6's plan. 7: the Mac's memory, disk
+  and swap move to Systems → This Mac, with "Footprint": Jarvis's total memory as one number on Now's bottom line; under
+  Systems → This Mac the breakdown by part (the shell, the sidecar, the claude program, the hearing helper, the voice
+  helper, the local model's server when loaded, and the pages' web content if the shell can attribute it, said so if
+  it can't); measured by the shell from macOS for its own processes and those it or the sidecar started, at its usual
+  reading; no model request, nothing leaves the Mac, no new control; a plain note when the local model is loaded, with
+  what it holds. His Mac at rest, for reference: shell 91 MB, sidecar 135 MB, claude program 127 MB, hearing 34 MB,
+  voice helper 375 MB.
 - **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
   that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
   blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
