@@ -1322,6 +1322,9 @@ model listed, Haiku the default, thinking low as before). For 6, add `"local"` t
     is refused aloud ("The local model is chosen, so I didn't sign in to Anthropic. Say "use Claude" first.") and
     "What left the Mac today?" counts nothing new for Anthropic. Say "use Claude": the memory pass of the
     conversation you ended runs then. Run on both ways in: `local-held-run`.
+11. **pi's line** (the owner, 2026-12-07). With the local model chosen, ask for a hand-off to pi.
+    You should see: the Send bubble has the line "pi uses its own provider, which Roamies doesn't set." Say "use
+    Claude" and ask again: the line is gone. Automated: `pi.test`.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

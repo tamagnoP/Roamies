@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { codeReference, createPi, describeStep, forVoice, gateTools, isAppName, isDontSend, isSend, loadSettings, messageText, projectProblem, REMOVED, snapshot, macVoice } from '../pi.mjs';
+import { codeReference, createPi, describeStep, forVoice, gateTools, isAppName, isDontSend, isSend, loadSettings, messageText, PI_OWN_PROVIDER, projectProblem, REMOVED, snapshot, macVoice } from '../pi.mjs';
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-home-')));
 const dir = path.join(home, 'Documents', 'roamies-pi');
@@ -78,8 +78,9 @@ const said = [], told = [], asked = [];
 let lastResolve = null; // the open Send bubble's own answer, as the overlay would give it
 let answer = 'yes'; // what the Send bubble gets: 'yes' (Send), null (Don't send), or a function for by-voice
 const updates = []; let taskSaid = ''; // feature 41: the updates asked for, and his words for the task
+let localNow = false; // round 3, item 3: the local model chosen
 const pi = createPi({
-  home, userName: 'Tiago', shell: '/bin/sh',
+  home, userName: 'Tiago', shell: '/bin/sh', localChosen: () => localNow,
   say: (t) => said.push(t), tell: (t, v) => told.push({ t, v }),
   update: (w) => { const d = w.digest(); updates.push(d); w.given(d, 'said'); }, taskWords: () => taskSaid,
   ask: (q, signal) => new Promise((resolve) => {
@@ -412,6 +413,15 @@ const records = () => fs.readdirSync(path.join(dir, 'log')).sort().map((f) => fs
   await tool('ask_pi').execute({ prompt: 'auto six for Zorbina Quell', mode: 'read' }, {}); await settled();
   assert.match(asked.at(-1).placeholder, /^Asking pi in 0\.05 s/); assert.ok(!/isn't masked/.test(asked.at(-1).placeholder));
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(base));
+  // round 3, item 3 (the owner, 2026-12-07): while the local model is chosen the bubble says pi has its own provider;
+  // otherwise it doesn't
+  assert.ok(!asked.at(-1).placeholder.includes(PI_OWN_PROVIDER));
+  localNow = true; answer = 'yes';
+  await tool('ask_pi').execute({ prompt: 'auto seven', mode: 'read' }, {}); await settled();
+  assert.match(asked.at(-1).placeholder, /\npi uses its own provider, which Roamies doesn't set\.\n/);
+  await tool('ask_pi').execute({ prompt: 'edit seven', mode: 'edit' }, {}); await settled();
+  assert.ok(asked.at(-1).placeholder.includes(`\n${PI_OWN_PROVIDER}\n`));
+  localNow = false;
   // feature 41: no code-worded progress line repeats a command any more; an update is asked for only when something
   // changed since the last one, with the task in his words
   answer = 'yes'; told.length = 0; updates.length = 0;

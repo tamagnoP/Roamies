@@ -2882,7 +2882,8 @@ in step 4; nothing of it is built, and a `"venice:…"` entry is refused.
     Claude" first."); storing a key makes no request and is allowed;
   - below all of them, the network guard refuses Anthropic's host while the local model is chosen (`net_refused`).
   Each job held is logged once per choice, `claude_held {job}` (reply, warm-up, side, fold, memory, piUpdate,
-  piSummary, handover, sign-in). pi's own requests go to pi's own provider, by pi's settings, and are not Roamies'.
+  piSummary, handover, sign-in). pi's own requests go to pi's own provider, by pi's settings, and are not Roamies'; the
+  Send bubble says so in one line, "pi uses its own provider, which Roamies doesn't set." (the owner, 2026-12-07).
   `test/local-held-run.test.mjs` runs the real sidecar both ways in (a key, the claude program) and counts every
   request that reaches a stand-in Anthropic.
 - **Thinking:** the level chosen, else `models.thinking`, under the ceiling, for every model of Claude's that can

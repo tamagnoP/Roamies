@@ -1012,7 +1012,11 @@ export async function tellResult(r, { voiceOn, summarise, show, speak, played, p
   if (voiceOn && r.notice) { await played(); speak(r.notice); }
 }
 
-export function createPi({ home = os.homedir(), userName = 'the user', hold = () => {}, say = () => {}, tell = () => {}, onDone = null, update = null, taskWords = () => '', ask, askYesNo = null, question = null, retext = () => {}, log = () => {}, onChange = () => {}, company = () => false, micFree = () => false, spawnImpl = spawn, shell = process.env.SHELL || '/bin/zsh', sandboxExec = SANDBOX_EXEC, volumes = VOLUMES, now = () => Date.now(), leftoversTmp = os.tmpdir(), leftoversSpawnSync = spawnSync } = {}) {
+/** The Send bubble's line while the local model is chosen (the owner, 2026-12-07). */
+export const PI_OWN_PROVIDER = "pi uses its own provider, which Roamies doesn't set.";
+const tryLocal = (f) => { try { return f() === true; } catch { return false; } };
+
+export function createPi({ home = os.homedir(), userName = 'the user', hold = () => {}, say = () => {}, tell = () => {}, onDone = null, update = null, taskWords = () => '', ask, askYesNo = null, question = null, retext = () => {}, log = () => {}, onChange = () => {}, company = () => false, micFree = () => false, localChosen = () => false, spawnImpl = spawn, shell = process.env.SHELL || '/bin/zsh', sandboxExec = SANDBOX_EXEC, volumes = VOLUMES, now = () => Date.now(), leftoversTmp = os.tmpdir(), leftoversSpawnSync = spawnSync } = {}) {
   let job = null; // the hand-off pi is working on
   const openLeftovers = new Set(); // feature 24: hand-off folders not yet removed (leftovers.mjs)
   let last = null; // the one before: { prompt, mode, project, status, reply, at }
@@ -1320,6 +1324,9 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         // only), and such a hand-off is never sent by the countdown.
         const listed = settings.masking === false ? 0 : listedCount(text, cleanMask(settings.mask, { maxEntries: settings.limits.maskEntries }).entries);
         if (listed) notes.push(`⚠ pi isn't masked: ${listed} word${listed === 1 ? '' : 's'} on your masking list ${listed === 1 ? 'is' : 'are'} in this prompt.`);
+        // Round 3, item 3 (the owner's answer, 2026-12-07): while the local model is chosen nothing of Roamies' goes to
+        // Anthropic, but pi talks to the provider in its own settings, so the bubble says so.
+        if (tryLocal(localChosen)) notes.push(PI_OWN_PROVIDER);
         const { ok, by } = await approve({ prompt: text, mode: m, project: settings.project, followUp: cont, dir: settings.dir, notes, auto: !kept && m === 'read' && !unconfined && !listed ? settings.autoSendReadOnly : 0, limits: settings.limits, kept, task, sandboxed: settings.sandbox ? !!box : false, yesByVoice: settings.editYesByVoice === true, listed }, signal);
         if (!ok) { log('pi_declined', { mode: m }); return { ok: false, mode: m, project: settings.project }; }
         start({ prompt: text, mode: m, project: settings.project, followUp: cont, settings, by, snap, box, task });

@@ -636,7 +636,7 @@ const pi = createPi({
   userName, ask, hold: (seconds, why) => watchdog.hold(seconds, why), // Local-only build (the watchdog): git that blocks the loop is announced first
   // Feature 22: the Send bubble and the folder question are said, get an answer window, and are kept when unanswered.
   askYesNo: (opts, signal) => answers.ask(opts, signal), question: (q) => flow.question(q),
-  company: () => tryv(() => company.on(), true), micFree: (since) => micFreeSince(since), // round 3, item 2: a yes for a hand-off that can edit retext: (text, heard) => ui({ kind: 'ask_text', text: sir(text, { again: true }), ...(heard ? { heard: String(heard) } : {}) }),
+  company: () => tryv(() => company.on(), true), micFree: (since) => micFreeSince(since), localChosen: () => localChosen(), // round 3, item 2: a yes for a hand-off that can edit retext: (text, heard) => ui({ kind: 'ask_text', text: sir(text, { again: true }), ...(heard ? { heard: String(heard) } : {}) }),
   say: (text) => say(text),
   tell: (text, spoken) => { if (text) say(text, 'happy'); voiceLine(spoken); },
   taskWords: () => ownWords, // feature 41: the task in his own words, for the digest of pi's work
