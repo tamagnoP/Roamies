@@ -3321,6 +3321,20 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   line naming the new one; `~/.gg/auth.json`, `~/.gg/claude-code`, the Keychain, the Hugging Face cache, his Pythons
   and `~/.pi` stay. New wording proposed for guarantees 2, 7 and 11. Waits for his yes on 9 questions. Report
   `2026-12-07_1029_round-3-item-4-plan-settings-files-and-one-root.md`.
+- **2026-12-07, the owner accepts step 1's answers and item 4's plan.** Step 1, question 1: (a), pi stays its own;
+  while the local model is chosen the Send bubble says "pi uses its own provider, which Roamies doesn't set."
+  (`42d556e`, on `round-2`). Item 4, his answers: (1) the root is `~/Roamies`; (2) Roamies never writes a file in
+  `settings/`: the move script makes them, and on a new Mac a missing file means its defaults (guarantee 2's last
+  sentence is the (b) one); (3) the 8 files as proposed; (4) a protecting setting in the wrong file refuses requests
+  until moved; (5) the vault moves into `~/Roamies/vault`; (6) diagnostics go to `~/Roamies/reports`; (7)
+  `~/.gg/claude-code` and `~/.gg/auth.json` stay; (8) before the move the new build refuses requests and names the
+  command, nothing is read from two places; (9) yes to guarantees 2, 7 and 11 as in F, written into CLAUDE.md and
+  LOCAL-ONLY.md with the build, not before. Also: `~/Documents/roamies-reports` and the repository aren't Roamies' own
+  and stay; the script also stops while pi or a test run is going; the move and `--restore` are rehearsed in
+  throwaway homes built like his (same folders, made-up contents), an interrupted move included, before he runs it; he
+  runs the dry run first and sends its output. **When:** the last build of round 3, on its own branch `one-root`, after
+  the plans for items 5 and 6 and Venice's steps 2 to 4; not merged into `round-2` until his live test of `round-2` is
+  finished, because it forces the move.
 - **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
   that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
   blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
