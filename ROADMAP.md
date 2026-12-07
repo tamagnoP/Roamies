@@ -3429,6 +3429,17 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   block overlapped L0's and the bench answers no to the overlap question, in both runs). test:all EXIT 0 (selfcheck-run
   failed once under load, passed alone and with the rest after it).
 
+- **2026-12-07, round 3, item 3, step 2 built and merged: local models in full form, and the rating** (branch
+  `local-models`, merged into `round-2`). `local.start.model` takes a model written out in full (repo, revision,
+  sha256, optional drafter), MLX only, nothing downloaded; its hash is its weights' blob name (several files: the hash
+  of their lines); left out, the notice gives the hash found and the model isn't started. A model written out in full
+  is held until rated (no request, private or not; the chooser and "use the local model" refuse it). "rate the local
+  model" (code, alone; his answer 10) runs the bench's local sets A to H, N, Y and W (87 tasks) through
+  `bench/localrun.mjs`, now shared by both.mjs and the app; the score goes into `state.json` `models.ratings`; Gemma
+  E4B's 80 of 87 ships fixed (the same in four bench runs, and 80 of 87 again through rating.mjs on the real E4B, 97 s).
+  test:all EXIT 0 (mission-run's row count fixed for the new row). Local bench 109 of 109 the same; Claude 60 of 63,
+  as before (D5 right → asked, B5 miss → right; nothing sent to Claude changed), 31 requests.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").
