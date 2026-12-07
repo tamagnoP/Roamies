@@ -3335,6 +3335,17 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   runs the dry run first and sends its output. **When:** the last build of round 3, on its own branch `one-root`, after
   the plans for items 5 and 6 and Venice's steps 2 to 4; not merged into `round-2` until his live test of `round-2` is
   finished, because it forces the move.
+- **2026-12-07, round 3, item 5 (plan and mock-up): Mission Control, tidier.** Plan only; the live page unchanged.
+  Proposed: a first page, Now, then four groups with tabs (Day: Plan, Open items, Handover, Remembered; Helpers:
+  Models, Voice and hearing, Pi, Tools, This Mac; Privacy: Today, Private/company/masking, Guarantees; Settings: Files,
+  As they are now, Keys and wordings, About). Every one of today's 56 panels gets a place, held by a test. Now answers
+  four questions with tiles (Doing, Answering, Waiting, Last heard) under one focus card (a hand-off, then a question,
+  then a self-check problem, then stood down; else the block now). Three layers (sidebar, tabs, fold-outs), amber only
+  for what needs him, ⌘1-⌘5. Guarantee 11 holds with no new wording; `ACTS` unchanged. One new field: the last line
+  said aloud with its real time (today the page gets the build time). Mock-up (static, no script, no network, made-up
+  data) in `~/Documents/roamies-reports/roamies-design/project/mission-round-3/`, outside the repository, with
+  screenshots. Waits for his yes on 7 questions, including when to build it. Report
+  `2026-12-07_1206_round-3-item-5-plan-mission-control-tidier.md`.
 - **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
   that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
   blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
