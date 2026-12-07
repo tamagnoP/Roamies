@@ -3440,6 +3440,14 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   test:all EXIT 0 (mission-run's row count fixed for the new row). Local bench 109 of 109 the same; Claude 60 of 63,
   as before (D5 right → asked, B5 miss → right; nothing sent to Claude changed), 31 requests.
 
+- **2026-12-07, round 3, item 3, step 3 built and merged: Venice's key in the Keychain** (branch `keychain`, merged
+  into `round-2`). The hands helper's `secret-get`, `secret-set` and `secret-delete` are back from `b1ef502^`, narrowed
+  to one name, `venice` (service `com.kenkai.roamies`); `keychain.mjs`, macOS only, the key on stdin only, no other
+  store (no plain file, no Windows or Linux store, no test switch). Nothing uses it until step 4. No real keychain was
+  touched: tests use a stand-in helper; the Swift was compiled and its name check run. test:all EXIT 0 (onecall-run
+  failed once on timing, passed alone and with the rest after it). Local bench 109 of 109 the same; Claude 61 of 63
+  (D5 asked → right), 31 requests. Stopped before step 4 (Venice), which starts with the GET /models he runs himself.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").
