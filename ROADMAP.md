@@ -3313,7 +3313,7 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   (privacy, tools, reasoning). Built on branch `local-held`, merged into `round-2`: `claude_held {job}`, the memory
   pass waits, signing in refused, no spare claude program (`keepWarm` asked each time), the network guard holds
   Anthropic's host (`held`), `local-held-run` on both ways in; `MODEL=` in the bench. Report
-  `2026-12-07_1030_round-3-item-3-step-1-answers.md`; then item 4's plan.
+  `2026-12-07_1027_round-3-item-3-step-1-answers.md`; then item 4's plan.
 - **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
   that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
   blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
