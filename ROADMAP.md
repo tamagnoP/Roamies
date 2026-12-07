@@ -3368,6 +3368,18 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   have caught on a second appearance. A second, smaller use: word pairs from his own to-do titles to choose among the
   recogniser's alternatives.
 
+- **2026-12-07, round 3, item 6 (plan, measured first): the table that learns.** Plan only; nothing built. Measured
+  with no model and no request, replaying the latest bench runs (`measure.mjs`, fixed before its first run, beside the
+  report): of the tasks that reach a model (local 54, Claude's route 50), a shape learned from another task catches 17
+  on each, all right (14 in the bench's order); the same sentence again, 29 (28 by the build's rule); caught wrong, 0
+  over all 87 tasks. The 17 are three calendar frames, and Y and W vary A-D's frames, so 17 is the bench's upper bound.
+  A catch saves the local request (about 1.25 s) or Claude's (median 3.3 s, no ledger line). Proposed: to-do and
+  calendar changes only, learned after his yes and code's replay check, the frame kept (never [text]) in `shapes.json`
+  under `understanding.learn`, after code's own rules and before the model on both routes, a fit shown for a yes,
+  listed with the wordings with Forget; guarantee 11 gains a fourth control (and, with item 5's build, the two page
+  names it gives, a correction to item 5's report). Word pairs for the recogniser: measured as their own step. Waits
+  for his yes on 8 questions. Report `2026-12-07_1225_round-3-item-6-plan-the-table-that-learns.md`.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").
