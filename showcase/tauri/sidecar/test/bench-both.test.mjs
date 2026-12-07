@@ -43,7 +43,7 @@ for (const f of ['bench/localrun.mjs', 'bench/score.mjs', 'bench/local/sets.mjs'
   assert.doesNotMatch(code, /BENCH_NOW|clock\.mjs|both\.mjs|process\.env|process\.argv|console\.log/, `${f}: nothing of the bench's own`);
   for (const m of from.filter((x) => x.startsWith('./') || x.startsWith('../'))) assert.ok(['./local/sets.mjs', './score.mjs', '../score.mjs'].includes(m) || /^(\.\.\/){1,2}[a-z]+\.mjs$/.test(m), `${f} imports ${m}`);
 }
-assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, 'BENCH_NOW is on TEST_ONLY_ENV');
+assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\/\/[^\n]*\n)?\s*"BENCH_NOW_FILE",\n\];/, 'BENCH_NOW and BENCH_NOW_FILE are on TEST_ONLY_ENV');
 // ---- the voice helper's bench: debug builds only, a binary of its own, never asking for the model
 {
   const build = read(path.join(shell, 'build.rs'));

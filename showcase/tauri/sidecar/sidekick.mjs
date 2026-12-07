@@ -4508,6 +4508,7 @@ setInterval(() => {
   if (now === settingsSeen) return;
   settingsSeen = now;
   watchWithin = readWithin(); // the watchdog's time follows a save
+  logLine('settings_seen', {}); // a save noticed (what it changed follows, if anything); run tests wait for it
   try {
     const p = trouble();
     if (p) { settingsBad = true; logLine('settings_notice', { chars: p.message.length, refused: true, from: 'save' }); settingsSay(p.message, p.spoken); return; }

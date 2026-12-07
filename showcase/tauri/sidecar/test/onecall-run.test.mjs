@@ -8,6 +8,10 @@
 //     as before.
 //   - The briefings worded by code ("briefingWords" "plain", the default): morning and evening shown and logged, no
 //     request, no ledger line.
+// The sidecar's clock is fixed (test/runclock.mjs): Wednesday 25 November 2026, 14:05, so the hour of the run can't
+// matter; after the morning briefing the clock is moved on past the quiet queue's gap, and each wait for a timer is
+// two of its periods and more (the owner, 2026-12-07: the evening briefing came late once on a busy Mac). No fixed
+// sleeps.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,11 +20,11 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog, ledgerOf } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { activityLog, fileOf, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 5 * 60_000) await sleep(left + 30_000); }
+const clock = fixedClock();
 
 async function standIn() {
   const bodies = [];
@@ -82,18 +86,18 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
 // pi's records: one hand-off yesterday, one today, both finished
-const day = (plus) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const day = (plus) => clock.dayKey(clock.now(), plus);
 for (const [plus, name] of [[-1, '_101500'], [0, '_000100']]) fs.writeFileSync(path.join(dir, 'log', `${day(plus)}${name}.jsonl`), `${JSON.stringify({ type: 'roamies_handoff', mode: 'read', prompt: 'Look at the data.' })}\n${JSON.stringify({ type: 'roamies_result', status: 'done' })}\n`);
 const memFile = path.join(sideDir, 'memory.json');
 fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [
-  { id: 'c_open', text: 'Grant slides', due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' },
-  { id: 'c_priv', text: 'Dentist appointment', due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', private: true },
+  { id: 'c_open', text: 'Grant slides', due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' },
+  { id: 'c_priv', text: 'Dentist appointment', due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', private: true },
 ] }));
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -107,7 +111,6 @@ const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.t
 const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const log = activityLog(sideDir);
 const ledger = ledgerOf(sideDir);
-const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const doneLines = (t) => t.split('\n').filter((l) => / request_done \{/.test(l)).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
 async function typed(text) {
@@ -117,11 +120,11 @@ async function typed(text) {
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
   return from;
 }
-async function ask(text, n) { const from = await typed(text); await waitFor((t) => doneLines(t).length >= n, 20_000, `the reply to "${text}"`); await sleep(300); return from; }
+async function ask(text, n) { const from = await typed(text); await waitFor((t) => doneLines(t).length >= n, 20_000, `the reply to "${text}"`); await log.settled(); return from; }
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
 
   // ---- one tool, a fixed-shape result: one call, the line by code after the model's own words
   let from = await ask('show my list', 1);
@@ -161,28 +164,29 @@ try {
   assert.equal(anthropic.bodies.length, 8, 'two calls');
   assert.doesNotMatch(lastUser(6), /The app's note on your last request/, 'told once');
   assert.doesNotMatch(shown(from), /Dentist/); await log.has(/ tool_done \{[^\n]*"name":"update_commitment"/); assert.doesNotMatch(await log.settled(), / one_call \{"tool":"update_commitment"/, 'not even weighed');
-  assert.equal(mem().commitments.find((c) => c.id === 'c_priv').status, 'done');
+  await fileOf(() => fs.readFileSync(memFile, 'utf8'), 'memory.json').json((j) => j.commitments.find((c) => c.id === 'c_priv').status === 'done', 'the private to-do done');
   const bodiesBefore = anthropic.bodies.length, ledgerBefore = (await ledger.settled()).length;
 
   // ---- the briefings worded by code: no request, no ledger line
   from = out.length;
-  await waitFor((t) => / briefing \{"kind":"morning","words":"plain"\}/.test(t), 75_000, 'the morning briefing');
+  await waitFor((t) => / briefing \{"kind":"morning","words":"plain"\}/.test(t), ticks(60), 'the morning briefing'); // the briefings' timer: every 60 s
   await waitFor(() => said(from).some((t) => /^Good morning/.test(t)), 5000, 'its line');
   const morning = said(from).find((t) => /^Good morning/.test(t));
   assert.match(morning, /to-do|open|list/); assert.match(morning, /Yesterday pi had 1 task: 1 finished\./);
   assert.doesNotMatch(morning, /Dentist/);
-  await waitFor((t) => / briefing \{"kind":"evening","words":"plain"\}/.test(t), 75_000, 'the evening briefing');
+  await clock.jump(side, clock.now() + 61_000); // past the quiet queue's gap after a line (GAP_SECONDS)
+  await waitFor((t) => / briefing \{"kind":"evening","words":"plain"\}/.test(t), ticks(60), 'the evening briefing');
   await waitFor(() => said(from).some((t) => /Pi was asked for 1 thing today: 1 finished\./.test(t)), 5000, 'its line');
-  await sleep(500);
+  await log.settled();
   assert.equal(anthropic.bodies.length, bodiesBefore, 'no request'); assert.equal((await ledger.settled()).length, ledgerBefore, 'no ledger line');
-  const given = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).briefings;
-  assert.ok(given?.morning && given?.evening, 'both marked given');
+  await fileOf(() => fs.readFileSync(path.join(dir, 'state.json'), 'utf8'), 'state.json').json((j) => j.briefings?.morning && j.briefings?.evening, 'both marked given');
 
   assert.doesNotMatch(await log.settled(), /the bank|Grant slides|Dentist|list is on screen/i, 'no words in the log');
   console.log('one call and the briefings worded by code, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(500); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
+  clock.done();
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

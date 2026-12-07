@@ -8,9 +8,9 @@
 //   3. A new day (state.json's record of what was said, from the day before): all three said again.
 //   4. settings.json with a stray letter: the self-check says nothing of its own (the settings say themselves).
 // Clock-driven settings are off or far away (LESSONS.md). The sidecar's clock is fixed: it starts at Wednesday
-// 25 November 2026, 14:05 (bench/clock.mjs, loaded with --import) and each start goes on from there with the test's
-// time, so the hour of the run can't matter (it failed once
-// across midnight, 2026-12-04). No real model request is made.
+// 25 November 2026, 14:05 (test/runclock.mjs) and each start goes on from there with the test's time, so the hour of
+// the run can't matter (it failed once across midnight, 2026-12-04). Each wait for the first check is two of its
+// periods and more, and no fixed sleeps (it failed once on a busy Mac, 2026-12-07). No real model request is made.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,14 +18,13 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
-import { tellLine, words } from '../selfcheck.mjs';
+import { START_SECONDS, tellLine, words } from '../selfcheck.mjs';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { activityLog, count } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const CLOCK = new URL('../bench/clock.mjs', import.meta.url).pathname, NOW = new Date(2026, 10, 25, 14, 5).getTime(), T0 = Date.now();
-const clockNow = () => String(NOW + (Date.now() - T0)); // each start goes on from where the last one was
+const clock = fixedClock(); // each start goes on from where the last one was
 
 const bodies = [];
 const server = http.createServer((req, res) => { let raw = ''; req.on('data', (d) => { raw += d; }).on('end', () => { bodies.push(raw); res.writeHead(500); res.end(); }); });
@@ -57,7 +56,7 @@ const out = [];
 let side, permsAsked = 0;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
 function start() {
-  side = keepErr(spawn(process.execPath, ['--import', CLOCK, 'sidekick.mjs'], { cwd: SIDECAR, env: { ...env, BENCH_NOW: clockNow() }, stdio: ['pipe', 'pipe', 'pipe'] }));
+  side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => {
     let m; try { m = JSON.parse(l); } catch { return; }
     out.push(m);
@@ -65,7 +64,7 @@ function start() {
     if (m.type === 'perms_check') { permsAsked++; tell(PERMS); }
   });
 }
-async function stop() { side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ } }
+const stop = () => stopSidecar(side);
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text.replace(/, sir(?=[.!?])/g, '')); // the form of address, added by its clock
@@ -83,14 +82,20 @@ async function typed(text) {
   return from;
 }
 let timer = null;
-async function boot() { start(); await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000); }
-async function firstCheck(n) { await waitFor((t) => checks(t) >= n, 80_000, `check ${n}`); await sleep(2500); }
+let starts = 0;
+async function boot() { start(); await started(log, tell, { n: ++starts }); beat(); timer = setInterval(beat, 1000); }
+/** The n-th check (the first of this start, START_SECONDS in); with said, its line (the said-th) on the page. */
+async function firstCheck(n, from, said) {
+  await waitFor((t) => checks(t) >= n, ticks(START_SECONDS), `check ${n}`);
+  if (said) { await waitFor((t) => count(t, / self_check_said \{/g) >= said, 10_000, `check ${n}, said`); await waitFor(() => page(from).some((m) => m.kind === 'say'), 10_000, `check ${n}, its line`); }
+  await log.settled();
+}
 const vaultP = { kind: 'vault', path: vault }, screenP = { kind: 'screen' }, voiceP = { kind: 'voiceHelper' };
 try {
   // ---- 1. two problems: one line; the bubble lists both with their remedies; the path shown, not said
   await boot();
   let from = out.length;
-  await firstCheck(1);
+  await firstCheck(1, from, 1);
   assert.ok(permsAsked >= 1, 'the shell was asked for its permission reading');
   const two = tellLine([screenP, vaultP]);
   assert.deepEqual(said(from), [two.shown], 'shown: each with its remedy');
@@ -114,7 +119,7 @@ try {
     const now = pages(f).at(-1); assert.equal(now.focus.title, 'Self-check', 'the focus card, with nothing else waiting'); assert.match(now.foot[1].text, /^Self-check \d\d:\d\d: 2 problems\.$/); }
   assert.equal(box.chip.text, '2 need you'); assert.deepEqual(box.items.map((i) => i.text), [words(screenP).shown, words(vaultP).shown]);
   tell({ type: 'mission_closed', why: 'closed' });
-  await sleep(500);
+  await log.settled();
   assert.equal(bodies.length, 0, 'nothing sent to a model');
   clearInterval(timer); await stop();
 
@@ -122,7 +127,7 @@ try {
   await boot();
   tell({ type: 'voice_stopped' });
   from = out.length;
-  await firstCheck(3);
+  await firstCheck(3, from, 2);
   assert.deepEqual(said(from), [words(voiceP).line], 'only what is new today');
   await log.has(/ self_check \{"n":3,"kinds":\["voiceHelper","screen","vault"\]\}\n/);
   clearInterval(timer); await stop();
@@ -131,13 +136,12 @@ try {
   const st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
   assert.deepEqual(Object.keys(st.selfCheck.said).sort(), ['screen', 'vault', 'voiceHelper'], 'kept by kind');
   assert.ok(Object.values(st.selfCheck.said).every((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)), 'with the day only');
-  const y = new Date(NOW - 864e5); // the day before the sidecar's (fixed) day
-  for (const k of Object.keys(st.selfCheck.said)) st.selfCheck.said[k] = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+  for (const k of Object.keys(st.selfCheck.said)) st.selfCheck.said[k] = clock.dayKey(clock.now(), -1); // the day before the sidecar's (fixed) day
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(st));
   await boot();
   tell({ type: 'voice_stopped' });
   from = out.length;
-  await firstCheck(4);
+  await firstCheck(4, from, 3);
   assert.deepEqual(said(from), [tellLine([voiceP, screenP, vaultP]).shown], 'said again on the new day');
   clearInterval(timer); await stop();
 
@@ -145,7 +149,7 @@ try {
   fs.writeFileSync(file, `x${good}`);
   await boot();
   from = out.length;
-  await firstCheck(5);
+  await firstCheck(5, from);
   await log.has(/ self_check \{"n":1,"kinds":\["settings"\]\}\n$|self_check \{"n":1,"kinds":\["settings"\]\}\n/);
   assert.ok(!said(from).some((t) => /need you|isn't there|no longer allowed|voice helper/.test(t)), 'nothing of its own said');
   assert.equal(bodies.length, 0);
@@ -153,6 +157,7 @@ try {
 } finally {
   clearInterval(timer);
   await stop();
+  clock.done();
   server.close();
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
