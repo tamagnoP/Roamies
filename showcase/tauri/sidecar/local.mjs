@@ -24,6 +24,28 @@ export function localAddress(text) {
   return `http://127.0.0.1:${port}/v1`;
 }
 
+// Round 3, item 3, step 2 (feature 48, the third part): local.start.model written out in full, beside "e4b" and "e2b".
+const REPO = /^[A-Za-z0-9][\w.-]{0,95}\/[A-Za-z0-9][\w.-]{0,95}$/, REVISION = /^[0-9a-f]{40}$/, SHA256 = /^[0-9a-f]{64}$/;
+const pinWhy = (v, what, draft) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return `${what} should be { "repo": …, "revision": …, "sha256": … }`;
+  const extra = Object.keys(v).filter((k) => !['repo', 'revision', 'sha256', ...(draft ? ['blockSize'] : ['draft'])].includes(k));
+  if (extra.length) return `${what} has ${extra.map((k) => `"${k.slice(0, 30)}"`).join(', ')}, which it doesn't take`;
+  if (typeof v.repo !== 'string' || !REPO.test(v.repo)) return `${what}'s "repo" should be the model's repository, such as "mlx-community/<name>"`;
+  if (typeof v.revision !== 'string' || !REVISION.test(v.revision)) return `${what}'s "revision" should be the 40-character commit id of the snapshot`;
+  if (v.sha256 !== undefined && (typeof v.sha256 !== 'string' || !SHA256.test(v.sha256))) return `${what}'s "sha256" should be 64 characters, 0-9 and a-f`;
+  if (draft && v.blockSize !== undefined && !(Number.isInteger(v.blockSize) && v.blockSize >= 1 && v.blockSize <= 8)) return `${what}'s "blockSize" should be a whole number from 1 to 8`;
+  return '';
+};
+/** Why a local.start.model written out in full can't be used, or '': { repo, revision, sha256 (left out until he pins
+ *  it), draft: null, or { repo, revision, sha256, blockSize (1 to 8, 4 if left out) } (left out: none) }. */
+export function fullModelWhy(v) {
+  const why = pinWhy(v, 'local.start.model', false);
+  if (why) return why;
+  if (v.draft !== undefined && v.draft !== null) return pinWhy(v.draft, 'local.start.model.draft', true);
+  return '';
+}
+export const isFullModel = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && !fullModelWhy(v);
+
 /** A fetch that reaches only the address: any other URL is refused before a connection is made. */
 export function guardedFetch(address, fetchImpl = globalThis.fetch) {
   const base = localAddress(address);

@@ -38,7 +38,7 @@ import { RETURN_IDLE_SECONDS, SETTLE_SECONDS, SKIP_WHY as WELCOME_SKIPS } from '
 import { CHECK_PHRASES, KINDS as CHECK_KINDS, POLICY_FILE, POLICY_KEYS, SAID_ELSEWHERE, START_SECONDS as CHECK_START_SECONDS } from './selfcheck.mjs'; // feature 42: shown in settings.default.json
 import { COMPANY_OFF_LINE, COMPANY_OFF_PHRASES, COMPANY_ON_LINE, COMPANY_ON_PHRASES, COMPANY_STILL_LINE, NEUTRAL, REPEAT_SECONDS } from './company.mjs'; // feature 44: shown in settings.default.json
 import { MODELS, MODELS_SHOULD, SPOKEN_USE, crossCheck } from './models.mjs'; // round 3, item 3, step 1 (feature 48): the models that may be chosen
-import { localAddress } from './local.mjs'; // feature 23: the one address the local model may have
+import { fullModelWhy, isFullModel, localAddress } from './local.mjs'; // feature 23: the one address the local model may have
 import { GROUPS as MASK_GROUPS, LABELS as MASK_LABELS, MASK_NOTE, WEB_OFF, cleanMask, listedCount } from './mask.mjs'; // feature 34: masking
 import { SettingsProblem, isSettingsProblem, jsonError, placeOf, readWhy } from './settingsproblem.mjs'; // the owner, 2026-11-28: a settings file that can't be used
 import { BRIEFING_WORDS } from './briefing.mjs'; // the owner's second queue, item 4: the briefings worded by code
@@ -526,7 +526,7 @@ export const SPEAKING = {
 export const LOCAL_MODELS = ['e4b', 'e2b'];
 export const LOCAL_START = {
   python: { default: '', ok: (v) => v === '' || (text(1000)(v) && v.startsWith('/')) },
-  model: { default: 'e4b', ok: (v) => LOCAL_MODELS.includes(v) },
+  model: { default: 'e4b', ok: (v) => LOCAL_MODELS.includes(v) || isFullModel(v), why: (v) => (v && typeof v === 'object' ? fullModelWhy(v) : '') || undefined }, // round 3, item 3, step 2: or written out in full
   port: { default: 8080, min: 1024, max: 65535, ok: (v) => Number.isInteger(v) && v >= 1024 && v <= 65535 },
   sleepAfterMinutes: { default: 10, min: 0, max: 1440, ok: (v) => Number.isInteger(v) && v >= 0 && v <= 1440 },
   draft: { default: true, ok: (v) => typeof v === 'boolean' },
@@ -584,7 +584,7 @@ export const SHOULD = {
   understanding: OBJ, 'understanding.learn': `should be ${LEARN_MODES.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`, 'understanding.learnShapes': `should be ${LEARN_MODES.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`,
   'local.address': 'should be "" or http://127.0.0.1:<port>/v1', 'local.model': 'should be "" or the model\'s id as its server lists it',
   'local.whenOffline': BOOL, 'local.confirmChanges': BOOL, 'local.historyExchanges': range(LOCAL.historyExchanges), 'local.maxSteps': range(LOCAL.maxSteps),
-  'local.start.python': 'should be "" or a full path, starting with /', 'local.start.model': `should be ${LOCAL_MODELS.map((v) => `"${v}"`).join(' or ')}`,
+  'local.start.python': 'should be "" or a full path, starting with /', 'local.start.model': `should be ${LOCAL_MODELS.map((v) => `"${v}"`).join(' or ')}, or a model written out in full: { "repo": "<owner>/<name>", "revision": "<40-character commit>", "sha256": "<64 characters>" }, with "draft" if it has a drafter`,
   'local.start.port': range(LOCAL_START.port), 'local.start.sleepAfterMinutes': range(LOCAL_START.sleepAfterMinutes), 'local.start.draft': BOOL, 'local.start.waitSeconds': range(LOCAL_START.waitSeconds),
   'standDown.phrase': 'should be one to four words, letters only, and not a phrase Roamies already acts on', 'standDown.shortcut': 'should be a key with at least one modifier, like "Control+Alt+Period"',
   'standDown.endsAtDayTurn': BOOL, 'standDown.waitSeconds': range(STAND_DOWN.waitSeconds, false),
@@ -801,7 +801,7 @@ export function loadSettings(home) {
     if (set.local !== defaults.local && given !== null && typeof given === 'object') {
       for (const name of Object.keys(LOCAL_START)) {
         if (!Object.hasOwn(given, name)) missing.push(`local.start.${name}`);
-        else if (!LOCAL_START[name].ok(given[name])) invalid.push({ name: `local.start.${name}`, using: LOCAL_START[name].default });
+        else if (!LOCAL_START[name].ok(given[name])) { const why = LOCAL_START[name].why?.(given[name]); invalid.push({ name: `local.start.${name}`, using: LOCAL_START[name].default, ...(why ? { why } : {}) }); }
         else start[name] = given[name];
       }
     }
@@ -1530,7 +1530,7 @@ export function codeReference() {
     // Feature 21: the orb's design, fixed in the app (orb.js, which test/orb.test.mjs checks against this); only its
     // size on screen is a setting (orb.size).
     orb: { design: { ...ORB_DESIGN }, size: { min: ORB.size.min, max: ORB.size.max, unit: 'points across' }, stillAtRest: true, framesPerSecondAtMost: 30, dial: 'the working day, calendar.dayStart to calendar.dayEnd, redrawn every five minutes and when a block starts or ends' },
-    localRanges: { address: '"" (off) or http://127.0.0.1:<port>/v1 (port 1024 to 65535); no other host, name or https', model: 'the id the server lists, or "" for the first one', historyExchanges: { min: LOCAL.historyExchanges.min, max: LOCAL.historyExchanges.max, wholeNumber: true }, maxSteps: { min: LOCAL.maxSteps.min, max: LOCAL.maxSteps.max, wholeNumber: true }, confirmChanges: 'true: a change the local model chose is shown as a question and saved only on a yes; what code decided from fixed words is saved at once either way', start: { python: 'a full path to the Python that has mlx-vlm, or "" (Roamies starts no server)', model: [...LOCAL_MODELS], port: { min: LOCAL_START.port.min, max: LOCAL_START.port.max, wholeNumber: true }, sleepAfterMinutes: { min: 0, max: LOCAL_START.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps' }, draft: 'the pinned drafter, when its files are on this Mac; never downloaded', waitSeconds: { min: LOCAL_START.waitSeconds.min, max: LOCAL_START.waitSeconds.max, wholeNumber: true, means: 'how long a start may take to load the model and answer; then the request gets "The local model could not start, so nothing was sent."' } } },
+    localRanges: { address: '"" (off) or http://127.0.0.1:<port>/v1 (port 1024 to 65535); no other host, name or https', model: 'the id the server lists, or "" for the first one', historyExchanges: { min: LOCAL.historyExchanges.min, max: LOCAL.historyExchanges.max, wholeNumber: true }, maxSteps: { min: LOCAL.maxSteps.min, max: LOCAL.maxSteps.max, wholeNumber: true }, confirmChanges: 'true: a change the local model chose is shown as a question and saved only on a yes; what code decided from fixed words is saved at once either way', start: { python: 'a full path to the Python that has mlx-vlm, or "" (Roamies starts no server)', model: [...LOCAL_MODELS], modelInFull: '{ "repo": "<owner>/<name>", "revision": "<40-character commit>", "sha256": "<64 characters>" }, with "draft": { repo, revision, sha256, blockSize 1 to 8 } if it has one; MLX only; sha256 left out: the notice gives the hash found; not used until rated ("rate the local model")', port: { min: LOCAL_START.port.min, max: LOCAL_START.port.max, wholeNumber: true }, sleepAfterMinutes: { min: 0, max: LOCAL_START.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps' }, draft: 'the pinned drafter, when its files are on this Mac; never downloaded', waitSeconds: { min: LOCAL_START.waitSeconds.min, max: LOCAL_START.waitSeconds.max, wholeNumber: true, means: 'how long a start may take to load the model and answer; then the request gets "The local model could not start, so nothing was sent."' } } },
     // Queue item 5 (the owner, 2026-11-29): the switches that protect something and the shortcuts, moved from the menu.
     movedSwitches: { settings: [...MOVED], menu: 'shown greyed under "Set in settings.json"; clicking one changes nothing', whileMissing: 'the stricter of the default and what the menu had when this build first started; autoListenQuestions, when in the file, decides alone; one start-up line names what to add', whenUnusable: STRICT, applies: 'at the next use; talkKeys and muteWhileTalking reach the voice helper within 30 seconds' },
     shortcutsRanges: { talk: `a pair of modifier keys, one of ${writeChords(process.platform).map((c) => JSON.stringify(c)).join(', ')}`, typeToAsk: 'the same, and not the pair of talk', show: 'at least one of Control, Alt or Command, then one key, like "Control+Alt+KeyS"', askAboutArea: 'the same', list: 'the same', rule: 'no two the same, and none the same as standDown.shortcut', whileMissing: 'the one set before in the setup guide', takenByAnotherApp: 'a bubble names the setting' },

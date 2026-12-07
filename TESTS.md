@@ -1378,6 +1378,36 @@ Looked at:
     `mission-run` (every entry and tab, the timers, Footprint from a reading: no request, no ledger line, nothing
     written).
 
+### Local models in full, and the rating (round 3, item 3, step 2, 2026-12-07, `local-models`)
+
+Before: reinstall from `round-2`. `local.address` and `local.start` as you have them (Roamies starts Gemma E4B).
+
+Said:
+
+1. **Rated.** Say "rate the local model". You should hear "Rating the local model on 87 made-up tasks, on this Mac. …",
+   then, about a minute later, "Rated: Gemma E4B got 80 of 87 of the made-up tasks right. Gemma E4B, which Roamies ships
+   with, got 80 of 87." (another number means this Mac's run differs from ours; say so). Nothing appears in "What left
+   the Mac today?".
+
+Looked at:
+
+2. **Mission Control.** Systems → Models, the local model's box: "Rated 80 of 87 (Gemma E4B: 80 of 87)".
+3. **Written out in full, not pinned.** In settings.json, replace `"model": "e4b"` inside `"start"` with E2B written
+   out in full (it is in your cache): `"model": { "repo": "mlx-community/gemma-4-e2b-it-4bit", "revision":
+   "238767527555cb75a05732a84dff5d6ba0dd6809" },`. Say "keep this private: what's on today?": "The local model
+   (gemma-4-e2b-it-4bit) isn't rated yet, so nothing was sent to it. Say "rate the local model" first." Say "rate the
+   local model": the notice "mlx-community/gemma-4-e2b-it-4bit isn't pinned yet. Its weights on this Mac have the hash
+   038e39a3…: if this is the model you mean, add "sha256": … to local.start.model in settings.json."
+4. **Pinned, then rated.** Add the `"sha256"` it gave (the same as E2B's pin in code, `038e39a3…`). "use the local
+   model": "The local model isn't rated yet, so nothing changed." Systems → Models: the chooser's local model says
+   "not rated yet", its Use is off. Say "rate the local model": rated, with E2B's score beside Gemma E4B's 80 of 87.
+   Then "use the local model": switched. Say "use Claude", and put `"model": "e4b"` back.
+5. **A wrong one.** `"revision": "main"`: requests are refused until it is fixed, naming local.start.model.
+
+Automated: `localmodels.test` (the form, the files and hashes, the start, the sandbox, the rating's parts, a rating on
+a stand-in server) and `rating-run` (the real sidecar: held, refused, rated, shown; the mutation check: with the hold
+taken out, the choice goes through and the run fails).
+
 ### Sentence shapes (round 3, item 6, 2026-12-07, `shapes`)
 
 Before: reinstall from `round-2`. In settings.json, inside `"understanding"`, `"learnShapes": "ask"` for checks 1 to 5

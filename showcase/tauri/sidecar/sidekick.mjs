@@ -55,6 +55,8 @@ import { createLocalRoute } from './localroute.mjs'; // Local-only build (featur
 import { LOST_LINE, createWatchdog, pruneStuck, restartLine } from './watchdog.mjs'; // Local-only build (the owner, 2026-12-03): the watchdog's sidecar half
 import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, off by default
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
+import { modelLabel, modelOf } from './localserver.mjs'; // round 3, item 3, step 2: a local model written out in full
+import { GEMMA, RATE_TASKS, heldLine, rate, rateAsk, rateKey, ratedLine, ratingsFrom, withRating } from './rating.mjs'; // round 3, item 3, step 2: rating a local model
 import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { SP, TOOLS as TOOLS_SETTING, readShapes, readState, writeShapes, writeState } from './pi.mjs';
@@ -527,6 +529,7 @@ function chooseModel(entry, by) {
   if (!c || typeof entry !== 'string' || !c.models.choices.includes(entry)) { logLine('model_refused', { by, why: c ? 'unlisted' : 'settings' }); return c ? 'That model isn\'t among the models in settings.json (models.choices), so nothing changed.' : ''; }
   if (isClaude(entry) && !gate.allowsModel(PROVIDER, entry, getModelsForProvider)) { refuseOther(by === 'menu' ? 'menu' : 'guide', 'model'); return ''; }
   if (entry === c.entry) return `${choiceName(entry).replace(/^the /, 'The ')} is already answering.`;
+  if (entry === LOCAL_CHOICE && localHeld()) { logLine('model_refused', { by, why: 'unrated' }); return 'The local model isn\'t rated yet, so nothing changed. Say "rate the local model" first.'; } // round 3, item 3, step 2
   writeState(DIR, { ...readState(DIR), models: { ...(readState(DIR).models ?? {}), chosen: entry } });
   logLine('model_chosen', { by, entry: entry === LOCAL_CHOICE ? 'local' : entry });
   heldSaid.clear();
@@ -546,6 +549,45 @@ function chooseThinking(level, by) {
   logLine('thinking_chosen', { by, level });
   menu(); mission();
   return level === 'off' ? 'Thinking is off now.' : `Thinking is ${level} now.`;
+}
+// Round 3, item 3, step 2 (feature 48, the third part): a local model written out in full, rated before it is used.
+const ownLocal = (l) => { const a = l ? localAddress(l.address) : null; return !!(a && l.start?.python && a === `http://127.0.0.1:${l.start.port}/v1`); };
+const ratingsNow = () => tryv(() => ratingsFrom(readState(DIR)), {});
+/** '' or the line: Roamies' own local model is one written out in full that isn't rated yet. */
+const localHeld = () => tryv(() => { const l = settingsNow().local; return heldLine(l, ownLocal(l), ratingsNow()); }, '');
+/** The model a server he set up listed at its last check (a getter: it asks nothing). */
+const servedModel = () => tryv(() => localRoute.served(), null);
+let rating = null, ratedServed = null; // rating: { started } while a rating runs; ratedServed: the model a server he set up listed when it was rated
+/** "rate the local model": the bench's local sets on the local model, its score kept in state.json and said. */
+async function rateLocal() {
+  const l = tryv(() => settingsNow().local, null), address = l ? localAddress(l.address) : null;
+  if (!address) { aloud('The local model is off (local.address), so there\'s nothing to rate.', 'concerned'); return; }
+  if (rating) { aloud('I\'m already rating the local model.', 'happy'); return; }
+  const own = ownLocal(l);
+  rating = { started: Date.now() }; mission();
+  aloud(`Rating the local model on ${RATE_TASKS} made-up tasks, on this Mac. It takes a few minutes, and nothing of yours is used.`, 'happy');
+  logLine('local_rating', { own });
+  (async () => {
+    let line = '';
+    try {
+      const problem = modelServer ? await modelServer.ensure() : '';
+      if (problem) throw Object.assign(new Error(problem), { said: true });
+      const fetchImpl = (u, init) => netguard.withRoute('local', () => fetch(u, init));
+      const r = await rate({ address, fetchImpl });
+      const key = rateKey(l, own, r.model);
+      if (!key) throw new Error('no key');
+      const label = own ? modelOf(l.start.model)?.label ?? 'the local model' : r.model;
+      const st = readState(DIR);
+      writeState(DIR, { ...st, models: { ...(st.models ?? {}), ratings: withRating(ratingsFrom(st), key, { right: r.right, of: r.of, at: new Date().toISOString(), label: String(label).slice(0, 80) }) } });
+      logLine('local_rated', { right: r.right, of: r.of, ms: r.ms });
+      if (!own) ratedServed = r.model;
+      line = ratedLine(label, r);
+    } catch (e) {
+      logLine('local_rating_failed', { why: String(e?.said ? 'start' : e?.message ?? e).slice(0, 120) });
+      line = e?.said ? String(e.message) : 'The local model stopped answering, so it wasn\'t rated.';
+    } finally { rating = null; mission(); }
+    say(line, 'happy'); voiceLine(forVoice(line));
+  })();
 }
 /** "use Claude", "use Venice", "use the local model": confirmed aloud, whatever it did. */
 function useModel(want) {
@@ -2677,7 +2719,7 @@ const modelServer = createModelServer({
 function modelServerPid() { return modelServer.pid; }
 process.on('exit', () => { try { modelServer.stop('quit'); } catch { /* not running */ } });
 const localRoute = createLocalRoute({
-  settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)),
+  settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)), held: () => localHeld(), // held: round 3, item 3, step 2
   tool: (name) => tools.find((t) => t.name === name) ?? null,
   todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment', ...(c.private ? { private: true } : {}) })),
   blocks: () => cal.blocks(),
@@ -3014,6 +3056,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // Round 3, item 3, step 1: "use Claude", "use Venice", "use the local model", said alone, matched exactly by code.
     const use = useAsk(text, standPhrase()[1]);
     if (use) { codeUsed('use_model'); useModel(use); flow.settle(); return; }
+    if (rateAsk(text, standPhrase()[1])) { codeUsed('rate_local'); await rateLocal(); flow.settle(); return; } // round 3, item 3, step 2
     const think = thinkAsk(text, standPhrase()[1]);
     if (think) { text = think.text; thinkPhrase = true; }
     const lift = liftAsk(text);
@@ -3689,14 +3732,14 @@ function missionSource() {
     ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
     localChosen: localChosen(), answering: localChosen() ? 'The local model, as you chose' : signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
     // Round 3, item 3, step 1: the chooser, from models.choices (settings.json) and the choice (state.json)
-    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: nameOf(e, getModel), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address : signedIn && canRun(e) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
+    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: nameOf(e, getModel), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
     conversation: session ? `since ${new Date(session.startedAt ?? now).toTimeString().slice(0, 5)} · ${tryv(() => approxTokens(session.messages), 0).toLocaleString('en-GB')} of ${(lim.historyTokens ?? 0).toLocaleString('en-GB')} tokens` : 'none yet today',
     local: missionLocal(set),
     voice: { engine: set?.voiceEngine ?? '', kokoro: set?.kokoro?.voice ?? '', mac: set?.voice ?? '' },
     voiceHelper: set?.voiceEngine === 'kokoro' ? `${kokoro.state}${kokoro.pid && procs.find((p) => p.pid === kokoro.pid) ? ` · ${Math.round(procs.find((p) => p.pid === kokoro.pid).mb)} MB` : ''}` : 'not used',
     hearing: { keys: VOICE_OK && moved().talkKeys ? talkSymbols() : null, seconds: lim.answerWindowSeconds ?? 10, questions: moved().autoListenQuestions, snap: SNAP_OK ? keyWords(keys().snap) : null, snapSeconds: SNAP_LISTEN_SECONDS }, mic: voiceState === 'listening' || micWindow,
-    phrases: [...standPhrase()[0].length ? [standPhrase()[0].join(' ')] : [], 'keep this private', 'back to Claude', ...SPOKEN_USE, ...THINK_PHRASES.map((p) => `${p} …`), 'anything waiting?', 'what left the Mac today?', 'review my day', 'where is the … file?', 'bring up Mission Control', 'close Mission Control'],
+    phrases: [...standPhrase()[0].length ? [standPhrase()[0].join(' ')] : [], 'keep this private', 'back to Claude', ...SPOKEN_USE, 'rate the local model', ...THINK_PHRASES.map((p) => `${p} …`), 'anything waiting?', 'what left the Mac today?', 'review my day', 'where is the … file?', 'bring up Mission Control', 'close Mission Control'],
     timing: timing.last(),
     reading: missionMem ? { processes: missionMem.processes ?? [], webkit: missionMem.webkit ?? [] } : null, roles: { sidecar: process.pid, kokoro: kokoro.pid ?? null, modelServer: modelServer.pid ?? null }, // round 3, item 5: Footprint, from the shell's reading
     machine: { total: os.totalmem(), used: os.totalmem() - os.freemem(), diskFree: disk ? disk.bavail * disk.bsize : null, swap: missionMem?.swapMB ? missionMem.swapMB * 2 ** 20 : 0 },
@@ -3721,7 +3764,9 @@ function missionLocal(set) {
   const l = set?.local, address = l ? localAddress(l.address) ?? '' : '';
   const own = !!(address && l.start?.python && address === `http://127.0.0.1:${l.start.port}/v1`);
   const last = tryv(() => ledger.lines().filter((x) => x.where === 'mac' && x.kind !== 'pi' && x.kind !== 'warmup').at(-1)?.t ?? null, null);
-  return { address, own, running: own && !!modelServer.running, model: own ? l.start.model : l?.model ?? '', last, draft: own ? l.start.draft !== false : false, sleepAfter: own ? l.start.sleepAfterMinutes : null };
+  const ratings = ratingsNow(), served = l?.model || servedModel() || ratedServed, key = own ? rateKey(l, true) : served ? rateKey(l, false, served) : null;
+  return { address, own, running: own && !!modelServer.running, model: own ? modelLabel(l.start.model) : l?.model ?? '', last, draft: own ? l.start.draft !== false : false, sleepAfter: own ? l.start.sleepAfterMinutes : null,
+    rated: key && ratings[key] ? { right: ratings[key].right, of: ratings[key].of } : null, gemma: GEMMA, rating: !!rating, held: !!localHeld() }; // round 3, item 3, step 2
 }
 const tildeOf = (p) => (typeof p === 'string' && p.startsWith(HOME) ? `~${p.slice(HOME.length)}` : p ?? '');
 // The owner's second queue, item 3 (K6): the list of old facts counts as gone through once nothing is left on it.
