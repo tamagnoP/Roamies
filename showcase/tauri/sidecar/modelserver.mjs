@@ -20,7 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { OFFLINE, SANDBOX_EXEC } from './kokorovoice.mjs';
 import { localAddress, probe } from './local.mjs';
-import { DRAFTS, MODELS, serverCommand, snapshotDir, startProblems } from './localserver.mjs';
+import { modelLabel, modelOf, serverCommand, snapshotDir, startProblems } from './localserver.mjs';
 
 // What a request is told when the server Roamies starts could not start, for whatever reason (the reason is logged,
 // and a problem found before starting is a notice of its own, said once): only what is true.
@@ -115,7 +115,7 @@ export function createModelServer({ settings, home = os.homedir(), spawnImpl = s
       try {
         tmp = fs.realpathSync(fs.mkdtempSync(path.join(tmpRoot, 'roamies-model-')));
         const cmd = serverCommand({ python: s.start.python, home, model: s.start.model, draft, port: s.start.port });
-        const models = [snapshotDir(home, MODELS[s.start.model]), ...(draft ? [snapshotDir(home, DRAFTS[s.start.model])] : [])];
+        const o = modelOf(s.start.model), models = [snapshotDir(home, o.pin), ...(draft ? [snapshotDir(home, o.draft)] : [])];
         const profile = serverProfile({ home, tmp, python: s.start.python, port: s.start.port, models });
         child = spawnImpl(sandboxExec, ['-p', profile, cmd.cmd, ...cmd.args], { cwd: tmp, env: { ...cmd.env, ...OFFLINE, TMPDIR: tmp, HF_HOME: path.join(tmp, 'hf'), XDG_CACHE_HOME: tmp }, stdio: ['ignore', 'ignore', 'ignore'], shell: false, detached: false });
       } catch (e) { stop('failed'); log('model_server_failed', { why: String(e.code ?? e.message).slice(0, 80) }); return NO_START; }
@@ -123,7 +123,7 @@ export function createModelServer({ settings, home = os.homedir(), spawnImpl = s
       c.on('error', () => { if (child === c) stop('error'); });
       c.on('exit', (code, signal) => { if (child === c) { child = null; log('model_server_exit', { code, signal }); } });
       starts++;
-      log('model_server_start', { model: s.start.model, draft, port: s.start.port });
+      log('model_server_start', { model: modelLabel(s.start.model), draft, port: s.start.port });
       const t0 = now(), limit = startSeconds ?? s.start.waitSeconds;
       // (The server lists no model until it has loaded one: an empty list is not ready.)
       while (now() - t0 < limit * 1000) {

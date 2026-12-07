@@ -2967,6 +2967,8 @@ in step 4; nothing of it is built, and a `"venice:…"` entry is refused.
   - "use Claude": the one chosen if it is Claude's, else `default` if it is, else the first of Claude's listed.
   - "use the local model": `"local"`, when listed.
   - "use Venice": nothing changes ("Venice isn't set up yet, so nothing changed.").
+  - "rate the local model" (round 3, item 3, step 2): rates the local model on made-up tasks, on this Mac (see "Another
+    local model, written out in full"); counted on its own row, `rate_local`.
   - Each is confirmed aloud: "Switched to …", "… is already answering.", or why nothing changed.
 - **The local model chosen:** every request goes to it, as offline (its reply tagged "local"); it isn't private mode,
   so memory and saving work as usual. The switch is said when it is made, not again before the next reply
@@ -3077,6 +3079,36 @@ request fails with a network error before any reply; and in private mode. A slow
   (the owner, 2026-11-26): if anything else answers or listens at `local.start.port` before it starts, a notice says
   so once, the request gets the same "could not start" line, and nothing is sent. Without `local.start` (your own
   server or tunnel), whatever answers at `local.address` is used.
+- **Another local model, written out in full** (round 3, item 3, step 2; feature 48). `local.start.model` is `"e4b"`
+  or `"e2b"`, pinned in code as before, or a model written out in full, MLX only (the server is mlx-vlm's):
+
+  ```json
+      "model": { "repo": "mlx-community/<name>", "revision": "<40-character commit>", "sha256": "<64 characters>" },
+  ```
+
+  with `"draft": { "repo": …, "revision": …, "sha256": …, "blockSize": 4 }` if it has a drafter (`blockSize` 1 to 8,
+  4 if left out; tried as an MTP drafter, as Gemma's). Its files are looked for in the model cache under that revision
+  only; nothing is downloaded, and a missing one is named with the folder it would be in. Its hash is the name of the
+  blob its weights file links to (the cache names blobs by their SHA-256), or, for weights in several files, the
+  SHA-256 of their `<file> <hash>` lines in name order. Roamies never writes settings.json, so the hash comes from you:
+  leave `sha256` out, and the notice says "<repo> isn't pinned yet. Its weights on this Mac have the hash …: if this is
+  the model you mean, add "sha256": "…" to local.start.model in settings.json." Until then it isn't started. Weights
+  that aren't the pinned ones, or aren't in the cache's form, stop it too. A wrong value refuses requests until fixed,
+  as for every part of `local.start`.
+- **Rated before it is used.** A model written out in full answers nothing, private or not, until it is rated: "The
+  local model (<name>) isn't rated yet, so nothing was sent to it. Say "rate the local model" first." It can't be chosen
+  ("The local model isn't rated yet, so nothing changed."), and the chooser says "not rated yet". A new `sha256` is a
+  new model, rated again. Gemma (`e4b`, `e2b`) and a server you start yourself are used as before.
+- **"Rate the local model"**, said or typed alone, answered by code (the owner's answer 10: only then, never by
+  itself). Roamies runs the bench's 87 made-up tasks (sets A to H, N, Y and W, `bench/localrun.mjs`, the same code as
+  `ROUTE=local node bench/both.mjs`) on the local model: their own to-dos and clock, stand-in tools that change
+  nothing and read nothing of yours, every request to `local.address` only. It takes a few minutes; Gemma E4B takes
+  about one. It says "Rated: <name> got 71 of 87 of the made-up tasks right. Gemma E4B, which Roamies ships with, got
+  80 of 87." Gemma E4B's 80 of 87 is fixed in code, from our bench (2026-12-07, the same in four runs). The score goes
+  into `state.json`, `models.ratings`, under the model's key (`e4b`, `e2b`, the repository, revision and hash, or the
+  name a server you start lists), at most 20 kept. Systems → Models' local model shows "Rated: 71 of 87 (Gemma E4B: 80
+  of 87)". Logged: `local_rating {own}`, `local_rated {right, of, ms}`, `local_rating_failed {why}`; no ledger line, as
+  nothing leaves the Mac.
 - **Never silent.** The first local reply after a switch starts with a line saying so, every local bubble carries a
   "local" tag, and "Claude is answering again." starts the first reply after. The line comes only with an answer
   from the local model: a refusal by code, or a model that can't start or isn't answering, is said as only that.

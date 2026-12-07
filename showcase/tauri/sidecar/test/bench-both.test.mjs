@@ -29,9 +29,19 @@ const read = (p) => fs.readFileSync(p, 'utf8');
   assert.ok(Math.abs(plain - Date.now()) < 5000, 'without BENCH_NOW the clock is the real one');
 }
 // ---- nothing the app runs knows of the bench
+// (round 3, item 3, step 2: rating.mjs alone runs the local sets, through bench/localrun.mjs; that and what it
+// imports from the bench know of no clock but the real one)
+const RATING_USES = ["from './bench/localrun.mjs'", "from './bench/score.mjs'"];
 for (const f of fs.readdirSync(sidecar).filter((n) => n.endsWith('.mjs'))) {
-  const s = read(path.join(sidecar, f));
-  assert.doesNotMatch(s, /BENCH_NOW|bench\/clock|bench\/both|from '\.\/bench\//, `${f} doesn't use the bench`);
+  const s = read(path.join(sidecar, f)), uses = f === 'rating.mjs' ? RATING_USES.reduce((t, u) => t.replace(u, ''), s) : s;
+  assert.doesNotMatch(uses, /BENCH_NOW|bench\/clock|bench\/both|from '\.\/bench\//, `${f} doesn't use the bench`);
+}
+assert.deepEqual(RATING_USES.map((u) => read(path.join(sidecar, 'rating.mjs')).includes(u)), [true, true]);
+for (const f of ['bench/localrun.mjs', 'bench/score.mjs', 'bench/local/sets.mjs']) {
+  const s = read(path.join(sidecar, f)), from = [...s.matchAll(/^import [^\n]* from '([^']+)';/gm)].map((m) => m[1]);
+  const code = s.split('\n').filter((l) => !/^\s*(\/\/|\/\*\*|\*)/.test(l)).join('\n').replace(/\s\/\/ [^\n]*/g, '');
+  assert.doesNotMatch(code, /BENCH_NOW|clock\.mjs|both\.mjs|process\.env|process\.argv|console\.log/, `${f}: nothing of the bench's own`);
+  for (const m of from.filter((x) => x.startsWith('./') || x.startsWith('../'))) assert.ok(['./local/sets.mjs', './score.mjs', '../score.mjs'].includes(m) || /^(\.\.\/){1,2}[a-z]+\.mjs$/.test(m), `${f} imports ${m}`);
 }
 assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n\];/, 'BENCH_NOW is on TEST_ONLY_ENV');
 // ---- the voice helper's bench: debug builds only, a binary of its own, never asking for the model

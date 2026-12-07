@@ -12,7 +12,7 @@ import { chat as chatOnce, localAddress, probe } from './local.mjs';
 import { stallWatch } from './agentstream.mjs';
 import { LOCAL_STALL_LINE, LOCAL_STALL_MS } from './watchdog.mjs';
 import { createLiteRunner, liteRequest, liteState } from './lite.mjs';
-import { liveCalls, liveCheck } from './localserver.mjs';
+import { liveCalls, liveCheck, modelLabel } from './localserver.mjs';
 import { dayFrom } from './calendar.mjs';
 
 export const NOT_ANSWERING = 'The local model isn\'t answering; nothing was sent.';
@@ -38,15 +38,17 @@ export function liteFacts(todos, blocks, now = Date.now()) {
  *   ledger lines say so), ready() → '' or the
  *   problem, reset() (the server was started again: check it again), history() }
  */
-export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), readDaily = async () => '', confirm = async () => null, choose = null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS } = {}) {
+export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), readDaily = async () => '', confirm = async () => null, choose = null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS, held = () => '' } = {}) {
   // The ledger's name for the model: the one local.start names (e4b, e2b) when Roamies started the server.
-  const label = (model) => { try { const st = settings().local.start; return st?.python ? st.model : model; } catch { return model; } };
+  const label = (model) => { try { const st = settings().local.start; return st?.python ? modelLabel(st.model) : model; } catch { return model; } };
   let checked = null; // { address, problem, model }: the live check of the server at that address
   const history = [];
   let turns = 0; // feature 14: each request is its own "this request" for the file tools
   async function ready() {
     const s = settings().local, address = localAddress(s.address);
     if (!address) return { problem: 'The local model is off: local.address is empty.' };
+    const h = held(); // round 3, item 3, step 2: a model written out in full, not rated yet: nothing is sent to it
+    if (h) return { problem: h };
     // Stage 6: the server Roamies starts itself, started now if it isn't running; a new start is checked again.
     const started = server ? await server.ensure() : '';
     if (started) return { problem: started, retry: true };
@@ -125,5 +127,5 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
   }
   /** The private exchanges not yet summarised, and the mark that they are. */
   const privateSince = (t) => history.filter((h) => h.private && h.at > t);
-  return { request, oneShot, privateSince, ready: async () => (await ready()).problem ?? '', reset: () => { checked = null; }, history: () => [...history] };
+  return { request, oneShot, privateSince, ready: async () => (await ready()).problem ?? '', reset: () => { checked = null; }, history: () => [...history], served: () => checked?.model ?? null }; // served: round 3, item 3, step 2
 }

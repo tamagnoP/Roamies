@@ -282,13 +282,21 @@ function chooser(c) {
   const ceiling = LEVELS.indexOf(c.ceiling);
   return {
     title: 'Choose the model',
-    items: c.entries.map((e) => ({ text: e.name, sub: `${e.where === 'this Mac' ? 'this Mac, nothing sent out' : `sent to ${e.where}`}${e.usable ? '' : e.where === 'this Mac' ? ' · off (local.address)' : ' · not signed in'}`, ...(e.entry === c.chosen ? { tag: 'chosen', tone: 'accent' } : {}),
+    items: c.entries.map((e) => ({ text: e.name, sub: `${e.where === 'this Mac' ? 'this Mac, nothing sent out' : `sent to ${e.where}`}${e.usable ? '' : e.held ? ' · not rated yet' : e.where === 'this Mac' ? ' · off (local.address)' : ' · not signed in'}`, ...(e.entry === c.chosen ? { tag: 'chosen', tone: 'accent' } : {}),
       actions: [act('model_choose', 'Use', { id: e.entry, disabled: e.entry === c.chosen || !e.usable })] })),
     note: `Thinking: ${c.thinking}. Every day: ${c.everyday}, at most ${c.ceiling}; "think it through" asks for ${c.effort} once (models in settings.json). Only the models settings.json lists can be chosen; this writes state.json and sends nothing.`,
     actions: LEVELS.map((l, i) => act('thinking_set', LEVEL_LABELS[l], { id: l, ...(l === c.thinking ? { tone: 'accent' } : {}), disabled: i > ceiling || l === c.thinking })),
   };
 }
-const localPanel = (s) => ((l) => ({ title: `Local model · ${l.word}`, rows: [row('Model', l.model), row('Where', l.where, { mono: true }), row('Used when', 'chosen, Claude can\'t be reached, or private mode'), row('Last used', s.local?.last && dayOf(s.local.last) === dayOf(s.now) ? hm(s.local.last) : 'not today')], note: l.means }))(localState(s));
+/** Round 3, item 3, step 2: the local model's rating beside Gemma E4B's (s.local.rated: { right, of } or null; gemma;
+ *  rating: one is running; held: written out in full and not rated, so not used). */
+export function ratedRow(l) {
+  if (!l?.address) return null;
+  const g = l.gemma ? ` (${l.gemma.label}: ${l.gemma.right} of ${l.gemma.of})` : '';
+  if (l.rating) return row('Rated', `rating now, on this Mac${g}`);
+  return row('Rated', l.rated ? `${l.rated.right} of ${l.rated.of}${g}` : `not yet${g}`);
+}
+const localPanel = (s) => ((l) => ({ title: `Local model · ${l.word}`, rows: [row('Model', l.model), row('Where', l.where, { mono: true }), row('Used when', 'chosen, Claude can\'t be reached, or private mode'), row('Last used', s.local?.last && dayOf(s.local.last) === dayOf(s.now) ? hm(s.local.last) : 'not today'), ...(ratedRow(s.local) ? [ratedRow(s.local)] : [])], note: s.local?.held ? `${l.means} Not used until it is rated: say "rate the local model".` : l.means }))(localState(s));
 function systemsModels(s) {
   const tm = s.timing;
   return {
@@ -584,7 +592,7 @@ function footprintPanel(f) {
 /** What the local model's server holds while Roamies has it loaded (s.local: { model, draft, sleepAfter }). */
 export function loadedNote(l = {}) {
   const sleep = Number(l.sleepAfter) > 0 ? `Roamies stops it after ${plural(Number(l.sleepAfter), 'minute')} without a request (local.start.sleepAfterMinutes).` : 'It runs until Roamies quits (local.start.sleepAfterMinutes is 0).';
-  return `Loaded: its memory holds the model's weights (${l.model || 'the model'}, 4-bit)${l.draft ? ', its drafter when the drafter\'s files are here,' : ''} and the cache of your recent prompts, in memory only, never on disk. ${sleep}`;
+  return `Loaded: its memory holds the model's weights (${l.model || 'the model'}${/^e[24]b$/.test(l.model ?? '') ? ', 4-bit' : ''})${l.draft ? ', its drafter when the drafter\'s files are here,' : ''} and the cache of your recent prompts, in memory only, never on disk. ${sleep}`;
 }
 
 // ---- Last heard (the owner, 2026-12-07, answer 3): the last line said aloud, or shown only (company, text mode),

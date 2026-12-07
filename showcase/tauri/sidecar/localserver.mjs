@@ -10,11 +10,18 @@
 //   - Before use, the warm-up doubles as a live check (`liveCheck`): the prefix cache is on and not on disk, the
 //     opening is kept apart from the request by `transient_context`, and it is still reused after a request with a
 //     tool round (at the server's default of 2 checkpoints it is not).
+//   - Round 3, item 3, step 2 (feature 48, the third part): local.start.model may also be a model written out in full
+//     (repo, revision, sha256, and its drafter if it has one). Its files are looked for the same way; its weights'
+//     hash is the name of the blob each weights file links to in the cache (the cache names blobs by their SHA-256),
+//     one file's own, or, for weights in several files, the SHA-256 of their "<file> <hash>" lines in name order.
+//     Until sha256 is given, the notice shows the hash found, for him to copy into settings.json, and the model is not
+//     used. MLX models only: the server is mlx-vlm's.
 // Any problem is a code-worded line for a notice, and the local model is not used.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { liteBody, liteSystem, warmBody } from './lite.mjs';
-import { guardedFetch, localAddress } from './local.mjs';
+import { guardedFetch, isFullModel, localAddress } from './local.mjs';
 
 /** What was tested (2026-11-25 and 26): mlx-vlm and mlx in the `localai` env. */
 export const TESTED = Object.freeze({ mlx_vlm: '0.8.0', mlx: '0.32.4' });
@@ -35,9 +42,52 @@ export const SERVER_ENV = Object.freeze({ HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFL
 /** Where a pinned repository's files are: its revision's folder in the model cache. */
 export const snapshotDir = (home, pin) => path.join(home, '.cache', 'huggingface', 'hub', `models--${pin.repo.replace('/', '--')}`, 'snapshots', pin.revision);
 
+/** The model local.start.model names. → { key (what its rating is kept under), label, pin, draft (a pin, or null),
+ *  full (written out in full) }, or null. */
+export function modelOf(v) {
+  if (typeof v === 'string') return MODELS[v] ? { key: v, label: `Gemma ${v.toUpperCase()}`, pin: MODELS[v], draft: DRAFTS[v] ?? null, full: false } : null;
+  if (!isFullModel(v)) return null;
+  const pin = (p, extra = {}) => Object.freeze({ repo: p.repo, revision: p.revision, weights: p.sha256 ?? null, full: true, ...extra });
+  return { key: `${v.repo}@${v.revision}#${v.sha256 ?? ''}`, label: v.repo.slice(v.repo.indexOf('/') + 1), pin: pin(v), draft: v.draft ? pin(v.draft, { blockSize: v.draft.blockSize ?? 4 }) : null, full: true };
+}
+/** A model's name as it is shown and logged: "e4b", "e2b", or a full one's name (its repository's second part). */
+export const modelLabel = (v) => (typeof v === 'string' ? v : modelOf(v)?.label ?? 'local');
+const shown = (home, p) => (p.startsWith(home + path.sep) ? `~${p.slice(home.length)}` : p);
+/** The weights of a model written out in full, in its snapshot: model.safetensors, or the files its index lists. →
+ *  { files, hash } or { problem } */
+export function weightsOf(home, pin) {
+  const dir = snapshotDir(home, pin), short = pin.revision.slice(0, 7), where = shown(home, dir);
+  if (!fs.existsSync(path.join(dir, 'config.json'))) return { problem: `${pin.repo} at revision ${short} is not on this Mac (config.json is missing): it would be in ${where}. Roamies doesn't download models.` };
+  let files = ['model.safetensors'];
+  const index = path.join(dir, 'model.safetensors.index.json');
+  if (fs.existsSync(index)) {
+    try { files = [...new Set(Object.values(JSON.parse(fs.readFileSync(index, 'utf8')).weight_map ?? {}))].map(String).sort(); } catch { return { problem: `The weights' index of ${pin.repo} on this Mac can't be read.` }; }
+    if (!files.length || files.some((f) => !/^[\w.-]+\.safetensors$/.test(f))) return { problem: `The weights' index of ${pin.repo} on this Mac lists no weights Roamies can check.` };
+  }
+  const hashes = [];
+  for (const f of files) {
+    let blob = '';
+    try { blob = path.basename(fs.readlinkSync(path.join(dir, f))); } catch {
+      return { problem: fs.existsSync(path.join(dir, f)) ? `The weights of ${pin.repo} on this Mac aren't in the model cache's form (${f} isn't a link to its blob), so they can't be checked.` : `${pin.repo} at revision ${short} is not on this Mac (${f} is missing): it would be in ${where}. Roamies doesn't download models.` };
+    }
+    if (!/^[0-9a-f]{64}$/.test(blob)) return { problem: `The weights of ${pin.repo} on this Mac aren't in the model cache's form (${f}), so they can't be checked.` };
+    try { if (!fs.statSync(path.join(dir, f)).isFile()) throw new Error(); } catch { return { problem: `${pin.repo} at revision ${short} is not on this Mac (${f}'s blob is missing). Roamies doesn't download models.` }; }
+    hashes.push(blob);
+  }
+  const hash = files.length === 1 ? hashes[0] : createHash('sha256').update(files.map((f, i) => `${f} ${hashes[i]}\n`).join('')).digest('hex');
+  return { files: ['config.json', ...files], hash };
+}
+
 /** Why a pinned repository can't be used, or '' when its files are all there and the weights are the pinned ones.
- *  Nothing is downloaded. */
-export function filesProblem(home, pin) {
+ *  Nothing is downloaded. what: 'local.start.model' or 'local.start.model.draft', for a model written out in full. */
+export function filesProblem(home, pin, what = 'local.start.model') {
+  if (pin.full) {
+    const w = weightsOf(home, pin);
+    if (w.problem) return w.problem;
+    if (!pin.weights) return `${pin.repo} isn't pinned yet. Its weights on this Mac have the hash ${w.hash}: if this is the model you mean, add "sha256": "${w.hash}" to ${what} in settings.json.`;
+    if (w.hash !== pin.weights) return `The weights of ${pin.repo} on this Mac are not the pinned ones (revision ${pin.revision.slice(0, 7)}).`;
+    return '';
+  }
   const dir = snapshotDir(home, pin), short = pin.revision.slice(0, 7);
   for (const f of pin.files) {
     try { if (!fs.statSync(path.join(dir, f)).isFile()) throw new Error(); } catch { return `${pin.repo} at revision ${short} is not on this Mac (${f} is missing). Roamies doesn't download models.`; }
@@ -79,12 +129,13 @@ export function versionProblem(python) {
 /** How the server is started: the program, its fixed arguments and its whole environment. draft: use the drafter
  *  (when there is one for the model). */
 export function serverCommand({ python, home, model = 'e4b', draft = true, port }) {
-  const m = MODELS[model], d = draft ? DRAFTS[model] : null;
-  if (!m) throw new Error(`No model ${model}.`);
+  const o = modelOf(model);
+  if (!o) throw new Error('No such model.');
+  const m = o.pin, d = draft ? o.draft : null;
   return {
     cmd: python,
     args: ['-m', 'mlx_vlm.server', '--host', '127.0.0.1', '--port', String(port), '--model', snapshotDir(home, m), '--log-level', 'WARNING',
-      ...(d ? ['--draft-model', snapshotDir(home, d), '--draft-kind', 'mtp', '--draft-block-size', String(d.blockSize)] : [])],
+      ...(d ? ['--draft-model', snapshotDir(home, d), '--draft-kind', 'mtp', '--draft-block-size', String(d.blockSize ?? 4)] : [])],
     env: { HOME: home, PATH: '/usr/bin:/bin', ...SERVER_ENV },
   };
 }
@@ -93,12 +144,17 @@ export function serverCommand({ python, home, model = 'e4b', draft = true, port 
  *  draft: whether the drafter is used } */
 export function startProblems({ python, home, model = 'e4b', draft = true }) {
   const problems = [], notes = [];
-  if (!MODELS[model]) return { problems: [`There is no local model "${model}".`], notes, draft: false };
+  const o = modelOf(model);
+  if (!o) return { problems: [typeof model === 'string' ? `There is no local model "${model}".` : 'local.start.model can\'t be used.'], notes, draft: false };
   const v = versionProblem(python); if (v) problems.push(v);
-  const f = filesProblem(home, MODELS[model]); if (f) problems.push(f);
+  const f = filesProblem(home, o.pin); if (f) problems.push(f);
   let useDraft = !!draft;
-  if (draft && !DRAFTS[model]) { notes.push(`No drafter was tested with ${model.toUpperCase()}: the local model runs without one.`); useDraft = false; }
-  else if (draft) { const p = filesProblem(home, DRAFTS[model]); if (p) { notes.push(`${p} The local model runs without the drafter.`); useDraft = false; } }
+  if (draft && !o.draft) { if (!o.full) notes.push(`No drafter was tested with ${model.toUpperCase()}: the local model runs without one.`); useDraft = false; }
+  else if (draft) {
+    const p = filesProblem(home, o.draft, 'local.start.model.draft');
+    // a full one's drafter he named but didn't pin stops it, as the model would; Gemma's runs without it, as before
+    if (p && o.full) problems.push(p); else if (p) { notes.push(`${p} The local model runs without the drafter.`); useDraft = false; }
+  }
   return { problems, notes, draft: useDraft };
 }
 
