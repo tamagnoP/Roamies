@@ -3314,6 +3314,13 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   pass waits, signing in refused, no spare claude program (`keepWarm` asked each time), the network guard holds
   Anthropic's host (`held`), `local-held-run` on both ways in; `MODEL=` in the bench. Report
   `2026-12-07_1027_round-3-item-3-step-1-answers.md`; then item 4's plan.
+- **2026-12-07, round 3, item 4 (plan): settings in several files, and one root folder.** Plan only. Proposed: the
+  root `~/Roamies` (settings/, reference/, vault/, note-versions/, state/, memory/, conversations/, records/, pi/,
+  voice-models/, reports/); 8 settings files by area with today's names unchanged, one place per setting, faults per
+  file; a move script he runs (dry run, a backup archive first, then the move; `--restore`); old paths refused with a
+  line naming the new one; `~/.gg/auth.json`, `~/.gg/claude-code`, the Keychain, the Hugging Face cache, his Pythons
+  and `~/.pi` stay. New wording proposed for guarantees 2, 7 and 11. Waits for his yes on 9 questions. Report
+  `2026-12-07_1029_round-3-item-4-plan-settings-files-and-one-root.md`.
 - **2026-12-06, round 3, item 6 (queued, plan only, after item 5): "the table that learns"** (the owner). A request
   that reached a model and was confirmed (his yes, or it worked the same way twice) is kept as its shape with the
   blanks marked ("push [to-do] to [day] at [time]" → move the block); the next sentence that fits is done by code,
