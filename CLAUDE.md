@@ -112,9 +112,10 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    nothing, makes no request and writes only Roamies' memory file (the owner, 2026-11-30). Forget, on a wording
    Jarvis learned (the Settings page), takes that wording out of `state.json` after the page's confirmation; it
    sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30). The chooser, on the Models and
-   voice page (feature 48): it sets which of the models listed in settings.json (`models.choices`) answers, and whether
-   thinking is on, as the menu does; it writes only `state.json`, sends nothing and makes no request, and a model not
-   listed there can't be chosen (the owner, 2026-12-06). Claude's
+   voice page (feature 48): it sets which of the models listed in settings.json (`models.choices`) answers, and its
+   thinking level (off, low, medium or high, up to `models.thinkingCeiling`), as the menu does; it writes only
+   `state.json`, sends nothing and makes no request, and a model not listed there can't be chosen (the owner,
+   2026-12-06). Claude's
    `open_mission_control` tool opens it as the phrase does and ends the request it was called in (the owner, 2026-11-29).
    Private titles are
    shown only after the owner asks, only in that window, and never reach a model, the conversation, the log or the

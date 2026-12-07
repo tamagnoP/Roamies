@@ -20,7 +20,7 @@
 //      the bare verb ("Book …?", "Take … off the calendar?"); it is asked, "Shall I …?" or "…: shall I …?".
 import { dayFrom, minutesBetween } from './calendar.mjs';
 
-export const ASK_FIELD = 'How you would ask him for a yes to exactly this call, in one short spoken sentence in your manner, ending in "?": the action, the to-do\'s title as it is, and the day and times of the call. Nothing else: no other date, time or title. Ask it as "Shall I book …?" or "…: shall I book it?"; a sentence that is the bare action ("Book …?") is not used. Always fill it. The app checks it and says it; the bubble shows its own question.';
+export const ASK_FIELD = 'How you would ask him for a yes to exactly this call, in one short spoken sentence in your manner, ending in "?": the action, the to-do\'s title as it is, and the day and times of the call. Nothing else: no other date, time or title. Ask it as a question, "Shall I book …?" or "…: shall I book it?", never as the bare action ("Book …?"). Always fill it. The app checks it and says it; the bubble shows its own question.';
 export const WHY = ['none', 'placed', 'form', 'long', 'clipped', 'title', 'verb', 'day', 'start', 'length', 'extra', 'other', 'path', 'masked', 'claim', 'kind', 'no'];
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];

@@ -81,7 +81,7 @@ no(check('remember_commitment', { text: 'finish the slides', due: '2026-11-27' }
 // every reason is named, and nothing else
 assert.ok(['none', 'placed', 'form', 'long', 'clipped', 'title', 'verb', 'day', 'start', 'length', 'extra', 'other', 'path', 'masked', 'claim', 'kind', 'no'].every((w) => WHY.includes(w)));
 assert.match(ASK_FIELD, /^How you would ask him for a yes to exactly this call/);
-assert.ok(ASK_FIELD.includes('a sentence that is the bare action ("Book …?") is not used'), 'the field says the clipped form is not used');
+assert.ok(ASK_FIELD.includes('Ask it as a question, "Shall I book …?" or "…: shall I book it?", never as the bare action ("Book …?"). Always fill it.'), 'the field asks for the "Shall I" form (the owner, 2026-12-06)');
 
 // the sidecar: Claude's route only, the bubble keeps code's question, and the field is never part of the call
 {

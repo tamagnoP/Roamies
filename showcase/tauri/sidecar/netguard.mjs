@@ -37,20 +37,22 @@ const OBSERVE = !BUNDLED && process.env.ROAMIES_NET_OBSERVE === '1';
 export const CODE = 'EROAMIESGUARD';
 const LOOPBACK = '127.0.0.1';
 
-/** The hosts a list allows: [{ host, port, setting }], frozen. */
-export const hostsOf = (list) => Object.freeze(list.flatMap((e) => e.origins.map((o) => Object.freeze({ host: new URL(o).hostname, port: 443, setting: e.setting ?? null }))));
+/** The hosts a list allows: [{ host, port, setting, provider }], frozen. */
+export const hostsOf = (list) => Object.freeze(list.flatMap((e) => e.origins.map((o) => Object.freeze({ host: new URL(o).hostname, port: 443, setting: e.setting ?? null, provider: e.id }))));
 /** The hosts on the list, from providers.mjs. */
 export const LISTED = hostsOf(ALLOWED);
-/** Whether listed (hostsOf) lets a connection go to host:port; on(setting): whether a setting is on. 127.0.0.1 on any port. */
-export function allowsIn(listed, host, port, on = () => false) {
+/** Whether listed (hostsOf) lets a connection go to host:port; on(setting): whether a setting is on; held(provider):
+ *  whether a provider's hosts are held now (round 3, item 3: Anthropic's while the local model is chosen). 127.0.0.1 on
+ *  any port. */
+export function allowsIn(listed, host, port, on = () => false, held = () => false) {
   const h = typeof host === 'string' ? host.toLowerCase() : '';
   const p = Number(port);
   if (!Number.isInteger(p) || p < 1 || p > 65535) return false;
   if (h === LOOPBACK) return true;
-  return listed.some((x) => x.host === h && x.port === p && (x.setting == null || on(x.setting) === true));
+  return listed.some((x) => x.host === h && x.port === p && (x.setting == null || on(x.setting) === true) && held(x.provider) !== true);
 }
 
-let settingOn = () => false;
+let settingOn = () => false, heldNow = () => false;
 const routes = new AsyncLocalStorage();
 /** The one host a download may be allowed to, while it runs (allowDownload). */
 export const DOWNLOAD_HOST = 'registry.npmjs.org';
@@ -63,7 +65,7 @@ let onEvent = null;
 /** Where a connection may go: 127.0.0.1 on any port; a listed host on its port (one naming a setting only while it is on). */
 export function allowed(host, port) {
   if (OBSERVE) return allowsIn([], host, port);
-  return allowsIn(LISTED, host, port, settingOn) || granted(typeof host === 'string' ? host.toLowerCase() : '', Number(port));
+  return allowsIn(LISTED, host, port, settingOn, heldNow) || granted(typeof host === 'string' ? host.toLowerCase() : '', Number(port));
 }
 /** Runs fn (the download) with DOWNLOAD_HOST on 443 allowed for the connections fn itself makes, until fn ends; then
  *  closes the window and destroys the sockets it opened. One at a time; any other host is refused here. */
@@ -84,7 +86,7 @@ function nameAllowed(name) {
   if (h === LOOPBACK) return true;
   if (OBSERVE) return false;
   if (granted(h, null)) return true;
-  return LISTED.some((x) => x.host === h && (x.setting == null || settingOn(x.setting) === true));
+  return LISTED.some((x) => x.host === h && (x.setting == null || settingOn(x.setting) === true) && heldNow(x.provider) !== true);
 }
 
 /** Runs fn with its connections logged under route (chat, side, local, calendar, sign-in; else "other"). */
@@ -94,10 +96,11 @@ const routeNow = () => routes.getStore() ?? 'other';
 function tell(ev) {
   if (onEvent) { try { onEvent(ev); } catch { /* the guard still refused */ } } else if (early.length < 50) early.push(ev);
 }
-/** sidekick.mjs: where refusals go (logged, said once), and whether a setting is on. Events from before are given
+/** sidekick.mjs: where refusals go (logged, said once), whether a setting is on, and whether a provider is held. Events from before are given
  *  after a microtask, not while the caller is still loading (LESSONS.md). */
-export function configure({ events, setting } = {}) {
+export function configure({ events, setting, held } = {}) {
   if (typeof setting === 'function') settingOn = setting;
+  if (typeof held === 'function') heldNow = held;
   if (typeof events === 'function') {
     onEvent = events;
     queueMicrotask(() => { for (const ev of early.splice(0)) tell(ev); });

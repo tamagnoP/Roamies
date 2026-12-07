@@ -1317,6 +1317,11 @@ model listed, Haiku the default, thinking low as before). For 6, add `"local"` t
 8. **A wrong value.** Set `"thinking": "max"`: requests are refused with the line naming `models.thinking`; fix it.
 9. **Each rule** (the carry-over, the menu, the chooser, the phrases, the local route, one request's thinking, the
    ledger, the fallback): `models.test`, `models-run`.
+10. **Nothing to Anthropic while the local model is chosen** (the owner's answer 4). Say "use the local model", ask
+    two things, press the talk keys, choose New conversation in the menu and pick a sign-in to Claude: the sign-in
+    is refused aloud ("The local model is chosen, so I didn't sign in to Anthropic. Say "use Claude" first.") and
+    "What left the Mac today?" counts nothing new for Anthropic. Say "use Claude": the memory pass of the
+    conversation you ended runs then. Run on both ways in: `local-held-run`.
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

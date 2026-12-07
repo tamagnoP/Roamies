@@ -23,7 +23,7 @@ await new Promise((r) => setTimeout(r, 10));
 const refused = () => events.filter((e) => e.kind === 'refused');
 
 // ---- 1. the list: exact matches; every near miss refused
-assert.deepEqual(guard.LISTED.map((x) => ({ ...x })), [{ host: 'api.anthropic.com', port: 443, setting: null }], 'from providers.mjs: Anthropic\'s API, on 443');
+assert.deepEqual(guard.LISTED.map((x) => ({ ...x })), [{ host: 'api.anthropic.com', port: 443, setting: null, provider: 'anthropic' }], 'from providers.mjs: Anthropic\'s API, on 443');
 for (const [h, p] of [['api.anthropic.com', 443], ['API.Anthropic.com', 443], ['127.0.0.1', 1], ['127.0.0.1', 8099], ['127.0.0.1', '65535']]) assert.ok(guard.allowed(h, p), `${h}:${p}`);
 for (const [h, p] of [['api.anthropic.com', 80], ['api.anthropic.com', 8443], ['x.api.anthropic.com', 443], ['anthropic.com', 443], ['api.anthropic.com.evil.example', 443], ['api.anthropic.co', 443],
   ['localhost', 8099], ['::1', 8099], ['[::1]', 8099], ['127.0.0.2', 8099], ['0.0.0.0', 8099], ['160.79.104.10', 443], ['api.openai.com', 443], ['registry.npmjs.org', 443], ['upload.wikimedia.org', 443],
@@ -113,6 +113,24 @@ for (const [provider, model, host] of [['openai', 'gpt-5.1', 'api.openai.com'], 
   assert.ok(ok('api.third.example', 443), 'on: allowed');
   for (const [h, p] of [['api.third.example', 80], ['x.api.third.example', 443], ['third.example', 443], ['api.openai.com', 443]]) assert.ok(!ok(h, p), `${h}:${p} still refused`);
   for (const [h, p, want] of [['api.anthropic.com', 443, true], ['127.0.0.1', 8099, true], ['localhost', 8099, false]]) assert.equal(ok(h, p), want, `${h}: unchanged`);
+}
+// ---- 5b. a provider held (round 3, item 3: Anthropic's hosts while the local model is chosen): refused, names too;
+//      the local model's address is not affected, and the hold ends with the choice
+{
+  let held = false;
+  const ok = (h, p) => guard.allowsIn(guard.LISTED, h, p, () => false, (id) => id === 'anthropic' && held);
+  assert.ok(ok('api.anthropic.com', 443), 'not held: allowed');
+  held = true;
+  assert.ok(!ok('api.anthropic.com', 443), 'held: refused');
+  assert.ok(ok('127.0.0.1', 8099), 'held: the local model still allowed');
+  guard.configure({ held: (id) => id === 'anthropic' && held });
+  assert.ok(!guard.allowed('api.anthropic.com', 443), 'held: allowed() refuses');
+  const before = refused().length;
+  await assert.rejects(dns.promises.lookup('api.anthropic.com'), (e) => e.code === guard.CODE, 'held: the name isn\'t looked up');
+  assert.equal(refused().length, before + 1);
+  held = false;
+  assert.ok(guard.allowed('api.anthropic.com', 443), 'the hold ends');
+  guard.configure({ held: () => false });
 }
 
 // ---- 6. the test-only switch is compiled out of the bundle, and the shell takes it out of the sidecar's environment

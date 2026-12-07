@@ -346,7 +346,7 @@ function refuseTool(p, name) {
 }
 // A conversation closed while the settings couldn't be used: its memory pass, done once they can (the owner, 2026-11-28).
 const memoryLater = [];
-function memoryAgain() { for (const { s, why } of memoryLater.splice(0)) memoryPass(s, why).catch((e) => failed('memory pass', e)); }
+function memoryAgain() { if (claudeHeld()) return; for (const { s, why } of memoryLater.splice(0)) memoryPass(s, why).catch((e) => failed('memory pass', e)); }
 const kokoro = createKokoro({
   settings: settingsNow, home: HOME,
   log: (kind, data) => logLine(kind, data),
@@ -478,6 +478,19 @@ function choiceNow() {
 }
 const choiceOr = () => tryv(() => choiceNow(), null);
 const localChosen = () => choiceOr()?.local === true;
+// Round 3, item 3, step 1 (the owner's answer 4, 2026-12-06): while the local model is chosen, no job of any kind makes a
+// request to Anthropic. Held here for every job (replies, warming the claude program, side calls, the memory pass,
+// folding, signing in), and below them by the network guard (Anthropic's hosts refused) and claudecode.mjs (no spare).
+// Each job is logged once per choice (claude_held {job}); a memory pass waits until Claude is chosen again.
+const claudeHeld = () => localChosen();
+const HELD_LINE = 'The local model is chosen, so nothing goes to Anthropic. Say "use Claude" first.';
+const heldSaid = new Set();
+function holdClaude(job) {
+  if (!claudeHeld()) return false;
+  if (!heldSaid.has(job)) { heldSaid.add(job); logLine('claude_held', { job }); }
+  return true;
+}
+const heldError = () => Object.assign(new Error(HELD_LINE), { held: true });
 /** Claude's model to use: the chosen one; while the local model is chosen, the default when it is Claude's, else the
  *  first of Claude's listed. */
 function claudeWanted() {
@@ -496,8 +509,10 @@ function chooseModel(entry, by) {
   if (entry === c.entry) return `${choiceName(entry).replace(/^the /, 'The ')} is already answering.`;
   writeState(DIR, { ...readState(DIR), models: { ...(readState(DIR).models ?? {}), chosen: entry } });
   logLine('model_chosen', { by, entry: entry === LOCAL_CHOICE ? 'local' : entry });
+  heldSaid.clear();
   if (isClaude(entry)) ensureModel();
   agent = null;
+  if (entry === LOCAL_CHOICE) closeSpare(); else memoryAgain(); // no claude program waits while the local model is chosen; the passes that waited run now
   announcer.before(entry === LOCAL_CHOICE ? 'local' : 'claude', 'chosen'); // the switch is said here, not again before the next reply
   menu(); mission();
   return `Switched to ${choiceName(entry)}.`;
@@ -1936,6 +1951,7 @@ let ccResume = null;
 // Tests only: ROAMIES_FAKE_CLAUDE names a module whose query() stands in for the claude program (test/mask-cc-run).
 let fakeClaude = null;
 async function claudeCodeRoute() {
+  if (claudeHeld()) throw heldError();
   if (process.env.ROAMIES_FAKE_CLAUDE?.endsWith('.mjs')) { fakeClaude ??= await import(pathToFileURL(process.env.ROAMIES_FAKE_CLAUDE).href); return { executable: 'fake-claude', env: claudeCodeEnv(), query: fakeClaude.query }; }
   if (!(await auth.hasClaudeCodeLogin().catch(() => false))) return null;
   const executable = resolveClaudeCodeBinary();
@@ -1996,7 +2012,7 @@ function makeAgent(cc) {
   if (cc) {
     const sid = session?.id;
     agent = new ClaudeCodeAgent({
-      ...common, executable: cc.executable, env: cc.env, cwd: HOME, keepWarm: !cc.query, ...(cc.query ? { query: cc.query } : {}),
+      ...common, executable: cc.executable, env: cc.env, cwd: HOME, keepWarm: cc.query ? false : () => !claudeHeld(), ...(cc.query ? { query: cc.query } : {}),
       resume: ccResume?.session === sid ? ccResume.state : null,
       onResume: (state) => { ccResume = { session: sid, state }; },
     });
@@ -2267,7 +2283,7 @@ let lastInput = null; // { session, tokens, measured } from the newest model cal
 const fixedTokens = () => Math.round((system().length + tools.reduce((n, t) => { let schema = 600; try { schema = JSON.stringify(resolveToolSchema(t)).length; } catch { /* counted as a small one */ } return n + t.name.length + (t.description ?? '').length + schema; }, 0)) / 3.6);
 let compacting = null, pendingFold = null;
 function maybeCompact() {
-  if (compacting || busy || queued || !session?.messages.length || !config.model) return;
+  if (compacting || busy || queued || !session?.messages.length || !config.model || claudeHeld()) return;
   if (trouble()) { skipped('fold'); return; } // the owner, 2026-11-28: no request while the settings can't be used
   const tokens = lastInput?.session === session.id ? lastInput.tokens : 0;
   // Local-only build (feature 24): the fold point is a setting, and the plan counts what is really sent.
@@ -2280,7 +2296,7 @@ function maybeCompact() {
   compacting = (async () => {
     try {
       const facts = listFacts();
-      const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('fold'), system: foldPrompt(OWNER, selfName()), text: forClaude(foldInput({ facts, summary: plan.summary, turns: transcript(plan.folded, OWNER_LABEL, stripNote, selfName()), name: OWNER })) }); // the owner's second queue, item 3: "the owner" and the persona's name
+      const { text, model } = await sideShot({ ...(await sideRoute('fold')), onUsage: sideUse('fold'), system: foldPrompt(OWNER, selfName()), text: forClaude(foldInput({ facts, summary: plan.summary, turns: transcript(plan.folded, OWNER_LABEL, stripNote, selfName()), name: OWNER })) }); // the owner's second queue, item 3: "the owner" and the persona's name
       const out = parseBrain(text, { knownIds: facts.map((f) => f.id), wantSummary: true });
       const learned = await learnFacts(out.facts, saidFrom(plan.folded));
       if (s !== session) { logLine('compact_dropped', { session: s.id, why: 'new conversation' }); return; }
@@ -2306,7 +2322,8 @@ function applyPendingFold() {
 
 // ---------- the memory pass ----------
 // Facts come only from here: what the fold call returns, and a pass over a conversation as it ends.
-async function sideRoute() {
+async function sideRoute(job) {
+  if (holdClaude(job)) throw heldError();
   return { provider: PROVIDER, model: config.model, cc: await claudeCodeRoute(), credsFor: (m) => credsFor(m), cwd: HOME, chatThinking: effortOf(everydayLevel()) };
 }
 // Local-only build (the owner's second queue, item 3; facts.mjs): each fact gets the names on disk; one about testing
@@ -2366,13 +2383,14 @@ async function memoryRewrite() {
   factsEnd();
 }
 async function memoryPass(s, why) {
+  if (claudeHeld()) { if (memoryLater.length < 5) { memoryLater.push({ s, why }); logLine('memory_later', { why, held: true }); } return []; } // run when Claude is chosen again
   if (trouble()) { skipped('memory pass'); if (memoryLater.length < 5) { memoryLater.push({ s, why }); logLine('memory_later', { why }); } return []; } // the owner, 2026-11-28: done once the settings can be used
   const turns = transcript(s.messages.filter((m) => !isSummary(m) && !isHandover(m)), OWNER_LABEL, stripNote, selfName()); // Local-only build (feature 18): nor the handover; the owner's second queue, item 3: the labels
   if (!turns.trim() || !config.model) return [];
   const t0 = Date.now();
   try {
     const facts = listFacts();
-    const { text, model } = await sideShot({ ...(await sideRoute()), onUsage: sideUse('memory'), system: memoryPrompt(OWNER, selfName()), text: forClaude(memoryInput({ facts, turns })) }); // the owner's second queue, item 3
+    const { text, model } = await sideShot({ ...(await sideRoute('memory')), onUsage: sideUse('memory'), system: memoryPrompt(OWNER, selfName()), text: forClaude(memoryInput({ facts, turns })) }); // the owner's second queue, item 3
     const out = parseBrain(text, { knownIds: facts.map((f) => f.id) });
     const learned = await learnFacts(out.facts, saidFrom(s.messages.filter((m) => !isSummary(m) && !isHandover(m))));
     logLine('memory', { why, session: s.id, model, ms: Date.now() - t0, facts: learned.length, replaced: out.facts.filter((f) => f.replaces).length });
@@ -2448,7 +2466,7 @@ const ledger = createLedger({ file: path.join(path.dirname(USAGE_FILE), 'ledger.
 const sideUse = (kind) => (u) => ledger.record({ kind: u.own ? 'own' : kind, where: 'provider', ...u });
 /** Feature 34: a side call (the fold, the memory pass, the handover's part two) masked on the way out, its answer
  *  with the words back before anything is kept; the swaps are counted on its ledger lines. */
-function sideShot(o) { return netguard.withRoute('side', () => sideShotRun(o)); }
+function sideShot(o) { return holdClaude('side') ? Promise.reject(heldError()) : netguard.withRoute('side', () => sideShotRun(o)); }
 async function sideShotRun(o) {
   const mk = maskNow();
   if (!mk.active) return oneShot(o);
@@ -2480,7 +2498,7 @@ async function piWords(watch, final = null) {
     try {
       raw = route === 'local'
         ? await localRoute.oneShot({ kind, private: privateMode(), system, text, maxTokens, signal })
-        : (await sideShot({ ...(await sideRoute()), onUsage: sideUse(kind), system, text: forClaude(text), signal, maxTokens })).text;
+        : (await sideShot({ ...(await sideRoute(kind)), onUsage: sideUse(kind), system, text: forClaude(text), signal, maxTokens })).text;
     } catch { why = signal.aborted ? 'slow' : 'failed'; }
   }
   const out = compose(d, raw, { own, pairs: watch.words().pairs, limits, plain });
@@ -2719,6 +2737,7 @@ let lastReply = '', lastFailed = false;
 // The agent for the next request, made or rebuilt if needed: null when ready, else what to tell the user.
 async function readyAgent() {
   await resumed;
+  if (holdClaude('reply')) return HELD_LINE;
   await refreshAuth();
   if (!ensureModel()) return `Sign in with Claude first: ${SIGN_IN_AT}. Then ask me again!`;
   if (!session) { session = newSession(PROVIDER, config.model); liveBlocks.clear(); agent = null; pruneSessions(); }
@@ -2747,7 +2766,7 @@ async function readyAgent() {
 // About to be asked (talk keys down, the ask bubble open): Claude Code starts now instead of after the words
 // arrive. Queued like a request, so it never swaps the agent under one that's running.
 function warmUp() {
-  if (trouble()) return; // the owner, 2026-11-28
+  if (trouble() || holdClaude('warm-up')) return; // the owner, 2026-11-28
   running = running.then(async () => { if (!busy && !(await readyAgent())) agent?.warm?.(); }).catch(() => {});
 }
 // Local-only build: what's in front, from one call to the helper: the line for the live state (frontLine's wording) and
@@ -2807,7 +2826,7 @@ async function dayTurn(byVoice) {
   let two, model;
   try {
     const known = new Set(todoItems().map((t) => t.id));
-    const r = await sideShot({ ...(await sideRoute()), onUsage: sideUse('handover'), signal: AbortSignal.timeout(PART_TWO_SECONDS * 1000), system: handoverPrompt(OWNER, selfName()), text: forClaude(handoverInput({ turns: transcript(old.messages.filter((m) => !isHandover(m)), OWNER_LABEL, stripNote, selfName()), items: handover.openItems() })) });
+    const r = await sideShot({ ...(await sideRoute('handover')), onUsage: sideUse('handover'), signal: AbortSignal.timeout(PART_TWO_SECONDS * 1000), system: handoverPrompt(OWNER, selfName()), text: forClaude(handoverInput({ turns: transcript(old.messages.filter((m) => !isHandover(m)), OWNER_LABEL, stripNote, selfName()), items: handover.openItems() })) });
     two = parsePartTwo(r.text, { known: (id) => known.has(id) }); model = r.model;
   } catch (e) {
     logLine('handover_failed', { ms: Date.now() - t0, error: String(e?.message ?? e).slice(0, 300) });
@@ -3156,6 +3175,7 @@ function cancelLogin(id) {
 function oauthLogin(provider, via, id = `l${++loginSeq}`) { return netguard.withRoute('sign-in', () => oauthLoginRun(provider, via, id)); }
 async function oauthLoginRun(provider, via, id) {
   if (!gate.allows(provider, 'sign-in')) return refuseOther(via, 'sign-in', id);
+  if (holdClaude('sign-in')) { const line = 'The local model is chosen, so I didn\'t sign in to Anthropic. Say "use Claude" first.'; if (via === 'guide') ob({ kind: 'login', provider, id, phase: 'error', error: line }); else say(line, 'concerned'); return; }
   cancelLogin();
   const run = { id, provider, controller: new AbortController() };
   loginRun = run; loggingIn = provider; loginStatus = ''; menu();
@@ -4156,6 +4176,7 @@ function testStuck(how) {
   else if (how === 'loop') Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
 }
 netguard.configure({
+  held: (id) => id === PROVIDER && claudeHeld(), // round 3, item 3: Anthropic's hosts while the local model is chosen
   setting: (name) => { try { return name.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), settingsNow()) === true; } catch { return false; } },
   events: (ev) => {
     if (ev.kind === 'seen') { logLine('net_seen', { via: ev.via, route: ev.route, ...(ev.path ? { path: true } : { host: ev.host, port: ev.port ?? null }) }); return; }

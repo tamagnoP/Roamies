@@ -149,6 +149,23 @@ assert.equal(stopped.getMessages().at(-1).content[0].isError, true, 'the open to
   assert.ok(closes >= 1, 'a spare made for other options is closed, not used');
   closeSpare();
 }
+// Round 3, item 3 (the owner, 2026-12-06): keepWarm may be a function, asked each time; while it says no (the local
+// model chosen), no spare is started, after a run or on warm(), and the next prompt starts fresh.
+{
+  const cold = fakeQuery(toolRun), starts = [];
+  let on = false;
+  const startup = async ({ options }) => { starts.push(options); return { query: () => { throw new Error('not used'); }, close: () => {} }; };
+  const a = new ClaudeCodeAgent({ model: 'm', system: 's', tools: [readFile], executable: '/bin/claude', cwd: '/', env: {}, onRateLimit: () => {}, keepWarm: () => on, query: cold.query, startup });
+  for await (const _ of agentEvents(a.prompt('one'))) {}
+  a.warm();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(starts.length, 0, 'held: no spare after the run, none on warm()');
+  on = true;
+  a.warm();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(starts.length, 1, 'allowed again: warm() starts one');
+  closeSpare();
+}
 // A spare that died while waiting: the prompt falls back to a fresh start.
 {
   const cold = fakeQuery(toolRun);

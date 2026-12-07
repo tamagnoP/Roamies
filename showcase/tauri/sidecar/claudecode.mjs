@@ -393,8 +393,12 @@ function sdkOptions(o, resume, link) {
   };
   return { bridge, abortController, options };
 }
+/** Whether a spare may be kept: keepWarm is true, or a function that says so now (sidekick.mjs: not while the local
+ *  model is chosen, round 3, item 3). */
+export const warmOn = (o) => (typeof o.keepWarm === 'function' ? o.keepWarm() === true : o.keepWarm === true);
 /** Starts a spare for a next request with these options, unless one is already waiting for exactly that. */
 export function warmSpare(o, resume) {
+  if (!warmOn(o)) return;
   const key = spareKey(o, resume);
   if (spare?.key === key) { clearTimeout(spare.timer); spare.timer = setTimeout(closeSpare, SPARE_IDLE_MS); spare.timer.unref?.(); return; }
   closeSpare();
@@ -450,7 +454,7 @@ async function* claudeCodeLoop(messages, o) {
     }
   };
   const mapper = new SdkMessageMapper({ messages, takeResult: (id) => run.bridge.takeResult(id), onSessionId: o.onSessionId, onRateLimit: o.onRateLimit });
-  void begin(o.keepWarm ? takeSpare(o, o.resume) : null);
+  void begin(warmOn(o) ? takeSpare(o, o.resume) : null);
 
   let killTimer;
   const onAbort = () => {
@@ -539,7 +543,7 @@ export class ClaudeCodeAgent {
   getMessages() { return [...this.messages]; }
   /** keepWarm only: start a Claude Code process now for the next prompt, so it doesn't wait for one to start. */
   warm() {
-    if (!this.options.keepWarm || this.#running) return;
+    if (!warmOn(this.options) || this.#running) return;
     warmSpare(this.options, resumeId(this.resume, [...this.messages, { role: 'user', content: '' }]));
   }
   setSignal(signal) { this.options = { ...this.options, signal }; }
@@ -573,7 +577,7 @@ export class ClaudeCodeAgent {
         this.resume = { sessionId, count: history.length, anchor: fingerprint(history.at(-1)), ...(totals ? { totals } : {}) };
         o.onResume?.(this.resume);
       }
-      if (o.keepWarm) warmSpare(o, resumeId(this.resume, [...this.messages, { role: 'user', content: '' }]));
+      if (warmOn(o)) warmSpare(o, resumeId(this.resume, [...this.messages, { role: 'user', content: '' }]));
     }
   }
 }

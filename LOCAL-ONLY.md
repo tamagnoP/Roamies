@@ -1955,7 +1955,7 @@ provider. They do when you ask about them, not with every request:
     `limits.spokenQuestionChars`; nothing that says it is done already; no other kind of question ("which", "when",
     "or"…); no word of the no family; not the clipped form, neither the bubble's own question nor a sentence that starts
     with the bare verb ("Book …?", "Take … off the calendar?"; the owner, 2026-12-06, logged with why `clipped`), and
-    the field's description says so. Your name and form of address are taken out of it and added back by the clock.
+    the field's description asks for "Shall I book …?" or "…: shall I book it?", never the bare action. Your name and form of address are taken out of it and added back by the clock.
     Otherwise code's question is said. The activity log's `question_worded` has the tool, who worded what was said
     (`model` or `code`) and, for code, why in one word; never the words. The field is never part of the call, and the
     local route never has it. Like `tools.core`, the tool list is the conversation's: a change takes effect from the
@@ -2869,8 +2869,22 @@ in step 4; nothing of it is built, and a `"venice:…"` entry is refused.
   so memory and saving work as usual. The switch is said when it is made, not again before the next reply
   ("The local model on this Mac is answering, as you chose." comes only after another route answered in between).
   pi's updates are worded by it too, and the handover's second part isn't asked of Claude. With `local.address` empty
-  nothing is sent anywhere. Side jobs (the memory pass, folding) still use Claude's model: they read Claude's
-  conversation, which isn't added to while the local model is chosen.
+  nothing is sent anywhere.
+- **Nothing to Anthropic while the local model is chosen** (the owner, 2026-12-06): no job of any kind makes a
+  request to Anthropic, enforced by code at each job and below them:
+  - replies, and warming the claude program up (the ask bar, talking, the start): not made; no spare claude program is
+    kept (`claudecode.mjs`, `keepWarm` asked each time), and the one waiting is closed at the switch;
+  - the side calls (pi's updates and summary on Claude's route, folding, the handover's second part): not made;
+    folding isn't even checked;
+  - the memory pass of a conversation that ends (New conversation): it waits, and runs when Claude is chosen again
+    (logged `memory_later` with `held`);
+  - signing in to Anthropic: refused aloud ("The local model is chosen, so I didn't sign in to Anthropic. Say "use
+    Claude" first."); storing a key makes no request and is allowed;
+  - below all of them, the network guard refuses Anthropic's host while the local model is chosen (`net_refused`).
+  Each job held is logged once per choice, `claude_held {job}` (reply, warm-up, side, fold, memory, piUpdate,
+  piSummary, handover, sign-in). pi's own requests go to pi's own provider, by pi's settings, and are not Roamies'.
+  `test/local-held-run.test.mjs` runs the real sidecar both ways in (a key, the claude program) and counts every
+  request that reaches a stand-in Anthropic.
 - **Thinking:** the level chosen, else `models.thinking`, under the ceiling, for every model of Claude's that can
   think, on both ways in (the claude program and an API key). "Think it through", "take your time on this one" or
   "think hard about this", at the start or the end of a request with more said, raise it to `models.thinkingEffort`
