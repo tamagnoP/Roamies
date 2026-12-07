@@ -110,9 +110,9 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Three controls are their
    own. Keep, on the monthly list of old facts, marks a fact kept so it isn't listed again for 90 days; it sends
    nothing, makes no request and writes only Roamies' memory file (the owner, 2026-11-30). Forget, on a wording
-   Jarvis learned (the Settings page), takes that wording out of `state.json` after the page's confirmation; it
-   sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30). The chooser, on the Models and
-   voice page (feature 48): it sets which of the models listed in settings.json (`models.choices`) answers, and its
+   Jarvis learned (Settings → Keys and wordings), takes that wording out of `state.json` after the page's confirmation; it
+   sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30). The chooser, under Systems →
+   Models (feature 48): it sets which of the models listed in settings.json (`models.choices`) answers, and its
    thinking level (off, low, medium or high, up to `models.thinkingCeiling`), as the menu does; it writes only
    `state.json`, sends nothing and makes no request, and a model not listed there can't be chosen (the owner,
    2026-12-06). Claude's
@@ -158,8 +158,8 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/handover.mjs` | Ours. Feature 18: the handover's part two (one model request), the open items, the fresh conversation each day. |
 | `showcase/tauri/sidecar/guard.mjs` | Ours. The never-look list. |
 | `showcase/tauri/sidecar/netguard.mjs` | Ours. The network guard: the first module loaded; every connection and name lookup checked against Anthropic's API and 127.0.0.1, locked. Guarantee 12. |
-| `showcase/tauri/sidecar/mission.mjs` | Ours (feature 21, part b). Mission Control's pages, built by code from what the sidecar already has; imports nothing. Guarantee 11. |
-| `showcase/mission/` | Ours (feature 21, part b). Mission Control's window page: shows what the sidecar sends, sends back the page wanted and the controls pressed. |
+| `showcase/tauri/sidecar/mission.mjs` | Ours (feature 21, part b). Mission Control's pages, built by code from what the sidecar already has; imports nothing. Guarantee 11. Round 3, item 5: five entries (Now, Day, Systems, Privacy, Settings) with tabs, Now's focus order, Last heard, Footprint (`footprint`, from the shell's memory reading). |
+| `showcase/mission/` | Ours (feature 21, part b). Mission Control's window page: shows what the sidecar sends, sends back the page and tab wanted and the controls pressed; ⌘1 to ⌘5, the arrows for tabs, fold-outs as `<details>`. |
 | `showcase/tauri/src-tauri/src/mission.rs` | Ours (feature 21, part b). Mission Control's window: made when asked for, destroyed when closed. |
 | `showcase/tauri/sidecar/providers.mjs` | Ours (rewritten 2026-11-28). `ALLOWED`, the fixed list of providers (Anthropic today), and its gate: each entry's ways in, models and addresses; the guide's cards. |
 | `showcase/tauri/sidecar/mask.mjs` | Ours. Feature 34: masking: the list's checks, the stand-ins and their numbers, the matching, words out and back (whole texts, messages, a reply as it streams). |

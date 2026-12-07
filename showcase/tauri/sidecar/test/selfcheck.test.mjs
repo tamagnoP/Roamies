@@ -233,8 +233,9 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   assert.deepEqual(selfCheckPanel({ selfCheck: { at, problems: [] } }).items, [{ text: 'All well', sub: 'checked 09:05' }]);
   const p = selfCheckPanel({ selfCheck: { at, problems: [{ kind: 'disk', text: 'This Mac\'s disk has 3.0 GB free.' }] } });
   assert.equal(p.chip.text, '1 needs you'); assert.equal(p.items[0].sub, 'checked 09:05');
-  const page = buildPage('overview', { now: at, selfCheck: { at, problems: [] } });
-  assert.ok(page.columns.flat().some((b) => b.title === 'Self-check'), 'in the Overview, beside Systems');
+  const page = buildPage('systems', { now: at, selfCheck: { at, problems: [] } }, 'mac');
+  assert.ok(page.columns.flat().some((b) => b.title === 'Self-check'), 'under Systems → This Mac (round 3, item 5)');
+  assert.equal(buildPage('now', { now: at, selfCheck: { at, problems: [] } }).foot[1].text, 'Self-check 09:05: all well.', 'and one line on Now');
   assert.ok(!/selfCheck\.check|selfCheckNow/.test(read('sidekick.mjs').slice(read('sidekick.mjs').indexOf('function missionState()'), read('sidekick.mjs').indexOf('function missionLocal('))), 'building the page checks nothing');
 }
 

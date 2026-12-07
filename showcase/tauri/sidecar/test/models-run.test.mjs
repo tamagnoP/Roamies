@@ -3,7 +3,7 @@
 //   - The model sidekick.json kept is carried into state.json once (models.chosen), and sidekick.json keeps it no more.
 //   - The menu's Model list and Thinking are the chooser: the models settings.json lists, the levels up to the ceiling;
 //     a choice writes state.json only, is said, and the next request uses it.
-//   - Mission Control's Models and voice page has the same chooser; a model not listed can't be chosen.
+//   - Mission Control's Systems → Models has the same chooser; a model not listed can't be chosen.
 //   - "use the local model" and "use Claude", matched exactly, switch and are confirmed aloud; "use Venice" changes
 //     nothing; with the local model chosen every request goes to it, never to Anthropic.
 //   - A thinking phrase raises the level for one request only (models.thinkingEffort), under the ceiling; the ledger
@@ -120,7 +120,7 @@ async function request(text) {
   await sleep(600);
   return from;
 }
-const missionPage = () => out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.id === 'models').at(-1)?.msg.page;
+const missionPage = () => out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.tab === 'models').at(-1)?.msg.page; // round 3, item 5: Systems → Models
 const panel = (title) => (missionPage()?.columns ?? []).flat().find((p) => p.title === title);
 let timer = null;
 try {
@@ -179,7 +179,7 @@ try {
   assert.equal((await lastRequest()).thinking, undefined);
 
   // ---- Mission Control: the same chooser; a model not listed can't be chosen
-  tell({ type: 'mission_open', page: 'models' }); tell({ type: 'mission_page', page: 'models' });
+  tell({ type: 'mission_open', page: 'systems', tab: 'models' }); tell({ type: 'mission_page', page: 'systems', tab: 'models' });
   await until(() => panel('Choose the model'), 8000, 'the chooser');
   const c = panel('Choose the model');
   assert.deepEqual(c.items.map((i) => [i.text, i.tag ?? null, i.actions[0].id, !!i.actions[0].disabled]), [['Claude Haiku 5.5', 'chosen', 'claude-haiku-5-5', true], ['Claude Sonnet 5.5', null, 'claude-sonnet-5-5', false], ['The local model', null, 'local', false]]);

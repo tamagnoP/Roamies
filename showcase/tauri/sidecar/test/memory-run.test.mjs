@@ -181,9 +181,9 @@ try {
   // ---- Mission Control, Memory: shown with his form of address; Keep and Forget; no request, no ledger line
   const reqs = bodies.length + sides.length, ledger = await ledgerLines.settledText();
   from = out.length;
-  tell({ type: 'mission_open', page: 'memory' });
-  await waitFor(() => pages(from).some((p) => p.id === 'memory'), 3000, 'the Memory page');
-  const mp = JSON.stringify(pages(from).at(-1));
+  tell({ type: 'mission_open', page: 'day', tab: 'items' }); // round 3, item 5: the Memory page's panels are under Day
+  for (const t of ['items', 'handover', 'remembered']) { if (t !== 'items') tell({ type: 'mission_page', page: 'day', tab: t }); await waitFor(() => pages(from).some((p) => p.tab === t), 3000, `Day → ${t}`); } // a page asked for while one is being built is sent once, as the last asked
+  const mp = ['items', 'handover', 'remembered'].map((t) => JSON.stringify(pages(from).filter((p) => p.tab === t).at(-1))).join('');
   assert.match(mp, /Sir prefers short replies\./); assert.match(mp, /Sir still has to answer Ana about the venue/); assert.match(mp, /Sir decided to drop the poster\./);
   assert.match(mp, /about testing: not handed over, asked about at the evening review/);
   assert.match(mp, /Old facts: keep or forget\? · 3/);

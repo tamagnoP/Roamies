@@ -3395,6 +3395,20 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   "Systems", not "Helpers", everywhere); then item 6 with set L; then item 3's steps 2, 3 and 4; last item 4 on
   `one-root`, not merged until his live test is done.
 
+- **2026-12-07, round 3, item 5 built: Mission Control, tidier** (`mission-tidy`, merged into `round-2`). Five
+  entries (Now, Day, Systems, Privacy, Settings; ⌘1 to ⌘5), tabs (the arrows), fold-outs (`<details>`); every panel of
+  the nine pages before placed (the 56, held by `mission.test`); the hand-off card alone on Now and Systems → Pi. Now:
+  the focus card (a settings fault that refuses requests, a hand-off, a question, a self-check problem, stood down;
+  else the block now, large), the tiles Doing (only when the card holds something else), Answering, Waiting and Last
+  heard (said aloud or "shown", and his own last words, "Heard" or "Typed"; memory only: `speaker.mjs` onSaid and the
+  page's lines), and the bottom line; with nothing waiting the lower half holds the next blocks and Footprint, nothing
+  else. Footprint: Jarvis's memory by part from the shell's usual reading (`memory.rs`, no Rust change), the web content
+  said to be the app's as a whole, a note while the local model's server is loaded. The hand-off card's hint follows
+  `editYesByVoice`. Amber counts on the sidebar and the tabs for what needs him. Timed: Now, Day → Plan, Systems →
+  Models and Systems → This Mac (it shows memory). Guarantee 11's two page names changed with his yes (item 6's answer
+  8); `ACTS` unchanged. test:all EXIT 0 (2,558 s); local bench 87/87 the same; Claude's (Haiku 5.5, low, WORD=1, 31
+  requests) 60 of 63 the same, D5 and G5 better, G0 asked (pi's bubble unanswered in the bench), as runs vary.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").

@@ -456,7 +456,7 @@ const CORE_NAMES = new Set(CATALOGUE.rows.filter((r) => (r.kind === 'tool' || r.
 const CORE_WHY = (v) => {
   if (!Array.isArray(v) || !v.every((n) => typeof n === 'string')) return 'should be a list of tool names, each in quotes';
   const bad = v.filter((n) => !CORE_NAMES.has(n));
-  if (bad.length) return `${bad.slice(0, 5).map((n) => JSON.stringify(n.slice(0, 40))).join(', ')} ${bad.length === 1 ? 'is not a tool' : 'are not tools'} (Mission Control's Tools page lists them)`;
+  if (bad.length) return `${bad.slice(0, 5).map((n) => JSON.stringify(n.slice(0, 40))).join(', ')} ${bad.length === 1 ? 'is not a tool' : 'are not tools'} (Mission Control lists them, under Systems → Tools)`;
   if (new Set(v).size !== v.length) return 'a name is there twice';
   return null;
 };

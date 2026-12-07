@@ -6,7 +6,7 @@
 //     "high"; "low" as before), thinkingCeiling (no level above it is used) and thinkingEffort (the level a thinking
 //     phrase asks for, one request at a time). Protecting: a wrong value refuses requests.
 //   - state.json says what is chosen now: models.chosen and models.thinking, written by the chooser (Mission Control's
-//     Models and voice page and the menu's Model list) and by the phrases. Nothing else writes them.
+//     Systems → Models and the menu's Model list) and by the phrases. Nothing else writes them.
 //   - A choice settings.json no longer lists falls back to its default, said once; a level above the ceiling is used
 //     at the ceiling.
 //   - The phrases are fixed and matched exactly, with the small words every phrase answered by code shares; never by

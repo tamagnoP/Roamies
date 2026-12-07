@@ -3,7 +3,7 @@
 // that has no tool of its own. Worked out here, never kept in the file: which route has each tool, whether it ends a
 // request with a line worded by code (onecall.mjs), its size as sent, and its uses (state.json → toolUse: per row, how
 // often the model called it, how often code answered it with no model, and the last day; never an argument or a word).
-// Nothing here changes what is sent to any model: the catalogue is shown on Mission Control's Tools page only.
+// Nothing here changes what is sent to any model: the catalogue is shown under Mission Control's Systems → Tools only.
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import CATALOGUE from './catalogue.json' with { type: 'json' };
 import { LITE_TOOLS } from './lite.mjs';
@@ -134,7 +134,7 @@ export function reviewCore({ toolDays = {}, since = null, core = [], claude = []
   return { ready, into, out, core: [...core.filter((n) => !out.includes(n)), ...into.map((x) => x.name)] };
 }
 
-/** What Mission Control's Tools page shows. sizes: measureTools() of all of Claude's tools; sent: measureTools() of what
+/** What Mission Control's Systems → Tools shows. sizes: measureTools() of all of Claude's tools; sent: measureTools() of what
  *  the conversation sends (the core set and the look-up); core: its core list; toolUse, toolDays, toolSince: state.json's;
  *  wordings: the learned wordings [{ words, action }]; today: YYYY-MM-DD. */
 export function toolsSnapshot({ sizes = new Map(), sent = sizes, core = null, toolUse = {}, toolDays = {}, toolSince = null, wordings = [], today = null }) {
