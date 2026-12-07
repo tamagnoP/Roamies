@@ -1344,8 +1344,10 @@ Said:
 3. **Last heard, shown.** Say "we have company", then type a question. You should see: the reply's line marked
    "shown", and "Typed, HH:MM:" with your words. Say "we're alone again".
 4. **The hand-off card's hint.** Ask for a hand-off that can edit. You should see, on Now's card and under Systems → Pi:
-   "Or say "send" while its bubble is open." Don't send. With `"editYesByVoice": true` in settings.json, ask again:
-   "Or say "yes, go ahead" while its bubble is open."
+   the prompt's first sentence as the card's title, then "Can edit files and run commands" in amber, "Sandboxed" and
+   the folder; and "Or say "send" while its bubble is open." Don't send. With `"editYesByVoice": true` in
+   settings.json, ask again: "Or say "yes, go ahead" while its bubble is open." Ask for a read-only one: "Read-only",
+   in grey.
 
 Looked at:
 
@@ -1364,14 +1366,49 @@ Looked at:
    helper 375 MB. Now's bottom line (or its lower half) has the total.
 9. **The local model, loaded.** Say "use the local model" and ask something; look at Systems → This Mac within the
    minutes before it sleeps. You should see: "The local model's server" in Footprint, and the note "Loaded: its memory
-   holds the model's weights (e4b, 4-bit), …". Say "use Claude".
+   holds the model's weights (e4b, 4-bit), …". On Now, the memory line reads "N MB, of which the local model M MB".
+   Say "use Claude".
 10. **Fold-outs.** Privacy → Today: the ledger's first eight lines, then "N more lines today"; each guarantee under
     Privacy → Guarantees opens to its detail; each tool under Systems → Tools opens to its details.
-11. **Still only shows** (guarantee 11). Open every entry and tab, then ask "What left the Mac today?": nothing new.
+11. **Now fits.** At the size it opens with, in each state you met in 4, 6 and 7 (a hand-off, a question, stood down,
+    a block, no block): Now has no scroll bar. A long hand-off prompt scrolls inside its box.
+12. **Still only shows** (guarantee 11). Open every entry and tab, then ask "What left the Mac today?": nothing new.
     Automated: `mission.test` (the 56 panels placed, the focus order, Last heard, Footprint, the counts, the controls
     unchanged, no imports), `mission-page.test` (the sidebar, the tabs, the keys, the links, the fold-outs) and
     `mission-run` (every entry and tab, the timers, Footprint from a reading: no request, no ledger line, nothing
     written).
+
+### Sentence shapes (round 3, item 6, 2026-12-07, `shapes`)
+
+Before: reinstall from `round-2`. In settings.json, inside `"understanding"`, `"learnShapes": "ask"` for checks 1 to 5
+(the default, so it may be left out), then `"quiet"` for 6. Use made-up to-dos.
+
+Said:
+
+1. **Taught.** Say "Put the poster printing on my calendar tomorrow from 9 to 10." You should see: the model's change
+   shown for your yes ("Book "poster printing" tomorrow from 09:00 to 10:00?"). Say yes. Then: "Shall I take "put the …
+   on my calendar …" as booking a block from now on?" Say yes: "Done. I'll take it that way from now on."
+2. **Taken by its shape.** Say "Put the seminar slides on my calendar on Friday from 2 to 3." You should see: the
+   change shown at once, with no "thinking" and no line in "What left the Mac today?". Say yes: booked.
+3. **Two noes.** Say two more sentences in that shape and say no to each. After the second: "You've said no to "put the
+   … on my calendar …" twice, so I won't take it that way again." A third sentence in that shape goes to the model.
+4. **Declined.** Teach another shape ("Block Thursday from 9 to 11 for the grant narrative.") and say no to "Shall I
+   take …?". A sentence in that shape still goes to the model, and the question isn't asked again for that shape.
+5. **The local model.** Say "use the local model", then "Drop the reading list, it is off the table." about a made-up
+   to-do; yes, then yes to keep the shape. "Drop the …, it is off the table." about another made-up to-do: shown at
+   once; Systems → Models' last request is still the first one. Say "use Claude".
+
+Looked at:
+
+6. **Quiet.** With `"learnShapes": "quiet"`, teach one: no "Shall I take …?" question.
+7. **Mission Control.** Settings → Keys and wordings, "Your sentence shapes": each with "…" and "[when]", its action and
+   its uses. Forget one (asked first): it is gone, and a sentence in its shape goes to the model.
+8. **Off.** With `"learnShapes": "off"`: a sentence in a kept shape goes to the model; nothing new is kept. A wrong
+   value (`"sometimes"`) refuses requests until it is fixed.
+9. **Nothing of your words kept.** Open `~/Documents/roamies-pi/shapes.json`: only frames ("put", "the", a blank…),
+   never a title or a time. Automated: `shapes.test` (the rules, the fit, the counts, the replay) and `shapes-run`
+   (both routes: taught after a yes, taken with no request and no ledger line, two noes, quiet, Forget writing only
+   shapes.json, off).
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

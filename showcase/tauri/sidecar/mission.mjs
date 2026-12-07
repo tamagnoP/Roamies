@@ -36,7 +36,7 @@ export const TIMED = Object.freeze(new Set(['now', 'day/plan', 'systems/models',
 export const FOCUS = Object.freeze(['settings', 'handoff', 'question', 'selfcheck', 'stood']);
 export const TEST_LINE = 'This is how I sound. Mission Control asked for a test line.';
 /** Controls that change something; everything else only shows, copies or opens. */
-export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set']);
+export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'shape_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set']);
 /** What "Open …" may open: Roamies' own files and folders only, by name (the page never sends a path). */
 export const OPENABLE = Object.freeze(['settings', 'reference', 'logs', 'records', 'local-only', 'daily']);
 
@@ -121,12 +121,24 @@ export function header(s) {
 // ---- pieces shared by several pages
 /** The hand-off waiting for Send, on Now and under Systems → Pi: the same card and the same two buttons as the bubble.
  *  Its hint follows editYesByVoice (the owner, 2026-12-07): "yes, go ahead" only while it is on, otherwise "send". */
+/** The prompt's first sentence (round 3, item 5, his correction 1): up to the first full stop, question or exclamation
+ *  mark followed by a space, or the first line, clipped. */
+export const firstSentence = (prompt) => { const t = String(prompt ?? '').trim().split('\n')[0]; const m = /^.*?[.?!](?=\s|$)/.exec(t); return clip(m ? m[0] : t, 140); };
+/** The hand-off's tags: what it may do (amber when it can edit), the sandbox, the folder. "Not sandboxed" is amber, and
+ *  nothing is said when the sandbox can't be known. */
+export const handoffTags = (a) => [
+  a.mode === 'edit' ? { text: 'Can edit files and run commands', tone: 'amber' } : { text: 'Read-only' },
+  ...(a.sandboxed === true ? [{ text: 'Sandboxed' }] : a.sandboxed === false ? [{ text: 'Not sandboxed', tone: 'amber' }] : []),
+  ...(a.project ? [{ text: `in ${a.project}` }] : []),
+];
 export function approvalPanel(s) {
   const a = s.approval;
   if (!a) return null;
   return {
     title: 'Waiting for your send', tone: 'amber', chip: { text: 'pi', tone: 'amber' },
-    items: [{ text: a.auto ? `Asking pi in ${a.auto} s` : 'Send to pi?', sub: [a.mode === 'edit' ? 'can edit' : 'read only', a.project, a.followUp ? 'continues the last pi task' : ''].filter(Boolean).join(' · ') }],
+    headline: firstSentence(a.prompt),
+    tags: handoffTags(a),
+    sub: [a.auto ? `Asking pi in ${a.auto} s` : 'Send to pi?', a.followUp ? 'continues the last pi task' : ''].filter(Boolean).join(' · '),
     code: a.prompt,
     actions: [act('pi_send', a.auto ? 'Send now' : 'Send', { tone: 'accent' }), act('pi_dont', "Don't send")],
     note: [a.mode === 'edit' ? 'It can edit, so it goes only when you send it.' : '', s.editYesByVoice === true ? 'Or say "yes, go ahead" while its bubble is open.' : 'Or say "send" while its bubble is open.'].filter(Boolean).join(' '),
@@ -445,7 +457,7 @@ function settingsValues(s) {
     ],
   };
 }
-function settingsKeys(s) { return { columns: [[{ title: 'Keys', rows: (s.keys ?? []).map((r) => row(r[0], r[1], { mono: true })) }], [wordingsPanel(s)]] }; }
+function settingsKeys(s) { return { columns: [[{ title: 'Keys', rows: (s.keys ?? []).map((r) => row(r[0], r[1], { mono: true })) }], [wordingsPanel(s), shapesPanel(s)]] }; }
 function settingsAbout(s) {
   return { columns: [[{ title: 'About', groups: [{ title: `${s.name || 'Jarvis'}, a local-only build of Roamies`, lines: ['Built for privacy, security and efficiency, running local.', 'Based on Roamies by Ken Kai, AGPL-3.0.'] }],
     rows: [row('This build', s.build ?? '', { mono: true })], actions: [act('open', 'Open LOCAL-ONLY.md', { id: 'local-only' }), act('open', 'Open the logs folder', { id: 'logs' })] }]] };
@@ -457,6 +469,16 @@ export function wordingsPanel(s) {
   const how = s.learn === 'off' ? 'Learning is off (understanding.learn in settings.json).' : s.learn === 'quiet' ? `When ${name} acts on a new wording through the model, he takes it from then on (understanding.learn "quiet").` : `When ${name} acts on a new wording through the model, he asks whether to take it from then on.`;
   return { title: `Your wordings · ${num(l.length)}`, items: l.map((w) => ({ text: `"${clip(w.words, 120)}"`, sub: [w.action, w.learned ? `learned ${longDate(w.learned)}` : '', `used ${plural(w.used ?? 0, 'time')}`].filter(Boolean).join(' · '), actions: [act('wording_forget', 'Forget', { id: w.id, ask: `Forget the wording "${clip(w.words, 80)}"?` })] })),
     note: l.length ? `Matched only when said or typed alone, word for word. ${how}` : `None learned yet. ${how}` };
+}
+
+/** Round 3, item 6: the sentence shapes Jarvis has learned (shapes.json), each with its action, its uses and Forget. s.shapes:
+ *  [{ id, words ("…" for the words in it, "[when]" for a time), action, learned, used, yes, no }]; s.learnShapes: the
+ *  setting. */
+export function shapesPanel(s) {
+  const l = s.shapes ?? [], name = s.name || 'Jarvis';
+  const how = s.learnShapes === 'off' ? 'Shapes are off (understanding.learnShapes in settings.json): none is learned, and these aren\'t used.' : s.learnShapes === 'quiet' ? `After you say yes to a change the model chose, ${name} keeps the shape of your sentence (understanding.learnShapes "quiet").` : `After you say yes to a change the model chose, ${name} asks whether to keep the shape of your sentence.`;
+  return { title: `Your sentence shapes · ${num(l.length)}`, items: l.map((x) => ({ text: `"${clip(x.words, 120)}"`, sub: [x.action, x.learned ? `learned ${longDate(x.learned)}` : '', `used ${plural(x.used ?? 0, 'time')}`, x.no ? `${plural(x.no, 'no')}` : ''].filter(Boolean).join(' · '), actions: [act('shape_forget', 'Forget', { id: x.id, ask: `Forget the shape "${clip(x.words, 80)}"?` })] })),
+    note: `${l.length ? 'A sentence that fits one is done by code, with no model, and always shown for your yes; two noes to a shape forget it. ' : 'None learned yet. '}${how}` };
 }
 
 /** Round 2, item 2 (the catalogue plan's step 2): every tool and every action answered by code, what each does, where
@@ -549,6 +571,12 @@ export function footprintLine(f) {
   if (!f.measured) return 'not measured: the shell reads memory on macOS only';
   return `${num(f.total)} MB`;
 }
+/** Now's line (round 3, item 5, his correction 3): the total, and while Roamies' own local model server is loaded, the
+ *  part of it that is the model's. */
+export function nowFootprint(f, loaded) {
+  const m = loaded && f?.measured ? f.parts.find((p) => p.id === 'model') : null;
+  return m ? `${num(f.total)} MB, of which the local model ${num(m.mb)} MB` : footprintLine(f);
+}
 function footprintPanel(f) {
   if (!f || !f.measured) return { title: 'Footprint', note: `Jarvis's memory: ${footprintLine(f)}.` };
   return { title: `Footprint · ${num(f.total)} MB`, rows: f.parts.map((p) => row(p.label, `${num(p.mb)} MB`, { mono: true })), note: `${f.web ? `${WEB_NOTE} ` : ''}${MEASURED}` };
@@ -603,44 +631,48 @@ function blockCard(s, d, withNext) {
   if (d.none) return { title: 'Now', focus: true, headline: 'No plan for today', note: piLine(s) };
   if (!d.cur) return { title: 'Now', focus: true, headline: 'No block now', note: [d.next.length ? `next: ${nextLine(d.next, withNext ? 2 : 1)}` : 'nothing more planned today', piLine(s)].join(' · ') };
   const b = d.cur, left = Math.max(0, Math.round((b.end - s.now) / 60000));
-  return { title: 'Now', focus: true, chip: { text: `${hm(b.start)} to ${hm(b.end)}`, tone: 'accent' }, headline: clip(b.title, 80), bar: Math.min(100, Math.max(0, Math.round(((s.now - b.start) / (b.end - b.start)) * 100))),
+  return { title: 'Now', focus: true, clamp: { headline: 2, note: 2 }, chip: { text: `${hm(b.start)} to ${hm(b.end)}`, tone: 'accent' }, headline: clip(b.title, 80), bar: Math.min(100, Math.max(0, Math.round(((s.now - b.start) / (b.end - b.start)) * 100))),
     note: [`${dur(left)} left`, withNext && d.next.length ? `next: ${nextLine(d.next)}` : '', piLine(s)].filter(Boolean).join(' · ') };
 }
+/** Now fits its window (his correction 2): the self-check problems on its card, the next blocks below it. */
+export const NOW_PROBLEMS = 2, NOW_NEXT = 4;
 function focusCard(s, kind, d) {
-  if (kind === 'settings') return { title: "Requests are refused: the settings can't be used", tone: 'amber', focus: true, note: s.settingsProblem, link: link('Settings → Files', 'settings', 'files') };
-  if (kind === 'handoff') return { ...approvalPanel(s), focus: true };
-  if (kind === 'question') { const q = s.pending; return { title: 'Waiting for your answer', tone: 'amber', focus: true, headline: clip(q[0].brief, 160), note: [q[0].at ? `asked ${hm(q[0].at)}` : '', q.length > 1 ? `and ${plural(q.length - 1, 'more question')}` : '', 'asked again when your next exchange ends'].filter(Boolean).join(' · '), link: link('Day → Plan', 'day', 'plan') }; }
-  if (kind === 'selfcheck') return { ...selfCheckPanel(s), focus: true, link: link('Systems → This Mac', 'systems', 'mac') };
+  if (kind === 'settings') return { title: "Requests are refused: the settings can't be used", tone: 'amber', focus: true, note: s.settingsProblem, clamp: { note: 4 }, link: link('All of it: Settings → Files', 'settings', 'files') };
+  if (kind === 'handoff') return { ...approvalPanel(s), focus: true, noteInRow: true, clamp: { headline: 2 } };
+  if (kind === 'question') { const q = s.pending; return { title: 'Waiting for your answer', tone: 'amber', focus: true, headline: clip(q[0].brief, 160), clamp: { headline: 3 }, note: [q[0].at ? `asked ${hm(q[0].at)}` : '', q.length > 1 ? `and ${plural(q.length - 1, 'more question')}` : '', 'asked again when your next exchange ends'].filter(Boolean).join(' · '), link: link('Day → Plan', 'day', 'plan') }; }
+  if (kind === 'selfcheck') { const p = selfCheckPanel(s), more = p.items.length - NOW_PROBLEMS; return { ...p, items: p.items.slice(0, NOW_PROBLEMS), focus: true, ...(more > 0 ? { note: `and ${plural(more, 'more problem')}` } : {}), link: link('Systems → This Mac', 'systems', 'mac') }; }
   if (kind === 'stood') return { title: 'Stood down', tone: 'grey', focus: true, headline: 'Nothing is said or shown unasked.', note: 'What would be waits in the quiet queue. Your next request, spoken or typed, ends it.' };
   return blockCard(s, d, false);
 }
 function nowPage(s) {
   const kind = focusOf(s), d = doingNow(s), t = ledgerTotals(s), f = footprint(s.reading, s.roles), l = localState(s), c = s.chooser;
   const pending = s.pending ?? [], queue = s.queue ?? [], open = s.openItems ?? [];
-  const doing = kind === 'calm' ? null : (() => { const card = blockCard(s, d, true); return { ...card, title: 'Doing', focus: false, chip: undefined, note: card.chip ? `${card.chip.text} · ${card.note}` : card.note }; })();
+  const doing = kind === 'calm' ? null : (() => { const card = blockCard(s, d, true); return { ...card, title: 'Doing', focus: false, chip: undefined, clamp: { headline: 2, note: 3 }, note: card.chip ? `${card.chip.text} · ${card.note}` : card.note }; })();
   const answering = { title: 'Answering', headline: s.answering ?? '', sub: [c ? `thinking ${c.thinking}` : '', s.localChosen ? 'on this Mac' : s.reach && s.reach !== 'not signed in' ? `through ${s.reach}` : ''].filter(Boolean).join(' · '),
-    note: `Voice: ${voiceName(s)} · local model ${l.word}`, link: link('Choose the model →', 'systems', 'models') };
+    note: `Voice: ${voiceName(s)} · local model ${l.word}`, clamp: { sub: 2, note: 2 }, link: link('Choose the model →', 'systems', 'models') };
+  // His correction 2: counts on one line each, each a link to where it is (the hand-off's says it is above when the card
+  // holds it); what each one is in full is on its tab.
   const waits = [
-    ...(s.approval ? [{ text: '1 hand-off for your send', sub: kind === 'handoff' ? 'above' : '', ...(kind === 'handoff' ? {} : { link: link('Systems → Pi', 'systems', 'pi') }), tone: 'amber' }] : []),
-    ...(pending.length ? [{ text: plural(pending.length, 'question') + ' for your answer', sub: pending[0].at ? `since ${hm(pending[0].at)}` : '', link: link('Day →', 'day', 'plan'), tone: 'amber' }] : []),
-    ...(queue.length ? [{ text: `${num(queue.length)} held in the quiet queue`, sub: 'given when you next speak', link: link('Day →', 'day', 'plan') }] : []),
-    ...(open.length ? [{ text: plural(open.length, 'open item'), sub: open[0].day ? `oldest ${shortDay(open.map((i) => i.day).filter(Boolean).sort()[0])}` : '', link: link('Day →', 'day', 'items') }] : []),
+    ...(s.approval ? [kind === 'handoff' ? { label: '1 hand-off, above', tone: 'amber' } : { ...link('1 hand-off →', 'systems', 'pi'), tone: 'amber' }] : []),
+    ...(pending.length ? [{ ...link(`${plural(pending.length, 'question')} →`, 'day', 'plan'), tone: 'amber' }] : []),
+    ...(queue.length ? [link(`${num(queue.length)} in the quiet queue →`, 'day', 'plan')] : []),
+    ...(open.length ? [link(`${plural(open.length, 'open item')} →`, 'day', 'items')] : []),
   ];
   const needs = !!(s.approval || pending.length);
-  const waiting = { title: 'Waiting', compact: true, ...(needs ? {} : { headline: 'Nothing needs you.' }), items: waits.filter((w) => needs || !w.tone) };
+  const waiting = { title: 'Waiting', ...(needs ? {} : { headline: 'Nothing needs you.' }), links: waits };
   const line = lastLineOf(s.lines?.spoken, s.lines?.shown), w = s.lastWords;
-  const heard = { title: 'Last heard', ...(line ? { headline: `“${clip(line.text, 220)}”`, sub: `${s.name || 'Jarvis'}, ${hm(line.at)} · ${line.how}` } : { headline: 'Nothing said yet.' }),
+  const heard = { title: 'Last heard', clamp: { headline: kind === 'calm' ? 3 : 4, note: 2 }, ...(line ? { headline: `“${clip(line.text, 220)}”`, sub: `${s.name || 'Jarvis'}, ${hm(line.at)} · ${line.how}` } : { headline: 'Nothing said yet.' }),
     note: w?.text ? `${w.typed ? 'Typed' : 'Heard'}, ${hm(w.at)}: “${clip(w.text, 160)}”` : '' };
   const left = `Left this Mac today: ${plural(t.out.length, 'request')} to ${s.providerLabel ?? 'Anthropic'}, ${t.caps ? plural(t.caps, 'screen capture') : 'no screen captures'} · ${num(t.mac.length)} answered on this Mac.`;
   const sc = s.selfCheck ?? {}, scLine = !Number.isFinite(sc.at) ? 'Self-check: not run yet.' : (sc.problems ?? []).length ? `Self-check ${hm(sc.at)}: ${plural(sc.problems.length, 'problem')}.` : `Self-check ${hm(sc.at)}: all well.`;
-  const memory = `Jarvis's memory: ${footprintLine(f)}.`;
+  const fp = nowFootprint(f, !!(s.local?.own && s.local?.running)), memory = `Jarvis's memory: ${fp}.`;
   const calm = kind === 'calm';
   return {
     focus: focusCard(s, kind, d),
-    grid: [doing, answering, waiting, heard].filter(Boolean),
+    grid: [doing, answering, waiting, heard].filter(Boolean), gridCols: calm ? 3 : 4,
     below: calm ? [
-      { title: 'Next', items: d.next.slice(0, 5).map((b) => ({ text: clip(b.title, 120), sub: `${hm(b.start)} to ${hm(b.end)}`, tone: b.lunch ? 'quiet' : '' })), note: d.next.length ? '' : d.none ? 'No plan for today.' : 'Nothing more planned today.', link: link('Day → Plan', 'day', 'plan') },
-      { title: 'Footprint', headline: footprintLine(f), sub: "Jarvis's memory, all its parts together", link: link('By part: Systems → This Mac', 'systems', 'mac') },
+      { title: 'Next', compact: true, items: d.next.slice(0, NOW_NEXT).map((b) => ({ text: clip(b.title, 120), sub: `${hm(b.start)} to ${hm(b.end)}`, tone: b.lunch ? 'quiet' : '' })), note: d.next.length > NOW_NEXT ? `and ${num(d.next.length - NOW_NEXT)} more` : d.next.length ? '' : d.none ? 'No plan for today.' : 'Nothing more planned today.', link: link('Day → Plan', 'day', 'plan') },
+      { title: 'Footprint', headline: fp, sub: "Jarvis's memory, all its parts together", link: link('By part: Systems → This Mac', 'systems', 'mac') },
     ] : [],
     foot: [{ text: left, link: link('Privacy →', 'privacy', 'today') }, { text: scLine }, ...(calm ? [] : [{ text: memory, link: link('Systems → This Mac', 'systems', 'mac') }])],
   };

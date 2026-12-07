@@ -73,8 +73,10 @@
     if (!p) return null;
     const box = el('section', { class: `panel${p.tone === 'amber' ? ' amber' : ''}${p.focus ? ' focus' : ''}${p.compact ? ' compact' : ''}` });
     box.append(el('h2', {}, p.title ?? '', p.chip ? el('span', { class: `chip${p.chip.tone ? ` ${p.chip.tone}` : ''}` }, p.chip.text) : null));
-    if (p.headline) box.append(el('p', { class: `headline${p.focus ? ' large' : ''}` }, p.headline));
-    if (p.sub) box.append(el('span', { class: 'item-sub' }, p.sub));
+    const cl = (k) => (p.clamp?.[k] ? { style: `-webkit-line-clamp:${p.clamp[k]}` } : {}), ck = (k) => (p.clamp?.[k] ? ' clamp' : '');
+    if (p.headline) box.append(el('p', { class: `headline${p.focus ? ' large' : ''}${ck('headline')}`, ...cl('headline') }, p.headline));
+    if (p.tags?.length) box.append(el('div', { class: 'tags' }, p.tags.map((t) => el('span', { class: `htag${t.tone ? ` ${t.tone}` : ''}` }, t.text))));
+    if (p.sub) box.append(el('span', { class: `item-sub${ck('sub')}`, ...cl('sub') }, p.sub));
     if (Number.isFinite(p.bar)) box.append(el('div', { class: 'meter', role: 'img', 'aria-label': `${p.bar}% of the block done` }, el('i', { style: `width:${p.bar}%` })));
     if (p.big && typeof p.big === 'string') box.append(el('div', { class: 'stat' }, el('span', { class: 'big' }, p.big), el('span', { class: 'note' }, p.bigNote ?? '')));
     if (p.dial) { const cv = el('canvas', { class: `dial${p.big === true ? ' big' : ''}`, role: 'img' }); box.append(cv); requestAnimationFrame(() => drawDial(cv, p.dial)); }
@@ -86,8 +88,9 @@
     if (p.more) box.append(el('details', { class: 'more' }, el('summary', {}, p.more.label), body(el('div', {}), p.more)));
     if (p.code) box.append(el('pre', { class: 'code' }, p.code));
     if (p.copy) box.append(copyButton(p.copy));
-    if (p.note) box.append(el('p', { class: 'note' }, p.note));
-    if (p.actions?.length) box.append(el('div', { class: 'row' }, p.actions.map(button)));
+    if (p.links?.length) box.append(el('div', { class: 'links' }, p.links.map((l) => (l.page ? linkButton(l) : el('p', { class: `line${l.tone ? ` tone-${l.tone}` : ''}` }, l.label)))));
+    if (p.note && !p.noteInRow) box.append(el('p', { class: `note${ck('note')}`, ...cl('note') }, p.note));
+    if (p.actions?.length) box.append(el('div', { class: 'row' }, p.actions.map(button), p.noteInRow && p.note ? el('p', { class: 'note inrow' }, p.note) : null));
     if (p.link) box.append(el('div', { class: 'row' }, linkButton(p.link)));
     return box;
   }
@@ -124,11 +127,12 @@
     if (page.tabs?.length) parts.push(el('div', { class: 'tabrow', role: 'tablist', 'aria-label': page.title }, page.tabs.map((t) => el('button', { type: 'button', role: 'tab', 'aria-selected': t.id === page.tab ? 'true' : 'false', tabindex: t.id === page.tab ? '0' : '-1', onclick: () => go(page.id, t.id) },
       t.title, t.badge ? el('span', { class: `badge${t.tone ? ` ${t.tone}` : ''}` }, t.badge) : null))));
     if (page.focus) parts.push(panel(page.focus));
-    if (page.grid?.length) parts.push(el('div', { class: 'cols grid2' }, page.grid.map(panel)));
+    if (page.grid?.length) parts.push(el('div', { class: 'cols grid2', ...(page.gridCols ? { style: `grid-template-columns: repeat(${page.gridCols}, minmax(0, 1fr))` } : {}) }, page.grid.map(panel)));
     if (page.below?.length) parts.push(el('div', { class: 'cols grid2' }, page.below.map(panel)));
     if (page.foot?.length) parts.push(el('div', { class: 'foot' }, page.foot.map((f) => el('p', { class: 'note' }, f.text, f.link ? linkButton(f.link) : null))));
     const cols = page.columns ?? [];
     if (cols.length) parts.push(el('div', { class: 'cols', style: `grid-template-columns: repeat(${Math.max(1, cols.length)}, minmax(0, 1fr))` }, cols.map((c) => el('div', { class: 'col' }, c.map(panel)))));
+    $('page').className = page.id === 'now' ? 'now' : '';
     $('page').replaceChildren(...parts);
     document.title = `Mission Control · ${page.title}${page.tab ? ` · ${page.tabs.find((t) => t.id === page.tab)?.title ?? ''}` : ''}`;
   }

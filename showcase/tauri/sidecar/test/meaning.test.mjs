@@ -154,18 +154,19 @@ for (const [kind, tool] of [['missionClosed', 'close_mission_control'], ['review
 { let out = ''; const g = createClaimGate({ emit: (t) => { out += t; } }); g.push('Nothing is waiting. '); g.tool('whats_waiting', true); g.end(); assert.equal(out, 'Nothing is waiting. '); }
 
 // ---- 11. the setting: on, nearly, learn ("ask", "quiet", "off"); learn protects, a wrong value refuses requests
-assert.deepEqual(settingsDefaults(os.tmpdir()).understanding, { on: true, nearly: true, learn: 'ask', privateTitles: false });
+assert.deepEqual(settingsDefaults(os.tmpdir()).understanding, { on: true, nearly: true, learn: 'ask', learnShapes: 'ask', privateTitles: false }); // learnShapes: round 3, item 6 (answer 4)
+assert.ok(PROTECTING.includes('understanding.learnShapes') && protects('understanding.learnShapes'), 'learnShapes protects too');
 assert.deepEqual(LEARN_MODES, ['ask', 'quiet', 'off']);
 assert.ok(PROTECTING.includes('understanding.learn') && protects('understanding.learn') && protects('understanding') && !protects('understanding.nearly'));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'meaning-')));
 const write = (u) => { const d = settingsDefaults(home); if (u === undefined) delete d.understanding; else d.understanding = u; fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true }); fs.writeFileSync(path.join(home, 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d)); };
-write({ on: false, nearly: false, learn: 'quiet' }); { const s = loadSettings(home); assert.deepEqual(s.understanding, { on: false, nearly: false, learn: 'quiet', privateTitles: false }); assert.ok(s.missing.includes('understanding.privateTitles'), 'item 6, step 5: a file from before names the new part'); }
+write({ on: false, nearly: false, learn: 'quiet' }); { const s = loadSettings(home); assert.deepEqual(s.understanding, { on: false, nearly: false, learn: 'quiet', learnShapes: 'ask', privateTitles: false }); assert.ok(s.missing.includes('understanding.learnShapes'), 'round 3, item 6: a file from before takes "ask"'); assert.ok(s.missing.includes('understanding.privateTitles'), 'item 6, step 5: a file from before names the new part'); }
 write({ on: true, nearly: true, learn: 'ask', privateTitles: true }); assert.equal(loadSettings(home).understanding.privateTitles, true);
 write({ on: true, nearly: true, learn: 'ask', privateTitles: 'yes' }); { const s = loadSettings(home); assert.equal(s.understanding.privateTitles, false, 'a wrong value: left out'); assert.ok(s.invalid.some((i) => i.name === 'understanding.privateTitles')); }
 assert.ok(!protects('understanding.privateTitles'), 'not protecting: a wrong value takes the default, which leaves them out');
-write(undefined); { const s = loadSettings(home); assert.deepEqual(s.understanding, { on: true, nearly: true, learn: 'ask', privateTitles: false }); assert.ok(s.missing.includes('understanding')); }
+write(undefined); { const s = loadSettings(home); assert.deepEqual(s.understanding, { on: true, nearly: true, learn: 'ask', learnShapes: 'ask', privateTitles: false }); assert.ok(s.missing.includes('understanding')); }
 write({ on: true, nearly: 'yes', learn: 'ask' }); assert.ok(loadSettings(home).invalid.some((i) => i.name === 'understanding.nearly'), 'nearly: named, its default used');
-for (const bad of [{ on: true, nearly: true, learn: 'sometimes' }, 'yes']) {
+for (const bad of [{ on: true, nearly: true, learn: 'sometimes' }, { on: true, nearly: true, learn: 'ask', learnShapes: 'always' }, 'yes']) { // learnShapes: round 3, item 6
   write(bad);
   assert.throws(() => loadSettings(home), (e) => e instanceof SettingsProblem && e.problem.kind === 'value' && e.problem.wrong.some((w) => /understanding/.test(w.name)), `refused: ${JSON.stringify(bad)}`);
 }
