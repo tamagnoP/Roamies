@@ -14,6 +14,11 @@ export const TEXT_ARG = Object.freeze({ remember_commitment: 'text', update_comm
 /** keep: at most this many, the oldest unused dropped first; maxFixed: frame words; maxText: the words [text] may hold;
  *  askAgainDays: a shape he declined to keep isn't offered again for this long (only a key of it is kept); noes: the
  *  noes to a fit that forget the shape (answer 3). */
+/** Calls that change nothing (round 3, item 6, the owner's answer 3 of 2026-12-07): they don't stop a shape being
+ *  learned; any other call is another change, and none is learned. */
+export const READS = Object.freeze(new Set(['list_commitments', 'show_list', 'show_day', 'show_matrix', 'show_pending', 'search_notes', 'read_note', 'read_daily', 'notes_for', 'read_file', 'find_files', 'list_files', 'search_files']));
+/** The one change among a request's calls (by name), when every other call is a read. → the name, or null. */
+export const oneChangeOf = (names) => { const ch = (names ?? []).filter((n) => !READS.has(n)); return ch.length === 1 ? ch[0] : null; };
 export const SHAPES = Object.freeze({ keep: 50, maxFixed: 12, maxText: 8, askAgainDays: 30, noes: 2 });
 export const SHAPE_MODES = Object.freeze(['ask', 'quiet', 'off']);
 

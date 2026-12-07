@@ -16,7 +16,7 @@ import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
 import { isMissionControl } from './meaning.mjs';
-import { argsOf, fitAll, fitShape, shapeOf } from './shapes.mjs'; // round 3, item 6
+import { argsOf, fitAll, fitShape, READS, shapeOf } from './shapes.mjs'; // round 3, item 6
 
 export const LITE_MAX_TOKENS = 200;
 
@@ -315,14 +315,27 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
 }
 
 // ---- Round 3, item 6 (the owner's yes of 2026-12-07): the sentence shapes, on both routes ----
-const SAME_KEYS = ['id', 'todo', 'title', 'text', 'status', 'due', 'date', 'start', 'end', 'minutes'];
+const SAME_KEYS = ['id', 'todo', 'title', 'text', 'status', 'due', 'date'];
+const clockMin = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+/** A call's time as start, length and end, in minutes (the owner's answer 2 of 2026-12-07: the same length in another
+ *  form, minutes or a start and an end that give it, is the same). A call whose minutes and end disagree: null. */
+function spanOf(a) {
+  const raw = (k) => (a?.[k] == null || a[k] === '' ? null : a[k]);
+  const st = clockMin(raw('start')), en = clockMin(raw('end')), mn = raw('minutes') == null ? null : Number(raw('minutes'));
+  if (raw('start') != null && st == null) return { other: `${raw('start')}|${raw('end')}|${raw('minutes')}` };
+  if (raw('end') != null && en == null) return { other: `${raw('start')}|${raw('end')}|${raw('minutes')}` };
+  if (mn != null && !Number.isFinite(mn)) return null;
+  if (st != null && en != null && mn != null && en - st !== mn) return null;
+  return { start: st, minutes: mn ?? (st != null && en != null ? en - st : null), end: en ?? (st != null && mn != null ? st + mn : null) };
+}
 /** Whether two calls are the same change: the tool, the to-do (or a new entry's words, in any case), the day, the
- *  time, the length, the status and the due time. */
+ *  time, the length (in any form), the status and the due time. */
 export function sameCall(x, y, now = Date.now()) {
   if (!x || !y || x.tool !== y.tool) return false;
   const day = (v) => { const d = typeof v === 'string' ? dayFrom(v, now) : null; return d ? ymd(d) : v ?? null; };
   const norm = (a, k) => { const v = a?.[k]; if (v == null || v === '') return null; if (k === 'date') return day(v); if (k === 'text' || k === 'title') return String(v).toLowerCase().replace(/\s+/g, ' ').trim(); return typeof v === 'number' ? v : String(v); };
-  return SAME_KEYS.every((k) => norm(x.args, k) === norm(y.args, k));
+  const sx = spanOf(x.args), sy = spanOf(y.args);
+  return !!sx && !!sy && JSON.stringify(sx) === JSON.stringify(sy) && SAME_KEYS.every((k) => norm(x.args, k) === norm(y.args, k));
 }
 /** Code's replay of a candidate shape on his sentence (answer 2): the call the shape gives, worked out as it would run
  *  (run.dry, a fresh check placing his times), is the call that ran: { tool, args }. */
@@ -362,11 +375,12 @@ export async function shapeRequest({ said, run, shapes, now = Date.now(), hours 
 
 /** shapes (round 3, item 6), or null: { list: the shapes kept, fill: the small words, use: fit them, learn: offer one
  *  after a yes, titles, masked: the never rules' }. With learn, a change the model chose that was shown, said yes to
- *  and ran, alone in the request, whose shape code's replay gives back (shapeReplay), is out.learn. */
+ *  and ran, the request's one change (reads aside: the owner's answer 3 of 2026-12-07), whose shape code's replay
+ *  gives back (shapeReplay), is out.learn. */
 export async function liteRequest(o) {
   const holder = { learnt: null };
   const out = await liteRequestOnce({ ...o, holder });
-  const c = out.calls;
+  const c = out.calls.filter((x) => !READS.has(x.name));
   if (holder.learnt && c.length === 1 && c[0].ok && c[0].by === 'model' && c[0].shown && c[0].answer === 'yes' && c[0].name === holder.learnt.tool) out.learn = holder.learnt;
   return out;
 }

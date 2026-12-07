@@ -58,7 +58,7 @@ import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: t
 import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { SP, TOOLS as TOOLS_SETTING, readShapes, readState, writeShapes, writeState } from './pi.mjs';
-import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
+import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, listedCount, maskMessage, textKey, unmaskMessage } from './mask.mjs';
 import { ASK_FIELD, wordedQuestion } from './worded.mjs';
@@ -2327,7 +2327,7 @@ async function claudeShape(toolName, given, real) {
     return await shapeReplay({ said: askNow.text, shape: cand, real, run, fill: rules.fill, now: Date.now(), hours, items, persona: personaName(), blocked, hasDue }) ? cand : null;
   } catch (e) { console.error('shape replay', e?.name ?? 'error'); return null; }
 }
-/** After a request whose one change, chosen by the model, he said yes to and that ran (done.shape: the shape it teaches,
+/** After a request whose one change (reads aside: the owner's answer 3 of 2026-12-07), chosen by the model, he said yes to and that ran (done.shape: the shape it teaches,
  *  replayed): kept at once ("quiet") or after his yes to a bubble ("ask"). Not with company or stood down; a shape he
  *  declined is kept only as a key and not offered again for 30 days. */
 async function offerShape(done) {
@@ -3271,7 +3271,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // No usage reported: estimate what the last call sent.
     if (!lastInput && session) lastInput = { session: session.id, tokens: approxTokens(session.messages) + Math.round(system().length / 3.6), measured: false };
     menu();
-    if (askNow?.shape && askNow.called.length === 1) { const done = askNow; setImmediate(() => offerShape(done)); } // round 3, item 6: the shape his change taught
+    if (askNow?.shape && oneChangeOf(askNow.called) === askNow.shape.tool) { const done = askNow; setImmediate(() => offerShape(done)); } // round 3, item 6: the shape his change taught
     { const then = afterRun, done = askNow; afterRun = null; askNow = null; if (then || done?.ran) setImmediate(() => { then?.(); offerWording(done); }); } // the owner's second queue, item 5 (39a)
   }
 }

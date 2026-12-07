@@ -64,7 +64,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    The only files it
    writes are notes inside the Obsidian vault (`notes.mjs`; the daily note too, `daily.mjs`, written by code alone), where it can create and append, and change a note the owner names, once he has seen the change and said save; it never deletes one.
    Roamies keeps the previous version of each note it changes in its own folder, `~/Documents/roamies-pi/note-versions`,
-   outside the vault, and never deletes it. It also writes its own files in `~/Documents/roamies-pi` (`state.json`, the
+   outside the vault, and never deletes it. It also writes its own files in `~/Documents/roamies-pi` (`state.json`, `shapes.json`, the
    records in `log`, `pending.txt`, `settings.default.json`, and those versions), and, for a hand-off that can edit, a folder in the temporary folder made for it and
    removed after it (pi's extension and its record). Questions nobody answered are kept in `state.json` under `pending`, never in the vault. It never writes `settings.json` after making it, and never reads `settings.default.json`.
 3. **A hand-off that can edit is sent only after the owner says send, or yes to its spoken question.** Read-only

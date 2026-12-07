@@ -50,7 +50,9 @@ async function standIn() {
     if (/pick out what to remember/.test(sys)) return { side: true, text: '{"facts": []}' };
     if (/You compress the older part/.test(sys)) return { side: true, text: '{"summary": "A short talk.", "facts": []}' };
     const u = lastUser(j), last = (j.messages ?? []).at(-1);
-    if (last?.role === 'user' && Array.isArray(last.content) && last.content.some((p) => p.type === 'tool_result')) return { text: 'All done.' };
+    const all = JSON.stringify(j.messages ?? []);
+    if (last?.role === 'user' && Array.isArray(last.content) && last.content.some((p) => p.type === 'tool_result')) return /budget review is off the table/i.test(all) && !/"name":"update_commitment"/.test(all) ? { tools: [['update_commitment', { id: 'c_bu', status: 'dropped' }]] } : { text: 'All done.' };
+    if (/the budget review is off the table/i.test(u)) return { tools: [['list_commitments', { words: 'budget review' }]] };
     if (/put the grant figures on my calendar/i.test(u)) return { tools: [['schedule_block', { title: 'grant figures', date: 'tomorrow', start: '09:00', minutes: 60 }]] };
     if (/block thursday from 9 to 11 for the grant narrative/i.test(u)) return { tools: [['schedule_block', { title: 'grant narrative', date: 'thursday', start: '09:00', minutes: 120 }]] };
     if (/block thursday from 2 to 3 for the poster review/i.test(u)) return { tools: [['schedule_block', { title: 'poster review', date: 'thursday', start: '14:00', minutes: 60 }]] };
@@ -150,7 +152,7 @@ try {
   await answering(from, () => 'yes', () => shapes().shapes.length === 1, 20_000);
   assert.ok(asks(from).some((q) => q.placeholder.split('\n')[0] === 'Shall I take "put the … on my calendar …" as booking a block from now on?'), 'offered with the plan\'s bubble');
   await log.has(/ shape_asked \{"tool":"schedule_block","yes":true\}/); await log.has(/ shape_learned \{"tool":"schedule_block"\}/);
-  assert.doesNotMatch(fs.readFileSync(shapesFile, 'utf8'), /grant|figures|tomorrow|\b9\b|10/i, 'the frame only');
+  assert.doesNotMatch(fs.readFileSync(shapesFile, 'utf8'), /grant|figures|tomorrow|\b9\b|\b10\b/i, 'the frame only');
   await sleep(1500);
 
   // ---- a sentence that fits: code, shown for his yes, no request, no ledger line
@@ -202,27 +204,32 @@ try {
   await answering(from, () => 'no', () => /Noted\.|Nothing was changed\./.test(said(from)), 10_000);
   await sleep(1500);
 
-  // ---- the local route: the same, no request to the local model for the second sentence
+  // ---- the owner's answer 3 (2026-12-07): a read before the change doesn't stop a shape being learned
   await setLearn('quiet');
+  from = await typed('The budget review is off the table, drop it.');
+  await answering(from, () => 'yes', () => mem().commitments.find((c) => c.id === 'c_bu')?.status === 'dropped', 20_000);
+  await waitFor(() => shapes().shapes.some((s) => s.tool === 'update_commitment'), 8000, 'learned after a read');
+  await sleep(1500);
+
+  // ---- the local route: the same, no request to the local model for the second sentence
   from = await typed('use the local model');
   await waitFor(() => /Switched to the local model on this Mac\./.test(said(from)), 5000, 'the local model chosen');
   local.answers.push({ calls: [['update_commitment', { todo: 'Ethics form', status: 'dropped' }]] });
   from = await typed('Drop the ethics form, it is off the table.');
   await answering(from, () => 'yes', () => mem().commitments.find((c) => c.id === 'c_et')?.status === 'dropped', 20_000);
-  await waitFor(() => shapes().shapes.some((s) => s.tool === 'update_commitment'), 8000, 'learned on the local route');
+  await waitFor(() => shapes().shapes.filter((s) => s.tool === 'update_commitment').length === 2, 8000, 'learned on the local route');
   await sleep(1500);
   const r1 = local.requests.length;
   from = await typed('Drop the lab inventory, it is off the table.');
-  await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
-  assert.match(asks(from)[0].placeholder, /Lab inventory/);
-  await answering(from, () => 'yes', () => mem().commitments.find((c) => c.id === 'c_lab')?.status === 'dropped', 10_000);
+  await answering(from, () => 'yes', () => mem().commitments.find((c) => c.id === 'c_lab')?.status === 'dropped', 15_000);
+  assert.ok(asks(from).some((q) => /^Mark "Lab inventory" as dropped\?/.test(q.placeholder ?? '')), 'shown for his yes (a question left from before may come first)');
   await sleep(1500);
   assert.equal(local.requests.length, r1, 'no request to the local model');
   await log.has(/ shape_used \{"tool":"update_commitment","answer":"yes"\}/);
   assert.equal(blocks().c_lab, undefined);
 
-  assert.doesNotMatch(await log.settled(), /grant|figures|poster|seminar|reading group|narrative|safety|ethics|inventory|review|table/i, 'no words in the log');
-  assert.doesNotMatch(fs.readFileSync(shapesFile, 'utf8'), /grant|narrative|ethics|lab|inventory/i, 'no words of [text] in shapes.json (the frame words are his, kept)');
+  assert.doesNotMatch(await log.settled(), /grant|figures|poster|seminar|reading group|narrative|safety|ethics|inventory|review|table|budget/i, 'no words in the log');
+  assert.doesNotMatch(fs.readFileSync(shapesFile, 'utf8'), /grant|narrative|ethics|lab|inventory|budget/i, 'no words of [text] in shapes.json (the frame words are his, kept)');
 } finally {
   clearInterval(timer);
   side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }

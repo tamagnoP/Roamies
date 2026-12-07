@@ -1579,7 +1579,7 @@ take. At most 50 are kept, the oldest unused dropped first.
 
 **Sentence shapes** (round 3, item 6, the owner's yes of 2026-12-07; `shapes.mjs`). When the model chose one change to
 a to-do or the calendar (`remember_commitment`, `update_commitment` done or dropped, `schedule_block`, `move_block`,
-`unschedule_block`), and nothing else, in a request you typed or said (no picture, no marked area, not an answer to a
+`unschedule_block`), and no other change (reads, such as the to-do list, don't count), in a request you typed or said (no picture, no marked area, not an answer to a
 question, not private), the change was shown for your yes, you said yes and it ran, Roamies keeps the shape of your
 sentence: its words in order, with two blanks.
 
@@ -1587,7 +1587,8 @@ sentence: its words in order, with two blanks.
 - **[text]:** the to-do's title or the new entry's words. Never kept.
 - **Only when code's replay gives the same call.** Before it runs, code replays the shape on your sentence; the tool,
   the to-do, the day, the time and the length must be the call you said yes to, or nothing is kept (so a call whose
-  words aren't yours, or whose times are in another form, isn't learned).
+  words aren't yours isn't learned). The same length in another form is the same: 120 minutes from 9:00, or 9:00 to
+  11:00.
 - **Never:** frame words holding a number outside [when], a to-do's title or a word on your masking list; more than
   12 frame words, or fewer than two, or only small words; anything with company or stood down.
 

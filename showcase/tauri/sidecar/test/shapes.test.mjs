@@ -2,7 +2,7 @@
 // (lite.mjs: shapeRequest, shapeReplay, liteRequest's learn), with stand-in tools. Run: node test/shapes.test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SCOPE, SHAPES, addShape, answered, argsOf, askedNow, fitAll, fitShape, forgotLine, learnQuestion, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom, tokens } from '../shapes.mjs';
+import { SCOPE, SHAPES, addShape, answered, argsOf, askedNow, fitAll, fitShape, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom, tokens } from '../shapes.mjs';
 import { createLiteRunner, liteRequest, sameCall, shapeReplay, shapeRequest } from '../lite.mjs';
 import { smallFill } from '../phrases.mjs';
 
@@ -83,6 +83,20 @@ const shapes = { list: addShape(addShape([], put, 1, 'p1'), done, 2, 'd1'), fill
   assert.equal(ran.length, 0);
   assert.ok(sameCall({ tool: 'schedule_block', args: { title: 'Conference Poster', date: 'monday', start: '14:00' } }, { tool: 'schedule_block', args: { title: 'conference poster', date: '2026-11-30', start: '14:00' } }, NOW), 'the same day, said or written');
   assert.ok(!sameCall({ tool: 'schedule_block', args: { title: 'poster', start: '14:00' } }, { tool: 'schedule_block', args: { title: 'poster', start: '15:00' } }));
+  // the owner's answer 2 (2026-12-07): the same length in another form is the same call; another length isn't
+  const B = (args) => ({ tool: 'schedule_block', args: { title: 'poster', date: '2026-11-26', ...args } });
+  assert.ok(sameCall(B({ start: '09:00', minutes: 120 }), B({ start: '09:00', end: '11:00' }), NOW), '120 minutes from 9 is 9 to 11');
+  assert.ok(sameCall(B({ start: '9:00', end: '11:00' }), B({ start: '09:00', minutes: '120' }), NOW));
+  assert.ok(!sameCall(B({ start: '09:00', minutes: 60 }), B({ start: '09:00', end: '11:00' }), NOW), 'another length');
+  assert.ok(!sameCall(B({ start: '10:00', minutes: 60 }), B({ start: '09:00', end: '10:00' }), NOW), 'another start');
+  assert.ok(!sameCall(B({ minutes: 120 }), B({ start: '09:00', end: '11:00' }), NOW), 'no start is not a start');
+  assert.ok(!sameCall(B({ start: '09:00', end: '11:00', minutes: 60 }), B({ start: '09:00', end: '11:00' }), NOW), 'a call that disagrees with itself');
+  // the owner's answer 3: reads don't stop a shape being learned; any other call is another change
+  assert.equal(oneChangeOf(['list_commitments', 'update_commitment']), 'update_commitment');
+  assert.equal(oneChangeOf(['update_commitment', 'show_day']), 'update_commitment');
+  assert.equal(oneChangeOf(['update_commitment', 'schedule_block']), null);
+  assert.equal(oneChangeOf(['list_commitments', 'take_screenshot', 'update_commitment']), null, 'a call not known as a read counts as another');
+  assert.equal(oneChangeOf(['list_commitments']), null);
   let asked = null;
   const out = await shapeRequest({ said, run, shapes, now: NOW, items: TODOS, confirm: async ({ question }) => { asked = question; return true; } });
   assert.equal(out.by, 'shape'); assert.equal(out.answer, 'yes'); assert.equal(out.shape.id, 'p1');
@@ -117,6 +131,11 @@ const shapes = { list: addShape(addShape([], put, 1, 'p1'), done, 2, 'd1'), fill
   assert.equal(other.learn, undefined, 'the free text not his words: nothing learned');
   const quiet = await liteRequest({ chat: model([['schedule_block', { todo: 'grant narrative' }]]), run: runner(said), name: 'Office', said, state: '', now: NOW, items: TODOS, confirm: async () => true, shapes: { ...shapes, list: [], learn: false } });
   assert.equal(quiet.learn, undefined, 'learn off (company, stood down, private, an answer): nothing');
+  // the owner's answer 3 (2026-12-07): a read before the change doesn't stop it; a second change does
+  const read = await liteRequest({ chat: model([['read_daily', {}], ['schedule_block', { todo: 'grant narrative' }]]), run: runner(said), name: 'Office', said, state: '', now: NOW, items: TODOS, confirm: async () => true, shapes: { ...shapes, list: [] } });
+  assert.equal(read.calls.length, 2); assert.equal(shapeWords(read.learn), 'block [when] for the …', 'a read first: still learned');
+  const two = await liteRequest({ chat: model([['schedule_block', { todo: 'grant narrative' }], ['remember_commitment', { text: 'grant narrative' }]]), run: runner(said), name: 'Office', said, state: '', now: NOW, items: TODOS, confirm: async () => true, shapes: { ...shapes, list: [] } });
+  assert.equal(two.learn, undefined, 'two changes: nothing learned');
   const coded = 'I\'m done with the budget review.';
   const byCode = await liteRequest({ chat: model([['update_commitment', { todo: 'budget review', status: 'done' }]]), run: runner(coded), name: 'Office', said: coded, state: '', now: NOW, items: TODOS, confirm: async () => true, shapes: { ...shapes, list: [] } });
   assert.equal(byCode.learn, undefined, 'what code decided from his words isn\'t the model\'s choice: nothing learned');
