@@ -1344,8 +1344,10 @@ Said:
 3. **Last heard, shown.** Say "we have company", then type a question. You should see: the reply's line marked
    "shown", and "Typed, HH:MM:" with your words. Say "we're alone again".
 4. **The hand-off card's hint.** Ask for a hand-off that can edit. You should see, on Now's card and under Systems → Pi:
-   "Or say "send" while its bubble is open." Don't send. With `"editYesByVoice": true` in settings.json, ask again:
-   "Or say "yes, go ahead" while its bubble is open."
+   the prompt's first sentence as the card's title, then "Can edit files and run commands" in amber, "Sandboxed" and
+   the folder; and "Or say "send" while its bubble is open." Don't send. With `"editYesByVoice": true` in
+   settings.json, ask again: "Or say "yes, go ahead" while its bubble is open." Ask for a read-only one: "Read-only",
+   in grey.
 
 Looked at:
 
@@ -1364,10 +1366,13 @@ Looked at:
    helper 375 MB. Now's bottom line (or its lower half) has the total.
 9. **The local model, loaded.** Say "use the local model" and ask something; look at Systems → This Mac within the
    minutes before it sleeps. You should see: "The local model's server" in Footprint, and the note "Loaded: its memory
-   holds the model's weights (e4b, 4-bit), …". Say "use Claude".
+   holds the model's weights (e4b, 4-bit), …". On Now, the memory line reads "N MB, of which the local model M MB".
+   Say "use Claude".
 10. **Fold-outs.** Privacy → Today: the ledger's first eight lines, then "N more lines today"; each guarantee under
     Privacy → Guarantees opens to its detail; each tool under Systems → Tools opens to its details.
-11. **Still only shows** (guarantee 11). Open every entry and tab, then ask "What left the Mac today?": nothing new.
+11. **Now fits.** At the size it opens with, in each state you met in 4, 6 and 7 (a hand-off, a question, stood down,
+    a block, no block): Now has no scroll bar. A long hand-off prompt scrolls inside its box.
+12. **Still only shows** (guarantee 11). Open every entry and tab, then ask "What left the Mac today?": nothing new.
     Automated: `mission.test` (the 56 panels placed, the focus order, Last heard, Footprint, the counts, the controls
     unchanged, no imports), `mission-page.test` (the sidebar, the tabs, the keys, the links, the fold-outs) and
     `mission-run` (every entry and tab, the timers, Footprint from a reading: no request, no ledger line, nothing

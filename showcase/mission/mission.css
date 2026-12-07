@@ -84,7 +84,23 @@ ul.items li:first-child { border-top: 0; padding-top: 0; }
 .item-text { flex: 1; min-width: 0; }
 .item-sub { display: block; font: 400 12px var(--mono); color: var(--quiet); margin-top: 2px; }
 .tag { font: 500 11px var(--mono); color: var(--quiet); }
+.tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+.htag { font: 500 12px var(--mono); padding: 2px 8px; border: 1px solid var(--line); color: var(--quiet); }
+.htag.amber { border-color: var(--amber); color: var(--amber); }
 .note { margin: 0; color: var(--quiet); font-size: 13px; }
+/* Round 3, item 5 (his correction 2): Now fits 1180 × 820 without scrolling, in every state of its focus card. */
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.links { display: flex; flex-direction: column; }
+.links .line { margin: 0; min-height: 44px; display: flex; align-items: center; font-size: 13px; }
+.note.inrow { flex: 1; margin-left: 6px; align-self: center; }
+#page.now { padding: 14px 24px 14px; }
+#page.now .panel.focus { padding: 14px 18px; gap: 8px; }
+#page.now .panel.focus .tags { margin: 0; }
+#page.now pre.code { max-height: 116px; }
+#page.now .grid2 { margin-top: 14px; gap: 14px 22px; }
+#page.now .panel { gap: 8px; }
+#page.now .panel.compact .item-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#page.now .foot { margin-top: 14px; flex-direction: row; flex-wrap: wrap; column-gap: 22px; }
 .big { font: 600 32px var(--mono); font-variant-numeric: tabular-nums; }
 .stats { display: flex; flex-direction: column; gap: 10px; }
 .stat { display: flex; gap: 14px; align-items: baseline; }

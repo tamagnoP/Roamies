@@ -1065,7 +1065,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     const voiced = new Promise((resolve) => {
       approval = {
         // Feature 21, part b: Mission Control's card shows the same hand-off, and its Send and Don't send are clicks.
-        card: { prompt: body, mode, project: where, followUp: !!followUp, auto },
+        card: { prompt: body, mode, project: where, followUp: !!followUp, auto, sandboxed: sandboxed === null ? null : !!sandboxed },
         decide: (ok) => { by = 'click'; resolve(ok === true); },
         listening: false, closed: false, talked: false, // talked: they have said something, so the countdown is off for good
         // handsFree: heard in the answer window, not after a key press. Then a hand-off that can edit goes only on

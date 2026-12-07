@@ -777,15 +777,25 @@ running behind it.
     and pi's task while it works. Jarvis's own state stays in the header.
   - **Answering:** the model and its thinking level, how it is reached, the voice and the local model's word, with a
     link to the chooser.
-  - **Waiting:** the hand-off, the questions, the quiet queue and the open items, each a count with a link to its tab;
-    "Nothing needs you." when neither a hand-off nor a question waits.
+  - **Waiting:** the hand-off, the questions, the quiet queue and the open items, each a count on one line that is a
+    link to its tab ("1 hand-off, above" when the card holds it); "Nothing needs you." when neither a hand-off nor a
+    question waits.
   - **Last heard:** Jarvis's last line, with its time, marked "spoken" when it was handed to a voice or "shown" when it
     was only shown (company, text mode, a bubble not said); under it your own last words, "Heard" or "Typed", with
     their time. Kept by the sidecar in memory only, never written; a line company swapped for its neutral one counts
     as shown.
   - **The bottom line:** what left this Mac today (requests, screen captures, answered on this Mac), the self-check's
-    last result, and Jarvis's memory as one number. With nothing waiting, the lower half holds the next blocks and that
-    memory line, and nothing else.
+    last result, and Jarvis's memory as one number; while Roamies' own local model server is loaded, "3,943 MB, of
+    which the local model 3,120 MB". With nothing waiting, the lower half holds the next blocks (four, then "and N
+    more") and that memory line, and nothing else.
+  - **It fits its window** at the default size (1180 × 820) without scrolling, in every state of the card (the owner,
+    2026-12-07): the four tiles stand in one row (three when calm); the card's title, the tiles' lines and Last heard
+    are held to a few lines each, ending in "…"; the hand-off's prompt has a shorter box there, which scrolls inside
+    itself (the whole prompt is in it); the card shows two self-check problems, then "and N more"; a settings fault's
+    text is held to four lines, all of it under Settings → Files. Measured in a real WebKit view at that size.
+- **The hand-off card** (on Now and under Systems → Pi) has the prompt's first sentence as its title, then its tags:
+  "Can edit files and run commands" in amber, or "Read-only" in the quiet colour; "Sandboxed" when pi's sandbox is on
+  ("Not sandboxed", amber, when it is off); and the folder. Then the whole prompt, Send and Don't send.
 - **The hand-off card's hint** follows `editYesByVoice`: "Or say "yes, go ahead" while its bubble is open." only while
   it is on; otherwise "Or say "send" while its bubble is open."
 - **Footprint** (the owner, 2026-12-07): Jarvis's memory, as one number on Now and by part under Systems → This Mac:

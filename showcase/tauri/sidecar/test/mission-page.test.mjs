@@ -99,4 +99,23 @@ assert.deepEqual(invoked.shift(), ['mission_close', { why: 'button' }]);
 // Text from the sidecar stays text
 ctx.window.__mission({ kind: 'page', page: buildPage('day', { ...fx, facts: [{ id: 'f2', text: '<img src=x onerror=alert(1)>' }] }, 'remembered') });
 assert.ok(ids.get('page').all((x) => x.tagName === 'img').length === 0 && ids.get('page').textContent.includes('<img src=x'), 'shown as text');
+// Round 3, item 5, his corrections: the hand-off card's title line and tags; Waiting's counts as links; Now marked for its
+// own layout; a clamped line keeps its whole text (shown in part only on screen)
+{
+  sent.length = 0;
+  ctx.window.__mission({ kind: 'page', page: buildPage('now', { ...fx, approval: { ...fx.approval, sandboxed: true } }) });
+  const pg = ids.get('page');
+  assert.equal(pg.className, 'now');
+  const tags = pg.all((x) => /^htag/.test(x.className ?? ''));
+  assert.deepEqual(tags.map((t) => [t.textContent, t.className]), [['Can edit files and run commands', 'htag amber'], ['Sandboxed', 'htag'], ['in ~/p', 'htag']]);
+  const head = pg.all((x) => /^headline large clamp$/.test(x.className ?? ''))[0];
+  assert.equal(head.textContent, 'Tidy the imports'); assert.equal(head.style.cssText, '-webkit-line-clamp:2');
+  assert.ok(pg.all((x) => x.className === 'note inrow').length === 1, 'the hint beside Send and Don\'t send');
+  const q = pg.all((x) => x.tagName === 'button' && x.textContent === '1 question →')[0];
+  q.click(); assert.deepEqual(sent.shift(), { type: 'mission_page', page: 'day', tab: 'plan' });
+  ctx.window.__mission({ kind: 'page', page: buildPage('day', fx, 'plan') });
+  assert.equal(ids.get('page').className, '', 'only Now has its own layout');
+  ctx.window.__mission({ kind: 'page', page: buildPage('now', { ...fx, approval: { ...fx.approval, mode: 'read' } }) });
+  assert.deepEqual(ids.get('page').all((x) => /^htag/.test(x.className ?? '')).map((t) => [t.textContent, t.className])[0], ['Read-only', 'htag'], 'read-only in the quiet colour');
+}
 console.log('Mission Control page tests: passed');
