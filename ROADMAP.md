@@ -3420,6 +3420,15 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   same; set L 7 of 8 taught and taken, 0 near misses. Claude's 58 of 63 the same (B5 worse, right again on a rerun; N0,
   N1, N3 and G0 better); set L 6 of 8, 0 near misses; 50 requests in four runs.
 
+- **2026-12-07, round 3, item 6 accepted and merged** (`shapes` into `round-2`, `933d9b6`). His answers: (1) guarantee 2
+  names `shapes.json`, exactly as proposed; (2) the same length in another form (minutes, or a start and an end that
+  give it) is the same call in the replay's comparison; (3) reads before the change don't stop a shape being learned:
+  one change and no other change, the replay still has to match; (4) the seven choices kept. Built: `sameCall` compares
+  start, length and end; `READS` and `oneChangeOf` (shapes.mjs) on both routes. Local bench 109 of 109 the same, set L
+  7 of 8; Claude's set L rerun once (15 requests): 7 of 8 taught and taken, 0 near misses (L8 now taught; L4 not, its
+  block overlapped L0's and the bench answers no to the overlap question, in both runs). test:all EXIT 0 (selfcheck-run
+  failed once under load, passed alone and with the rest after it).
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").
