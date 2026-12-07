@@ -31,6 +31,7 @@
 //
 // Round 3, item 3, step 1: THINK=off|low|medium|high sets models.thinking in the throwaway home (Claude's route), for
 // measuring thinking off against low; each row has firstMs (to the first text), ms and the output tokens.
+// MODEL=<Anthropic id> sets models.default there (the owner's answer 6: Sonnet 5.5 beside Haiku); the result names it.
 //
 // Round 2, item 7: a change Claude chose runs with the times code read from his sentence (the model_change log line,
 // times and ids only); it is judged with those, as it ran.
@@ -271,6 +272,7 @@ function makeHome(set, modelPort, spPort) {
     Object.assign(d, { voiceEngine: 'system', projects: [${JSON.stringify(project)}], dailyFolder: 'Daily', briefings: {}, autoListenQuestions: false });
     d.claude.wordQuestions = ${process.env.WORD === '1'};
     ${process.env.THINK ? `d.models.thinking = ${JSON.stringify(process.env.THINK)};` : ''}
+    ${process.env.MODEL ? `d.models.default = ${JSON.stringify(process.env.MODEL)};` : ''}
     Object.assign(d.calendar, { syncSeconds: 15, lunch: [], dayStart: '09:00', dayEnd: '18:00', reviewAt: '23:58', dayTurnsAt: '04:00' });
     d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
     fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
@@ -445,7 +447,7 @@ async function claudeRoute() {
       await S.stop(); await sp.close(); model.close();
     }
   }
-  return { route: 'claude', real: REAL, facts: FACTS, word: process.env.WORD === '1', thinking: process.env.THINK || 'low', requests: total, rows };
+  return { route: 'claude', real: REAL, facts: FACTS, word: process.env.WORD === '1', thinking: process.env.THINK || 'low', model: process.env.MODEL || 'claude-haiku-5-5', requests: total, rows };
 }
 
 const result = ROUTE === 'claude' ? await claudeRoute() : await localRoute();
