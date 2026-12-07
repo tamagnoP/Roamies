@@ -3000,6 +3000,21 @@ in step 4; nothing of it is built, and a `"venice:…"` entry is refused.
   level), and Mission Control's last request says "thought (low)". `ROAMIES_THINKING` stays a measuring switch only;
   the shell clears it.
 
+## Venice's key in the Keychain (round 3, item 3, step 3; feature 46; the owner's answer 2 of 2026-12-06)
+
+Built ahead of Venice (step 4), which is what will use it; until then nothing asks for it.
+
+- **Where:** your login keychain, a generic password under the service `com.kenkai.roamies`, account `venice`, labelled
+  "Roamies (venice)". Encrypted at rest and locked with your Mac login. Only the signed hands helper reads it without
+  a prompt; any other program asking gets macOS's own prompt.
+- **How:** the helper's `secret-get venice`, `secret-set venice` (the key on stdin) and `secret-delete venice`
+  (`keychain.mjs`). The key travels on stdin and stdout only, never in a command line, and is never logged. The helper
+  takes no other name, so the cloud voice's key, or any other, can't come back this way.
+- **Only on macOS.** There is no other store: no plain file, no Windows or Linux store, and no test switch that writes
+  one. Without the helper, saving says "The key can be kept only in the macOS Keychain, so it wasn't saved."
+- **When it is read** (step 4): only while `venice.use` is on and a key was saved, so nobody else gets a Keychain prompt.
+  "Forget the Venice key" deletes it.
+
 ## The network guard (the owner, 2026-11-28 17:53; guarantee 12)
 
 Below the gate, `netguard.mjs` checks every connection the sidecar opens. It is the first module the sidecar loads,
@@ -3397,6 +3412,8 @@ request fails with a network error before any reply; and in private mode. A slow
 - `showcase/desktop.html`: loads `home.js`.
 - `showcase/panel/panel.js`, `showcase/onboarding/onboarding.js`: the cloud voice's key controls and the update button are gone.
 - Deleted (2026-11-28): `sidecar/fish.mjs`, `msgpack.mjs`, `secrets.mjs`, `beats/`, and the helper's keychain commands.
+  The keychain commands came back on 2026-12-07 for Venice's key alone (round 3, item 3, step 3; see "Venice's key in
+  the Keychain").
 - `showcase/tauri/src-tauri/tauri.conf.json`: no updater endpoints or artifacts.
 - `showcase/tauri/sidecar/test/pi.test.mjs`, `test/leftovers.test.mjs`, `test/pi-extension.test.mjs`, `test/notes.test.mjs`, `test/guard.test.mjs`, `test/localvoice.test.mjs`,
   `test/settings.test.mjs`, `test/sandbox.test.mjs`, `test/home.test.mjs`, `test/home-page.test.mjs`,
