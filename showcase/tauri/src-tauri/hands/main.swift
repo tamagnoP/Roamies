@@ -14,6 +14,7 @@
 //   roamies-hands guide accessibility|screen [<Roamies.app>] [--preview]  drag-me-in panel under System Settings (until stdin closes)
 //   roamies-hands find                         feature 40: files and folders by name, from Spotlight; {"words":[…]} on stdin
 //   roamies-hands reveal                       feature 40: one file shown in Finder, selected, never opened; {"path":…} on stdin
+//   roamies-hands secret-get|secret-set|secret-delete venice   round 3, item 3, step 3: Venice's key in the login keychain
 import AppKit
 import ApplicationServices
 import CoreGraphics
@@ -1424,6 +1425,20 @@ func runGuide(_ rest: [String]) -> Never {
     exit(0)
 }
 
+// ---------- the keychain (round 3, item 3, step 3; the owner's answer 2 of 2026-12-06) ----------
+// Recovered from b1ef502^ and narrowed: one secret only, Venice's API key, in the login keychain: encrypted at rest,
+// locked with the Mac login, readable without a prompt only by this signed helper. The key comes in on stdin and goes
+// out on stdout, never in arguments (other processes can read those). macOS only; no other store, no plain file.
+let secretService = "com.kenkai.roamies"
+let secretNames: Set<String> = ["venice"]
+func secretName(_ i: Int) -> String {
+    guard args.count > i, secretNames.contains(args[i]) else { fail("bad secret name") }
+    return args[i]
+}
+func secretQuery(_ name: String) -> [String: Any] {
+    [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: secretService, kSecAttrAccount as String: name]
+}
+
 // ---------- finding files by name (feature 40) ----------
 // Spotlight's own index, asked in this process (NSMetadataQuery): names only, nothing opened or read. The words and
 // the path come in on stdin, never in arguments (other processes can read those). The sidecar (findany.mjs) leaves
@@ -2143,6 +2158,36 @@ case "act":
 
 case "guide":
     runGuide(Array(args.dropFirst()))
+
+case "secret-get":
+    var q = secretQuery(secretName(1))
+    q[kSecReturnData as String] = true
+    q[kSecMatchLimit as String] = kSecMatchLimitOne
+    var item: CFTypeRef?
+    let st = SecItemCopyMatching(q as CFDictionary, &item)
+    if st == errSecItemNotFound { out(["ok": true, "found": false]) }
+    guard st == errSecSuccess, let data = item as? Data, let value = String(data: data, encoding: .utf8) else { fail("keychain read failed (\(st))") }
+    out(["ok": true, "found": true, "value": value])
+
+case "secret-set":
+    let name = secretName(1)
+    let raw = FileHandle.standardInput.readDataToEndOfFile()
+    guard let text = String(data: raw, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text.utf8.count <= 4096 else { fail("no secret on stdin") }
+    let data = Data(text.utf8)
+    var st = SecItemUpdate(secretQuery(name) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+    if st == errSecItemNotFound {
+        var add = secretQuery(name)
+        add[kSecValueData as String] = data
+        add[kSecAttrLabel as String] = "Roamies (\(name))"
+        st = SecItemAdd(add as CFDictionary, nil)
+    }
+    guard st == errSecSuccess else { fail("keychain save failed (\(st))") }
+    out(["ok": true])
+
+case "secret-delete":
+    let st = SecItemDelete(secretQuery(secretName(1)) as CFDictionary)
+    guard st == errSecSuccess || st == errSecItemNotFound else { fail("keychain delete failed (\(st))") }
+    out(["ok": true])
 
 // Feature 40: files and folders whose name holds every word, in the home folder and on the local external drives.
 // Names, kinds and dates only; the sidecar filters and ranks them and logs counts only.

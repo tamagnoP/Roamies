@@ -48,7 +48,10 @@ assert.deepEqual(found, [], 'nothing the app ships or shows says "fish"');
 // What it was made of is gone, not only out of sight.
 for (const f of ['fish.mjs', 'msgpack.mjs', 'secrets.mjs', 'beats']) assert.ok(!fs.existsSync(path.join(sidecar, f)), `${f} is deleted`);
 const swift = fs.readFileSync(path.join(shell, 'hands', 'main.swift'), 'utf8');
-assert.doesNotMatch(swift, /secret-(get|set|delete)|SecItem/, 'the helper has no keychain commands any more');
+// Round 3, item 3, step 3 (the owner's answer 2 of 2026-12-06): the keychain commands are back for Venice's key alone
+// (keychain.test.mjs); the cloud voice's key has no way back in.
+assert.match(swift, /let secretNames: Set<String> = \["venice"\]/, 'the helper keeps one secret only, Venice\'s key');
+assert.doesNotMatch(swift, /\[a-z0-9-\]\{1,40\}/, 'not any name, as the cloud voice\'s store took');
 assert.doesNotMatch(fs.readFileSync(path.join(sidecar, 'bundle.sh'), 'utf8'), /beats/, 'no recorded beats in the bundle');
 const side = fs.readFileSync(path.join(sidecar, 'sidekick.mjs'), 'utf8');
 assert.match(side, /const KNOWN = new Set\(\[\.\.\.Object\.keys\(DEFAULTS\), 'openAtLogin'\]\);/, 'what sidekick.json still has from before is dropped at the next save, and kept out of diagnostics');

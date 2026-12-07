@@ -1378,6 +1378,20 @@ Looked at:
     `mission-run` (every entry and tab, the timers, Footprint from a reading: no request, no ledger line, nothing
     written).
 
+### Venice's key in the Keychain (round 3, item 3, step 3, 2026-12-07, `keychain`)
+
+Nothing in the app uses it until Venice (step 4); these check the helper alone. After a reinstall from `round-2`, in
+Terminal (`H=/Applications/Roamies.app/Contents/MacOS/roamies-hands`):
+
+1. `$H secret-get venice` prints `{"ok":true,"found":false}`, with no Keychain prompt.
+2. `$H secret-get anthropic` prints `{"error":"bad secret name","ok":false}`: no other name.
+3. Optional, with a made-up value: `echo made-up-value | $H secret-set venice`, then `$H secret-get venice` (the
+   value, no prompt), Keychain Access shows "Roamies (venice)", then `$H secret-delete venice` and `$H secret-get
+   venice` (`found` false again).
+
+Automated: `keychain.test` (the store with a stand-in helper: stdin only, one name, refused without the helper, no
+other store) and `no-cloud-voice.test` (the helper keeps one name).
+
 ### Local models in full, and the rating (round 3, item 3, step 2, 2026-12-07, `local-models`)
 
 Before: reinstall from `round-2`. `local.address` and `local.start` as you have them (Roamies starts Gemma E4B).
