@@ -16,12 +16,11 @@ import { startFakeLocal } from './fakelocal.mjs';
 import { addWording } from '../meaning.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'local-route-run-')));
 const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin'), opened = path.join(tmp, 'opened.txt');
 fs.mkdirSync(tmp); fs.mkdirSync(bin);
@@ -40,7 +39,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.local.address = '${local.address}';
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ wordings: addWording([], ['make', 'mission', 'control', 'go', 'away'], 'missionClose', Date.now()) }));
+fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ wordings: addWording([], ['make', 'mission', 'control', 'go', 'away'], 'missionClose', clock.now()) }));
 fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [] }));
 fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, introDone: true, replies: 'text' }));
 
@@ -69,8 +68,8 @@ async function typed(text) {
 }
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1000);
+  await started(activity, tell); beat(); timer = setInterval(beat, 1000);
+  await activity.settled();
 
   // ---- a wording he taught, offline: by the learned wording, no request
   let from = await typed('Jarvis, make mission control go away');
@@ -85,7 +84,7 @@ try {
   await waitFor(() => local.requests.length === 1, 15_000, 'the local model asked');
   assert.ok(!local.requests[0].tools.some((t) => t.function.name === 'open_mission_control'), 'the action tools are not on the local route (turn 3, measured)');
   await waitFor(() => shell(from, 'mission_show').length === 1, 15_000, 'Roamies\' Mission Control');
-  await sleep(1500);
+  await activity.settled();
   assert.ok(!asks(from).some((m) => /^Open /.test(m.placeholder ?? '')), 'no "Open Mission Control?" bubble');
   assert.ok(!fs.existsSync(opened), 'the open command never ran');
 
@@ -108,7 +107,7 @@ try {
   console.log('the local route: learned wordings, Mission Control, the claim check, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(500); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   await local.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

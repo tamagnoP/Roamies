@@ -19,12 +19,11 @@ import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, count } from './runlog.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TOKEN = 'Lh'.repeat(16);
 
 function startSP() {
@@ -113,12 +112,12 @@ async function phase(way) {
     side.kill(); await gone;
   }
   async function ready() {
-    await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-    await sleep(1500);
+    await started(log, tell); beat(); timer = setInterval(beat, 1000);
+    await log.settled();
   }
   const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
   const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text).join(' ');
-  const until = async (ok, ms, what) => { const end = Date.now() + ms; while (Date.now() < end) { if (ok()) return; await sleep(100); } assert.fail(`${way}: waited for ${what}`); };
+  const until = (ok, ms, what) => waitUntil(ok, ms, `${way}: ${what}`);
   async function typed(text) {
     const from = out.length;
     tell({ type: 'menu', id: 'ask' });
@@ -129,7 +128,7 @@ async function phase(way) {
   async function request(text) {
     const t0 = await log.settled(), n = t0.split(' request_done ').length + t0.split(' local_done ').length, from = await typed(text);
     await log.waitFor((t) => t.split(' request_done ').length + t.split(' local_done ').length > n, 15_000, `${way}: the request "${text}"`);
-    await sleep(600);
+    await log.settled();
     return from;
   }
   try {
@@ -147,7 +146,7 @@ async function phase(way) {
     from = await request('What is the capital of France?');
     assert.match(said(from), /On this Mac, 1\./);
     await request('Think it through: and of Spain?');
-    tell({ type: 'voice_state', state: 'listening' }); await sleep(300); tell({ type: 'voice_state', state: 'idle' });
+    tell({ type: 'voice_state', state: 'listening' }); await log.settled(); tell({ type: 'voice_state', state: 'idle' });
     await log.has(/ claude_held \{"job":"warm-up"\}/);
     tell({ type: 'menu', id: 'new' });
     await log.has(/ memory_later \{"why":"new","held":true\}/);
@@ -158,7 +157,7 @@ async function phase(way) {
     tell({ type: 'net_try' });
     await log.has(/ net_refused \{"route":"test","host":"api\.anthropic\.com"/);
     await request('Name a colour.');
-    await sleep(1500);
+    await log.settled();
     assert.equal(reached(), n0, `${way}: nothing reached Anthropic while the local model was chosen`);
     assert.equal(local.requests.length, l0 + 3, `${way}: the local model answered the three requests`);
     assert.doesNotMatch((await log.settled()).slice(mark), / (compact_check|memory|handover_soon|pi_update) \{/, `${way}: no side job ran`);
@@ -178,9 +177,9 @@ async function phase(way) {
     await stop();
     const n2 = reached(), warmHeld = count(await log.settled(), / claude_held \{"job":"warm-up"\}/g);
     launch(); await ready();
-    tell({ type: 'voice_state', state: 'listening' }); await sleep(300); tell({ type: 'voice_state', state: 'idle' });
+    tell({ type: 'voice_state', state: 'listening' }); await log.settled(); tell({ type: 'voice_state', state: 'idle' });
     await request('What is the capital of Italy?');
-    await sleep(1500);
+    await log.settled();
     assert.equal(reached(), n2, `${way}: nothing reached Anthropic after starting with the local model chosen`);
     await log.waitFor((t) => count(t, / claude_held \{"job":"warm-up"\}/g) > warmHeld, 5000, `${way}: the start's warm-up held`);
     console.log(`nothing to Anthropic while the local model is chosen (${way === 'program' ? 'the claude program' : 'a key'}): passed`);

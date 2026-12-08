@@ -22,13 +22,11 @@ import readline from 'node:readline';
 import { SHOW_CHOICES, layLine } from '../layingout.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (m >= 3 * 60 + 50 && m < 4 * 60 + 10) await sleep((4 * 60 + 10 - m) * 60_000); } // away from the 04:00 day turn
 
 const bodies = [];
 const server = http.createServer((req, res) => { let raw = ''; req.on('data', (d) => { raw += d; }).on('end', () => { bodies.push(raw); res.writeHead(500); res.end(); }); });
@@ -52,7 +50,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   d.limits.ownQuestionGapSeconds = 0; // round 3, item 1: its questions right after start-up (the gap is flow.test.mjs's)
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-const T = Date.now(), iso = new Date(T).toISOString();
+const T = clock.now(), iso = new Date(T).toISOString(); // the blocks at times from the fixed clock, which goes on at its normal pace
 const START = { c4: T - 5 * 60_000, c1: T + 100_000, c3: T + 130_000, c2: T + 200_000, c5: T + 290_000 };
 const TITLE = { c1: 'Grant budget', c2: 'Dr Lee', c3: 'Read Stringer', c4: 'Old talk', c5: 'Board slides' };
 const slot = (id) => ({ id: `k${id}`, at: iso, todo: id, title: TITLE[id], start: START[id], minutes: 30 });
@@ -91,7 +89,7 @@ async function typed(text) {
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // "Old talk" is under way: skipped at the first look
   await waitFor((t) => / laying_out_skipped \{"why":"started"\}\n/.test(t), 25_000, 'the block under way is skipped');
@@ -99,7 +97,7 @@ try {
   // he names "Read Stringer" (answered by code: a file search, no model)
   let from = await typed('where is Read Stringer.pdf?');
   await waitFor((t) => / find_file /.test(t), 10_000, 'the search');
-  await sleep(1500);
+  await log.settled();
 
   // "Grant budget": one line, the count, and the offer
   from = out.length;
@@ -108,7 +106,7 @@ try {
   const line = layLine({ title: 'Grant budget', start: START.c1, notes: 2 });
   assert.equal(q.placeholder.split('\n')[0].replace(/, sir(?=[.!?])/g, ''), line.shown);
   assert.deepEqual(q.choices, [...SHOW_CHOICES]);
-  assert.ok(Date.now() < START.c1 && Date.now() >= START.c1 - 60_000 - 1000, 'within the minute before it starts');
+  assert.ok(clock.now() < START.c1 && clock.now() >= START.c1 - 60_000 - 1000, 'within the minute before it starts');
   await waitFor(() => spokeChars(from).length > 0, 15_000, 'the line spoken');
   assert.ok(Math.abs(spokeChars(from)[0] - line.said.length) <= 8, `spoken in full (${spokeChars(from)} for ${line.said.length}; the form of address and the sentence joins aside)`);
   await log.has(/ laying_out \{"notes":2\}\n/);
@@ -145,8 +143,8 @@ try {
   from = out.length;
   await waitFor(() => page(from).some((m) => m.kind === 'ask' && /^Board slides starts at/.test(m.placeholder ?? '')), 120_000, 'the Board slides line');
   const bq = page(from).find((m) => m.kind === 'ask' && /^Board slides starts at/.test(m.placeholder ?? ''));
-  await waitFor(() => page(from).some((m) => m.kind === 'cancel_ask' && m.id === bq.id), START.c5 - Date.now() + 8000, 'the question closed at the start');
-  assert.ok(Date.now() >= START.c5 - 500, 'not before the block starts');
+  await waitFor(() => page(from).some((m) => m.kind === 'cancel_ask' && m.id === bq.id), START.c5 - clock.now() + 8000, 'the question closed at the start');
+  assert.ok(clock.now() >= START.c5 - 500, 'not before the block starts');
   await waitFor((t) => / laying_out_show \{"show":false,"closed":"started"\}\n/.test(t), 3000, 'logged');
   assert.ok(!page(from).some((m) => m.kind === 'found' && m.rows), 'no card');
 
@@ -160,7 +158,7 @@ try {
   assert.equal(bodies.length, 0, 'nothing sent to a model');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   server.close();
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

@@ -13,13 +13,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (m >= 3 * 60 + 55 && m < 4 * 60 + 5) await sleep((4 * 60 + 5 - m) * 60_000); } // away from the 04:00 day turn
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-cc-run-')));
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_EARLY: '1' };
 const P = runPlaces(home), dir = P.state, side_ = P.records;
@@ -61,8 +59,8 @@ async function typed(text) {
 }
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); timer = setInterval(() => tell({ type: 'presence', idle: 1, mic: false, net: true }), 1000);
-  await sleep(1500);
+  await started(log, tell); timer = setInterval(() => tell({ type: 'presence', idle: 1, mic: false, net: true }), 1000);
+  await log.settled();
 
   // an action tool ends the request while its model call is still streaming
   await typed('Run the early tool check, please.');
@@ -93,7 +91,7 @@ try {
   console.log('a request an action tool ends, counted in the ledger (Claude\'s route), the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 process.exit(0);

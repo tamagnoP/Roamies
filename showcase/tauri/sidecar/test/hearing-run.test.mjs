@@ -16,12 +16,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function standIn() {
   const bodies = [];
@@ -76,7 +75,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
-const T0 = Date.now();
+const T0 = clock.now();
 fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [
   { id: 'c1', text: 'Budget review', status: 'open', createdAt: T0, kind: 'commitment', due: T0 + 3 * 864e5, remindedAt: T0 },
   { id: 'c2', text: 'Dentist appointment', status: 'open', private: true, createdAt: T0, kind: 'commitment', due: T0 + 2 * 864e5, remindedAt: T0 },
@@ -111,8 +110,8 @@ const memory = () => JSON.parse(fs.readFileSync(P.memoryFile, 'utf8'));
 const lists = (from = 0) => [...shell(from, 'voice_config').map((m) => m.context), ...shell(from, 'voice_context').map((m) => m.words)].filter(Array.isArray);
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1000);
+  await started(activity, tell); beat(); timer = setInterval(beat, 1000);
+  await activity.settled();
 
   // ---- the word list, with the voice's settings
   await waitFor(() => lists().length > 0, 5000, 'the word list');
@@ -144,7 +143,7 @@ try {
   assert.deepEqual(q.choices, ['Budget review', 'None of these']);
   tell({ type: 'answer', id: q.id, text: 'no' });
   await waitFor((t) => / done_which \{"picked":false/.test(t), 5000, 'no');
-  await sleep(500);
+  await activity.settled();
   assert.equal(memory().commitments.find((c) => c.id === 'c1').status, 'open', 'not marked done');
   // yes: done
   from = out.length;
@@ -159,7 +158,7 @@ try {
   // ---- privateTitles: the list again within the minute, with the private title; the done one gone
   from = out.length;
   const s = readSettings(home);
-  s.understanding.privateTitles = true; fs.writeFileSync(file, JSON.stringify(s, null, 2) + '\n');
+  s.understanding.privateTitles = true; writeSettings(home, s);
   await waitFor(() => lists(from).some((l) => l.includes('Dentist appointment')), 65_000, 'the private title, after the setting');
   assert.ok(!lists(from).at(-1).includes('Budget review'), 'a done to-do leaves the list');
 
@@ -168,7 +167,7 @@ try {
   console.log('the hearing, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(500); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

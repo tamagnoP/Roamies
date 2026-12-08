@@ -19,12 +19,11 @@ import readline from 'node:readline';
 import { NEUTRAL } from '../company.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const REPLY = 'Dr Lee meets you at three about the grant review.';
 async function standIn() {
@@ -82,10 +81,10 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
-const dueAt = Date.now() + 45_000;
+const dueAt = clock.now() + 30 * 60_000; // comes due when the test moves the clock on to it
 fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [
-  { id: 'c1', text: 'Call the dentist', due: dueAt, createdAt: Date.now(), status: 'open', remindedAt: null, kind: 'reminder' },
-  { id: 'c2', text: 'Book the clinic results talk', status: 'open', private: true, createdAt: Date.now(), kind: 'commitment' },
+  { id: 'c1', text: 'Call the dentist', due: dueAt, createdAt: clock.now(), status: 'open', remindedAt: null, kind: 'reminder' },
+  { id: 'c2', text: 'Book the clinic results talk', status: 'open', private: true, createdAt: clock.now(), kind: 'commitment' },
 ] }));
 fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'voice' }));
 
@@ -124,8 +123,8 @@ const spoken = (text) => { const from = out.length; tell({ type: 'voice_state', 
 let timer = null;
 try {
   start();
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1500);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
 
   // ---- on, typed: by code, no request
   let from = await typed('Jarvis, we have company');
@@ -134,7 +133,7 @@ try {
   assert.deepEqual(mark(from), [true], 'the mark');
   assert.equal(state().company?.on, true, 'kept in state.json');
   await log.has(/ company \{"on":true,"by":"typed"\}\n/);
-  await sleep(800);
+  await log.settled();
   assert.equal(anthropic.bodies.length, 0, 'never sent to a model');
 
   // ---- a typed request: the reply in full on screen, one neutral line spoken, the written style asked for
@@ -149,7 +148,7 @@ try {
   // ---- a spoken request within 30 s: on screen, nothing spoken
   from = spoken('Jarvis, and the grant budget?');
   await waitFor((t) => done(t, 2), 20_000, 'the spoken reply');
-  await sleep(2500);
+  await log.settled();
   assert.equal(shown(from), REPLY);
   assert.deepEqual(spokeChars(from), [], 'the same neutral line within 30 s is not said again');
 
@@ -165,7 +164,8 @@ try {
 
   // ---- a reminder: its title on screen, the reminder's neutral line spoken
   from = out.length;
-  await waitFor(() => said(from).some((t) => t.startsWith('Call the dentist')), Math.max(0, dueAt - Date.now()) + 15_000, 'the reminder');
+  await clock.jump(side, dueAt + 1000);
+  await waitFor(() => said(from).some((t) => t.startsWith('Call the dentist')), ticks(30), 'the reminder');
   await waitFor(() => spokeChars(from).length > 0, 15_000, 'the reminder spoken');
   assert.ok(neutral(NEUTRAL.reminder).includes(spokeChars(from)[0]), `"${NEUTRAL.reminder}" (${spokeChars(from)})`);
 
@@ -173,7 +173,7 @@ try {
   clearInterval(timer); await stop();
   from = out.length;
   start();
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell, { n: 2 }); beat(); timer = setInterval(beat, 1000);
   await waitFor(() => mark(from).includes(true), 5000, 'the mark again after a restart');
   assert.equal(state().company?.on, true);
 
@@ -187,7 +187,7 @@ try {
   assert.deepEqual(box('Private mode').items, [{ text: 'Not while you have company.' }]);
   tell({ type: 'mission_act', act: 'show_private' });
   await waitFor((t) => / mission_private_refused \{"why":"company"\}/.test(t), 3000, 'refused');
-  await sleep(500);
+  await log.settled();
   assert.ok(!JSON.stringify(pages(from)).includes('Book the clinic'), 'no private title shown');
   tell({ type: 'mission_closed', why: 'closed' });
 
@@ -206,7 +206,7 @@ try {
   assert.match(anthropic.bodies.at(-1), /You talk out loud/, 'the spoken style again');
   assert.doesNotMatch(await log.settled(), /Dr Lee|dentist|clinic|grant meeting|grant budget/i, 'no words in the log');
   // round 2 (the owner, 2026-12-03): the two phrases, counted as code's uses of the company row; names and numbers only
-  assert.deepEqual(state().toolUse?.company, { model: 0, code: 2, last: new Date().toLocaleDateString('en-CA') });
+  assert.deepEqual(state().toolUse?.company, { model: 0, code: 2, last: new Date(clock.now()).toLocaleDateString('en-CA') });
 } finally {
   clearInterval(timer);
   await stop();

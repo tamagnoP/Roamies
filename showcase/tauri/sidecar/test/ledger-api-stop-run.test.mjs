@@ -13,13 +13,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (m >= 3 * 60 + 55 && m < 4 * 60 + 5) await sleep((4 * 60 + 5 - m) * 60_000); } // away from the 04:00 day turn
 process.env.REPLY_CHARS = '6000'; // about 15 s of streaming: time to stop it
 const { startModel } = await import('../bench/fake-model.mjs');
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r) });
@@ -63,8 +61,8 @@ async function typed(text) {
 }
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); timer = setInterval(() => tell({ type: 'presence', idle: 1, mic: false, net: true }), 1000);
-  await sleep(1500);
+  await started(log, tell); timer = setInterval(() => tell({ type: 'presence', idle: 1, mic: false, net: true }), 1000);
+  await log.settled();
 
   // Stop while the answer streams
   const from = await typed('Tell me about the afternoon.');
@@ -95,7 +93,7 @@ try {
   console.log('a Stop mid-call on the API route, counted as an estimate, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   model.close();
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

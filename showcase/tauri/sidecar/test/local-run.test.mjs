@@ -19,18 +19,17 @@ import { startModel } from '../bench/fake-model.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { runPlaces } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'local-run-')));
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 process.env.DUMP_BODY = '1'; // the stand-in keeps what each request held, to check no private word is in it
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r), answer: (t) => (/What is open today\?/.test(t) ? 'Two to-dos are open, sir, none of them due today.' : /How is the weather\?/.test(t) ? 'Mild and dry.' : null) });
 const local = await startFakeLocal();
-fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });
-fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true });
+const P = runPlaces(home);
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
@@ -40,7 +39,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.local.address = '${local.address}'; d.measureRequests = true;
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-fs.writeFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
+fs.writeFileSync(P.stateFile, JSON.stringify({ calendar: { started: true, adopt: true } }));
 fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
 
 const out = [];
@@ -50,7 +49,7 @@ function start() {
   side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => {
     let m; try { m = JSON.parse(l); } catch { return; }
-    out.push({ at: Date.now(), m });
+    out.push({ at: clock.now(), m });
     if (m.type === 'ui' && m.msg?.kind === 'speech' && m.msg.mark) tell({ type: 'speech_mark', mark: m.msg.mark });
   });
 }
@@ -70,7 +69,7 @@ const replied = (from) => page(from).some((m) => m.kind === 'agent' && m.e?.type
 let timer = null;
 try {
   start(); timer = setInterval(beat, 1000);
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); await sleep(300);
+  await started(log, tell); beat(); await log.settled();
 
   // online: the provider answers, the local model isn't asked
   let from = out.length;
@@ -82,11 +81,11 @@ try {
     from = out.length; const n = provider.length;
     await typed(ask);
     await waitFor(() => said(from, re), 10_000, `typed "${ask}": the app's answer`);
-    await sleep(300); assert.equal(provider.length, n, `typed "${ask}": nothing to the provider`); assert.equal(local.requests.length, 0);
+    await log.settled(); assert.equal(provider.length, n, `typed "${ask}": nothing to the provider`); assert.equal(local.requests.length, 0);
   }
 
   // no network: the local model answers, said so first, tagged "local"; the provider gets nothing
-  net = false; beat(); await sleep(300);
+  net = false; beat(); await log.settled();
   from = out.length; const sent = provider.length;
   local.answers.push({ calls: [['show_day', {}]] }, { content: 'Nothing is on today.' });
   await typed('Anything on my calendar today?'); // not a day decided by code, which the model isn't asked about
@@ -112,7 +111,7 @@ try {
   assert.equal(local.requests.length, asks); assert.equal(provider.length, sent);
 
   // back online: "Claude is answering again." first
-  net = true; beat(); await sleep(300);
+  net = true; beat(); await log.settled();
   from = out.length;
   await typed('Hello again.');
   await waitFor(() => replied(from), 20_000, 'the provider again');
@@ -138,9 +137,9 @@ try {
   assert.equal(mem.commitments.find((c) => /clinic/.test(c.text)).private, true, 'the private mark, in memory.json');
 
   // a restart keeps the mode
-  clearInterval(timer); side.kill('SIGKILL'); await sleep(500);
+  clearInterval(timer); await stopSidecar(side);
   start(); timer = setInterval(beat, 1000);
-  await sleep(2500); from = out.length; tell({ type: 'ui_ready' }); beat(); await sleep(500);
+  from = out.length; await started(log, tell, { n: 2 }); beat(); await log.settled();
   assert.ok(page(from).some((m) => m.kind === 'private' && m.on === true), 'still private after a restart');
 
   // private, and the local model not answering: a line, and nothing sent anywhere
@@ -163,9 +162,9 @@ try {
   await typed('Back to Claude.');
   await waitFor(() => said(from, /Private mode is off\. Claude is answering again\./), 10_000, 'the mode ends');
   assert.ok(page(from).some((m) => m.kind === 'private' && m.on === false));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), 'utf8')).privateMode, false);
+  assert.equal(JSON.parse(fs.readFileSync(P.stateFile, 'utf8')).privateMode, false);
   // round 2 (the owner, 2026-12-03): the two phrases, counted as code's uses of the private_mode row
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), 'utf8')).toolUse?.private_mode, { model: 0, code: 2, last: new Date().toLocaleDateString('en-CA') });
+  assert.deepEqual(JSON.parse(fs.readFileSync(P.stateFile, 'utf8')).toolUse?.private_mode, { model: 0, code: 2, last: new Date(clock.now()).toLocaleDateString('en-CA') });
   // Claude's next request: the private reminder only as a count, never its words
   from = out.length; const n0 = provider.length;
   await typed('What is open today?');
@@ -186,7 +185,7 @@ try {
   console.log('which model answers, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  try { side?.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   model.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

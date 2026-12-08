@@ -20,12 +20,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A stand-in for Anthropic's messages API, streamed; every body kept. */
 async function standIn() {
@@ -96,7 +95,7 @@ const REFUSED = 'Roamies works with Anthropic and Venice only, so I didn\'t do t
 const SECRET = 'sk-test-not-a-real-key-0123456789';
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // ---- sidekick.json named another provider's model: Claude's default, said once
   await waitFor(() => said(0).some((t) => /^Roamies works with Anthropic only now, so I've switched to Claude Haiku 5\.5(, sir)?\.$/.test(t)), 6000, 'the switch is said');
@@ -117,11 +116,10 @@ try {
   tell({ type: 'panel_open' });
   for (const p of ['openai', 'anthropic']) tell({ type: 'panel_key', provider: p, key: SECRET });
   tell({ type: 'panel_closed', why: 'test' });
-  await sleep(1500);
   assert.equal(refusals(await log.settled()).length, 7, 'nothing refused: nothing listens'); assert.deepEqual(out.slice(from).filter((m) => m.type === 'panel' || m.type === 'ui'), [], 'nothing sent back');
 
   from = out.length;
-  tell({ type: 'ob_hello' }); await sleep(500);
+  tell({ type: 'ob_hello' }); await waitUntil(() => out.slice(from).some((m) => m.type === 'onboard' && m.msg?.kind === 'state'), 5000, 'the guide\'s state');
   tell({ type: 'ob_login', provider: 'openai', id: 'l1' });
   tell({ type: 'ob_apikey', provider: 'deepseek', key: SECRET });
   tell({ type: 'ob_apikey', provider: 'Anthropic', key: SECRET });
@@ -130,7 +128,7 @@ try {
   assert.equal(guideErrors.length, 3, 'the guide\'s error for each');
   const state = out.slice(from).find((m) => m.type === 'onboard' && m.msg?.kind === 'state')?.msg;
   assert.deepEqual(state.oauth.map((c) => c.id), ['anthropic']); assert.deepEqual(state.apikey.map((c) => c.id), ['anthropic']);
-  tell({ type: 'ob_closed' }); await sleep(500);
+  tell({ type: 'ob_closed' });
 
   assert.deepEqual(refusals(await log.settled()).map((r) => `${r.via}:${r.what}`).sort(), ['menu:sign-in', 'menu:key', 'menu:key', 'menu:model', 'menu:model', 'menu:model', 'menu:model', 'guide:sign-in', 'guide:key', 'guide:key'].sort());
   assert.equal(fs.readFileSync(authFile, 'utf8'), authBefore, 'auth.json unchanged: nothing stored');
@@ -155,7 +153,7 @@ try {
   from = await typed('Hello again');
   await waitFor(() => said(from).some((t) => /^My Anthropic login points somewhere other than Anthropic, so I didn't send anything\./.test(t)), 20_000, 'refused, with the line');
   assert.ok(!page(from).some((m) => m.kind === 'agent' && m.e?.type === 'start'), 'no request started');
-  await sleep(1500);
+  await log.settled();
   assert.equal(elsewhere.bodies.length, 0, 'nothing went to the other address');
   assert.equal(anthropic.bodies.length, n, 'nor to the old one');
   await log.has(/ provider_refused \{"via":"credential","what":"address"\}/);
@@ -165,7 +163,7 @@ try {
   console.log('  10 hand-written messages refused (menu 7, guide 3), the old panel\'s ignored, nothing stored or opened; a request with Claude; a credential with another address refused');
 } finally {
   clearInterval(timer);
-  try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close(); elsewhere.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }
