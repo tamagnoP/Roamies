@@ -101,6 +101,9 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
   }
   for (const { f, i, line } of found) {
     if (f === 'pi.mjs' && /spawnSync\(GIT,/.test(line)) { assert.match(line, /timeout: limits\.gitTimeoutSeconds \* 1000/, `${f}:${i}`); continue; }
+    // round 3, item 4: the move script is run by the owner with Roamies quit, never by the sidecar (no module imports it):
+    // its archive may take long, so its own limit
+    if (f === 'move-to-root.mjs') { assert.match(line, /timeout: (?:TAR_MS|10_000) \}\)/, `${f}:${i}`); assert.ok(!mods.some((g) => g !== f && /from '\.\/move-to-root\.mjs'|import\('\.\/move-to-root/.test(read(g))), 'no module of the sidecar loads it'); continue; }
     const m = /timeout: ([\d_]+)/.exec(line);
     assert.ok(m, `${f}:${i} starts a program synchronously with no timeout: ${line.trim().slice(0, 120)}`);
     assert.ok(Number(m[1].replace(/_/g, '')) <= 10_000, `${f}:${i}: a timeout well under 60 s`);

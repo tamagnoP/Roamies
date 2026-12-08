@@ -10,7 +10,7 @@ agent) after you approve it. Roamies reads files in your project folders itself,
 | --- | --- |
 | Look at the screen or a window | Only when your message refers to what's on screen |
 | Open an app by name (Zotero, Inkscape) | Only when you name it. No websites, files or folders |
-| Click and type in an app | Only when you ask, only in the app in front, and only with `"allowActions": true` in settings.json |
+| Click and type in an app | Only when you ask, only in the app in front, and only with `"allowActions": true` in settings/privacy.json |
 | Keep the to-do list and reminders | As before |
 | Keep notes in your Obsidian vault | Writes only when you ask; can add to a note, and change one you name once you have seen the change and said save (the old version kept); never deletes one |
 | Read, list, find and search files in your project folders | Only in a request you type or speak; a file's text goes to the model only when your words name the file or you say yes to a bubble naming it (feature 14) |
@@ -67,7 +67,7 @@ or named an app) is a rule in its instructions, which the model follows but the 
    no.` until your next phrase or until the bubble closes. It is on screen only: not logged, not sent, not kept.
    A click is never judged by words: the first button sends and the other doesn't, whatever the buttons are called
    ("Send" or "Send now"). The same holds for the folder-change question and the Super Productivity bubbles. Both lists are under `reference`
-   in `settings.default.json` (`sendWords`, `dontSendWords`).
+   in `the reference files (~/Roamies/reference)` (`sendWords`, `dontSendWords`).
 4. pi starts in the background, in the project folder, as `pi --mode json`. What it's doing ("Pi's reading
    segment.py…") shows in a bubble, at most one every few seconds. With spoken replies on, Roamies says now and then
    how the work stands, in plain words and never a command (feature 41, see "pi's updates in plain words").
@@ -171,7 +171,9 @@ your home folder.
 
 **Always blocked**, for reading and writing, even inside a folder you listed:
 
-- `~/Documents/roamies-pi/settings.json`, `settings.default.json`, `state.json` and the hand-off records in `log`;
+- the root's own folders (`settings`, `reference`, `state`, `memory`, `conversations`, `records`, `note-versions`,
+  `voice-models`, `reports`, and in `pi` the hand-off records and `pending.txt`): all of `~/Roamies` but pi's workspace
+  and the vault;
 - `~/.ssh`, `~/.gnupg`, `~/.gg`, `~/.claude`, the keychains (`~/Library/Keychains`, `/Library/Keychains`);
 - `~/Library/Application Support/superProductivity`;
 - `~/.config/gh`, the Hugging Face token (`~/.cache/huggingface/token`, `stored_tokens`), and OrbStack's keys and
@@ -221,42 +223,148 @@ runs until you click Send. Each hand-off's record says `"sandbox": "on"`, `"off"
 - `sandbox-exec` is Apple's own tool but Apple calls it deprecated. If a macOS update removes it, hand-offs stop
   being sent by themselves and the bubble tells you, as above.
 
-## The roamies-pi folder
+## The one root folder, ~/Roamies (round 3, item 4; the owner, 2026-12-07, answers 1 to 9)
 
-`~/Documents/roamies-pi/` is made the first time it's needed.
+Everything Roamies keeps of its own is in one folder, `~/Roamies`, which only you can open (0700). `paths.mjs`
+names every place in it, and no other module names a path to Roamies' own files (`test/paths.test.mjs`).
 
-`settings.json` is yours alone. Roamies makes it once, with the defaults, when it doesn't exist, and never writes it
-again: it only reads it. What Roamies needs to remember goes in `state.json` (below).
+```
+~/Roamies/
+  settings/       yours: 8 files; Roamies never writes one
+  reference/      the defaults, one file per settings file, and fixed-in-the-app.json; written by Roamies, never read
+  vault/          the Obsidian vault (notes, Daily/, task pages)
+  note-versions/  the previous version of each note Roamies changed; never deleted
+  state/          state.json, shapes.json, app.json (the app's own choices)
+  memory/         memory.json and its copies
+  conversations/  Claude's conversations, and their folded parts
+  records/        activity/ (the activity log), ledger.jsonl, usage.jsonl, sidecar.log, voice.log, guide.log, stuck/, move.log
+  pi/             records/ (one file per hand-off), pending.txt, workspace/ (pi's default project)
+  voice-models/   the Parakeet voice model (Linux and Windows)
+  reports/        diagnostics reports
+```
 
-**No setting has a value you can't see.** Each time Roamies starts it writes `settings.default.json` beside
-`settings.json`:
+What stays where it is: `~/.gg/auth.json` and `~/.gg/claude-code` (shared with GG Coder; the claude program's sign-in
+goes with its config folder), the Keychain, the Hugging Face cache, your Pythons, Super Productivity's token, `~/.pi`,
+the app itself, the windows' web data, and `$TMPDIR/roamies-*` (made for one use and removed after).
 
-- every setting with its default, under the same names, so a line can be copied into `settings.json`;
-- under `reference`, what is fixed in the app and can't be changed from settings: the sandbox's lists (built-in tool
-  folders, blocked folders and files, start-up files, what pi may write in its own folder, the programs it can't
+**The settings, in 8 files.** Each setting keeps its name; only its file is new. A file may hold only the settings you
+change: the rest take their defaults. Roamies never writes a settings file, not even the first time: a file that
+isn't there means its settings take their defaults (copy one from `~/Roamies/reference` to change it).
+
+| File | Settings |
+| --- | --- |
+| `voice-and-persona.json` | persona, ownerName, closingReply, voice, voiceEngine, kokoro, speaking, speakNotices, orb, home |
+| `listening.json` | talkKeys, shortcuts, autoListenQuestions, muteWhileTalking, standDown, company |
+| `day.json` | calendar, routines, briefings, briefingWords, vault, dailyFolder, layingOut, welcomeBack, selfCheck |
+| `privacy.json` | masking, mask, neverLook, files, fileContents, findAnywhere, findDrives, findLeaveOut, allowActions, understanding, missionControl |
+| `pi.json` | project, projects, pi, maxMinutes, keepLogsDays, autoSendReadOnly, editYesByVoice, progressSeconds, piUpdates, piUpdatesOwnWork, piWatch, sandbox, readOnly, toolFolders, toolFoldersOff, docker |
+| `models.json` | models, claude, local, tools, venice |
+| `limits.json` | limits |
+| `measuring.json` | measurePageRebuild, measureRequests |
+
+- **One place per setting.** Written in another file, a setting isn't used, and a notice names its file: "persona
+  belongs in settings/voice-and-persona.json; the one in settings/pi.json isn't used." When it protects something,
+  requests are refused until it is moved: "Your settings file has a wrong value, in ~/Roamies/settings/pi.json:
+  allowActions belongs in settings/privacy.json, so the one here isn't used. I won't act on requests until it's
+  fixed."
+- **Faults, file by file.** Every line about a fault names the file, the line and the column. A file that holds a
+  protecting setting and can't be read, isn't valid JSON or isn't one object refuses requests, as below. A file with
+  no protecting setting (`voice-and-persona.json`, `measuring.json`) gets a notice instead, and its settings take
+  their defaults until it is fixed.
+- **A missing file**: its settings take their defaults; a protecting setting that was there before gets the notice
+  that it was taken out.
+- **Saves are picked up** in all 8 files, as one `settings.json` was.
+- **Lines name the file**: "models.choices in settings/models.json". A value that names a place from before the move
+  is a wrong value: "project names ~/Documents/roamies-pi/workspace, from before the move; it is
+  ~/Roamies/pi/workspace now."
+- **Mission Control, Settings → Files** has one row per file: what it covers, its state ("in use", "in use; 3
+  settings take their defaults", "a problem at line 12, column 5", "not there: its settings take their defaults"),
+  and Open (or Open its defaults, for a file that isn't there); and Open the defaults, which shows `~/Roamies/reference`
+  in Finder. It writes nothing.
+
+**pi never works in the root.** The sandbox blocks all of `~/Roamies` but pi's workspace and the vault; pi is never
+started in `~/Roamies` or in any folder inside it but `~/Roamies/pi/workspace`, or in any folder containing
+`~/Roamies` (guarantee 7). Roamies' own file reading and "where is" leave the root out, the vault aside (it has its own
+tools), and `~/.gg`.
+
+**Before the move.** A build of this round refuses every request while the old places are there and
+`~/Roamies/settings` isn't: "Your Roamies files are still in ~/Documents/roamies-pi and ~/.gg/sidekick. Quit Roamies
+and run the move (Mission Control, Settings, shows the command). Nothing is read from there." Nothing is read from
+the old places, and nothing is written in `~/Roamies` but its records (the activity log, the ledger). After the move,
+an old place that is still there gets a notice ("… is from before the move and isn't read; Roamies' files are in
+~/Roamies."), and a request or a tool that names one is refused with the line naming the new place
+(`checkRead`/`checkWrite` in `safety.mjs`, and file reading).
+
+**The move: a script you run** (`move-to-root.mjs`, shipped beside the sidecar), with Roamies quit:
+
+```
+/Applications/Roamies.app/Contents/MacOS/node /Applications/Roamies.app/Contents/Resources/sidecar/move-to-root.mjs --dry-run
+```
+
+- It stops if Roamies, pi or a test run of Roamies is going ("Quit Roamies first."); the dry run goes on, and says
+  what has to stop before the move.
+- **The dry run writes nothing.** It lists each place, its old path, its new path, its size and how many files it
+  holds; the settings split, file by file; each value that names an old place, with its new value; what is kept only
+  in the archive; what isn't Roamies' own (kept as it was in `~/Roamies/from-before-the-move`); what stays; and
+  anything in the way.
+- **The move** asks you to type `move`. First one archive, `~/Roamies-backup-<date>-<time>.tar`, only you can open,
+  with every old file; it is read back and compared by name and size, and any difference stops the move before
+  anything moves. Then each place is renamed into `~/Roamies` (on the same disk, nothing is copied twice), the
+  settings are written as the 8 files (last: that folder says the move is made), and the old places are removed.
+  `~/Roamies/records/move.log` keeps what it did. The archive is never deleted.
+- **Interrupted**, the move's journal (beside the archive) finds it again: running the move again finishes it ("Type
+  finish"); until then the app still refuses, and reads nothing from either place.
+- **Undo**: `--restore <archive>` (with a dry run of its own) puts every file back as it was and sets `~/Roamies`
+  aside as `~/Roamies-set-aside-<date>-<time>` (not deleted: what Roamies wrote since the move isn't in the archive).
+  Then install the build from before the move.
+- Rehearsed in throwaway homes built like yours, an interrupted move included: `test/move-run.test.mjs`.
+
+**The guarantees it changes** (CLAUDE.md, word for word as approved; `test/facts.test.mjs` holds them):
+
+- Guarantee 2: "Roamies keeps the previous version of each note it changes in its own folder, `~/Roamies/note-versions`,
+  outside the vault, and never deletes it. It writes its own files only in its one folder, `~/Roamies` (`state`,
+  `memory`, `conversations`, `records`, `pi` with the hand-off records and `pending.txt`, `reference`, and those
+  versions), and, for a hand-off that can edit, a folder in the temporary folder made for it and removed after it
+  (pi's extension and its record). Questions nobody answered are kept in `state/state.json` under `pending`, never in
+  the vault. It never writes a file in `~/Roamies/settings`, and never reads `reference`." And the Python is "the
+  Python named in `settings/voice-and-persona.json` (`kokoro.python`)".
+- Guarantee 7: "**pi is never started in `~/Roamies` or in any folder inside it but `~/Roamies/pi/workspace`**, or in
+  any folder containing `~/Roamies`."
+- Guarantee 11, the chooser: "listed in `settings/models.json` (`models.choices`)"; the rest word for word.
+
+**A new Mac**: there is nothing to move; Roamies makes `~/Roamies` and its own folders, never a settings file.
+**Bringing your data from another Mac**: copy `~/Roamies`.
+
+**No setting has a value you can't see.** Each time Roamies starts it writes `~/Roamies/reference`:
+
+- one file per settings file, each setting with its default, under the same names, so a line can be copied into the
+  settings file;
+- `fixed-in-the-app.json`: what is fixed in the app and can't be changed from settings: the sandbox's lists (built-in
+  tool folders, blocked folders and files, start-up files, what pi may write in its own folder, the programs it can't
   run, the external drives folder, the Docker paths, what is always readable and writable), the allowed range of
   each limit, the tools taken out and the ones that work while pi is busy, the words that count as "send", the
-  corner names and home margins, the file names in this folder, and the voice program and sample rate.
+  corner names and home margins, the places in the root, and the voice program and sample rate.
 
-Roamies never reads that file: editing it changes nothing, and it is replaced at the next start. It is readable by
-you only, and pi can't read it.
+Roamies never reads those files: editing one changes nothing, and they are replaced at the next start. They are
+readable by you only, and pi can't read them.
 
-If `settings.json` lacks a setting, Roamies uses the default and says so once per start, in a bubble, for as long as
-it is missing: "settings.json doesn't have: home, limits. I'm using the values in settings.default.json until you
-add them." A value it can't use gets its own line: "settings.json has a value I can't use for: maxMinutes. I'm
-using 60." In a list (`projects`, `routines` and the like) the entries it can use are kept, the others left out, and
-the line says what is used. If the setup guide is open, the bubble waits until it closes.
+If a settings file lacks a setting, Roamies uses the default and says so once per start, in a bubble, for as long as
+it is missing: "settings/voice-and-persona.json doesn't have: home. I'm using the values in
+reference/voice-and-persona.json until you add them." A value it can't use gets its own line: "settings/pi.json has a
+value I can't use for: maxMinutes. I'm using 60." In a list (`projects`, `routines` and the like) the entries it can
+use are kept, the others left out, and the line says what is used. If the setup guide is open, the bubble waits until
+it closes.
 
-### When settings.json can't be used (the owner, 2026-11-28)
+### When the settings can't be used (the owner, 2026-11-28)
 
 A file that can't be read, isn't valid JSON or isn't one object, or that has a wrong value in a setting that protects
 something, is not run on defaults. Until it is fixed:
 
 - **Every request of yours**, typed or spoken, gets one line and nothing else. The line is worded by code, shown and
   said, with no form of address, and never quotes the file:
-  - "Your settings file isn't valid JSON: line 110, column 3, in ~/Documents/roamies-pi/settings.json. There's a
+  - "Your settings file isn't valid JSON: line 110, column 3, in ~/Roamies/settings/privacy.json. There's a
     stray comma just before it. I won't act on requests until it's fixed."
-  - "Your settings file has a wrong value, in ~/Documents/roamies-pi/settings.json: sandbox should be true or false.
+  - "Your settings file has a wrong value, in ~/Roamies/settings/pi.json: sandbox should be true or false.
     I won't act on requests until it's fixed." (Up to three settings are named, then "and N more".)
   - Also "should hold one JSON object, in { }" and "I can't read your settings file (permission denied)".
   - The path is shown, not said. Line and column are worked out by code (`settingsproblem.mjs`), not taken from the
@@ -288,12 +396,12 @@ something, is not run on defaults. Until it is fixed:
   that line comes with the request instead, once. The natural voice and the calendar's start-up step, if they waited,
   start then.
 - **A save that takes out a setting that protects something**, which the file had at its last usable read, gets one
-  notice naming it and the default it now takes, for example "findDrives was taken out of settings.json, so it now
-  takes its default: true." No refusal. A list shows its entries, an object points to settings.default.json, and
+  notice naming it and the default it now takes, for example "findDrives was taken out of settings/privacy.json, so it now
+  takes its default: true." No refusal. A list shows its entries, an object points to the reference files (~/Roamies/reference), and
   `mask` says no word is masked. A setting that protects nothing, taken out, says nothing (it is in the start-up
   notice as before). Logged `settings_removed {names}`.
 
-**The settings that protect something** (`PROTECTING` in `pi.mjs`, and `refusedWhenWrong` in settings.default.json):
+**The settings that protect something** (`PROTECTING` in `pi.mjs`, and `refusedWhenWrong` in the reference files (~/Roamies/reference)):
 `mask` (and any entry on it that would leave a word unmasked, while `masking` is on: one that isn't text, is under 2
 characters, has no letter, has a quotation mark, is a stand-in's own word, an unknown group, a group that isn't a
 list, an `also` that isn't a list or has such a form, more entries than `limits.maskEntries`), `masking`, `neverLook`,
@@ -306,12 +414,12 @@ masking list (the first is masked) or an `exactCase` that isn't true or false (t
 a notice, as before. A protecting setting that is missing takes its default, as before. For every other setting a
 wrong value gets a notice and its default.
 
-`settings.json`:
+the settings files:
 
 ```json
 {
-  "project": "~/Documents/roamies-pi/workspace",
-  "projects": ["~/Documents/roamies-pi/workspace", "~/Documents/cell-segmentation"],
+  "project": "~/Roamies/pi/workspace",
+  "projects": ["~/Roamies/pi/workspace", "~/Documents/cell-segmentation"],
   "pi": "pi",
   "maxMinutes": 60,
   "keepLogsDays": 30,
@@ -333,7 +441,7 @@ wrong value gets a notice and its default.
   "home": "bottom-left",
   "voice": "Daniel (Enhanced)",
   "orb": { "size": 100 },
-  "vault": "~/Documents/roamies-vault",
+  "vault": "~/Roamies/vault",
   "dailyFolder": "Daily",
   "autoListenQuestions": false,
   "allowActions": false,
@@ -397,8 +505,9 @@ wrong value gets a notice and its default.
 ```
 
 - `project`: the folder pi starts in (its working directory), until you tell Roamies to switch (see `projects`). The
-  default is the `workspace` folder inside `roamies-pi`. The `roamies-pi` folder itself, or any folder that contains it, can't be a project, so pi is never
-  started where it could rewrite these settings; a settings file that still names it means `workspace`.
+  default is `~/Roamies/pi/workspace`. `~/Roamies` itself, any folder inside it but the workspace, or any folder that
+  contains it can't be a project, so pi is never started where it could rewrite these settings (guarantee 7); a
+  settings file that names `~/Roamies` means the workspace.
 - `projects`: the folders you can switch between by telling Roamies ("work on cell-segmentation"). The default is an
   empty list: the current project is always on it, whatever it holds. Each is named by
   its last part; write `{"name": "folder"}` instead of a list to choose the names. Only you add to this list: Roamies
@@ -452,7 +561,7 @@ wrong value gets a notice and its default.
   longer read, and a file that still has it gets one start-up notice saying so and which line to add, for example
   `"voice": "Daniel"`.
 - `orb`: the orb (feature 21). `size`: how wide it is on screen, in points, 80 to 140 (whole), default 100. The rest
-  of its design is fixed in the app and shown under `reference.orb` in settings.default.json. It replaces the size
+  of its design is fixed in the app and shown under `reference.orb` in the reference files (~/Roamies/reference). It replaces the size
   picked in the panel (Default, Small or Cursor), which is gone.
 - `autoListenQuestions`: `true` or `false`, default `false`. Whether the microphone opens after a reply of Roamies'
   own that ends in a question (Auto-Listen). It replaces the menu's Auto-Listen switch (the owner's queue, item 5,
@@ -468,7 +577,7 @@ wrong value gets a notice and its default.
 
   **The four switches moved from the menu** (the owner's queue, item 5, 2026-11-29). The four settings above protect
   something, so they are on the protecting list: a wrong value refuses requests until it is fixed.
-  - **Changed only in settings.json.** The menu shows them greyed, under the heading "Set in settings.json", and
+  - **Changed only in the settings files.** The menu shows them greyed, under the heading "Set in the settings files", and
     clicking one changes nothing (logged as `switch_refused`). So does the setup guide's old message for file
     edits and for the keys.
   - **While one isn't in the file yet:** the stricter of its default and what the menu had is used, so nothing gets
@@ -477,9 +586,9 @@ wrong value gets a notice and its default.
   - **`autoListenQuestions` was already in the file,** where it needed the menu's Auto-Listen as well. Now it decides
     alone (the owner, 2026-11-30): what the menu had for Auto-Listen no longer caps it, even while the other three
     aren't in the file.
-  - **One start-up line** names what to add: "Four switches moved to settings.json, where only you change them:
+  - **One start-up line** names what to add: "Four switches moved to the settings files (settings/privacy.json and settings/listening.json), where only you change them:
     allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add them, the stricter value is used."
-  - **While settings.json can't be used,** the strict side holds: file edits off, Auto-Listen off, mute on, talk
+  - **While the settings can't be used,** the strict side holds: file edits off, Auto-Listen off, mute on, talk
     keys off.
   - **A change to the file** counts at the next use. The voice helper is told about `talkKeys` and
     `muteWhileTalking` within 30 seconds, and the menu follows.
@@ -498,7 +607,7 @@ wrong value gets a notice and its default.
     same, the later one takes its default.
   - **A wrong value:** that shortcut takes its default, and the start-up bubble names it and says why.
   - **While one isn't in the file:** the one set before in the setup guide is used. One start-up line says so.
-  - **Another app holding one:** a bubble names the setting ("Change "shortcuts.show" in settings.json.").
+  - **Another app holding one:** a bubble names the setting ("Change "shortcuts.show" in settings/listening.json.").
   - **On Windows,** `show`, `askAboutArea` and `list` default to Control+Shift, and `talk` and `typeToAsk` take the
     pairs offered there.
 - `closingReply`: what Roamies says when you end an exchange with a closing phrase ("thanks"). The default is
@@ -525,7 +634,7 @@ wrong value gets a notice and its default.
   start-up bubble and left out.
 - `measurePageRebuild`: `true` or `false` (`false` unless you set it). With `true`, each fresh page after a quiet
   stretch (see "Where the character sits") is measured, numbers only, into the activity log
-  (`~/.gg/sidekick/logs`) as `rebuild_measure` lines: from the moment it is asked for until 6 seconds after the old
+  (`~/Roamies/records/activity`) as `rebuild_measure` lines: from the moment it is asked for until 6 seconds after the old
   page has gone, both windows' position, size and visibility and their events (made, moved, resized, focus, close,
   gone), the character's drawn position in every frame on both pages, each page's size and screen edges, the
   messages each page gets (their kind only), and every change of the character's home spot with what changed
@@ -552,7 +661,7 @@ wrong value gets a notice and its default.
   comma, and `mlx_audio` blends them equally. A space after the comma is allowed and dropped. Anything else is refused
   with a plain line:
   - **Three or more names, the same voice twice, or two languages mixed**, such as `bm_george,am_adam`: the start-up
-    bubble says why ("settings.json has a value I can't use for: kokoro.voice (bm_george is British English and
+    bubble says why ("settings/voice-and-persona.json has a value I can't use for: kokoro.voice (bm_george is British English and
     am_adam is American English; a blend takes two voices of one language). I'm using "bm_george".") and `bm_george`
     speaks.
   - **A voice the model on the Mac doesn't have:** the helper isn't started. One bubble says so ("My natural voice
@@ -643,7 +752,7 @@ wrong value gets a notice and its default.
   | `dayTurnsAt` | "04:00" | a time, not after `dayStart` | When one day's daily note ends and the next one's starts (see "The daily note"). Before it, it is still the day before. |
   | `reviewAt` | `dayEnd`'s value | a time, or `""` | When the day's review is written and said. `""`: only when you ask for it. Left out, it is `dayEnd`'s value. |
 
-`settings.default.json`: the reference described above. Written by Roamies at every start, never read by it.
+`the reference files (~/Roamies/reference)`: the reference described above. Written by Roamies at every start, never read by it.
 
 `log/`: one `.jsonl` file per hand-off, named by date, time and mode. The first line is what was sent (prompt,
 folder, mode, whether you approved by click or by voice, and the undo snapshot if there is one), then pi's events as
@@ -675,7 +784,7 @@ edits under `noteEdits`, for "undo the last note edit".
 ## The look (feature 21, part a; the owner, 2026-11-28)
 
 One look: the orb, the owner's design of 2026-11-17 (`showcase/roamies/orb.js`; the values under `reference.orb` in
-settings.default.json). The five looks from upstream (the goo blob, JARVIS, Anime Girl, Sarah, Adrian), their
+the reference files (~/Roamies/reference)). The five looks from upstream (the goo blob, JARVIS, Anime Girl, Sarah, Adrian), their
 faces, hands, acts and sounds are deleted. The credit stays: "Based on Roamies by Ken Kai, AGPL-3.0".
 
 - **The orb** sits on its own dark disc, so it reads the same over any window. From the outside in: the working day
@@ -742,7 +851,7 @@ running behind it.
 - **Opening it:** click the tray icon, open Roamies again (Finder, Raycast, the Dock), or say or type "bring up
   Mission Control" (or "bring", "open", "show" or "show me" Mission Control) with the small words around it ("Jarvis,
   uh, please bring Mission Control"; see "Small words" under the conversation). The phrase
-  is matched by code and never reaches a model. It opens while stood down (stand down goes on) and while settings.json
+  is matched by code and never reaches a model. It opens while stood down (stand down goes on) and while the settings files
   can't be used (Now and Settings → Files show the line). The orb doesn't open it.
 - **Closing it:** Esc, its Close button, the window's own close, or "close Mission Control".
 - **Claude's tool** (the owner, 2026-11-28 21:26): `open_mission_control`, with no arguments, for a wording the phrase
@@ -761,7 +870,7 @@ running behind it.
   | **Day** (⌘2) | Plan (the plan, due, the questions waiting, the quiet queue, the dial) · Open items · Handover · Remembered (old facts, facts, the vault) |
   | **Systems** (⌘3) | Models (the chooser, Claude, the local model, the last request) · Voice and hearing (with the phrases answered by code) · Pi · Tools · This Mac (Footprint, the self-check, the Mac's memory, disk and swap) |
   | **Privacy** (⌘4) | Today (the totals, the ledger, left this Mac today) · Private, company, masking (and files) · Guarantees (with Authority, never looked at, checked now, not covered) |
-  | **Settings** (⌘5) | Files (a file problem first, then Open, then the missing settings) · As they are now (with the switches in settings.json and in the menu) · Keys and wordings · About |
+  | **Settings** (⌘5) | Files (a file problem first, then Open, then the missing settings) · As they are now (with the switches in the settings files and in the menu) · Keys and wordings · About |
 
   Every panel of the nine pages before has one place, and a test lists the 56. The hand-off card alone is shown twice,
   on Now and under Systems → Pi: the same card, with the same two buttons. Each entry's tab is remembered while the
@@ -849,7 +958,7 @@ running behind it.
   | Say a test line | says one fixed line ("This is how I sound. …") |
   | Use, Off / Low / Medium / High | the chooser, under Systems → Models (round 3, item 3, step 1; one of guarantee 11's four controls of their own, see "Choosing the model"): the same as the menu's Model list and Thinking; writes `state.json` only (`models.chosen`, `models.thinking`) |
   | Show them here | shows the private to-dos' and notes' titles in this window only; hidden again on Hide them, when the window closes, or when a call starts (the microphone check `quietInCalls` uses, whether or not that setting is on) |
-  | Open …, Show in Finder | Roamies' own files by name only, through `checkOwnOpen` in safety.mjs: settings.json and the reference (opened in their app), LOCAL-ONLY.md (shipped beside the sidecar), the logs and pi's records folders and the day's note (shown in Finder only) |
+  | Open …, Show in Finder | Roamies' own files by name only, through `checkOwnOpen` in safety.mjs: settings/privacy.json and the reference (opened in their app), LOCAL-ONLY.md (shipped beside the sidecar), the logs and pi's records folders and the day's note (shown in Finder only) |
   | Copy | the undo command of the last hand-off that can edit. Roamies never runs it (guarantee 2) |
 
   Logged `mission_open`, `mission_file {id, ok}`, `mission_closed {why, ms}`, `mission_act {act}` and `mission_phrase {open, by}`: never a
@@ -860,7 +969,7 @@ running behind it.
 - **Masking:** Privacy → Private, company, masking shows how many words each group has, never the words.
 - **One state, one wording** (the owner, 2026-11-29): a state shown on more than one page is worded once in
   `mission.mjs`, so two pages can't disagree:
-  - **Masking** (Privacy's tab, guarantee 09 under Privacy → Guarantees, and its Checked now row) is on only when it is on in settings.json
+  - **Masking** (Privacy's tab, guarantee 09 under Privacy → Guarantees, and its Checked now row) is on only when it is on in the settings files
     *and* the list has a word that is used. On in settings with nothing listed shows "off, no words listed", since
     nothing is masked.
   - **pi's sandbox:** Systems → Pi and Privacy → Guarantees.
@@ -879,7 +988,7 @@ running behind it.
 - **Hearing,** under Systems → Voice and hearing, lists every way the microphone opens, each with the switch or setting it needs:
   - the talk keys;
   - a question with buttons, after it is said, when you asked by voice;
-  - Jarvis's own question, which needs `autoListenQuestions` in settings.json;
+  - Jarvis's own question, which needs `autoListenQuestions` in settings/listening.json;
   - Ask About an Area, for up to 12 s for what goes with the picture.
 
   A clap doesn't open it: hands-free wake (feature 17) isn't built. With `talkKeys` off it never opens.
@@ -904,22 +1013,22 @@ and the panel never exist side by side.
   | Part | Items |
   |---|---|
   | Basics | Open Mission Control, Show, Ask…, Ask About an Area…, Show List, New Chat, Stop |
-  | Claude | Model (the models settings.json lists in `models.choices`, the one chosen ticked; round 3, item 3, step 1), Thinking (Off, Low, Medium, High; above `models.thinkingCeiling` greyed), Sign In… (the setup guide: Claude's sign-in or an Anthropic API key) |
+  | Claude | Model (the models settings/models.json lists in `models.choices`, the one chosen ticked; round 3, item 3, step 1), Thinking (Off, Low, Medium, High; above `models.thinkingCeiling` greyed), Sign In… (the setup guide: Claude's sign-in or an Anthropic API key) |
   | Switches (ticked when on) | Spoken Replies, Sound Cues, Open at Login |
-  | Set in settings.json (greyed, ticked when on; queue item 5) | Talk Keys, Mute Mac While Talking, Auto-Listen, Allow File Edits & Commands |
+  | Set in the settings files (greyed, ticked when on; queue item 5) | Talk Keys, Mute Mac While Talking, Auto-Listen, Allow File Edits & Commands |
   | The rest | Show Logs, Save Diagnostics…, the update item when one is out, Quit Roamies |
 
   The menu's own switches write `sidekick.json`, as they did from the panel; Model and Thinking write `state.json`
-  (see "Choosing the model"); nothing writes `settings.json`. The
-  greyed four are set in settings.json only (see `talkKeys`).
-- **Mission Control's Settings → As they are now** shows the switches' values in two boxes, "In settings.json" and "In the
+  (see "Choosing the model"); nothing writes a settings file. The
+  greyed four are set in settings/listening.json only (see `talkKeys`).
+- **Mission Control's Settings → As they are now** shows the switches' values in two boxes, "In the settings files" and "In the
   menu", with no controls. While one of the four isn't in the file yet, the first box says which.
 - **API keys still used:** Anthropic's only (Claude's sign-in or a Console key, in `~/.gg/auth.json`, added in the
   setup guide). Every other key and its switch is gone: the other providers' (15:33 and 16:15) and Fish Audio's
   (feature 21, part a). Super Productivity's token is read from its own file on each request, never stored.
 - **Gone with the panel:** its Home page (what Mission Control's Now shows), Memory with Forget Everything
   without typing FORGET (the menu's `forgetall:yes`, which skipped the question, is deleted; Mission Control's
-  Day → Remembered forgets one fact after a yes), the key field, the shortcut editor (the shortcuts are in settings.json, `shortcuts`, since queue item 5;
+  Day → Remembered forgets one fact after a yes), the key field, the shortcut editor (the shortcuts are in settings/listening.json, `shortcuts`, since queue item 5;
   Mission Control's Settings → Keys and wordings shows the talk and stand-down keys), the size picker (already
   gone), the Ken Kai links (the credit is in Mission Control's About) and the Wayland Copy buttons (the setup guide
   still has them; Linux is not worked on).
@@ -932,7 +1041,7 @@ and the panel never exist side by side.
 ## Where the character sits
 
 In its default and small sizes the character has a home: one fixed spot on the desktop, set by `home` in
-`settings.json`, where it is on screen all the time. Upstream's character was hidden until needed, popped up beside
+the settings files, where it is on screen all the time. Upstream's character was hidden until needed, popped up beside
 the pointer, followed it, and hopped out of its way; in these two sizes it now does none of that.
 
 - **It stays at home.** It doesn't hide when idle, come over to the pointer, follow it, or step aside when the
@@ -993,7 +1102,7 @@ the pointer, followed it, and hopped out of its way; in these two sizes it now d
 
 ## Talking with it
 
-- **Answering without a key.** With `"autoListenQuestions": true` in settings.json, the microphone opens by
+- **Answering without a key.** With `"autoListenQuestions": true` in settings/listening.json, the microphone opens by
   itself after a reply of Roamies' own that ends in a question. That includes questions pi sends back: Roamies ends
   its spoken gist with pi's question and listens for your answer. It is bounded like the answer window below: it
   opens only when the reply has finished playing, lasts `limits.answerWindowSeconds`, and closes by the same three
@@ -1259,7 +1368,7 @@ again". Each counts only when it is all you said or typed, with the small words,
 address around it (see "Small words"). A question never switches it: "do we have company?", "are we alone again?" and
 "are we alone again tomorrow?" do nothing, and neither do "we have company coming on Friday", "remind me we have
 company at six" or "which company is it". Like the Mission Control phrase, it is matched before the settings gate, so
-it works while settings.json can't be used, and while stood down (then only the mark changes).
+it works while the settings can't be used, and while stood down (then only the mark changes).
 
 **What is said.** On: "Understood." Off: "Very good. Back to normal." Shown, and said in an exchange you started by
 voice, in one breath, not counted against the speaking budget.
@@ -1298,7 +1407,7 @@ first request of a new day, and `mission_private_refused {why: "company"}`. What
 
 - `on`: `true` or `false`. `false`: the phrases aren't matched (they go to the model like any sentence), and company
   kept from before is ignored. It is a protecting setting: a wrong value refuses requests, because the phrase not
-  working could let something be said aloud that you meant to keep quiet. While settings.json can't be used, it
+  working could let something be said aloud that you meant to keep quiet. While the settings can't be used, it
   counts as `true`.
 
 ## Check-ins
@@ -1411,14 +1520,14 @@ list. Nothing is started to find out, and no model or server is asked. (`selfche
 
 | Check | Where it comes from | Counts as a problem |
 |---|---|---|
-| Settings | settings.json can't be used (the settings gate) | while it can't be used |
+| Settings | the settings can't be used (the settings gate) | while it can't be used |
 | Super Productivity | the last sync | it was closed at the last sync, once the to-do list has been put in it |
 | Claude's sign-in | the last Claude request | it failed at sign-in; the next one that works clears it. Never checked by itself (answer 2) |
 | Local model | the model server's own start | its last start failed; the next one that is ready clears it. Never started to check |
 | Voice helper | the shell (`voice.rs`) | it stopped after its three retries, or couldn't start |
 | Screen Recording, Accessibility, Microphone, Speech Recognition | the shell reads them as the setup guide does (the voice helper's `--perms`, the hands helper's `trusted`) at each check | once given, no longer given. Speech Recognition only where it is needed (before macOS 26) |
 | A shortcut | the shell, when it sets the shortcuts | another app holds it; cleared when it is set |
-| The vault | the folder set as `vault` in settings.json, whether or not Obsidian ever opened it (`.obsidian` is not looked at), and its daily-note folder (`dailyFolder`) | the folder, once seen, gone; or the folder there but what Roamies wrote in it gone: its daily-note folder holds no daily note (`YYYY-MM-DD.md`) from before today, once one was seen there (Roamies writes today's note again in a vault folder made anew, so today's doesn't count). An empty or brand-new vault is not a problem (the owner, 2026-11-30). Not seen: from the next day, the note written the day before in a folder made anew counts |
+| The vault | the folder set as `vault` in settings/day.json, whether or not Obsidian ever opened it (`.obsidian` is not looked at), and its daily-note folder (`dailyFolder`) | the folder, once seen, gone; or the folder there but what Roamies wrote in it gone: its daily-note folder holds no daily note (`YYYY-MM-DD.md`) from before today, once one was seen there (Roamies writes today's note again in a vault folder made anew, so today's doesn't count). An empty or brand-new vault is not a problem (the owner, 2026-11-30). Not seen: from the next day, the note written the day before in a folder made anew counts |
 | The project, and each folder in `projects` | the folder | the project: once seen, gone; a folder in `projects`: not there |
 | The disk | free space on the home folder's disk | below `selfCheck.diskFreeGB` (10) GB |
 | The claude program's policy file | `/Library/Application Support/ClaudeCode/managed-settings.json` | it sets an address other than Anthropic's, Bedrock, Vertex or Foundry |
@@ -1445,7 +1554,7 @@ logged but the kind.
 right", "all systems go", with the small words) is answered by code, never by the model, from a check made then (the
 folders, the disk and the policy file read again; the rest as last known). "Is everything all right with the
 report?", "is everything all right at home" and "everything all right, I think" go to the model as usual. While
-settings.json can't be used, the settings gate answers instead.
+the settings can't be used, the settings gate answers instead.
 - All well: "All well. The settings, Super Productivity, Claude, voice, permissions, shortcuts, folders and the disk
   are fine." (what isn't set up is left out: Super Productivity before the list is put in it; the local model is named
   when `local.start` is set).
@@ -1603,7 +1712,7 @@ shape are counted (counts only); **two noes forget it**, with one line: "You've 
 - **Asking first:** with `"ask"`, after the change: "Shall I take "put the … on my calendar …" as booking a block from
   now on?" A no, or no answer, keeps nothing, and the same shape isn't offered again for 30 days (only a key of it is
   kept). `"quiet"`: kept without asking. `"off"`: none kept, and those kept aren't used.
-- **Where:** `shapes.json`, beside `state.json` (`~/Documents/roamies-pi`): `"shapes"` (the frame, the tool, the
+- **Where:** `shapes.json`, beside `state.json` (`~/Roamies`): `"shapes"` (the frame, the tool, the
   status, when learned, uses, yeses and noes) and `"asked"` (the keys declined in the last 30 days). At most 50, the
   oldest unused dropped first.
 - **Mission Control:** Settings → Keys and wordings, "Your sentence shapes", shown with "…" for [text] and "[when]"
@@ -1739,10 +1848,10 @@ new; both send less.
 
 ## Memory (the owner's second queue, item 3, 2026-11-30)
 
-What Roamies remembers about you (facts, in `~/.gg/sidekick/memory.json`) and the handover's open items follow rules
+What Roamies remembers about you (facts, in `~/Roamies/memory/memory.json`) and the handover's open items follow rules
 decided by code (`facts.mjs`). Nothing here makes a request or sends anything.
 
-- **Your name.** The prompts call you `ownerName` from settings.json (read when Roamies starts; default `""`, which is
+- **Your name.** The prompts call you `ownerName` from settings/voice-and-persona.json (read when Roamies starts; default `""`, which is
   "the owner"). The Mac account's name is no longer put into any prompt. The memory, fold and handover requests say
   "a conversation between the owner and Jarvis, his assistant" (the persona's name), and label the lines "The owner:"
   and "Jarvis:".
@@ -1846,7 +1955,7 @@ and the conversation so far. Two things keep that from growing without end.
   remembering, and the open items with their ids, at most 300 words. Part one of the handover, the daily note and
   the to-do list are never in it.
 - **Claude's core set and the look-up** (round 2, item 3; the catalogue plan's step 4, with the owner's answers of
-  2026-12-01). Claude's route sends only the tools in `tools.core` (settings.json; 26 by default, web search among
+  2026-12-01). Claude's route sends only the tools in `tools.core` (settings/models.json; 26 by default, web search among
   them), and two more that reach the others: `more_tools` (its description lists the others, with the catalogue's line
   for each; called with a name, it gives that tool's description and arguments as text) and `use_tool` (runs that tool
   with its arguments). `use_tool` runs the same tool a direct call would, after the same argument check, with the same
@@ -1885,7 +1994,7 @@ and the conversation so far. Two things keep that from growing without end.
   (`"toolDays"`, the last 30 days, names and numbers only) and the first day counted (`"toolSince"`). Once 30 days are
   counted, Mission Control's Systems → Tools suggests a tool outside the core used in more than 1 call in 20 for the core,
   and a core tool not called in that time out of it, with the `tools.core` line that would do it. Roamies only
-  suggests; it never writes settings.json.
+  suggests; it never writes the settings files.
 - **Code asks for a missing piece** (round 2, item 5; the catalogue plan's point 3). When code knows what you are
   asking for and one piece it needs is missing, it asks you itself, with buttons, and no model is called, on either
   route: a reminder with no time ("remind me to call the plumber": the next free times in today's plan, or
@@ -1999,7 +2108,7 @@ The exact command is in the hand-off's record, and Roamies can tell you it. File
 shows them. Large and ignored files (raw data, images) are not in snapshots. `git for-each-ref refs/roamies` lists
 snapshots; `git update-ref -d <ref>` removes one.
 
-**Warnings in the Send bubble.** If `settings.json` has changed since the last hand-off (Roamies never changes it, so
+**Warnings in the Send bubble.** If `settings/pi.json` has changed since the last hand-off (Roamies never changes it, so
 that was you or something else), or pi is started with a command other than `pi`, the bubble says so.
 
 **What the AI provider is given of your to-do list.** Your to-do list holds every open task you have in Super
@@ -2071,7 +2180,7 @@ provider. They do when you ask about them, not with every request:
     learning a wording, the open items, check-ins and the day's questions, the calendar's choices and a missing piece; a
     question of another shape, or a form longer than `limits.spokenQuestionChars`, is said as code words it. For a
     change on Claude's route, Claude's own sentence comes first when it passes. Every form is listed under `reference`
-    → `questionVariants` in `settings.default.json`. Code's checks of Claude's sentence also take an end equal to the
+    → `questionVariants` in `the reference files (~/Roamies/reference)`. Code's checks of Claude's sentence also take an end equal to the
     start plus the length as the length ("from 09:00 to 10:00" for an hour).
   The activity log's `model_change` has the tool, how (run, declined, unanswered, or not run for one at a time), the
   fields code set and those left as Claude gave them, and the times and ids (an id only when it is a to-do's); never
@@ -2118,12 +2227,12 @@ Two ways of being stuck, each with its own cure (plan: `2026-12-02_2210_watchdog
 
 - **A. The sidecar is frozen** (its loop never comes back). Every 5 s the sidecar sends the shell one line (`watchdog.mjs`):
   `{"type":"alive","within":60,"doing":{...}}`. `within` is `limits.watchdogSeconds`, read at start and after each save
-  of `settings.json`, so the shell never reads the file. `doing` holds kinds, ids and times only, never words: the
+  of the settings files, so the shell never reads the file. `doing` holds kinds, ids and times only, never words: the
   requests in flight (id, route, when it started, its last event), the tool running by name, whether pi's hand-off
   runs, and the local model server's state (`starting`, `ready`, `asleep`). Every line the sidecar sends counts as
   alive. When none has come for `within` seconds, the shell (`src-tauri/src/watchdog.rs`):
-  1. writes one line in `~/.gg/sidekick.log` (the time, the seconds since the last line, the last `doing`);
-  2. keeps, in `~/.gg/sidekick/stuck/<time in UTC>/` (folder 0700, files 0600): `doing.json` (the last `doing`, and a
+  1. writes one line in `~/Roamies/records/sidecar.log` (the time, the seconds since the last line, the last `doing`);
+  2. keeps, in `~/Roamies/records/stuck/<time in UTC>/` (folder 0700, files 0600): `doing.json` (the last `doing`, and a
      hold with what it was for), `sidekick-log-tail.txt` (the last 64 KB of the error stream) and `activity-tail.log`
      (the last 200 lines of the newest activity log). The sidecar removes these folders after `keepLogsDays`;
   3. waits 3 s, asks it to end (`SIGTERM`), and kills it 3 s later if it is still there (on Windows it is ended at
@@ -2165,7 +2274,7 @@ Two ways of being stuck, each with its own cure (plan: `2026-12-02_2210_watchdog
 
 ## Notes
 
-Roamies keeps notes as plain Markdown files in `~/Documents/roamies-vault/` (the `vault` setting). Open that folder
+Roamies keeps notes as plain Markdown files in `~/Roamies/vault/` (the `vault` setting). Open that folder
 in Obsidian as a vault to browse them, see the links between them and edit them; Obsidian doesn't need to be running
 for Roamies to use it.
 
@@ -2197,7 +2306,7 @@ refuses a folder or file that is a link, and anything that would land outside th
 - Only "save" or "save it" saves, said alone, with the usual small words around it (um, please, so, just… and the
   persona's name), hands-free too. "Yes" doesn't. "Keep it", "no" or "cancel" keep the note as it is. No answer saves
   nothing, and the question is not kept.
-- Before the note is changed, its previous version is written to `~/Documents/roamies-pi/note-versions/` (outside
+- Before the note is changed, its previous version is written to `~/Roamies/note-versions/` (outside
   the vault, never deleted). The new text goes in through a temporary file beside the note, renamed over it, and only
   if the note still holds exactly what you were shown: if Obsidian or you changed it meanwhile, nothing is saved and
   Roamies says so. A change that would leave the note empty is refused.
@@ -2241,7 +2350,7 @@ started (no `rg` or `grep`).
 - **Where.** The current project, the folders under `projects`, and `readOnly`, by real path (links are resolved
   first). Refused wherever they sit: the sandbox's blocked list (the same list pi's sandbox has), what Roamies never
   reads (keys, passwords, tokens, `.env` files, other apps' data), the notes vault (notes have their own tools),
-  Roamies' own files in `~/Documents/roamies-pi` (its `workspace` folder aside), a file with more than one hard link,
+  Roamies' own files in `~/Roamies` (its `workspace` folder aside), a file with more than one hard link,
   and a file that isn't text. A listing, find or search never goes through a link, and finds and searches skip
   `.git`, `node_modules`, `.venv`, `venv` and `__pycache__`. A whole home folder, Library or drive is never searched.
 - **When.** Only in a request you typed or spoke: never in a briefing, pi's summary, a system note or anything else
@@ -2296,7 +2405,7 @@ conversation, the activity record, the handover or the daily note.
   spreadsheet). The home folder, and the local external drives when `findDrives` is on. Contents are never read.
   macOS only: on Windows and Linux the answer says so and nothing is searched.
 - **Left out, always.** `~/Library` (iCloud Drive, Dropbox, Google Drive and OneDrive with it), hidden files and
-  folders (the Trash with them), the sandbox's blocked list, Roamies' own folders (`~/Documents/roamies-pi`,
+  folders (the Trash with them), the sandbox's blocked list, Roamies' own folders (`~/Roamies`,
   `~/.gg`), the notes vault, what Roamies never reads (keys, passwords, `.env` files, other apps' data; a Keynote
   presentation, whose name ends in `.key`, is known by its kind and kept), apps, the insides of packages, Time
   Machine backups, network drives, `.git`, `node_modules`, `.venv`, `venv`, `__pycache__`, and the folders in
@@ -2331,7 +2440,7 @@ conversation, the activity record, the handover or the daily note.
 
 ## Masking
 
-Feature 34 (the owner's plan and answers of 2026-11-27). The words on your list (`mask` in `settings.json`: people,
+Feature 34 (the owner's plan and answers of 2026-11-27). The words on your list (`mask` in `settings/privacy.json`: people,
 organisations, projects and other) are swapped by code for stand-ins in everything sent to the provider, and
 swapped back in everything that comes back before it is shown, spoken, written or passed to a tool (`mask.mjs`).
 Everything Roamies keeps on the Mac stays in your words: the conversation, notes, the daily note, the handover and
@@ -2340,7 +2449,7 @@ memory. The local model is not masked: it gets your words as they are, wherever 
 - **Stand-ins.** "Person 1", "Organisation 2", "Project 3", "Term 4": one numbering per group. A word gets the next
   free number the first time it is on the list and keeps it for good, even when you move it, remove it or put it
   back; a number is never given to another word. Correcting a spelling makes a new word; moving an entry to another
-  group gives it that group's stand-in. The numbers are kept in `~/Documents/roamies-pi/state.json` under `masks`
+  group gives it that group's stand-in. The numbers are kept in `~/Roamies/state/state.json` under `masks`
   (on pi's blocked list and Roamies' own; never sent or logged).
 - **Matching.** Case is not told apart ("acme", "Acme", "ACME"), unless the entry has `"exactCase": true`; nor are
   accents ("José", "Jose") or the kinds of apostrophe. A word inside another never matches ("Ana" isn't in "banana"
@@ -2438,7 +2547,7 @@ pi's full reply still goes on screen word for word.
 - **How code recognises them: command words only.** Code reads each command pi runs as the shell would (`&&`, `;`,
   `|`, subshells, `bash -c`, `sudo`, `env`, variables in front, `python -m pip`, `git -C`; quoted text, comments and
   here-documents are text, not commands). The programs it knows are listed under `reference.piUpdates.recognisedBy`
-  in `settings.default.json`, and `piWatch` adds yours. After a hand-off that can edit in a git project, the project is
+  in `the reference files (~/Roamies/reference)`, and `piWatch` adds yours. After a hand-off that can edit in a git project, the project is
   also compared with its undo snapshot (`/usr/bin/git`, a temporary index), which catches files deleted, moved,
   changed or added in any other way.
 - **The limit.** Code does not see what a program or script does by itself: a script that downloads, deletes or
@@ -2814,7 +2923,7 @@ it. The bubble's last line says so.
 - The yes and no families (round 3, item 1; see "Conversation flow"): "yes", "sure", "go ahead", "please do", "no",
   "no wait", "not now", "leave it", "never mind" and their near forms, alone or several of one family together ("no,
   no", "yes, go ahead"); capitals and punctuation don't matter. They are listed under `reference.spokenAnswers` in
-  `settings.default.json`.
+  `the reference files (~/Roamies/reference)`.
 - Anything else you say while the bubble is open does nothing: the bubble stays open, and the words are not taken as
   a new request either. Afterwards the bubble is as ready for an answer as when it opened, any number of times, and
   the listening pill by the cursor goes away (no reply is coming for those words).
@@ -2833,7 +2942,7 @@ Roamies knows (said by its length, never shown). A fault in Roamies' own code is
 failure is said once, not every minute, and the app simply being closed is not said at all until you ask for
 something that needs it. The log records only that a run failed, because the reason names a to-do.
 
-**Fixed in code, and listed under `reference` in `settings.default.json`:**
+**Fixed in code, and listed under `reference` in `the reference files (~/Roamies/reference)`:**
 
 - Only these requests are ever sent: `GET /health`, `GET /tasks`, `GET /tasks/:id`, `POST /tasks`,
   `PATCH /tasks/:id`. There is no `DELETE`.
@@ -2937,10 +3046,10 @@ model, and to no other AI provider. The sidecar enforces it; it isn't only what 
 
 ## Choosing the model (round 3, item 3, step 1; feature 48; the owner, 2026-12-06)
 
-settings.json says which models may be chosen; `state.json` says which one is chosen now. A Venice model is listed as
+settings/models.json says which models may be chosen; `state.json` says which one is chosen now. A Venice model is listed as
 `"venice:<its id>"`, only while `venice.use` is true (see "Venice" below).
 
-- **`models` in settings.json** (protecting: a wrong value refuses requests, named):
+- **`models` in settings/models.json** (protecting: a wrong value refuses requests, named):
 
   | Part | Default | What it is |
   |---|---|---|
@@ -2952,11 +3061,11 @@ settings.json says which models may be chosen; `state.json` says which one is ch
 
 - **`state.json` → `models`:** `chosen` and `thinking`, written only by the chooser: Mission Control's Systems → Models
   (one of guarantee 11's four controls of their own), the menu's Model and Thinking, and the phrases. A choice
-  settings.json no longer lists falls back to `default`; the line ("Claude Sonnet 5.5 isn't among models.choices in
-  settings.json any more, so Claude Haiku 5.5 answers now.") is said once, before the next reply, and `state.json`
+  the settings files no longer list falls back to `default`; the line ("Claude Sonnet 5.5 isn't among models.choices in
+  the settings files any more, so Claude Haiku 5.5 answers now.") is said once, before the next reply, and `state.json`
   then holds the default (logged `model_fell_back`).
 - **Carried over once:** the model `sidekick.json` kept before is written to `state.json` (`models.chosen`) at the
-  first start, when `state.json` holds no choice and settings.json lists it (logged `model_carried`); `sidekick.json`
+  first start, when `state.json` holds no choice and the settings files list it (logged `model_carried`); `sidekick.json`
   no longer keeps a model, from its next save. One place holds the choice.
 - **The chooser** (Systems → Models, "Choose the model"): each model listed, where a request goes with it ("sent to
   Anthropic", "this Mac, nothing sent out"), Use, and Off / Low / Medium / High. It writes `state.json` only, sends
@@ -3149,7 +3258,7 @@ so it is in place before any library.
 
 ## The local model and the ledger (features 23 and 32)
 
-Off until `local.address` is set in `settings.json`. Then a Gemma 4 model served on this Mac answers in two cases,
+Off until `local.address` is set in `settings/models.json`. Then a Gemma 4 model served on this Mac answers in two cases,
 decided by code: when the Mac has no network (the shell reads the system's status; nothing is sent to find out) or a
 request fails with a network error before any reply; and in private mode. A slow provider never switches.
 
@@ -3181,9 +3290,9 @@ request fails with a network error before any reply; and in private mode. A slow
   4 if left out; tried as an MTP drafter, as Gemma's). Its files are looked for in the model cache under that revision
   only; nothing is downloaded, and a missing one is named with the folder it would be in. Its hash is the name of the
   blob its weights file links to (the cache names blobs by their SHA-256), or, for weights in several files, the
-  SHA-256 of their `<file> <hash>` lines in name order. Roamies never writes settings.json, so the hash comes from you:
+  SHA-256 of their `<file> <hash>` lines in name order. Roamies never writes the settings files, so the hash comes from you:
   leave `sha256` out, and the notice says "<repo> isn't pinned yet. Its weights on this Mac have the hash …: if this is
-  the model you mean, add "sha256": "…" to local.start.model in settings.json." Until then it isn't started. Weights
+  the model you mean, add "sha256": "…" to local.start.model in settings/models.json." Until then it isn't started. Weights
   that aren't the pinned ones, or aren't in the cache's form, stop it too. A wrong value refuses requests until fixed,
   as for every part of `local.start`.
 - **Rated before it is used.** A model written out in full answers nothing, private or not, until it is rated: "The
@@ -3237,7 +3346,7 @@ request fails with a network error before any reply; and in private mode. A slow
   or the reply opening with a name joined to braces with a field (`name{field:`), to brackets with a field set or
   nothing (`name(field=`, `name()`), or JSON with a call's fields (`{"name":`). A sentence about code further on in
   a reply ("it defines split(threshold=0.6)") is not taken for one.
-- **The ledger.** One line per request to any model in `~/.gg/sidekick/ledger.jsonl`, beside `usage.jsonl`: when, the
+- **The ledger.** One line per request to any model in `~/Roamies/records/ledger.jsonl`, beside `usage.jsonl`: when, the
   kind, where it went (the provider, or this Mac), the model, its tokens, how many screen captures and window texts it
   carried (a call that ended in an error carried none and isn't counted; the owner, 2026-11-29), the file texts and note texts it carried with their characters (feature 14), the masking list's swaps
   (feature 34, counts only), whether it was private.
@@ -3283,6 +3392,15 @@ request fails with a network error before any reply; and in private mode. A slow
 
 ## Files changed
 
+- `showcase/tauri/sidecar/paths.mjs` (new), `move-to-root.mjs` (new), `pi.mjs`, `reference.mjs`, `settingsproblem.mjs`,
+  `store.mjs`, `sidekick.mjs`, `mission.mjs`, `safety.mjs`, `files.mjs`, `findany.mjs`, `notes.mjs`, `switches.mjs`,
+  `diagnostics.mjs`, `voicemodel.mjs`, `bundle.sh`, and every line that named `settings.json` (round 3, item 4, the
+  owner, 2026-12-07): the one root `~/Roamies`, the 8 settings files, the refusal before the move, the move script.
+  `src-tauri/src/watchdog.rs`, `main.rs`, `sidecar.rs`, `voice.rs`: the shell's logs and `stuck/` in
+  `~/Roamies/records`, `ROAMIES_ROOT` (was `ROAMIES_DATA_DIR`) in debug builds only. `.github/workflows/ci.yml`: the
+  smoke tests' root. `test/settingsfiles.mjs` (new, the shared settings helper), `test/paths.test.mjs`,
+  `test/hislike.mjs`, `test/move-run.test.mjs` (new); every run test on the fixed clock with waits (`test/runclock.mjs`
+  `waitUntil`; `test/runlog.test.mjs` holds all 43 to it).
 - `showcase/tauri/sidecar/answers.mjs`, `flow.mjs`, `handover.mjs`, `daily.mjs`, `pi.mjs`, `sidekick.mjs` (round 3,
   item 1, the owner, 2026-12-06): the yes and no families with the recogniser's alternatives, the unclear line said
   once with the window paused (`again`), the open items' answers for all of them (`openItemAnswer`), one question code
@@ -3386,7 +3504,7 @@ request fails with a network error before any reply; and in private mode. A slow
   unbundled sidecar and compiled out of the bundle; the owner, 2026-12-02: a test never holds or reaches the real
   127.0.0.1:3876, so the run tests give a stand-in's port, or 1 where nothing listens; a bundled sidecar, which
   ignores it, is started with `test/nospport.mjs` loaded first, which refuses its connections to 3876 and listening
-  on it: `netguard-run` and `bench/relay.mjs`, checked by `standins.test.mjs`), `BENCH_NOW` and `BENCH_NOW_FILE` (the bench's clock and where a run test asks it to jump, read only by `bench/clock.mjs`, which the app never loads); `ROAMIES_DATA_DIR` in release builds; `ROAMIES_SESSION` and `ROAMIES_LAUNCH` outside
+  on it: `netguard-run` and `bench/relay.mjs`, checked by `standins.test.mjs`), `BENCH_NOW` and `BENCH_NOW_FILE` (the bench's clock and where a run test asks it to jump, read only by `bench/clock.mjs`, which the app never loads); `ROAMIES_ROOT` (round 3, item 4: it moves the one root, was `ROAMIES_DATA_DIR`) in release builds; `ROAMIES_SESSION` and `ROAMIES_LAUNCH` outside
   Linux), and reads `ROAMIES_NODE` in debug builds only. `bench/realrun.sh` therefore runs a debug bundle.
   Since 2026-11-27 19:01 (the owner) it also takes out, for the sidecar and every helper (`clean_env`), `NODE_OPTIONS`,
   `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` in both cases, `NODE_EXTRA_CA_CERTS`,
@@ -3411,7 +3529,7 @@ request fails with a network error before any reply; and in private mode. A slow
   `flow.mjs`, `calendar.mjs`, `answers.mjs`, `standdown.mjs`, `pi.mjs`, `showcase/roamies/host.js`, `10-dither.js`,
   `showcase/tauri/src-tauri/src/presence.rs` (new), `main.rs`: check-ins, the speaking budget and the quiet queue
   (features 25 and 31).
-- `showcase/tauri/sidecar/reference.mjs` (new): writes `settings.default.json` and words the start-up bubble.
+- `showcase/tauri/sidecar/reference.mjs` (new): writes `the reference files (~/Roamies/reference)` and words the start-up bubble.
 - `showcase/tauri/sidecar/localvoice.mjs` (new): the built-in voice.
 - `showcase/tauri/sidecar/kokorovoice.mjs` (new): the natural voice: starts and watches the helper, its sandbox
   profile, the fallback, the splitting of long sentences.
@@ -3579,7 +3697,7 @@ own `voices` folder (each voice of a blend; see `kokoro.voice`).
 - It ends when Roamies does: its input closes, it checks every 3 seconds that Roamies is still its parent, and at
   Quit it is killed after 2 seconds if it is still there.
 
-**The Mac's own voices** speak with `"voiceEngine": "system"`, and whenever the natural voice can't. Which one is set in `~/Documents/roamies-pi/settings.json` (`voice`,
+**The Mac's own voices** speak with `"voiceEngine": "system"`, and whenever the natural voice can't. Which one is set in `~/Roamies/settings/voice-and-persona.json` (`voice`,
 above), using names exactly as `say -v '?'` lists them in Terminal, for example `Daniel (Enhanced)`.
 Download better voices in System Settings > Accessibility > Spoken Content > System voice > Manage Voices. A change
 to the file is picked up the next time Roamies speaks. A voice that isn't installed is skipped and the system voice

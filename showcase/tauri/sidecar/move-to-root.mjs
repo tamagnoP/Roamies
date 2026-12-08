@@ -22,11 +22,12 @@ import { SETTINGS_FILES, fileKeyOf, newPathOf, placesOf } from './paths.mjs';
 
 const TAR = process.platform === 'win32' ? 'tar' : '/usr/bin/tar';
 const PS = '/bin/ps';
+const TAR_MS = 60 * 60_000; // an archive of a large vault: up to an hour
 const JUNK = new Set(['.DS_Store']);
 
 /** Who is running that the move must wait for: [line]. Roamies (the app or its sidecar), pi, a test run of Roamies. */
 export function runningNow({ ps = PS, self = process.pid } = {}) {
-  const r = spawnSync(ps, ['-axo', 'pid=,ppid=,args='], { encoding: 'utf8' });
+  const r = spawnSync(ps, ['-axo', 'pid=,ppid=,args='], { encoding: 'utf8', timeout: 10_000 });
   if (r.status !== 0) return ['the process list can\'t be read, so I can\'t tell whether Roamies is running'];
   const found = new Set(), rows = r.stdout.split('\n').map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean);
   // itself and what started it (the shell its command was typed in) aren't what it waits for
@@ -142,7 +143,7 @@ export function describe(plan) {
   if (plan.priorRecords) out.push('', '~/Roamies is already there, with only the records of starts that were refused before the move: they go in the archive, and are replaced.');
   out.push('', 'Stays where it is:');
   for (const [p, why] of plan.stays) out.push(`  ${t(p)} (${why})`);
-  out.push('  the Keychain, the Hugging Face cache, your Pythons, Super Productivity\'s token, the app itself');
+  out.push('  the Keychain, the cache of downloaded models, your Pythons, Super Productivity\'s token, the app itself');
   const total = plan.sources.reduce((n, p) => n + measure(p).bytes, 0);
   out.push('', `The backup first: one archive, ~/Roamies-backup-<date>-<time>.tar (about ${size(total)}), only you can open it, never deleted.`);
   if (plan.inTheWay.length) out.push('', `In the way: ${plan.inTheWay.map(t).join(', ')}. ~/Roamies holds more than the records of refused starts, so the move would stop. Move that aside first.`);
@@ -154,11 +155,11 @@ export function describe(plan) {
 /** The archive: every old file, read back and compared by name and size. */
 function makeArchive(plan, file, say) {
   const rel = [...plan.sources, ...(plan.priorRecords ? [plan.priorRecords] : [])].map((p) => path.relative(plan.home, p));
-  const r = spawnSync(TAR, ['-cf', file, '-C', plan.home, ...rel], { encoding: 'utf8' });
+  const r = spawnSync(TAR, ['-cf', file, '-C', plan.home, ...rel], { encoding: 'utf8', timeout: TAR_MS });
   if (r.status !== 0) throw new Error(`the archive couldn't be made (${(r.stderr || '').trim().split('\n').at(-1) || r.status})`);
   fs.chmodSync(file, 0o600);
   const listed = new Map();
-  const l = spawnSync(TAR, ['-tvf', file], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const l = spawnSync(TAR, ['-tvf', file], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TAR_MS });
   if (l.status !== 0) throw new Error('the archive couldn\'t be read back');
   for (const line of l.stdout.split('\n').filter(Boolean)) {
     const m = /^(\S)\S*\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\d+\s+\S+\s+(.+?)(?: -> .*)?$/.exec(line);
@@ -261,7 +262,7 @@ export async function restore(archive, { home = os.homedir(), dryRun = false, as
   if (busy.length) { for (const b of busy) say(RUNNING_LINE[b] ?? b); return 2; }
   const file = path.resolve(String(archive ?? '').replace(/^~(?=$|\/)/, home));
   if (!archive || !exists(file)) { say(`There is no archive at ${archive ?? '(none given)'}.`); return 1; }
-  const l = spawnSync(TAR, ['-tf', file], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const l = spawnSync(TAR, ['-tf', file], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TAR_MS });
   if (l.status !== 0) { say('The archive can\'t be read, so nothing was changed.'); return 1; }
   // what was archived, at its top: an entry whose folder isn't in the archive itself
   const names = new Set(l.stdout.split('\n').filter(Boolean).map((n) => n.replace(/\/$/, '')));
@@ -279,7 +280,7 @@ export async function restore(archive, { home = os.homedir(), dryRun = false, as
   const st = stamp(), aside = path.join(home, `Roamies-set-aside-${st}`);
   if (exists(P.root)) fs.renameSync(P.root, aside);
   for (const t of tops.filter((x) => x !== 'Roamies')) { const p = path.join(home, t); if (exists(p)) { fs.mkdirSync(path.join(aside, 'left-in-old-places', path.dirname(t)), { recursive: true }); fs.renameSync(p, path.join(aside, 'left-in-old-places', t)); } }
-  const x = spawnSync(TAR, ['-xpf', file, '-C', home], { encoding: 'utf8' });
+  const x = spawnSync(TAR, ['-xpf', file, '-C', home], { encoding: 'utf8', timeout: TAR_MS });
   if (x.status !== 0) { say(`The archive couldn't be put back (${(x.stderr || '').trim().split('\n').at(-1)}). What was there is in ${tilde(aside, home)}.`); return 1; }
   // a refused start's records, put in the archive by the move: back where they were
   const j = journalOf(file);

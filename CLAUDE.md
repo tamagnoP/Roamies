@@ -196,26 +196,30 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/modelchanges.mjs` | Ours (round 2, item 7). The rest of feature 39 on Claude's route: a change Claude chose to a to-do or the calendar gets the times his sentence holds (checks.mjs), a reminder its kind; two changes in one turn run neither; the wrapper and the request's end are in `sidekick.mjs`. |
 | `showcase/tauri/sidecar/checkin.mjs` | Ours. Feature 25: check-ins ("Is it done?") and deadlines at risk: when, the answers, what each does. |
 | `showcase/tauri/sidecar/store.mjs` | Upstream's storage (sessions, to-dos, memory). Marked edits of ours: `renameCommitment`, `makeCommitment`, `reminded` in `addCommitment`, and `doneAt` and `createdAt` in `listItems`. |
-| `showcase/tauri/sidecar/reference.mjs` | Ours. Writes `settings.default.json`; the start-up bubble for missing or unusable settings. |
+| `showcase/tauri/sidecar/reference.mjs` | Ours. Writes `~/Roamies/reference` (the defaults, one file per settings file); the start-up bubble for missing or unusable settings. |
+| `showcase/tauri/sidecar/paths.mjs` | Ours (round 3, item 4). Every place Roamies reads or writes of its own, under the one root `~/Roamies`; the 8 settings files and the settings each holds; the places from before the move and the lines naming them. |
+| `showcase/tauri/sidecar/move-to-root.mjs` | Ours (round 3, item 4). The move to `~/Roamies`, a script the owner runs with Roamies quit: `--dry-run`, the archive, the move, `--restore`. Never loaded by the sidecar. |
 | `showcase/tauri/sidecar/localvoice.mjs` | Ours. Spoken replies through `/usr/bin/say`. |
 | `showcase/tauri/sidecar/kokorovoice.mjs` | Ours. The natural voice: the Kokoro helper, its sandbox profile, the fallback to `say`. |
-| `showcase/tauri/sidecar/kokoro_server.py` | Ours. The helper's script, run with the Python named in `settings.json`. |
+| `showcase/tauri/sidecar/kokoro_server.py` | Ours. The helper's script, run with the Python named in `settings/voice-and-persona.json` (`kokoro.python`). |
 | `showcase/tauri/sidecar/persona.mjs` | Ours. The personality: a manner only, built by code from the `persona` setting. |
 | `showcase/tauri/sidecar/test/` | One test file per module, plain `node:assert`, no framework. |
 | `showcase/roamies/` | The overlay (character, bubbles), browser JavaScript drawn on a canvas. |
 | `showcase/onboarding/` | Setup guide (permissions, sign-in). The old settings panel is deleted (feature 21, part b): switches are in the tray menu. |
 | `showcase/tauri/src-tauri/` | Rust shell and the Swift helpers (voice, screen, app control). |
 
-Settings the owner edits live outside the repo, in `~/Documents/roamies-pi/settings.json`, read by `loadSettings`
-in `pi.mjs`. Add new settings there, with a default that keeps existing files working, and document them in
-`LOCAL-ONLY.md`.
+Settings the owner edits live outside the repo, in 8 files in `~/Roamies/settings` (round 3, item 4: `paths.mjs`
+`SETTINGS_FILES` says which setting is in which file), read by `loadSettings` in `pi.mjs`. Roamies never writes one.
+Add a new setting to `DEFAULTS` and to one file in `SETTINGS_FILES`, with a default that keeps existing files working,
+and document it in `LOCAL-ONLY.md`. A line that names a setting's file goes through `settingFile` (`paths.mjs`);
+`test/paths.test.mjs` fails on a path to Roamies' own files written anywhere but `paths.mjs`.
 
-**No setting has a value that lives only in code.** Every new setting goes into `settings.default.json` in the same
+**No setting has a value that lives only in code.** Every new setting goes into the reference files in the same
 commit: its default in `DEFAULTS` (or `LIMITS`, for a size, time or count) and its check in `CLEAN`, both in
 `pi.mjs`, which is all `loadSettings` and the reference file are built from. A guard or fixed fact that stays in
 code is shown under `reference` (`codeReference` in `pi.mjs`), generated from the constant itself. The sandbox's
 blocked list stays in code and no setting reaches it. `test/reference.test.mjs` fails if `loadSettings` reads a
-setting the reference file lacks, or if anything reads `settings.default.json`.
+setting the reference files lack, or if anything reads `~/Roamies/reference`.
 
 **A setting that protects something** (what leaves the Mac, what pi or Roamies may read or look at, the microphone,
 how long things are kept) goes on `PROTECTING` in `pi.mjs`, with its words in `SHOULD`: a wrong value in it refuses
@@ -325,8 +329,8 @@ The way of working from 2026-12-03 (the owner's decision; rounds replace the tes
 
 ## Do not
 
-- Read, change or delete anything in `~/Documents/roamies-pi`, the notes vault, `~/.pi` or `~/.gg`, except
-  when a test needs a throwaway copy in a temp folder.
+- Read, change or delete anything in `~/Roamies` (or, before his move, `~/Documents/roamies-pi` and
+  `~/.gg/sidekick`), the notes vault, `~/.pi` or `~/.gg`, except when a test needs a throwaway copy in a temp folder.
 - Start pi with a real task, or sign in to anything, without asking.
 - Change the model's prompt rules in `sidekick.mjs` beyond what the task needs.
 - Refactor, rename or reformat code the task does not require.
