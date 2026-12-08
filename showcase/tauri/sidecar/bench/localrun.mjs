@@ -48,8 +48,9 @@ export const fill = smallFill(PERSONA);
  *  row and each set's line; signal: stops between tasks.
  *  Round 3, item 3, step 4: chat(body, signal) and model in place of the server at address (Venice's route, the same
  *  lite request and stand-in tools; route names the rows); stop() → true ends the run before the next task.
+ *  more: tools added to the lite set that end the request as an action (bench/venicetools.mjs, TOOLS=actions).
  *  → { model, live, rows, stopped } */
-export async function runLocal({ address, names, tasks = new Set(), warm = true, fetchImpl = fetch, onBody = null, log = () => {}, signal = null, chat = null, model: given = null, route = 'local', stop = () => false } = {}) {
+export async function runLocal({ address, names, tasks = new Set(), warm = true, fetchImpl = fetch, onBody = null, log = () => {}, signal = null, chat = null, model: given = null, route = 'local', stop = () => false, more = [] } = {}) {
   const name = 'Office';
   const facts = { open: 14, today: 3, week: 6, overdue: 1, none: 4, plan: [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }] };
   const DUE = { k3f9: { ms: at(25, 0), dayOnly: true }, p2x7: { ms: at(27, 0), dayOnly: true } };
@@ -111,7 +112,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       const text = filled ?? said;
       const send = async (words, history) => {
         const run = createLiteRunner({ tool, todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
-        return liteRequest({ chat: (body) => { onBody?.(body); return chat ? chat(body, signal) : chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id] });
+        return liteRequest({ chat: (body) => { onBody?.(body); return chat ? chat(body, signal) : chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more });
       };
       let out = await send(text), first = null;
       if (set === 'L') { if (out.learn) shapeList = addShape(shapeList, out.learn, NOW + k); if (out.shape && ['yes', 'no'].includes(out.shape.answer)) shapeList = shapeAnswered(shapeList, out.shape.id, out.shape.answer === 'yes', NOW + k).shapes; }

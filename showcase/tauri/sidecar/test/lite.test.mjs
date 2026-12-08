@@ -54,6 +54,14 @@ const PLAN = [{ todo: 'k3f9', title: 'Budget review', start: at(25, 10), minutes
   await go('Schedule 45 minutes for the grant report draft tomorrow at 11.', 'schedule_block', { todo: 'grant report draft' });
   assert.deepEqual(seen.pop(), ['schedule_block', { todo: 'p2x7', date: 'tomorrow', start: '11:00', minutes: 45 }]);
   assert.deepEqual(await go('Book the thesis chapter for Friday.', 'schedule_block', { todo: 'thesis chapter' }), { ask: 'What time? For how long? Nothing was changed.' });
+  // Round 3 (Venice's bench, W2 and W3): his whole sentence as a new block's title: his times are still read, and the
+  // title is its own words
+  await go('Block Monday from 10 to 12 for the figure revisions.', 'schedule_block', { todo: 'Block Monday from 10 to 12 for the figure revisions' });
+  assert.deepEqual(seen.pop(), ['schedule_block', { title: 'figure revisions', date: 'monday', start: '10:00', end: '12:00' }]);
+  await go('Book half an hour for the email backlog tomorrow at 4.', 'schedule_block', { todo: 'Book half an hour for the email backlog tomorrow at 4' });
+  assert.deepEqual(seen.pop(), ['schedule_block', { title: 'email backlog', date: 'tomorrow', start: '16:00', minutes: 30 }]);
+  await go('Book an hour for the Friday seminar prep tomorrow at 3.', 'schedule_block', { todo: 'Friday seminar prep' });
+  assert.deepEqual(seen.pop(), ['schedule_block', { title: 'Friday seminar prep', date: 'tomorrow', start: '15:00', minutes: 60 }], 'a title with a day in it that isn\'t his time: as it is');
   await go('Move the grant report draft from 3 to half past four.', 'move_block', { todo: 'grant report draft' });
   assert.deepEqual(seen.pop(), ['move_block', { todo: 'p2x7', start: '16:30' }], 'the block at 3 starts at half past four');
   await go('Move the 3 o\'clock from 3 to 5.', 'move_block', { todo: 'the 3 o\'clock' }); assert.deepEqual(seen.pop(), ['move_block', { todo: 'p2x7', start: '17:00' }], 'no title: the only block there');
@@ -326,6 +334,14 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   // any other app is still opened as before
   ({ out } = await req('Open Safari.', []));
   assert.deepEqual(seen.pop(), ['open', { app: 'Safari' }]); assert.equal(out.action, undefined);
+  // Venice's tools as proposed (2026-12-09, the bench's TOOLS=actions): more tools end the request as an action, and
+  // are sent only when given; without them a call to one is refused as before
+  const { ACTION_TOOLS } = await import('../bench/venicetools.mjs');
+  ({ out, f } = await req('Have I missed anything while I was out?', [{ calls: [['whats_waiting', {}]] }], { more: ACTION_TOOLS }));
+  assert.deepEqual([out.by, out.action, seen.length, f.bodies.length], ['action', 'whats_waiting', 0, 1]);
+  assert.deepEqual(f.bodies[0].tools.map((t) => t.function.name), [...LITE_NAMES, 'whats_waiting', 'self_check', 'review_day', 'what_left', 'stand_down', 'close_mission_control']);
+  ({ out, f } = await req('Have I missed anything while I was out?', [{ calls: [['whats_waiting', {}]] }, { content: 'Nothing.' }]));
+  assert.deepEqual([out.action, out.calls[0].ok, f.bodies[0].tools.length], [undefined, false, LITE_NAMES.length]);
 }
 
 // ---- turn 3: the claim check's narrowing; no change asked, a reply is replaced only for a change claimed now
