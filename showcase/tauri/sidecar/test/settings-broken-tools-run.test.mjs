@@ -10,6 +10,9 @@
 //     refusal. One that takes out a setting that protects nothing (closingReply) says nothing.
 //   - A pi task approved before the file broke finishes while it is broken: no summary or update is requested; the
 //     line, then pi's reply; nothing uncaught.
+// The sidecar's clock is fixed (test/runclock.mjs), so the hour of the run can't matter. No fixed sleeps (the owner,
+// 2026-12-07): a save is waited for by its settings_seen line, the stand-in pi finishes when the test says so, and a
+// check that something didn't happen is made once the log is quiet.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,16 +21,16 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar } from './runclock.mjs';
+import { activityLog, count } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 5 * 60_000) await sleep(left + 30_000); }
+const clock = fixedClock();
 const GIT = '/usr/bin/git';
 const REFUSE = 'I won\'t act on requests until it\'s fixed.';
 const isLine = (t) => typeof t === 'string' && t.startsWith('Your settings file isn\'t valid JSON') && t.endsWith(REFUSE);
 
-// The stand-in pi: a few steps over about 8 s, then its reply.
+// The stand-in pi: it reads, says so in ~/pi-reading, waits for ~/pi-go from the test, writes, then replies.
 const PI = `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv.slice(2);
@@ -38,14 +41,16 @@ const step = (toolName, a, act = () => {}) => { const id = 'c' + (++n); out({ ty
 out({ type: 'session', version: 3, id: 'sess-run', cwd: process.cwd() });
 out({ type: 'agent_start' });
 step('read', { path: 'results.csv' });
-setTimeout(() => {
+const home = process.env.HOME;
+fs.writeFileSync(home + '/pi-reading', '');
+const go = setInterval(() => {
+  if (!fs.existsSync(home + '/pi-go')) return;
+  clearInterval(go);
   step('write', { path: 'report.md', content: 'r' }, () => fs.writeFileSync('report.md', 'r\\n'));
-  setTimeout(() => {
-    out({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'The report is in report.md.' }], stopReason: 'stop' } });
-    out({ type: 'agent_settled', aborted: false });
-    process.exit(0);
-  }, 4000);
-}, 4000);
+  out({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'The report is in report.md.' }], stopReason: 'stop' } });
+  out({ type: 'agent_settled', aborted: false });
+  process.exit(0);
+}, 100);
 `;
 
 async function run(route) {
@@ -123,7 +128,7 @@ async function run(route) {
 
   const out = [];
   const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-  const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+  const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => {
     let m; try { m = JSON.parse(l); } catch { return; }
     out.push({ at: Date.now(), m });
@@ -146,10 +151,12 @@ async function run(route) {
   }
   const breakFile = async () => { const from = out.length; fs.writeFileSync(file, good.replace('"Messages"\n', '"Messages",\n')); await waitFor(() => said(from).some(isLine), 6000, 'the line after the broken save'); };
   const mend = async () => { const from = out.length; fs.writeFileSync(file, good); await waitFor(() => said(from).includes('Your settings can be read again.'), 6000, 'mended'); };
+  /** Writes the settings file and waits until the sidecar has seen the save. */
+  const save = async (text) => { const n = count(await log.settled(), / settings_seen \{/g); fs.writeFileSync(file, text); await waitFor((t) => count(t, / settings_seen \{/g) > n, 10_000, 'the save seen'); };
   let timer = null;
   const result = {};
   try {
-    await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+    await started(log, tell); beat(); timer = setInterval(beat, 1000);
     // a conversation to close
     let from = await typed('Hello there');
     await waitFor(() => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'done'), 20_000, 'the first reply');
@@ -158,7 +165,7 @@ async function run(route) {
     from = await typed('Note that the plate scans arrive Friday');
     await waitFor(() => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'error' && isLine(m.e.message)), 20_000, 'the request ends with the line');
     const atEnd = sent().length;
-    await sleep(3000);
+    await log.settled();
     assert.equal(sent().length, atEnd, 'no further request to the model');
     const refusedTools = [...(await log.settled()).matchAll(/ settings_tool_refused \{"tool":"(\w+)"\}/g)].map((m) => m[1]);
     assert.ok(refusedTools.length >= 1 && refusedTools.every((t) => ['write_note', 'remember_commitment'].includes(t)), `${route}: refused: ${refusedTools}`);
@@ -176,7 +183,7 @@ async function run(route) {
       const memBefore = bodies.filter((b) => /pick out what to remember/.test(b)).length;
       tell({ type: 'menu', id: 'new' });
       await waitFor((t) => / memory_later \{"why":"new"\}/.test(t), 4000, 'the memory pass kept for later');
-      await sleep(1500);
+      await log.settled();
       assert.equal(bodies.filter((b) => /pick out what to remember/.test(b)).length, memBefore, 'not made while broken');
       await mend();
       await waitFor(() => bodies.filter((b) => /pick out what to remember/.test(b)).length === memBefore + 1, 8000, 'made once readable');
@@ -188,25 +195,29 @@ async function run(route) {
       const NOTICE = 'findDrives was taken out of settings.json, so it now takes its default: true.';
       await waitFor(() => said(from).includes(NOTICE), 6000, 'the notice');
       await waitFor((t) => / settings_removed \{"names":\["findDrives"\]\}/.test(t), 2000, 'logged (the log is written after, asynchronously)');
-      await sleep(3000);
+      await log.settled();
       assert.equal(said(from).filter((t) => t === NOTICE).length, 1, 'once');
       assert.ok(!said(from).some(isLine) && !said(from).some((t) => /wrong value/.test(t)), 'no refusal');
       // put back, then a setting that protects nothing taken out: nothing said
-      fs.writeFileSync(file, good); await sleep(3000);
+      await save(good);
+      await log.settled();
       from = out.length;
-      fs.writeFileSync(file, without('closingReply')); await sleep(4500);
+      await save(without('closingReply'));
+      await log.settled();
       assert.deepEqual(said(from), [], 'nothing said for a setting that protects nothing');
-      fs.writeFileSync(file, good); await sleep(3000);
+      await save(good);
 
       // ---- a pi task approved before the file broke finishes while it is broken
       from = await typed('Write the report from results.csv');
       await waitFor(() => page(from).some((m) => m.kind === 'ask' && /^Send to pi\?/.test(m.placeholder ?? '')), 20_000, 'the Send bubble');
       tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && /^Send to pi\?/.test(m.placeholder ?? '')).id, text: 'Send' });
       await waitFor((t) => / pi_start /.test(t), 10_000, 'pi started');
-      await sleep(1000);
-      const sideBefore = bodies.filter((b) => /coding agent, (is working|has stopped working)/.test(b)).length;
+      await waitFor(() => fs.existsSync(path.join(home, 'pi-reading')), 10_000, 'pi under way');
       from = out.length;
       fs.writeFileSync(file, good.replace('"Messages"\n', '"Messages",\n'));
+      await waitFor(() => said(from).some(isLine), 10_000, 'the line: the broken file seen');
+      const sideBefore = bodies.filter((b) => /coding agent, (is working|has stopped working)/.test(b)).length; // from here on, none
+      fs.writeFileSync(path.join(home, 'pi-go'), '');
       await waitFor((t) => / pi_end /.test(t), 20_000, 'pi finished');
       await waitFor(() => said(from).some((t) => /^Here's what pi came back with/.test(t)), 8000, 'pi\'s reply on screen');
       const order = said(from);
@@ -223,12 +234,13 @@ async function run(route) {
     console.log(`  ${route}: tool calls refused ${result.refused.join(', ')}${route === 'api' ? '; the memory pass made once readable; the removed-setting notice; pi finished while broken' : ''}`);
   } finally {
     clearInterval(timer);
-    try { side.kill('SIGKILL'); } catch { /* gone */ }
+    await stopSidecar(side);
     server.close();
     fs.rmSync(home, { recursive: true, force: true });
   }
 }
 await run('api');
 await run('cc');
+clock.done();
 console.log('settings breaking while something is under way, the sidecar run: passed');
 process.exit(0);

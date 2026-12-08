@@ -21,6 +21,8 @@ pub(crate) const TEST_ONLY_ENV: &[&str] = &[
     "ROAMIES_TEST_STUCK",
     // Local-only build (the owner's second queue, item 6): the bench's clock (sidecar/bench/clock.mjs, which the app never loads).
     "BENCH_NOW",
+    // 2026-12-07 (the owner: run tests independent of the hour and of a busy Mac): where a run test asks that clock to jump.
+    "BENCH_NOW_FILE",
 ];
 /// Cleared in release builds only: the Linux smoke test in CI runs the debug app in a throwaway data folder.
 /// ROAMIES_DATA_DIR moves all of Roamies' data and keeps the keys in a plain test file instead of the keychain.

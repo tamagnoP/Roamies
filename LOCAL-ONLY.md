@@ -3310,7 +3310,7 @@ request fails with a network error before any reply; and in private mode. A slow
   unbundled sidecar and compiled out of the bundle; the owner, 2026-12-02: a test never holds or reaches the real
   127.0.0.1:3876, so the run tests give a stand-in's port, or 1 where nothing listens; a bundled sidecar, which
   ignores it, is started with `test/nospport.mjs` loaded first, which refuses its connections to 3876 and listening
-  on it: `netguard-run` and `bench/relay.mjs`, checked by `standins.test.mjs`), `BENCH_NOW` (the bench's clock, read only by `bench/clock.mjs`, which the app never loads); `ROAMIES_DATA_DIR` in release builds; `ROAMIES_SESSION` and `ROAMIES_LAUNCH` outside
+  on it: `netguard-run` and `bench/relay.mjs`, checked by `standins.test.mjs`), `BENCH_NOW` and `BENCH_NOW_FILE` (the bench's clock and where a run test asks it to jump, read only by `bench/clock.mjs`, which the app never loads); `ROAMIES_DATA_DIR` in release builds; `ROAMIES_SESSION` and `ROAMIES_LAUNCH` outside
   Linux), and reads `ROAMIES_NODE` in debug builds only. `bench/realrun.sh` therefore runs a debug bundle.
   Since 2026-11-27 19:01 (the owner) it also takes out, for the sidecar and every helper (`clean_env`), `NODE_OPTIONS`,
   `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` in both cases, `NODE_EXTRA_CA_CERTS`,
@@ -3382,9 +3382,10 @@ request fails with a network error before any reply; and in private mode. A slow
     on Claude's route (the real sidecar in a throwaway home, with stand-ins for Super Productivity and for `open`, so
     no app is started; a stand-in Anthropic unless `REAL=1`, which signs in through the claude program and stops at
     `MAX` requests, 40 by default). Per task: right, asked, saved wrong or a miss, the tokens and the times.
-  - `clock.mjs`: loaded with `node --import` only by `both.mjs` and `test/selfcheck-run.test.mjs` (a fixed day, so
-    the hour of the run can't matter) into the sidecar they start, so the given day is "now" there. `BENCH_NOW` is on
-    `TEST_ONLY_ENV` all the same.
+  - `clock.mjs`: loaded with `node --import` only by `both.mjs` and the run tests (through `test/runclock.mjs`: a
+    fixed day, so the hour of the run can't matter) into the sidecar they start, so the given day is "now" there. A
+    run test can move it on: it writes the time in the file `BENCH_NOW_FILE` names and sends `SIGUSR2`; the clock
+    reads it and deletes the file (2026-12-07). `BENCH_NOW` and `BENCH_NOW_FILE` are on `TEST_ONLY_ENV` all the same.
   - The voice helper's bench: `voice/bench.swift` is compiled only with `-D ROAMIES_BENCH`, which `build.rs` passes
     only in debug builds, into a separate binary, `src-tauri/target/voice-bench/roamies-voice-bench`, never into
     `binaries/`, so no helper Roamies starts or bundles has it, debug or release. `--bench-status` reads the speech

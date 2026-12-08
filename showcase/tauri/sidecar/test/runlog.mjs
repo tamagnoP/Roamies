@@ -88,3 +88,27 @@ export function ledgerOf(dir) {
     settledText: quiet,
   };
 }
+/** Any other file the sidecar writes after a promise (memory.json, state.json, a session, a daily note: store.mjs's
+ *  writeJson, the vault): read only by waiting, as the log (the owner, 2026-12-07: mask-run read a session before the
+ *  fold was saved in it). read: () → its text ('' while it isn't there); what: its name in a failure. */
+export function fileOf(read, name = 'the file') {
+  const text = () => { try { return read() ?? ''; } catch { return ''; } };
+  return {
+    /** Waits until ok(text) holds, ms at most; → the text. */
+    async waitFor(ok, ms, what) {
+      const t0 = Date.now();
+      let t = text();
+      while (!ok(t) && Date.now() - t0 < ms) { await sleep(100); t = text(); }
+      assert.ok(ok(t), `${what} (${name}: ${t.slice(-300)})`);
+      return t;
+    },
+    /** Waits until re is in it. */
+    has(re, what = String(re), ms = 10_000) { return this.waitFor((t) => re.test(t), ms, what); },
+    /** Waits until it is JSON for which ok(the parsed value) holds; → the value. */
+    async json(ok, what, ms = 10_000) {
+      const parse = (t) => { try { return JSON.parse(t); } catch { return undefined; } };
+      const t = await this.waitFor((x) => { const j = parse(x); return j !== undefined && !!ok(j); }, ms, what);
+      return parse(t);
+    },
+  };
+}

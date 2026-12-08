@@ -13,14 +13,13 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog, count } from './runlog.mjs';
+import { fixedClock, started, stopSidecar } from './runclock.mjs';
+import { activityLog, count, fileOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// A fixed clock (bench/clock.mjs, LESSONS): Wednesday 25 November 2026, 14:05, going on at its normal pace, so "Monday" is
-// never "tomorrow" and no midnight is crossed (round 3, item 1: it failed on a Sunday).
-const CLOCK = new URL('../bench/clock.mjs', import.meta.url).pathname, NOW = new Date(2026, 10, 25, 14, 5).getTime(), T0 = Date.now();
-const clockNow = () => NOW + (Date.now() - T0);
+// A fixed clock (test/runclock.mjs, LESSONS): Wednesday 25 November 2026, 14:05, going on at its normal pace, so "Monday"
+// is never "tomorrow" and no midnight is crossed (round 3, item 1: it failed on a Sunday). No fixed sleeps (2026-12-07).
+const clock = fixedClock(), clockNow = clock.now;
 
 /** A stand-in for Anthropic's messages API, streamed: the newest words choose the reply (text, tool calls, or both). */
 async function standIn() {
@@ -81,7 +80,7 @@ fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['--import', CLOCK, 'sidekick.mjs'], { cwd: SIDECAR, env: { ...env, BENCH_NOW: String(clockNow()) }, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -93,7 +92,6 @@ const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.t
 const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const keeps = (from) => page(from).filter((m) => m.kind === 'keep').map((m) => m.on);
 const log = activityLog(path.join(home, '.gg', 'sidekick'));
-const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
 const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const done = (t, n) => count(t, / request_done \{/g) >= n;
@@ -106,16 +104,17 @@ async function typed(text) {
 }
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1500);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
   const sir = '(?:, sir)?';
-  const item = (text) => mem().commitments.find((c) => c.text === text);
+  const memory = fileOf(() => fs.readFileSync(memFile, 'utf8'), 'memory.json');
+  const item = async (text, ok = () => true, what = text) => (await memory.json((j) => j.commitments.some((c) => c.text === text && ok(c)), what)).commitments.find((c) => c.text === text);
 
   // ---- a reminder read whole: made by code, no request
   let from = await typed('Remind me in 20 minutes to call Anna.');
   await waitFor(() => said(from).length > 0, 8000, 'code\'s line');
   assert.match(said(from)[0], new RegExp(`^I'll remind you to call Anna (?:tomorrow )?at \\d\\d:\\d\\d${sir}\\.$`), said(from).join(' | '));
-  assert.equal(item('call Anna')?.kind, 'reminder'); assert.ok(Math.abs(item('call Anna').due - (clockNow() + 20 * 60_000)) < 3 * 60_000, 'in 20 minutes');
+  { const anna = await item('call Anna', (c) => c.kind === 'reminder', 'the reminder saved'); assert.ok(Math.abs(anna.due - (clockNow() + 20 * 60_000)) < 3 * 60_000, 'in 20 minutes'); }
   await log.has(/ code_did \{"tool":"remember_commitment","by":"code","ok":true,"args":\{"due":"[\d:T-]+","kind":"reminder"\}\}/);
   assert.equal(anthropic.bodies.length, 0, 'no request');
 
@@ -123,11 +122,11 @@ try {
   from = await typed('Add a to-do: buy milk by Friday.');
   await waitFor(() => said(from).length > 0, 8000, 'code\'s line');
   assert.match(said(from)[0], /^Saved "Buy milk", due (?:on )?Friday/, said(from).join(' | '));
-  assert.equal(new Date(item('Buy milk').due).getDay(), 5);
+  await item('Buy milk', (c) => new Date(c.due).getDay() === 5, 'due on Friday');
   from = await typed('It\'s due on Monday.');
   await waitFor(() => said(from).length > 0, 8000, 'code\'s line');
   assert.match(said(from)[0], /^"Buy milk" is now due (?:on )?Monday/, said(from).join(' | '));
-  assert.equal(new Date(item('Buy milk').due).getDay(), 1);
+  await item('Buy milk', (c) => new Date(c.due).getDay() === 1, 'due on Monday');
   await log.has(/ which_by_code \{"action":"due","how":"it","asked":false\}/);
   assert.equal(anthropic.bodies.length, 0, 'no request');
 
@@ -135,7 +134,7 @@ try {
   from = await typed('Open Zotero.');
   await waitFor(() => fs.existsSync(opened) && /Zotero/.test(fs.readFileSync(opened, 'utf8')), 8000, 'opened');
   assert.equal(anthropic.bodies.length, 0, 'no request');
-  await sleep(1000);
+  await log.settled();
 
   // ---- a title two to-dos share: asked with buttons, no title spoken; the pick changes that one only
   from = await typed('Make the poster due on Friday.');
@@ -150,7 +149,7 @@ try {
   await log.has(/ which_by_code \{"action":"due","how":"title","asked":true\}/);
   await log.has(/ which_answer \{"by":"pick"\}/);
   assert.equal(anthropic.bodies.length, 0, 'no request');
-  await sleep(1000);
+  await log.settled();
 
   // ---- typed while it asks, not an answer: dropped, and the words are a request
   from = await typed('Take the poster off my calendar.');
@@ -162,10 +161,11 @@ try {
     assert.match(t, /What is the capital of Peru\?/); assert.doesNotMatch(t, /poster/i); }
 
   assert.doesNotMatch(await log.settled(), /Anna|milk|poster|Zotero|Peru/i, 'no words in the log');
-  { const use = state().toolUse; assert.equal(use.remember_commitment.code, 2); assert.equal(use.update_commitment.code, 2); assert.equal(use.open.code, 1); }
+  await fileOf(() => fs.readFileSync(path.join(dir, 'state.json'), 'utf8'), 'state.json').json((j) => j.toolUse?.remember_commitment?.code === 2 && j.toolUse?.update_commitment?.code === 2 && j.toolUse?.open?.code === 1, 'the tools\' use counted');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
+  clock.done();
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

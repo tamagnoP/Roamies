@@ -8,6 +8,9 @@
 //   3. With company on, a reminder comes due: the greeting is shown in full and company's neutral line is spoken.
 //   4. Nothing happens: nothing is said, logged "nothing".
 // The log has counts and one-word reasons only, never a title. No request reaches the stand-in.
+// The sidecar's clock is fixed (test/runclock.mjs): Wednesday 25 November 2026, 14:05, far from midnight and the day
+// turn; each reminder and the block come due when the test moves the clock on to them, so neither the hour nor a busy
+// Mac decides what is due in which absence (the owner, 2026-12-07). No fixed sleeps.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,12 +21,11 @@ import readline from 'node:readline';
 import { NEUTRAL } from '../company.mjs';
 import { SETTLE_SECONDS, welcomeLine } from '../welcome.mjs';
 import { keepErr } from './keeperr.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
 import { activityLog, count as times } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 8 * 60_000) await sleep(left + 30_000); }
-{ const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (m >= 3 * 60 + 50 && m < 4 * 60 + 10) await sleep((4 * 60 + 10 - m) * 60_000); } // away from the 04:00 day turn
+const clock = fixedClock();
 
 const bodies = [];
 const server = http.createServer((req, res) => { let raw = ''; req.on('data', (d) => { raw += d; }).on('end', () => { bodies.push(raw); res.writeHead(500); res.end(); }); });
@@ -41,11 +43,11 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${server.address().port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.briefings = {}; d.selfCheck.on = false; // clock-driven, off (LESSONS.md)
-  d.layingOut.minutesBefore = 1;
+  d.layingOut.minutesBefore = 10;
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-const T = Date.now();
-const DUE = { r1: T + 25_000, r2: T + 65_000, r3: T + 115_000 }, BLOCK = T + 82_000;
+const T = clock.now(), MIN = 60_000;
+const DUE = { r1: T + 20 * MIN, r2: T + 40 * MIN, r3: T + 55 * MIN }, BLOCK = T + 30 * MIN; // its laying-out line: 10 minutes before, with r1, and the block not started before the greeting
 const reminder = (id, text) => ({ id, text, due: DUE[id], createdAt: T, status: 'open', remindedAt: null, kind: 'reminder' });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true, actions: [{ id: 'kc1', at: new Date(T).toISOString(), todo: 'c1', title: 'Grant budget', start: BLOCK, minutes: 30 }] } }));
 fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [reminder('r1', 'Stretch'), reminder('r2', 'Water the plants'), reminder('r3', 'Call the clinic'), { id: 'c1', text: 'Grant budget', due: null, createdAt: T, status: 'open', remindedAt: null, kind: 'commitment' }] }));
@@ -53,7 +55,7 @@ fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -67,40 +69,42 @@ const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 let idle = 1;
 const beat = () => tell({ type: 'presence', idle, mic: false, net: true });
 const away = () => { idle = 1900; beat(); };
-const back = () => { idle = 1; beat(); return out.length; };
+const back = () => { idle = 0; beat(); return out.length; }; // input this moment: what came before it is in the absence
 const welcomes = () => said(0).filter((t) => t.startsWith('Welcome back.'));
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(3000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
 
   // 1. away: the reminder comes due, and the block's laying-out line waits in the queue
   away();
   await waitFor((t) => / away_seen \{\}\n/.test(t), 5000, 'the absence seen');
-  await waitFor((t) => times(t, / nudge \{/g) >= 1, 40_000, 'the first reminder');
-  await waitFor((t) => / quiet_queued \{"kind":"layingOut","why":"away"\}\n/.test(t), 40_000, 'the laying-out line, waiting');
+  await clock.jump(side, DUE.r1 + 1000);
+  await waitFor((t) => times(t, / nudge \{/g) >= 1, ticks(60), 'the first reminder'); // the reminders' timer: 60 s at most
+  await waitFor((t) => / quiet_queued \{"kind":"layingOut","why":"away"\}\n/.test(t), ticks(15), 'the laying-out line, waiting'); // the laying-out timer: every 15 s
   let from = back(); const t0 = Date.now();
   await waitFor(() => said(from).some((t) => t.startsWith('Welcome back.')), 20_000, 'the greeting');
   assert.ok(Date.now() - t0 >= (SETTLE_SECONDS - 1) * 1000, 'after the settle time');
   const l1 = welcomeLine({ reminders: [{ due: DUE.r1, text: 'Stretch' }], queued: 1 });
   assert.equal(said(from).find((t) => t.startsWith('Welcome back.')), l1.shown);
   await log.has(/ welcome_back \{"pi":0,"reminders":1,"queued":1\}\n/);
-  await waitFor(() => spokeChars(from).length > 0, 15_000, 'spoken');
-  assert.ok(Math.abs(spokeChars(from).at(-1) - l1.said.length) <= 8, `spoken (${spokeChars(from)} for ${l1.said.length})`);
-  await sleep(3000);
+  // (the reminder's own line may still be ending: the greeting's is the one of its length)
+  await waitFor(() => spokeChars(from).some((c) => Math.abs(c - l1.said.length) <= 8), 15_000, `spoken (${spokeChars(from)} for ${l1.said.length})`);
+  await log.settled();
   assert.equal(welcomes().length, 1, 'once per return');
 
   // 2. away again: a reminder comes due; he starts talking at once: dropped
   away();
   await waitFor((t) => times(t, / away_seen \{\}\n/g) === 2, 5000, 'the second absence');
-  await waitFor((t) => times(t, / nudge \{/g) >= 2, 40_000, 'the second reminder');
-  await sleep(2000);
+  await clock.jump(side, DUE.r2 + 1000);
+  await waitFor((t) => times(t, / nudge \{/g) >= 2, ticks(60), 'the second reminder');
+  await log.settled();
   from = back();
   tell({ type: 'voice_state', state: 'listening' });
   await waitFor((t) => / welcome_skipped \{"why":"busy"\}\n/.test(t), 20_000, 'dropped: he started talking');
   tell({ type: 'voice_state', state: 'idle' });
   assert.equal(welcomes().length, 1, 'not said');
-  await sleep(1500);
+  await log.settled();
 
   // 3. company on (typed), away, a reminder: the greeting shown in full, company's neutral line spoken
   const fromC = out.length;
@@ -108,24 +112,25 @@ try {
   await waitFor(() => page(fromC).some((m) => m.kind === 'ask' && m.bar), 3000, 'the ask field');
   tell({ type: 'answer', id: page(fromC).find((m) => m.kind === 'ask' && m.bar).id, text: 'Jarvis, we have company' });
   await waitFor((t) => / company \{"on":true/.test(t), 5000, 'company on');
-  await sleep(2500);
+  await log.settled();
   away();
   await waitFor((t) => times(t, / away_seen \{\}\n/g) === 3, 5000, 'the third absence');
-  await waitFor((t) => times(t, / nudge \{/g) >= 3, 60_000, 'the third reminder');
-  await sleep(3000);
+  await clock.jump(side, DUE.r3 + 1000);
+  await waitFor((t) => times(t, / nudge \{/g) >= 3, ticks(60), 'the third reminder');
+  await log.settled();
   from = back();
   await waitFor(() => said(from).some((t) => t.startsWith('Welcome back.')), 20_000, 'the greeting, with company');
   const l3 = welcomeLine({ reminders: [{ due: DUE.r3, text: 'Call the clinic' }] });
   assert.equal(said(from).find((t) => t.startsWith('Welcome back.')), l3.shown, 'shown in full');
-  await waitFor(() => spokeChars(from).length > 0, 15_000, 'spoken');
   const n = NEUTRAL.welcome;
-  assert.ok([n.length, n.replace(/\.$/, ', sir.').length].includes(spokeChars(from).at(-1)), `"${n}" spoken (${spokeChars(from)})`);
-  await sleep(1500);
+  await waitFor(() => spokeChars(from).some((c) => [n.length, n.replace(/\.$/, ', sir.').length].includes(c)), 15_000, `"${n}" spoken (${spokeChars(from)})`);
+  assert.ok(!spokeChars(from).some((c) => Math.abs(c - l3.said.length) <= 8), `the greeting itself not spoken (${spokeChars(from)})`);
+  await log.settled();
 
   // 4. away, nothing happens: nothing said
   away();
   await waitFor((t) => times(t, / away_seen \{\}\n/g) === 4, 5000, 'the fourth absence');
-  await sleep(2000);
+  await log.settled();
   from = back();
   await waitFor((t) => / welcome_skipped \{"why":"nothing"\}\n/.test(t), 20_000, 'nothing to say');
   assert.ok(!said(from).some((t) => t.startsWith('Welcome back.')));
@@ -136,7 +141,8 @@ try {
   assert.equal(bodies.length, 0, 'nothing sent to a model');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
+  clock.done();
   server.close();
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

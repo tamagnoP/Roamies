@@ -9,12 +9,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { activityLog, count, ledgerOf, SETTLE_MS } from './runlog.mjs';
+import { spawn } from 'node:child_process';
+import { activityLog, count, fileOf, ledgerOf, SETTLE_MS } from './runlog.mjs';
+import { SETS_DAY, fixedClock, stopSidecar } from './runclock.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const read = (rel) => fs.readFileSync(path.join(SIDECAR, rel), 'utf8');
 const files = fs.readdirSync(path.join(SIDECAR, 'test')).filter((f) => f.endsWith('.mjs') && f !== 'runlog.mjs').map((f) => `test/${f}`);
-const starters = files.filter((f) => /spawn\(process\.execPath, \[(?:\.\.\.pre, |'--import', CLOCK, )?(?:'sidekick\.mjs'|script)\]/.test(read(f)));
+const starters = files.filter((f) => /spawn\(process\.execPath, (?:\[(?:\.\.\.pre, |'--import', CLOCK, )?(?:'sidekick\.mjs'|script)\]|clock\.args\(\))/.test(read(f)));
+for (const name of ['quiet-run', 'welcome-run', 'onecall-run']) assert.ok(starters.includes(`test/${name}.test.mjs`), `${name}, on the fixed clock, is found`);
 assert.ok(starters.length >= 25, `the run tests that start the sidecar are found (${starters.length})`);
 const LOGS_DIR = /(?:[,(]\s*'logs'\s*\))|(?:\/logs\b)|logText/;
 for (const f of starters) {
@@ -72,7 +75,43 @@ try {
   setTimeout(() => fs.appendFileSync(lf, `${JSON.stringify({ kind: 'briefing', where: 'provider' })}\n`), 150);
   assert.equal((await led.settled()).length, 2);
   await assert.rejects(led.has((l) => l.kind === 'pi', 'a pi line', 300), (e) => /^a pi line \(the ledger: request\/provider \/ briefing\/provider\)/.test(e.message));
+
+  // any other file the sidecar writes after a promise: found by waiting (fileOf)
+  const other = path.join(dir, 'state.json'), f = fileOf(() => fs.readFileSync(other, 'utf8'), 'state.json');
+  setTimeout(() => fs.writeFileSync(other, '{"briefings":{"morning":true}}'), 300);
+  assert.deepEqual(await f.json((j) => j.briefings?.morning, 'the morning given'), { briefings: { morning: true } });
+  await assert.rejects(f.has(/evening/, 'the evening given', 300), (e) => /^the evening given \(state\.json: \{"briefings"/.test(e.message));
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
+}
+
+// The owner, 2026-12-07: the run tests that failed once and passed on a rerun since round 2 began are made independent
+// of the hour and of a busy Mac: a fixed clock (test/runclock.mjs), waits for log lines, messages and files, and no
+// fixed sleeps or waits for a time of day (LESSONS.md).
+const ROBUST = ['settings-broken-tools-run', 'welcome-run', 'selfcheck-run', 'mask-run', 'nomodel-run', 'quiet-run', 'onecall-run'];
+for (const name of ROBUST) {
+  const t = read(`test/${name}.test.mjs`);
+  assert.match(t, /from '\.\/runclock\.mjs'/, `${name}: test/runclock.mjs`);
+  assert.match(t, /spawn\(process\.execPath, clock\.args\(\), \{ cwd: SIDECAR, env: clock\.env\(env\)/, `${name}: the sidecar on the fixed clock`);
+  assert.doesNotMatch(t, /\bsleep\(|setTimeout\(r, \d|getHours\(\) \* 60/, `${name}: no fixed sleep, no wait for a time of day`);
+  assert.doesNotMatch(t, /side\.kill\('SIGKILL'\)/, `${name}: stopped by stopSidecar`);
+}
+// the fixed clock: the sets' day in the sidecar; a jump is made and acknowledged; each start goes on from the last
+{
+  const clock = fixedClock();
+  const asked = [];
+  const child = spawn(process.execPath, [...clock.args('-e'), "process.stdin.on('data', () => process.stdout.write(Date.now() + '\\n'));"], { env: clock.env(process.env), stdio: ['pipe', 'pipe', 'inherit'] });
+  child.stdout.on('data', (d) => asked.push(...String(d).trim().split('\n').map(Number)));
+  const ask = async () => { const n = asked.length; child.stdin.write('\n'); const t0 = Date.now(); while (asked.length === n && Date.now() - t0 < 10_000) await new Promise((r) => setTimeout(r, 20)); return asked.at(-1); };
+  assert.ok(Math.abs((await ask()) - SETS_DAY) < 10_000, 'the sets\' day');
+  await clock.jump(child, SETS_DAY + 3600_000);
+  assert.ok(Math.abs((await ask()) - (SETS_DAY + 3600_000)) < 5000, 'moved on an hour');
+  assert.ok(Math.abs(clock.now() - (SETS_DAY + 3600_000)) < 5000, 'the test\'s own reckoning with it');
+  await assert.rejects(clock.jump(child, SETS_DAY), /only goes on/);
+  assert.equal(clock.dayKey(new Date(2026, 10, 26, 3, 59).getTime()), '2026-11-25', 'before the day turn: the day before');
+  assert.equal(clock.dayKey(SETS_DAY, -1), '2026-11-24');
+  await stopSidecar(child, 2000);
+  assert.ok(child.exitCode !== null || child.signalCode !== null, 'stopped');
+  clock.done();
 }
 console.log('run tests read the activity log and the ledger through runlog.mjs: passed');

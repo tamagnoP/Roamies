@@ -324,3 +324,24 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   conversation's: a settings change reaches the tool list only at the next new conversation.
 - **Do differently:** to change what the model sees, change `rawInputSchema`, and make the check keep the new field
   (`wordQuestionTools` in `sidekick.mjs`); a run test that turns such a setting on starts a new conversation first.
+
+## Run tests that failed once and passed on a rerun, each fixed one at a time (since round 2, 2026-12-03 to 2026-12-07)
+
+- **What went wrong:** since round 2 began, eight run tests failed once in `test:all` and passed when run again:
+  `settings-broken-tools-run` and `welcome-run` (a log line read too early, 2026-12-03), `selfcheck-run` (across
+  midnight, 2026-12-05; on a busy Mac, 2026-12-07), `mask-run` (the ledger read too early, 2026-12-05; a session read
+  before the fold was saved in it, 2026-12-07), `nomodel-run` (on a Sunday, 2026-12-06), `quiet-run` (a check-in not
+  queued in time, 2026-12-07) and `onecall-run` (the evening briefing late, 2026-12-07). `mission-run`'s failure on
+  2026-12-07 was not one of them: its count of catalogue rows was out of date, and it failed every time until fixed.
+- **Why:** each fix covered the one check that failed. The tests still read the Mac's clock, waited for a time of day
+  ("not within 5 minutes of midnight"), slept a fixed time before a check, read a file the sidecar writes after a
+  promise, and gave a timer barely more than one period. Two of them set due times 30 s apart with a 30 s timer, so
+  which item was due when depended on how fast the Mac ran.
+- **Do differently:** a run test starts the sidecar through `test/runclock.mjs`: a fixed clock (Wednesday
+  25 November 2026, 14:05), moved on by the test (`jump`, through `BENCH_NOW_FILE` and `SIGUSR2`) when something must
+  come due, never by waiting for it; `started()` for the start line instead of a sleep; `stopSidecar()`; and `ticks()`
+  (two periods and 30 s more) for any wait on a timer. Every file the sidecar writes after a promise is read through
+  `fileOf` (test/runlog.mjs), and a check that something didn't happen is made on `log.settled()`. A wait needs a line
+  to wait for: a save of settings.json now logs `settings_seen`, and a stand-in that must finish later waits for a
+  file the test writes. `runlog.test.mjs` holds the seven tests to this (no `sleep(`, no wait for a time of day, the
+  fixed clock). `test:all` then passed three times in a row (EXIT 0 each, 205 tests, about 44 minutes each).

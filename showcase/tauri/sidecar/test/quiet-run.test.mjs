@@ -8,6 +8,9 @@
 //     with its reason in the log;
 //   - a typed request: after its reply the queue is given, soonest first; "still on it" is said, and the other is
 //     clicked done; the daily note has its lines, and the log no titles.
+// The sidecar's clock is fixed (test/runclock.mjs): Wednesday 25 November 2026, 14:05; each to-do comes due when the
+// test moves the clock on to it, so neither the hour nor a busy Mac decides what is due when (the owner, 2026-12-07:
+// it failed once, its first check-in not queued in time). No fixed sleeps: it waits for log lines and messages.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -15,10 +18,11 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { activityLog, fileOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clock = fixedClock();
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'quiet-run-')));
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const dir = path.join(home, 'Documents', 'roamies-pi');
@@ -33,15 +37,15 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-const T = Date.now();
+const T = clock.now(), DUE = { c1: T + 15 * 60_000, c3: T + 30 * 60_000, c4: T + 45 * 60_000 }; // all within the hour of the budget
 const todo = (id, text, due) => ({ id, text, due, createdAt: T, status: 'open', remindedAt: null, kind: 'commitment' });
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, commitments: [todo('c1', 'Call the dentist', T + 40_000), todo('c3', 'Book the lab', T + 70_000), todo('c4', 'Send the forms', T + 100_000)], facts: [] }));
+fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, commitments: [todo('c1', 'Call the dentist', DUE.c1), todo('c3', 'Book the lab', DUE.c3), todo('c4', 'Send the forms', DUE.c4)], facts: [] }));
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
 
 const out = [];
 let side = null, presence = { idle: 1, mic: false };
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push({ at: Date.now(), m });
@@ -63,20 +67,19 @@ async function typed(text) {
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
 }
 try {
-  await sleep(2500);
-  tell({ type: 'ui_ready' });
+  await started(log, tell);
 
   // the deadlines at risk: the hour's one thing said unasked
-  await waitFor((t) => / deadline_at_risk_said /.test(t), 45_000, 'the deadlines at risk are said');
+  await waitFor((t) => / deadline_at_risk_said /.test(t), ticks(30), 'the deadlines at risk are said'); // the check-ins' timer: every 30 s
   const risk = page().find((m) => m.kind === 'say' && /has no time planned/.test(m.text));
-  assert.equal(risk.text.replace(', sir.', '.'), ['Call the dentist', 'Book the lab', 'Send the forms'].map((t, i) => `${t} is due today at ${hm(T + [40, 70, 100][i] * 1000)} and has no time planned before then.`).join('\n'));
+  assert.equal(risk.text.replace(', sir.', '.'), ['Call the dentist', 'Book the lab', 'Send the forms'].map((t, i) => `${t} is due today at ${hm([DUE.c1, DUE.c3, DUE.c4][i])} and has no time planned before then.`).join('\n'));
   assert.doesNotMatch(await log.settled(), / quiet_queued /);
 
   // the dentist's due time passes: its check-in waits (budget), nothing said or shown, a count of 1
   let from = out.length;
-  await waitFor((t) => / quiet_queued \{"kind":"checkIn","why":"budget"\}\n/.test(t), 45_000, 'the check-in waits');
-  await sleep(500);
-  assert.equal(count(), 1, 'the count on the character');
+  await clock.jump(side, DUE.c1 + 1000);
+  await waitFor((t) => / quiet_queued \{"kind":"checkIn","why":"budget"\}\n/.test(t), ticks(30), 'the check-in waits');
+  await waitFor(() => count() === 1, 5000, 'the count on the character');
   assert.ok(!page(from).some((m) => ['say', 'ask'].includes(m.kind)), 'nothing said or shown');
   await log.has(/ checkin_due \{"how":"due"\}\n/);
 
@@ -85,7 +88,7 @@ try {
   await typed('anything waiting?');
   await waitFor(() => asked(from, 'Call the dentist was due at'), 10_000, 'the check-in is asked');
   const q = asked(from, 'Call the dentist was due at');
-  assert.equal(q.placeholder.split('\n')[0], `Call the dentist was due at ${hm(T + 40_000)}. Is it done?`);
+  assert.equal(q.placeholder.split('\n')[0].replace(/, sir(?=[.!?])/, ''), `Call the dentist was due at ${hm(DUE.c1)}. Is it done?`);
   assert.deepEqual([q.choices, q.second, q.third], [['Done', 'Still on it', 'Not yet'], 'second', 'third']);
   await log.has(/ queue_asked \{"items":1\}\n/); await log.has(/ quiet_given \{"by":"asked","items":1,"left":0,"stale":0\}\n/);
   say('done');
@@ -100,15 +103,18 @@ try {
   const lineWaits = / quiet_queued \{"kind":"calendarLine","why":"budget"\}\n/.test(await log.settled());
   // away: the next one waits, "away"
   presence = { idle: 9999, mic: false }; tell({ type: 'presence', ...presence });
-  await waitFor((t) => / quiet_queued \{"kind":"checkIn","why":"away"\}\n/.test(t), 45_000, 'away: it waits');
   await log.has(/ presence \{"away":true,"call":false\}\n/);
+  await clock.jump(side, DUE.c3 + 1000);
+  await waitFor((t) => / quiet_queued \{"kind":"checkIn","why":"away"\}\n/.test(t), ticks(30), 'away: it waits');
   // on a call: the next one waits, "call"
   presence = { idle: 0, mic: true }; tell({ type: 'presence', ...presence });
-  await waitFor((t) => / quiet_queued \{"kind":"checkIn","why":"call"\}\n/.test(t), 45_000, 'on a call: it waits');
   await log.has(/ presence \{"away":false,"call":true\}\n/);
+  await clock.jump(side, DUE.c4 + 1000);
+  await waitFor((t) => / quiet_queued \{"kind":"checkIn","why":"call"\}\n/.test(t), ticks(30), 'on a call: it waits');
   presence = { idle: 0, mic: false }; tell({ type: 'presence', ...presence });
-  await sleep(500);
-  assert.equal(count(), lineWaits ? 3 : 2, `two wait, and the calendar's line if it left one (${(await log.settled()).split('\n').filter((l) => / quiet_queued /.test(l)).map((l) => l.split(' ').slice(1).join(' ')).join(' | ')})`);
+  await log.has(/ presence \{"away":false,"call":false\}\n/);
+  const queued = async () => (await log.settled()).split('\n').filter((l) => / quiet_queued /.test(l)).map((l) => l.split(' ').slice(1).join(' ')).join(' | ');
+  await waitFor(() => count() === (lineWaits ? 3 : 2), 5000, `two wait, and the calendar's line if it left one (${await queued()})`);
 
   // a typed request (no model is signed in: its reply is the app's own); after it, the queue is given, soonest first
   from = out.length;
@@ -123,14 +129,14 @@ try {
   await log.has(lineWaits ? / quiet_given \{"by":"exchange","items":3,"left":0,"stale":0\}\n/ : / quiet_given \{"by":"exchange","items":2,"left":0,"stale":0\}\n/);
   await log.has(/ checkin \{"how":"due","answer":"still"\}\n/);
   await waitFor(() => count() === 0, 5000, 'the count is gone');
-  const key = (() => { const d = new Date(); if (d.getHours() < 4) d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
-  const note = fs.readFileSync(path.join(home, 'Documents', 'roamies-vault', 'Daily', `${key}.md`), 'utf8');
-  assert.match(note, /- \d\d:\d\d Check-in: Book the lab: still on it\n/);
-  await waitFor(() => /Done: Call the dentist/.test(fs.readFileSync(path.join(home, 'Documents', 'roamies-vault', 'Daily', `${key}.md`), 'utf8')), 35_000, 'the Done line');
+  const note = fileOf(() => fs.readFileSync(path.join(home, 'Documents', 'roamies-vault', 'Daily', `${clock.dayKey()}.md`), 'utf8'), 'the daily note');
+  await note.has(/- \d\d:\d\d Check-in: Book the lab: still on it\n/, 'the still line');
+  await note.has(/Done: Call the dentist/, 'the Done line', ticks(30));
   assert.doesNotMatch(await log.settled(), /dentist|Book the lab|Send the forms|anything waiting|still on it/i, 'no titles or words in the log');
 } finally {
   clearInterval(shellBeat);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
+  clock.done();
   fs.rmSync(home, { recursive: true, force: true });
 }
 console.log('check-ins and the quiet queue, the sidecar run: passed');

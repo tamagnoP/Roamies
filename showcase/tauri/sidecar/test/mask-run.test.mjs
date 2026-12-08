@@ -12,6 +12,10 @@
 //   - "search the web for …" gets the app's line and nothing is sent; the local model gets the words as they are
 //   - after a word is added, the next request is masked with the new list, the earlier conversation with it
 //   - "What left the Mac today?" says the swaps, counted
+// The sidecar's clock is fixed (test/runclock.mjs): Wednesday 25 November 2026, 14:05, so the hour of the run can't
+// matter. What the sidecar writes after a promise (the sessions, the daily note, memory.json, state.json) is read by
+// waiting (fileOf), as the log (the owner, 2026-12-07: it read a session before the fold was saved in it). No fixed
+// sleeps.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -24,11 +28,11 @@ import { answerFor } from './mask-script.mjs';
 import { MASK_NOTE, WEB_OFF } from '../mask.mjs';
 import { everydayNotice } from '../reference.mjs';
 import { keepErr } from './keeperr.mjs';
-import { activityLog, ledgerOf } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { activityLog, fileOf, ledgerOf } from './runlog.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 5 * 60_000) await sleep(left + 30_000); }
+const clock = fixedClock();
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mask-run-')));
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_COMPACT_AT: '40' };
 let me = os.userInfo().username; try { me = String(execFileSync('id', ['-F'])).trim().split(/\s+/)[0] || me; } catch { /* not macOS */ }
@@ -100,7 +104,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   d.project = '~/Projects/halyard'; d.projects = ['~/Projects/halyard']; d.briefings = { evening: '00:00' }; d.briefingWords = 'worded'; d.selfCheck.on = false; // worded by the model: its request is masked (the owner's second queue, item 4: "plain" makes none)
   d.mask = { people: [${JSON.stringify(me)}, { name: 'Zorbina Quell', also: ['Zorbina'] }], organisations: ['Fennick Labs'], projects: ['Halyard'], other: ['Quellium'] };
   fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
-  const s = newSession('anthropic', 'claude-haiku-5-5'), old = Date.now() - 2 * 864e5;
+  const s = newSession('anthropic', 'claude-haiku-5-5'), old = ${clock.now()} - 2 * 864e5;
   s.startedAt = old; s.lastActiveAt = old;
   s.messages = [{ role: 'user', content: '[two days ago] Zorbina said the Halyard samples are late.' }, { role: 'assistant', content: [{ type: 'text', text: 'I will remember that Zorbina Quell is waiting on Fennick Labs.' }] }];
   fs.writeFileSync(path.join(os.homedir(), '.gg', 'sidekick', 'sessions', s.id + '.json'), JSON.stringify(s));
@@ -109,13 +113,13 @@ fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { star
 // The masking list's everyday-words notice, as already given for this list: a start-up notice would hold the briefing
 // for a minute (one unasked line a minute, feature 42), and this run is about masking.
 everydayNotice(home);
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, commitments: [], facts: [{ id: 'f1', text: `${me} works with Zorbina Quell at Fennick Labs.`, createdAt: Date.now() }] }));
+fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, commitments: [], facts: [{ id: 'f1', text: `${me} works with Zorbina Quell at Fennick Labs.`, createdAt: clock.now() }] }));
 fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
 
 const out = [];
 let side = null;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push({ at: Date.now(), m });
@@ -137,26 +141,26 @@ async function typed(text) {
   return Date.now();
 }
 const said = (text) => { tell({ type: 'voice_state', state: 'listening' }); tell({ type: 'voice_state', state: 'processing' }); tell({ type: 'voice', text }); tell({ type: 'voice_state', state: 'idle' }); };
-const sessionsText = () => fs.readdirSync(path.join(home, '.gg', 'sidekick', 'sessions')).filter((f) => f.endsWith('.json') || f.endsWith('.folded.jsonl')).map((f) => fs.readFileSync(path.join(home, '.gg', 'sidekick', 'sessions', f), 'utf8')).join('\n');
+const sessions = fileOf(() => fs.readdirSync(path.join(home, '.gg', 'sidekick', 'sessions')).filter((f) => f.endsWith('.json') || f.endsWith('.folded.jsonl')).map((f) => fs.readFileSync(path.join(home, '.gg', 'sidekick', 'sessions', f), 'utf8')).join('\n'), 'the sessions');
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // the briefing (a request the app makes) hands over the conversation from two days ago first: part two by the
   // provider, masked; the daily note gets it in his words; the new conversation starts with it
-  await waitFor((t) => / briefing \{"kind":"evening"\}/.test(t), 70_000, 'the evening briefing');
+  await waitFor((t) => / briefing \{"kind":"evening"\}/.test(t), ticks(60), 'the evening briefing'); // the briefings' timer: every 60 s
   await waitFor((t) => / request_done /.test(t), 30_000, 'the briefing\'s reply');
   await log.has(/ handover \{/, 'the handover was written');
   const handoverBody = bodies.find((b) => /end-of-day handover/.test(b.raw));
   assert.ok(handoverBody && /Person 2/.test(handoverBody.raw) && /Project 1/.test(handoverBody.raw), 'part two was asked with stand-ins');
-  const daily = fs.readdirSync(path.join(vault, 'Daily')).map((f) => fs.readFileSync(path.join(vault, 'Daily', f), 'utf8')).join('\n');
-  assert.match(daily, /Send Zorbina Quell the Halyard draft/); assert.match(daily, /Fennick Labs meets on Friday/); assert.doesNotMatch(daily, /Person 2|Project 1|Organisation 1/);
+  const daily = await fileOf(() => fs.readdirSync(path.join(vault, 'Daily')).map((f) => fs.readFileSync(path.join(vault, 'Daily', f), 'utf8')).join('\n'), 'the daily notes')
+    .waitFor((t) => /Send Zorbina Quell the Halyard draft/.test(t) && /Fennick Labs meets on Friday/.test(t), 10_000, 'the handover in the daily note'); assert.doesNotMatch(daily, /Person 2|Project 1|Organisation 1/);
 
   // typed: a note written with the words back in its arguments; the reply shown in his words
   let from = out.length;
   await typed('Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday.');
   await waitFor(() => replied(from), 20_000, 'the reply after the note');
-  const note = fs.readFileSync(path.join(vault, 'Zorbina Quell figures.md'), 'utf8');
+  const note = await fileOf(() => fs.readFileSync(path.join(vault, 'Zorbina Quell figures.md'), 'utf8'), 'the note').has(/Halyard quellium figures/, 'the note written');
   assert.match(note, /Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./); assert.doesNotMatch(note, /Person|Organisation 1|Project 1|Term 1/);
   assert.match(shown(from), /Saved the note "Zorbina Quell figures"(?:, sir)?\./, 'the line worded by code after the note (the owner\'s second queue, item 4), from the result in his words'); assert.doesNotMatch(shown(from), /Person 2|Project 1|Organisation 1/);
   assert.ok(page(from).some((m) => m.kind === 'agent' && m.e?.type === 'tool'), 'the tool tag');
@@ -182,23 +186,23 @@ try {
   // the fold (ROAMIES_COMPACT_AT is tiny here): asked masked; its summary and facts kept in his words
   await waitFor((t) => / compacted \{/.test(t), 30_000, 'the fold');
   assert.ok(bodies.some((b) => /You compress the older part/.test(b.raw) && /Person 2/.test(b.raw)), 'the fold was asked with stand-ins');
-  const facts = fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8');
+  const facts = await fileOf(() => fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8'), 'memory.json').has(/works with Zorbina Quell on Halyard\./, 'the fold\'s fact');
   assert.match(facts, new RegExp(`${/^\p{Lu}/u.test(me) ? 'The owner' : me} works with Zorbina Quell on Halyard\\.`)); // the owner's second queue, item 3: the account's name becomes "the owner" on disk assert.doesNotMatch(facts, /Person \d|Project 1/);
-  assert.match(sessionsText(), /Zorbina Quell asked .* about Halyard at Fennick Labs, and it was noted\./);
+  await sessions.has(/Zorbina Quell asked .* about Halyard at Fennick Labs, and it was noted\./, 'the fold\'s summary, saved');
 
   // web search asked for: the app's line, nothing sent
   from = out.length;
   let n = bodies.length;
   await typed('search the web for Fennick Labs');
   await waitFor(() => page(from).some((m) => m.kind === 'say' && m.text.startsWith(WEB_OFF.slice(0, 40))), 10_000, 'the web search line');
-  await sleep(800); assert.equal(bodies.length, n, 'nothing went to the provider');
+  await log.settled(); assert.equal(bodies.length, n, 'nothing went to the provider');
 
   // private: the local model, with his words as they are; nothing to the provider
   from = out.length; n = bodies.length;
   await typed('privately, what does Zorbina Quell want?');
   await waitFor(() => page(from).some((m) => m.kind === 'say' && /figures by Friday/.test(m.text)), 20_000, 'the local reply');
   assert.ok(local.requests.some((r) => JSON.stringify(r).includes('Zorbina Quell')), 'the local model got the words as they are');
-  await sleep(500); assert.equal(bodies.length, n, 'nothing went to the provider');
+  await log.settled(); assert.equal(bodies.length, n, 'nothing went to the provider');
 
   // the list changes: a word added; the next request, and the earlier conversation in it, masked with the new list.
   // Measured: the time to the first text and how much of each request is the same from the start as the one before
@@ -241,16 +245,16 @@ try {
     assert.ok(!JSON.stringify(j.tools).includes('web_search'), 'no web search while the list has words');
   }
   // what is kept on the Mac: in his words; the log and the ledger: no word
-  assert.match(sessionsText(), /Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./);
-  assert.match(sessionsText(), /The file says Fennick Labs owns the Halyard data\./);
+  await sessions.has(/Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./);
+  await sessions.has(/The file says Fennick Labs owns the Halyard data\./);
   assert.deepEqual(leaks(await log.settled()), [], 'the log'); assert.deepEqual(leaks(await ledger.settledText()), [], 'the ledger');
   assert.doesNotMatch(await log.settled(), /Person \d|Organisation \d|Project \d|Term \d/, 'nor a stand-in');
-  const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-  assert.deepEqual(state.masks.numbers.other, { quellium: 1, gorvane: 2, samples: 3 });
+  await fileOf(() => fs.readFileSync(path.join(dir, 'state.json'), 'utf8'), 'state.json').json((j) => JSON.stringify(j.masks?.numbers?.other) === JSON.stringify({ quellium: 1, gorvane: 2, samples: 3 }), 'the stand-ins\' numbers kept');
   console.log('masking, the API route, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  try { side?.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
+  clock.done();
   server.close(); await local.close();
   fs.rmSync(home, { recursive: true, force: true });
 }
