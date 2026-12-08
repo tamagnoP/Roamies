@@ -10,14 +10,15 @@ import path from 'node:path';
 import { GAP_SECONDS, QUEUE_ORDER, WAITING_PHRASES, WHY, createQuiet, isWaitingAsk, quietSummary } from '../quiet.mjs';
 import { SPEAKING, SPEAKING_KINDS, STAND_RESERVED, codeReference, loadSettings, readState, settingsDefaults } from '../pi.mjs';
 import { STAND_CAUGHT } from '../standdown.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const SRC = new URL('..', import.meta.url).pathname;
 const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'quiet-home-')));
-const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json');
+const dir = path.join(home, 'Roamies', 'state'), file = settingsFileOf(home, 'models');
 loadSettings(home);
-const made = JSON.parse(fs.readFileSync(file, 'utf8'));
-const put = (o) => fs.writeFileSync(file, JSON.stringify(o));
+const made = currentSettings(home);
+const put = (o) => writeSettings(home, o);
 
 // ---- the settings
 {

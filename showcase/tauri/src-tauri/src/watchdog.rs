@@ -3,10 +3,10 @@
 // The sidecar sends a heartbeat every 5 s (sidecar/watchdog.mjs): {"type":"alive","within":<limits.watchdogSeconds>,
 // "doing":{...}}, and {"holdFor":<seconds>} before work that blocks its loop on purpose. Every line it sends counts as
 // alive. A sidecar that has sent nothing for `within` seconds (plus a hold, once) is frozen: a line goes in
-// ~/.gg/sidekick.log, what is known is kept in ~/.gg/sidekick/stuck/<time>/, and after 3 s it is ended (SIGTERM, then
+// ~/Roamies/records/sidecar.log, what is known is kept in ~/Roamies/records/stuck/<time>/, and after 3 s it is ended (SIGTERM, then
 // SIGKILL after 3 s more). The restart that exists for a crash then starts a new one (sidecar.rs), which is told why.
 // Only time the Mac is awake counts (Instant doesn't run during sleep), with 120 s of grace after a start and 30 s
-// after a wake. 0 is off. The shell never reads settings.json: the sidecar sends the value.
+// after a wake. 0 is off. The shell never reads the settings files: the sidecar sends the value.
 
 use serde_json::{json, Value};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -137,13 +137,27 @@ pub(crate) fn end(child: &Arc<Mutex<Child>>, before_kill: Duration) {
     }
 }
 
-/// Where the sidecar keeps its data: ~/.gg/sidekick (ROAMIES_DATA_DIR/sidekick in debug builds, as the sidecar has it).
-pub(crate) fn data_dir() -> Option<PathBuf> {
+/// Round 3, item 4: the one root, ~/Roamies (ROAMIES_ROOT in debug builds, as the sidecar's paths.mjs has it).
+pub(crate) fn root_dir() -> Option<PathBuf> {
     #[cfg(debug_assertions)]
-    if let Some(d) = std::env::var_os("ROAMIES_DATA_DIR") {
-        return Some(PathBuf::from(d).join("sidekick"));
+    if let Some(d) = std::env::var_os("ROAMIES_ROOT") {
+        return Some(PathBuf::from(d));
     }
-    std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(|h| PathBuf::from(h).join(".gg").join("sidekick"))
+    std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(|h| PathBuf::from(h).join(ROOT_NAME))
+}
+/// The root's folder name (paths.mjs ROOT_NAME).
+pub(crate) const ROOT_NAME: &str = "Roamies";
+/// Where the records are: the activity log (activity/), the two logs the shell writes, and stuck/. Made (the root
+/// owner-only, 0700) when missing.
+pub(crate) fn data_dir() -> Option<PathBuf> {
+    let root = root_dir()?;
+    let records = root.join("records");
+    if !records.is_dir() {
+        let _ = std::fs::create_dir_all(&records);
+        private(&root, 0o700);
+        private(&records, 0o700);
+    }
+    Some(records)
 }
 
 /// The time in UTC, for a folder's name and the log line: 2026-12-03_075100Z.
@@ -164,7 +178,7 @@ pub(crate) fn stamp(t: SystemTime) -> String {
 }
 
 /// The log line, and what is kept to find the cause: the last heartbeat's `doing` and hold, the end of the error
-/// stream (err_log) and of the newest activity log (in data/logs). → the folder, data/stuck/<stamp>.
+/// stream (err_log) and of the newest activity log (in data/activity). → the folder, data/stuck/<stamp>.
 pub(crate) fn keep(data: &Path, err_log: &Path, b: &Beat, since: u64, now: SystemTime) -> std::io::Result<PathBuf> {
     let when = stamp(now);
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(err_log) {
@@ -176,7 +190,7 @@ pub(crate) fn keep(data: &Path, err_log: &Path, b: &Beat, since: u64, now: Syste
     let what = json!({ "secondsSinceLastLine": since, "within": b.within, "holdFor": b.hold, "holdWhy": b.hold_why, "doing": b.doing });
     write_private(&dir.join("doing.json"), format!("{what:#}\n").as_bytes())?;
     write_private(&dir.join("sidekick-log-tail.txt"), &tail_bytes(err_log, ERR_TAIL))?;
-    let newest = std::fs::read_dir(data.join("logs")).ok().and_then(|r| {
+    let newest = std::fs::read_dir(data.join("activity")).ok().and_then(|r| {
         r.filter_map(Result::ok)
             .filter(|e| e.path().extension().is_some_and(|x| x == "log"))
             .max_by_key(|e| e.metadata().and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH))
@@ -267,12 +281,12 @@ mod tests {
     fn what_is_kept() {
         let root = std::env::temp_dir().join(format!("roamies-watchdog-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let data = root.join("sidekick");
-        std::fs::create_dir_all(data.join("logs")).unwrap();
-        let err = root.join("sidekick.log");
+        let data = root.join("records");
+        std::fs::create_dir_all(data.join("activity")).unwrap();
+        let err = data.join("sidecar.log");
         std::fs::write(&err, "x".repeat(70 * 1024) + "the end\n").unwrap();
         let lines: String = (1..=250).map(|i| format!("line {i}\n")).collect();
-        std::fs::write(data.join("logs").join("2026-12-03.log"), lines).unwrap();
+        std::fs::write(data.join("activity").join("2026-12-03.log"), lines).unwrap();
         let mut b = Beat::new(Instant::now());
         b.doing = json!({ "requests": [{ "id": "r3", "route": "claude" }], "tool": "read_file", "pi": false, "server": null });
         let dir = keep(&data, &err, &b, 61, UNIX_EPOCH + Duration::from_secs(1_796_284_260)).unwrap();

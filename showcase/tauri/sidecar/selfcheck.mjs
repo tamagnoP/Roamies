@@ -12,7 +12,7 @@
 //     them and doesn't say them again.
 //   - "Jarvis, is everything all right?" (said or typed alone) is answered here, by code, from the last check, with
 //     the folders, the disk and the policy file read again.
-//   - The vault (the owner, 2026-11-30): the folder set in settings.json, whether or not Obsidian ever opened it
+//   - The vault (the owner, 2026-11-30): the folder set in settings/day.json, whether or not Obsidian ever opened it
 //     (.obsidian is not looked at). It counts as gone when the folder, once seen, isn't there, or when it is there but
 //     what Roamies wrote in it is missing: its daily-note folder holds no daily note (YYYY-MM-DD.md) from before today,
 //     once one was seen there. Roamies writes today's note again in a vault folder made anew, so today's doesn't count.
@@ -63,10 +63,10 @@ const PERM_WORDS = {
 export function words(p) {
   const w = (short, line, where = '') => ({ short, line, shown: where ? `${line} (${where})` : line });
   switch (p.kind) {
-    case 'settings': return w("settings.json can't be used", "settings.json can't be used, so requests are refused. The bubble about it says what to change.");
+    case 'settings': return w("the settings can't be used", "The settings can't be used, so requests are refused. The bubble about it says what to change.");
     case 'superProductivity': return w("Super Productivity isn't running", "Super Productivity isn't running, so the plan can't sync. Opening it puts that right.");
     case 'signIn': return w("Claude's sign-in has expired", `Claude's sign-in has expired, so Claude can't answer. ${p.where ?? 'Sign In… in the icon\'s menu'} renews it.`);
-    case 'localModel': return w("the local model can't be started", p.text ? String(p.text) : "The local model can't be started, so the local route can't answer. Check \"local.start\" in settings.json.");
+    case 'localModel': return w("the local model can't be started", p.text ? String(p.text) : "The local model can't be started, so the local route can't answer. Check \"local.start\" in settings/models.json.");
     case 'voiceHelper': return w('the voice helper has stopped', "The voice helper has stopped, so I can't hear you. Quitting and reopening Roamies starts it again.");
     case 'screen': case 'accessibility': case 'microphone': case 'speech': {
       const [name, so, pane] = PERM_WORDS[p.kind];
@@ -74,13 +74,13 @@ export function words(p) {
     }
     case 'shortcut': {
       const keys = String(p.keys ?? 'a shortcut'), does = SHORTCUT_DOES[p.which] ?? 'a shortcut';
-      return w(`another app holds ${keys}`, `Another app holds ${keys}, so ${does} doesn't work. Change "${p.setting ?? 'shortcuts'}" in settings.json.`);
+      return w(`another app holds ${keys}`, `Another app holds ${keys}, so ${does} doesn't work. Change "${p.setting ?? 'shortcuts'}" in settings/listening.json.`);
     }
-    case 'vault': return w("the vault isn't where it was", "The vault isn't where it was, so notes can't be read or written there. Put it back, or change \"vault\" in settings.json.", p.path);
-    case 'project': return w("the project folder isn't there", "The project folder isn't there, so pi can't work in it. Create it, or change \"project\" in settings.json.", p.path);
+    case 'vault': return w("the vault isn't where it was", "The vault isn't where it was, so notes can't be read or written there. Put it back, or change \"vault\" in settings/day.json.", p.path);
+    case 'project': return w("the project folder isn't there", "The project folder isn't there, so pi can't work in it. Create it, or change \"project\" in settings/pi.json.", p.path);
     case 'projects': {
       const n = p.paths?.length ?? 1;
-      return w(n === 1 ? 'a folder in "projects" isn\'t there' : `${n} folders in "projects" aren't there`, `${n === 1 ? 'A folder in "projects" isn\'t there' : `${count(n)} folders in "projects" aren't there`}, so pi can't work in ${n === 1 ? 'it' : 'them'}. Create ${n === 1 ? 'it' : 'them'}, or change "projects" in settings.json.`, (p.paths ?? []).join(', '));
+      return w(n === 1 ? 'a folder in "projects" isn\'t there' : `${n} folders in "projects" aren't there`, `${n === 1 ? 'A folder in "projects" isn\'t there' : `${count(n)} folders in "projects" aren't there`}, so pi can't work in ${n === 1 ? 'it' : 'them'}. Create ${n === 1 ? 'it' : 'them'}, or change "projects" in settings/pi.json.`, (p.paths ?? []).join(', '));
     }
     case 'disk': return w(`the disk has ${gb(p.free)} GB free`, `This Mac's disk has ${gb(p.free)} GB free. Freeing some space avoids failed saves.`);
     case 'policy': {
@@ -127,7 +127,7 @@ export function readPolicy(file = POLICY_FILE, read = (f) => fs.readFileSync(f, 
 }
 
 /**
- * settings(): loadSettings (throws while settings.json can't be used). trouble(): that problem, or null. read() /
+ * settings(): loadSettings (throws while the settings can't be used). trouble(): that problem, or null. read() /
  * write(entry): the "selfCheck" entry of state.json ({ said: { kind: day }, granted: { perm: true }, seen: { vault,
  * project } }). calendar(): { linked, closed }. offer(item): quiet.mjs's gate (via sidekick.mjs's unasked). parts():
  * what is set up, for the all-well sentence. log(kind, data). fsx: { exists(path), free(path), dated(dir) } for the

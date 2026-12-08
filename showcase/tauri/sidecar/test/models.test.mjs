@@ -1,4 +1,4 @@
-// Round 3, item 3, step 1 (feature 48): the models that may be chosen (settings.json "models"), what is chosen
+// Round 3, item 3, step 1 (feature 48): the models that may be chosen (settings/models.json "models"), what is chosen
 // (state.json), the thinking levels and the phrases, matched exactly (models.mjs); the route with the local model chosen.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,6 +8,7 @@ import { MODELS, THINK_PHRASES, anthropicIds, chosen, crossCheck, effortOf, name
 import { SWITCH_CHOSEN, createAnnouncer, routeFor } from '../route.mjs';
 import { ledgerLine } from '../ledger.mjs';
 import { STAND_RESERVED, loadSettings, settingsDefaults } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const H = 'claude-haiku-5-5', S = 'claude-sonnet-5-5';
 const models = { choices: [H, S, 'local'], default: H, thinking: 'low', thinkingCeiling: 'medium', thinkingEffort: 'high' };
@@ -92,13 +93,13 @@ assert.equal(ledgerLine({ kind: 'request', thinking: 'medium' }).thinking, 'medi
 assert.equal('thinking' in ledgerLine({ kind: 'request', thinking: null }), false);
 assert.equal('thinking' in ledgerLine({ kind: 'request', thinking: 'secret words' }), false);
 
-// settings.json: protecting; a wrong value refuses requests, named
+// settings/models.json: protecting; a wrong value refuses requests, named
 {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'models-'));
   try {
     loadSettings(home);
-    const f = path.join(home, 'Documents', 'roamies-pi', 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8'));
-    const tryWith = (m) => { fs.writeFileSync(f, JSON.stringify({ ...d, models: { ...d.models, ...m } })); try { return loadSettings(home).models; } catch (e) { return e.message; } };
+    const d = settingsDefaults(home);
+    const tryWith = (m) => { writeSettings(home, { ...d, models: { ...d.models, ...m } }); try { return loadSettings(home).models; } catch (e) { return e.message; } };
     assert.match(tryWith({ thinking: 'max' }), /models\.thinking should be "off", "low", "medium" or "high"/);
     assert.match(tryWith({ choices: [H, 'local'] }), /models\.choices should be/, '"local" without local.address');
     assert.match(tryWith({ default: S, choices: [H] }), /models\.default should be one of models\.choices/);

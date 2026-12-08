@@ -128,7 +128,7 @@ const shapes = () => (fs.existsSync(shapesFile) ? JSON.parse(fs.readFileSync(sha
 const blocks = () => { const c = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).calendar ?? {}, o = {}; for (const a of c.actions ?? []) o[a.todo] = { start: a.start, minutes: a.minutes }; for (const [id, l] of Object.entries(c.links ?? {})) if (l.local?.start != null) o[id] = { start: l.local.start, minutes: l.local.minutes }; return o; };
 const led = ledgerOf(sideDir), ledger = async () => (await led.settled()).length;
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const setLearn = async (v) => { const f = path.join(dir, 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.understanding.learnShapes = v; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); await sleep(1200); };
+const setLearn = async (v) => { const f = path.join(dir, 'settings/privacy.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.understanding.learnShapes = v; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); await sleep(1200); };
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });

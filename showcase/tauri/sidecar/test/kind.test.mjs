@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'roamies-kind-test-'));
-process.env.HOME = TMP; process.env.USERPROFILE = TMP; delete process.env.ROAMIES_DATA_DIR;
+process.env.HOME = TMP; process.env.USERPROFILE = TMP; delete process.env.ROAMIES_ROOT;
 process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
 const S = await import('../store.mjs');
 assert.ok(S.DIR.startsWith(TMP), 'store must live under the test HOME: ' + S.DIR);

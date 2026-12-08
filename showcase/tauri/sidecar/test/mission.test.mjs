@@ -123,15 +123,16 @@ assert.match(JSON.stringify(buildPage('privacy', { ...fx, ledger: 7 }, 'today'))
     ['tools', 'what is sent', 'systems', 'tools', 'What is sent'], ['tools', 'the core set', 'systems', 'tools', 'The core set'], ['tools', 'the catalogue', 'systems', 'tools', 'The catalogue'], ['tools', 'the tools (two lists)', 'systems', 'tools', /^Tools · /],
     // Safeguards (4)
     ['safeguards', 'the guarantees', 'privacy', 'guarantees', 'The guarantees'], ['safeguards', 'never looked at', 'privacy', 'guarantees', 'Never looked at'], ['safeguards', 'checked now', 'privacy', 'guarantees', 'Checked now'], ['safeguards', 'not covered', 'privacy', 'guarantees', 'Not covered'],
-    // Settings (9)
-    ['settings', 'a file problem', 'settings', 'files', "The file can't be used"], ['settings', 'missing settings', 'settings', 'files', /settings? missing$/], ['settings', 'files', 'settings', 'files', 'Files'],
-    ['settings', 'as they are now', 'settings', 'values', 'As they are now'], ['settings', 'in settings.json', 'settings', 'values', 'In settings.json'], ['settings', 'in the menu', 'settings', 'values', 'In the menu'],
+    // Settings (11; round 3, item 4: one row per settings file, the defaults, and the line before the move)
+    ['settings', 'a file problem', 'settings', 'files', "A file can't be used"], ['settings', 'missing settings', 'settings', 'files', /settings? missing$/], ['settings', 'files', 'settings', 'files', 'Your settings files'],
+    ['settings', 'the defaults', 'settings', 'files', 'The defaults'], ['settings', 'before the move', 'settings', 'files', 'Before the move'],
+    ['settings', 'as they are now', 'settings', 'values', 'As they are now'], ['settings', 'in the settings files', 'settings', 'values', 'In the settings files'], ['settings', 'in the menu', 'settings', 'values', 'In the menu'],
     ['settings', 'keys', 'settings', 'keys', 'Keys'], ['settings', 'your wordings', 'settings', 'keys', /^Your wordings/], ['settings', 'About', 'settings', 'about', 'About'],
   ];
-  assert.equal(PLACES.length, 56, 'the 56 panels of the plan (11 + 4 + 6 + 7 + 6 + 5 + 4 + 4 + 9)');
-  const full = { ...fx, oldFacts: { due: true, items: [{ id: 'o1', text: 'Old', why: 'not used' }] }, settingsProblem: 'settings.json has a mistake on line 3, column 7.', timing: { route: 'claude', hearing: 400, reading: 900, reply: 1200, voice: 500, toFirstSound: 2400, tools: [], at: now },
+  assert.equal(PLACES.length, 58, 'the 56 panels of the plan (11 + 4 + 6 + 7 + 6 + 5 + 4 + 4 + 9), and two of round 3, item 4 (the defaults, before the move)');
+  const full = { ...fx, oldFacts: { due: true, items: [{ id: 'o1', text: 'Old', why: 'not used' }] }, settingsProblem: 'settings/models.json has a mistake on line 3, column 7.', timing: { route: 'claude', hearing: 400, reading: 900, reply: 1200, voice: 500, toFirstSound: 2400, tools: [], at: now },
     tools: { ...fx.tools, review: { ready: false } } };
-  const boxes = (id, tab) => [full, { ...full, settingsProblem: null }].flatMap((v) => { const p = buildPage(id, v, tab); return [p.focus, ...(p.grid ?? []), ...(p.below ?? []), ...(p.columns ?? []).flat()].filter(Boolean); }); // the problem takes the focus card
+  const boxes = (id, tab) => [full, { ...full, settingsProblem: null }, { ...full, unmoved: true, moveCommand: 'node move-to-root.mjs --dry-run' }].flatMap((v) => { const p = buildPage(id, v, tab); return [p.focus, ...(p.grid ?? []), ...(p.below ?? []), ...(p.columns ?? []).flat()].filter(Boolean); }); // the problem takes the focus card
   for (const [from, what, id, tab, title] of PLACES) {
     const found = boxes(id, tab).some((b) => (typeof title === 'string' ? b.title === title : title.test(b.title ?? '')));
     assert.ok(found, `${from}: ${what} has its place under ${id}${tab ? ` → ${tab}` : ''}`);
@@ -160,7 +161,7 @@ assert.match(ov.foot.at(-1).text, /^Jarvis's memory: reading…\.$/, 'the Footpr
 assert.deepEqual(FOCUS, ['settings', 'handoff', 'question', 'selfcheck', 'stood']);
 {
   const quiet = { ...fx, approval: null, pending: [], selfCheck: { at: now, problems: [] }, stood: false, settingsProblem: null };
-  const all = { settingsProblem: 'settings.json has a mistake on line 3.', approval: fx.approval, pending: fx.pending, selfCheck: { at: now, problems: [{ kind: 'voice', text: 'The voice helper stopped.' }] }, stood: true };
+  const all = { settingsProblem: 'settings/day.json has a mistake on line 3.', approval: fx.approval, pending: fx.pending, selfCheck: { at: now, problems: [{ kind: 'voice', text: 'The voice helper stopped.' }] }, stood: true };
   const order = [];
   for (let k = 0; k <= FOCUS.length; k++) { const v = { ...quiet, ...Object.fromEntries(Object.entries(all).filter(([key]) => ['settingsProblem', 'approval', 'pending', 'selfCheck', 'stood'].indexOf(key) >= k)) }; order.push(focusOf(v)); }
   assert.deepEqual(order, [...FOCUS, 'calm'], 'each comes before the ones after it');
@@ -324,7 +325,15 @@ assert.match(JSON.stringify(g), /6 apps are never looked at/); assert.match(JSON
 const st = TABS.settings.map((t) => JSON.stringify(buildPage('settings', fx, t))).join('');
 assert.match(st, /2 settings missing/); assert.match(st, /Based on Roamies by Ken Kai, AGPL-3\.0\./);
 for (const t of TABS.settings) assert.doesNotMatch(JSON.stringify(buildPage('settings', fx, t).columns), /"act":"(?!open"|wording_forget")/, `nothing but Open and Forget on a wording under Settings (Stand down is in the header): ${t}`);
-{ const f = buildPage('settings', { ...fx, settingsProblem: 'settings.json has a mistake on line 3, column 7.' }, 'files'); assert.equal(f.columns[0][0].title, "The file can't be used"); assert.match(f.columns[0][0].note, /line 3, column 7/); assert.deepEqual([f.tabs[0].badge, f.tabs[0].tone, f.nav[4].count], ['1 problem', 'amber', 1]); }
+{ const f = buildPage('settings', { ...fx, settingsProblem: 'settings/privacy.json has a mistake on line 3, column 7.' }, 'files'); assert.equal(f.columns[0][0].title, "A file can't be used"); assert.match(f.columns[0][0].note, /line 3, column 7/); assert.deepEqual([f.tabs[0].badge, f.tabs[0].tone, f.nav[4].count], ['1 problem', 'amber', 1]); }
+// Round 3, item 4 (rule 7): one row per settings file, with Open (or its defaults when it isn't there); before the move, the command.
+{ const files = ['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring'].map((key, i) => ({ key, about: 'what it covers', state: i ? 'in use' : 'not there: its settings take their defaults', there: i > 0, problem: false }));
+  const f = buildPage('settings', { ...fx, settingsFiles: files, settingsDir: '~/Roamies/settings' }, 'files'), box = f.columns[0].find((b) => b.title === 'Your settings files');
+  assert.equal(box.items.length, 8); assert.deepEqual(box.items[0].actions[0], { act: 'open', label: 'Open its defaults', id: 'reference-voice-and-persona' }); assert.deepEqual(box.items[5].actions[0], { act: 'open', label: 'Open', id: 'settings-models' });
+  assert.equal(box.items[5].text, 'models.json'); assert.match(box.note, /never writes one/);
+  assert.deepEqual(f.columns[0].find((b) => b.title === 'The defaults').actions, [{ act: 'open', label: 'Open the defaults', id: 'reference' }]);
+  const u = buildPage('settings', { ...fx, unmoved: true, settingsProblem: 'Your Roamies files are still in ~/Documents/roamies-pi.', moveCommand: 'node move-to-root.mjs --dry-run' }, 'files').columns[0][0];
+  assert.equal(u.title, 'Before the move'); assert.match(u.note, /Quit Roamies, then in Terminal: node move-to-root\.mjs --dry-run$/); }
 { const { OWN_FILES } = await import('../safety.mjs'); assert.deepEqual([...OPENABLE].sort(), Object.keys(OWN_FILES).sort(), 'the page offers what safety.mjs allows, no more'); }
 assert.deepEqual(maskGroups({ people: ['a'], organisations: [], other: ['b', 'c'], junk: ['x'] }), { people: 1, other: 2 }); assert.deepEqual(maskGroups(null), {});
 
@@ -417,7 +426,7 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.ok(variants.length >= 300, 'every combination');
   assert.doesNotMatch(src, /g\.masking|g\.sandbox|p\.sandbox|guards\.masking|s\.local\?\.state|row\('Speaks with', s\.voice|row\('Voice', s\.voice|masking\.on \?\? |s\.masking\?\.on/, 'no page words one of these states by itself');
   assert.equal(maskingState({ masking: { setting: true, groups: {} } }).line, 'off, no words listed', 'the screenshot\'s case: on in settings, nothing listed, so nothing is masked');
-  assert.equal(maskingState({ masking: { setting: false, groups: { people: 2 } } }).line, 'off in settings.json');
+  assert.equal(maskingState({ masking: { setting: false, groups: { people: 2 } } }).line, 'off in settings/privacy.json');
   assert.equal(maskingState({ masking: { setting: true, groups: { people: 2, other: 1 } } }).line, 'on, 3 words');
   // B: the voice's name, never source text
   assert.equal(voiceName({ voice: { engine: 'kokoro', kokoro: 'bm_george' } }), 'Kokoro, bm_george');
@@ -428,7 +437,7 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   const msrc = side.slice(side.indexOf('function missionSource('), side.indexOf('const tildeOf'));
   assert.ok(!msrc.includes('kokoroVoiceFor'), 'voiceFor is never shown');
   // C: what the local model's word means, Model and Where filled, from the settings and the server alone
-  assert.deepEqual(localState({ local: { address: '' } }), { word: 'off', model: 'none', where: 'not set', means: 'Off: local.address in settings.json is empty, so no local model is used.' });
+  assert.deepEqual(localState({ local: { address: '' } }), { word: 'off', model: 'none', where: 'not set', means: 'Off: local.address in settings/models.json is empty, so no local model is used.' });
   assert.equal(localState({ local: { address: 'http://127.0.0.1:8080/v1', own: true, running: true, model: 'e4b' } }).word, 'running');
   assert.equal(localState({ local: { address: 'http://127.0.0.1:8080/v1', own: true, running: false, model: 'e4b' } }).word, 'asleep');
   assert.match(localState({ local: { address: 'http://127.0.0.1:9000/v1', own: false, model: '' } }).means, /isn't checked from here/);
@@ -449,9 +458,9 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.deepEqual(hr({ keys: '⌃⌥', seconds: 10, questions: true, snap: 'Control+Option+A', snapSeconds: 12 }), {
     'Talk keys': 'while you hold ⌃⌥', 'A question with buttons': 'for 10 s after it is said, when you asked by voice', "Jarvis's own question": 'for 10 s after it is said, when you asked by voice',
     'Ask About an Area': 'up to 12 s after Control+Option+A, for what goes with the picture', 'A clap': 'no: hands-free wake is not built' });
-  // queue item 5: autoListenQuestions alone, and talkKeys, both in settings.json
-  assert.equal(hr({ keys: '⌃⌥', seconds: 10, questions: false })["Jarvis's own question"], 'off: autoListenQuestions in settings.json');
-  assert.deepEqual(hr({ keys: null }), { 'The microphone opens': 'never: talkKeys is off in settings.json' });
+  // queue item 5: autoListenQuestions alone, and talkKeys, both in settings/listening.json
+  assert.equal(hr({ keys: '⌃⌥', seconds: 10, questions: false })["Jarvis's own question"], 'off: autoListenQuestions in settings/listening.json');
+  assert.deepEqual(hr({ keys: null }), { 'The microphone opens': 'never: talkKeys is off in settings/listening.json' });
   assert.match(side, /snap: SNAP_OK \? keyWords\(keys\(\)\.snap\) : null, snapSeconds: SNAP_LISTEN_SECONDS/); assert.match(side, /Date\.now\(\) - t0 < SNAP_LISTEN_SECONDS \* 1000/, 'the seconds shown are the ones it waits');
   // F: the list shows times and sizes; captures counted as captures
   const ovf = textOf(buildPage('privacy', fx, 'today'), 'Left this Mac today');

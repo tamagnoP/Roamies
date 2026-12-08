@@ -8,6 +8,7 @@ import { BOUNDS, PERSONA_DEFAULT, SWAPS, addressRule, addressed, createAddressCl
 import { PERSONA, loadSettings, settingsDefaults } from '../pi.mjs';
 import { settingsReference } from '../reference.mjs';
 import { createSpeaker } from '../speaker.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const side = fs.readFileSync(path.join(here, '..', 'sidekick.mjs'), 'utf8');
@@ -15,14 +16,14 @@ const P = { ...PERSONA_DEFAULT };
 
 // ---- 2.1. the setting, with its defaults, in settings.default.json
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'persona-home-')));
-const file = path.join(home, 'Documents', 'roamies-pi', 'settings.json');
+const file = settingsFileOf(home, 'voice-and-persona');
 const d = settingsDefaults(home);
 assert.deepEqual(d.persona, { name: 'Jarvis', address: 'sir', manner: 'calm, precise, formally polite, loyal', humour: 'dry and rare', maxSentences: 2, beats: ['One moment, sir.', 'Checking now, sir.', 'Right away, sir.'], addressEverySeconds: 180 });
 assert.deepEqual(d.persona, PERSONA_DEFAULT, 'persona.mjs and the settings table agree');
 assert.deepEqual(settingsReference(home).persona, d.persona, 'it is in settings.default.json');
 assert.ok(settingsReference(home).reference.personaRanges.rule.includes('nothing about what it may do'));
 assert.deepEqual(loadSettings(home).persona, d.persona);
-const write = (persona) => fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(JSON.stringify(d)), persona }));
+const write = (persona) => writeSettings(home, { ...JSON.parse(JSON.stringify(d)), persona });
 write({ ...d.persona, name: 'Friday', address: '', maxSentences: 3, beats: ['A moment.'] });
 let s = loadSettings(home);
 assert.deepEqual([s.persona.name, s.persona.address, s.persona.maxSentences, s.persona.beats], ['Friday', '', 3, ['A moment.']]); assert.deepEqual(s.invalid, []);
@@ -87,7 +88,7 @@ assert.ok(voiceStyle.includes('An explanation is spoken too, in a few sentences'
 assert.ok(textStyle.includes('keep replies short: at most two sentences unless Tiago asks for an explanation, a list or a story.') && textStyle.includes('No emoji. ') && !textStyle.includes('An emoji now and then'));
 assert.match(side, /const replyStyle = \(\) => restyle\(VOICE_ON\(\) && !company\.on\(\) \? VOICE_STYLE : TEXT_STYLE, personaNow\(\), userName\);/);
 
-// ---- 2.7. no rebuild: the persona is read from settings.json each time it is used
+// ---- 2.7. no rebuild: the persona is read from settings/voice-and-persona.json each time it is used
 assert.match(side, /function personaNow\(\) \{ try \{ return loadSettings\(HOME\)\.persona; \} catch \{ return PERSONA_DEFAULT; \} \}/);
 write({ ...d.persona, name: 'Friday', address: 'boss' });
 assert.equal(opening(loadSettings(home).persona, 'Tiago'), "You are Friday, Tiago's own assistant, who lives on their screen as a desktop companion.");
@@ -109,7 +110,7 @@ assert.equal(addressed('It is done.', undefined), 'It is done.'); assert.equal(s
 assert.equal(sir('Put "Call Dr. Smith?" on the calendar at 10?'), 'Put "Call Dr. Smith?" on the calendar at 10, sir?', 'a title in quotation marks is never changed');
 assert.equal(sir('"Report", 10:00–10:30 on Friday, overlaps "Lunch". Put it there anyway?'), '"Report", 10:00–10:30 on Friday, overlaps "Lunch", sir. Put it there anyway?');
 assert.equal(sir('The meeting is due at 2 p.m. today.'), 'The meeting is due at 2 p.m. today, sir.');
-assert.equal(sir("settings.json doesn't have: kokoro, persona. I'm using the values in settings.default.json until you add them."), "settings.json doesn't have: kokoro, persona. I'm using the values in settings.default.json until you add them, sir.", 'a file name is not a sentence end, and a list after a colon is not cut');
+assert.equal(sir("settings/voice-and-persona.json doesn't have: kokoro, persona. I'm using the values in settings.default.json until you add them."), "settings/voice-and-persona.json doesn't have: kokoro, persona. I'm using the values in settings.default.json until you add them, sir.", 'a file name is not a sentence end, and a list after a colon is not cut');
 assert.equal(sir('Asking pi: list the files. Then stop.'), 'Asking pi, sir: list the files. Then stop.', 'before a short label\'s colon, so the words that follow (pi\'s prompt) are not changed');
 assert.equal(sir('Send to pi?  Read only · in ~/x\n\nList files. Then stop.'), 'Send to pi, sir?  Read only · in ~/x\n\nList files. Then stop.');
 assert.equal(sir('Asking pi in 5 s  Read only · in ~/x\n\nList the files. Then stop.'), 'Asking pi in 5 s  Read only · in ~/x\n\nList the files. Then stop.', 'only the first line is the app\'s: the prompt below it is never touched');

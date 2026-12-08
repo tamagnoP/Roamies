@@ -1,18 +1,20 @@
-// Local-only build: ~/Documents/roamies-pi/settings.json belongs to the owner. Roamies makes it once, with defaults,
-// when it doesn't exist, and never writes it again. Every way node:fs can change a file is watched here while each
-// part of pi.mjs, notes.mjs and guard.mjs that reads the settings is run; any touch of settings.json after its
-// creation fails the test. The source is also checked for a write aimed at the settings file.
+// Local-only build: the settings files belong to the owner. Round 3, item 4 (answer 2): they are 8 files in
+// ~/Roamies/settings, and Roamies never writes one, not even the first time (a missing file means its defaults). Every
+// way node:fs can change a file is watched here while each part of pi.mjs, notes.mjs and guard.mjs that reads the
+// settings is run; any touch of a file in the settings folder fails the test. The source is also checked for a write
+// aimed at a settings file.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'settings-home-')));
-const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json');
+const dir = path.join(home, 'Roamies', 'state'), file = settingsFileOf(home, 'pi'), dayFile = settingsFileOf(home, 'day'), settingsDir = placesIn(home).settings;
 
 // ---- the watch: every fs call that can create, change, move or remove a file, sync, callback and promise
 const touched = [];
-const isSettings = (p) => { try { return typeof p === 'string' || p instanceof URL || Buffer.isBuffer(p) ? path.resolve(String(p instanceof URL ? p.pathname : p)) === file : false; } catch { return false; } };
+const isSettings = (p) => { try { if (!(typeof p === 'string' || p instanceof URL || Buffer.isBuffer(p))) return false; const r = path.resolve(String(p instanceof URL ? p.pathname : p)); return r.startsWith(settingsDir + path.sep); } catch { return false; } }; // a file in it (the folder itself is made with the root)
 const writes = (flags) => typeof flags === 'number' ? (flags & (fs.constants.O_WRONLY | fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_APPEND)) !== 0 : /[wa+]/.test(String(flags ?? 'r'));
 const WATCH = { writeFile: [0], appendFile: [0], rename: [0, 1], copyFile: [1], cp: [1], rm: [0], unlink: [0], truncate: [0], symlink: [1], link: [1], chmod: [0], lchmod: [0], chown: [0], lchown: [0], utimes: [0], lutimes: [0], open: [0], createWriteStream: [0], mkdir: [0], rmdir: [0] };
 const wrap = (obj, name, label) => {
@@ -28,7 +30,7 @@ const wrap = (obj, name, label) => {
 for (const name of Object.keys(WATCH)) { wrap(fs, name, 'fs.'); wrap(fs, `${name}Sync`, 'fs.'); wrap(fs.promises, name, 'fs.promises.'); }
 
 // the watch itself works: each way of changing the file is noticed, a plain read is not
-fs.mkdirSync(dir, { recursive: true });
+fs.mkdirSync(settingsDir, { recursive: true });
 const noticed = async (what, fn) => { touched.length = 0; await fn(); assert.ok(touched.length > 0, `${what} is noticed`); };
 await noticed('writeFileSync', () => fs.writeFileSync(file, 'x'));
 await noticed('appendFileSync', () => fs.appendFileSync(file, 'y'));
@@ -47,13 +49,10 @@ const { createPi, loadSettings, macVoice, gateTools } = await import('../pi.mjs'
 const { createNotes } = await import('../notes.mjs');
 const guard = await import('../guard.mjs');
 
-// ---- first-time creation: the one write there is
-loadSettings(home);
-assert.deepEqual(touched, ['fs.writeFileSync'], 'made once, with defaults, when it does not exist');
-assert.ok(fs.existsSync(file));
-touched.length = 0;
+// ---- the first start: nothing is written in the settings folder (answer 2)
 loadSettings(home); loadSettings(home);
-assert.deepEqual(touched, [], 'never again once it exists');
+assert.deepEqual(touched, [], 'no settings file is made');
+assert.deepEqual(fs.readdirSync(settingsDir), [], 'the folder stays empty: every setting takes its default');
 
 // ---- the owner's file, as the owner wrote it (odd spacing and an unknown key included)
 const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
@@ -64,10 +63,11 @@ out({ type: 'session', version: 3, id: 'sess-1', cwd: process.cwd() });
 out({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'Which one?' }], stopReason: 'stop' } });
 `, { mode: 0o755 });
 process.env.PATH = `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH}`;
-const cells = path.join(home, 'Documents', 'cells'); fs.mkdirSync(cells);
-const owners = `{\n\n   "project":"~/Documents/roamies-pi/workspace",  "projects": ["~/Documents/roamies-pi/workspace","~/Documents/cells"],\n "pi": ${JSON.stringify(fakePi)}, "autoSendReadOnly": 0, "progressSeconds": 0.02,\n "briefings": { "morning": "09:00", "evening": "18:30" }, "mine": [1,  2]\n}`;
+const cells = path.join(home, 'Documents', 'cells'); fs.mkdirSync(cells, { recursive: true });
+const owners = `{\n\n   "project":"~/Roamies/pi/workspace",  "projects": ["~/Roamies/pi/workspace","~/Documents/cells"],\n "pi": ${JSON.stringify(fakePi)}, "autoSendReadOnly": 0, "progressSeconds": 0.02,\n "mine": [1,  2]\n}`;
+const ownersDay = '{ "briefings": { "morning": "09:00",   "evening": "18:30" } }';
 touched.length = 0; // the test standing in for the owner
-fs.writeFileSync(file, owners);
+fs.writeFileSync(file, owners); fs.writeFileSync(dayFile, ownersDay);
 const stat0 = fs.statSync(file);
 touched.length = 0;
 
@@ -101,40 +101,39 @@ await note('write_note').execute({ title: 'A note', content: 'hello' }, {}); awa
 const watch = guard.createGuard({ home, windows: async () => [{ id: 1, app: 'Safari', title: 'x', frontApp: true }] });
 await watch.wrap([{ name: 'take_screenshot', execute: async () => 'shot' }])[0].execute({}); watch.front('In front: Safari', 'Safari');
 
-assert.deepEqual(touched, [], `settings.json was written after its creation, by: ${touched.join(', ')}`);
-assert.equal(fs.readFileSync(file, 'utf8'), owners, 'byte for byte as the owner left it');
+assert.deepEqual(touched, [], `a settings file was written, by: ${touched.join(', ')}`);
+assert.equal(fs.readFileSync(file, 'utf8'), owners, 'byte for byte as the owner left it'); assert.equal(fs.readFileSync(dayFile, 'utf8'), ownersDay);
 const stat1 = fs.statSync(file);
 assert.equal(stat1.mtimeMs, stat0.mtimeMs); assert.equal(stat1.ino, stat0.ino, 'not replaced by a new file either');
 const kept = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-assert.equal(kept.project, '~/Documents/roamies-pi/workspace', 'the chosen project is in state.json');
-assert.equal(kept.projectWas, '~/Documents/roamies-pi/workspace', 'with "project" as the settings file had it at the switch');
+assert.equal(kept.project, '~/Roamies/pi/workspace', 'the chosen project is in state.json');
+assert.equal(kept.projectWas, '~/Roamies/pi/workspace', 'with "project" as the settings file had it at the switch');
 assert.ok(kept.briefings.morning && kept.briefings.evening, 'beside the briefing state, which a switch leaves alone');
 
 // ---- a broken or missing-key file is reported or defaulted, not repaired
 touched.length = 0;
-fs.writeFileSync(file, '{ broken'); touched.length = 0;
+writeSettingsText(home, 'models', '{ broken'); touched.length = 0;
 assert.throws(() => loadSettings(home), /isn't valid JSON/);
 await assert.rejects(tool('ask_pi').execute({ prompt: 'hello', mode: 'read' }, {}), /isn't valid JSON/);
 pi.live(); macVoice(home);
-fs.writeFileSync(file, '{}'); touched.length = 0;
+writeSettingsText(home, 'models', '{}'); touched.length = 0;
 loadSettings(home); pi.live();
-assert.deepEqual(touched, []); assert.equal(fs.readFileSync(file, 'utf8'), '{}');
+assert.deepEqual(touched, []); assert.equal(fs.readFileSync(settingsFileOf(home, 'models'), 'utf8'), '{}');
 
-// ---- the source: nothing in the sidecar aims a write at the settings file, and pi.mjs, which holds its path, writes
-// to that path in one place only, the guarded first-time creation
+// ---- the source: nothing in the sidecar aims a write at a settings file, and loadSettings writes none
 const src = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
 const aimed = [];
 for (const f of fs.readdirSync(src).filter((n) => n.endsWith('.mjs'))) {
   fs.readFileSync(path.join(src, f), 'utf8').split('\n').forEach((line, i) => {
     if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
-    if (/\b(writeFile|appendFile|rename|copyFile|cp|rm|unlink|truncate|createWriteStream|open)(Sync)?\s*\([^)]*(settings\.file|\bs\.file|roamies-pi[^)]*settings\.json)/.test(line)) aimed.push(`${f}:${i + 1}`);
+    if (/\b(writeFile|appendFile|rename|copyFile|cp|rm|unlink|truncate|createWriteStream|open)(Sync)?\s*\([^)]*(settings\.file|\bs\.file|settingsFileOf|settingsDir|\.fileOf\()/.test(line)) aimed.push(`${f}:${i + 1}`);
   });
 }
-assert.deepEqual(aimed, [], `writes aimed at settings.json: ${aimed.join(', ')}`);
+assert.deepEqual(aimed, [], `writes aimed at a settings file: ${aimed.join(', ')}`);
 const piSrc = fs.readFileSync(path.join(src, 'pi.mjs'), 'utf8');
 const body = piSrc.slice(piSrc.indexOf('export function loadSettings('), piSrc.indexOf('export function macVoice('));
-assert.deepEqual([...body.matchAll(/(fs\.\w+)\(file\b/g)].map((m) => m[1]), ['fs.existsSync', 'fs.writeFileSync', 'fs.readFileSync'], 'loadSettings: checks, creates, reads; nothing else');
-assert.ok(body.includes('if (!fs.existsSync(file)) fs.writeFileSync(file,'), 'the one write is the guarded first-time creation');
+assert.deepEqual([...body.matchAll(/(fs\.\w+)\(file\b/g)].map((m) => m[1]), ['fs.readFileSync'], 'loadSettings: reads each file; nothing else');
+assert.ok(!/writeFileSync|appendFileSync|renameSync|copyFileSync/.test(body.slice(0, body.indexOf('export function settingsProblem('))), 'loadSettings writes nothing (makeRoot makes folders only)');
 
 fs.rmSync(home, { recursive: true, force: true });
 console.log('settings ownership tests: passed');

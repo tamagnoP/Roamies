@@ -4,7 +4,7 @@
 // work for them as for any other. The owner lifts the mark by asking, with a yes.
 //
 // Where the mark is kept:
-//   - a to-do or reminder: `private: true` on it, in ~/.gg/sidekick/memory.json (store.mjs);
+//   - a to-do or reminder: `private: true` on it, in ~/Roamies/memory/memory.json (store.mjs);
 //   - a note: `private: true` in the note's own front matter, and its title in state.json under "privateNotes" (the
 //     list the count and the redaction use, so the vault isn't read for every request).
 // Every place that must respect it (each tested):

@@ -14,7 +14,7 @@
 //     (repo, revision, sha256, and its drafter if it has one). Its files are looked for the same way; its weights'
 //     hash is the name of the blob each weights file links to in the cache (the cache names blobs by their SHA-256),
 //     one file's own, or, for weights in several files, the SHA-256 of their "<file> <hash>" lines in name order.
-//     Until sha256 is given, the notice shows the hash found, for him to copy into settings.json, and the model is not
+//     Until sha256 is given, the notice shows the hash found, for him to copy into settings/models.json, and the model is not
 //     used. MLX models only: the server is mlx-vlm's.
 // Any problem is a code-worded line for a notice, and the local model is not used.
 import { createHash } from 'node:crypto';
@@ -84,7 +84,7 @@ export function filesProblem(home, pin, what = 'local.start.model') {
   if (pin.full) {
     const w = weightsOf(home, pin);
     if (w.problem) return w.problem;
-    if (!pin.weights) return `${pin.repo} isn't pinned yet. Its weights on this Mac have the hash ${w.hash}: if this is the model you mean, add "sha256": "${w.hash}" to ${what} in settings.json.`;
+    if (!pin.weights) return `${pin.repo} isn't pinned yet. Its weights on this Mac have the hash ${w.hash}: if this is the model you mean, add "sha256": "${w.hash}" to ${what} in settings/models.json.`;
     if (w.hash !== pin.weights) return `The weights of ${pin.repo} on this Mac are not the pinned ones (revision ${pin.revision.slice(0, 7)}).`;
     return '';
   }

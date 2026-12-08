@@ -1,4 +1,4 @@
-// The owner, 2026-11-28: settings.json that can't be used (settingsproblem.mjs, loadSettings in pi.mjs, sidekick.mjs).
+// The owner, 2026-11-28: settings/pi.json that can't be used (settingsproblem.mjs, loadSettings in pi.mjs, sidekick.mjs).
 //   - jsonError finds where text stops being JSON, and agrees with JSON.parse on every text (fixed cases and mutations);
 //   - the line: where (line, column), a stray comma named, the file shown but not said, no form of address, never a
 //     word of the file;
@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { READABLE_AGAIN, REFUSE, SettingsProblem, isSettingsProblem, jsonError, placeOf, problemLine } from '../settingsproblem.mjs';
 import { loadSettings, settingsDefaults, settingsProblem } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 // ---- jsonError against JSON.parse
 const parses = (t) => { try { JSON.parse(t); return true; } catch { return false; } };
@@ -45,7 +46,7 @@ assert.ok(broken > 400, `many mutations break it (${broken})`);
 
 // ---- the line
 {
-  const file = '~/Documents/roamies-pi/settings.json';
+  const file = '~/Roamies/settings/privacy.json';
   const json = problemLine({ kind: 'json', file, line: 110, column: 3, comma: true });
   assert.equal(json.shown, `Your settings file isn't valid JSON: line 110, column 3, in ${file}. There's a stray comma just before it. ${REFUSE}`);
   assert.equal(json.spoken, `Your settings file isn't valid JSON: line 110, column 3. There's a stray comma just before it. ${REFUSE}`);
@@ -56,7 +57,7 @@ assert.ok(broken > 400, `many mutations break it (${broken})`);
   assert.equal(problemLine({ kind: 'read', file, why: 'permission denied' }).shown, `I can't read your settings file (permission denied), in ${file}. ${REFUSE}`);
   const four = problemLine({ kind: 'value', file, wrong: [{ name: 'sandbox', what: 'should be true or false' }, { name: 'files', what: 'should be true or false' }, { name: 'mask.people', what: 'entry 2 has no letter' }, { name: 'masking', what: 'should be true or false' }] });
   assert.equal(four.spoken, `Your settings file has wrong values: sandbox should be true or false; files should be true or false; mask.people entry 2 has no letter; and 1 more. ${REFUSE}`);
-  for (const l of [json, four]) { assert.doesNotMatch(`${l.shown} ${l.spoken}`, /\bsir\b|Jarvis/i, 'no form of address'); assert.doesNotMatch(l.spoken, /settings\.json|~\//, 'the path is shown, not said'); }
+  for (const l of [json, four]) { assert.doesNotMatch(`${l.shown} ${l.spoken}`, /\bsir\b|Jarvis/i, 'no form of address'); assert.doesNotMatch(l.spoken, /settings\/|~\//, 'the path is shown, not said'); }
   assert.equal(READABLE_AGAIN, 'Your settings can be read again.');
   const e = new SettingsProblem({ kind: 'object', file });
   assert.ok(isSettingsProblem(e) && e instanceof Error && e.message === problemLine({ kind: 'object', file }).shown);
@@ -66,22 +67,29 @@ assert.ok(broken > 400, `many mutations break it (${broken})`);
 // ---- loadSettings and settingsProblem, on a real file
 {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'settingsproblem-')));
-  const file = path.join(home, 'Documents', 'roamies-pi', 'settings.json');
-  assert.equal(settingsProblem(home), null, 'made with the defaults: usable');
-  const good = fs.readFileSync(file, 'utf8');
+  // Round 3, item 4: the 8 files, written with the defaults; each fault is in the file it is in, and the line names it.
+  assert.equal(settingsProblem(home), null, 'no file at all: the defaults, usable');
+  writeSettings(home, settingsDefaults(home));
+  assert.equal(settingsProblem(home), null, 'the defaults written out: usable');
+  const file = settingsFileOf(home, 'privacy'), piFile = settingsFileOf(home, 'pi'), voiceFile = settingsFileOf(home, 'voice-and-persona');
+  const good = fs.readFileSync(file, 'utf8'), goodPi = fs.readFileSync(piFile, 'utf8'), goodVoice = fs.readFileSync(voiceFile, 'utf8');
   // the owner's fault: a stray comma; the line names where, never a word of the file
   const bad = good.replace('"Messages"\n', '"Messages",\n').replace('"neverLook": [', '"neverLook": ["Hartwell Clinic", ');
   fs.writeFileSync(file, bad);
   const p = settingsProblem(home), at = placeOf(bad, jsonError(bad).offset);
   assert.ok(isSettingsProblem(p) && p.problem.kind === 'json' && p.problem.comma === true);
-  assert.equal(p.message, `Your settings file isn't valid JSON: line ${at.line}, column ${at.column}, in ~/Documents/roamies-pi/settings.json. There's a stray comma just before it. ${REFUSE}`);
+  assert.equal(p.message, `Your settings file isn't valid JSON: line ${at.line}, column ${at.column}, in ~/Roamies/settings/privacy.json. There's a stray comma just before it. ${REFUSE}`);
   assert.doesNotMatch(`${p.message} ${p.spoken}`, /Hartwell|Messages|Expected|position/, 'nothing of the file, nor the parser\'s own words');
   assert.throws(() => loadSettings(home), (e) => e === p || e.message === p.message);
   // not one object
-  fs.writeFileSync(file, '["sandbox"]'); assert.equal(settingsProblem(home).problem.kind, 'object');
+  fs.writeFileSync(file, good);
+  writeSettingsText(home, 'models', '["sandbox"]'); assert.equal(settingsProblem(home).problem.kind, 'object'); assert.equal(settingsProblem(home).problem.file, '~/Roamies/settings/models.json');
+  fs.rmSync(settingsFileOf(home, 'models'));
   // a wrong value in a setting that protects something; and one in a setting that doesn't, which is a notice as before
-  fs.writeFileSync(file, good.replace('"sandbox": true', '"sandbox": "no"')); assert.deepEqual(settingsProblem(home).problem.wrong, [{ name: 'sandbox', what: 'should be true or false' }]);
-  fs.writeFileSync(file, good.replace('"closingReply": "Any time."', '"closingReply": ""')); assert.equal(settingsProblem(home), null); assert.deepEqual(loadSettings(home).invalid.map((i) => i.name), ['closingReply']);
+  fs.writeFileSync(piFile, goodPi.replace('"sandbox": true', '"sandbox": "no"')); assert.deepEqual(settingsProblem(home).problem.wrong, [{ name: 'sandbox', what: 'should be true or false' }]); assert.equal(settingsProblem(home).problem.file, '~/Roamies/settings/pi.json');
+  fs.writeFileSync(piFile, goodPi);
+  fs.writeFileSync(voiceFile, goodVoice.replace('"closingReply": "Any time."', '"closingReply": ""')); assert.equal(settingsProblem(home), null); assert.deepEqual(loadSettings(home).invalid.map((i) => i.name), ['closingReply']);
+  fs.writeFileSync(voiceFile, goodVoice);
   // a word on the masking list that can't be used: refused while masking is on, not when it is off
   const masked = good.replace('"people": []', '"people": ["Ana", "X"]');
   fs.writeFileSync(file, masked); assert.deepEqual(settingsProblem(home).problem.wrong, [{ name: 'mask.people', what: 'entry 2 is under 2 characters' }]);
@@ -96,7 +104,11 @@ assert.ok(broken > 400, `many mutations break it (${broken})`);
   fs.rmSync(file); fs.mkdirSync(file);
   assert.deepEqual([settingsProblem(home).problem.kind, settingsProblem(home).problem.why], ['read', "it's a folder"]);
   fs.rmSync(file, { recursive: true });
-  assert.equal(settingsProblem(home), null, 'gone: made again with the defaults');
+  assert.equal(settingsProblem(home), null, 'gone: its settings take their defaults (no file is made)');
+  assert.ok(!fs.existsSync(file));
+  // a file that protects nothing: its fault is a notice, and its defaults are used
+  fs.writeFileSync(voiceFile, '{ "persona": ');
+  assert.equal(settingsProblem(home), null); assert.match(loadSettings(home).fileNotices[0], /voice-and-persona\.json\. .*Its settings take their defaults until it is fixed\.$/);
 }
 
 // ---- sidekick.mjs: nothing throws out because of it
@@ -153,11 +165,11 @@ assert.ok(broken > 400, `many mutations break it (${broken})`);
   assert.deepEqual(removedProtecting([], ['calendar.dayStart', 'speaking']), [], 'settings that protect nothing');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'removed-'));
   assert.equal(removedNotice(['sandbox', 'neverLook', 'mask', 'local', 'autoSendReadOnly'], home), [
-    'sandbox was taken out of settings.json, so it now takes its default: true.',
-    `neverLook was taken out of settings.json, so it now takes its default: ${((t) => (t.length > 80 ? `${t.slice(0, 79)}…` : t))(JSON.stringify(settingsDefaults(home).neverLook))}.`,
-    'mask was taken out of settings.json, so it now takes its default: an empty list, so no word is masked.',
-    'local was taken out of settings.json, so it now takes its default: the values under it in settings.default.json.',
-    `autoSendReadOnly was taken out of settings.json, so it now takes its default: ${settingsDefaults(home).autoSendReadOnly}.`,
+    'sandbox was taken out of settings/pi.json, so it now takes its default: true.',
+    `neverLook was taken out of settings/privacy.json, so it now takes its default: ${((t) => (t.length > 80 ? `${t.slice(0, 79)}…` : t))(JSON.stringify(settingsDefaults(home).neverLook))}.`,
+    'mask was taken out of settings/privacy.json, so it now takes its default: an empty list, so no word is masked.',
+    'local was taken out of settings/models.json, so it now takes its default: the values under it in reference/models.json.',
+    `autoSendReadOnly was taken out of settings/pi.json, so it now takes its default: ${settingsDefaults(home).autoSendReadOnly}.`,
   ].join('\n'));
   fs.rmSync(home, { recursive: true, force: true });
 }

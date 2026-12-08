@@ -307,7 +307,7 @@
         get queued() { return queued; },
         setMark(s) { mark = String(s ?? '').slice(0, 20); },
         get mark() { return mark; },
-        // The orb's size on screen, in points (orb.size in settings.json).
+        // The orb's size on screen, in points (orb.size in settings/voice-and-persona.json).
         setSize(pt) { size = typeof pt === 'number' && Number.isFinite(pt) ? clamp(Math.round(pt), SIZE.min, SIZE.max) : SIZE.default; place(); },
         get size() { return size; },
         setPi(v) { pi = !!v; },

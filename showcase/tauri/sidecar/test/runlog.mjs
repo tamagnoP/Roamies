@@ -20,9 +20,9 @@ export const tail = (t, n = 8) => t.trim().split('\n').slice(-n).map((l) => l.sp
 /** How many times re (with the g flag) is in the text t. */
 export const count = (t, re) => (t.match(re) ?? []).length;
 
-/** dir: the sidecar's data folder (`~/.gg/sidekick` in the throwaway home). */
+/** dir: the records folder (`~/Roamies/records` in the throwaway home; round 3, item 4). */
 export function activityLog(dir) {
-  const logs = path.join(dir, 'logs');
+  const logs = path.join(dir, 'activity');
   const read = () => (fs.existsSync(logs) ? fs.readdirSync(logs).sort().map((f) => fs.readFileSync(path.join(logs, f), 'utf8')).join('') : '');
   return {
     /** Waits until ok(the log's text) holds, ms at most, then gives the text; fails with what and the log's last lines. */
@@ -55,7 +55,7 @@ export function activityLog(dir) {
     },
   };
 }
-/** dir: the sidecar's data folder. The ledger's lines, parsed, read only by waiting (as activityLog). */
+/** dir: the records folder. The ledger's lines, parsed, read only by waiting (as activityLog). */
 export function ledgerOf(dir) {
   const file = path.join(dir, 'ledger.jsonl');
   const text = () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');

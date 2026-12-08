@@ -120,16 +120,16 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/smoke.sh" <<'SH'
           set -u
-          export ROAMIES_DATA_DIR="$RUNNER_TEMP/roamies-data" ROAMIES_TRACE=1
-          mkdir -p "$ROAMIES_DATA_DIR"
-          echo '{"onboarded":true,"setupVersion":2,"voice":false}' > "$ROAMIES_DATA_DIR/sidekick.json"
+          export ROAMIES_ROOT="$RUNNER_TEMP/roamies-root" ROAMIES_TRACE=1
+          mkdir -p "$ROAMIES_ROOT/state"
+          echo '{"onboarded":true,"setupVersion":2,"voice":false}' > "$ROAMIES_ROOT/state/app.json"
           src-tauri/target/debug/roamies > "$RUNNER_TEMP/app.log" 2>&1 &
           pid=$!
           started=false
           for _ in $(seq 60); do
             sleep 1
             kill -0 $pid 2>/dev/null || break
-            if grep -qs ' start ' "$ROAMIES_DATA_DIR"/sidekick/logs/*.log; then started=true; break; fi
+            if grep -qs ' start ' "$ROAMIES_ROOT"/records/activity/*.log; then started=true; break; fi
           done
           shaped=false
           if $started; then
@@ -144,7 +144,7 @@ jobs:
           alive=false; kill -0 $pid 2>/dev/null && alive=true
           kill $pid 2>/dev/null
           if ! { $started && $alive && $shaped; }; then
-            tail -40 "$RUNNER_TEMP/app.log"; tail -40 "$HOME/.gg/sidekick.log" 2>/dev/null
+            tail -40 "$RUNNER_TEMP/app.log"; tail -40 "$ROAMIES_ROOT/records/sidecar.log" 2>/dev/null
             echo "Roamies didn't start properly (sidecar started: $started, still running: $alive, Roamie on screen: $shaped)"; exit 1
           fi
           echo "Roamies started its sidecar and showed the Roamie (pid $pid)"
@@ -156,10 +156,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $data = Join-Path $env:RUNNER_TEMP 'roamies-data'
-          $env:ROAMIES_DATA_DIR = $data
+          $data = Join-Path $env:RUNNER_TEMP 'roamies-root'
+          $env:ROAMIES_ROOT = $data
           $p = Start-Process -FilePath src-tauri/target/debug/roamies.exe -PassThru
-          $logs = Join-Path $data 'sidekick/logs'
+          $logs = Join-Path $data 'records/activity'
           $started = $false
           for ($i = 0; $i -lt 60; $i++) {
             Start-Sleep -Seconds 1
@@ -169,7 +169,7 @@ jobs:
           $alive = -not $p.HasExited
           if ($alive) { taskkill /PID $p.Id /T /F | Out-Null }
           if (-not ($started -and $alive)) {
-            Get-Content (Join-Path $env:USERPROFILE '.gg/sidekick.log') -ErrorAction SilentlyContinue | Select-Object -Last 40
+            Get-Content (Join-Path $data 'records/sidecar.log') -ErrorAction SilentlyContinue | Select-Object -Last 40
             throw "Roamies didn't start its sidecar (started: $started, still running: $alive)"
           }
           "Roamies started its sidecar (pid $($p.Id))"

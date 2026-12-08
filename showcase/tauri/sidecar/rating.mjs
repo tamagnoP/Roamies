@@ -6,7 +6,7 @@
 //     read nothing of his. Every request goes to the local model at local.address, through the guarded fetch.
 //   - The score is the bench's: the tasks whose outcome is right (bench/score.mjs RIGHT), of 87. It is kept in
 //     state.json (models.ratings, under the model's key: e4b, e2b, or a model written out in full by its repository,
-//     revision and hash), never in settings.json.
+//     revision and hash), never in the settings files.
 //   - Gemma E4B's own score ships with the app (GEMMA), from our bench of 2026-12-07 (80 of 87, the same in four runs).
 //   - A model written out in full (local.start.model) is not used until it is rated: no request, private or not,
 //     goes to it (heldLine).

@@ -1,4 +1,4 @@
-// The owner, 2026-11-28: settings.json that can't be used, with the real sidecar in a throwaway home folder, a
+// The owner, 2026-11-28: settings/voice-and-persona.json that can't be used, with the real sidecar in a throwaway home folder, a
 // stand-in for the provider (bench/fake-model.mjs) and the shell and the page on its input. Run: npm run test:all.
 // Nothing leaves the Mac. The clock-driven settings are off or far away (LESSONS.md).
 //   - It starts with his fault: a stray comma. The start-up notice is the line (where, and the comma), shown and said.
@@ -27,7 +27,7 @@ const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp); // its own temporary fold
 const { startModel } = await import('../bench/fake-model.mjs');
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r) });
-const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json');
+const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings/voice-and-persona.json');
 fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
 fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
@@ -125,7 +125,7 @@ try {
   from = out.length;
   const t1 = Date.now();
   fs.writeFileSync(file, good.replace('"sandbox": true', '"sandbox": "no"'));
-  const SANDBOX = 'Your settings file has a wrong value, in ~/Documents/roamies-pi/settings.json: sandbox should be true or false. I won\'t act on requests until it\'s fixed.';
+  const SANDBOX = 'Your settings file has a wrong value, in ~/Documents/roamies-pi/settings/pi.json: sandbox should be true or false. I won\'t act on requests until it\'s fixed.';
   await waitFor(() => said(from).includes(SANDBOX), 5000, 'the line after the save');
   const watchMs = page(from).find((m) => m.kind === 'say' && m.text === SANDBOX).at - t1;
   await sleep(4000);

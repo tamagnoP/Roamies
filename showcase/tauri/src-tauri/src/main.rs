@@ -751,7 +751,7 @@ fn perm_guide(app: AppHandle, kind: Option<String>) {
             .args(["guide", &kind, &bundle])
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
-            .stderr(log_stdio("sidekick-guide.log"))
+            .stderr(log_stdio(LOG_GUIDE))
             .spawn();
         match child {
             Ok(c) => {
@@ -1388,10 +1388,13 @@ fn helper_binary(name: &str) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
+/// Round 3, item 4: the logs the shell writes, in ~/Roamies/records (paths.mjs names the same files).
+const LOG_SIDECAR: &str = "sidecar.log";
+const LOG_VOICE: &str = "voice.log";
+const LOG_GUIDE: &str = "guide.log";
 fn log_stdio(name: &str) -> Stdio {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(|h| PathBuf::from(h).join(".gg").join(name))
+    watchdog::data_dir()
+        .map(|d| d.join(name))
         .and_then(|p| OpenOptions::new().create(true).append(true).open(p).ok())
         .map(Stdio::from)
         .unwrap_or_else(Stdio::null)

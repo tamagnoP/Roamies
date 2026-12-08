@@ -84,7 +84,7 @@ else if (cmd === 'secret-delete') { delete all[name]; fs.writeFileSync(${JSON.st
 else out({ ok: false, error: 'unknown command' });
 `, { mode: 0o755 });
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_HANDS: hands, ROAMIES_TEST_VENICE: venice.base, ROAMIES_NET_TRY: 'api.venice.ai' };
-const dir = path.join(home, 'Documents', 'roamies-pi'), settingsFile = path.join(dir, 'settings.json');
+const dir = path.join(home, 'Documents', 'roamies-pi'), settingsFile = path.join(dir, 'settings/voice-and-persona.json');
 fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 const H = 'claude-haiku-5-5', CHOICES = [H, 'local', 'venice:qwen-4-35b-a3b', 'venice:e2ee-glm-5-3-p', 'venice:made-up-anonymized', 'venice:grok-4-20-multi-agent'];
 execFileSync(process.execPath, ['--input-type=module', '-e', `
@@ -155,7 +155,7 @@ try {
   assert.ok(!menuNow().some((i) => /venice/.test(i.id ?? '')), 'no Venice key item in the menu');
   let from = out.length;
   tell({ type: 'menu', id: 'venice_key' });
-  await until(() => /Venice is off \(venice\.use in settings\.json\), so no key was asked for\./.test(said(from)), 5000, 'a key refused while Venice is off');
+  await until(() => /Venice is off \(venice\.use in settings\/models\.json\), so no key was asked for\./.test(said(from)), 5000, 'a key refused while Venice is off');
   assert.ok(!page(from).some((m) => m.kind === 'ask'), 'no box was shown');
   from = out.length;
   tell({ type: 'ob_apikey', provider: 'venice', key: KEY });

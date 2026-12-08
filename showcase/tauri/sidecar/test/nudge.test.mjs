@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-process.env.ROAMIES_DATA_DIR = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nudge-')), 'data');
+process.env.ROAMIES_ROOT = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nudge-')), 'data');
 const { NUDGE, codeReference } = await import('../pi.mjs');
 const { nudgeLine } = await import('../calendar.mjs');
 

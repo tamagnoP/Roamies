@@ -14,6 +14,7 @@ import { GEMMA, RATE_SETS, RATE_TASKS, heldLine, rate, rateAsk, rateKey, ratedLi
 import { SETS } from '../bench/local/sets.mjs';
 import { loadSettings } from '../pi.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const REV = 'a'.repeat(40), DREV = 'b'.repeat(40), H1 = '1'.repeat(64), H2 = '2'.repeat(64), H3 = '3'.repeat(64);
 const full = { repo: 'mlx-community/Qwen3-4B-4bit', revision: REV, sha256: H1 };
@@ -32,11 +33,11 @@ assert.match(fullModelWhy({ ...full, draft: { repo: 'a/b', revision: DREV, block
 assert.match(fullModelWhy({ ...full, draft: { repo: 'a/b', revision: DREV, draft: null } }), /draft has "draft"/);
 assert.ok(!isFullModel('e4b') && !isFullModel([full]) && !isFullModel(null));
 
-// ---- settings.json takes it; a wrong one is said with why, and E4B is used, as for any wrong local.start part
+// ---- settings/models.json takes it; a wrong one is said with why, and E4B is used, as for any wrong local.start part
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'localmodels-')));
 loadSettings(dir);
-const settingsFile = path.join(dir, 'Documents', 'roamies-pi', 'settings.json'), written = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
-const settingsWith = (model) => { const d = JSON.parse(JSON.stringify(written)); d.local.start.model = model; fs.writeFileSync(settingsFile, JSON.stringify(d)); return loadSettings(dir); };
+const settingsFile = settingsFileOf(dir, 'models'), written = currentSettings(dir);
+const settingsWith = (model) => { const d = JSON.parse(JSON.stringify(written)); d.local.start.model = model; writeSettings(dir, d); return loadSettings(dir); };
 {
   assert.deepEqual(settingsWith(full).local.start.model, full);
   assert.throws(() => settingsWith({ ...full, revision: 'main' }), (e) => e.problem?.wrong?.[0]?.name === 'local.start.model' && /or a model written out in full: \{ "repo": "<owner>\/<name>", "revision": "<40-character commit>", "sha256": "<64 characters>" \}, with "draft" if it has a drafter/.test(e.message), 'a wrong one refuses requests until it is fixed (local.start protects)');
@@ -75,7 +76,7 @@ assert.equal(filesProblem(home, pin), '');
 put(pin, { 'model.safetensors': H3 });
 assert.match(filesProblem(home, pin), /^The weights of mlx-community\/Qwen3-4B-4bit on this Mac are not the pinned ones \(revision aaaaaaa\)\.$/, 'another file: not the pinned one, and no hash given');
 const unpinned = modelOf({ repo: full.repo, revision: REV }).pin;
-assert.equal(filesProblem(home, unpinned), `mlx-community/Qwen3-4B-4bit isn't pinned yet. Its weights on this Mac have the hash ${H3}: if this is the model you mean, add "sha256": "${H3}" to local.start.model in settings.json.`);
+assert.equal(filesProblem(home, unpinned), `mlx-community/Qwen3-4B-4bit isn't pinned yet. Its weights on this Mac have the hash ${H3}: if this is the model you mean, add "sha256": "${H3}" to local.start.model in settings/models.json.`);
 put(pin, { 'model.safetensors': H1 }, { copy: true });
 assert.match(filesProblem(home, pin), /aren't in the model cache's form \(model\.safetensors isn't a link to its blob\)/);
 put(pin, { 'model.safetensors.index.json': JSON.stringify({ weight_map: { a: 'model-00002-of-00002.safetensors', b: 'model-00001-of-00002.safetensors', c: 'model-00001-of-00002.safetensors' } }), 'model-00001-of-00002.safetensors': H1, 'model-00002-of-00002.safetensors': H2 });

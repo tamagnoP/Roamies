@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { homeFor, loadSettings } from '../pi.mjs';
+import { homeFor, loadSettings, settingsDefaults } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const ROOT = new URL('../../../', import.meta.url); // showcase/
 const near = (a, b, tol = 0.01) => Math.abs(a - b) <= tol;
@@ -65,11 +66,11 @@ const near = (a, b, tol = 0.01) => Math.abs(a - b) <= tol;
 // ---- 2. the setting
 {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'home-setting-')));
-  const file = path.join(home, 'Documents', 'roamies-pi', 'settings.json');
+  const file = settingsFileOf(home, 'home');
   assert.equal(loadSettings(home).home, 'bottom-left');
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).home, 'bottom-left', 'a new settings file names it, with its default');
-  const made = fs.readFileSync(file, 'utf8');
-  const withHome = (v) => { fs.writeFileSync(file, JSON.stringify(v === undefined ? {} : { home: v })); return loadSettings(home).home; };
+  assert.equal(currentSettings(home).home, 'bottom-left', 'the defaults name it');
+  const made = JSON.stringify(settingsDefaults(home));
+  const withHome = (v) => { writeSettings(home, v === undefined ? {} : { home: v }); return loadSettings(home).home; };
   assert.equal(withHome(undefined), 'bottom-left', 'a file from before the setting existed works as before');
   for (const c of ['bottom-left', 'bottom-right', 'top-left', 'top-right']) assert.equal(withHome(c), c);
   assert.equal(withHome(' Top-Left '), 'top-left');
@@ -77,11 +78,11 @@ const near = (a, b, tol = 0.01) => Math.abs(a - b) <= tol;
   assert.deepEqual(withHome({ x: -1200, y: 40, display: 2 }), { x: -1200, y: 40 }, 'only x and y are taken');
   for (const bad of ['centre', 3, true, null, [], [10, 20], {}, { x: 10 }, { x: '10', y: '20' }, { x: null, y: 2 }]) assert.equal(withHome(bad), 'bottom-left', `${JSON.stringify(bad)} means the default`);
   assert.deepEqual(homeFor(home), 'bottom-left');
-  fs.writeFileSync(file, JSON.stringify({ home: 'top-right' })); assert.equal(homeFor(home), 'top-right');
+  writeSettings(home, { home: 'top-right' }); assert.equal(homeFor(home), 'top-right');
   const before = fs.readFileSync(file, 'utf8');
   homeFor(home); loadSettings(home);
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'reading the setting never writes the file');
-  fs.writeFileSync(file, '{ not json'); assert.equal(homeFor(home), 'bottom-left', 'a broken file means the default, not an error');
+  writeSettingsText(home, 'models', '{ not json'); assert.equal(homeFor(home), 'bottom-left', 'a broken file means the default, not an error');
   assert.ok(made.includes('"home"'));
   fs.rmSync(home, { recursive: true, force: true });
 }

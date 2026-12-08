@@ -11,6 +11,7 @@ import { CHECK_PHRASES, GB, KINDS, POLICY_FILE, POLICY_KEYS, SAID_ELSEWHERE, STA
 import { PROTECTING, SELF_CHECK, STAND_RESERVED, codeReference, loadSettings, settingsDefaults } from '../pi.mjs';
 import { buildPage, selfCheckPanel } from '../mission.mjs';
 import { smallFill } from '../phrases.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const SRC = new URL('..', import.meta.url).pathname;
 const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
@@ -38,11 +39,11 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   assert.equal(words({ kind: 'signIn' }).line, "Claude's sign-in has expired, so Claude can't answer. Sign In… in the icon's menu renews it.");
   assert.equal(words({ kind: 'voiceHelper' }).line, "The voice helper has stopped, so I can't hear you. Quitting and reopening Roamies starts it again.");
   assert.equal(words({ kind: 'screen' }).line, "Screen Recording is no longer allowed for Roamies, so I can't see the screen. In System Settings, Privacy & Security, Screen Recording: switch Roamies off and on again.");
-  assert.equal(words(all[9]).line, 'Another app holds Control-Option-S, so showing Roamies by key doesn\'t work. Change "shortcuts.show" in settings.json.');
+  assert.equal(words(all[9]).line, 'Another app holds Control-Option-S, so showing Roamies by key doesn\'t work. Change "shortcuts.show" in settings/listening.json.');
   const v = words(all[10]);
-  assert.equal(v.line, "The vault isn't where it was, so notes can't be read or written there. Put it back, or change \"vault\" in settings.json.");
+  assert.equal(v.line, "The vault isn't where it was, so notes can't be read or written there. Put it back, or change \"vault\" in settings/day.json.");
   assert.ok(!v.line.includes('/Users') && v.shown.endsWith('(/Users/me/Documents/roamies-vault)'), 'the path shown, not said');
-  assert.equal(words(all[12]).line, 'Two folders in "projects" aren\'t there, so pi can\'t work in them. Create them, or change "projects" in settings.json.');
+  assert.equal(words(all[12]).line, 'Two folders in "projects" aren\'t there, so pi can\'t work in them. Create them, or change "projects" in settings/pi.json.');
   assert.equal(words(all[13]).line, "This Mac's disk has 3.2 GB free. Freeing some space avoids failed saves.");
   const pol = words(all[14]);
   assert.equal(pol.line, "The claude program's machine-wide policy file sets a different address and Vertex, so Claude requests could go elsewhere. Removing it from the policy file puts that right.");
@@ -209,17 +210,15 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
 // ---- the settings: not protecting; a wrong value gets a notice and its default; the reference
 {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'selfcheck-home-')));
-  const file = path.join(home, 'Documents', 'roamies-pi', 'settings.json');
-  loadSettings(home);
-  const made = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const made = settingsDefaults(home);
   assert.deepEqual(settingsDefaults(home).selfCheck, { on: true, everyMinutes: 15, diskFreeGB: 10 }, 'disk: 10 GB (the owner, answer 1)');
   assert.ok(!PROTECTING.includes('selfCheck'));
   for (const [name, v] of [['on', 'yes'], ['everyMinutes', 4], ['everyMinutes', 241], ['everyMinutes', 7.5], ['diskFreeGB', 0], ['diskFreeGB', '10']]) {
-    fs.writeFileSync(file, JSON.stringify({ ...made, selfCheck: { ...made.selfCheck, [name]: v } }));
+    writeSettings(home, { ...made, selfCheck: { ...made.selfCheck, [name]: v } });
     const s = loadSettings(home);
     assert.deepEqual(s.invalid, [{ name: `selfCheck.${name}`, using: SELF_CHECK[name].default }], `selfCheck.${name}: ${JSON.stringify(v)}`);
   }
-  fs.writeFileSync(file, JSON.stringify({ ...made, selfCheck: { on: false, everyMinutes: 5, diskFreeGB: 2.5 } }));
+  writeSettings(home, { ...made, selfCheck: { on: false, everyMinutes: 5, diskFreeGB: 2.5 } });
   assert.deepEqual(loadSettings(home).selfCheck, { on: false, everyMinutes: 5, diskFreeGB: 2.5 });
   const ref = codeReference().selfCheck;
   assert.deepEqual(ref.kinds, [...KINDS]); assert.deepEqual(ref.asked, [...CHECK_PHRASES]); assert.deepEqual(ref.policyFile.readOnly, [...POLICY_KEYS]);

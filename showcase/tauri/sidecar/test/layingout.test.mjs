@@ -7,6 +7,7 @@ import { SHOW_CHOICES, SKIP_WHY, createLayingOut, layLine, namedIn } from '../la
 import { LAYING_OUT, PROTECTING, codeReference, loadSettings, settingsDefaults } from '../pi.mjs';
 import { QUEUE_ORDER, createQuiet } from '../quiet.mjs';
 import { SAFE, checkReveal } from '../safety.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const at = (h, m) => new Date(2026, 10, 30, h, m).getTime();
 
@@ -120,17 +121,16 @@ const todo = (id, text, extra = {}) => ({ id, text, kind: 'commitment', status: 
   assert.ok(!PROTECTING.includes('layingOut'));
   assert.deepEqual([LAYING_OUT.minutesBefore.min, LAYING_OUT.minutesBefore.max, LAYING_OUT.spokeMinutes.min, LAYING_OUT.spokeMinutes.max], [1, 60, 0, 120]);
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lo-set-')));
-  const dir = path.join(home, 'Documents', 'roamies-pi'); fs.mkdirSync(dir, { recursive: true });
   const d = settingsDefaults(home); d.layingOut = { on: true, minutesBefore: 0, spokeMinutes: 30 };
-  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(d));
+  writeSettings(home, d);
   const s = loadSettings(home);
   assert.deepEqual(s.layingOut, { on: true, minutesBefore: 5, spokeMinutes: 30 });
   assert.ok(s.invalid.some((x) => x.name === 'layingOut.minutesBefore' && x.using === 5), 'named in the notice');
   const ref = codeReference().layingOut;
   assert.deepEqual(ref.skipped, [...SKIP_WHY]); assert.deepEqual(ref.choices, [...SHOW_CHOICES]);
   // a note in the vault can be shown in Finder by the card's pick (safety.mjs, a second time)
-  fs.mkdirSync(path.join(home, 'Documents', 'roamies-vault', 'Papers'), { recursive: true });
-  assert.equal(checkReveal(path.join(home, 'Documents', 'roamies-vault', 'Papers', 'Stringer 2021.md'), home).level, SAFE);
+  fs.mkdirSync(path.join(home, 'Roamies', 'vault', 'Papers'), { recursive: true });
+  assert.equal(checkReveal(path.join(home, 'Roamies', 'vault', 'Papers', 'Stringer 2021.md'), home).level, SAFE);
   fs.rmSync(home, { recursive: true, force: true });
 }
 

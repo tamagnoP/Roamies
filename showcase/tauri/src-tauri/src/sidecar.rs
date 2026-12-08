@@ -27,8 +27,8 @@ pub(crate) const TEST_ONLY_ENV: &[&str] = &[
     "BENCH_NOW_FILE",
 ];
 /// Cleared in release builds only: the Linux smoke test in CI runs the debug app in a throwaway data folder.
-/// ROAMIES_DATA_DIR moves all of Roamies' data and keeps the keys in a plain test file instead of the keychain.
-pub(crate) const RELEASE_CLEARS: &[&str] = &["ROAMIES_DATA_DIR"];
+/// ROAMIES_ROOT moves the one root, ~/Roamies, with all of Roamies' data (round 3, item 4).
+pub(crate) const RELEASE_CLEARS: &[&str] = &["ROAMIES_ROOT"];
 /// Set by the shell on Linux only; elsewhere an inherited value is taken out.
 const LINUX_ONLY_ENV: &[&str] = &["ROAMIES_SESSION", "ROAMIES_LAUNCH"];
 /// Local-only build (the owner, 2026-11-27 19:01): variables that load code, redirect or intercept traffic, or log
@@ -131,7 +131,7 @@ pub(crate) fn spawn_sidecar(app: &AppHandle) {
         return;
     };
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
-    let stderr = log_stdio("sidekick.log");
+    let stderr = log_stdio(LOG_SIDECAR);
     let hands = helper_binary("roamies-hands").map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let mut cmd = sidecar_command(&node, &script, &app.package_info().version.to_string(), &hands);
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(stderr);
@@ -165,7 +165,7 @@ pub(crate) fn spawn_sidecar(app: &AppHandle) {
             watchdog::watch(child, beat, alive, watchdog::TIMING, |b, since| {
                 fired.store(true, Ordering::SeqCst);
                 if let Some(data) = watchdog::data_dir() {
-                    let err_log = data.parent().map(|g| g.join("sidekick.log")).unwrap_or_default();
+                    let err_log = data.join(LOG_SIDECAR);
                     if let Err(e) = watchdog::keep(&data, &err_log, b, since, std::time::SystemTime::now()) {
                         eprintln!("watchdog: couldn't keep what was known: {e}");
                     }
@@ -249,7 +249,7 @@ mod tests {
         }
         assert!(!seen.lines().any(|l| { let u = l.to_ascii_uppercase(); u.starts_with("ANTHROPIC_") || u.starts_with("OPENAI_") }));
         assert!(has("ROAMIES_ANTHROPIC_NOTE"), "only names that start with the prefix go");
-        assert_eq!(has("ROAMIES_DATA_DIR"), cfg!(debug_assertions), "ROAMIES_DATA_DIR: debug builds only");
+        assert_eq!(has("ROAMIES_ROOT"), cfg!(debug_assertions), "ROAMIES_ROOT: debug builds only");
         for k in LINUX_ONLY_ENV {
             assert_eq!(has(k), cfg!(target_os = "linux"), "{k}: Linux only, set by the shell");
         }

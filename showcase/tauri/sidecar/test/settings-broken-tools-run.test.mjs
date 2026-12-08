@@ -56,7 +56,7 @@ const go = setInterval(() => {
 async function run(route) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `settings-tools-run-${route}-`)));
   const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
-  const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json'), project = path.join(home, 'Projects', 'plates');
+  const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings/pi.json'), project = path.join(home, 'Projects', 'plates');
   const record = path.join(home, 'fake-claude.jsonl');
   const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ...(route === 'cc' ? { ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record, FAKE_CLAUDE_BREAK: file } : {}) };
 
@@ -192,7 +192,7 @@ async function run(route) {
       // ---- a protecting setting taken out: one notice, its name and default; no refusal
       from = out.length;
       fs.writeFileSync(file, without('findDrives'));
-      const NOTICE = 'findDrives was taken out of settings.json, so it now takes its default: true.';
+      const NOTICE = 'findDrives was taken out of settings/privacy.json, so it now takes its default: true.';
       await waitFor(() => said(from).includes(NOTICE), 6000, 'the notice');
       await waitFor((t) => / settings_removed \{"names":\["findDrives"\]\}/.test(t), 2000, 'logged (the log is written after, asynchronously)');
       await log.settled();

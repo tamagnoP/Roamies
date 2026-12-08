@@ -222,7 +222,7 @@ try {
   await sleep(1500);
 
   // ---- claude.confirmChanges false: no yes, code's times, code's line
-  { const f = path.join(dir, 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); assert.equal(d.claude.confirmChanges, true, 'true by default'); d.claude.confirmChanges = false; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
+  { const f = path.join(dir, 'settings/models.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); assert.equal(d.claude.confirmChanges, true, 'true by default'); d.claude.confirmChanges = false; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
   await sleep(1200);
   const n6 = anthropic.bodies.length;
   from = await typed('Could you find two hours on Friday at 10 for the thesis chapter 2, it matters');
@@ -241,7 +241,7 @@ try {
   assert.equal(anthropic.bodies.length, n7 + 1, 'no second model call');
 
   // ---- the owner, 2026-12-05 (the fixes after round 2's end-to-end pass); confirmChanges back on
-  { const f = path.join(dir, 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.claude.confirmChanges = true; d.limits.questionSeconds = 30; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
+  { const f = path.join(dir, 'settings/models.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.claude.confirmChanges = true; d.limits.questionSeconds = 30; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
   await sleep(1200);
   // a bare number: "At 5, or for 5 minutes?" first, with buttons; "At 5" places 17:00 from his sentence; then the yes
   from = await typed('Actually make the grant one 5.');
@@ -292,7 +292,7 @@ try {
   // ---- round 3, item 2: claude.wordQuestions. On (the default): the change tools have the field ask, the bubble keeps
   // code's question, and the model's sentence is said only when code's checks pass (question_worded). Off: no field.
   const schemaOf = (body, name) => (JSON.parse(body).tools ?? []).find((t) => t.name === name)?.input_schema ?? null;
-  { const d = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')); assert.equal(d.claude.wordQuestions, true, 'true by default'); }
+  { const d = JSON.parse(fs.readFileSync(path.join(dir, 'settings/models.json'), 'utf8')); assert.equal(d.claude.wordQuestions, true, 'true by default'); }
   from = await typed('Word it: an hour for the grant report draft tomorrow at 3.');
   await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
   assert.match(schemaOf(anthropic.bodies.at(-1), 'schedule_block')?.properties?.ask?.description ?? '', /^How you would ask him for a yes to exactly this call/, 'on: the field, in what is sent');
@@ -309,7 +309,7 @@ try {
   tell({ type: 'answer', id: asks(from)[0].id, text: 'no' }); asks(from)[0].done = true;
   await waitFor(() => /Nothing was changed\./.test(shownText(from)), 10_000, 'nothing changed');
   await sleep(1000);
-  { const f = path.join(dir, 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.claude.wordQuestions = false; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
+  { const f = path.join(dir, 'settings/models.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.claude.wordQuestions = false; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
   await sleep(1200);
   tell({ type: 'menu', id: 'new' }); await sleep(1000); // as tools.core: the tool list is the conversation's, so from the next one
   const n11 = anthropic.bodies.length;

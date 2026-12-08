@@ -22,7 +22,7 @@ rm -rf "$OUT" && mkdir -p "$OUT/node_modules/@bokuweb"
   --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" \
   --log-level=warning
 cp -R node_modules/@bokuweb/zstd-wasm "$OUT/node_modules/@bokuweb/"
-# Local-only build (feature 16): the natural voice's helper script, run with the Python named in settings.json.
+# Local-only build (feature 16): the natural voice's helper script, run with the Python named in settings/voice-and-persona.json (kokoro.python).
 cp kokoro_server.py "$OUT/"
 # Feature 21, part b: Mission Control's "Open LOCAL-ONLY.md".
 cp ../../../LOCAL-ONLY.md "$OUT/"

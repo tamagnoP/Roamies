@@ -2,7 +2,7 @@
 //
 // Every to-do of kind "commitment" has a task in the app; reminders have none. For a linked pair, seven fields are
 // kept the same on both sides: title, done, start time, length, urgent, important, and the due time (the app's
-// deadline). The link is the task's id, kept in ~/Documents/roamies-pi/state.json; a title never identifies anything.
+// deadline). The link is the task's id, kept in ~/Roamies/state/state.json; a title never identifies anything.
 //
 // Feature 26 (2026-11-19): after the owner's yes, every open task in the app that is not a sub-task has a to-do
 // too, whoever made it ("adopted": the link says from: 'app', and repeats: true when the task has a repeat rule).

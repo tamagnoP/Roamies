@@ -61,7 +61,7 @@ pub(crate) fn start_voice(app: &AppHandle) {
     if let Some(wav) = std::env::var_os("ROAMIES_TEST_AUDIO") {
         cmd.arg("--test-audio").arg(wav);
     }
-    let mut child = match hide_console(&mut cmd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(log_stdio("sidekick-voice.log")).spawn() {
+    let mut child = match hide_console(&mut cmd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(log_stdio(LOG_VOICE)).spawn() {
         Ok(c) => c,
         Err(e) => {
             eprintln!("voice helper failed to start: {e}");

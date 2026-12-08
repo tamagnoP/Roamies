@@ -2,7 +2,7 @@
 // code and never sent to a model. Until "we're alone again", Roamies still works and answers, but only neutral lines are
 // spoken; what would have been said is shown in its bubble as usual. A line of the persona's beats is said as it is.
 // It never ends by itself: it is kept in state.json under "company" across a restart and the day turn, and at the first
-// request of a new day one line says it is still on. The switch for the whole feature is "company.on" in settings.json.
+// request of a new day one line says it is still on. The switch for the whole feature is "company.on" in settings/listening.json.
 //
 // What is spoken instead, by kind of line (speaker.mjs asks screen(kind) for every sentence while it is on):
 //   reply     a reply on any route, an answer worded by code, a notice, a calendar line, a briefing, the review
@@ -49,7 +49,7 @@ export function dayKey(ms, dayTurnsAt = '00:00') {
 
 /**
  * read() / write(state): the "company" entry of state.json ({ on, since, day } or undefined). enabled(): "company.on"
- * in settings.json. dayTurnsAt(): "calendar.dayTurnsAt". log(kind, data): the activity log.
+ * in settings/day.json. dayTurnsAt(): "calendar.dayTurnsAt". log(kind, data): the activity log.
  * → { enabled(), on(), set(on, by), neutral(kind), newDay() }
  */
 export function createCompany({ read = () => undefined, write = () => {}, enabled = () => true, dayTurnsAt = () => '00:00', log = () => {}, now = () => Date.now() } = {}) {

@@ -28,7 +28,7 @@ const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const { startModel } = await import('../bench/fake-model.mjs');
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_TEST_STUCK: '1' };
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r) });
-const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json');
+const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings/voice-and-persona.json');
 fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
 fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `

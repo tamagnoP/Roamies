@@ -11,6 +11,7 @@ import { STAND_CAUGHT, STAND_FILL, createStandDown, isStandDown, standFill, stan
 import { STAND_DOWN, codeReference, loadSettings, readState, settingsDefaults } from '../pi.mjs';
 import { isSettingsProblem } from '../settingsproblem.mjs';
 import { createCalendar } from '../calendar.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const SRC = new URL('..', import.meta.url).pathname;
 const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
@@ -48,10 +49,10 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
 
 // ---- the settings
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'stand-home-')));
-const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json');
+const dir = path.join(home, 'Roamies', 'state'), file = settingsFileOf(home, 'models');
 loadSettings(home);
-const made = JSON.parse(fs.readFileSync(file, 'utf8'));
-const put = (o) => fs.writeFileSync(file, JSON.stringify(o));
+const made = currentSettings(home);
+const put = (o) => writeSettings(home, o);
 {
   assert.deepEqual(settingsDefaults(home).standDown, { phrase: 'stand down', shortcut: 'Control+Alt+Period', endsAtDayTurn: true, waitSeconds: 1.5 });
   assert.deepEqual(loadSettings(home).standDown, made.standDown);

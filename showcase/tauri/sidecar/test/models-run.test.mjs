@@ -1,7 +1,7 @@
 // Round 3, item 3, step 1 (feature 48), with the real sidecar signed in to a stand-in Anthropic, a stand-in local model
 // server and a stand-in Super Productivity on this Mac; the shell and the page played by this test. Run: npm run test:all.
 //   - The model sidekick.json kept is carried into state.json once (models.chosen), and sidekick.json keeps it no more.
-//   - The menu's Model list and Thinking are the chooser: the models settings.json lists, the levels up to the ceiling;
+//   - The menu's Model list and Thinking are the chooser: the models settings/models.json lists, the levels up to the ceiling;
 //     a choice writes state.json only, is said, and the next request uses it.
 //   - Mission Control's Systems → Models has the same chooser; a model not listed can't be chosen.
 //   - "use the local model" and "use Claude", matched exactly, switch and are confirmed aloud; "use Venice" changes
@@ -132,7 +132,7 @@ try {
   await log.has(/ model_carried \{\}/);
   await until(() => !('model' in JSON.parse(fs.readFileSync(configFile, 'utf8'))), 8000, 'sidekick.json without the model');
 
-  // ---- the menu: the models settings.json lists, the chosen one ticked; the thinking levels up to the ceiling
+  // ---- the menu: the models settings/models.json lists, the chosen one ticked; the thinking levels up to the ceiling
   await until(() => sub('models').length === 3, 8000, 'the Model list');
   assert.deepEqual(sub('models').map((i) => [i.id, i.checked]), [['choose:claude-haiku-5-5', false], ['choose:claude-sonnet-5-5', true], ['choose:local', false]]);
   assert.equal(lastMenu().find((i) => i.id === 'models').label, 'Model');
@@ -195,7 +195,7 @@ try {
   from = out.length;
   const n0 = anthropic.bodies.length;
   await typed('use Venice');
-  await until(() => /No Venice model is among the models in settings\.json \(models\.choices\), so nothing changed\./.test(said(from)), 5000, 'Venice refused');
+  await until(() => /No Venice model is among the models in settings\/models\.json \(models\.choices\), so nothing changed\./.test(said(from)), 5000, 'Venice refused');
   from = await typed('Jarvis, use the local model');
   await until(() => /Switched to the local model on this Mac\./.test(said(from)), 5000, 'the local model chosen');
   assert.equal(state().models.chosen, 'local');
@@ -226,9 +226,9 @@ try {
   from = out.length;
   await request('Name a fruit.');
   assert.equal(anthropic.bodies.at(-1).model, 'claude-haiku-5-5');
-  await until(() => /Claude Sonnet 5\.5 isn't among models\.choices in settings\.json any more, so Claude Haiku 5\.5 answers now\./.test(said(from)), 5000, 'the fallback said');
+  await until(() => /Claude Sonnet 5\.5 isn't among models\.choices in settings\/models\.json any more, so Claude Haiku 5\.5 answers now\./.test(said(from)), 5000, 'the fallback said');
   assert.equal(state().models.chosen, 'claude-haiku-5-5');
-  console.log('models chosen in settings.json and state.json (round 3, item 3, step 1): passed');
+  console.log('models chosen in settings/models.json and state.json (round 3, item 3, step 1): passed');
 } finally {
   clearInterval(timer);
   side.kill();

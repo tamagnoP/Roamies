@@ -54,7 +54,7 @@ fs.mkdirSync(bin);
 for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "$@" >> ${JSON.stringify(opened)}\n`, { mode: 0o755 });
 const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const anthropic = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi'), configFile = path.join(home, '.gg', 'sidekick.json'), settingsFile = path.join(dir, 'settings.json');
+const dir = path.join(home, 'Documents', 'roamies-pi'), configFile = path.join(home, '.gg', 'sidekick.json'), settingsFile = path.join(dir, 'settings/voice-and-persona.json');
 const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
 fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
@@ -181,7 +181,7 @@ try {
   await sleep(800);
   assert.equal(anthropic.bodies.length, bodies, 'no request: opening, pages, timer, controls');
   assert.equal(await ledger.settledText(), ledgerBefore, 'no ledger line');
-  assert.equal(files(), before, 'no file written: sidekick.json, settings.json, the ledger, auth.json');
+  assert.equal(files(), before, 'no file written: sidekick.json, settings/privacy.json, the ledger, auth.json');
   assert.ok(!fs.existsSync(opened) || !/passwd/.test(fs.readFileSync(opened, 'utf8')), 'a name not on the list opens nothing');
   assert.ok(!/rm_rf/.test(await log.settled()), 'an unknown control isn\'t even logged');
 
@@ -221,7 +221,7 @@ try {
     assert.ok(!ids.includes('panel'), 'no Open Panel…');
     assert.deepEqual(menuNow().find((i) => i.id === 'moved_head'), { id: 'moved_head', label: 'Set in settings.json', enabled: false });
     assert.ok(ids.indexOf('moved_head') > ids.indexOf('sound') && ids.indexOf('actions') > ids.indexOf('moved_head'), 'under the heading, after the menu\'s own switches');
-    assert.deepEqual(menuNow().find((i) => i.id === 'models').items.map((i) => [i.id, i.checked]).find(([id]) => id === 'choose:claude-haiku-5-5'), ['choose:claude-haiku-5-5', true], 'the models settings.json lists, the current one ticked (round 3, item 3, step 1)');
+    assert.deepEqual(menuNow().find((i) => i.id === 'models').items.map((i) => [i.id, i.checked]).find(([id]) => id === 'choose:claude-haiku-5-5'), ['choose:claude-haiku-5-5', true], 'the models settings/models.json lists, the current one ticked (round 3, item 3, step 1)');
     assert.deepEqual(menuNow().find((i) => i.id === 'actions'), { id: 'actions', label: 'Allow File Edits & Commands', checked: false, enabled: false });
     const f = out.length; tell({ type: 'mission_page', page: 'settings', tab: 'values' });
     await waitFor(() => pages(f).length > 0, 3000, 'the Settings page');
@@ -234,7 +234,7 @@ try {
     await waitFor((t) => (t.match(/switch_refused/g) ?? []).length === 6, 3000, 'each refused, and logged');
     assert.equal(fs.readFileSync(configFile, 'utf8'), sk, 'sidekick.json unchanged'); assert.equal(menuNow().find((i) => i.id === 'actions').checked, false, 'still off');
     assert.match(JSON.stringify(pages(f).at(-1)), /allowActions[^\]]*off/);
-    // set in settings.json: shown at the next look, and the tools follow at the next use
+    // set in settings/models.json: shown at the next look, and the tools follow at the next use
     fs.writeFileSync(settingsFile, good.replace('"allowActions": false', '"allowActions": true'));
     const g = out.length; tell({ type: 'mission_page', page: 'settings', tab: 'files' }); tell({ type: 'mission_page', page: 'settings', tab: 'values' });
     await waitFor(() => pages(g).length > 0 && /allowActions[^\]]*allowed/.test(JSON.stringify(pages(g).at(-1))), 3000, 'Mission Control shows it');

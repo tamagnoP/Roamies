@@ -2,6 +2,7 @@
 // Pure functions so every rule is tested (test/safety.test.mjs). When unsure, ask; never guess "safe".
 import fs from 'node:fs';
 import nodePath from 'node:path';
+import { SETTINGS_FILES, oldPathLine } from './paths.mjs'; // round 3, item 4: places from before the move
 // Rules work on forward-slash paths everywhere, so a Windows path (C:\Users\ken\.ssh) meets the same checks.
 const path = nodePath.posix;
 const slash = (p) => String(p ?? '').replace(/\\/g, '/');
@@ -92,7 +93,7 @@ export function redactArgs(name, args = {}) {
   if (name === 'act_in_app') return { ...args, steps: Array.isArray(args.steps) ? args.steps.map((s) => (['type', 'set', 'fill'].includes(s?.do) ? { ...s, text: len(s.text) } : s)) : args.steps == null ? [] : `[${typeof args.steps}, ${len(typeof args.steps === 'string' ? args.steps : JSON.stringify(args.steps)).slice(1)}` };
   if (name === 'write_file') return { path: args.path, content: len(args.content) };
   if (name === 'write_note') return { title: args.title, append: args.append, ...(args.task !== undefined ? { task: args.task } : {}), content: len(args.content) }; // local-only build: the text is in the vault, not the log
-  if (name === 'ask_pi') return { mode: args.mode, follow_up: args.follow_up, prompt: len(args.prompt) }; // local-only build: the prompt itself is in ~/Documents/roamies-pi/log
+  if (name === 'ask_pi') return { mode: args.mode, follow_up: args.follow_up, prompt: len(args.prompt) }; // local-only build: the prompt itself is in ~/Roamies/pi/records
   return args;
 }
 
@@ -100,6 +101,8 @@ export function redactArgs(name, args = {}) {
 export function checkRead(p, home, { recursive = false } = {}) {
   home = slash(home);
   const abs = norm(p, home), all = bothOf(abs), hit = (list) => all.some((a) => list.some((re) => re.test(rel(a, home)) || re.test(a)));
+  const old = oldPathLine(abs, home); // round 3, item 4: a place from before the move is refused, naming the new one
+  if (old) return { ...verdict(BLOCK, old), path: abs };
   if (hit(SECRET)) return { ...verdict(BLOCK, `${p} holds passwords or keys, so I never read it.`), path: abs };
   if (hit(PRIVATE)) return { ...verdict(BLOCK, `${p} is another app's private data. Reading it sets off macOS privacy prompts.`), path: abs };
   if (recursive && (abs === home || abs === '/' || /^[a-z]:$/i.test(abs) || abs === path.join(home, 'Library') || abs === path.join(home, 'AppData') || /^(\/Users|\/Volumes|\/home|[a-z]:\/Users)$/i.test(abs))) {
@@ -129,7 +132,8 @@ export function checkReveal(p, home, { keynote = false } = {}) {
  *  for by name (the page never sends a path). expected: { name: the path the sidecar works out for it }. A file is
  *  opened in its app only when it is a .json or .md file; a folder, or the day's note, is only shown in Finder. The
  *  path must be exactly the expected one, exist, and not be reached through a link. → { level, reason, how, path }. */
-export const OWN_FILES = Object.freeze({ settings: 'open', reference: 'open', 'local-only': 'open', logs: 'reveal', records: 'reveal', daily: 'reveal' });
+// Round 3, item 4: each of the 8 settings files and its defaults are opened; the reference folder is shown.
+export const OWN_FILES = Object.freeze({ ...Object.fromEntries(Object.keys(SETTINGS_FILES).flatMap((k) => [[`settings-${k}`, 'open'], [`reference-${k}`, 'open']])), reference: 'reveal', 'local-only': 'open', logs: 'reveal', records: 'reveal', daily: 'reveal' });
 export function checkOwnOpen(id, expected, home) {
   if (typeof id !== 'string' || !Object.hasOwn(OWN_FILES, id)) return { ...verdict(BLOCK, 'Mission Control opens only Roamies\' own files.'), how: null, path: null };
   const how = OWN_FILES[id], p = expected?.[id];
@@ -147,6 +151,8 @@ export function checkOwnOpen(id, expected, home) {
 export function checkWrite(p, home, { exists = false } = {}) {
   home = slash(home);
   const abs = norm(p, home), r = rel(abs, home), all = bothOf(abs);
+  const old = oldPathLine(abs, home); // round 3, item 4
+  if (old) return { ...verdict(BLOCK, old), path: abs };
   if (all.some((a) => [...SECRET, ...NO_WRITE].some((re) => re.test(rel(a, home)) || re.test(a)))) {
     return { ...verdict(BLOCK, `${p} is a protected file (keys, settings, startup scripts or an app), so I won't write to it.`), path: abs };
   }
@@ -506,7 +512,7 @@ export function checkDrawAction({ kind, url, text, action } = {}, { allowActions
     case 'open': return checkLink(url);
     case 'photo': case 'favicon': return checkUrl(url);
     case 'type':
-      if (!allowActions) return verdict(BLOCK, 'Typing into apps is switched off ("allowActions" in settings.json).');
+      if (!allowActions) return verdict(BLOCK, 'Typing into apps is switched off ("allowActions" in settings/privacy.json).');
       if (!String(text ?? '').length || String(text).length > 2000) return verdict(BLOCK, 'Nothing (or far too much) to type.');
       return verdict(SAFE);
     case 'copy': return String(text ?? '').length && String(text).length <= 10_000 ? verdict(SAFE) : verdict(BLOCK, 'Nothing (or far too much) to copy.');

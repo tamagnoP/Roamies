@@ -13,6 +13,7 @@ import { createSpeaker } from '../speaker.mjs';
 import { LocalVoice } from '../localvoice.mjs';
 import { KOKORO, LIMITS, VOICE_ENGINES, loadSettings, settingsDefaults } from '../pi.mjs';
 import { settingsReference } from '../reference.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kv-test-')));
@@ -571,7 +572,7 @@ assert.equal(splitLong('Well, it is done and I will say no more about it at all 
 // ---- 1.8. the settings
 {
   const h = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kv-home-')));
-  const file = path.join(h, 'Documents', 'roamies-pi', 'settings.json');
+  const file = settingsFileOf(h, 'models');
   const d = settingsDefaults(h);
   assert.equal(d.voiceEngine, 'kokoro'); assert.deepEqual(VOICE_ENGINES, ['kokoro', 'system']);
   assert.deepEqual(d.kokoro, { python: '/opt/homebrew/anaconda3/envs/localai/bin/python', model: 'mlx-community/Kokoro-82M-bf16', voice: 'bm_george', lang: 'b', speed: 1.05, cacheMB: 0, memoryMB: 400, sleepAfterMinutes: 0, waitAtStartSeconds: 8 });
@@ -584,7 +585,7 @@ assert.equal(splitLong('Well, it is done and I will say no more about it at all 
   assert.deepEqual(ref.reference.kokoroRanges.cacheMB, { min: 0, max: 16384, wholeNumber: true, zero: 'MLX keeps no freed memory for reuse' }); assert.deepEqual(ref.reference.kokoroRanges.memoryMB, { min: 100, max: 16384, wholeNumber: true });
   let s = loadSettings(h);
   assert.deepEqual(s.kokoro, d.kokoro); assert.equal(s.voiceEngine, 'kokoro'); assert.deepEqual(s.invalid, []);
-  const write = (o) => fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(JSON.stringify(d)), ...o }));
+  const write = (o) => writeSettings(h, { ...JSON.parse(JSON.stringify(d)), ...o });
   write({ voiceEngine: 'system', kokoro: { ...d.kokoro, voice: 'af_heart', speed: 0.9 } });
   s = loadSettings(h);
   assert.equal(s.voiceEngine, 'system'); assert.equal(s.kokoro.voice, 'af_heart'); assert.equal(s.kokoro.speed, 0.9); assert.deepEqual(s.invalid, []);
@@ -664,11 +665,11 @@ assert.equal(splitLong('Well, it is done and I will say no more about it at all 
   // is not refused and nothing reads it)
   const h = fs.mkdtempSync(path.join(os.tmpdir(), 'kokoro-start-'));
   loadSettings(h);
-  const f = path.join(h, 'Documents', 'roamies-pi', 'settings.json'), d0 = JSON.parse(fs.readFileSync(f, 'utf8'));
+  const f = settingsFileOf(h, 'models'), d0 = currentSettings(h);
   assert.equal('startWith' in d0.kokoro, false); assert.equal(d0.kokoro.waitAtStartSeconds, 8);
-  fs.writeFileSync(f, JSON.stringify({ ...d0, kokoro: { ...d0.kokoro, startWith: 'firstReply', waitAtStartSeconds: 30 } }));
+  writeSettings(h, { ...d0, kokoro: { ...d0.kokoro, startWith: 'firstReply', waitAtStartSeconds: 30 } });
   assert.equal(loadSettings(h).kokoro.waitAtStartSeconds, 30); assert.equal(loadSettings(h).problem ?? null, null); assert.deepEqual(loadSettings(h).invalid, []);
-  fs.writeFileSync(f, JSON.stringify({ ...d0, kokoro: { ...d0.kokoro, waitAtStartSeconds: 31 } }));
+  writeSettings(h, { ...d0, kokoro: { ...d0.kokoro, waitAtStartSeconds: 31 } });
   assert.deepEqual(loadSettings(h).invalid.map((i) => i.name), ['kokoro.waitAtStartSeconds']);
   assert.equal(loadSettings(h).kokoro.waitAtStartSeconds, 8, 'its default, with a notice');
   fs.rmSync(h, { recursive: true, force: true });

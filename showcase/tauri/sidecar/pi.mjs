@@ -7,36 +7,36 @@
 //   3. pi runs in the background, in the project folder, as `pi --mode json` (its JSON event stream).
 //   4. Each step pi takes shows in a bubble. Its reply (an answer, or a question back) is shown in full and read
 //      aloud by the app itself, not retold by the model.
-//   5. Everything is kept in ~/Documents/roamies-pi/log, one .jsonl file per hand-off.
+//   5. Everything is kept in ~/Roamies/pi/records, one .jsonl file per hand-off.
 // pi runs under a macOS sandbox (see sandboxProfile): it writes only in the project, reads only the folders the owner
 // listed, and never the settings, the records, or keys.
 //
-// ~/Documents/roamies-pi/settings.json holds the project folder pi starts in and the list of projects to pick from.
+// ~/Roamies/settings/pi.json holds the project folder pi starts in and the list of projects to pick from.
 // Only the user edits that file: Roamies makes it the first time and never writes it again. The model can switch
 // between listed projects, after a yes; that choice is kept beside it, in state.json.
 // While pi is working, Roamies' other tools are refused (gateTools): it can talk, keep the to-do list, or stop pi.
 import { BARE_NO_LINE, BARE_NO_PHRASES, CLOSING_PHRASES, DISMISS_PHRASES, FILLER_ONLY_WORDS, FILLER_WORDS, MOVE_WORDS, NEW_WORDS, NO_WORDS, SECOND_WORDS, THAT_WORDS, UNCLEAR_LINE, UNCLEAR_OTHER, Unanswered, YES_WORDS, firstButton, heardLine, heardShape, isFillerOnly, only, plain, spokenAnswer, unfilled } from './answers.mjs';
-import { WAKE_BEFORE_BRIEFING_MINUTES, voiceNames, voiceProblem } from './kokorovoice.mjs'; // feature 24: shown in settings.default.json; the owner, 2026-11-29: a blend of two voices
-import { MEASURE_SECONDS, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // feature 24, fix 6: shown in settings.default.json
+import { WAKE_BEFORE_BRIEFING_MINUTES, voiceNames, voiceProblem } from './kokorovoice.mjs'; // feature 24: shown in the reference files; the owner, 2026-11-29: a blend of two voices
+import { MEASURE_SECONDS, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // feature 24, fix 6: shown in the reference files
 import { CHFLAGS, EXTENSION, PS, PS_ARGS, RECORD, START_SLACK, endedNotice, offNotice, prepareLeftovers } from './leftovers.mjs'; // feature 24
 import { COMING_DAYS, DROP_WORDS, KEEP_DAYS, LEAVE_WORDS, REVIEW_PHRASES } from './daily.mjs';
 import { KEEP_EDITS, KEEP_NOTE_WORDS, KEEP_PAGES, SAVE_WORDS, TASKS_FOLDER, VERSIONS_FOLDER } from './notes.mjs';
-import { ABOUT_FILE_WORDS, FILE_TOOLS, NAME_SMALL_WORDS, SKIPPED_FOLDERS } from './files.mjs'; // feature 14: shown in settings.default.json
-import { DONE_WORDS, GO_ALL_WORDS, GO_WORDS, HANDOVER_WORDS, HEADINGS, KEEP_ALL_WORDS, KEEP_WORDS, LINE_CHARS, PART_TWO_LINES, PART_TWO_SECONDS, TICKS_MINUTES } from './handover.mjs'; // feature 18: shown in settings.default.json
-import { STAND_CAUGHT, STAND_FILL, WAKE_PHRASES } from './standdown.mjs'; // feature 33: shown in settings.default.json
+import { ABOUT_FILE_WORDS, FILE_TOOLS, NAME_SMALL_WORDS, SKIPPED_FOLDERS } from './files.mjs'; // feature 14: shown in the reference files
+import { DONE_WORDS, GO_ALL_WORDS, GO_WORDS, HANDOVER_WORDS, HEADINGS, KEEP_ALL_WORDS, KEEP_WORDS, LINE_CHARS, PART_TWO_LINES, PART_TWO_SECONDS, TICKS_MINUTES } from './handover.mjs'; // feature 18: shown in the reference files
+import { STAND_CAUGHT, STAND_FILL, WAKE_PHRASES } from './standdown.mjs'; // feature 33: shown in the reference files
 import { MISSION_CLOSE_PHRASES, MISSION_OPEN_PHRASES, SMALL_PAIRS, SMALL_WORDS } from './phrases.mjs'; // the owner, 2026-11-28 21:26: one table of small words
 import { BACK_PHRASES, PRIVATE_PHRASES } from './route.mjs';
-import { LEARN, MEANINGS, TOOL_OF, isMissionControl } from './meaning.mjs'; // the owner's second queue, item 5 (39a): shown in settings.default.json
-import { FIXED_WORDS, WORD_LIST } from './hearing.mjs'; // the owner's second queue, item 6, step 5: shown in settings.default.json
-import { QUEUE_ORDER, WAITING_PHRASES, WHY } from './quiet.mjs'; // feature 31: shown in settings.default.json
-import { CHECK_AGAIN_TIMES, DONE_WORDS as CHECK_DONE_WORDS, NOT_YET_WORDS, SKIP_BEFORE_START_MINUTES, STILL_WORDS } from './checkin.mjs'; // feature 25: shown in settings.default.json
-import { samePair, writeChords } from './platform.mjs'; // queue item 5: the shortcuts in settings.json
+import { LEARN, MEANINGS, TOOL_OF, isMissionControl } from './meaning.mjs'; // the owner's second queue, item 5 (39a): shown in the reference files
+import { FIXED_WORDS, WORD_LIST } from './hearing.mjs'; // the owner's second queue, item 6, step 5: shown in the reference files
+import { QUEUE_ORDER, WAITING_PHRASES, WHY } from './quiet.mjs'; // feature 31: shown in the reference files
+import { CHECK_AGAIN_TIMES, DONE_WORDS as CHECK_DONE_WORDS, NOT_YET_WORDS, SKIP_BEFORE_START_MINUTES, STILL_WORDS } from './checkin.mjs'; // feature 25: shown in the reference files
+import { samePair, writeChords } from './platform.mjs'; // queue item 5: the shortcuts in settings/listening.json
 import { MOVED, STRICT } from './switches.mjs';
-import { SHOW_CHOICES as LAYING_CHOICES, SKIP_WHY as LAYING_SKIPS } from './layingout.mjs'; // feature 45: shown in settings.default.json
-import { FORGET_WORDS, KEEP_DAYS as FACT_KEEP_DAYS, LIST_AGAIN_DAYS, STALE_DAYS, STATE_WORDS, TEST_WORDS, WHY as FACT_WHY } from './facts.mjs'; // the owner's second queue, item 3: shown in settings.default.json
-import { RETURN_IDLE_SECONDS, SETTLE_SECONDS, SKIP_WHY as WELCOME_SKIPS } from './welcome.mjs'; // feature 43: shown in settings.default.json
-import { CHECK_PHRASES, KINDS as CHECK_KINDS, POLICY_FILE, POLICY_KEYS, SAID_ELSEWHERE, START_SECONDS as CHECK_START_SECONDS } from './selfcheck.mjs'; // feature 42: shown in settings.default.json
-import { COMPANY_OFF_LINE, COMPANY_OFF_PHRASES, COMPANY_ON_LINE, COMPANY_ON_PHRASES, COMPANY_STILL_LINE, NEUTRAL, REPEAT_SECONDS } from './company.mjs'; // feature 44: shown in settings.default.json
+import { SHOW_CHOICES as LAYING_CHOICES, SKIP_WHY as LAYING_SKIPS } from './layingout.mjs'; // feature 45: shown in the reference files
+import { FORGET_WORDS, KEEP_DAYS as FACT_KEEP_DAYS, LIST_AGAIN_DAYS, STALE_DAYS, STATE_WORDS, TEST_WORDS, WHY as FACT_WHY } from './facts.mjs'; // the owner's second queue, item 3: shown in the reference files
+import { RETURN_IDLE_SECONDS, SETTLE_SECONDS, SKIP_WHY as WELCOME_SKIPS } from './welcome.mjs'; // feature 43: shown in the reference files
+import { CHECK_PHRASES, KINDS as CHECK_KINDS, POLICY_FILE, POLICY_KEYS, SAID_ELSEWHERE, START_SECONDS as CHECK_START_SECONDS } from './selfcheck.mjs'; // feature 42: shown in the reference files
+import { COMPANY_OFF_LINE, COMPANY_OFF_PHRASES, COMPANY_ON_LINE, COMPANY_ON_PHRASES, COMPANY_STILL_LINE, NEUTRAL, REPEAT_SECONDS } from './company.mjs'; // feature 44: shown in the reference files
 import { MODELS, MODELS_SHOULD, SPOKEN_USE, crossCheck } from './models.mjs'; // round 3, item 3, step 1 (feature 48): the models that may be chosen
 import { VENICE, VENICE_SHOULD } from './venice.mjs'; // round 3, item 3, step 4 (feature 46): Venice, off unless set up
 import { fullModelWhy, isFullModel, localAddress } from './local.mjs'; // feature 23: the one address the local model may have
@@ -44,9 +44,10 @@ import { GROUPS as MASK_GROUPS, LABELS as MASK_LABELS, MASK_NOTE, WEB_OFF, clean
 import { SettingsProblem, isSettingsProblem, jsonError, placeOf, readWhy } from './settingsproblem.mjs'; // the owner, 2026-11-28: a settings file that can't be used
 import { BRIEFING_WORDS } from './briefing.mjs'; // the owner's second queue, item 4: the briefings worded by code
 import CATALOGUE from './catalogue.json' with { type: 'json' }; // round 2, item 3: the names tools.core may hold
-import { VARIANTS } from './variants.mjs'; // round 3, item 2, part 9: shown in settings.default.json
+import { VARIANTS } from './variants.mjs'; // round 3, item 2, part 9: shown in the reference files
 import { ONE_CALL_TOOLS } from './onecall.mjs'; // the owner's second queue, item 4: one call after a fixed-shape tool
 import { MAX_SENTENCES as UPDATE_SENTENCES, NOT_SEEN, RECOGNISED, UPDATE_MODES, URGENT_KINDS, URGENT_SECONDS, createSchedule, createWatch } from './piwatch.mjs'; // feature 41: pi's updates in plain words
+import { SETTINGS_FILES, blockedInRoot, fileKeyOf, makeRoot, oldPathLine, oldThere, bothLine, placesOf, settingFile, shownFile, unmoved, unmovedLine } from './paths.mjs'; // round 3, item 4: one root
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -55,9 +56,10 @@ import { z } from 'zod';
 import { SCOPE as SHAPE_SCOPE, SHAPES as SHAPE_LIMITS } from './shapes.mjs'; // round 3, item 6
 
 const READ_TOOLS = 'read,grep,find,ls';
-// The sizes, times and counts are settings ("limits" in settings.json, see LIMITS below); none lives only here.
+// The sizes, times and counts are settings ("limits" in settings/limits.json, see LIMITS below); none lives only here.
 // The folder Roamies keeps beside the owner's settings, and what is in it.
-const PATHS = { folder: path.join('Documents', 'roamies-pi'), settings: 'settings.json', reference: 'settings.default.json', state: 'state.json', log: 'log', workspace: 'workspace', pending: 'pending.txt', shapes: 'shapes.json' }; // shapes: round 3, item 6 (the owner, 2026-12-07, answer 5)
+// Round 3, item 4: the places are paths.mjs's; state.json and shapes.json are in ~/Roamies/state.
+const PATHS = { state: 'state.json', shapes: 'shapes.json', workspace: 'workspace' };
 
 // Tools taken out of Roamies: files and commands are pi's job.
 export const REMOVED = new Set(['read_file', 'list_files', 'search_files', 'write_file', 'edit_file', 'run_command', 'fetch_url']);
@@ -187,9 +189,10 @@ const STARTUP = ['.bash_profile', '.bashrc', '.bash_login', '.profile', '.zshenv
 // A lock is an empty folder: the settings and trust files themselves, and pi's instructions, skills, packages,
 // extensions and tools, are not writable.
 const PI_WRITES = [['subpath', 'sessions'], ['literal', 'auth.json'], ['subpath', 'auth.json.lock'], ['subpath', 'settings.json.lock'], ['subpath', 'trust.json.lock']];
-// Never readable or writable, wherever they sit and whatever lists a folder around them. (home, roamies-pi folder)
-const BLOCKED = (h, r) => [
-  ['literal', `${r}/${PATHS.settings}`], ['literal', `${r}/${PATHS.reference}`], ['literal', `${r}/${PATHS.state}`], ['subpath', `${r}/${PATHS.log}`],
+// Never readable or writable, wherever they sit and whatever lists a folder around them. (home, Roamies' own folders
+// in the root: all of it but pi's workspace and the vault, round 3, item 4)
+const BLOCKED = (h, own) => [
+  ...own,
   ['subpath', `${h}/.ssh`], ['subpath', `${h}/.gnupg`], ['subpath', `${h}/.gg`], ['subpath', `${h}/.claude`],
   ['subpath', `${h}/Library/Keychains`], ['subpath', '/Library/Keychains'],
   ['subpath', `${h}/Library/Application Support/superProductivity`],
@@ -223,7 +226,9 @@ function realPath(p) {
 }
 /** Feature 14: the sandbox's blocked list as Roamies' own file reading uses it (files.mjs): [kind, real path], kind
  *  'literal' (that file) or 'subpath' (that folder and all in it). The same list, never a copy. */
-export const blockedPaths = (home, dir) => BLOCKED(realPath(home), realPath(dir));
+export const blockedPaths = (home) => BLOCKED(realPath(home), ownBlocked(home));
+/** Roamies' own folders in the root as the sandbox blocks them, as real paths. */
+const ownBlocked = (home) => blockedInRoot(home).map(([k, p]) => [k, realPath(p)]);
 const inside = (p, dir) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
 
 /** The sandbox profile for a hand-off in `project`: { profile, reads, docker }. reads is how many of the owner's
@@ -234,7 +239,7 @@ export function sandboxProfile({ home, project, settings, tmpdir = os.tmpdir(), 
   const rule = ([kind, p]) => `(${kind} ${q(p)})`;
   const sub = (list) => list.map((p) => rule(['subpath', p])).join(' ');
   const uniq = (list) => [...new Set(list)];
-  const h = realPath(home), proj = realPath(project), roamies = realPath(settings.dir), vol = realPath(volumes);
+  const h = realPath(home), proj = realPath(project), vol = realPath(volumes);
   const others = uniq(settings.projects.map((p) => realPath(p.dir))).filter((p) => p !== proj);
   const readOnly = uniq((settings.readOnly ?? []).map(realPath)).filter((p) => p !== proj);
   const tools = uniq((settings.toolFolders ?? []).map(realPath));
@@ -292,7 +297,7 @@ export function sandboxProfile({ home, project, settings, tmpdir = os.tmpdir(), 
     '(deny appleevent-send)',
     ...(docker ? [] : [`(deny network-outbound (remote unix-socket ${dockerSockets}))`]),
     ';; blocked whatever is listed above',
-    `(deny file-read* file-write* ${BLOCKED(h, roamies).map(rule).join(' ')})`,
+    `(deny file-read* file-write* ${BLOCKED(h, ownBlocked(home)).map(rule).join(' ')})`,
   ];
   return { profile: `${lines.join('\n')}\n`, reads: listed.length, docker };
 }
@@ -308,8 +313,8 @@ export function sandboxProblem(profile, exec = SANDBOX_EXEC) {
 }
 
 // ---- the settings
-// Every setting has its default here and nowhere else, and every one is written to settings.default.json beside the
-// owner's settings.json at start-up (reference.mjs), so none has a value the owner can't see.
+// Every setting has its default here and nowhere else, and every one is written to the reference files beside the
+// owner's the settings files at start-up (reference.mjs), so none has a value the owner can't see.
 // voice: the Mac voice when the natural one isn't used ('' = the system voice). Feature 21: one look, so the one voice;
 // Daniel (British English, shipped with macOS) by default, as the JARVIS look had. "voices" (one per look) is no longer read.
 const HOME_CORNERS = ['bottom-left', 'bottom-right', 'top-left', 'top-right']; // the first is the default
@@ -402,7 +407,7 @@ export const KOKORO = {
   waitAtStartSeconds: { default: 8, min: 0, max: 30, ok: (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 30 },
 };
 /** Feature 21: the orb. size: across, in points (the owner, 2026-11-28); the rest of its design stays in code (orb.js). */
-/** The owner's values for the orb's look (2026-11-17), as orb.js draws them. Shown in settings.default.json. */
+/** The owner's values for the orb's look (2026-11-17), as orb.js draws them. Shown in reference/voice-and-persona.json. */
 export const ORB_DESIGN = { disc: 100, line: 1, ticks: 36, hue: 194, count: 700, thick: 20, size: 1, speed: 50 };
 export const ORB = {
   size: { default: 100, min: 80, max: 140, ok: (v) => Number.isInteger(v) && v >= 80 && v <= 140 },
@@ -542,10 +547,10 @@ export const LOCAL = {
   confirmChanges: { default: true, ok: (v) => typeof v === 'boolean' },
   start: { default: null, ok: (v) => v !== null && typeof v === 'object' && !Array.isArray(v) },
 };
-/** The owner's queue, item 5 (2026-11-29): the shortcuts, in settings.json. talk and typeToAsk: a pair of modifier
+/** The owner's queue, item 5 (2026-11-29): the shortcuts, in settings/listening.json. talk and typeToAsk: a pair of modifier
  *  keys from the pairs offered (writeChords), not the same pair; show, askAboutArea and list: at least one of
  *  Control, Alt or Command plus one key, as the shell takes them ("Control+Alt+KeyS"), none the same as another or
- *  as standDown.shortcut. A part settings.json lacks is the one set before in the setup guide (switches.mjs). */
+ *  as standDown.shortcut. A part settings/listening.json lacks is the one set before in the setup guide (switches.mjs). */
 const DEFAULT_SHORTCUTS = process.platform === 'win32' ? { show: 'Control+Shift+KeyS', askAboutArea: 'Control+Shift+KeyA', list: 'Control+Shift+KeyL' } : { show: 'Control+Alt+KeyS', askAboutArea: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' };
 const PAIR_WHY = (v) => (Array.isArray(v) && writeChords(process.platform).some((c) => samePair(c, v)) ? '' : `it should be one of the pairs ${writeChords(process.platform).map((c) => JSON.stringify(c)).join(', ')}`);
 export const ACCEL_OK = (v) => typeof v === 'string' && v.length <= 60 && /^((Control|Alt|Shift|Command)\+)+[A-Za-z0-9]+$/.test(v) && /(Control|Alt|Command)\+/.test(v);
@@ -562,7 +567,7 @@ const limitDefaults = () => Object.fromEntries(Object.entries(LIMITS).map(([k, v
 const limitOk = (name, v) => typeof v === 'number' && Number.isFinite(v) && ((v === 0 && LIMITS[name].off === true) || (v >= LIMITS[name].min && v <= LIMITS[name].max)) && (!LIMITS[name].whole || Number.isInteger(v)); // off: 0 is allowed too (watchdogSeconds)
 // pi's own folder is a subfolder, so the settings file isn't in the folder pi is started in. "projects" is empty
 // because the current project is always on the list, whatever it holds.
-const DEFAULTS = (dir) => ({ project: `${dir}/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, editYesByVoice: false, progressSeconds: 90, piUpdates: UPDATE_MODES[0], briefingWords: BRIEFING_WORDS[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: '~/Documents/roamies-vault', dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: false, allowActions: false, muteWhileTalking: true, talkKeys: true, shortcuts: partDefaults(SHORTCUTS), closingReply: 'Any time.', ownerName: '', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), company: partDefaults(COMPANY), claude: partDefaults(CLAUDE), models: partDefaults(MODELS), venice: partDefaults(VENICE), selfCheck: partDefaults(SELF_CHECK), layingOut: partDefaults(LAYING_OUT), welcomeBack: partDefaults(WELCOME_BACK), understanding: partDefaults(UNDERSTANDING), tools: partDefaults(TOOLS), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
+const DEFAULTS = (dir) => ({ project: `${dir}/pi/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, editYesByVoice: false, progressSeconds: 90, piUpdates: UPDATE_MODES[0], briefingWords: BRIEFING_WORDS[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: `${dir}/vault`, dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: false, allowActions: false, muteWhileTalking: true, talkKeys: true, shortcuts: partDefaults(SHORTCUTS), closingReply: 'Any time.', ownerName: '', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), company: partDefaults(COMPANY), claude: partDefaults(CLAUDE), models: partDefaults(MODELS), venice: partDefaults(VENICE), selfCheck: partDefaults(SELF_CHECK), layingOut: partDefaults(LAYING_OUT), welcomeBack: partDefaults(WELCOME_BACK), understanding: partDefaults(UNDERSTANDING), tools: partDefaults(TOOLS), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
 /** The owner, 2026-11-28: the settings that protect something. A wrong value in one of these (or in a part of one) is
  *  treated like a file that can't be read: requests are refused until it is fixed (SettingsProblem). A wrong value in
  *  any other setting gets a notice and that setting's default, as before. "limits" itself, when it isn't an object,
@@ -591,14 +596,16 @@ export const SHOULD = {
   'standDown.endsAtDayTurn': BOOL, 'standDown.waitSeconds': range(STAND_DOWN.waitSeconds, false),
   ...Object.fromEntries(PROTECTING.filter((p) => p.startsWith('limits.')).map((p) => [p, range(LIMITS[p.slice(7)], !!LIMITS[p.slice(7)].whole)])),
 };
-/** Every setting with its default, as settings.json is first made and as settings.default.json shows it. */
-export const settingsDefaults = (home) => DEFAULTS(tilde(path.join(home, PATHS.folder), home));
+/** Every setting with its default, as the settings files are first made and as the reference files shows it. */
+export const settingsDefaults = (home) => DEFAULTS(tilde(placesOf(home).root, home));
 
 // What a setting may be, and what is used when it isn't. Each takes the value as written and the default, and gives
 // [the value used, whether that is what was written]. A value that can't be used gives the default; in a list, the
 // entries that can be used are kept and the rest left out. Either way the setting is named at start-up, with what is
 // used instead. The safety settings fall back to the safe side: the sandbox on, the built-in never-look list.
 const isStr = (v) => typeof v === 'string';
+// Round 3, item 4: the settings whose values are places; one that names a place from before the move is a wrong value.
+const OLD_CHECKED = ['project', 'projects', 'vault', 'readOnly', 'toolFolders', 'toolFoldersOff', 'docker', 'findLeaveOut'];
 const full = (v) => isStr(v) && !!v.trim();
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const strs = (v) => Array.isArray(v) && v.every(full);
@@ -703,7 +710,7 @@ export const CALENDAR = {
 };
 function calendarDefaults() { return Object.fromEntries(Object.entries(CALENDAR).map(([k, v]) => [k, Array.isArray(v.default) ? [...v.default] : v.default])); }
 
-/** What Roamies itself keeps in ~/Documents/roamies-pi/state.json: the project chosen with switch_project, and the
+/** What Roamies itself keeps in ~/Roamies/state/state.json: the project chosen with switch_project, and the
  *  days the briefings were given. {} when there's none or it can't be read. */
 export function readState(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.state), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
@@ -715,30 +722,53 @@ export function readShapes(dir) {
 }
 export const writeShapes = (dir, data) => fs.writeFileSync(path.join(dir, PATHS.shapes), `${JSON.stringify(data, null, 2)}\n`);
 
-/** Reads ~/Documents/roamies-pi/settings.json, making the folder and the file the first time. After that the file is
- *  the owner's alone: nothing here, or anywhere else in Roamies, writes it.
+/** Round 3, item 4: reads the 8 settings files in ~/Roamies/settings (paths.mjs SETTINGS_FILES). Roamies never writes
+ *  one (answer 2): a file that isn't there means its settings take their defaults. Each setting is read from its own
+ *  file only; written in another, it isn't used (`misplaced`), and when it protects something requests are refused
+ *  until it is moved (answer 4). A file that can't be read, isn't valid JSON or isn't one object: when it holds a
+ *  protecting setting, requests are refused (SettingsProblem, naming the file); else its defaults are used and
+ *  `fileNotices` says so. Before the move (an old place there, no ~/Roamies/settings) nothing is read (answer 8).
  *  A setting the file lacks, or holds a value for that can't be used, takes its default: `missing` names the first
  *  kind and `invalid` the second ({ name, using }), for the start-up bubble. Safety settings fall back to the safe
  *  side: the sandbox on, the built-in never-look list. */
 export function loadSettings(home) {
-  const dir = path.join(home, PATHS.folder), file = path.join(dir, PATHS.settings);
-  fs.mkdirSync(path.join(dir, PATHS.log), { recursive: true });
-  fs.mkdirSync(path.join(dir, PATHS.workspace), { recursive: true });
-  const defaults = DEFAULTS(tilde(dir, home));
-  if (!fs.existsSync(file)) fs.writeFileSync(file, `${JSON.stringify(defaults, null, 2)}\n`);
-  // The owner, 2026-11-28: what can't be used is one problem (SettingsProblem), worded by code with the place it is.
-  const shownFile = tilde(file, home);
-  let raw, text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { throw new SettingsProblem({ kind: 'read', file: shownFile, why: readWhy(e) }); }
-  try { raw = JSON.parse(text); } catch {
-    const at = jsonError(text) ?? { offset: 0, comma: false, end: false, empty: false };
-    throw new SettingsProblem({ kind: 'json', file: shownFile, ...placeOf(text, at.offset), comma: at.comma, end: at.end, empty: at.empty });
+  if (unmoved(home)) throw new SettingsProblem({ kind: 'unmoved', line: unmovedLine(home) });
+  const P = makeRoot(home), dir = P.state;
+  const defaults = DEFAULTS(tilde(P.root, home));
+  const raw = {}, files = {}, fileNotices = [], misplaced = [], fileProblems = [];
+  for (const [key, names] of Object.entries(SETTINGS_FILES)) {
+    const file = path.join(P.settings, `${key}.json`), shownAt = tilde(file, home), guards = names.some(protects);
+    const fault = (problem) => { if (guards) fileProblems.push(problem); else { files[key] = { state: 'problem', line: new SettingsProblem(problem).problemText }; fileNotices.push(`${files[key].line} Its settings take their defaults until it is fixed.`); } };
+    let text, obj;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+      if (e?.code === 'ENOENT') { files[key] = { state: 'absent' }; continue; }
+      fault({ kind: 'read', file: shownAt, why: readWhy(e) }); continue;
+    }
+    try { obj = JSON.parse(text); } catch {
+      const at = jsonError(text) ?? { offset: 0, comma: false, end: false, empty: false };
+      fault({ kind: 'json', file: shownAt, ...placeOf(text, at.offset), comma: at.comma, end: at.end, empty: at.empty }); continue;
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { fault({ kind: 'object', file: shownAt }); continue; }
+    const extra = {};
+    for (const [name, v] of Object.entries(obj)) {
+      const owner = fileKeyOf(name);
+      if (owner === key) raw[name] = v;
+      else if (owner) misplaced.push({ name, in: key, belongs: owner });
+      else extra[name] = v;
+    }
+    files[key] = { state: 'read', has: names.filter((n) => Object.hasOwn(obj, n)), extra };
   }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new SettingsProblem({ kind: 'object', file: shownFile });
+  if (fileProblems.length) throw new SettingsProblem(fileProblems[0]);
+  const absent = Object.keys(files).filter((k) => files[k].state === 'absent');
+  const skipped = new Set(Object.keys(files).filter((k) => files[k].state !== 'read'));
+  // set: each setting as the file has it when it's there and usable, else its default.
   // set: each setting as the file has it when it's there and usable, else its default.
   const missing = [], invalid = [], set = {};
   for (const name of Object.keys(defaults)) {
-    if (!Object.hasOwn(raw, name)) { missing.push(name); set[name] = defaults[name]; continue; }
+    if (!Object.hasOwn(raw, name)) { if (!skipped.has(fileKeyOf(name))) missing.push(name); set[name] = defaults[name]; continue; }
+    // Round 3, item 4: a value that names a place from before the move is a wrong value, with a line naming the new one.
+    const old = OLD_CHECKED.includes(name) ? [raw[name]].flat(2).concat(name === 'projects' && isObj(raw[name]) ? Object.values(raw[name]) : []).map((v) => (isStr(v) ? oldPathLine(v.trim(), home, name) : null)).find(Boolean) : null;
+    if (old) { set[name] = defaults[name]; invalid.push({ name, using: defaults[name], why: old.replace(/^\S+ names /, 'it names ').replace(/\.$/, '') }); continue; }
     const [value, asWritten] = CLEAN[name](raw[name], defaults[name]);
     set[name] = value;
     if (!asWritten) invalid.push({ name, using: value });
@@ -812,16 +842,20 @@ export function loadSettings(home) {
   { const [m, problems] = crossCheck(parts.models, { written: set.models !== defaults.models ? set.models : {}, localAddress: parts.local.address, veniceUse: parts.venice.use }); parts.models = m; invalid.push(...problems); }
   // The owner, 2026-11-28: a wrong value in a setting that protects something refuses requests until it is fixed;
   // so does an entry on the masking list that would leave a word unmasked (while masking is on).
-  const wrong = invalid.filter((i) => protects(i.name)).map((i) => ({ name: i.name, what: SHOULD[i.name] ?? 'has a value that can\'t be used' }));
-  if (set.masking !== false && !invalid.some((i) => i.name === 'mask')) wrong.push(...cleanMask(set.mask, { maxEntries: limits.maskEntries }).wrong);
-  if (wrong.length) throw new SettingsProblem({ kind: 'value', file: shownFile, wrong });
+  const wrong = invalid.filter((i) => protects(i.name)).map((i) => ({ name: i.name, what: i.why?.startsWith('it names ') ? i.why.slice(3) : SHOULD[i.name] ?? 'has a value that can\'t be used' }));
+  if (set.masking !== false && !invalid.some((i) => i.name === 'mask')) wrong.push(...cleanMask(set.mask, { maxEntries: limits.maskEntries }).wrong.map((w) => ({ ...w, file: 'privacy' })));
+  // Round 3, item 4: a protecting setting written in another file than its own refuses requests until it is moved (answer 4).
+  for (const m of misplaced) if (protects(m.name)) wrong.push({ name: m.name, what: `belongs in ${shownFile(m.belongs)}, so the one here isn't used`, file: m.in });
+  if (wrong.length) {
+    const order = Object.keys(SETTINGS_FILES), keyOf = (w) => w.file ?? fileKeyOf(w.name) ?? 'privacy', first = order.find((k) => wrong.some((w) => keyOf(w) === k));
+    throw new SettingsProblem({ kind: 'value', file: tilde(path.join(P.settings, `${first}.json`), home), wrong: wrong.filter((w) => keyOf(w) === first).map(({ name, what }) => ({ name, what })) });
+  }
   const calendar = { dayStart: clock(cal.dayStart), dayEnd: clock(cal.dayEnd), lunch: cal.lunch?.length ? cal.lunch.map(clock) : null, gapMinutes: cal.gapMinutes, syncSeconds: cal.syncSeconds, dayTurnsAt: clock(cal.dayTurnsAt), reviewAt: cal.reviewAt === '' ? null : clock(cal.reviewAt) };
   // projects: a list of folders (named by their last part), or { name: folder }.
   const listed = Array.isArray(set.projects) ? set.projects.map((p) => [base(expand(p, home)), p]) : Object.entries(set.projects);
-  // The settings folder itself used to be pi's default project. It no longer can be one (pi could rewrite these
-  // settings), so it means its workspace subfolder now.
-  const moved = (p) => (p === dir ? path.join(dir, PATHS.workspace) : p);
-  const projects = listed.map(([name, p]) => { const d = moved(expand(p.trim(), home)); return { name: d === path.join(dir, PATHS.workspace) ? PATHS.workspace : String(name), dir: d }; });
+  // The root itself can't be pi's project (pi could rewrite the settings in it), so it means pi's workspace.
+  const moved = (p) => (p === P.root ? P.workspace : p);
+  const projects = listed.map(([name, p]) => { const d = moved(expand(p.trim(), home)); return { name: d === P.workspace ? PATHS.workspace : String(name), dir: d }; });
   const fileProject = moved(expand(set.project.trim(), home));
   // The project chosen with switch_project (state.json) counts while it's still listed under "projects" and "project"
   // in the settings file is what it was when the switch was made. A "project" the owner has edited since wins.
@@ -844,17 +878,22 @@ export function loadSettings(home) {
   // home: where the character rests on the desktop in its default and small sizes (the overlay's home.js): a corner,
   // or { x, y } in screen points.
   const homeSpot = isObj(set.home) ? { x: set.home.x, y: set.home.y } : set.home.trim().toLowerCase();
-  return { dir, file, raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), editYesByVoice: set.editYesByVoice, progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, briefingWords: set.briefingWords, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), ownerName: set.ownerName, speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, company: parts.company, claude: parts.claude, models: parts.models, venice: parts.venice, selfCheck: parts.selfCheck, layingOut: parts.layingOut, welcomeBack: parts.welcomeBack, understanding: parts.understanding, tools: parts.tools, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local, allowActions: set.allowActions, muteWhileTalking: set.muteWhileTalking, talkKeys: set.talkKeys, shortcuts: parts.shortcuts };
+  // Round 3, item 4: dir is where state.json is (~/Roamies/state); root, piDir and workspace the other places; files
+  // each settings file's state; fileOf(name) the file a setting is in, as a full path.
+  const fileOf = (name) => path.join(P.settings, `${fileKeyOf(name) ?? 'voice-and-persona'}.json`);
+  const old = oldThere(home);
+  return { dir, root: P.root, piDir: P.pi, workspace: P.workspace, settingsDir: P.settings, file: P.settings, fileOf, fileStates: files, absent, lacking: [...missing, ...absent.flatMap((k) => SETTINGS_FILES[k])], fileNotices, misplaced, oldNotice: old.length ? bothLine(home) : '', raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), editYesByVoice: set.editYesByVoice, progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, briefingWords: set.briefingWords, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), ownerName: set.ownerName, speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, company: parts.company, claude: parts.claude, models: parts.models, venice: parts.venice, selfCheck: parts.selfCheck, layingOut: parts.layingOut, welcomeBack: parts.welcomeBack, understanding: parts.understanding, tools: parts.tools, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local, allowActions: set.allowActions, muteWhileTalking: set.muteWhileTalking, talkKeys: set.talkKeys, shortcuts: parts.shortcuts };
 }
 
-/** The owner, 2026-11-28: why settings.json can't be used now (a SettingsProblem: its message is the line shown, its
- *  spoken the line said), or null when it can. Never throws. */
+/** The owner, 2026-11-28: why the settings can't be used now (a SettingsProblem: its message is the line shown, its
+ *  spoken the line said), or null when they can. Never throws. */
 export function settingsProblem(home = os.homedir()) {
-  try { loadSettings(home); return null; } catch (e) { return isSettingsProblem(e) ? e : new SettingsProblem({ kind: 'read', file: tilde(path.join(home, PATHS.folder, PATHS.settings), home), why: readWhy(e) }); }
+  try { loadSettings(home); return null; } catch (e) { return isSettingsProblem(e) ? e : new SettingsProblem({ kind: 'read', file: tilde(placesOf(home).settings, home), why: readWhy(e) }); }
 }
-/** The folder settings.json and state.json are in, known without reading the settings. */
-export const settingsFolder = (home = os.homedir()) => path.join(home, PATHS.folder);
-export const settingsPath = (home = os.homedir()) => path.join(home, PATHS.folder, PATHS.settings);
+/** The folder state.json is in (~/Roamies/state), known without reading the settings. */
+export const stateFolder = (home = os.homedir()) => placesOf(home).state;
+/** The settings folder (~/Roamies/settings). */
+export const settingsPath = (home = os.homedir()) => placesOf(home).settings;
 
 /** Where the character rests on the desktop (the "home" setting): a corner, or { x, y }. Never throws. */
 export function homeFor(home = os.homedir()) {
@@ -879,9 +918,11 @@ export function projectProblem(dir, home) {
   const realHome = fs.realpathSync(home);
   if (real === realHome) return 'The whole home folder can\'t be a project: pick a folder inside it.';
   if (!real.startsWith(realHome + path.sep)) return `${dir} is outside the home folder.`;
-  // Not the settings folder, nor a folder with it inside: pi must not be started where it can rewrite its own settings.
-  let settingsDir; try { settingsDir = fs.realpathSync(path.join(home, PATHS.folder)); } catch { settingsDir = null; }
-  if (settingsDir && (real === settingsDir || settingsDir.startsWith(real + path.sep))) return `${tilde(dir, home)} holds Roamies' own settings, so it can't be a project. Use a folder beside it or inside it, like ~/Documents/roamies-pi/workspace.`;
+  // Guarantee 7 (round 3, item 4): never ~/Roamies, a folder inside it but pi's workspace, or a folder holding it.
+  const P = placesOf(home);
+  let root, ws; try { root = fs.realpathSync(P.root); } catch { root = null; } try { ws = fs.realpathSync(P.workspace); } catch { ws = P.workspace; }
+  if (root && (real === root || root.startsWith(real + path.sep))) return `${tilde(dir, home)} holds Roamies' own files, so it can't be a project. Use another folder, or ${tilde(P.workspace, home)}.`;
+  if (root && real.startsWith(root + path.sep) && real !== ws && !real.startsWith(ws + path.sep)) return `${tilde(dir, home)} is one of Roamies' own folders, so it can't be a project. Use another folder, or ${tilde(P.workspace, home)}.`;
   return '';
 }
 
@@ -1036,7 +1077,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
   const sessions = new Map(); // project folder -> pi session id of the last hand-off there
   let seq = 0;
   let seen = null; // the settings file as it was at the last hand-off, to notice a change made behind Roamies' back
-  const settingsText = (s) => { try { return fs.readFileSync(s.file, 'utf8'); } catch { return ''; } };
+  const settingsText = (s) => { try { return fs.readFileSync(s.fileOf('project'), 'utf8'); } catch { return ''; } }; // settings/pi.json
 
   const stamp = (d = new Date(now())) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
 
@@ -1050,7 +1091,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     // auto: a read-only task is sent after this many seconds unless it's stopped. One that can edit always waits for Send.
     const head = `${auto ? `Asking pi in ${auto} s` : 'Send to pi?'}  ${mode === 'edit' ? 'CAN EDIT files and run commands' : 'Read only'} · in ${where}${followUp ? ' · continues the last pi task' : ''}${notes.map((n) => `\n${n}`).join('')}`;
     let body = prompt;
-    const pendingFile = path.join(dir, PATHS.pending);
+    const pendingFile = placesOf(home).pending;
     if (prompt.length > limits.approvalBubbleChars) {
       fs.writeFileSync(pendingFile, `${head}\n\n${prompt}\n`);
       body = `${prompt.slice(0, limits.approvalBubbleChars - 100)}… (the whole text is in ${tilde(pendingFile, home)})`;
@@ -1150,11 +1191,11 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     // Old records go: keepLogsDays in the settings (30 unless it says otherwise; 0 keeps them all).
     if (settings.keepLogsDays > 0) {
       try {
-        const logs = path.join(settings.dir, PATHS.log), cutoff = t0 - settings.keepLogsDays * 864e5;
+        const logs = placesOf(home).piRecords, cutoff = t0 - settings.keepLogsDays * 864e5;
         for (const f of fs.readdirSync(logs)) { const p = path.join(logs, f); if (f.endsWith('.jsonl') && fs.statSync(p).mtimeMs < cutoff) fs.rmSync(p, { force: true }); }
       } catch { /* best effort */ }
     }
-    const record = path.join(settings.dir, PATHS.log, `${stamp()}_${String(id).padStart(3, '0')}_${mode}.jsonl`); // one file per hand-off
+    const record = path.join(placesOf(home).piRecords, `${stamp()}_${String(id).padStart(3, '0')}_${mode}.jsonl`); // one file per hand-off
     const write = (o) => { try { fs.appendFileSync(record, `${typeof o === 'string' ? o : JSON.stringify(o)}\n`); } catch { /* the record is best effort */ } };
     const session = followUp ? sessions.get(project) : null;
     // "--" ends pi's options; a leading @ would attach a file, so it's kept off the front.
@@ -1303,20 +1344,20 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         const settings = loadSettings(home);
         if (text.length > settings.limits.promptChars) throw new Error(`The prompt is over ${settings.limits.promptChars} characters. Make it shorter: name the files instead of pasting them.`);
         const problem = projectProblem(settings.project, home);
-        if (problem) throw new Error(`${problem} Tell ${userName} to fix "project" in ${tilde(settings.file, home)}.`);
+        if (problem) throw new Error(`${problem} Tell ${userName} to fix "project" in ${tilde(settings.fileOf('project'), home)}.`);
         const cont = !!followUp && sessions.has(settings.project);
         const m = mode === 'edit' ? 'edit' : 'read';
         // Things the Send bubble points out: settings changed by something other than Roamies, an unusual pi command,
         // and (for edits) whether there's a snapshot to go back to.
         const notes = [];
         const now_ = settingsText(settings);
-        if (seen !== null && seen !== now_) notes.push('⚠ settings.json has changed since the last hand-off. Check the folder above.');
+        if (seen !== null && seen !== now_) notes.push(`⚠ ${settingFile('project')} has changed since the last hand-off. Check the folder above.`);
         seen = now_;
         if (settings.pi !== 'pi') notes.push(`⚠ pi is started with: ${settings.pi}`);
         let snap = null;
         if (m === 'edit') {
           hold(SNAPSHOT_GIT_CALLS * settings.limits.gitTimeoutSeconds, 'snapshot');
-          snap = snapshot(settings.project, stamp(), { init: settings.project === path.join(settings.dir, PATHS.workspace), limits: settings.limits });
+          snap = snapshot(settings.project, stamp(), { init: settings.project === settings.workspace, limits: settings.limits });
           notes.push(snap.ref ? 'Undo snapshot taken.' : `No undo snapshot (${snap.why}).`);
         }
         // The sandbox: built and tried before anything is shown, so the bubble says what will really happen. If it
@@ -1365,7 +1406,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         const settings = loadSettings(home);
         const want = String(name ?? '').trim().toLowerCase();
         const hit = settings.projects.find((p) => p.name.toLowerCase() === want) ?? settings.projects.find((p) => p.name.toLowerCase().includes(want) && want.length > 2);
-        if (!hit) throw new Error(`No project called "${name}". The list: ${settings.projects.map((p) => p.name).join(', ')}. ${userName} adds projects in ${tilde(settings.file, home)}.`);
+        if (!hit) throw new Error(`No project called "${name}". The list: ${settings.projects.map((p) => p.name).join(', ')}. ${userName} adds projects in ${tilde(settings.fileOf('projects'), home)}.`);
         const problem = projectProblem(hit.dir, home);
         if (problem) throw new Error(problem);
         if (hit.dir === settings.project) return { same: true, text: `pi already works in ${hit.name} (${tilde(hit.dir, home)}).` };
@@ -1375,7 +1416,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         const answer = askYesNo ? await askYesNo({ ...opts, pending: { ...(kept ? { id: kept.id, at: kept.at } : {}), kind: 'project', brief: `Have pi work in ${hit.name} from now on?`, data: { name: hit.name } } }, signal) : await ask(opts, signal);
         const a = firstButton(answer, buttons);
         if (!a) throw Object.assign(new Error(`${userName} said no, so pi stays in ${tilde(settings.project, home)}.`), { declined: true });
-        // Kept in state.json, never settings.json (that file is the owner's), with "project" as the settings file has it
+        // Kept in state.json, never settings/pi.json (that file is the owner's), with "project" as the settings file has it
         // now: if the owner edits that later, their value wins over this choice.
         writeState(settings.dir, { ...readState(settings.dir), project: tilde(hit.dir, home), projectWas: tilde(settings.fileProject, home) });
         log('pi_project', {});
@@ -1421,7 +1462,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     },
     {
       name: 'switch_project',
-      description: `Change the folder pi works in, to one of the projects listed in the <live-state> block (${userName} keeps that list in ~/Documents/roamies-pi/settings.json; you can't add to it). Only when ${userName} asks to work on another project. They're asked to confirm.`,
+      description: `Change the folder pi works in, to one of the projects listed in the <live-state> block (${userName} keeps that list in ~/Roamies/settings/pi.json; you can't add to it). Only when ${userName} asks to work on another project. They're asked to confirm.`,
       parameters: z.object({ name: z.string() }), executionMode: 'sequential',
       execute: async ({ name }, ctx) => {
         if (job) throw new Error('pi is working. Switch projects after it finishes, or stop it first.');
@@ -1450,8 +1491,8 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     const out = [];
     try {
       const s = loadSettings(home), prefix = stamp(day).slice(0, 10);
-      for (const f of fs.readdirSync(path.join(s.dir, PATHS.log)).filter((n) => n.startsWith(prefix) && n.endsWith('.jsonl')).sort()) {
-        const rows = fs.readFileSync(path.join(s.dir, PATHS.log, f), 'utf8').split('\n').filter(Boolean);
+      for (const f of fs.readdirSync(placesOf(home).piRecords).filter((n) => n.startsWith(prefix) && n.endsWith('.jsonl')).sort()) {
+        const rows = fs.readFileSync(path.join(placesOf(home).piRecords, f), 'utf8').split('\n').filter(Boolean);
         let first, lastRow; try { first = JSON.parse(rows[0]); lastRow = JSON.parse(rows.at(-1)); } catch { continue; }
         if (first?.type !== 'roamies_handoff') continue;
         out.push({ time: `${f.slice(11, 13)}:${f.slice(13, 15)}`, mode: first.mode, prompt: clip(String(first.prompt ?? ''), 160), status: lastRow?.type === 'roamies_result' ? lastRow.status : 'unfinished' });
@@ -1518,11 +1559,11 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
   };
 }
 
-/** What stays in code, for the owner to see (the "reference" part of settings.default.json): the sandbox's lists and
+/** What stays in code, for the owner to see (the "reference" part of reference/pi.json): the sandbox's lists and
  *  the guards and fixed facts no setting changes. Built from the constants themselves; paths are written with ~. */
 export function codeReference() {
-  const h = '~', dir = `~/${PATHS.folder.split(path.sep).join('/')}`;
-  const blocked = BLOCKED(h, dir);
+  const h = '~', show = (p) => p.replace(placesOf('/HOME').root, '~/Roamies');
+  const blocked = BLOCKED(h, blockedInRoot('/HOME').map(([k, p]) => [k, show(p)]));
   return {
     refusedWhenWrong: { settings: [...PROTECTING, 'limits (when it isn\'t an object)', 'an entry on the masking list that would leave a word unmasked (while masking is on)'], what: 'a wrong value in one of these is treated like a file that can\'t be read: every request gets one line saying which setting and what it should be, and nothing else, until it is fixed; a wrong value in any other setting gets a notice and its default' },
     limitRanges: Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, { min: v.min, max: v.max, ...(v.whole ? { wholeNumber: true } : {}), ...(v.zero ? { zero: v.zero } : {}) }])),
@@ -1534,7 +1575,7 @@ export function codeReference() {
     orb: { design: { ...ORB_DESIGN }, size: { min: ORB.size.min, max: ORB.size.max, unit: 'points across' }, stillAtRest: true, framesPerSecondAtMost: 30, dial: 'the working day, calendar.dayStart to calendar.dayEnd, redrawn every five minutes and when a block starts or ends' },
     localRanges: { address: '"" (off) or http://127.0.0.1:<port>/v1 (port 1024 to 65535); no other host, name or https', model: 'the id the server lists, or "" for the first one', historyExchanges: { min: LOCAL.historyExchanges.min, max: LOCAL.historyExchanges.max, wholeNumber: true }, maxSteps: { min: LOCAL.maxSteps.min, max: LOCAL.maxSteps.max, wholeNumber: true }, confirmChanges: 'true: a change the local model chose is shown as a question and saved only on a yes; what code decided from fixed words is saved at once either way', start: { python: 'a full path to the Python that has mlx-vlm, or "" (Roamies starts no server)', model: [...LOCAL_MODELS], modelInFull: '{ "repo": "<owner>/<name>", "revision": "<40-character commit>", "sha256": "<64 characters>" }, with "draft": { repo, revision, sha256, blockSize 1 to 8 } if it has one; MLX only; sha256 left out: the notice gives the hash found; not used until rated ("rate the local model")', port: { min: LOCAL_START.port.min, max: LOCAL_START.port.max, wholeNumber: true }, sleepAfterMinutes: { min: 0, max: LOCAL_START.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps' }, draft: 'the pinned drafter, when its files are on this Mac; never downloaded', waitSeconds: { min: LOCAL_START.waitSeconds.min, max: LOCAL_START.waitSeconds.max, wholeNumber: true, means: 'how long a start may take to load the model and answer; then the request gets "The local model could not start, so nothing was sent."' } } },
     // Queue item 5 (the owner, 2026-11-29): the switches that protect something and the shortcuts, moved from the menu.
-    movedSwitches: { settings: [...MOVED], menu: 'shown greyed under "Set in settings.json"; clicking one changes nothing', whileMissing: 'the stricter of the default and what the menu had when this build first started; autoListenQuestions, when in the file, decides alone; one start-up line names what to add', whenUnusable: STRICT, applies: 'at the next use; talkKeys and muteWhileTalking reach the voice helper within 30 seconds' },
+    movedSwitches: { settings: [...MOVED], menu: 'shown greyed under "Set in the settings files"; clicking one changes nothing', whileMissing: 'the stricter of the default and what the menu had when this build first started; autoListenQuestions, when in the file, decides alone; one start-up line names what to add', whenUnusable: STRICT, applies: 'at the next use; talkKeys and muteWhileTalking reach the voice helper within 30 seconds' },
     shortcutsRanges: { talk: `a pair of modifier keys, one of ${writeChords(process.platform).map((c) => JSON.stringify(c)).join(', ')}`, typeToAsk: 'the same, and not the pair of talk', show: 'at least one of Control, Alt or Command, then one key, like "Control+Alt+KeyS"', askAboutArea: 'the same', list: 'the same', rule: 'no two the same, and none the same as standDown.shortcut', whileMissing: 'the one set before in the setup guide', takenByAnotherApp: 'a bubble names the setting' },
     calendarRanges: { dayStart: 'HH:MM', dayEnd: 'HH:MM, after dayStart', lunch: '["HH:MM", "HH:MM"], or [] or null for no break', gapMinutes: { min: CALENDAR.gapMinutes.min, max: CALENDAR.gapMinutes.max, wholeNumber: true }, syncSeconds: { min: CALENDAR.syncSeconds.min, max: CALENDAR.syncSeconds.max }, dayTurnsAt: 'HH:MM, not after dayStart: when one day\'s note ends and the next one\'s starts', reviewAt: 'HH:MM, or "" for only when asked; when it is missing it is dayEnd\'s value' },
     superProductivity: {
@@ -1571,7 +1612,7 @@ export function codeReference() {
       tools: [...FILE_TOOLS], madeBy: 'Roamies\' own (files.mjs), in place of upstream\'s, which stay removed; no program is started and nothing is written',
       switch: '"files": false turns them off (each then says so and reads nothing)',
       where: 'the current project, the folders under "projects" and "readOnly", by real path (links resolved first)',
-      refused: ['anything on the sandbox\'s blocked list (sandbox.blockedFolders and blockedFiles)', 'what safety.mjs never reads: keys, passwords, tokens, .env files, other apps\' data', 'the notes vault (notes have their own tools)', `Roamies' own files in ${dir} (its workspace aside)`, 'a file with more than one hard link', 'a file that isn\'t text (a NUL byte in its first 8 KB)', 'a search of a whole home folder, Library or drive'],
+      refused: ['anything on the sandbox\'s blocked list (sandbox.blockedFolders and blockedFiles)', 'what safety.mjs never reads: keys, passwords, tokens, .env files, other apps\' data', 'the notes vault (notes have their own tools)', 'Roamies\' own files in ~/Roamies (pi\'s workspace aside)', 'a file with more than one hard link', 'a file that isn\'t text (a NUL byte in its first 8 KB)', 'a search of a whole home folder, Library or drive'],
       links: 'a listing marks a link and never follows it; a find or a search never goes through one; a file is opened without following a final link and checked to be the file its path led to',
       skippedInFindsAndSearches: [...SKIPPED_FOLDERS],
       when: 'only in a request the owner typed or spoke; never in one the app makes (a briefing, pi\'s summary, a system note), never on Roamies\' own initiative; refused while pi works',
@@ -1591,7 +1632,7 @@ export function codeReference() {
       saveWords: [...SAVE_WORDS], keepWords: [...KEEP_NOTE_WORDS], saveRule: 'only these, said alone, with the filler words and the persona\'s name around them, hands-free too; nothing else saves (not "yes")',
       noAnswer: 'nothing is saved, and the question is not kept',
       written: 'the previous version first, then the note through the vault\'s one writer: a temporary file beside it renamed over it, only when the note still holds exactly what was shown; never empty; no note is ever deleted or renamed',
-      versions: `${dir}/${VERSIONS_FOLDER}/, with the vault's folders below it, "<title> <YYYY-MM-DD HHMM>.md", outside the vault, never deleted`,
+      versions: `~/Roamies/${VERSIONS_FOLDER}/, with the vault's folders below it, "<title> <YYYY-MM-DD HHMM>.md", outside the vault, never deleted`,
       undo: `undo_note_edit, only when his words in that request say undo, revert, restore or put back: the last edit (or the named note's) is put back, shown and saved like an edit, and the version it replaces is kept too; the last ${KEEP_EDITS} edits are remembered in state.json "noteEdits"`,
       log: 'a line "Edited: [[<title>]]" in the daily note\'s Log', ledger: 'a note\'s text sent to the provider (read_note, search_notes) is counted as noteTexts and noteChars',
     },
@@ -1600,7 +1641,7 @@ export function codeReference() {
       when: '"where is …" only when the name looks like a file or a folder (an extension, or a type word: file, folder, document, PDF and the like); "find the file …" and "which folder is … in?" always; anything else goes the usual way',
       how: 'Spotlight, by name only, through the hands helper (roamies-hands find and reveal, started per command like every hands command); contents are never read; macOS only',
       where: 'the home folder, and the local external drives when "findDrives" is true (network drives never)',
-      leftOut: ['~/Library (iCloud Drive and the cloud folders with it)', 'hidden files and folders (the Trash with them)', 'the sandbox\'s blocked list', 'Roamies\' own folders (~/Documents/roamies-pi, ~/.gg)', 'the notes vault', 'what safety.mjs never reads (keys, passwords, .env files, other apps\' data)', 'apps, and the insides of packages', 'Time Machine backups', 'node_modules, .git and virtual environments', 'the folders in "findLeaveOut"'],
+      leftOut: ['~/Library (iCloud Drive and the cloud folders with it)', 'hidden files and folders (the Trash with them)', 'the sandbox\'s blocked list', 'Roamies\' own folders (~/Roamies, ~/.gg)', 'the notes vault', 'what safety.mjs never reads (keys, passwords, .env files, other apps\' data)', 'apps, and the insides of packages', 'Time Machine backups', 'node_modules, .git and virtual environments', 'the folders in "findLeaveOut"'],
       ranked: 'the name is his words, then starts with them, then holds each as a whole word, then as part of a word; within each: the last opened, the last changed, the fewest folders deep, a project folder first',
       shown: 'a card of limits.findMatches matches at most, each with its name and folder, folders marked; what is said is the count and the first one or two names only',
       picked: 'by voice in the answer window ("the second one", "number two", its name) or by a click on the card until it closes or the next request; the picked file is shown in Finder, selected, never opened; nothing happens without a pick',
@@ -1670,7 +1711,7 @@ export function codeReference() {
     pendingQuestions: { keptIn: PATHS.state, kinds: ['handoff', 'project', 'start', 'overlap', 'plan', 'sort', 'deleted', 'day', 'same', 'near', 'adopt', 'offer', 'closeToo'], onceEach: 'The same question is pending once: asked again, the new one takes the old one\'s place. An answer clears every copy.', sameQuestion: { handoff: 'the same prompt, for the same folder, in the same mode', project: 'the same project', start: 'there is only one', overlap: 'the same to-do', plan: 'the same day', sort: 'there is only one', deleted: 'the same to-do', day: 'the same block: the same to-do, or the same title when it has no to-do yet', same: 'the same to-do that is already booked', near: 'the same title, asked about the same to-do', adopt: 'there is only one', offer: 'the same to-do', closeToo: 'the same to-do' } },
     dontSendWords: [...DONT_WORDS],
     spokenAnswers: { yes: [...YES_WORDS], no: [...NO_WORDS], whenABubbleIsOpen: 'only these phrases answer a yes/no bubble: one alone, or several of one family, with filler words around them and "thanks" after, said (hands-free too) or typed; when the words heard are neither, the recogniser\'s alternatives, if all those that are one agree; anything else, a mix of the two included, is never a yes and leaves it open', unclear: `in an answer window, words that are no answer: the microphone closes, "${UNCLEAR_LINE}" (a question with answers of its own: "${UNCLEAR_OTHER}") is said once, and it opens again for the rest of the window; after a key press they close the question and go on as a new request`, questionOpensMicrophone: 'only when it is said: with replies not spoken it is shown with no answer window', sendBubble: 'pi\'s Send bubble keeps its own words (sendWords)', betweenTwoDays: 'a question between two days ("next friday") is answered by the day of the month ("the 20th", "Friday the twentieth"), by "the first one" or "the later one", or by a no word for neither', moveOrSecond: { move: [...MOVE_WORDS], second: [...SECOND_WORDS], rule: 'a block asked for by the title of an open to-do that already has a block: these phrases, alone, say whether it moves or a second to-do is made; a no word changes nothing' }, thatOrNew: { that: [...THAT_WORDS], new: [...NEW_WORDS], rule: 'a block asked for by a title that holds the title of an open to-do, or is held by it, as whole words: these phrases, alone, say whether it is that to-do or a new task; a no word changes nothing' }, titleMatch: 'a title is matched with an open to-do ignoring capitals, the spaces around it and a leading "the". A title that is not the same but holds an open to-do\'s title as whole words, or is held by it, is asked about; titles of fewer than two words never match that way' },
-    pageRebuild: { settleHoldSeconds: SETTLE_HOLD_SECONDS, settle: 'the new page puts the character on its home spot at once, with no entrance and no glide; for settleHoldSeconds after that, a change of the home spot moves it there at once too', oldWindowsGo: 'once the new page reports that it has drawn the character, or 10 seconds after it has its settings if it never does', measureSeconds: MEASURE_SECONDS, measured: 'with measurePageRebuild on: from the rebuild until measureSeconds after the old windows have gone, both windows\' position, size and visibility, their events (created, moved, resized, focus, close, destroyed), the character\'s drawn position in every frame on both pages, the page\'s edges and size, and every change of the home spot with its cause; numbers only, in the activity log (~/.gg/sidekick/logs) as rebuild_measure' },
+    pageRebuild: { settleHoldSeconds: SETTLE_HOLD_SECONDS, settle: 'the new page puts the character on its home spot at once, with no entrance and no glide; for settleHoldSeconds after that, a change of the home spot moves it there at once too', oldWindowsGo: 'once the new page reports that it has drawn the character, or 10 seconds after it has its settings if it never does', measureSeconds: MEASURE_SECONDS, measured: 'with measurePageRebuild on: from the rebuild until measureSeconds after the old windows have gone, both windows\' position, size and visibility, their events (created, moved, resized, focus, close, destroyed), the character\'s drawn position in every frame on both pages, the page\'s edges and size, and every change of the home spot with its cause; numbers only, in the activity log (~/Roamies/records/activity) as rebuild_measure' },
     dailyNote: { place: 'the vault\'s "dailyFolder" folder, one note a day named YYYY-MM-DD.md', writtenBy: 'the app alone, through the vault\'s one writer: only ever added to', dayTurnsAt: 'calendar.dayTurnsAt', plan: 'the to-dos with a block or a due time on the day, the ones whose every time has passed (Needs a new time), and the deadlines coming up; written by the morning briefing, whose note for the model counts the ones that need a new time without naming them, or by the first thing written that day', comingUpDays: COMING_DAYS, logAfterReview: 'Log lines after the review go under "## Log (after the review)"', log: ['Done: a to-do finished, in Roamies or in Super Productivity', 'Note: a note taken, linked', 'Rescheduled: a new time given in answer to a question', 'Let go: no more questions about a to-do', 'Check-in: a check-in answered "still on it", "not yet" with no time, or not at all (feature 25)', 'Edited: a note changed, or put back, at the owner\'s request (feature 14)'], planBoxes: 'feature 25: each line of the Plan\'s three lists is a checkbox carrying the to-do\'s id (^td-<id>); one ticked in Obsidian marks the to-do done (the recent notes are read every few minutes at most)', review: 'at calendar.reviewAt, by the evening briefing when that comes first (not when reviewAt is ""), or when asked by one of reviewPhrases said alone: each planned to-do as done, missed or still open today, two sentences worded by the app, and the missed ones under Needs a new time; a second review adds only what changed', reviewPhrases: [...REVIEW_PHRASES], questions: { when: 'after the review (the missed to-dos), and in the morning (the ones that need a new time): after the morning briefing, or, with none, at the end of the first exchange of the day', mostEachTime: 'limits.reviewQuestions, oldest first; one line says how many are left', wording: '"<title> was planned for <time> and isn\'t done. When will you do it?", or "<title> needs a new time: it was <day>, <time>. When will you do it?"', answers: { aTime: 'a day and a time ("tomorrow at 10", "Friday 14:30"; an hour without am or pm is the one inside the working day): the block moves there, or the due time is set when there is no block', aDay: 'a day alone ("Monday", "the 28th"): the due time is set to that day at calendar.dayEnd', nextDay: '"next friday", with a time or not: which of the two Fridays is asked first (the calendar\'s question between two days), then taken as that date; no pick changes nothing', leave: [...LEAVE_WORDS], drop: [...DROP_WORDS], buttons: ['Leave it', 'Drop it'] }, leave: 'nothing changes; asked again the next morning', drop: 'no more questions about it while it keeps that time, and a "Let go" line; the to-do itself stays exactly as it is, never deleted or marked done', noAnswer: 'nothing changes, and the round ends; not kept as a pending question', judgedBy: 'the app, never the model; Roamies never picks a time' }, counted: 'to-dos only; reminders and timers never appear', notIn: 'pi\'s work (it stays in the records folder)', keptDaysInState: KEEP_DAYS, sentToTheModel: 'nothing' },
     handover: { when: 'the first request of a new day (calendar.dayTurnsAt), typed, spoken or a briefing; that request waits for it', partOne: 'written by code in the last day of the conversation that ends: the to-dos and reminders made, changed, done or dropped that day (each linked to its task page), the questions still waiting, the blocks kept', partTwo: { by: 'one model request, by the same route as the fold', given: 'the ending conversation, and the open items\' text', headings: [...HEADINGS], mostLines: PART_TWO_LINES, lineChars: LINE_CHARS, leftOpen: 'only new lines; a line matching an open item makes nothing', waitSeconds: PART_TWO_SECONDS, whileWaiting: 'a line worded by the app: "One moment: I\'m wrapping up yesterday."', failed: 'part one stays written, the old conversation carries on, and part two is tried again at the next request' }, newConversation: { firstMessage: `part two\'s Decided and Worth remembering, and the open items with their ids, oldest first, marked as background; at most ${HANDOVER_WORDS} words`, neverIn: 'part one, the daily note, the to-do list', oldOne: 'the usual memory pass' }, quietDay: 'a day with no conversation makes no request; after a gap of days the new conversation gets the most recent handover and the open items', inState: 'state.json "handover"', openItems: { madeFrom: 'each new Left open line, unless it matches an open item (the same words, small words aside, or all of one\'s words in the other\'s; a duplicate is harmless, a lost item is not)', inTheNote: 'every handover lists them oldest first, as a checkbox with its id: - [ ] … ^oi-…', closedWhen: ['the to-do or reminder it is about is done', `its box is ticked in one of the last ${KEEP_DAYS} daily notes (read every ${TICKS_MINUTES} minutes at most)`, 'the owner says so: item_dealt_with'], dealtWith: { closesAtOnce: 'only when the owner\'s own words in that message say so, checked by the app against doneWords (not after a "not" in the three words before, not in a question)', doneWords: [...DONE_WORDS], otherwise: 'the app asks yes or no', said: 'the app says which item it closed' }, logged: 'once, ticked, in that day\'s note: Closed (and how), or Let go; earlier notes are not rewritten', askedAfter: 'limits.openItemAskDays, at the evening review: keep it (asked again after as many days) or let it go', keep: [...KEEP_WORDS], letGo: [...GO_WORDS], keepAll: [...KEEP_ALL_WORDS], letAllGo: [...GO_ALL_WORDS], allOfThem: 'round 3, item 1: a plural answer is for this item and the ones the round would ask next; the first question says how many ("the first of 3"); the items let go are named in one line; logged as counts and all: keep or go, never a title', yesFamily: 'a yes keeps it; of the no family only no, nope and nah let it go', mostEachTime: 'limits.reviewQuestions' } },
     taskPages: { place: `the vault's "${TASKS_FOLDER}" folder, one page per to-do or reminder, named for its title`, madeWhen: 'the first time a note is linked to it (write_note with task, or link_note)', sameTitle: '"Title (2)", "Title (3)"…', page: 'the title, the due time if any, and a line for each note linked and each day it was planned or finished, linking that day\'s daily note; a new title adds a line (nothing is renamed in the vault)', note: 'a new note made with task has the page and the day in its front matter; a note linked or added to gets one line at its end linking the page and the day', notesFor: 'the notes the page links to, and the notes that link to the page, links added by hand included; task pages and daily notes are not counted', keptInState: `state.json "taskPages": the to-do → page name and title, the newest ${KEEP_PAGES}`, tools: ['link_note', 'notes_for'], sentToTheModel: 'the note titles notes_for finds; never a page\'s text or the to-do\'s title' },
@@ -1717,11 +1758,11 @@ export function codeReference() {
       judgedBy: 'the app, never the model', sentToTheModel: 'nothing',
     },
     home: { corners: [...HOME_CORNERS], cornerMargins: { ...HOME_MARGINS.corner }, pointMargins: { ...HOME_MARGINS.edge }, marginsUnit: 'body radii' },
-    paths: { folder: dir, settings: PATHS.settings, reference: PATHS.reference, state: PATHS.state, records: `${PATHS.log}/`, defaultProject: `${PATHS.workspace}/`, longPrompt: PATHS.pending },
+    paths: Object.fromEntries(Object.entries(placesOf('/HOME')).map(([k, p]) => [k, show(p)])), // round 3, item 4: the one root
   };
 }
-/** Where settings.default.json is. */
-export const referenceFile = (home) => path.join(home, PATHS.folder, PATHS.reference);
+/** Where the reference files is. */
+export const referenceFile = (home) => placesOf(home).reference;
 
 // What the open tool may be given: an app's name. Not a link, a web address, or a file or folder path.
 export const isAppName = (target) => {

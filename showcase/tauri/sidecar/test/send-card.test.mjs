@@ -44,14 +44,14 @@ const text = (c) => byClass(c).map((n) => n.textContent);
 // ---- what it shows: an edit hand-off, sandboxed, with a warning; its countdown from the answer window
 let chosen = [];
 let left = 9000;
-const info = { canEdit: true, sandboxed: true, where: '~/Documents/roamies-pi/workspace', prompt: 'Create a file called flow.txt containing the word hello. Do nothing else. <b>not bold</b>', followUp: false,
+const info = { canEdit: true, sandboxed: true, where: '~/Roamies/pi/workspace', prompt: 'Create a file called flow.txt containing the word hello. Do nothing else. <b>not bold</b>', followUp: false,
   notes: ['Undo snapshot taken.', 'Sandboxed: pi can read 3 folders and write only in this project.', '⚠ pi isn\'t masked: 1 word on your masking list is in this prompt.'], auto: 0 };
 const h = R.sendCard.open(info, { labels: ['Send', "Don't send"], onChoose: (i) => chosen.push(i), timer: () => ({ total: 10_000, left }), near: { cursor: [300, 700], buddy: { x: 117.6, y: 726.9, r: 49 } } });
 assert.ok(card() && card().has('on'), 'open');
 assert.deepEqual(text('sc-for'), ['For pi']);
 assert.deepEqual(text('sc-q'), ['Send this to pi?']);
 assert.deepEqual(byClass('sc-tag').map((n) => [n.textContent, n.has('amber')]), [['Can edit files and run commands', true], ['Sandboxed', false]], 'can edit in amber; sandboxed in the accent');
-assert.deepEqual(text('sc-where'), ['in ~/Documents/roamies-pi/workspace']);
+assert.deepEqual(text('sc-where'), ['in ~/Roamies/pi/workspace']);
 assert.deepEqual(byClass('sc-note').map((n) => [n.textContent, n.has('amber')]), [['Undo snapshot taken.', false], ['⚠ pi isn\'t masked: 1 word on your masking list is in this prompt.', true]], 'the notes, warnings in amber; the sandbox line is the tag');
 assert.equal(text('sc-prompt')[0], info.prompt, 'the prompt as text: markup stays as written');
 assert.ok(!card().all((n) => n.tagName === 'b').length, 'no element made from the text');

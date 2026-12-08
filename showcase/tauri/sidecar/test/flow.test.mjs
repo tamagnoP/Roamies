@@ -12,9 +12,10 @@ import { createFlow, SAME, sameKey } from '../flow.mjs';
 import { HANDS_FREE_SEND, LIMITS, WINDOW, briefly, codeReference, createPi, isHandsFreeSend, loadSettings, readState, settingsDefaults } from '../pi.mjs';
 import { createSpeaker } from '../speaker.mjs';
 import { LocalVoice } from '../localvoice.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings as writeFiles, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'flow-home-')));
-const dir = path.join(home, 'Documents', 'roamies-pi'), work = path.join(dir, 'workspace');
+const dir = path.join(home, 'Roamies', 'state'), work = placesIn(home).workspace;
 const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
 const fakePi = path.join(bin, 'pi');
 fs.writeFileSync(fakePi, `#!/usr/bin/env node
@@ -28,9 +29,9 @@ out({ type: 'agent_settled', aborted: false });
 `, { mode: 0o755 });
 process.env.PATH = `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH}`;
 loadSettings(home);
-const settingsFile = path.join(dir, 'settings.json');
+const settingsFile = settingsFileOf(home, 'models');
 // round 3, item 1: no gap between the questions code starts by itself here, but where a test sets one (its own section)
-const writeSettings = (more = {}) => fs.writeFileSync(settingsFile, JSON.stringify({ pi: fakePi, sandbox: false, autoSendReadOnly: 0, progressSeconds: 0, ...more, limits: { ownQuestionGapSeconds: 0, ...more.limits } }));
+const writeSettings = (more = {}) => writeFiles(home, ({ pi: fakePi, sandbox: false, autoSendReadOnly: 0, progressSeconds: 0, ...more, limits: { ownQuestionGapSeconds: 0, ...more.limits } }));
 writeSettings();
 const calls = () => (fs.existsSync(path.join(home, 'calls.log')) ? fs.readFileSync(path.join(home, 'calls.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
 
@@ -419,7 +420,7 @@ const pendingNow = () => readState(dir).pending ?? [];
 
 // ================= rules 3 and 4: no answer, pending, and coming back
 {
-  const settingsBefore = fs.readFileSync(settingsFile, 'utf8');
+  const settingsBefore = JSON.stringify(readSettings(home));
   await exchange();
   const before = calls().length, prompt = `Rewrite the README. ${'Keep every heading and example as it is. '.repeat(12)}`.trim();
   const p = settled(tool('ask_pi').execute({ prompt, mode: 'edit' }, {}));
@@ -435,8 +436,8 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.equal(kept.length, 1); assert.deepEqual([kept[0].kind, kept[0].data.mode, kept[0].data.prompt, kept[0].data.project], ['handoff', 'edit', prompt, work]);
   assert.equal(kept[0].at, new Date(t).toISOString()); assert.match(kept[0].brief, /^For pi, with editing allowed: Rewrite the README\./);
   assert.deepEqual(hooks, [['pending', 'handoff']], 'the daily note\'s hook: it became pending');
-  assert.equal(fs.readFileSync(settingsFile, 'utf8'), settingsBefore, 'settings.json is untouched');
-  assert.ok(!fs.existsSync(path.join(home, 'Documents', 'roamies-vault')), 'nothing is written to the notes vault');
+  assert.equal(JSON.stringify(readSettings(home)), settingsBefore, 'the settings files are untouched');
+  assert.ok(!fs.existsSync(path.join(home, 'Roamies', 'vault')), 'nothing is written to the notes vault');
   // show_pending reads the list out; the morning briefing mentions it
   assert.match(await flow.tools.find((x) => x.name === 'show_pending').execute({}), /^1 question is waiting for an answer, oldest first:\n- For pi, with editing allowed: Rewrite the README\. .*\(asked \d\d:\d\d\)$/);
   assert.match(flow.note(), /still waiting for their answer.*\n- For pi, with editing allowed: Rewrite the README\./s);
@@ -539,8 +540,8 @@ const pendingNow = () => readState(dir).pending ?? [];
   writeSettings(); await reset();
 }
 { // the folder question: said, answered by a spoken yes, kept when unanswered, and dropped when it no longer applies
-  const cells = path.join(home, 'Documents', 'cells'); fs.mkdirSync(cells);
-  writeSettings({ projects: ['~/Documents/roamies-pi/workspace', '~/Documents/cells'] });
+  const cells = path.join(home, 'Documents', 'cells'); fs.mkdirSync(cells, { recursive: true });
+  writeSettings({ projects: ['~/Roamies/pi/workspace', '~/Documents/cells'] });
   await exchange();
   const p = settled(tool('switch_project').execute({ name: 'cells' }, {}));
   await until(() => answers.open(), 'the folder question');

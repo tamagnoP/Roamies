@@ -1,4 +1,5 @@
-// Sidekick storage: conversation sessions and the commitments memory, under ~/.gg/sidekick/.
+// Sidekick storage: conversation sessions (~/Roamies/conversations) and the commitments memory (~/Roamies/memory),
+// round 3, item 4. Before the move (paths.mjs unmoved) neither is written: nothing goes in the root until the move.
 // Writes are atomic (temp file, fsync, rename) and serialised per file, files are private (0600),
 // and a file that fails to parse is kept aside as *.corrupt-<time> instead of being overwritten.
 import { createHash, randomBytes } from 'node:crypto';
@@ -6,10 +7,13 @@ import { existsSync, readFileSync, renameSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { placesOf, unmoved } from './paths.mjs';
 
-export const DIR = process.env.ROAMIES_DATA_DIR ? path.join(process.env.ROAMIES_DATA_DIR, 'sidekick') : path.join(os.homedir(), '.gg', 'sidekick');
-const SESSIONS = path.join(DIR, 'sessions');
-const MEMORY = path.join(DIR, 'memory.json');
+const PLACES = placesOf(os.homedir());
+export const DIR = PLACES.memory;
+const SESSIONS = PLACES.conversations;
+const MEMORY = PLACES.memoryFile;
+const UNMOVED = unmoved(os.homedir());
 const SESSION_FILE = /^\d{8}-\d{6}-[a-z0-9]{6}\.json$/;
 const KEEP_SESSIONS = 60;
 
@@ -77,7 +81,7 @@ export async function loadLatestSession() {
   return null;
 }
 
-export const saveSession = (s) => (s?.messages.length ? writeJson(path.join(SESSIONS, `${s.id}.json`), s) : Promise.resolve());
+export const saveSession = (s) => (s?.messages.length && !UNMOVED ? writeJson(path.join(SESSIONS, `${s.id}.json`), s) : Promise.resolve());
 
 /** Keeps the newest sessions. Only touches files this module names, in this folder. */
 export async function pruneSessions() {
@@ -94,7 +98,7 @@ export async function pruneSessions() {
 
 /** Keeps the raw turns a summary replaced, on this computer only, next to their session. */
 export async function archiveFolded(id, messages) {
-  if (!messages.length || !/^\d{8}-\d{6}-[a-z0-9]{6}$/.test(id)) return;
+  if (!messages.length || UNMOVED || !/^\d{8}-\d{6}-[a-z0-9]{6}$/.test(id)) return;
   await fs.mkdir(SESSIONS, { recursive: true, mode: 0o700 });
   const at = Date.now();
   await fs.appendFile(path.join(SESSIONS, `${id}.folded.jsonl`), messages.map((m) => JSON.stringify({ at, ...m })).join('\n') + '\n', { mode: 0o600 });
@@ -251,7 +255,7 @@ const loadMemory = () => {
   if (!Array.isArray(memory.facts)) memory.facts = []; // added later: older files have no facts yet
   return memory;
 };
-const saveMemory = () => (memoryReadOnly ? Promise.resolve() : writeJson(MEMORY, memory, { backup: true }));
+const saveMemory = () => (memoryReadOnly || UNMOVED ? Promise.resolve() : writeJson(MEMORY, memory, { backup: true }));
 /** Local-only build (the owner's second queue, item 3): whether memory.json can be written this run. */
 export const memoryWritable = () => (loadMemory(), !memoryReadOnly);
 

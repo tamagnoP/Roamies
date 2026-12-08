@@ -149,7 +149,7 @@ assert.match(lite, /const coded = await codeRequest\([^\n]*\n[^\n]*\n  \/\/ Roun
 assert.match(side, /await codeDid\(text, byVoice\)\) return; \/\/ round 2, item 6: no request\n  if \(ownAsk && !briefing && kind === 'request' && !image && !note && await shapeDid\(text, byVoice\)\) return;/, "Claude's route: the same order");
 assert.match(pi, /learnShapes: \{ default: 'ask', ok: \(v\) => LEARN_MODES\.includes\(v\) \}/, 'answer 4: its own setting, "ask" by default');
 assert.match(pi, /'understanding\.learn', 'understanding\.learnShapes'/, 'protecting');
-assert.match(pi, /shapes: 'shapes\.json' \}/, 'answer 5: shapes.json beside state.json');
+assert.match(pi, /const PATHS = \{ state: 'state\.json', shapes: 'shapes\.json'/, 'answer 5: shapes.json beside state.json (both in ~/Roamies/state, round 3, item 4)');
 for (const k of ['shape_learned', 'shape_used', 'shape_forgotten', 'shape_asked']) assert.match(side, new RegExp(`logLine\\('${k}', \\{ tool: `), `${k}: the tool, never the words`);
 assert.match(side, /if \(mode === 'off' \|\| company\.on\(\) \|\| stood\?\.on\(\)\) return;/, 'nothing learned with company or stood down, in either mode');
 console.log('the sentence shapes: passed');

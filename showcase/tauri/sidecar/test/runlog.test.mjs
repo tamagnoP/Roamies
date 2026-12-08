@@ -28,7 +28,7 @@ for (const f of starters) assert.doesNotMatch(read(f), /ledger\.jsonl/, `${f} re
 assert.ok(starters.filter((f) => /ledgerOf\(/.test(read(f))).length >= 10, 'the run tests that read the ledger use ledgerOf');
 const readers = starters.filter((f) => /from '\.\/runlog\.mjs'/.test(read(f)));
 assert.ok(readers.length >= 25, `the run tests that read the log use runlog.mjs (${readers.length})`);
-for (const f of readers) assert.match(read(f), /activityLog\((?:path\.join\(home, '\.gg', 'sidekick'\)|sideDir|side_)\)/, `${f}: the log of its own throwaway home`);
+for (const f of readers) assert.match(read(f), /activityLog\((?:P|places)\.records\)/, `${f}: the log of its own throwaway home (round 3, item 4: placesIn(home).records)`);
 // the check itself catches the old reader
 assert.match("const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); };", LOGS_DIR);
 assert.match('const d = `${home}/.gg/sidekick/logs`;', LOGS_DIR);
@@ -43,7 +43,7 @@ try {
     assert.ok(r instanceof Promise, `${k} gives a promise`);
     await r;
   }
-  const logs = path.join(dir, 'logs'), file = path.join(logs, '2026-12-03.log');
+  const logs = path.join(dir, 'activity'), file = path.join(logs, '2026-12-03.log');
   const later = (ms, line) => setTimeout(() => { fs.mkdirSync(logs, { recursive: true }); fs.appendFileSync(file, `${line}\n`); }, ms);
 
   // a line on its way: found by waiting, not by a read made at once

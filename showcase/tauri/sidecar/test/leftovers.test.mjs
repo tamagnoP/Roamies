@@ -9,6 +9,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { CHFLAGS, PS, PS_ARGS, START_SLACK, endable, endedNotice, etimeSeconds, extensionSource, offNotice, parsePs, parseRecord, prepareLeftovers, recordLine } from '../leftovers.mjs';
 import { WATCH_SCRIPT, createPi, tellResult } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -59,7 +60,7 @@ if (process.platform !== 'darwin') { console.log('leftovers tests: the pieces pa
 
 // ---- the real createPi in the real sandbox, with a stand-in for pi
 const h = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-left-')));
-const proj = path.join(h, 'Documents', 'proj'), d = path.join(h, 'Documents', 'roamies-pi'), bin = path.join(h, 'mytools');
+const proj = path.join(h, 'Documents', 'proj'), d = path.join(h, 'Roamies', 'state'), bin = path.join(h, 'mytools');
 for (const x of [proj, d, bin]) fs.mkdirSync(x, { recursive: true });
 const fake = path.join(bin, 'pi');
 fs.writeFileSync(fake, `#!/usr/bin/env node
@@ -99,7 +100,7 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-left-tmp-'
 process.on('exit', () => { for (const x of [h, tmp]) fs.rmSync(x, { recursive: true, force: true }); });
 async function run(prompt, { mode = 'edit', maxMinutes = 60, act = async () => {} } = {}) {
   for (const f of ['pi.pid', 'child.pid', 'escaped.pid', 'calls.log']) fs.rmSync(path.join(proj, f), { force: true });
-  fs.writeFileSync(path.join(d, 'settings.json'), JSON.stringify({ project: proj, projects: [proj], toolFolders: [bin], pi: fake, autoSendReadOnly: 0, maxMinutes }));
+  writeSettings(h, { project: proj, projects: [proj], toolFolders: [bin], pi: fake, autoSendReadOnly: 0, maxMinutes });
   const done = [], logs = [];
   const pi = createPi({ home: h, userName: 'T', shell: '/bin/sh', onDone: (r) => done.push(r), ask: async () => 'yes', log: (kind, data) => logs.push([kind, data]), leftoversTmp: tmp });
   await pi.tools.find((t) => t.name === 'ask_pi').execute({ prompt, mode }, {});

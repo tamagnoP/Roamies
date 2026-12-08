@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { BRIEFING_WORDS, EVENING, MORNING, daySeed, eveningText, morningText } from '../briefing.mjs';
 import { PROTECTING, SHOULD, loadSettings, settingsDefaults } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const at = (h, m = 0) => new Date(2026, 11, 1, h, m).getTime();
 const full = { todos: { open: 7, today: 2, overdue: 1 }, plan: [{ title: 'Grant slides', start: at(10), minutes: 60 }, { title: 'Dentist', start: at(14), minutes: 30, private: true }, { title: 'Review', start: at(16), minutes: 30, kept: true }], taken: 1, pi: [{ status: 'done' }, { status: 'done' }, { status: 'error' }], newTime: 2, waiting: 1, kept: 1 };
@@ -38,14 +39,13 @@ assert.notEqual(eveningText({ pi: [] }, seed), eveningText({ pi: [] }, seed + 1)
 
 // ---- the setting: "plain" by default, "worded" for the model's wording; it protects what leaves the Mac
 assert.deepEqual(BRIEFING_WORDS, ['plain', 'worded']);
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'briefing-test-')), dir = path.join(home, 'Documents', 'roamies-pi');
-fs.mkdirSync(dir, { recursive: true });
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'briefing-test-'));
 try {
   const d = settingsDefaults(home);
   assert.equal(d.briefingWords, 'plain');
-  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ ...d, briefingWords: 'worded' }));
+  writeSettings(home, { ...d, briefingWords: 'worded' });
   assert.equal(loadSettings(home).briefingWords, 'worded');
-  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ ...d, briefingWords: 'loud' }));
+  writeSettings(home, { ...d, briefingWords: 'loud' });
   assert.throws(() => loadSettings(home), (e) => e.problem?.wrong?.[0]?.name === 'briefingWords' && /should be "plain" or "worded"/.test(e.message), 'a wrong value refuses requests until fixed (protecting)');
   assert.ok(PROTECTING.includes('briefingWords')); assert.equal(SHOULD.briefingWords, 'should be "plain" or "worded"');
 } finally { fs.rmSync(home, { recursive: true, force: true }); }

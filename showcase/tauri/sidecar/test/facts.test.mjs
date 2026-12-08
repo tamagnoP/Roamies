@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { FORGET_WORDS, KEEP_DAYS, OWNER, STALE_DAYS, aboutTesting, backstop, contentWords, corrects, createForget, dateTie, datesIn, lookAlike, oldFacts, reason, saidFrom, saysForget, shown, todoTie, withSaidDate } from '../facts.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const TMP = fs.realpathSync(os.tmpdir());
 const at = (s) => new Date(s).getTime();
@@ -161,9 +162,9 @@ assert.ok(FORGET_WORDS.every((w) => w === w.toLowerCase() && !/['’]/.test(w)))
 // ---- the store: set aside, never deleted by code
 {
   const data = fs.mkdtempSync(path.join(TMP, 'facts-store-'));
-  process.env.ROAMIES_DATA_DIR = data;
+  process.env.ROAMIES_ROOT = data;
   const S = await import(`../store.mjs?facts-${Date.now()}`);
-  delete process.env.ROAMIES_DATA_DIR;
+  delete process.env.ROAMIES_ROOT;
   const a = await S.addFact('The grant is due Nov 23.', { until: Date.now() - 1, dateText: '23 November' });
   const b = await S.addFact('The owner must finish the slides.', { todo: 'c1' });
   const c = await S.addFact('The owner prefers short replies.');
@@ -230,9 +231,9 @@ assert.ok(FORGET_WORDS.every((w) => w === w.toLowerCase() && !/['’]/.test(w)))
   const home = fs.realpathSync(fs.mkdtempSync(path.join(TMP, 'facts-handover-')));
   const { createHandover } = await import('../handover.mjs');
   const { settingsDefaults, readState, writeState } = await import('../pi.mjs');
-  const dir = path.join(home, 'Documents', 'roamies-pi'); fs.mkdirSync(dir, { recursive: true });
+  const dir = placesIn(home).state; fs.mkdirSync(dir, { recursive: true });
   const d = settingsDefaults(home); d.vault = path.join(home, 'vault'); fs.mkdirSync(d.vault);
-  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(d));
+  writeSettings(home, d);
   let t = at('2026-11-20T15:00'); const logs = [], said = [];
   const tidy = { line: (x) => backstop(x, N), testing: (x) => aboutTesting(x, T), until: (x, day) => dateTie(x, day)?.until ?? null };
   writeState(dir, { handover: { items: [
@@ -280,7 +281,7 @@ assert.doesNotMatch(side, /return full\.split\(\/\\s\+\/\)\[0\];/, 'the account 
 assert.match(side, /system: memoryPrompt\(OWNER, selfName\(\)\)/); assert.match(side, /system: foldPrompt\(OWNER, selfName\(\)\)/);
 assert.equal((side.match(/system: handoverPrompt\(OWNER, selfName\(\)\)/g) ?? []).length, 2, 'both routes');
 assert.doesNotMatch(side, /handoverPrompt\(userName\)|memoryPrompt\(userName\)|foldPrompt\(userName\)/);
-assert.match(side, /limitsFor\(HOME\)\.factsPerRequest/, 'Q19: the limit from settings.json');
+assert.match(side, /limitsFor\(HOME\)\.factsPerRequest/, 'Q19: the limit from settings/limits.json');
 assert.match(side, /factsFor\(hisWords\(agentMasker\?\.active \? agentMasker\.back\(context\) : context\), \{ limit: limitsFor\(HOME\)\.factsPerRequest \?\? 15, given: \[\.\.\.\(given\.get\('facts'\) \?\? \[\]\)\] \}\)/, 'round 2, item 4: by his words, not given yet');
 assert.doesNotMatch(side.slice(side.indexOf('const localRoute = createLocalRoute(')).split('\n});')[0], /facts|Facts/, 'the local route gets no facts (the owner, 2026-12-04; tried again with the larger model in round 5)');
 assert.doesNotMatch(side, /pickFacts\(/, 'the newest five no longer always go');
@@ -301,11 +302,15 @@ const claude = fs.readFileSync(new URL('../../../../CLAUDE.md', import.meta.url)
 assert.ok(claude.includes("Four controls are their own. Keep, on the monthly list of old facts, marks a fact kept so it isn't listed again for 90 days; it sends nothing, makes no request and writes only Roamies' memory file (the owner, 2026-11-30). Forget, on a wording Jarvis learned (Settings → Keys and wordings), takes that wording out of `state.json` after the page's confirmation; it sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30)."), 'Q3 and item 5\'s Q5: guarantee 11\'s two controls, word for word (the owner, 2026-12-01; the page\'s name from round 3, item 6\'s answer 8)');
 assert.doesNotMatch(claude, /One control is its own/, 'the two sentences are merged, not both kept');
 // round 3, item 3, step 1 (the owner's yes of 2026-12-06 to the plan's section E): the chooser, the third, word for word
-assert.ok(claude.includes("The chooser, under Systems → Models (feature 48): it sets which of the models listed in settings.json (`models.choices`) answers, and its thinking level (off, low, medium or high, up to `models.thinkingCeiling`), as the menu does; it writes only `state.json`, sends nothing and makes no request, and a model not listed there can't be chosen"), 'guarantee 11, the chooser');
+assert.ok(claude.includes("The chooser, under Systems → Models (feature 48): it sets which of the models listed in `settings/models.json` (`models.choices`) answers, and its thinking level (off, low, medium or high, up to `models.thinkingCeiling`), as the menu does; it writes only `state.json`, sends nothing and makes no request, and a model not listed there can't be chosen"), 'guarantee 11, the chooser');
 assert.doesNotMatch(claude, /(?:Two|Three) controls are their own/);
 // round 3, item 6 (the owner's yes of 2026-12-07, answer 8, the plan's E.2): Forget on a shape, the fourth, word for word
 // Round 3, item 3, step 4: guarantees 1 and 12 with Venice, word for word as the owner approved them (2026-12-06, section E
 // of the plan; put in with step 4, 2026-12-08)
+// Round 3, item 4 (the owner, 2026-12-07, answer 9): guarantees 2, 7 and 11 with the one root, word for word.
+assert.ok(claude.includes("Roamies keeps the previous version of each note it changes in its own folder, `~/Roamies/note-versions`, outside the vault, and never deletes it. It writes its own files only in its one folder, `~/Roamies` (`state`, `memory`, `conversations`, `records`, `pi` with the hand-off records and `pending.txt`, `reference`, and those versions), and, for a hand-off that can edit, a folder in the temporary folder made for it and removed after it (pi's extension and its record). Questions nobody answered are kept in `state/state.json` under `pending`, never in the vault. It never writes a file in `~/Roamies/settings`, and never reads `reference`."), 'guarantee 2, the files it writes');
+assert.ok(claude.includes("the Python named in `settings/voice-and-persona.json` (`kokoro.python`)"), 'guarantee 2, the Python');
+assert.ok(claude.includes("7. **pi is never started in `~/Roamies` or in any folder inside it but `~/Roamies/pi/workspace`**, or in any folder containing `~/Roamies`."), 'guarantee 7');
 assert.ok(claude.includes("1. **Nothing leaves the Mac except the conversation with the AI provider on that list that is answering (guarantee 12), and, while `venice.use` is true, Venice's list of models, read with the key to check that the chosen model is private.**"), 'guarantee 1, with Venice');
 assert.ok(claude.includes("12. **Roamies talks only to the AI providers on the fixed list in `providers.mjs` (`ALLOWED`: Anthropic, and Venice.ai while `venice.use` is true) and to the local model.**"), 'guarantee 12, its first sentence');
 assert.ok(claude.includes("Venice (feature 46) is reached by an API key only, at `https://api.venice.ai`, and only at `/api/v1/models` and `/api/v1/chat/completions`. The key is typed into a box the model never sees and kept in the macOS Keychain; it is never in settings.json, a log, the ledger, or a request other than Venice's. Only a model that Venice's own list marks private (`model_spec.privacy`) is used, checked before every request against a list read within the day; when that can't be checked, nothing is sent. Venice answers only when one of its models is the one chosen, never in place of another provider that failed, and never a request marked private, which goes to the local model alone."), 'guarantee 12, Venice');
