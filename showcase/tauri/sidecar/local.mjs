@@ -75,7 +75,7 @@ export async function probe(address, { fetchImpl, ms = 1500 } = {}) {
 const whole = (calls) => Object.values(calls).map((c, i) => ({ id: c.id || `call_${i}`, name: c.name, args: c.args || '{}' }));
 
 /** Reads a server-sent-events body. → { content, toolCalls, usage, timings, firstMs, error } */
-async function readStream(res, t0, onText, onChunk) {
+export async function readStream(res, t0, onText, onChunk) { // exported for Venice (venice.mjs), the same server-sent events
   const dec = new TextDecoder();
   let buf = '', content = '', usage = null, timings = null, firstMs = null, error = null;
   const calls = {};

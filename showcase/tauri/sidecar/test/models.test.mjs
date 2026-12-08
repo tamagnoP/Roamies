@@ -18,8 +18,18 @@ assert.ok(anthropicIds().includes(H) && anthropicIds().includes(S));
 
 // the parts, one by one
 assert.ok(MODELS.choices.ok([H, 'local']));
-for (const bad of [[], [H, H], ['gpt-5'], ['venice:llama-3.3-70b'], 'claude-haiku-5-5', [H, 3]]) assert.ok(!MODELS.choices.ok(bad), JSON.stringify(bad));
-assert.match(MODELS.choices.why(['venice:x']), /Venice isn't built yet/);
+for (const bad of [[], [H, H], ['gpt-5'], 'claude-haiku-5-5', [H, 3]]) assert.ok(!MODELS.choices.ok(bad), JSON.stringify(bad));
+// Round 3, item 3, step 4: a Venice model as "venice:<id>", the id in full: no suffix (":enable_web_search=on"), no capitals
+assert.ok(MODELS.choices.ok([H, 'venice:llama-3.3-70b', 'venice:x']));
+for (const bad of [['venice:'], ['venice:Qwen'], ['venice:a:enable_web_search=on'], ['venice:a b'], ['Venice:x'], [`venice:${'a'.repeat(81)}`]]) assert.ok(!MODELS.choices.ok(bad), JSON.stringify(bad));
+assert.ok(MODELS.default.ok('venice:x') && !MODELS.default.ok('venice:x:y'));
+assert.deepEqual(crossCheck({ ...models, choices: [H, 'venice:x'] }, { veniceUse: false })[1].map((p) => p.why), ['it lists a Venice model, but venice.use is false']);
+assert.deepEqual(crossCheck({ ...models, choices: [H, 'venice:x'] }, { veniceUse: true })[1], []);
+assert.deepEqual(chosen({ ...models, choices: [H, 'venice:x'] }, { models: { chosen: 'venice:x' } }).venice, 'x');
+assert.equal(pickFor('venice', { ...models, choices: [H, 'venice:x', 'venice:y'] }, H), 'venice:x');
+assert.equal(pickFor('venice', { ...models, choices: [H, 'venice:x', 'venice:y'] }, 'venice:y'), 'venice:y');
+assert.equal(pickFor('venice', { ...models, choices: [H, 'venice:x', 'venice:y'], default: 'venice:y' }, H), 'venice:y');
+assert.equal(nameOf('venice:x'), 'x (Venice)');
 assert.match(MODELS.choices.why(['gpt-5']), /"gpt-5" is not one of Anthropic's models/);
 for (const l of ['off', 'low', 'medium', 'high']) assert.ok(MODELS.thinking.ok(l) && MODELS.thinkingCeiling.ok(l));
 assert.ok(!MODELS.thinking.ok('max') && !MODELS.thinkingEffort.ok('off'));
@@ -31,9 +41,9 @@ assert.deepEqual(crossCheck({ ...models, default: 'claude-opus-5-5' }, { written
 assert.equal(crossCheck({ ...models, choices: [S], default: H }, { written: {} })[0].default, S);
 
 // what is chosen: state.json's when listed, else the default (fell names what it held); the level under the ceiling
-assert.deepEqual(chosen(models, {}), { entry: H, local: false, thinking: 'low', fell: null });
-assert.deepEqual(chosen(models, { models: { chosen: 'local', thinking: 'medium' } }), { entry: 'local', local: true, thinking: 'medium', fell: null });
-assert.deepEqual(chosen(models, { models: { chosen: 'claude-opus-5-5', thinking: 'high' } }), { entry: H, local: false, thinking: 'medium', fell: 'claude-opus-5-5' });
+assert.deepEqual(chosen(models, {}), { entry: H, local: false, venice: null, thinking: 'low', fell: null });
+assert.deepEqual(chosen(models, { models: { chosen: 'local', thinking: 'medium' } }), { entry: 'local', local: true, venice: null, thinking: 'medium', fell: null });
+assert.deepEqual(chosen(models, { models: { chosen: 'claude-opus-5-5', thinking: 'high' } }), { entry: H, local: false, venice: null, thinking: 'medium', fell: 'claude-opus-5-5' });
 assert.equal(chosen(models, { models: { thinking: 'loud' } }).thinking, 'low');
 assert.equal(underCeiling('high', 'low'), 'low');
 assert.equal(underCeiling('off', 'low'), 'off');

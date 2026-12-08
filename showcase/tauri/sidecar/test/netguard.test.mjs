@@ -23,7 +23,16 @@ await new Promise((r) => setTimeout(r, 10));
 const refused = () => events.filter((e) => e.kind === 'refused');
 
 // ---- 1. the list: exact matches; every near miss refused
-assert.deepEqual(guard.LISTED.map((x) => ({ ...x })), [{ host: 'api.anthropic.com', port: 443, setting: null, provider: 'anthropic' }], 'from providers.mjs: Anthropic\'s API, on 443');
+assert.deepEqual(guard.LISTED.map((x) => ({ ...x })), [{ host: 'api.anthropic.com', port: 443, setting: null, provider: 'anthropic' }, { host: 'api.venice.ai', port: 443, setting: 'venice.use', provider: 'venice' }], 'from providers.mjs: Anthropic\'s API, on 443; Venice\'s, only while venice.use is true');
+// Round 3, item 3, step 4: Venice's host only while venice.use is true (here, configure gave no setting: off), never a near miss
+for (const [h, p] of [['api.venice.ai', 443], ['venice.ai', 443], ['api.venice.ai', 80], ['x.api.venice.ai', 443]]) assert.ok(!guard.allowed(h, p), `${h}:${p} refused while venice.use is off`);
+{
+  const on = (name) => name === 'venice.use';
+  assert.ok(guard.allowsIn(guard.LISTED, 'api.venice.ai', 443, on), 'venice.use on: Venice\'s API on 443');
+  for (const [h, p] of [['api.venice.ai', 8443], ['venice.ai', 443], ['api.venice.ai.evil.example', 443], ['docs.venice.ai', 443]]) assert.ok(!guard.allowsIn(guard.LISTED, h, p, on), `${h}:${p} refused even while venice.use is on`);
+  assert.ok(!guard.allowsIn(guard.LISTED, 'api.venice.ai', 443, on, (id) => id === 'venice'), 'held: refused');
+  assert.ok(guard.allowsIn(guard.LISTED, 'api.anthropic.com', 443, on, (id) => id === 'venice'), 'Venice held: Anthropic unchanged');
+}
 for (const [h, p] of [['api.anthropic.com', 443], ['API.Anthropic.com', 443], ['127.0.0.1', 1], ['127.0.0.1', 8099], ['127.0.0.1', '65535']]) assert.ok(guard.allowed(h, p), `${h}:${p}`);
 for (const [h, p] of [['api.anthropic.com', 80], ['api.anthropic.com', 8443], ['x.api.anthropic.com', 443], ['anthropic.com', 443], ['api.anthropic.com.evil.example', 443], ['api.anthropic.co', 443],
   ['localhost', 8099], ['::1', 8099], ['[::1]', 8099], ['127.0.0.2', 8099], ['0.0.0.0', 8099], ['160.79.104.10', 443], ['api.openai.com', 443], ['registry.npmjs.org', 443], ['upload.wikimedia.org', 443],

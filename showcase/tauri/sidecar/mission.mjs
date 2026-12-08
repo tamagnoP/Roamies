@@ -147,13 +147,16 @@ export function approvalPanel(s) {
 function todayLedger(s) { return (s.ledger ?? []).filter((l) => dayOf(l.t) === dayOf(s.now)); }
 function ledgerTotals(s) {
   const today = todayLedger(s);
-  const out = today.filter((l) => l.where === 'provider' && l.kind !== 'pi' && l.kind !== 'signInFailed' && l.kind !== 'download');
+  const out = today.filter((l) => l.where === 'provider' && l.kind !== 'pi' && l.kind !== 'signInFailed' && l.kind !== 'download' && l.kind !== 'models');
   const mac = today.filter((l) => l.where === 'mac' && l.kind !== 'pi' && l.kind !== 'warmup');
+  // Round 3, item 3, step 4: who the requests went to (Anthropic, Venice), and Venice's list of models read with the key.
+  const names = [...new Set(out.map((l) => (l.provider === 'venice' ? 'Venice' : s.providerLabel ?? 'Anthropic')))];
+  const lists = today.filter((l) => l.kind === 'models').length;
   const sent = out.reduce((a, l) => a + (l.tokens?.new ?? 0) + (l.tokens?.cacheRead ?? 0) + (l.tokens?.cacheWrite ?? 0), 0);
   const cached = out.reduce((a, l) => a + (l.tokens?.cacheRead ?? 0), 0);
   const caps = out.reduce((a, l) => a + (l.captures?.marked ?? 0) + (l.captures?.screenshots ?? 0) + (l.captures?.photos ?? 0), 0);
   return {
-    out, mac, sent, cached, caps,
+    out, mac, sent, cached, caps, lists, to: names.length ? names.join(' and ') : s.providerLabel ?? 'Anthropic',
     windows: out.reduce((a, l) => a + (l.windowTexts ?? 0), 0),
     files: out.reduce((a, l) => a + (l.fileTexts ?? 0), 0), fileChars: out.reduce((a, l) => a + (l.fileChars ?? 0), 0),
     priv: mac.filter((l) => l.private).length, pi: today.filter((l) => l.kind === 'pi').length,
@@ -266,7 +269,7 @@ function dayRemembered(s) {
 // ---- Systems
 /** The last request's wait, from timing.mjs's line kept in memory (ms): hearing, prompt reading, reply, voice. */
 const secs = (ms) => (Number.isFinite(ms) && ms >= 0 ? Math.round(ms / 100) / 10 : null);
-const ROUTE = { claude: 'Claude', 'local': 'the local model', 'local-private': 'the local model, private' };
+const ROUTE = { claude: 'Claude', 'local': 'the local model', 'local-private': 'the local model, private', venice: 'Venice' }; // venice: round 3, item 3, step 4
 function lastRequest(tm) {
   const bars = [['hearing', secs(tm.hearing)], ['reading the prompt', secs(tm.reading)], ['the reply', secs(tm.reply)], ['voice', secs(tm.voice)]].filter(([, v]) => v != null);
   const total = secs(tm.toFirstSound);
@@ -282,7 +285,7 @@ function chooser(c) {
   const ceiling = LEVELS.indexOf(c.ceiling);
   return {
     title: 'Choose the model',
-    items: c.entries.map((e) => ({ text: e.name, sub: `${e.where === 'this Mac' ? 'this Mac, nothing sent out' : `sent to ${e.where}`}${e.usable ? '' : e.held ? ' · not rated yet' : e.where === 'this Mac' ? ' · off (local.address)' : ' · not signed in'}`, ...(e.entry === c.chosen ? { tag: 'chosen', tone: 'accent' } : {}),
+    items: c.entries.map((e) => ({ text: e.name, sub: e.where === 'Venice' ? `sent to Venice · ${e.marks ?? ''}${e.usable ? '' : ' · can\'t be chosen now'}` : `${e.where === 'this Mac' ? 'this Mac, nothing sent out' : `sent to ${e.where}`}${e.usable ? '' : e.held ? ' · not rated yet' : e.where === 'this Mac' ? ' · off (local.address)' : ' · not signed in'}`, ...(e.entry === c.chosen ? { tag: 'chosen', tone: 'accent' } : {}),
       actions: [act('model_choose', 'Use', { id: e.entry, disabled: e.entry === c.chosen || !e.usable })] })),
     note: `Thinking: ${c.thinking}. Every day: ${c.everyday}, at most ${c.ceiling}; "think it through" asks for ${c.effort} once (models in settings.json). Only the models settings.json lists can be chosen; this writes state.json and sends nothing.`,
     actions: LEVELS.map((l, i) => act('thinking_set', LEVEL_LABELS[l], { id: l, ...(l === c.thinking ? { tone: 'accent' } : {}), disabled: i > ceiling || l === c.thinking })),
@@ -297,12 +300,17 @@ export function ratedRow(l) {
   return row('Rated', l.rated ? `${l.rated.right} of ${l.rated.of}${g}` : `not yet${g}`);
 }
 const localPanel = (s) => ((l) => ({ title: `Local model · ${l.word}`, rows: [row('Model', l.model), row('Where', l.where, { mono: true }), row('Used when', 'chosen, Claude can\'t be reached, or private mode'), row('Last used', s.local?.last && dayOf(s.local.last) === dayOf(s.now) ? hm(s.local.last) : 'not today'), ...(ratedRow(s.local) ? [ratedRow(s.local)] : [])], note: s.local?.held ? `${l.means} Not used until it is rated: say "rate the local model".` : l.means }))(localState(s));
+/** Round 3, item 3, step 4: Venice, while venice.use is on: where, the key, the list read with it. */
+export function venicePanel(v) {
+  return { title: 'Venice', rows: [row('Address', 'https://api.venice.ai', { mono: true }), row('Key', v.key === true ? 'in the Keychain' : v.key === false ? 'not saved: menu → Add a Venice Key' : 'not checked yet'), row('List of models', v.listAt ? `read ${dayOf(v.listAt) === dayOf(v.now) ? `today, ${hm(v.listAt)}` : longDate(v.listAt)} · ${num(v.usable ?? 0)} of ${num(v.models ?? 0)} private with tools` : 'not read yet')],
+    note: 'Only a model Venice\'s own list marks private, that can use tools and isn\'t end-to-end encrypted, is used; checked before every request against a list read within the day. "Private" is Venice\'s word, which Roamies reads but can\'t check.' };
+}
 function systemsModels(s) {
   const tm = s.timing;
   return {
     columns: [
-      [chooser(s.chooser), { title: s.answering ?? 'Claude', rows: [row('Model', s.model ?? 'not signed in'), row('Reached through', s.reach ?? ''), row('Conversation', s.conversation ?? '', { mono: true })] }],
-      [localPanel(s), ...(tm ? [lastRequest(tm)] : [])],
+      [chooser(s.chooser), { title: s.veniceChosen ? 'Claude' : s.answering ?? 'Claude', rows: [row('Model', s.model ?? 'not signed in'), row('Reached through', s.reach ?? ''), row('Conversation', s.conversation ?? '', { mono: true })] }],
+      [localPanel(s), ...(s.venice?.on ? [venicePanel(s.venice)] : []), ...(tm ? [lastRequest(tm)] : [])],
     ],
   };
 }
@@ -367,7 +375,7 @@ function privacyToday(s) {
     columns: [
       [
         { title: longDate(s.now), stats: [
-          { big: num(t.out.length), text: `requests to ${s.providerLabel ?? 'Anthropic'} · ${num(t.sent)} tokens, ${num(t.cached)} of them read from its cache` },
+          { big: num(t.out.length), text: `requests to ${t.to} · ${num(t.sent)} tokens, ${num(t.cached)} of them read from its cache` },
           { big: num(t.caps), text: `screen capture${t.caps === 1 ? '' : 's'} · ${plural(t.windows, 'window text')} · ${plural(t.files, 'file text')}${t.fileChars ? ` (${num(t.fileChars)} characters)` : ''}` },
           { big: num(t.mac.length), text: `answered on this Mac · ${num(t.priv)} of them private · ${plural(t.pi, 'hand-off')} to pi` },
         ] },
@@ -375,7 +383,7 @@ function privacyToday(s) {
           note: "Times, sizes and kinds only; never what was said. Not counted, because Roamies can't see them: what the claude program sends by itself, and pi's own requests." },
       ],
       [
-        { title: 'Left this Mac today', big: num(t.out.length), bigNote: `requests to ${s.providerLabel ?? 'Anthropic'} · ${num(t.sent)} tokens${t.caps ? ` · ${plural(t.caps, 'screen capture')}` : ''}`, rows: t.out.slice(-3).reverse().map((l) => row(hm(l.t), `${tokensOf(l)} tokens${(l.captures?.screenshots ?? 0) + (l.captures?.marked ?? 0) ? ' · screen capture' : ''}`, { mono: true })), note: 'This list shows only the time and size of each request, never what was in it.' },
+        { title: 'Left this Mac today', big: num(t.out.length), bigNote: `requests to ${t.to} · ${num(t.sent)} tokens${t.caps ? ` · ${plural(t.caps, 'screen capture')}` : ''}`, rows: t.out.slice(-3).reverse().map((l) => row(hm(l.t), `${tokensOf(l)} tokens${(l.captures?.screenshots ?? 0) + (l.captures?.marked ?? 0) ? ' · screen capture' : ''}`, { mono: true })), note: `This list shows only the time and size of each request, never what was in it.${t.lists ? ` Venice's list of models was read with the key ${t.lists === 1 ? 'once' : `${num(t.lists)} times`}.` : ''}` },
       ],
     ],
   };
@@ -411,7 +419,7 @@ function privacyModes(s) {
 export function guarantees(s) {
   const g = s.guards ?? {};
   return [
-    { n: 1, text: `Only your conversation with ${s.providerLabel ?? 'Anthropic'} leaves this Mac`, sub: 'No update checks, telemetry or cloud voices. Super Productivity is reached on this Mac only.' },
+    { n: 1, text: 'Only your conversation with the provider answering leaves this Mac', sub: `No update checks, telemetry or cloud voices. Super Productivity is reached on this Mac only.${s.veniceOn ? ' While venice.use is on, Venice\'s list of models is read with the key, to check that the chosen model is private.' : ''}` },
     { n: 2, text: 'Roamies runs no command for you', sub: 'Files are read when you ask. pi does the work, after you send it.' },
     { n: 3, text: 'A hand-off that can edit waits for your send', sub: 'By voice or click. Never on a timer.' },
     { n: 4, text: 'An undo snapshot is taken before every hand-off that can edit', sub: g.lastSnapshot ? `Last one: ${g.lastSnapshot}.` : 'None taken yet.' },
@@ -422,7 +430,7 @@ export function guarantees(s) {
     { n: 9, text: 'Words on your masking list never go to the provider', sub: '', state: maskingState(s).word || null },
     { n: 10, text: "What Roamies says about pi's work never repeats a command", sub: 'And five events are always said: a package installed, a file deleted or moved, an unnamed file changed, the network reached, anything pushed.' },
     { n: 11, text: 'Mission Control only shows', sub: 'Opening it asks no model, sends nothing, adds no ledger line and writes no setting. Private titles stay in this window.' },
-    { n: 12, text: `Roamies talks only to ${s.providerLabel ?? 'Anthropic'} and the local model`, sub: 'A sign-in, key or model for any other provider is refused before anything is stored. Below that, every connection Roamies opens is checked against Anthropic\'s API and this Mac; anything else is refused, logged and said once. The one exception: the claude program\'s download from registry.npmjs.org, at a sign-in, only after your yes.' },
+    { n: 12, text: `Roamies talks only to ${s.providerLabel ?? 'Anthropic'}${s.veniceOn ? ', Venice' : ''} and the local model`, sub: `A sign-in, key or model for any other provider is refused before anything is stored. Below that, every connection Roamies opens is checked against Anthropic's API${s.veniceOn ? ', Venice\'s (only while venice.use is on)' : ''} and this Mac; anything else is refused, logged and said once. The one exception: the claude program's download from registry.npmjs.org, at a sign-in, only after your yes.` },
   ];
 }
 
@@ -656,7 +664,7 @@ function nowPage(s) {
   const kind = focusOf(s), d = doingNow(s), t = ledgerTotals(s), f = footprint(s.reading, s.roles), l = localState(s), c = s.chooser;
   const pending = s.pending ?? [], queue = s.queue ?? [], open = s.openItems ?? [];
   const doing = kind === 'calm' ? null : (() => { const card = blockCard(s, d, true); return { ...card, title: 'Doing', focus: false, chip: undefined, clamp: { headline: 2, note: 3 }, note: card.chip ? `${card.chip.text} · ${card.note}` : card.note }; })();
-  const answering = { title: 'Answering', headline: s.answering ?? '', sub: [c ? `thinking ${c.thinking}` : '', s.localChosen ? 'on this Mac' : s.reach && s.reach !== 'not signed in' ? `through ${s.reach}` : ''].filter(Boolean).join(' · '),
+  const answering = { title: 'Answering', headline: s.answering ?? '', sub: [c ? `thinking ${c.thinking}` : '', s.localChosen ? 'on this Mac' : s.veniceChosen ? 'sent to Venice' : s.reach && s.reach !== 'not signed in' ? `through ${s.reach}` : ''].filter(Boolean).join(' · '),
     note: `Voice: ${voiceName(s)} · local model ${l.word}`, clamp: { sub: 2, note: 2 }, link: link('Choose the model →', 'systems', 'models') };
   // His correction 2: counts on one line each, each a link to where it is (the hand-off's says it is above when the card
   // holds it); what each one is in full is on its tab.
@@ -671,7 +679,7 @@ function nowPage(s) {
   const line = lastLineOf(s.lines?.spoken, s.lines?.shown), w = s.lastWords;
   const heard = { title: 'Last heard', clamp: { headline: kind === 'calm' ? 3 : 4, note: 2 }, ...(line ? { headline: `“${clip(line.text, 220)}”`, sub: `${s.name || 'Jarvis'}, ${hm(line.at)} · ${line.how}` } : { headline: 'Nothing said yet.' }),
     note: w?.text ? `${w.typed ? 'Typed' : 'Heard'}, ${hm(w.at)}: “${clip(w.text, 160)}”` : '' };
-  const left = `Left this Mac today: ${plural(t.out.length, 'request')} to ${s.providerLabel ?? 'Anthropic'}, ${t.caps ? plural(t.caps, 'screen capture') : 'no screen captures'} · ${num(t.mac.length)} answered on this Mac.`;
+  const left = `Left this Mac today: ${plural(t.out.length, 'request')} to ${t.to}, ${t.caps ? plural(t.caps, 'screen capture') : 'no screen captures'} · ${num(t.mac.length)} answered on this Mac.`;
   const sc = s.selfCheck ?? {}, scLine = !Number.isFinite(sc.at) ? 'Self-check: not run yet.' : (sc.problems ?? []).length ? `Self-check ${hm(sc.at)}: ${plural(sc.problems.length, 'problem')}.` : `Self-check ${hm(sc.at)}: all well.`;
   const fp = nowFootprint(f, !!(s.local?.own && s.local?.running)), memory = `Jarvis's memory: ${fp}.`;
   const calm = kind === 'calm';

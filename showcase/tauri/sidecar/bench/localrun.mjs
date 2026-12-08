@@ -45,8 +45,11 @@ export const fill = smallFill(PERSONA);
 /** The local route's run of the sets: the local model at address, through the real lite request, with the stand-in
  *  tools (nothing of his is read or written). names: the sets; tasks: only these (H9, B1); warm: the live check first;
  *  fetchImpl: every request to the server (the app's guarded one); onBody(body): each request's body; log(line): each
- *  row and each set's line; signal: stops between tasks. → { model, live, rows } */
-export async function runLocal({ address, names, tasks = new Set(), warm = true, fetchImpl = fetch, onBody = null, log = () => {}, signal = null } = {}) {
+ *  row and each set's line; signal: stops between tasks.
+ *  Round 3, item 3, step 4: chat(body, signal) and model in place of the server at address (Venice's route, the same
+ *  lite request and stand-in tools; route names the rows); stop() → true ends the run before the next task.
+ *  → { model, live, rows, stopped } */
+export async function runLocal({ address, names, tasks = new Set(), warm = true, fetchImpl = fetch, onBody = null, log = () => {}, signal = null, chat = null, model: given = null, route = 'local', stop = () => false } = {}) {
   const name = 'Office';
   const facts = { open: 14, today: 3, week: 6, overdue: 1, none: 4, plan: [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }] };
   const DUE = { k3f9: { ms: at(25, 0), dayOnly: true }, p2x7: { ms: at(27, 0), dayOnly: true } };
@@ -73,11 +76,12 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
   };
   const seen = [];
   const tool = (n) => (RESULTS[n] ? { execute: async (a) => { seen.push({ n, a }); return RESULTS[n](a); } } : null);
-  const model = (await (await fetchImpl(`${address}/models`, signal ? { signal } : {})).json())?.data?.[0]?.id;
+  const model = given ?? (await (await fetchImpl(`${address}/models`, signal ? { signal } : {})).json())?.data?.[0]?.id;
   if (!model) throw new Error('The local model server lists no model yet.');
-  const live = warm ? await liveCheck({ ...liveCalls(address, fetchImpl), model, name }) : null;
-  log(JSON.stringify({ route: 'local', model, liveCheck: live }));
+  const live = warm && !chat ? await liveCheck({ ...liveCalls(address, fetchImpl), model, name }) : null;
+  log(JSON.stringify({ route, model, liveCheck: live }));
   const rows = [];
+  let stopped = null;
   const plan0 = facts.plan;
   for (const set of names) {
     const TD = todosFor(set);
@@ -86,11 +90,12 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
     for (const [k, [said, check]] of SETS[set].entries()) {
       if (tasks.size && !tasks.has(`${set}${k}`)) continue;
       if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+      if (stop()) { stopped = `${set}${k}`; log(`STOP before ${stopped}: the run's cap of requests`); break; }
       seen.length = 0;
       const t0 = performance.now(), m = understand(said, { fill });
       if (m?.action) {
         const r = { n: `action:${m.action}`, a: {} };
-        const row = { route: 'local', set, k, said, outcome: judge(set, k, check, { r, code: true }), by: `meaning:${m.by}`, r, ms: Math.round(performance.now() - t0), firstMs: 0, prompt: 0, cached: 0, steps: 0 };
+        const row = { route, set, k, said, outcome: judge(set, k, check, { r, code: true }), by: `meaning:${m.by}`, r, ms: Math.round(performance.now() - t0), firstMs: 0, prompt: 0, cached: 0, steps: 0 };
         rows.push(row); log(JSON.stringify(row)); continue;
       }
       // round 2, item 5: code asks for a missing piece before any model; the answer completes his sentence
@@ -100,13 +105,13 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       if (pm && !filled) {
         const out = { by: 'ask', reply: pm.question, calls: [], usage: [] };
         const { r, outcome, extra } = judgeLocal(set, k, check, { out, ran: [], shownCall: null });
-        const row = { route: 'local', set, k, said, outcome, extra, by: 'piece', firstMs: 0, ms: Math.round(performance.now() - t0), r, ran: [], piece: pm.question, choices: pm.choices, reply: pm.question, prompt: 0, cached: 0, steps: 0, requests: 0 };
+        const row = { route, set, k, said, outcome, extra, by: 'piece', firstMs: 0, ms: Math.round(performance.now() - t0), r, ran: [], piece: pm.question, choices: pm.choices, reply: pm.question, prompt: 0, cached: 0, steps: 0, requests: 0 };
         rows.push(row); log(JSON.stringify(row)); continue;
       }
       const text = filled ?? said;
       const send = async (words, history) => {
         const run = createLiteRunner({ tool, todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
-        return liteRequest({ chat: (body) => { onBody?.(body); return chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id] });
+        return liteRequest({ chat: (body) => { onBody?.(body); return chat ? chat(body, signal) : chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id] });
       };
       let out = await send(text), first = null;
       if (set === 'L') { if (out.learn) shapeList = addShape(shapeList, out.learn, NOW + k); if (out.shape && ['yes', 'no'].includes(out.shape.answer)) shapeList = shapeAnswered(shapeList, out.shape.id, out.shape.answer === 'yes', NOW + k).shapes; }
@@ -117,13 +122,14 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       const { r, extra } = judged;
       const outcome = reply ? answerOutcome(reply.expect, { asked: heard.asked > 0, saved: ran.some((x) => WRITE_TOOLS.has(x.n)), good: ['savedRight', 'shownRight'].includes(judged.outcome), closes: !!reply.closes, waited: !!heard.waited }) : judged.outcome;
       const u = [...(first?.usage ?? []), ...out.usage].filter(Boolean);
-      const row = { route: 'local', set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}), ...(set === 'L' ? { learned: !!out.learn, byShape: out.shape?.answer ?? null } : {}) };
+      const row = { route, set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}), ...(set === 'L' ? { learned: !!out.learn, byShape: out.shape?.answer ?? null } : {}) };
       rows.push(row); log(JSON.stringify(row));
     }
     const mine = rows.filter((x) => x.set === set);
-    log(`SET ${set} local: ${JSON.stringify(tally(mine))} of ${mine.length}; extra calls ${extras(mine)}`);
+    log(`SET ${set} ${route}: ${JSON.stringify(tally(mine))} of ${mine.length}; extra calls ${extras(mine)}`);
     if (set === 'L') log(shapesLine(rows));
+    if (stopped) break;
   }
   facts.plan = plan0;
-  return { model, live, rows };
+  return { model, live, rows, stopped };
 }

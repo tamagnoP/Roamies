@@ -112,16 +112,23 @@ assert.deepEqual(signInCards(true), [{ id: 'anthropic', name: 'Claude', company:
 const keys = keyCards(false);
 assert.equal(keys.length, 1); assert.equal(keys[0].id, 'anthropic'); assert.equal(keys[0].link, KEY_LINK);
 assert.equal(checkLink(KEY_LINK).level, SAFE, 'the key link passes open_link');
-assert.match(REFUSED, /Anthropic only/);
+assert.match(REFUSED, /Anthropic and Venice only/);
 const prov = fs.readFileSync(path.join(sidecar, 'providers.mjs'), 'utf8');
-assert.deepEqual(prov.match(/https:\/\/[^'\s]+/g), ['https://api.anthropic.com', 'https://platform.claude.com/settings/keys'], 'two web addresses: Anthropic\'s API and its key page');
+assert.deepEqual(prov.match(/https:\/\/[^'\s]+/g), ['https://api.anthropic.com', 'https://platform.claude.com/settings/keys', 'https://api.venice.ai', 'https://venice.ai/settings/api'], 'four web addresses: Anthropic\'s API and its key page, Venice\'s (round 3, item 3, step 4)');
 
 // ---- 2b. the fixed list (the owner, 2026-11-28 16:15)
-assert.deepEqual(ALLOWED.map((e) => e.id), ['anthropic'], 'one entry today');
+assert.deepEqual(ALLOWED.map((e) => e.id), ['anthropic', 'venice'], 'two entries: Anthropic, and Venice (round 3, item 3, step 4; the owner\'s yes to guarantee 12, 2026-12-06)');
+// Venice: a key only, its one address, no loopback, off unless venice.use is true (the network guard), no card in the guide
+const ven = ALLOWED[1];
+assert.deepEqual({ ways: ven.ways, origins: ven.origins, loopback: ven.loopback, setting: ven.setting }, { ways: ['key'], origins: ['https://api.venice.ai'], loopback: false, setting: 'venice.use' });
+assert.ok(gate.allows('venice', 'key') && !gate.allows('venice', 'sign-in'), 'Venice: a key, no sign-in');
+assert.deepEqual(['https://api.venice.ai', 'https://api.venice.ai/api/v1', 'http://127.0.0.1:8080', 'https://api.anthropic.com', 'https://api.venice.ai:8443', 'http://api.venice.ai'].filter((a) => gate.addressAllowed('venice', a)), ['https://api.venice.ai', 'https://api.venice.ai/api/v1'], 'Venice: its own address only, no loopback');
+assert.ok(!gate.addressAllowed('anthropic', 'https://api.venice.ai'), 'Venice\'s address isn\'t Anthropic\'s');
+assert.ok(!gate.allowsModel('venice', 'claude-opus-5-5', getModelsForProvider) && !gate.allowsModel('anthropic', 'venice:x', getModelsForProvider), 'neither takes the other\'s models');
 const frozen = (v) => !v || typeof v !== 'object' || (Object.isFrozen(v) && Object.values(v).every(frozen));
 assert.ok(frozen(ALLOWED), 'the list and every entry are frozen');
 assert.throws(() => ALLOWED.push({ id: 'x' })); assert.throws(() => { ALLOWED[0].origins.push('https://example.com'); });
-assert.equal(ALLOWED.length, 1); assert.deepEqual(ALLOWED[0].origins, ['https://api.anthropic.com']);
+assert.equal(ALLOWED.length, 2); assert.deepEqual(ALLOWED[0].origins, ['https://api.anthropic.com']);
 const WAYS_ = ['sign-in', 'key', 'any', '', null];
 const PROBES = [...others.map((x) => x.value), 'anthropic', 'Anthropic', 'anthropic ', '', null, undefined, 42, 'claude-code', 'local', 'third', '__proto__', 'constructor', 'toString'];
 for (const id of PROBES) for (const w of WAYS_) assert.equal(gate.allows(id, w), id === 'anthropic' && (w === 'sign-in' || w === 'key'), `allows(${id}, ${w})`);
@@ -154,15 +161,15 @@ assert.ok(!g3.addressAllowed('anthropic', 'https://api.third.example'), 'the thi
 assert.ok(g3.allows('third', 'key') && !g3.allows('third', 'sign-in'), 'the third: a key, no sign-in');
 assert.deepEqual(MODELS.filter((m) => g3.allowsModel('third', m, models3)), ['third-model'], 'the third: its own model only');
 assert.deepEqual(ADDRS.filter((a) => g3.addressAllowed('third', a)), [undefined, '', 'https://api.third.example', 'https://api.third.example/v1'], 'the third: its own address only, no loopback');
-assert.equal(g3.refused, 'Roamies works with Anthropic and Third only, so I didn\'t do that.');
-assert.equal(REFUSED, 'Roamies works with Anthropic only, so I didn\'t do that.');
+assert.equal(g3.refused, 'Roamies works with Anthropic, Venice and Third only, so I didn\'t do that.');
+assert.equal(REFUSED, 'Roamies works with Anthropic and Venice only, so I didn\'t do that.');
 
 // ---- 3. the gate, by its source
 const side = fs.readFileSync(path.join(sidecar, 'sidekick.mjs'), 'utf8');
 assert.doesNotMatch(side, /loginChatGPT|OPENAI_CHATGPT_KEY|MENU_PROVIDERS|GUIDE_PROVIDERS|PROVIDER_LABELS|AUTH_PROVIDERS|WEB_SEARCH|\bFAST\b|dualAuthProvider|storageKeyProvider|getDefaultModel|keyKinds|accountId|config\.provider/,
   'the other providers\' code is gone: the ChatGPT sign-in, the lists, the fast models, the key kinds, the plan\'s account id, the saved provider');
 assert.match(side, /function oauthLogin\(provider, via, id = [^\n]*\{ return netguard\.withRoute\('sign-in', \(\) => oauthLoginRun\(provider, via, id\)\); \}\nasync function oauthLoginRun\(provider, via, id\) \{\n  if \(!gate\.allows\(provider, 'sign-in'\)\) return refuseOther\(via, 'sign-in', id\);\n  if \(holdClaude\('sign-in'\)\) \{[^\n]*\n  cancelLogin\(\);/, 'a sign-in is refused before anything else; then held while the local model is chosen');
-assert.match(side, /function apiKeyLogin\(id, given, via\) \{ return netguard\.withRoute\('sign-in', \(\) => apiKeyLoginRun\(id, given, via\)\); \}\nasync function apiKeyLoginRun\(id, given, via\) \{\n  if \(!gate\.allows\(id, 'key'\)\) return refuseOther\(via, 'key', id\);\n  const key = /, 'a key is refused before it is asked for or stored');
+assert.match(side, /function apiKeyLogin\(id, given, via\) \{ return netguard\.withRoute\('sign-in', \(\) => apiKeyLoginRun\(id, given, via\)\); \}\nasync function apiKeyLoginRun\(id, given, via\) \{\n  if \(!gate\.allows\(id, 'key'\)\) return refuseOther\(via, 'key', id\);\n  if \(gate\.entry\(id\)\.setting\) return veniceKeyBox\(given, via\);[^\n]*\n  const key = /, 'a key is refused before it is asked for or stored; Venice\'s goes to the Keychain, never to auth.json');
 assert.match(side, /await auth\.setCredentials\(gate\.entry\(id\)\.id, \{ accessToken: key\.trim\(\), refreshToken: '', expiresAt: [^,]+ \}\);/, 'a key is stored under the list\'s entry, with no address of its own');
 assert.equal((side.match(/auth\.setCredentials\(/g) ?? []).length, 1, 'nothing else stores a credential');
 assert.match(side, /if \(!gate\.allowsModel\(p, model, getModelsForProvider\)\) return refuseOther\('menu', 'model'\);\n    const line = chooseModel\(model, 'menu'\);/, 'a model is refused unless it is one of a listed provider\'s own');

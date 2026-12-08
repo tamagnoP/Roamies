@@ -1454,6 +1454,48 @@ Looked at:
    (both routes: taught after a yes, taken with no request and no ledger line, two noes, quiet, Forget writing only
    shapes.json, off).
 
+### Venice (round 3, item 3, step 4, 2026-12-08, `venice`)
+
+Before: reinstall from `round-2`; the key saved with the first command you were given (it is in the Keychain). In
+settings.json, at the top level, add (with the comma after the block before it):
+
+```json
+  "venice": {
+    "use": true,
+    "maxTokens": 1024
+  },
+```
+
+and add `"venice:qwen-4-35b-a3b"` as the last entry of `"choices"` inside `"models"` (with a comma after the entry
+before it). Use made-up to-dos.
+
+Said:
+
+1. **Chosen.** Say "use Venice": "Switched to qwen-4-35b-a3b on Venice."
+2. **A reply.** Ask "Give me three ideas for the lab meeting.": the reply's bubble is tagged "Venice".
+3. **A change.** Say "Put the poster printing on my calendar tomorrow from 9 to 10." The change is shown for your yes
+   (or done by code); say yes.
+4. **Private.** Say "keep this private: what should I cook tonight?": tagged "local · private", nothing to Venice.
+5. **What left.** Ask "What left the Mac today?": "To Venice: N requests, … tokens sent and … answered; its list of
+   models, read once." (or more than once), and nothing new for Anthropic.
+6. **Back.** Say "use Claude": "Switched to Claude …", and Claude answers the next request.
+
+Looked at:
+
+7. **The menu.** "Replace the Venice Key…" and "Forget the Venice Key" are there; with `"use": false` neither is.
+8. **Mission Control.** Systems → Models: qwen-4-35b-a3b "sent to Venice · private · tools · reasoning"; the Venice box
+   (the address, "Key: in the Keychain", the list read today, "N of M private with tools").
+9. **Refused.** Add `"venice:e2ee-glm-5-3-p"` to `"choices"`: in the chooser it reads "… end-to-end encrypted · can't be
+   chosen now"; the menu's item is greyed. Take it out again.
+10. **Privacy → Today.** "requests to Venice" (and Anthropic, if Claude answered today); the note says the list was read.
+11. **Optional, the key.** Forget the Venice Key, ask something: "There's no Venice key in the Keychain, so nothing was
+    sent. …". Add a Venice Key… (paste it in the box): "Got it. The Venice key is in the Keychain." and "Venice's list
+    is read: …".
+
+Automated: `venice.test` (the list, each refusal, the two URLs, the body, the checks before a request, masking and
+private items, the ledger, the wiring) and `venice-run` (the real sidecar with a stand-in Venice: every step above,
+nothing to Anthropic while Venice is chosen, the key in no file).
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

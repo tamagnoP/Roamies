@@ -190,11 +190,12 @@ try {
   tell({ type: 'mission_act', act: 'thinking_set', id: 'low' });
   await until(() => state().models.thinking === 'low', 5000, 'low from Mission Control');
 
-  // ---- "use Venice": nothing changes; "use the local model": every request to it, never to Anthropic
+  // ---- "use Venice" with no Venice model listed: nothing changes (round 3, item 3, step 4); "use the local model": every
+  //      request to it, never to Anthropic
   from = out.length;
   const n0 = anthropic.bodies.length;
   await typed('use Venice');
-  await until(() => /Venice isn't set up yet, so nothing changed\./.test(said(from)), 5000, 'Venice refused');
+  await until(() => /No Venice model is among the models in settings\.json \(models\.choices\), so nothing changed\./.test(said(from)), 5000, 'Venice refused');
   from = await typed('Jarvis, use the local model');
   await until(() => /Switched to the local model on this Mac\./.test(said(from)), 5000, 'the local model chosen');
   assert.equal(state().models.chosen, 'local');

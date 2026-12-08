@@ -9,7 +9,9 @@ made to upstream and is the user-facing reference: read it before changing anyth
 
 These are the reasons the fork exists. A change that weakens one needs the owner's explicit yes first.
 
-1. **Nothing leaves the Mac except the conversation with the AI provider on that list (guarantee 12).** No update checks, telemetry, web
+1. **Nothing leaves the Mac except the conversation with the AI provider on that list that is answering (guarantee
+   12), and, while `venice.use` is true, Venice's list of models, read with the key to check that the chosen model is
+   private.** No update checks, telemetry, web
    fetches, card image lookups or cloud voices. Do not add a network call, a new dependency, or a download. The one
    download Roamies makes, the claude program's at the first Claude sign-in, waits for the owner's yes (guarantee 12).
    One exception, which stays on the Mac: requests to Super Productivity's local REST API on the loopback address
@@ -122,15 +124,20 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    Private titles are
    shown only after the owner asks, only in that window, and never reach a model, the conversation, the log or the
    ledger.
-12. **Roamies talks only to the AI providers on the fixed list in `providers.mjs` (`ALLOWED`; today Anthropic
-   alone) and to the local model** (the owner, 2026-11-28 16:38).
+12. **Roamies talks only to the AI providers on the fixed list in `providers.mjs` (`ALLOWED`: Anthropic, and Venice.ai
+    while `venice.use` is true) and to the local model.** (the owner, 2026-11-28 16:38; Venice, 2026-12-06)
    The sidecar refuses a sign-in, a key or a model for anything not on the list, whatever message asks for it, before
    anything is stored, opened or asked. Each entry allows only its own ways in, its own models and its own addresses,
    and the list can't be changed while Roamies runs. A stored credential is used only with no address of its own or
    an address on its entry, checked before every request. The local model is reached only at `local.address` on
-   127.0.0.1. Adding an entry changes this guarantee and needs the owner's yes. Below the gate, a network guard in the
+   127.0.0.1. Venice (feature 46) is reached by an API key only, at `https://api.venice.ai`, and only at `/api/v1/models` and
+   `/api/v1/chat/completions`. The key is typed into a box the model never sees and kept in the macOS Keychain; it is
+   never in settings.json, a log, the ledger, or a request other than Venice's. Only a model that Venice's own list
+   marks private (`model_spec.privacy`) is used, checked before every request against a list read within the day; when
+   that can't be checked, nothing is sent. Venice answers only when one of its models is the one chosen, never in place
+   of another provider that failed, and never a request marked private, which goes to the local model alone. Adding an entry changes this guarantee and needs the owner's yes. Below the gate, a network guard in the
    sidecar process (`netguard.mjs`) checks every connection the sidecar opens, whichever library opens it, against a
-   fixed list: Anthropic's API address and 127.0.0.1. Anything else is refused before its name is looked up, logged
+   fixed list: Anthropic's API address, Venice's API address only while `venice.use` is true, and 127.0.0.1. Anything else is refused before its name is looked up, logged
    with its route and said once. One exception (the owner, 2026-11-28 19:24): the claude program's one-time download
    from `registry.npmjs.org` at a Claude sign-in, when it isn't on the Mac yet, allowed only while that download
    runs, after the owner's yes to a bubble naming the host (`netguard.allowDownload`); it is checked against gg-core's
@@ -140,7 +147,8 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    values, `env.ANTHROPIC_BASE_URL` and the switches `env.CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and
    `CLAUDE_CODE_USE_FOUNDRY`, only at the self-check, to warn if one is set, and keeps and logs nothing else of that
    file (the owner, 2026-11-29, feature 42); its other settings aren't loaded); the other programs Roamies starts (the
-   browser for links, the Kokoro helper, the local model's server); and the app's shell and its pages. The other
+   browser for links, the Kokoro helper, the local model's server); and the app's shell and its pages; and what Venice does with a request on its own servers: "private" is Venice's
+   statement, which Roamies reads but can't check. The other
    providers' code is still inside gg-core and gg-ai in the bundle, and the guard stops it (the owner, 2026-11-28
    17:53).
 

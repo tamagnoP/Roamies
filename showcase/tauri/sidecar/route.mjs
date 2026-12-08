@@ -13,6 +13,9 @@
 //   - Asks for pi, the screen, drawing or clicking are refused on the local route by a code-worded line.
 //   - Chosen (round 3, item 3, step 1): with the local model chosen (models.mjs), every request goes to it, as it does
 //     offline; it isn't private mode. Off (no local.address): nothing is sent anywhere.
+//   - Venice chosen (round 3, item 3, step 4): every request goes to Venice, never in place of another provider that
+//     failed; a private request still goes to the local model alone, and with no network at all and local.whenOffline
+//     on, the local model answers, as it does for Claude.
 import { plainNum } from './answers.mjs';
 import { SMALL_WORDS, afterSmall, phraseWords, saidAlone } from './phrases.mjs';
 
@@ -49,10 +52,18 @@ export function cantLocally(text) {
   for (const [re, what] of CANT) if (re.test(t)) return `That needs Claude: ${what} can't be done with the local model. Nothing was sent.`;
   return '';
 }
+/** The same, on Venice's route (it has the local route's tools only). */
+export function cantOnVenice(text) {
+  const t = ` ${words(text)} `;
+  for (const [re, what] of CANT) if (re.test(t)) return `That needs Claude: ${what} can't be done with Venice. Nothing was sent.`;
+  return '';
+}
 
 export const SWITCH_OFFLINE = 'Claude can\'t be reached, so the local model on this Mac is answering.';
 export const SWITCH_PRIVATE = 'Private: the local model on this Mac is answering, and nothing goes to Claude.';
 export const SWITCH_CHOSEN = 'The local model on this Mac is answering, as you chose.';
+export const SWITCH_VENICE_OFFLINE = 'Venice can\'t be reached, so the local model on this Mac is answering.';
+export const SWITCH_VENICE = 'Venice is answering, as you chose.';
 export const PRIVATE_ON = 'Private mode is on: the local model on this Mac answers, and nothing goes to Claude until you say "back to Claude".';
 export const PRIVATE_OFF = 'Private mode is off.';
 export const BACK_AGAIN = 'Claude is answering again.';
@@ -60,12 +71,14 @@ export const LOCAL_TAG = 'local';
 export const PRIVATE_TAG = 'local · private';
 
 /** Where a request goes. privateMode: the mode is on; privateThis: this request is private; offline: the shell says
- *  the Mac has no network; local: loadSettings().local; chosen: 'local' when the local model is the one chosen.
- *  → 'local' | 'claude' | 'none' (private or chosen, and the local model is off: nothing is sent anywhere). */
+ *  the Mac has no network; local: loadSettings().local; chosen: 'local' when the local model is the one chosen,
+ *  'venice' when a Venice model is. → 'local' | 'claude' | 'venice' | 'none' (private or chosen, and the local model
+ *  is off: nothing is sent anywhere). */
 export function routeFor({ privateMode = false, privateThis = false, offline = false, local = {}, chosen = 'claude' }) {
   const on = !!local.address;
   if (privateMode || privateThis) return on ? 'local' : 'none';
   if (chosen === 'local') return on ? 'local' : 'none';
+  if (chosen === 'venice') return offline && on && local.whenOffline ? 'local' : 'venice';
   if (offline && on && local.whenOffline) return 'local';
   return 'claude';
 }
@@ -87,9 +100,10 @@ export function createAnnouncer() {
   let last = 'claude', lastWhy = '';
   return {
     before(route, why = '') {
-      if (route === 'claude') { const was = last; last = 'claude'; lastWhy = ''; return was === 'local' ? BACK_AGAIN : ''; }
+      if (route === 'claude') { const was = last; last = 'claude'; lastWhy = ''; return was === 'local' || was === 'venice' ? BACK_AGAIN : ''; }
+      if (route === 'venice') { const line = last !== 'venice' ? SWITCH_VENICE : ''; last = 'venice'; lastWhy = why; return line; }
       if (route !== 'local') return '';
-      const line = last !== 'local' || lastWhy !== why ? (why === 'private' ? SWITCH_PRIVATE : why === 'chosen' ? SWITCH_CHOSEN : SWITCH_OFFLINE) : '';
+      const line = last !== 'local' || lastWhy !== why ? (why === 'private' ? SWITCH_PRIVATE : why === 'chosen' ? SWITCH_CHOSEN : why === 'venice-offline' ? SWITCH_VENICE_OFFLINE : SWITCH_OFFLINE) : '';
       last = 'local'; lastWhy = why;
       return line;
     },
