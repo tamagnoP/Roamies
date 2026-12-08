@@ -1496,6 +1496,41 @@ Automated: `venice.test` (the list, each refusal, the two URLs, the body, the ch
 private items, the ledger, the wiring) and `venice-run` (the real sidecar with a stand-in Venice: every step above,
 nothing to Anthropic while Venice is chosen, the key in no file).
 
+### One root, ~/Roamies, and the settings in 8 files (round 3, item 4, 2026-12-08, `one-root`)
+
+Not merged into `round-2` until your live test of it ends. Before: quit Roamies, install from `one-root`, and run the
+dry run first (`node …/move-to-root.mjs --dry-run`, the line in the report); send its output. Then, with Roamies quit,
+the same command without `--dry-run`, and type `move`.
+
+Said:
+
+1. **Before the move.** Start the new build before moving: any request gets "Your Roamies files are still in
+   ~/Documents/roamies-pi and ~/.gg/sidekick. Quit Roamies and run the move (Mission Control, Settings, shows the
+   command). Nothing is read from there."
+2. **After the move.** Ask "What's on my list?": your to-dos, as before the move.
+3. **Your words.** Say a wording it learned before ("bring up Mission Control" or one of yours): acted on as before.
+4. **A hand-off.** "Ask pi to list the files here": the Send bubble says "in ~/Roamies/pi/workspace" (or your
+   project).
+5. **An old path.** Type "read ~/Documents/roamies-pi/state.json": "That names ~/Documents/roamies-pi/state.json,
+   from before the move; it is ~/Roamies/state/state.json now."
+
+Looked at:
+
+6. **The folders.** `~/Documents/roamies-pi` and `~/.gg/sidekick` are gone; `~/.gg/auth.json` and `~/.gg/claude-code`
+   are there; `~/Roamies` has settings, reference, vault, note-versions (when a note was changed), state, memory,
+   conversations, records, pi; `~/Roamies-backup-<date>-<time>.tar` is there.
+7. **The settings.** `~/Roamies/settings` holds the 8 files with your values; `project`, `vault` and any folder that was
+   in `roamies-pi` name `~/Roamies/…` now.
+8. **Mission Control, Settings → Files.** One row per file with "in use" (or what is missing), and Open; Open the
+   defaults shows `~/Roamies/reference` in Finder.
+9. **Obsidian.** Open `~/Roamies/vault` once as a vault: your notes are there.
+10. **A setting in the wrong file.** Move `"allowActions": false` from `privacy.json` into `pi.json` and save:
+    requests are refused with "… allowActions belongs in settings/privacy.json, so the one here isn't used. …"; move it
+    back: "Your settings can be read again."
+11. **Optional, the undo.** Quit Roamies, run `node …/move-to-root.mjs --restore ~/Roamies-backup-<…>.tar --dry-run`,
+    then without `--dry-run` and type `restore`: the old places are back and `~/Roamies` is set aside as
+    `~/Roamies-set-aside-<…>`; reinstall `round-2` before starting Roamies.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.
