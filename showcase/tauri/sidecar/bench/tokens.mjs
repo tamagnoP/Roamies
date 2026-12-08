@@ -21,21 +21,21 @@ const model = await startModel({ onRequest: (r) => requests.push(r) });
 const home = `/tmp/lean/home-${name}`;
 fs.rmSync(home, { recursive: true, force: true });
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true });
-fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true });
+fs.mkdirSync(path.join(home, 'Roamies', 'state'), { recursive: true }); // round 3, item 4: the one root
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.1.34', ROAMIES_SP_PORT: '1' };
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   const a = new AuthStorage();
   await a.setCredentials('anthropic', { accessToken: 'measure', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${model.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system';
   const more = JSON.parse(process.env.SET || '{}');
   for (const [k, v] of Object.entries(more)) d[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...d[k], ...v } : v;
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env: { ...env, SET: process.env.SET || '{}' }, stdio: ['ignore', 'inherit', 'inherit'] });
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
+fs.writeFileSync(path.join(home, 'Roamies', 'state', 'app.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
 
 const sidecar = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
 let ends = 0, errors = 0;

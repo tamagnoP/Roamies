@@ -715,12 +715,15 @@ function calendarDefaults() { return Object.fromEntries(Object.entries(CALENDAR)
 export function readState(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.state), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
 }
-export const writeState = (dir, state) => fs.writeFileSync(path.join(dir, PATHS.state), `${JSON.stringify(state, null, 2)}\n`);
+// Round 3, item 4 (answer 8): before the move the sidecar writes nothing in the root but its records (holdWrites).
+let writesHeld = false;
+export const holdWrites = () => { writesHeld = true; };
+export const writeState = (dir, state) => { if (!writesHeld) fs.writeFileSync(path.join(dir, PATHS.state), `${JSON.stringify(state, null, 2)}\n`); };
 /** Round 3, item 6: the sentence shapes Roamies learned (shapes.mjs), in their own plain file beside state.json. */
 export function readShapes(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.shapes), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
 }
-export const writeShapes = (dir, data) => fs.writeFileSync(path.join(dir, PATHS.shapes), `${JSON.stringify(data, null, 2)}\n`);
+export const writeShapes = (dir, data) => { if (!writesHeld) fs.writeFileSync(path.join(dir, PATHS.shapes), `${JSON.stringify(data, null, 2)}\n`); };
 
 /** Round 3, item 4: reads the 8 settings files in ~/Roamies/settings (paths.mjs SETTINGS_FILES). Roamies never writes
  *  one (answer 2): a file that isn't there means its settings take their defaults. Each setting is read from its own

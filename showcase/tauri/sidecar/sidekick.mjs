@@ -44,7 +44,7 @@ import { createSpeaker } from './speaker.mjs';
 import { createActivity } from './activity.mjs';
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
-import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, limitsFor, loadSettings, settingsDefaults, stateFolder, settingsPath, settingsProblem, referenceFile, macVoice } from './pi.mjs';
+import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, holdWrites, limitsFor, loadSettings, settingsDefaults, stateFolder, settingsProblem, referenceFile, macVoice } from './pi.mjs';
 import { FILE_ABOUT, MOVE_COMMAND, SETTINGS_FILES, placesOf, settingFile, settingsFileOf, unmoved } from './paths.mjs'; // round 3, item 4: one root
 import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: the settings files that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
@@ -282,7 +282,11 @@ let shellInfo = null; // resolves the shell's reply to it: screens, tray, Missio
   // Local-only build (queue item 5): what the menu had, from the file as it was read, kept once and never changed.
   if (!config.moved || typeof config.moved !== 'object' || Array.isArray(config.moved)) { config.moved = { ...menuHad(saved), keptAt: new Date().toISOString() }; keptMoved = !!saved; }
 }
-const saveConfig = () => writeJson(CONFIG_PATH, { ...config, model: undefined }, { backup: true }); // round 3, item 3, step 1: the choice is state.json's alone
+// Round 3, item 4 (answer 8): before the move nothing is read from the old places and nothing written in the root but
+// the records (the activity log, the ledger); requests are refused with the line naming the move (loadSettings).
+const UNMOVED = unmoved(HOME);
+if (UNMOVED) holdWrites();
+const saveConfig = () => (UNMOVED ? Promise.resolve() : writeJson(CONFIG_PATH, { ...config, model: undefined }, { backup: true })); // round 3, item 3, step 1: the choice is state.json's alone
 if (keptMoved) saveConfig(); // Local-only build (queue item 5): the old switches go from app.json, kept under "moved"
 
 // ---------- local-only build ----------

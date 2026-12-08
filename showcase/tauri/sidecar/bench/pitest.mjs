@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createPi } from '../pi.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pitest-')));
-const proj = path.join(home, 'Documents', 'proj'), dir = path.join(home, 'Documents', 'roamies-pi'), tools = path.join(home, 'mytools');
+const proj = path.join(home, 'Documents', 'proj'), dir = path.join(home, 'Roamies', 'state'), tools = path.join(home, 'mytools');
 for (const d of [proj, dir, tools]) fs.mkdirSync(d, { recursive: true });
 const fake = path.join(tools, 'pi');
 fs.writeFileSync(fake, `#!/bin/sh
@@ -33,7 +33,7 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { retu
 const pids = () => ({ pi: Number(fs.readFileSync(path.join(proj, 'pi.pid'), 'utf8')), child: Number(fs.readFileSync(path.join(proj, 'child.pid'), 'utf8')) });
 async function run(label, prompt, maxMinutes, act) {
   for (const f of ['pi.pid', 'child.pid']) fs.rmSync(path.join(proj, f), { force: true });
-  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ project: proj, projects: [proj], toolFolders: [tools], pi: fake, autoSendReadOnly: 0, maxMinutes }));
+  writeSettings(home, { project: proj, projects: [proj], toolFolders: [tools], pi: fake, autoSendReadOnly: 0, maxMinutes });
   const done = [];
   const pi = createPi({ home, userName: 'T', shell: '/bin/sh', onDone: (r) => done.push(r), ask: async () => 'yes' });
   await pi.tools.find((t) => t.name === 'ask_pi').execute({ prompt, mode: 'edit' }, {});
@@ -60,10 +60,11 @@ await run('like the real pi: quit', 'real-hang', 60, async (pi) => { await pi.st
 // The sidecar itself dies: a process of its own that hands off and is then killed outright, or crashes.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { writeSettings } from '../test/settingsfiles.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 async function dies(label, how) {
   for (const f of ['pi.pid', 'child.pid']) fs.rmSync(path.join(proj, f), { force: true });
-  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ project: proj, projects: [proj], toolFolders: [tools], pi: fake, autoSendReadOnly: 0, maxMinutes: 60 }));
+  writeSettings(home, { project: proj, projects: [proj], toolFolders: [tools], pi: fake, autoSendReadOnly: 0, maxMinutes: 60 });
   const code = `
     import { createPi } from ${JSON.stringify(path.join(here, '..', 'pi.mjs'))};
     const pi = createPi({ home: ${JSON.stringify(home)}, userName: 'T', shell: '/bin/sh', onDone: () => {}, ask: async () => 'yes' });

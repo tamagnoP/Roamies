@@ -27,21 +27,21 @@ const model = await startModel({ onRequest: (r) => requests.push({ t: secs(), ..
 const home = os.homedir(); // the throwaway one: the app was started with HOME set to it
 if (!home.startsWith('/tmp/lean/') && !home.startsWith('/private/tmp/lean/')) { log('not a throwaway home'); process.exit(1); }
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true });
-fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true });
+fs.mkdirSync(path.join(home, 'Roamies', 'state'), { recursive: true }); // round 3, item 4: the one root
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: process.env.ROAMIES_VERSION, ROAMIES_HANDS: '' };
 execFileSync('/opt/homebrew/bin/node', ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   const a = new AuthStorage();
   await a.setCredentials('anthropic', { accessToken: 'measure', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${model.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = '${mode === 'kokoro' ? 'kokoro' : 'system'}';
   d.kokoro.model = '/tmp/lean/Kokoro-82M-bf16';
   if (${Number(process.env.MEASURE_PAGE_REBUILD_MINUTES ?? -1)} >= 0) d.limits.pageRebuildQuietMinutes = ${Number(process.env.MEASURE_PAGE_REBUILD_MINUTES ?? -1)};
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+  writeSettings(os.homedir(), d);
 `], { cwd: REPO_SIDECAR, env, stdio: 'ignore' });
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: true, allowActions: false, voice: true, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: process.env.MEASURE_LOOK || 'jarvis', introDone: true, replies: mode === 'kokoro' || mode === 'system' ? 'voice' : 'text' }));
+fs.writeFileSync(path.join(home, 'Roamies', 'state', 'app.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: true, allowActions: false, voice: true, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: process.env.MEASURE_LOOK || 'jarvis', introDone: true, replies: mode === 'kokoro' || mode === 'system' ? 'voice' : 'text' }));
 
 // the bundle ignores ROAMIES_SP_PORT: test/nospport.mjs, loaded first, refuses its connections to 127.0.0.1:3876 (the owner, 2026-12-02)
 const sidecar = spawn(NODE, ['--import', path.join(REPO_SIDECAR, 'test', 'nospport.mjs'), script], { cwd: path.dirname(script), env, stdio: ['pipe', 'pipe', 'ignore'] });

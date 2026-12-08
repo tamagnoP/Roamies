@@ -21,6 +21,8 @@ rm -rf "$OUT" && mkdir -p "$OUT/node_modules/@bokuweb"
   --define:ROAMIES_BUNDLED=true \
   --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" \
   --log-level=warning
+# Round 3, item 4: the move to one root, a script the owner runs himself with the app's node (move-to-root.mjs).
+"$ES" move-to-root.mjs --bundle --platform=node --format=esm --target=node22 --outfile="$OUT/move-to-root.mjs" --log-level=warning
 cp -R node_modules/@bokuweb/zstd-wasm "$OUT/node_modules/@bokuweb/"
 # Local-only build (feature 16): the natural voice's helper script, run with the Python named in settings/voice-and-persona.json (kokoro.python).
 cp kokoro_server.py "$OUT/"

@@ -1,0 +1,301 @@
+#!/usr/bin/env node
+// Round 3, item 4 (the owner, 2026-12-07, answers 1 to 9): the move to one root, ~/Roamies. A script he runs himself,
+// with Roamies quit:
+//
+//   node move-to-root.mjs --dry-run              what would move where, and the settings split; writes nothing
+//   node move-to-root.mjs                        the move, after he types "move": a backup archive first, read back
+//                                                and compared, then each folder renamed into ~/Roamies, the settings
+//                                                written as the 8 files, the old places removed
+//   node move-to-root.mjs --restore <archive> [--dry-run]
+//                                                everything back as it was; ~/Roamies is set aside (not deleted)
+//
+// It stops when Roamies, pi or a test run of Roamies is going. A move that was interrupted is found again by its
+// journal (beside the archive) and is finished by running the move again, or undone with --restore. Nothing here
+// reaches the network, and the archive is never deleted. Only node's own modules and paths.mjs are used.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { SETTINGS_FILES, fileKeyOf, newPathOf, placesOf } from './paths.mjs';
+
+const TAR = process.platform === 'win32' ? 'tar' : '/usr/bin/tar';
+const PS = '/bin/ps';
+const JUNK = new Set(['.DS_Store']);
+
+/** Who is running that the move must wait for: [line]. Roamies (the app or its sidecar), pi, a test run of Roamies. */
+export function runningNow({ ps = PS, self = process.pid } = {}) {
+  const r = spawnSync(ps, ['-axo', 'pid=,ppid=,args='], { encoding: 'utf8' });
+  if (r.status !== 0) return ['the process list can\'t be read, so I can\'t tell whether Roamies is running'];
+  const found = new Set(), rows = r.stdout.split('\n').map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean);
+  // itself and what started it (the shell its command was typed in) aren't what it waits for
+  const parent = new Map(rows.map(([, p, pp]) => [Number(p), Number(pp)])), mine = new Set();
+  for (let p = self; p && !mine.has(p); p = parent.get(p)) mine.add(p);
+  for (const [, pid, ppid, args] of rows) {
+    if (mine.has(Number(pid)) || Number(ppid) === self) continue;
+    if (/Roamies\.app\/Contents\/MacOS\/roamies(\s|$)|\/(?:target\/(?:debug|release)\/)roamies(\s|$)|sidecar\/(?:dist\/)?sidekick\.mjs/.test(args)) found.add('roamies');
+    else if (/(?:^|\/)pi(?:\s|$)|\/bin\/pi\s|pi-coding-agent/.test(args)) found.add('pi');
+    else if (/(?:^|\s|\/)test\/[\w-]+\.test\.mjs|run test:all|npm (?:run )?test\b/.test(args)) found.add('test');
+  }
+  return [...found];
+}
+const RUNNING_LINE = { roamies: 'Quit Roamies first.', pi: 'pi is running: let it finish, or stop it, first.', test: 'A test run of Roamies is going: wait for it to end first.' };
+
+const tilde = (p, home) => (p === home ? '~' : p.startsWith(home + path.sep) ? `~${p.slice(home.length)}` : p);
+const exists = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+const stamp = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
+const expand = (p, home) => (typeof p === 'string' ? path.resolve(p.trim().replace(/^~(?=$|[/\\])/, home)) : null);
+/** Files and folders under p: { files, bytes }. Links are counted, never followed. */
+function measure(p) {
+  let files = 0, bytes = 0;
+  const walk = (q) => { let st; try { st = fs.lstatSync(q); } catch { return; } if (st.isDirectory()) { for (const n of fs.readdirSync(q)) walk(path.join(q, n)); return; } files++; bytes += st.size; };
+  walk(p);
+  return { files, bytes };
+}
+const size = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : b >= 1e3 ? `${Math.round(b / 1e3)} KB` : `${b} bytes`);
+
+/** The plan of the move: { steps: [{ from, to, what }], settings, values, unknown, junk, archived, stays, inTheWay, problems }. */
+export function planMove(home = os.homedir()) {
+  const P = placesOf(home, path.join(home, 'Roamies')), old = (...p) => path.join(home, ...p);
+  const steps = [], problems = [], junk = [], unknown = [], archived = [], inTheWay = [];
+  const step = (from, to, what) => { if (exists(from)) steps.push({ from, to, what }); };
+  // the settings: read, split, values naming an old place given the new one
+  const settingsFile = old('Documents', 'roamies-pi', 'settings.json');
+  let settings = null, values = [], extra = [];
+  if (exists(settingsFile)) {
+    try { settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8')); } catch (e) { problems.push(`${tilde(settingsFile, home)} isn't valid JSON (${e.message.replace(/^.*?:\s*/, '')}). Fix it, then run this again.`); }
+    if (settings && (typeof settings !== 'object' || Array.isArray(settings))) { problems.push(`${tilde(settingsFile, home)} doesn't hold one JSON object. Fix it, then run this again.`); settings = null; }
+  }
+  // the vault: the one settings.json names, else the default; it moves to ~/Roamies/vault (answer 5)
+  const vaultWas = settings?.vault ? expand(settings.vault, home) : old('Documents', 'roamies-vault');
+  if (exists(vaultWas)) {
+    let real = vaultWas; try { real = fs.realpathSync(vaultWas); } catch { /* there */ }
+    if (fs.lstatSync(vaultWas).isSymbolicLink()) problems.push(`The vault, ${tilde(vaultWas, home)}, is a link: move the folder it leads to into ~/Roamies/vault yourself, or make it a folder, then run this again.`);
+    else if (!real.startsWith(fs.realpathSync(home) + path.sep)) problems.push(`The vault, ${vaultWas}, is outside the home folder, so it isn't moved: set "vault" to a folder in the home folder, then run this again.`);
+    else if ([home, old('Documents'), old('Desktop'), old('Downloads'), old('Library'), old('.gg'), old('Documents', 'roamies-pi'), old('Documents', 'roamies-reports'), old('Documents', 'Roamies')].some((p) => vaultWas === p || p.startsWith(vaultWas + path.sep))) problems.push(`The vault is set to ${tilde(vaultWas, home)}, which holds more than notes, so it isn't moved: set "vault" to the notes folder itself, then run this again.`);
+    else if (fs.statSync(vaultWas).dev !== fs.statSync(home).dev) problems.push(`The vault, ${tilde(vaultWas, home)}, is on another disk, so it can't be moved by a rename: move it into the home folder's disk first.`);
+    else steps.push({ from: vaultWas, to: P.vault, what: 'the vault' });
+  }
+  if (settings) {
+    const split = Object.fromEntries(Object.keys(SETTINGS_FILES).map((k) => [k, {}]));
+    const swap = (v, where) => {
+      if (typeof v === 'string') { const now = newPathOf(expand(v, home), home) ?? (expand(v, home) === vaultWas || expand(v, home)?.startsWith(vaultWas + path.sep) ? P.vault + expand(v, home).slice(vaultWas.length) : null); if (now && /^~|^\//.test(v.trim())) { const t = tilde(now, home); values.push({ where, was: v, now: t }); return t; } return v; }
+      if (Array.isArray(v)) return v.map((x, i) => swap(x, `${where}[${i}]`));
+      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x, `${where}.${k}`)]));
+      return v;
+    };
+    for (const [name, v] of Object.entries(settings)) {
+      const key = fileKeyOf(name);
+      if (!key) { extra.push(name); split['voice-and-persona'][name] = v; continue; }
+      split[key][name] = swap(v, name);
+    }
+    settings = split;
+  }
+  // ~/Documents/roamies-pi
+  const pi = old('Documents', 'roamies-pi');
+  if (exists(pi)) for (const n of fs.readdirSync(pi)) {
+    const f = path.join(pi, n);
+    if (JUNK.has(n)) { junk.push(f); continue; }
+    if (n === 'settings.json' || n === 'settings.default.json') { archived.push(f); continue; }
+    const to = { 'state.json': P.stateFile, 'shapes.json': P.shapesFile, log: P.piRecords, 'pending.txt': P.pending, workspace: P.workspace, 'note-versions': P.versions }[n];
+    if (to) step(f, to, { log: 'pi\'s hand-off records', workspace: 'pi\'s workspace', 'note-versions': 'the previous versions of notes' }[n] ?? n);
+    else { unknown.push(f); step(f, path.join(P.root, 'from-before-the-move', 'roamies-pi', n), 'yours, kept as it was'); }
+  }
+  // ~/.gg/sidekick and the files beside it
+  const gg = old('.gg', 'sidekick');
+  if (exists(gg)) for (const n of fs.readdirSync(gg)) {
+    const f = path.join(gg, n);
+    if (JUNK.has(n)) { junk.push(f); continue; }
+    if (n === 'memory.json' || n.startsWith('memory.json.')) { step(f, path.join(P.memory, n), n === 'memory.json' ? 'memory' : 'a copy of memory'); continue; }
+    const to = { sessions: P.conversations, logs: P.activity, 'ledger.jsonl': P.ledger, 'usage.jsonl': P.usage, stuck: P.stuck, models: P.voiceModels }[n];
+    if (to) step(f, to, { sessions: 'conversations', logs: 'the activity log', stuck: 'what the watchdog kept', models: 'the voice model' }[n] ?? n);
+    else { unknown.push(f); step(f, path.join(P.root, 'from-before-the-move', 'sidekick', n), 'yours, kept as it was'); }
+  }
+  for (const [n, to] of [['sidekick.json', P.appFile], ['sidekick.json.bak', `${P.appFile}.bak`], ['sidekick.log', P.sidecarLog], ['sidekick-voice.log', P.voiceLog], ['sidekick-guide.log', P.guideLog]]) step(old('.gg', n), to, n);
+  // ~/Roamies already there: only the records (and a diagnostics report) of starts before the move may be in it; they
+  // go in the archive
+  if (exists(P.root)) {
+    for (const n of fs.readdirSync(P.root)) if (!(n === 'records' || n === 'reports' || JUNK.has(n))) inTheWay.push(path.join(P.root, n));
+    if (exists(P.records)) for (const n of fs.readdirSync(P.records)) if (!['activity', 'sidecar.log', 'voice.log', 'guide.log', 'stuck', 'ledger.jsonl', 'usage.jsonl', '.DS_Store'].includes(n)) inTheWay.push(path.join(P.records, n));
+  }
+  const stays = [[old('.gg', 'auth.json'), 'the sign-in, shared with GG Coder (answer 7)'], [old('.gg', 'claude-code'), 'the claude program and its sign-in (answer 7)'], [old('.pi'), 'pi\'s own'], [old('Documents', 'roamies-reports'), 'not Roamies\' own']].filter(([p]) => exists(p));
+  const sources = [pi, gg, vaultWas, ...['sidekick.json', 'sidekick.json.bak', 'sidekick.log', 'sidekick-voice.log', 'sidekick-guide.log'].map((n) => old('.gg', n))].filter(exists);
+  return { home, P, steps, settings, values, extra, unknown, junk, archived, stays, inTheWay, problems, sources, settingsFile: exists(settingsFile) ? settingsFile : null, priorRecords: exists(P.root) && !inTheWay.length ? P.root : null };
+}
+
+/** What the dry run says. */
+export function describe(plan) {
+  const { home } = plan, t = (p) => tilde(p, home), out = [];
+  out.push('The move to ~/Roamies, as a dry run: nothing has been written.', '');
+  if (!plan.sources.length && !plan.settingsFile) { out.push('There is nothing to move: no Roamies files from before are here.'); return out; }
+  out.push('Moved (each by a rename, on this disk):');
+  for (const s of plan.steps) { const m = measure(s.from); out.push(`  ${t(s.from)}  →  ${t(s.to)}   (${s.what}; ${m.files} ${m.files === 1 ? 'file' : 'files'}, ${size(m.bytes)})`); }
+  if (plan.settings) {
+    out.push('', 'The settings: ~/Documents/roamies-pi/settings.json is written as 8 files in ~/Roamies/settings, each setting with its value unchanged:');
+    for (const [k, o] of Object.entries(plan.settings)) out.push(`  settings/${k}.json: ${Object.keys(o).length ? Object.keys(o).join(', ') : '(none of its settings: an empty file, so they take their defaults)'}`);
+    if (plan.extra.length) out.push(`  Not settings Roamies reads (kept in settings/voice-and-persona.json, as they were): ${plan.extra.join(', ')}`);
+    if (plan.values.length) { out.push('', 'Values that name an old place, given the new one:'); for (const v of plan.values) out.push(`  ${v.where}: ${v.was}  →  ${v.now}`); }
+  }
+  if (plan.archived.length || plan.junk.length) out.push('', `Kept only in the archive (Roamies makes them anew or never needs them): ${[...plan.archived, ...plan.junk].map(t).join(', ')}`);
+  if (plan.unknown.length) out.push('', `Not Roamies' own, kept as they were in ~/Roamies/from-before-the-move: ${plan.unknown.map(t).join(', ')}`);
+  if (plan.priorRecords) out.push('', '~/Roamies is already there, with only the records of starts that were refused before the move: they go in the archive, and are replaced.');
+  out.push('', 'Stays where it is:');
+  for (const [p, why] of plan.stays) out.push(`  ${t(p)} (${why})`);
+  out.push('  the Keychain, the Hugging Face cache, your Pythons, Super Productivity\'s token, the app itself');
+  const total = plan.sources.reduce((n, p) => n + measure(p).bytes, 0);
+  out.push('', `The backup first: one archive, ~/Roamies-backup-<date>-<time>.tar (about ${size(total)}), only you can open it, never deleted.`);
+  if (plan.inTheWay.length) out.push('', `In the way: ${plan.inTheWay.map(t).join(', ')}. ~/Roamies holds more than the records of refused starts, so the move would stop. Move that aside first.`);
+  for (const p of plan.problems) out.push('', `In the way: ${p}`);
+  out.push('', plan.inTheWay.length || plan.problems.length ? 'The move would stop here.' : 'To move, run the same command without --dry-run, with Roamies quit.');
+  return out;
+}
+
+/** The archive: every old file, read back and compared by name and size. */
+function makeArchive(plan, file, say) {
+  const rel = [...plan.sources, ...(plan.priorRecords ? [plan.priorRecords] : [])].map((p) => path.relative(plan.home, p));
+  const r = spawnSync(TAR, ['-cf', file, '-C', plan.home, ...rel], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`the archive couldn't be made (${(r.stderr || '').trim().split('\n').at(-1) || r.status})`);
+  fs.chmodSync(file, 0o600);
+  const listed = new Map();
+  const l = spawnSync(TAR, ['-tvf', file], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (l.status !== 0) throw new Error('the archive couldn\'t be read back');
+  for (const line of l.stdout.split('\n').filter(Boolean)) {
+    const m = /^(\S)\S*\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\d+\s+\S+\s+(.+?)(?: -> .*)?$/.exec(line);
+    if (m) listed.set(m[3].replace(/\/$/, ''), { kind: m[1], bytes: Number(m[2]) });
+  }
+  let n = 0;
+  const walk = (abs) => {
+    const st = fs.lstatSync(abs), name = path.relative(plan.home, abs), got = listed.get(name);
+    if (!got) throw new Error(`the archive lacks ${name}`);
+    if (st.isFile() && got.bytes !== st.size) throw new Error(`${name} has another size in the archive`);
+    n++;
+    if (st.isDirectory()) for (const c of fs.readdirSync(abs)) walk(path.join(abs, c));
+  };
+  for (const r0 of rel) walk(path.join(plan.home, r0));
+  say(`The archive is made and read back: ${n} entries, each there with its size.`);
+}
+
+/** Moves along a path, as one rename; a folder already there with the same name is merged into, file by file. */
+function rename(from, to) {
+  fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+  if (!exists(to)) { fs.renameSync(from, to); return; }
+  if (fs.lstatSync(from).isDirectory() && fs.lstatSync(to).isDirectory()) { for (const n of fs.readdirSync(from)) rename(path.join(from, n), path.join(to, n)); fs.rmdirSync(from); return; }
+  throw new Error(`${to} is already there`);
+}
+
+const journalOf = (archive) => archive.replace(/\.tar$/, '.json');
+/** A move that was begun and not finished: its journal, or null. */
+export function interrupted(home = os.homedir()) {
+  for (const n of fs.readdirSync(home).filter((x) => /^Roamies-backup-.*\.json$/.test(x)).sort().reverse()) {
+    try { const j = JSON.parse(fs.readFileSync(path.join(home, n), 'utf8')); if (j.state === 'moving') return { ...j, file: path.join(home, n) }; } catch { /* not ours */ }
+  }
+  return null;
+}
+
+/** The move itself (after the archive): each step in order, the journal kept after each. hooks.afterStep(i) for the
+ *  rehearsal of an interrupted move (test/move-run.test.mjs); nothing else calls it. */
+function carryOut(plan, journal, say, hooks = {}) {
+  const save = () => fs.writeFileSync(journal.file, `${JSON.stringify({ ...journal, file: undefined }, null, 2)}\n`, { mode: 0o600 });
+  const P = plan.P;
+  if (plan.priorRecords && !journal.priorAside) { const aside = path.join(plan.home, `.Roamies-records-before-the-move-${journal.stamp}`); if (exists(P.root)) fs.renameSync(P.root, aside); journal.priorAside = aside; save(); }
+  fs.mkdirSync(P.root, { recursive: true, mode: 0o700 }); fs.chmodSync(P.root, 0o700);
+  for (const d of [P.state, P.memory, P.conversations, P.records, P.pi, P.reference]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
+  journal.steps.forEach((s, i) => {
+    if (journal.done.includes(i)) return;
+    if (exists(s.from)) rename(s.from, s.to);
+    journal.done.push(i); save();
+    hooks.afterStep?.(i);
+  });
+  // the settings, last: their folder is what says the move is made (paths.mjs unmoved), so it appears whole, at once
+  if (plan.settings && !exists(P.settings)) {
+    const tmp = `${P.settings}.partial`;
+    fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true, mode: 0o700 });
+    for (const [k, o] of Object.entries(plan.settings)) fs.writeFileSync(path.join(tmp, `${k}.json`), `${JSON.stringify(o, null, 2)}\n`, { mode: 0o600 });
+    fs.renameSync(tmp, P.settings);
+  } else if (!exists(P.settings)) fs.mkdirSync(P.settings, { mode: 0o700 });
+  // the old places: what is left in them is in the archive
+  for (const p of plan.sources) fs.rmSync(p, { recursive: true, force: true });
+  if (journal.priorAside) fs.rmSync(journal.priorAside, { recursive: true, force: true }); // in the archive
+  journal.state = 'done'; journal.doneAt = new Date().toISOString(); save();
+  fs.appendFileSync(P.moveLog, `${journal.doneAt} moved to ~/Roamies (archive ${path.basename(journal.archive)}): ${journal.steps.length} places, the settings as 8 files, the old places removed\n${journal.steps.map((s) => `  ${tilde(s.from, plan.home)} -> ${tilde(s.to, plan.home)}`).join('\n')}\n`, { mode: 0o600 });
+}
+
+/** The move. opts: { home, dryRun, ask (→ the typed answer), say, running, hooks }. → exit code. */
+export async function move({ home = os.homedir(), dryRun = false, ask = askLine, say = (l) => console.log(l), running = runningNow, hooks = {} } = {}) {
+  const busy = running();
+  // the dry run writes nothing: it goes on, and says what has to stop before the move
+  if (busy.length && !dryRun) { for (const b of busy) say(RUNNING_LINE[b] ?? b); return 2; }
+  if (busy.length) say(`Before the move: ${busy.map((b) => RUNNING_LINE[b] ?? b).join(' ')}`, '');
+  const was = interrupted(home);
+  if (was) {
+    say(`A move was begun at ${was.begun} and not finished (${was.done.length} of ${was.steps.length} places moved). Its archive: ${tilde(was.archive, home)}.`);
+    if (dryRun) { say('Run this without --dry-run to finish it, or with --restore and that archive to put everything back.'); return 0; }
+    if ((await ask('Type "finish" to finish it, or anything else to stop: ')).trim().toLowerCase() !== 'finish') { say('Nothing was changed.'); return 1; }
+    const plan = { ...planMove(home), steps: was.steps, settings: was.settings, sources: was.sources, priorRecords: was.priorRecords };
+    carryOut(plan, { ...was }, say, hooks);
+    say('The move is finished. Start Roamies again.');
+    return 0;
+  }
+  const plan = planMove(home);
+  if (dryRun) { for (const l of describe(plan)) say(l); return 0; }
+  if (!plan.sources.length && !plan.settingsFile) { say('There is nothing to move: no Roamies files from before are here.'); return 0; }
+  if (plan.inTheWay.length || plan.problems.length) { for (const l of describe(plan).slice(-3)) say(l); return 1; }
+  const total = plan.sources.reduce((n, p) => n + measure(p).bytes, 0), free = (() => { try { const s = fs.statfsSync(home); return s.bavail * s.bsize; } catch { return Infinity; } })();
+  if (free < total * 1.2 + 50e6) { say(`There isn't room for the archive: it needs about ${size(total)}, and ${size(free)} is free.`); return 1; }
+  if ((await ask(`Type "move" to move ${plan.steps.length} places into ~/Roamies (a backup archive first), or anything else to stop: `)).trim().toLowerCase() !== 'move') { say('Nothing was changed.'); return 1; }
+  const st = stamp(), archive = path.join(home, `Roamies-backup-${st}.tar`);
+  say(`Making the archive: ${tilde(archive, home)} …`);
+  makeArchive(plan, archive, say);
+  const journal = { state: 'moving', stamp: st, begun: new Date().toISOString(), archive, steps: plan.steps, done: [], settings: plan.settings, sources: plan.sources, priorRecords: plan.priorRecords, file: journalOf(archive) };
+  fs.writeFileSync(journal.file, `${JSON.stringify({ ...journal, file: undefined }, null, 2)}\n`, { mode: 0o600 });
+  carryOut(plan, journal, say, hooks);
+  say(`Moved: ${plan.steps.length} places, and the settings as 8 files in ~/Roamies/settings. The old places are gone; they are in ${tilde(archive, home)}.`);
+  say('Start Roamies again. If the vault is open in Obsidian, open ~/Roamies/vault there once.');
+  return 0;
+}
+
+/** --restore: the archive put back; ~/Roamies and what is left of the old places set aside, never deleted. */
+export async function restore(archive, { home = os.homedir(), dryRun = false, ask = askLine, say = (l) => console.log(l), running = runningNow } = {}) {
+  const busy = running();
+  if (busy.length) { for (const b of busy) say(RUNNING_LINE[b] ?? b); return 2; }
+  const file = path.resolve(String(archive ?? '').replace(/^~(?=$|\/)/, home));
+  if (!archive || !exists(file)) { say(`There is no archive at ${archive ?? '(none given)'}.`); return 1; }
+  const l = spawnSync(TAR, ['-tf', file], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (l.status !== 0) { say('The archive can\'t be read, so nothing was changed.'); return 1; }
+  // what was archived, at its top: an entry whose folder isn't in the archive itself
+  const names = new Set(l.stdout.split('\n').filter(Boolean).map((n) => n.replace(/\/$/, '')));
+  const tops = [...names].filter((n) => !names.has(path.posix.dirname(n)));
+  if (tops.some((t) => !t || t === '.' || t.startsWith('/') || t.split('/').includes('..'))) { say('The archive names a place outside the home folder, so nothing was changed.'); return 1; }
+  const P = placesOf(home, path.join(home, 'Roamies')), now = measure(P.root);
+  if (dryRun) {
+    say('Putting back, as a dry run: nothing has been written.', '');
+    say(`From ${tilde(file, home)}: ${tops.map((t) => `~/${t}`).join(', ')}.`);
+    if (exists(P.root)) say(`~/Roamies (${now.files} files) is set aside as ~/Roamies-set-aside-<date>-<time>, not deleted: what Roamies wrote there since the move isn't in the archive.`);
+    say('Then install the build from before the move (0.1.34, or round-2) before starting Roamies again.');
+    return 0;
+  }
+  if ((await ask('Type "restore" to put everything back as it was before the move, or anything else to stop: ')).trim().toLowerCase() !== 'restore') { say('Nothing was changed.'); return 1; }
+  const st = stamp(), aside = path.join(home, `Roamies-set-aside-${st}`);
+  if (exists(P.root)) fs.renameSync(P.root, aside);
+  for (const t of tops.filter((x) => x !== 'Roamies')) { const p = path.join(home, t); if (exists(p)) { fs.mkdirSync(path.join(aside, 'left-in-old-places', path.dirname(t)), { recursive: true }); fs.renameSync(p, path.join(aside, 'left-in-old-places', t)); } }
+  const x = spawnSync(TAR, ['-xpf', file, '-C', home], { encoding: 'utf8' });
+  if (x.status !== 0) { say(`The archive couldn't be put back (${(x.stderr || '').trim().split('\n').at(-1)}). What was there is in ${tilde(aside, home)}.`); return 1; }
+  // a refused start's records, put in the archive by the move: back where they were
+  const j = journalOf(file);
+  if (exists(j)) { try { const o = JSON.parse(fs.readFileSync(j, 'utf8')); o.state = 'restored'; o.restoredAt = new Date().toISOString(); fs.writeFileSync(j, `${JSON.stringify(o, null, 2)}\n`, { mode: 0o600 }); } catch { /* the journal is only a record */ } }
+  say(`Put back: ${tops.map((t) => `~/${t}`).join(', ')}.${exists(aside) ? ` ~/Roamies is in ${tilde(aside, home)}.` : ''}`);
+  say('Install the build from before the move (0.1.34, or round-2) before starting Roamies again.');
+  return 0;
+}
+
+async function askLine(q) {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try { return await new Promise((r) => rl.question(q, r)); } finally { rl.close(); }
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  const a = process.argv.slice(2), dryRun = a.includes('--dry-run'), r = a.indexOf('--restore');
+  const code = r >= 0 ? await restore(a[r + 1], { dryRun }) : await move({ dryRun });
+  process.exit(code);
+}
