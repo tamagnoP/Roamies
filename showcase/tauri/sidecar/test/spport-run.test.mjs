@@ -11,12 +11,11 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { keepErr } from './keeperr.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TOKEN = 'Sp'.repeat(16);
 const seen = [];
 const sp = http.createServer((req, res) => {
@@ -48,14 +47,14 @@ fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'clau
 
 const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 side.stdout.resume();
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(200); assert.ok(ok(), what); };
+const waitFor = (ok, ms, what) => waitUntil(ok, ms, what);
 try {
   await waitFor(() => seen.some((r) => r.path === '/health'), 45_000, 'the sidecar asks the stand-in on its own port whether it is there');
   await waitFor(() => seen.some((r) => r.method === 'GET' && r.path === '/tasks'), 30_000, 'and reads the tasks there');
   assert.ok(seen.filter((r) => r.path !== '/health').every((r) => r.auth), 'with the token of the throwaway home');
   console.log(`  the stand-in on ${port} got ${seen.length} requests`);
 } finally {
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   sp.close();
 }
 console.log('the stand-in Super Productivity off the real port, the sidecar run: passed');

@@ -16,12 +16,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'standdown-run-')));
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const P = runPlaces(home), dir = P.state;
@@ -36,8 +35,8 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 // the calendar side as after its first start, so it asks nothing of Super Productivity during the run
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-const dueAt = Date.now() + 25_000;
-fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, commitments: [{ id: 'c1', text: 'Call the dentist', due: dueAt, createdAt: Date.now(), status: 'open', remindedAt: null, kind: 'reminder' }], facts: [] }));
+const dueAt = clock.now() + 25_000; // on the fixed clock, at its normal pace
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, commitments: [{ id: 'c1', text: 'Call the dentist', due: dueAt, createdAt: clock.now(), status: 'open', remindedAt: null, kind: 'reminder' }], facts: [] }));
 fs.writeFileSync(P.appFile, JSON.stringify({ sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
 
 const out = [];
@@ -60,26 +59,27 @@ const reminded = () => JSON.parse(fs.readFileSync(P.memoryFile, 'utf8')).commitm
 // When it doesn't come: the activity log's last kinds and times, never their text, say what happened instead.
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 try {
-  start(); await sleep(3000);
-  tell({ type: 'ui_ready' }); await sleep(1500);
+  start(); await started(log, tell); await log.settled();
 
   // the shortcut, as the shell reports it: the page is cleared (the shell told it already; the sidecar again), the
   // microphone closed, one log line with true/false only
   let from = out.length;
-  tell({ type: 'stand_down', by: 'key' }); await sleep(800);
+  tell({ type: 'stand_down', by: 'key' }); await log.settled();
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === true && m.clear === true), 'the page is told');
   assert.ok(shell(from).some((m) => m.type === 'listen_cancel'), 'the microphone is closed');
   await log.has(/ stand_down \{"by":"key","speech":(true|false),"request":false,"pi":false,"window":false,"bubbles":false\}\n/);
   assert.equal(state().standDown.on, true, 'kept in state.json');
-  tell({ type: 'stand_down', by: 'key' }); await sleep(300);
+  tell({ type: 'stand_down', by: 'key' }); await log.settled();
   assert.equal((await log.settled()).match(/ stand_down \{/g).length, 1, 'said again: one line still');
 
   // a calendar line about a block that ends while it lasts (put in as a sync would have left it)
-  fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), calendar: { ...state().calendar, held: [{ text: 'A placed block, now over.', until: Date.now() + 2000 }] } }));
+  fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), calendar: { ...state().calendar, held: [{ text: 'A placed block, now over.', until: clock.now() + 2000 }] } }));
   // the reminder comes due meanwhile (feature 25: a to-do would get a check-in): nothing is said or shown, and it is
   // not marked reminded
   from = out.length;
-  await sleep(Math.max(0, dueAt - Date.now()) + 6000);
+  // no line says the reminder was held (stood down, it is retried every 2 s, silently): the wait is for its time on the
+  // fixed clock and three of its retries
+  await waitUntil(() => clock.now() >= dueAt + 6000, 60_000, 'the reminder\'s time, and its retries while stood down');
   assert.deepEqual(page(from).filter((m) => !['stand', 'queue'].includes(m.kind)).map((m) => m.kind), [], 'nothing went to the page');
   assert.ok(page(from).filter((m) => m.kind === 'queue').every((m) => m.n === 0), 'the quiet queue\'s count is hidden while stood down (feature 31)');
   assert.equal(reminded(), null, 'the nudge waits');
@@ -87,14 +87,14 @@ try {
 
   // a new page: the stood-down look, no greeting
   from = out.length;
-  tell({ type: 'ui_ready' }); await sleep(1200);
+  tell({ type: 'ui_ready' }); await log.settled();
   let kinds = page(from).map((m) => m.kind);
   assert.ok(kinds.includes('stand') && !kinds.includes('greet'), `a new page keeps it (${kinds.join(', ')})`);
 
   // a restart of the sidecar: still stood down
-  await stop(); start(); await sleep(3000);
+  await stop(); start();
   from = out.length;
-  tell({ type: 'ui_ready' }); await sleep(3000);
+  await started(log, tell, { n: 2 }); await log.settled();
   kinds = page(from).map((m) => m.kind);
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === true) && !kinds.includes('greet'), `a restart keeps it (${kinds.join(', ')})`);
   assert.equal(reminded(), null, 'and the nudge still waits');
@@ -121,7 +121,7 @@ try {
 
   // the phrase said alone, reaching the sidecar as words (the shell acts on it first; this is in case it does not)
   from = out.length;
-  tell({ type: 'voice', text: 'Jarvis, stand down, please' }); await sleep(800);
+  tell({ type: 'voice', text: 'Jarvis, stand down, please' }); await log.settled();
   await log.has(/ stand_down \{"by":"phrase",/);
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === true));
   assert.doesNotMatch(await log.settled(), /dentist|Jarvis, stand down/i, 'no words in the log');
@@ -131,15 +131,14 @@ try {
   // yesterday 22:00, a run between 00:00 and 04:00 had no day turn since, and failed).
   const saidLines = (t) => (t.match(/ stand_down_said /g) ?? []).length, saidBefore = saidLines(await log.settled());
   await stop();
-  const since = new Date(); since.setDate(since.getDate() - 2); since.setHours(22, 0, 0, 0);
+  const since = new Date(clock.now()); since.setDate(since.getDate() - 2); since.setHours(22, 0, 0, 0);
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), standDown: { ...state().standDown, since: since.toISOString(), counts: { lines: 2 } } }));
-  start(); await sleep(3000);
-  tell({ type: 'ui_ready' }); await sleep(1500);
+  start(); await started(log, tell, { n: 3 }); await log.settled();
   from = out.length;
   await waitFor((t) => / stand_down_end \{"by":"day",/.test(t), 40_000, 'it ends at the day turn');
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === false), 'the look is back');
   // its line is not given then, nor while nothing is asked
-  await sleep(8000);
+  await log.settled();
   assert.equal(saidLines(await log.settled()), saidBefore, 'not at the day turn');
   assert.ok(!page(from).some((m) => ['say', 'speech'].includes(m.kind)), `nothing shown or said (${page(from).map((m) => m.kind).join(', ')})`);
   assert.equal(state().standDown, undefined); assert.deepEqual([state().quiet.due, state().quiet.stood], [false, { lines: 2 }], 'it waits, in state.json');
@@ -171,13 +170,13 @@ try {
   await askField('thanks');
   await waitFor((t) => / stand_down_end \{"by":"typed",/.test(t), 5000, 'a typed "thanks" ends it, as a spoken one does');
   await waitFor(() => page(from).some((m) => m.kind === 'say' && /^Any time/.test(m.text)), 5000, 'the closing line');
-  await sleep(1500);
+  await log.settled();
   assert.equal(requests(await log.settled()), before, 'neither went to the model');
   assert.doesNotMatch(await log.settled(), / stand_down_leak /, 'the ask field opened while stood down is not a leak');
   assert.doesNotMatch(await log.settled(), /thanks|Jarvis, stand down/i, 'no words in the log');
   // round 2 (the owner, 2026-12-03): the phrase, said and typed, counted as code's uses of the stand_down row; the
   // shortcut is not the phrase
-  assert.deepEqual(state().toolUse?.stand_down, { model: 0, code: 2, last: new Date().toLocaleDateString('en-CA') }, 'the phrase twice, the key not counted');
+  assert.deepEqual(state().toolUse?.stand_down, { model: 0, code: 2, last: new Date(clock.now()).toLocaleDateString('en-CA') }, 'the phrase twice, the key not counted');
 } finally {
   await stop();
   fs.rmSync(home, { recursive: true, force: true });

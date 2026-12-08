@@ -17,12 +17,11 @@ import readline from 'node:readline';
 import { startFakeLocal } from './fakelocal.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TOKEN = 'Sh'.repeat(16);
 
 function startSP() {
@@ -107,7 +106,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
 const memFile = P.memoryFile;
-const C = (id, text) => ({ id, text, due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' });
+const C = (id, text) => ({ id, text, due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' });
 fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [C('c_et', 'Ethics form'), C('c_lab', 'Lab inventory'), C('c_bu', 'Budget review')] }));
 fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
@@ -130,7 +129,7 @@ const shapes = () => (fs.existsSync(shapesFile) ? JSON.parse(fs.readFileSync(sha
 const blocks = () => { const c = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).calendar ?? {}, o = {}; for (const a of c.actions ?? []) o[a.todo] = { start: a.start, minutes: a.minutes }; for (const [id, l] of Object.entries(c.links ?? {})) if (l.local?.start != null) o[id] = { start: l.local.start, minutes: l.local.minutes }; return o; };
 const led = ledgerOf(P.records), ledger = async () => (await led.settled()).length;
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const setLearn = async (v) => { const d = readSettings(home); d.understanding.learnShapes = v; writeSettings(home, d); await sleep(1200); };
+const setLearn = async (v) => { const n = ((await log.settled()).match(/ settings_seen \{/g) ?? []).length; const d = readSettings(home); d.understanding.learnShapes = v; writeSettings(home, d); await log.waitFor((t) => (t.match(/ settings_seen \{/g) ?? []).length > n, 10_000, 'the save seen'); };
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -140,14 +139,12 @@ async function typed(text) {
 }
 /** Answers each question as it comes: answer(question text) → 'yes' | 'no'. */
 async function answering(from, answer, until, ms) {
-  const end = Date.now() + ms;
-  while (Date.now() < end && !until()) { for (const q of asks(from)) if (!q.done) { q.done = true; tell({ type: 'answer', id: q.id, text: answer(q.placeholder ?? '') }); } await sleep(200); }
-  assert.ok(until(), 'waited too long');
+  await waitUntil(() => { for (const q of asks(from)) if (!q.done) { q.done = true; tell({ type: 'answer', id: q.id, text: answer(q.placeholder ?? '') }); } return until(); }, ms, 'the answers given and the change made');
 }
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1500);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
 
   // ---- Claude's route: his yes to Claude's change, then to keeping its shape ("ask", the default)
   let from = await typed('Put the grant figures on my calendar tomorrow from 9 to 10.');
@@ -155,7 +152,7 @@ try {
   assert.ok(asks(from).some((q) => q.placeholder.split('\n')[0] === 'Shall I take "put the … on my calendar …" as booking a block from now on?'), 'offered with the plan\'s bubble');
   await log.has(/ shape_asked \{"tool":"schedule_block","yes":true\}/); await log.has(/ shape_learned \{"tool":"schedule_block"\}/);
   assert.doesNotMatch(fs.readFileSync(shapesFile, 'utf8'), /grant|figures|tomorrow|\b9\b|\b10\b/i, 'the frame only');
-  await sleep(1500);
+  await log.settled();
 
   // ---- a sentence that fits: code, shown for his yes, no request, no ledger line
   const n1 = anthropic.bodies.length, l1 = await ledger();
@@ -164,54 +161,54 @@ try {
   assert.match(asks(from)[0].placeholder, /^Book "conference poster" (?:today|tomorrow|on Monday \d+ \w+) from 14:00 to 15:00\?/, 'always shown for his yes');
   await answering(from, () => 'yes', () => mem().commitments.some((c) => /conference poster/i.test(c.text)), 10_000);
   await log.has(/ shape_used \{"tool":"schedule_block","answer":"yes"\}/); await log.has(/ shape_did \{"tool":"schedule_block","by":"shape","ok":true/);
-  await sleep(1500);
+  await log.settled();
   assert.equal(anthropic.bodies.length, n1, 'no request'); assert.equal(await ledger(), l1, 'no ledger line');
   assert.deepEqual([shapes().shapes[0].yes, shapes().shapes[0].used], [1, 1], 'his yes, counted');
 
   // ---- two noes forget it, in one line
   from = await typed('Put the seminar slides on my calendar on Friday from 2 to 3.');
   await answering(from, () => 'no', () => /Nothing was changed\./.test(said(from)), 10_000);
-  assert.equal(shapes().shapes[0].no, 1); await sleep(1200);
+  assert.equal(shapes().shapes[0].no, 1); await log.settled();
   from = await typed('Put the reading group on my calendar on Friday from 4 to 5.');
   await answering(from, () => 'no', () => /You've said no to "put the … on my calendar …" twice, so I won't take it that way again\./.test(said(from)), 10_000);
   assert.deepEqual(shapes().shapes, [], 'forgotten'); await log.has(/ shape_forgotten \{"tool":"schedule_block","by":"noes"\}/);
-  assert.equal(anthropic.bodies.length, n1, 'neither reached Claude'); await sleep(1200);
+  assert.equal(anthropic.bodies.length, n1, 'neither reached Claude'); await log.settled();
 
   // ---- "quiet": kept without asking; Forget in Mission Control writes only shapes.json
   await setLearn('quiet');
   from = await typed('Block Thursday from 9 to 11 for the grant narrative.');
   await answering(from, () => 'yes', () => shapes().shapes.length === 1, 20_000);
-  await sleep(1500);
+  await log.settled();
   assert.ok(!asks(from).some((q) => /^Shall I take/.test(q.placeholder ?? '')), 'not asked');
   const id = shapes().shapes[0].id, stateBefore = fs.readFileSync(path.join(dir, 'state.json'), 'utf8'), n2 = anthropic.bodies.length, l2 = await ledger();
   tell({ type: 'mission_open', page: 'settings', tab: 'keys' });
   await waitFor(() => out.some((o) => o.type === 'mission' && JSON.stringify(o).includes('Your sentence shapes · 1')), 5000, 'listed in Settings → Keys and wordings');
   assert.ok(out.some((o) => o.type === 'mission' && JSON.stringify(o).includes('block [when] for the …')), 'shown with "…" and "[when]"');
-  tell({ type: 'mission_act', act: 'shape_forget', id }); await sleep(800);
+  tell({ type: 'mission_act', act: 'shape_forget', id }); await log.settled();
   assert.equal(shapes().shapes.length, 1, 'not without the page\'s confirmation');
   tell({ type: 'mission_act', act: 'shape_forget', id, confirmed: true });
   await waitFor(() => shapes().shapes.length === 0, 5000, 'forgotten');
   await log.has(/ shape_forgotten \{"tool":"schedule_block","by":"forget"\}/);
   assert.equal(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'), stateBefore, 'state.json untouched'); assert.equal(anthropic.bodies.length, n2); assert.equal(await ledger(), l2);
-  tell({ type: 'mission_close', why: 'test' }); await sleep(500);
+  tell({ type: 'mission_close', why: 'test' }); await log.settled();
 
   // ---- "off": a sentence that fits goes to the model (the mutation check)
   from = await typed('Block Thursday from 2 to 3 for the poster review.');
   await answering(from, () => 'yes', () => shapes().shapes.length === 1, 20_000);
-  await sleep(1500);
+  await log.settled();
   await setLearn('off');
   const n3 = anthropic.bodies.length;
   from = await typed('Block Friday from 9 to 10 for the lab safety course.');
   await waitFor(() => anthropic.bodies.length > n3, 10_000, 'the model asked');
   await answering(from, () => 'no', () => /Noted\.|Nothing was changed\./.test(said(from)), 10_000);
-  await sleep(1500);
+  await log.settled();
 
   // ---- the owner's answer 3 (2026-12-07): a read before the change doesn't stop a shape being learned
   await setLearn('quiet');
   from = await typed('The budget review is off the table, drop it.');
   await answering(from, () => 'yes', () => mem().commitments.find((c) => c.id === 'c_bu')?.status === 'dropped', 20_000);
   await waitFor(() => shapes().shapes.some((s) => s.tool === 'update_commitment'), 8000, 'learned after a read');
-  await sleep(1500);
+  await log.settled();
 
   // ---- the local route: the same, no request to the local model for the second sentence
   from = await typed('use the local model');
@@ -220,12 +217,12 @@ try {
   from = await typed('Drop the ethics form, it is off the table.');
   await answering(from, () => 'yes', () => mem().commitments.find((c) => c.id === 'c_et')?.status === 'dropped', 20_000);
   await waitFor(() => shapes().shapes.filter((s) => s.tool === 'update_commitment').length === 2, 8000, 'learned on the local route');
-  await sleep(1500);
+  await log.settled();
   const r1 = local.requests.length;
   from = await typed('Drop the lab inventory, it is off the table.');
   await answering(from, () => 'yes', () => mem().commitments.find((c) => c.id === 'c_lab')?.status === 'dropped', 15_000);
   assert.ok(asks(from).some((q) => /^Mark "Lab inventory" as dropped\?/.test(q.placeholder ?? '')), 'shown for his yes (a question left from before may come first)');
-  await sleep(1500);
+  await log.settled();
   assert.equal(local.requests.length, r1, 'no request to the local model');
   await log.has(/ shape_used \{"tool":"update_commitment","answer":"yes"\}/);
   assert.equal(blocks().c_lab, undefined);
@@ -234,7 +231,7 @@ try {
   assert.doesNotMatch(fs.readFileSync(shapesFile, 'utf8'), /grant|narrative|ethics|lab|inventory|budget/i, 'no words of [text] in shapes.json (the frame words are his, kept)');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close(); sp.server.close(); await local.close();
   fs.rmSync(home, { recursive: true, force: true });
 }
