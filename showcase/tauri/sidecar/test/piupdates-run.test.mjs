@@ -20,12 +20,11 @@ import readline from 'node:readline';
 import { answerFor } from './mask-script.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const GIT = '/usr/bin/git';
 const SECRETS = ['pip install', 'rm old.csv', 'curl', 'git push', 'tidy.py', 'csv-marker-3', 'cfg-marker-5', 'report-marker-8', 'https://example.com', 'Halyard', 'halyard'];
 
@@ -141,7 +140,7 @@ async function run(route) {
   }
   let timer = null;
   try {
-    await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+    await started(log, tell); beat(); timer = setInterval(beat, 1000);
     let from = out.length;
     await typed('Write the Halyard report from results.csv');
     await waitFor(() => page(from).some((m) => m.kind === 'ask' && /^Send to pi\?/.test(m.placeholder ?? '')), 20_000, 'the Send bubble');
@@ -203,7 +202,7 @@ async function run(route) {
     console.log(`  ${route}: ${updateLines.length} updates (${updateLines.map((u) => `${u.how} ${u.ms} ms`).join(', ')}), the summary ${sl.ms} ms; characters sent: updates and summary ${sizes(sideBodies).join(', ')}; a main chat request ${sizes(sent().filter(isMain)).at(-1)}`);
   } finally {
     clearInterval(timer);
-    try { side.kill('SIGKILL'); } catch { /* gone */ }
+    await stopSidecar(side);
     server.close();
     fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // the killed sidecar's voice may still be writing its audio files
   }

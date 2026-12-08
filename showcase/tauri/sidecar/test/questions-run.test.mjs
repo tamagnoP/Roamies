@@ -16,12 +16,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, count } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A stand-in for Anthropic's messages API, streamed: the newest words choose the reply (text, tool calls, or both). */
 async function standIn() {
@@ -84,7 +83,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
 const memFile = P.memoryFile;
-fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c_test1', text: 'Test number one', due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' }] }));
+fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c_test1', text: 'Test number one', due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' }] }));
 fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
@@ -116,8 +115,8 @@ async function typed(text) {
 }
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1500);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
   const sir = '(?:, sir)?';
 
   // ---- item 1: the done words by code; "it" with nothing to point at goes to the model
@@ -126,7 +125,7 @@ try {
   assert.match(said(from)[0], new RegExp(`^"Test number one" is done${sir}\\.$`), said(from).join(' | '));
   assert.equal(mem().commitments.find((c) => c.id === 'c_test1').status, 'done', 'marked done, not dropped');
   await log.has(/ done_by_code \{"how":"title","asked":false\}\n/);
-  await sleep(800); assert.equal(anthropic.bodies.length, 0, 'no request');
+  await log.settled(); assert.equal(anthropic.bodies.length, 0, 'no request');
   from = await typed('tick it off');
   await waitFor((t) => done(t, 1), 20_000, '"it" with nothing to point at: to the model');
   assert.equal(anthropic.bodies.length, 1);
@@ -140,19 +139,19 @@ try {
   await waitFor(() => said(from).length > 0, 4000, 'the line');
   assert.match(said(from)[0], new RegExp(`^"Water the plants" is done${sir}\\.$`), 'the one the last request\'s tool made');
   assert.equal(mem().commitments.find((c) => c.id === water.id).status, 'done');
-  await sleep(800); assert.equal(anthropic.bodies.length, 2, 'one call for the to-do (the owner\'s second queue, item 4: the tool, and its line by code), none for "tick it off"');
+  await log.settled(); assert.equal(anthropic.bodies.length, 2, 'one call for the to-do (the owner\'s second queue, item 4: the tool, and its line by code), none for "tick it off"');
 
   // ---- item 6: a courtesy question keeps no card; "no" alone and "So" alone go nowhere
   from = await typed('how are you');
   await waitFor((t) => done(t, 3), 20_000, 'a reply ending with a courtesy question');
-  await sleep(800);
+  await log.settled();
   assert.deepEqual(keeps(from), [], 'no card kept for "Anything else?"');
   from = await typed('no');
   await waitFor(() => said(from).length > 0, 4000, 'the short line');
   assert.match(said(from)[0], new RegExp(`^Very good${sir}\\.$`));
   from = await typed('So');
   await waitFor((t) => / filler_dropped \{"by":"typed"\}/.test(t), 4000, 'hesitation dropped');
-  await sleep(800);
+  await log.settled();
   assert.deepEqual(said(from), [], 'nothing said'); assert.equal(anthropic.bodies.length, 3, 'neither "no" nor "So" went to a model');
 
   // ---- the claims nothing backed: replaced by the app's line, never shown
@@ -176,14 +175,14 @@ try {
   let n = anthropic.bodies.length;
   from = await typed('open the control room');
   await waitFor(() => out.slice(from).some((m) => m.type === 'mission_show'), 8000, 'the shell is told to show Mission Control');
-  await sleep(2000);
+  await log.settled();
   assert.equal(anthropic.bodies.length, n + 1, 'one call: none after the tool');
   await log.has(/ mission_phrase \{"open":true,"by":"tool"\}\n/);
   n = anthropic.bodies.length;
   from = await typed('take a break');
   await waitFor(() => state().standDown?.on === true, 8000, 'stood down');
   await log.has(/ stand_down \{"by":"tool",/);
-  await sleep(2000);
+  await log.settled();
   assert.equal(anthropic.bodies.length, n + 1, 'one call: none after the tool');
   assert.ok(page(from).some((m) => m.kind === 'stand' && m.on === true && m.clear === true), 'the screen cleared, as for the phrase');
   from = await typed('Jarvis, wake up');
@@ -191,13 +190,13 @@ try {
   assert.doesNotMatch(await log.settled(), /tick off|water the plants|control room|be quiet/i, 'no words in the log');
   // round 2 (the owner, 2026-12-03): the done words counted as code's uses of update_commitment; the two tools as the
   // model's, never as the phrase's too
-  { const use = state().toolUse, day = new Date().toLocaleDateString('en-CA');
+  { const use = state().toolUse, day = new Date(clock.now()).toLocaleDateString('en-CA');
     assert.deepEqual(use.update_commitment, { model: 0, code: 2, last: day }, 'the done words, twice');
     assert.deepEqual([use.stand_down, use.open_mission_control], [{ model: 1, code: 0, last: day }, { model: 1, code: 0, last: day }], 'the tools, once each, by the model');
     assert.equal(use.remember_commitment.model, 1); assert.equal(use.wake.code, 1); }
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

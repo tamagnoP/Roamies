@@ -14,12 +14,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function standIn() {
   const bodies = [];
@@ -73,7 +72,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
-fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c1', text: 'Thesis chapter 2', status: 'open', kind: 'commitment', createdAt: Date.now() }] }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c1', text: 'Thesis chapter 2', status: 'open', kind: 'commitment', createdAt: clock.now() }] }));
 fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
@@ -104,8 +103,8 @@ const lastSaid = () => { const j = JSON.parse(anthropic.bodies.at(-1)); const m 
 const BUTTON = ['yes', 'second', 'third', 'fourth'];
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1000);
+  await started(activity, tell); beat(); timer = setInterval(beat, 1000);
+  await activity.settled();
 
   // ---- a reminder with no time: asked by code, with buttons; no request
   let from = await typed('Remind me to call the plumber.');
@@ -114,7 +113,7 @@ try {
   assert.equal(q.choices.at(-1), 'Never mind'); assert.ok(q.choices.length >= 2 && q.choices.length <= 4, JSON.stringify(q.choices));
   for (const c of q.choices.slice(0, -1)) assert.match(c, /^(?:\d\d:\d\d|Tomorrow, \d\d:\d\d)$/, 'a free start');
   await activity.has(/ piece_asked \{"action":"remind","piece":"when","offered":\d\}/);
-  await sleep(500);
+  await activity.settled();
   assert.equal(anthropic.bodies.length, 0, 'no request while it asks');
   // said: his sentence, completed; then made by code with no request (round 2, item 6)
   tell({ type: 'voice', text: 'at 5 pm', ms: 300, via: 'recognizer' });
@@ -129,7 +128,7 @@ try {
   await typed('tomorrow at 9');
   await waitFor(() => /I'll remind you to send Marco the slides tomorrow at 09:00\./.test(said(from).join(' ')), 10_000, 'code\'s line');
   assert.equal(anthropic.bodies.length, 0, 'no request');
-  await sleep(1500);
+  await activity.settled();
 
   // ---- typed while it is open, not an answer: the question dropped, the words a new request (the owner, 2026-12-04)
   from = await typed('Remind me to call the bank.');
@@ -139,7 +138,7 @@ try {
   assert.match(lastSaid(), /What is the capital of Peru\?\n\(The app's note on .+: the app did it itself, without asking you: remember_commitment \(to-do \w+, kind reminder, due [\d:T-]+\)\. It worked\.\)$/, 'with what code did just before (the owner, 2026-12-04)');
   assert.doesNotMatch(lastSaid(), /bank/);
   await activity.has(/ piece_dropped \{\}/);
-  await sleep(1500);
+  await activity.settled();
 
   // ---- never mind: nothing, no request
   from = await typed('Remind me to water the plants.');
@@ -147,7 +146,7 @@ try {
   q = asks(from).find((m) => /^When should I remind you/.test(m.placeholder ?? ''));
   tell({ type: 'answer', id: q.id, text: BUTTON[q.choices.length - 1] });
   await activity.has(/ piece_answer \{"by":"none"\}/);
-  await sleep(1500);
+  await activity.settled();
   assert.equal(anthropic.bodies.length, 1, 'never mind: no request');
 
   // ---- a block for an open to-do, no time: the first button's time
@@ -166,7 +165,7 @@ try {
   await waitFor(() => said(from).some((t) => /^Nothing was changed/.test(t)), 8000, 'nothing changed');
   assert.equal(anthropic.bodies.length, 1, 'no request');
   await activity.has(/ piece_answer \{"by":"pick"\}/);
-  await sleep(1500);
+  await activity.settled();
 
   // ---- complete: no bubble; code makes it, no request (round 2, item 6)
   from = await typed('Remind me in 20 minutes to call Anna.');
@@ -180,7 +179,7 @@ try {
   const n0 = anthropic.bodies.length;
   from = out.length; key('Remind me to call the dentist.');
   await waitFor(() => asks(from).some((m) => /^When should I remind you/.test(m.placeholder ?? '')), 5000, 'the spoken question');
-  await sleep(800);
+  await activity.settled();
   from = out.length; key('Who wrote Middlemarch?');
   await activity.has(/ bubble_answer \{"by":"dropped"\}/, 'closed by words that were not its answer');
   await activity.has(/ piece_dropped \{\}/);
@@ -189,15 +188,15 @@ try {
   const heardBefore = (await activity.settled()).split('\n').filter((l) => / bubble_heard /.test(l)).length;
   from = out.length; key('What is the capital of Peru?');
   await waitFor(() => anthropic.bodies.length === n0 + 2, 10_000, 'a request to the model'); await waitFor(() => /Noted/.test(shown(from) + said(from).join(' ')), 10_000, 'its reply');
-  await sleep(1500);
+  await activity.settled();
   from = out.length; key('Remind me in 30 minutes to stretch.');
   await waitFor(() => /I'll remind you to stretch (?:tomorrow )?at \d\d:\d\d\./.test(said(from).join(' ')), 10_000, 'made by code');
-  await sleep(1500);
+  await activity.settled();
   from = out.length; key('What is on my calendar today?');
   await waitFor(() => said(from).some((t) => /today|calendar/i.test(t)), 10_000, 'answered by code');
-  await sleep(1500);
+  await activity.settled();
   from = out.length; key('Thanks.');
-  await sleep(1500);
+  await activity.settled();
   assert.equal((await activity.settled()).split('\n').filter((l) => / bubble_heard /.test(l)).length, heardBefore, 'no later request went to a bubble');
   assert.equal(asks(0).filter((m) => /^When should I remind you/.test(m.placeholder ?? '')).length >= 1, true);
 
@@ -206,7 +205,7 @@ try {
   console.log('missing pieces, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(500); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }
