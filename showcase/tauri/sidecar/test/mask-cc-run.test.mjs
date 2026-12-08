@@ -16,12 +16,11 @@ import readline from 'node:readline';
 import { MASK_NOTE } from '../mask.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mask-cc-run-')));
 const record = path.join(home, 'fake-claude.jsonl');
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record };
@@ -48,7 +47,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, commitments: [], facts: [{ id: 'f1', text: `${me} works with Zorbina Quell at Fennick Labs.`, createdAt: Date.now() }] }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, commitments: [], facts: [{ id: 'f1', text: `${me} works with Zorbina Quell at Fennick Labs.`, createdAt: clock.now() }] }));
 fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
 
 const out = [];
@@ -81,7 +80,7 @@ async function typed(text) {
 }
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // typed: a note written through the bridge, with the words back in its arguments; the reply in his words
   const noted = await typed('Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday.');
@@ -134,7 +133,7 @@ try {
   console.log('masking, Claude\'s route, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  try { side?.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   fs.rmSync(home, { recursive: true, force: true });
 }
 process.exit(0);

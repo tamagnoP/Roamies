@@ -61,7 +61,7 @@ const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
 side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
-  out.push({ at: clock.now(), m });
+  out.push({ at: Date.now(), m });
   if (m.type === 'ui' && m.msg?.kind === 'speech' && m.msg.mark) tell({ type: 'speech_mark', mark: m.msg.mark });
 });
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net });

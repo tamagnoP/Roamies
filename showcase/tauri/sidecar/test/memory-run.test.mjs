@@ -22,16 +22,15 @@ import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
 import { dayWords } from '../when.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const DAY = 864e5, MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const words = (ms) => { const d = new Date(ms); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
-const T0 = Date.now(), PAST = T0 - 5 * DAY, AHEAD = T0 + 3 * DAY;
+const T0 = clock.now(), PAST = T0 - 5 * DAY, AHEAD = T0 + 3 * DAY;
 let forgetId = null, forgetAgain = null;
 const bodies = [], sides = [];
 async function standIn() {
@@ -131,17 +130,17 @@ async function typed(text) {
 const textOf = (raw) => JSON.stringify(JSON.parse(raw));
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // ---- the one-time rewrite
   await waitFor((t) => / memory_rewrite \{/.test(t), 10_000, 'the rewrite at start');
-  await sleep(500);
+  await log.settled();
   assert.equal(fs.readFileSync(`${memFile}.before-names`, 'utf8'), seededText, 'memory.json as it was, kept beside it');
   assert.deepEqual(state().handoverBeforeNames, handover, 'the handover as it was, kept in state.json');
   assert.equal(fact('f1').text, 'The owner prefers short replies.');
   assert.deepEqual([fact('f2').text, fact('f2').retired?.why], ["The owner is testing Jarvis's voice settings.", 'testing']);
   assert.deepEqual([fact('f3').retired?.why, fact('f3').retired?.date], ['ended', dayWords(PAST)], 'its date has passed (one wording for dates, the owner, 2026-12-02)');
-  assert.ok(fact('f4').until > Date.now() && !fact('f4').retired, 'a date ahead: tied, still sent');
+  assert.ok(fact('f4').until > clock.now() && !fact('f4').retired, 'a date ahead: tied, still sent');
   assert.equal(mem().facts.length, seeded.facts.length, 'nothing deleted');
   const items = state().handover.items;
   assert.equal(items[0].text, 'The owner still has to answer Ana about the venue'); assert.equal(items[1].testing, true); assert.equal(items.length, 2);
@@ -163,7 +162,7 @@ try {
   // ---- the memory pass
   tell({ type: 'menu', id: 'new' });
   await waitFor((t) => / memory \{/.test(t), 15_000, 'the memory pass');
-  await sleep(500);
+  await log.settled();
   const pass = textOf(sides[0]);
   assert.match(pass, /a conversation between the owner and Jarvis, his assistant/); assert.match(pass, /Nothing about trying out, testing or fixing the assistant or the app/);
   assert.match(pass, /The owner: \[[^\]]*\] hello there/); assert.match(pass, /Jarvis: Hello\./); assert.doesNotMatch(pass, /Assistant: /);
@@ -177,7 +176,7 @@ try {
   // the owner, 2026-12-02: the pass left out the date he gave; code puts it back from his own words, and ties it
   const talk = mem().facts.find((f) => /talk at the institute/.test(f.text));
   assert.match(talk.text, /^The owner gives a talk at the institute, on Friday \d{1,2} [A-Z][a-z]+\.$/, talk.text);
-  assert.ok(talk.until > Date.now() && /^Friday \d{1,2} [A-Z][a-z]+$/.test(talk.dateText), 'tied to that date');
+  assert.ok(talk.until > clock.now() && /^Friday \d{1,2} [A-Z][a-z]+$/.test(talk.dateText), 'tied to that date');
   await log.has(/ fact_dropped \{"why":"testing","n":1\}/); await log.has(/ fact_replaced \{"n":1\}/);
 
   // ---- Mission Control, Memory: shown with his form of address; Keep and Forget; no request, no ledger line
@@ -196,10 +195,10 @@ try {
   tell({ type: 'mission_act', act: 'fact_keep', id: 'f2' });
   await waitFor(() => fact('f2') && !fact('f2').retired && Number.isFinite(fact('f2').keptAt), 3000, 'Keep: back');
   tell({ type: 'mission_act', act: 'fact_forget', id: 'f3' });
-  await sleep(800); assert.ok(fact('f3'), 'Forget without the yes: nothing');
+  await log.settled(); assert.ok(fact('f3'), 'Forget without the yes: nothing');
   tell({ type: 'mission_act', act: 'fact_forget', id: 'f3', confirmed: true });
   await waitFor(() => !fact('f3'), 3000, 'his Forget deletes for good');
-  await sleep(500);
+  await log.settled();
   assert.equal(bodies.length + sides.length, reqs, 'no request');
   assert.equal(await ledgerLines.settledText(), ledger, 'no ledger line');
   assert.ok(!mem().oldList, 'not gone through yet: one is still on the list');
@@ -247,7 +246,7 @@ try {
   console.log('memory, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(500); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

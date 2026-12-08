@@ -19,12 +19,11 @@ import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TOKEN = 'Md'.repeat(16);
 
 function startSP() {
@@ -106,7 +105,7 @@ const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'ut
 const L = ledgerOf(P.records);
 const lastRequest = async () => (await L.settled()).filter((l) => l.kind === 'request').at(-1);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const until = async (ok, ms, what) => { const end = Date.now() + ms; while (Date.now() < end) { if (ok()) return; await sleep(100); } assert.fail(`waited for ${what}`); };
+const until = (ok, ms, what) => waitUntil(ok, ms, what);
 const lastMenu = () => out.filter((o) => o.type === 'menu').at(-1)?.items ?? [];
 const sub = (id) => lastMenu().find((i) => i.id === id)?.items ?? [];
 async function typed(text) {
@@ -119,15 +118,15 @@ async function typed(text) {
 async function request(text) {
   const t0 = await log.settled(), n = t0.split(' request_done ').length + t0.split(' local_done ').length, from = await typed(text);
   await waitFor((t) => t.split(' request_done ').length + t.split(' local_done ').length > n, 15_000, `the request "${text}"`);
-  await sleep(600);
+  await log.settled();
   return from;
 }
 const missionPage = () => out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.tab === 'models').at(-1)?.msg.page; // round 3, item 5: Systems → Models
 const panel = (title) => (missionPage()?.columns ?? []).flat().find((p) => p.title === title);
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1500);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
 
   // ---- carried over once: sidekick.json's model into state.json; sidekick.json keeps it no more
   await until(() => state().models?.chosen === 'claude-sonnet-5-5', 8000, 'the model carried into state.json');
@@ -172,7 +171,7 @@ try {
   tell({ type: 'menu', id: 'thinking:off' });
   await until(() => state().models.thinking === 'off', 5000, 'thinking off');
   tell({ type: 'menu', id: 'thinking:high' });
-  await sleep(500);
+  await log.settled();
   assert.equal(state().models.thinking, 'off', 'above the ceiling: refused');
   await log.has(/ thinking_refused \{"by":"menu"\}/);
   await request('Name a colour.');
@@ -223,8 +222,9 @@ try {
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), models: { ...state().models, chosen: 'claude-sonnet-5-5' } }));
   const d = readSettings(home);
   d.models.choices = ['claude-haiku-5-5', 'local'];
+  const seen = ((await log.settled()).match(/ settings_seen \{/g) ?? []).length;
   writeSettings(home, d);
-  await sleep(1500);
+  await log.waitFor((t) => (t.match(/ settings_seen \{/g) ?? []).length > seen, 10_000, 'the save seen');
   from = out.length;
   await request('Name a fruit.');
   assert.equal(anthropic.bodies.at(-1).model, 'claude-haiku-5-5');

@@ -15,12 +15,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, count } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A stand-in for Anthropic's messages API, streamed: the newest words choose the reply (text, tool calls, or both). */
 /** A stand-in for Anthropic's messages API, streamed: the newest words, or the newest tool result, choose the reply. */
@@ -87,8 +86,8 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
 const memFile = P.memoryFile;
-fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c_grant', text: 'Grant report', due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' },
-  ...[['c_lab1', 'Lab order'], ['c_lab2', 'Lab order'], ['c_dent', 'Dentist', true]].map(([id, text, priv]) => ({ id, text, due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', ...(priv ? { private: true } : {}) }))] }));
+fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c_grant', text: 'Grant report', due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' },
+  ...[['c_lab1', 'Lab order'], ['c_lab2', 'Lab order'], ['c_dent', 'Dentist', true]].map(([id, text, priv]) => ({ id, text, due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', ...(priv ? { private: true } : {}) }))] }));
 fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
@@ -123,8 +122,8 @@ const toolsOf = (raw) => (JSON.parse(raw).tools ?? []).map((t) => t.name ?? t.ty
 const descOf = (raw, name) => (JSON.parse(raw).tools ?? []).find((t) => t.name === name)?.description ?? '';
 const CORE = ['take_screenshot', 'read_window', 'open', 'show_day', 'list_commitments', 'remember_commitment', 'update_commitment', 'schedule_block', 'unschedule_block', 'move_block', 'show_list', 'write_note', 'search_notes', 'read_note', 'read_file', 'find_files', 'ask_pi', 'stop_pi', 'open_mission_control', 'close_mission_control', 'stand_down', 'review_day', 'whats_waiting', 'what_left', 'self_check'];
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1500);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
 
   // ---- a rare tool: looked up, then run through use_tool, shown, logged and counted as itself
   let from = await typed('which questions are pending');
@@ -141,7 +140,7 @@ try {
   await log.has(/ tool \{"turn":\d+,"id":"[^"]+","name":"show_pending",/);
   await log.has(/ tool_done \{"turn":\d+,"id":"[^"]+","name":"show_pending",/);
   assert.doesNotMatch(await log.settled(), /"name":"use_tool"/, 'never logged as use_tool');
-  { const st = state(), day = new Date().toLocaleDateString('en-CA');
+  { const st = state(), day = new Date(clock.now()).toLocaleDateString('en-CA');
     assert.equal(st.toolUse.show_pending.model, 1); assert.equal(st.toolUse.more_tools.model, 1); assert.equal(st.toolUse.use_tool, undefined, 'counted as its tool');
     assert.deepEqual(st.toolDays[day], { calls: 2, tools: { more_tools: 1, show_pending: 1 } }); assert.equal(st.toolSince, day); }
   const sessionFile = () => { const d = P.conversations; return JSON.parse(fs.readFileSync(path.join(d, fs.readdirSync(d).filter((n) => /^\d{8}-\d{6}-[a-z0-9]{6}\.json$/.test(n)).sort().at(-1)), 'utf8')); };
@@ -165,7 +164,7 @@ try {
   from = await typed('anything new');
   await waitFor((t) => done(t, 4), 20_000, 'the request');
   assert.deepEqual(toolsOf(anthropic.bodies.at(-1)), first, 'unchanged during the conversation');
-  tell({ type: 'menu', id: 'new' }); await sleep(800);
+  tell({ type: 'menu', id: 'new' }); await log.settled();
   from = await typed('anything new');
   await waitFor((t) => done(t, 5), 20_000, 'the request');
   const now = toolsOf(anthropic.bodies.at(-1));
@@ -173,7 +172,7 @@ try {
   assert.doesNotMatch(descOf(anthropic.bodies.at(-1), 'more_tools'), /draw \(/);
   assert.deepEqual(sessionFile().core, [...CORE, 'draw']);
   // what was sent, on the Tools page
-  tell({ type: 'mission_open', page: 'systems', tab: 'tools' }); await sleep(1000); // round 3, item 5: Systems → Tools
+  tell({ type: 'mission_open', page: 'systems', tab: 'tools' }); await log.settled(); // round 3, item 5: Systems → Tools
   const tp = out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.tab === 'tools').at(-1)?.msg.page;
   assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[0].v, /^28 tools, about [\d,]+ tokens$/);
   assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[1].v, /^19 tools, about [\d,]+ tokens$/);
@@ -197,7 +196,7 @@ try {
   console.log('the core set and the look-up, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }
