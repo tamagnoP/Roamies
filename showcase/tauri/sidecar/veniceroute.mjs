@@ -60,8 +60,9 @@ export function createVeniceRoute({ venice, settings, userName = 'the user', too
     const texts = { fileTexts: 0, fileChars: 0, noteTexts: 0, noteChars: 0 }, turn = `venice-${++turns}`;
     const count = (kind, chars) => { if (kind === 'file' || kind === 'note') { texts[`${kind}Texts`]++; texts[`${kind}Chars`] += Math.max(0, Math.round(chars) || 0); } };
     const taken = () => { const t = { ...texts }; for (const k of Object.keys(texts)) texts[k] = 0; return t; };
-    // No seePrivate: the tools leave private items out, as they do for Claude; what they give back is hidden again.
-    const call = (name) => { const t = tool(name); return t ? { execute: async (a, ctx) => hideResult(await paused(() => t.execute(a, { ...ctx, signal, heard: said, turn, count }))) } : null; };
+    // No seePrivate: the tools leave private items out, as they do for Claude; what they give back is hidden again. A
+    // file's text: the local route's smaller part (local: limits.localFileChars), the less sent the better.
+    const call = (name) => { const t = tool(name); return t ? { execute: async (a, ctx) => hideResult(await paused(() => t.execute(a, { ...ctx, signal, local: true, heard: said, turn, count }))) } : null; };
     const blockLine = (name) => async (a) => { const text = hide(String(await paused(() => tool(name).execute(a, { signal })) ?? '')); return { text, say: plain(text) }; };
     const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => hide(await readDaily()), now, said: () => said, planOf, dueOf, choose: choose ? (q) => paused(() => choose(q)) : null });
     const hours = { dayStart: s.calendar.dayStart, dayEnd: s.calendar.dayEnd };

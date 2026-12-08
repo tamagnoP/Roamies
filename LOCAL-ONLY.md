@@ -3056,7 +3056,8 @@ requests go through the local route's code layer (`veniceroute.mjs`).
   - Masking at the door (guarantee 9): words on the list swapped for stand-ins in all that is sent, and back before
     anything is shown, said or passed to a tool.
   - No private item: the to-dos and blocks given to it leave them out, the tools run without `seePrivate` (as Claude's
-    do), and tool results and the daily note have private titles replaced. A to-do code picked that is private is
+    do), and tool results and the daily note have private titles replaced. A file's text is the local route's smaller
+    part (`limits.localFileChars`). A to-do code picked that is private is
     refused ("That to-do is private, so it isn't sent to Venice.").
   - Its own history, never the local route's (which holds private exchanges) and never Claude's conversation.
   - Its reply tagged "Venice"; a ledger line per model call (provider venice, the model, tokens, swaps, the level it

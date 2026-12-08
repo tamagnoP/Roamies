@@ -220,6 +220,7 @@ assert.match(sk, /if \(route === 'venice'\) \{[^\n]*return venicePrompt\(/);
 assert.match(sk, /\? 'skip' : 'claude'; \/\/ round 3, item 3, step 4: an instruction of the app's isn't sent to Venice either/);
 assert.match(sk, /if \(veniceWas\) \{ const v = venice\.stored\(\); if \(!v \|\| Date\.now\(\) - v\.at >= LIST_MAX_AGE_MS\) veniceList\('start'\);/, 'started with venice.use on and no list from the last day: read once');
 assert.equal((sk.match(/keychain\.(?:get|set|delete)\(/g) ?? []).length, 3, 'the Keychain: read, saved and forgotten in one place each');
+assert.match(read('veniceroute.mjs'), /t\.execute\(a, \{ \.\.\.ctx, signal, local: true, heard: said, turn, count \}\)/, 'no seePrivate; a file\'s text in the smaller part');
 for (const f of ['venice.mjs', 'veniceroute.mjs']) assert.doesNotMatch(read(f), /console\.(?:log|error)\([^)]*key/i, `${f}: the key is never printed`);
 assert.doesNotMatch(read('venice.mjs'), /\bcharacter_slug\b|enable_e2ee/, 'no persona of Venice\'s, and E2EE not switched on');
 console.log('Venice by API key (round 3, item 3, step 4): passed');
