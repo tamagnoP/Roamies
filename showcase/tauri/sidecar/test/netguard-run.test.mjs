@@ -20,12 +20,14 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { errText, keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const NO_SP_PORT = new URL('./nospport.mjs', import.meta.url).pathname;
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 3 * 60_000) await sleep(left + 30_000); }
 
 /** A stand-in for Anthropic's messages API: tool calls for the first request (see_photo, then draw), text after. */
 async function anthropicStandIn() {
@@ -83,20 +85,20 @@ function makeHome(anthropicPort, localPort) {
   const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin');
   fs.mkdirSync(tmp); fs.mkdirSync(bin);
   for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "$@" >> ${JSON.stringify(path.join(home, 'opened.txt'))}\n`, { mode: 0o755 });
-  const dir = path.join(home, 'Documents', 'roamies-pi');
-  fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+  const P = runPlaces(home), dir = P.state;
+  fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
   const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
     import { AuthStorage } from '@kenkaiiii/gg-core';
-    import { settingsDefaults } from './pi.mjs';
+    import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
     await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropicPort}' });
     const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
     d.tools.core.push('see_photo', 'draw'); /* round 2, item 3: the stand-in calls them directly */ d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false;
     d.local.address = 'http://127.0.0.1:${localPort}/v1'; d.local.model = 'stand-in'; d.local.whenOffline = true; d.local.confirmChanges = false;
-    fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+    writeSettings(os.homedir(), d);
   `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-  fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: true, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+  fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: true, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
   return { home, env };
 }
 
@@ -106,7 +108,7 @@ function start(home, env, script = 'sidekick.mjs', cwd = SIDECAR, pre = []) {
   readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } out.push(m); });
   const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
   const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
-  const log = activityLog(path.join(home, '.gg', 'sidekick'));
+  const log = activityLog(P.records);
   const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
   const typed = async (text) => {
     const from = out.length;

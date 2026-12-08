@@ -19,8 +19,11 @@ import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TOKEN = 'Md'.repeat(16);
 
@@ -68,29 +71,28 @@ const spDir = path.join(home, 'Library', 'Application Support', 'superProductivi
 fs.writeFileSync(path.join(spDir, 'local-rest-api-token'), `${TOKEN}\n`, { mode: 0o600 });
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: String(sp.port) };
 const anthropic = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
-const settingsFile = path.join(dir, 'settings.json');
+const P = runPlaces(home), dir = P.state;
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.sandbox = false; Object.assign(d.calendar, { syncSeconds: 3600, reviewAt: '', lunch: [], dayStart: '09:00', dayEnd: '18:00' });
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
   d.local.address = '${local.address}'; d.local.whenOffline = false;
   d.models = { choices: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'local'], default: 'claude-haiku-5-5', thinking: 'low', thinkingCeiling: 'medium', thinkingEffort: 'high' };
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [] }));
-const configFile = path.join(home, '.gg', 'sidekick.json');
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [] }));
+const configFile = P.appFile;
 fs.writeFileSync(configFile, JSON.stringify({ model: 'claude-sonnet-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -99,9 +101,9 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text).join(' ');
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-const L = ledgerOf(path.join(home, '.gg', 'sidekick'));
+const L = ledgerOf(P.records);
 const lastRequest = async () => (await L.settled()).filter((l) => l.kind === 'request').at(-1);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const until = async (ok, ms, what) => { const end = Date.now() + ms; while (Date.now() < end) { if (ok()) return; await sleep(100); } assert.fail(`waited for ${what}`); };
@@ -219,9 +221,9 @@ try {
 
   // ---- a choice settings.json no longer lists: the default, said once
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), models: { ...state().models, chosen: 'claude-sonnet-5-5' } }));
-  const d = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+  const d = readSettings(home);
   d.models.choices = ['claude-haiku-5-5', 'local'];
-  fs.writeFileSync(settingsFile, JSON.stringify(d, null, 2));
+  writeSettings(home, d);
   await sleep(1500);
   from = out.length;
   await request('Name a fruit.');

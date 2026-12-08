@@ -19,33 +19,35 @@ import { startModel } from '../bench/fake-model.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'local-run-')));
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 process.env.DUMP_BODY = '1'; // the stand-in keeps what each request held, to check no private word is in it
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r), answer: (t) => (/What is open today\?/.test(t) ? 'Two to-dos are open, sir, none of them due today.' : /How is the weather\?/.test(t) ? 'Mild and dry.' : null) });
 const local = await startFakeLocal();
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });
 fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${model.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.local.address = '${local.address}'; d.measureRequests = true;
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
+fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
 
 const out = [];
 let side = null, net = true;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
 function start() {
-  side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+  side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => {
     let m; try { m = JSON.parse(l); } catch { return; }
     out.push({ at: Date.now(), m });
@@ -54,9 +56,9 @@ function start() {
 }
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
+const ledger = ledgerOf(P.records);
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -132,7 +134,7 @@ try {
   from = out.length;
   await typed('Remind me in 2 hours to call the clinic.');
   await waitFor(() => said(from, /remind you to call the clinic/), 10_000, 'the private reminder');
-  const mem = JSON.parse(fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8'));
+  const mem = JSON.parse(fs.readFileSync(P.memoryFile, 'utf8'));
   assert.equal(mem.commitments.find((c) => /clinic/.test(c.text)).private, true, 'the private mark, in memory.json');
 
   // a restart keeps the mode

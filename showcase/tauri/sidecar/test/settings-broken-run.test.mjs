@@ -17,44 +17,46 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, settingsFileOf, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Midnight would start a new day mid-run: a run that would cross it waits.
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 4 * 60_000) await sleep(left + 30_000); }
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'settings-broken-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp); // its own temporary folder: a killed sidecar's voice files stay here
 const { startModel } = await import('../bench/fake-model.mjs');
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r) });
-const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings/voice-and-persona.json');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
+const P = runPlaces(home), dir = P.state, file = settingsFileOf(home, 'privacy'), piFile = settingsFileOf(home, 'pi'), voiceFile = settingsFileOf(home, 'voice-and-persona');
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });
 fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${model.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = '';
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'good.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d); // round 3, item 4: the 8 files; privacy.json is the one broken
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-const good = fs.readFileSync(path.join(dir, 'good.json'), 'utf8');
+const good = fs.readFileSync(file, 'utf8'), goodPi = fs.readFileSync(piFile, 'utf8'), goodVoice = fs.readFileSync(voiceFile, 'utf8');
 // his fault: a comma after the last entry of a list, so the closing bracket comes straight after it
 const comma = good.replace('"Messages"\n', '"Messages",\n');
 assert.notEqual(comma, good);
 const commaAt = (() => { const lines = comma.split('\n'), i = lines.findIndex((l) => l.includes('"Messages",')); return { line: i + 2, column: lines[i + 1].indexOf(']') + 1 }; })();
-const LINE = `Your settings file isn't valid JSON: line ${commaAt.line}, column ${commaAt.column}, in ~/Documents/roamies-pi/settings.json. There's a stray comma just before it. I won't act on requests until it's fixed.`;
+const LINE = `Your settings file isn't valid JSON: line ${commaAt.line}, column ${commaAt.column}, in ~/Roamies/settings/privacy.json. There's a stray comma just before it. I won't act on requests until it's fixed.`;
 fs.writeFileSync(file, comma);
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
 const dueAt = Date.now() + 40_000;
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, commitments: [{ id: 'c1', text: 'Call the dentist', due: dueAt, createdAt: Date.now(), status: 'open', remindedAt: null, kind: 'reminder' }], facts: [] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'classic', replies: 'text' }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, commitments: [{ id: 'c1', text: 'Call the dentist', due: dueAt, createdAt: Date.now(), status: 'open', remindedAt: null, kind: 'reminder' }], facts: [] }));
+fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'classic', replies: 'text' }));
 
 const out = [];
 let side = null;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push({ at: Date.now(), m });
@@ -62,7 +64,7 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => ({ at: o.at, ...o.m.msg }));
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
-const activity = activityLog(path.join(home, '.gg', 'sidekick'));
+const activity = activityLog(P.records);
 const waitFor = (ok, ms, what) => activity.waitFor(ok, ms, what);
 const spokenSince = (t, logFrom) => t.slice(logFrom).match(/ speech_first_audio \{"id":"s\d+","voice":"mac","ms":\d+\}/g)?.length ?? 0; // heard: its first audio reached the page
 const SPEAKS = process.platform === 'darwin'; // the Mac's own voice
@@ -124,8 +126,8 @@ try {
   // saved with a wrong value in a setting that protects something: the line, naming it, once, within a few seconds
   from = out.length;
   const t1 = Date.now();
-  fs.writeFileSync(file, good.replace('"sandbox": true', '"sandbox": "no"'));
-  const SANDBOX = 'Your settings file has a wrong value, in ~/Documents/roamies-pi/settings/pi.json: sandbox should be true or false. I won\'t act on requests until it\'s fixed.';
+  fs.writeFileSync(file, good); fs.writeFileSync(piFile, goodPi.replace('"sandbox": true', '"sandbox": "no"'));
+  const SANDBOX = 'Your settings file has a wrong value, in ~/Roamies/settings/pi.json: sandbox should be true or false. I won\'t act on requests until it\'s fixed.';
   await waitFor(() => said(from).includes(SANDBOX), 5000, 'the line after the save');
   const watchMs = page(from).find((m) => m.kind === 'say' && m.text === SANDBOX).at - t1;
   await sleep(4000);
@@ -136,7 +138,7 @@ try {
 
   // mended: said once; then a request is answered by the provider
   from = out.length;
-  fs.writeFileSync(file, good);
+  fs.writeFileSync(piFile, goodPi);
   await waitFor(() => said(from).includes('Your settings can be read again.'), 5000, 'mended, said');
   await sleep(3000);
   assert.equal(said(from).filter((t) => t === 'Your settings can be read again.').length, 1, 'once');
@@ -147,7 +149,7 @@ try {
 
   // a wrong value in a setting that protects nothing: nothing said, and requests go on
   from = out.length;
-  fs.writeFileSync(file, good.replace('"closingReply": "Any time."', '"closingReply": ""'));
+  fs.writeFileSync(voiceFile, goodVoice.replace('"closingReply": "Any time."', '"closingReply": ""'));
   await sleep(5000);
   assert.deepEqual(said(from), [], 'a save that leaves it usable says nothing');
   const before = provider.length;

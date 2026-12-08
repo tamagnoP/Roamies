@@ -20,27 +20,28 @@ import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
 import { activityLog, fileOf } from './runlog.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock();
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'quiet-run-')));
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
-const dir = path.join(home, 'Documents', 'roamies-pi');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
+const P = runPlaces(home), dir = P.state;
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });
 fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.speaking.perHour = 1; d.selfCheck.on = false; // feature 42's timer, off: clock-driven (LESSONS.md)
   d.limits.ownQuestionGapSeconds = 0; // round 3, item 1: its questions right after start-up (the gap is flow.test.mjs's)
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
 const T = clock.now(), DUE = { c1: T + 15 * 60_000, c3: T + 30 * 60_000, c4: T + 45 * 60_000 }; // all within the hour of the budget
 const todo = (id, text, due) => ({ id, text, due, createdAt: T, status: 'open', remindedAt: null, kind: 'commitment' });
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, commitments: [todo('c1', 'Call the dentist', DUE.c1), todo('c3', 'Book the lab', DUE.c3), todo('c4', 'Send the forms', DUE.c4)], facts: [] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, commitments: [todo('c1', 'Call the dentist', DUE.c1), todo('c3', 'Book the lab', DUE.c3), todo('c4', 'Send the forms', DUE.c4)], facts: [] }));
+fs.writeFileSync(P.appFile, JSON.stringify({ sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
 
 const out = [];
 let side = null, presence = { idle: 1, mic: false };
@@ -52,9 +53,9 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
   if (m.type === 'ui' && m.msg?.kind === 'speech' && m.msg.mark) tell({ type: 'speech_mark', mark: m.msg.mark }); // the page has played it
 });
 const shellBeat = setInterval(() => tell({ type: 'presence', ...presence }), 3000); // as presence.rs sends it
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
-const todoNow = (id) => JSON.parse(fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8')).commitments.find((c) => c.id === id);
+const todoNow = (id) => JSON.parse(fs.readFileSync(P.memoryFile, 'utf8')).commitments.find((c) => c.id === id);
 const count = () => page().filter((m) => m.kind === 'queue').at(-1)?.n;
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const asked = (from, start) => page(from).find((m) => m.kind === 'ask' && String(m.placeholder ?? '').startsWith(start));
@@ -129,7 +130,7 @@ try {
   await log.has(lineWaits ? / quiet_given \{"by":"exchange","items":3,"left":0,"stale":0\}\n/ : / quiet_given \{"by":"exchange","items":2,"left":0,"stale":0\}\n/);
   await log.has(/ checkin \{"how":"due","answer":"still"\}\n/);
   await waitFor(() => count() === 0, 5000, 'the count is gone');
-  const note = fileOf(() => fs.readFileSync(path.join(home, 'Documents', 'roamies-vault', 'Daily', `${clock.dayKey()}.md`), 'utf8'), 'the daily note');
+  const note = fileOf(() => fs.readFileSync(path.join(P.vault, 'Daily', `${clock.dayKey()}.md`), 'utf8'), 'the daily note');
   await note.has(/- \d\d:\d\d Check-in: Book the lab: still on it\n/, 'the still line');
   await note.has(/Done: Call the dentist/, 'the Done line', ticks(30));
   assert.doesNotMatch(await log.settled(), /dentist|Book the lab|Send the forms|anything waiting|still on it/i, 'no titles or words in the log');

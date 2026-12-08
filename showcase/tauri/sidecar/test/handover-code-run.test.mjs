@@ -14,8 +14,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Not across 04:00, when the day turns (the old conversation is two days old either way).
 { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (m >= 235 && m < 242) await sleep((242 - m) * 60_000); }
@@ -58,30 +61,30 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'handover-cod
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const anthropic = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi'), sideDir = path.join(home, '.gg', 'sidekick');
-fs.mkdirSync(path.join(sideDir, 'sessions'), { recursive: true }); fs.mkdirSync(path.join(dir, 'log'), { recursive: true });
+const P = runPlaces(home), dir = P.state, sideDir = P.records;
+fs.mkdirSync(P.conversations, { recursive: true }); fs.mkdirSync(P.piRecords, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   import { newSession } from './store.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.briefings = {}; // clock-driven, off (LESSONS.md)
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false;
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
   const s = newSession('anthropic', 'claude-haiku-5-5'), old = Date.now() - 2 * 864e5;
   s.startedAt = old; s.lastActiveAt = old;
   s.messages = [{ role: 'user', content: 'The poster goes to print on Monday.' }, { role: 'assistant', content: [{ type: 'text', text: 'Noted.' }] }];
   fs.writeFileSync(path.join(os.homedir(), '.gg', 'sidekick', 'sessions', s.id + '.json'), JSON.stringify(s));
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
-fs.writeFileSync(path.join(sideDir, 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [] }));
+fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -90,7 +93,7 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
-const activity = activityLog(sideDir);
+const activity = activityLog(P.records);
 const waitFor = (ok, ms, what) => activity.waitFor(ok, ms, what);
 async function typed(text) {
   const from = out.length;

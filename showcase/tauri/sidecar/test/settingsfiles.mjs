@@ -49,3 +49,10 @@ export function currentSettings(home) {
   const any = Object.keys(SETTINGS_FILES).some((k) => fs.existsSync(path.join(dir, `${k}.json`)));
   return any ? readSettings(home) : settingsDefaults(home);
 }
+/** A run test's throwaway home: ~/.gg (the sign-in's place, which stays there) and the root's folders the test
+ *  writes into before the sidecar starts (state, memory, conversations, records, pi's records). → its places. */
+export function runPlaces(home) {
+  const P = placesIn(home);
+  for (const d of [path.join(home, '.gg'), P.state, P.memory, P.conversations, P.records, P.piRecords]) fs.mkdirSync(d, { recursive: true });
+  return P;
+}

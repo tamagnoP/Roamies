@@ -19,10 +19,12 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 4 * 60_000) await sleep(left + 30_000); }
 const TOKEN = 'Cq'.repeat(16);
 
 /** A stand-in Super Productivity: only the requests calendar.mjs makes. */
@@ -104,28 +106,28 @@ const spDir = path.join(home, 'Library', 'Application Support', 'superProductivi
 fs.writeFileSync(path.join(spDir, 'local-rest-api-token'), `${TOKEN}\n`, { mode: 0o600 });
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: String(sp.port) };
 const anthropic = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+const P = runPlaces(home), dir = P.state;
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.sandbox = false; Object.assign(d.calendar, { syncSeconds: 3600, reviewAt: '', lunch: [], dayStart: '09:00', dayEnd: '18:00' });
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-const memFile = path.join(home, '.gg', 'sidekick', 'memory.json');
+const memFile = P.memoryFile;
 const t0 = new Date();
 const C = (id, text, more = {}) => ({ id, text, due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', ...more });
 fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [C('c_gr', 'Grant report draft'), C('c_th', 'Thesis chapter 2'), C('c_bu', 'Budget review')] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -135,7 +137,7 @@ const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const shownText = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const asks = (from) => page(from).filter((m) => m.kind === 'ask' && !m.bar);
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
 const blocks = () => { const c = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).calendar ?? {}, o = {}; for (const a of c.actions ?? []) o[a.todo] = { start: a.start, minutes: a.minutes }; for (const [id, l] of Object.entries(c.links ?? {})) if (l.local?.start != null) o[id] = { start: l.local.start, minutes: l.local.minutes }; return o; };
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
@@ -222,7 +224,7 @@ try {
   await sleep(1500);
 
   // ---- claude.confirmChanges false: no yes, code's times, code's line
-  { const f = path.join(dir, 'settings/models.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); assert.equal(d.claude.confirmChanges, true, 'true by default'); d.claude.confirmChanges = false; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
+  { const d = readSettings(home); assert.equal(d.claude.confirmChanges, true, 'true by default'); d.claude.confirmChanges = false; writeSettings(home, d); }
   await sleep(1200);
   const n6 = anthropic.bodies.length;
   from = await typed('Could you find two hours on Friday at 10 for the thesis chapter 2, it matters');
@@ -241,7 +243,7 @@ try {
   assert.equal(anthropic.bodies.length, n7 + 1, 'no second model call');
 
   // ---- the owner, 2026-12-05 (the fixes after round 2's end-to-end pass); confirmChanges back on
-  { const f = path.join(dir, 'settings/models.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.claude.confirmChanges = true; d.limits.questionSeconds = 30; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
+  { const d = readSettings(home); d.claude.confirmChanges = true; d.limits.questionSeconds = 30; writeSettings(home, d); }
   await sleep(1200);
   // a bare number: "At 5, or for 5 minutes?" first, with buttons; "At 5" places 17:00 from his sentence; then the yes
   from = await typed('Actually make the grant one 5.');
@@ -292,7 +294,7 @@ try {
   // ---- round 3, item 2: claude.wordQuestions. On (the default): the change tools have the field ask, the bubble keeps
   // code's question, and the model's sentence is said only when code's checks pass (question_worded). Off: no field.
   const schemaOf = (body, name) => (JSON.parse(body).tools ?? []).find((t) => t.name === name)?.input_schema ?? null;
-  { const d = JSON.parse(fs.readFileSync(path.join(dir, 'settings/models.json'), 'utf8')); assert.equal(d.claude.wordQuestions, true, 'true by default'); }
+  { const d = readSettings(home); assert.equal(d.claude.wordQuestions, true, 'true by default'); }
   from = await typed('Word it: an hour for the grant report draft tomorrow at 3.');
   await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
   assert.match(schemaOf(anthropic.bodies.at(-1), 'schedule_block')?.properties?.ask?.description ?? '', /^How you would ask him for a yes to exactly this call/, 'on: the field, in what is sent');
@@ -309,7 +311,7 @@ try {
   tell({ type: 'answer', id: asks(from)[0].id, text: 'no' }); asks(from)[0].done = true;
   await waitFor(() => /Nothing was changed\./.test(shownText(from)), 10_000, 'nothing changed');
   await sleep(1000);
-  { const f = path.join(dir, 'settings/models.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.claude.wordQuestions = false; fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`); }
+  { const d = readSettings(home); d.claude.wordQuestions = false; writeSettings(home, d); }
   await sleep(1200);
   tell({ type: 'menu', id: 'new' }); await sleep(1000); // as tools.core: the tool list is the conversation's, so from the next one
   const n11 = anthropic.bodies.length;

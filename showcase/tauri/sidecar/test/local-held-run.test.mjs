@@ -19,10 +19,12 @@ import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, count } from './runlog.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 4 * 60_000) await sleep(left + 30_000); }
 const TOKEN = 'Lh'.repeat(16);
 
 function startSP() {
@@ -73,32 +75,32 @@ async function phase(way) {
   const runs = () => (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
   const reached = () => (way === 'program' ? runs().length : anthropic.hits.length);
   const sideReached = () => (way === 'program' ? runs().filter((r) => /pick out what to remember/.test(r.system)).length : anthropic.hits.filter((h) => h.side).length);
-  const dir = path.join(home, 'Documents', 'roamies-pi');
-  fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+  const P = runPlaces(home), dir = P.state;
+  fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
     import { AuthStorage } from '@kenkaiiii/gg-core';
-    import { settingsDefaults } from './pi.mjs';
+    import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
     await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
     const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
     d.voiceEngine = 'system'; d.sandbox = false; Object.assign(d.calendar, { syncSeconds: 3600, reviewAt: '', lunch: [], dayStart: '09:00', dayEnd: '18:00' });
     d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
     d.local.address = '${local.address}'; d.local.whenOffline = false;
     d.models = { choices: ['claude-haiku-5-5', 'local'], default: 'claude-haiku-5-5', thinking: 'low', thinkingCeiling: 'high', thinkingEffort: 'medium' };
-    fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+    writeSettings(os.homedir(), d);
   `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-  fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [] }));
-  fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+  fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [] }));
+  fs.writeFileSync(P.appFile, JSON.stringify({ sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
   const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-  const log = activityLog(path.join(home, '.gg', 'sidekick'));
+  const log = activityLog(P.records);
 
   let side = null, out = [], timer = null;
   const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
   const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
   function launch() {
     out = [];
-    side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+    side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
     readline.createInterface({ input: side.stdout }).on('line', (l) => {
       let m; try { m = JSON.parse(l); } catch { return; }
       out.push(m);

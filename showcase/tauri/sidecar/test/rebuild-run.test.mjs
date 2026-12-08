@@ -10,8 +10,10 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rebuild-run-')));
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
@@ -29,9 +31,9 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   const { project } = loadSettings(os.homedir());
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ pending: [{ id: 'qkept1', at: new Date().toISOString(), kind: 'handoff', brief: 'For pi, read only: list the files here', data: { prompt: 'List the files here.', mode: 'read', followUp: false, project } }] }));
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
+fs.writeFileSync(P.appFile, JSON.stringify({ sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
 
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
@@ -39,7 +41,7 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
   out.push({ at: Date.now(), m });
   if (m.type === 'ui' && m.msg?.kind === 'speech' && m.msg.mark) tell({ type: 'speech_mark', mark: m.msg.mark }); // the page has played it
 });
-const activity = activityLog(path.join(home, '.gg', 'sidekick'));
+const activity = activityLog(P.records);
 const keptQuestions = () => JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), 'utf8')).pending ?? [];
 const page = (from) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
 const asked = (from) => out.slice(from).find((o) => o.m.type === 'rebuild_overlays');
