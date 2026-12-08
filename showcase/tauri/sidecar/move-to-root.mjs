@@ -63,7 +63,7 @@ export function planMove(home = os.homedir()) {
   const step = (from, to, what) => { if (exists(from)) steps.push({ from, to, what }); };
   // the settings: read, split, values naming an old place given the new one
   const settingsFile = old('Documents', 'roamies-pi', 'settings.json');
-  let settings = null, values = [], extra = [];
+  let settings = null, values = [], found = [], homeless = [];
   if (exists(settingsFile)) {
     try { settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8')); } catch (e) { problems.push(`${tilde(settingsFile, home)} isn't valid JSON (${e.message.replace(/^.*?:\s*/, '')}). Fix it, then run this again.`); }
     if (settings && (typeof settings !== 'object' || Array.isArray(settings))) { problems.push(`${tilde(settingsFile, home)} doesn't hold one JSON object. Fix it, then run this again.`); settings = null; }
@@ -86,9 +86,11 @@ export function planMove(home = os.homedir()) {
       if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x, `${where}.${k}`)]));
       return v;
     };
+    // the owner, 2026-12-09: every top-level setting found is listed, and one with no file to go to stops the move
+    found = Object.keys(settings);
     for (const [name, v] of Object.entries(settings)) {
       const key = fileKeyOf(name);
-      if (!key) { extra.push(name); split['voice-and-persona'][name] = v; continue; }
+      if (!key) { homeless.push(name); continue; }
       split[key][name] = swap(v, name);
     }
     settings = split;
@@ -122,7 +124,14 @@ export function planMove(home = os.homedir()) {
   }
   const stays = [[old('.gg', 'auth.json'), 'the sign-in, shared with GG Coder (answer 7)'], [old('.gg', 'claude-code'), 'the claude program and its sign-in (answer 7)'], [old('.pi'), 'pi\'s own'], [old('Documents', 'roamies-reports'), 'not Roamies\' own']].filter(([p]) => exists(p));
   const sources = [pi, gg, vaultWas, ...['sidekick.json', 'sidekick.json.bak', 'sidekick.log', 'sidekick-voice.log', 'sidekick-guide.log'].map((n) => old('.gg', n))].filter(exists);
-  return { home, P, steps, settings, values, extra, unknown, junk, archived, stays, inTheWay, problems, sources, settingsFile: exists(settingsFile) ? settingsFile : null, priorRecords: exists(P.root) && !inTheWay.length ? P.root : null };
+  return { home, P, steps, settings, values, found, homeless, unknown, junk, archived, stays, inTheWay, problems, sources, settingsFile: exists(settingsFile) ? settingsFile : null, priorRecords: exists(P.root) && !inTheWay.length ? P.root : null };
+}
+
+/** The line that stops the dry run and the move: a setting in settings.json with no file to go to (the owner,
+ *  2026-12-09: the move never drops a setting). */
+export function homelessLine(plan) {
+  const n = plan.homeless, one = n.length === 1, names = n.map((x) => `"${x}"`).join(', ');
+  return `${one ? 'The setting' : 'The settings'} ${names} in ${tilde(plan.settingsFile, plan.home)} ${one ? 'has' : 'have'} no file to go to among the 8, so the move would drop ${one ? 'it' : 'them'}. Take ${one ? 'it' : 'them'} out of settings.json, or correct ${one ? 'its name' : 'their names'}, then run this again.`;
 }
 
 /** What the dry run says. */
@@ -133,9 +142,12 @@ export function describe(plan) {
   out.push('Moved (each by a rename, on this disk):');
   for (const s of plan.steps) { const m = measure(s.from); out.push(`  ${t(s.from)}  →  ${t(s.to)}   (${s.what}; ${m.files} ${m.files === 1 ? 'file' : 'files'}, ${size(m.bytes)})`); }
   if (plan.settings) {
-    out.push('', 'The settings: ~/Documents/roamies-pi/settings.json is written as 8 files in ~/Roamies/settings, each setting with its value unchanged:');
+    out.push('', `The settings: ${t(plan.settingsFile)} holds ${plan.found.length} top-level ${plan.found.length === 1 ? 'setting' : 'settings'}:`, `  ${plan.found.join(', ')}`);
+    if (plan.homeless.length) { out.push('', homelessLine(plan), '', 'The dry run stops here; nothing has been written.'); return out; }
+    out.push('', 'They are written as 8 files in ~/Roamies/settings, each setting with its value unchanged:');
     for (const [k, o] of Object.entries(plan.settings)) out.push(`  settings/${k}.json: ${Object.keys(o).length ? Object.keys(o).join(', ') : '(none of its settings: an empty file, so they take their defaults)'}`);
-    if (plan.extra.length) out.push(`  Not settings Roamies reads (kept in settings/voice-and-persona.json, as they were): ${plan.extra.join(', ')}`);
+    const placed = Object.values(plan.settings).reduce((n, o) => n + Object.keys(o).length, 0);
+    out.push(`  ${placed} of the ${plan.found.length} settings found are in a file, each in one; none is dropped.`);
     if (plan.values.length) { out.push('', 'Values that name an old place, given the new one:'); for (const v of plan.values) out.push(`  ${v.where}: ${v.was}  →  ${v.now}`); }
   }
   if (plan.archived.length || plan.junk.length) out.push('', `Kept only in the archive (Roamies makes them anew or never needs them): ${[...plan.archived, ...plan.junk].map(t).join(', ')}`);
@@ -239,7 +251,8 @@ export async function move({ home = os.homedir(), dryRun = false, ask = askLine,
     return 0;
   }
   const plan = planMove(home);
-  if (dryRun) { for (const l of describe(plan)) say(l); return 0; }
+  if (dryRun) { for (const l of describe(plan)) say(l); return plan.homeless.length ? 1 : 0; }
+  if (plan.homeless.length) { say(homelessLine(plan)); say('Nothing was changed.'); return 1; }
   if (!plan.sources.length && !plan.settingsFile) { say('There is nothing to move: no Roamies files from before are here.'); return 0; }
   if (plan.inTheWay.length || plan.problems.length) { for (const l of describe(plan).slice(-3)) say(l); return 1; }
   const total = plan.sources.reduce((n, p) => n + measure(p).bytes, 0), free = (() => { try { const s = fs.statfsSync(home); return s.bavail * s.bsize; } catch { return Infinity; } })();

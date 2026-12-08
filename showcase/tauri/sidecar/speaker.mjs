@@ -12,6 +12,7 @@
 // - Round 3, item 5: onSaid(id, sentence, neutral), when given, hears each sentence handed to a voice (the beats aside;
 //   neutral: company's line, said instead of the one shown), for Mission Control's "Last heard" (memory only).
 import { LocalVoice, RATE } from './localvoice.mjs';
+import { spokenFiles } from './paths.mjs'; // the owner, 2026-12-09: a settings file is said as "your models settings file"
 
 // One or two words each, so a beat never sounds canned; any of them must fit before a search, a page, the screen or a drawing.
 export const BEATS = [
@@ -88,7 +89,7 @@ export function createSpeaker({ emit, onProblem = () => {}, log = () => {}, MacV
     const id = `s${++seq}`, said = [];
     let ended = false, tries = 0, v = null, heard = false, done = false, beat = false, t0 = Date.now(), Impl = null, broken = false, screenedAny = false;
     const screened = new Set();
-    const put = (s, neutral = false, beatLine = false) => { said.push(s); v.say(s); if (!beatLine) onSaid?.(id, s, neutral); };
+    const put = (s0, neutral = false, beatLine = false) => { const s = spokenFiles(s0); said.push(s); v.say(s); if (!beatLine) onSaid?.(id, s, neutral); };
     const me = {
       id,
       say(s, k = kind) {

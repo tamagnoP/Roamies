@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SETTINGS_FILES, FILE_ABOUT, ROOT_NAME, MOVE_COMMAND, blockedInRoot, bothLine, fileKeyOf, makeRoot, newPathOf, oldPathLine, oldPlaces, oldThere, placesOf, rootOf, settingAt, settingFile, unmoved, unmovedLine } from '../paths.mjs';
+import { SETTINGS_FILES, FILE_ABOUT, ROOT_NAME, MOVE_COMMAND, blockedInRoot, bothLine, fileKeyOf, makeRoot, newPathOf, oldPathLine, oldPlaces, oldThere, placesOf, rootOf, settingAt, settingFile, spokenFiles, unmoved, unmovedLine } from '../paths.mjs';
 import { settingsDefaults, PROTECTING, protects, loadSettings, projectProblem, blockedPaths } from '../pi.mjs';
 import { SETTINGS_KEYS, OPENABLE } from '../mission.mjs';
 import { writeSettings, writeSettingsText, placesIn } from './settingsfiles.mjs';
@@ -163,5 +163,22 @@ delete process.env.ROAMIES_ROOT;
   const { OWN_FILES } = await import('../safety.mjs');
   for (const k of Object.keys(SETTINGS_FILES)) { assert.equal(OWN_FILES[`settings-${k}`], 'open'); assert.equal(OWN_FILES[`reference-${k}`], 'open'); assert.ok(OPENABLE.includes(`settings-${k}`)); }
   assert.equal(OWN_FILES.reference, 'reveal', 'the defaults folder is shown, not opened');
+}
+// ---- the owner, 2026-12-09: a settings file is said as "your models settings file"; the bubble and Mission Control
+// show the path
+{
+  const said = { 'voice-and-persona': 'your voice and persona settings file', listening: 'your listening settings file', day: 'your day settings file', privacy: 'your privacy settings file', pi: 'your pi settings file', models: 'your models settings file', limits: 'your limits settings file', measuring: 'your measuring settings file' };
+  for (const k of Object.keys(SETTINGS_FILES)) assert.equal(spokenFiles(`It is in settings/${k}.json.`), `It is in ${said[k]}.`, k);
+  assert.equal(spokenFiles('Your settings file has a wrong value, in ~/Roamies/settings/pi.json: allowActions belongs in settings/privacy.json, so the one here isn\'t used.'), 'Your settings file has a wrong value, in your pi settings file: allowActions belongs in your privacy settings file, so the one here isn\'t used.');
+  assert.equal(spokenFiles('In /var/folders/x/T/home/Roamies/settings/models.json, line 3.'), 'In your models settings file, line 3.', 'any root');
+  assert.equal(spokenFiles('The settings/day.json file is there. settings/limits.json too.'), 'Your day settings file is there. Your limits settings file too.');
+  assert.equal(spokenFiles('Open settings/pi.json.'), 'Open your pi settings file.');
+  assert.equal(spokenFiles('reference/models.json and mysettings/pi.json'), 'reference/models.json and mysettings/pi.json', 'only the settings files');
+  const { speakable } = await import('../speech.mjs');
+  assert.equal(speakable('The model is set in settings/models.json.'), 'The model is set in your models settings file.', 'a reply said');
+  const spk = read(path.join(SIDECAR, 'speaker.mjs')), side = read(path.join(SIDECAR, 'sidekick.mjs'));
+  assert.match(spk, /const put = \(s0, [^\n]*const s = spokenFiles\(s0\); said\.push\(s\); v\.say\(s\)/, 'every line handed to a voice');
+  assert.match(side, /function settingsSay\([^)]*\) \{\n  sayAsIs\(shown, mood\);\n  if \(!spoken \|\| !speech\.on\) return;\n  spoken = spokenFiles\(spoken\);/, 'settingsSay, before its sentences are split; the bubble shows the path');
+  assert.match(side, /function voiceLine\([^\n]*\n[^\n]*\n  if \(!asIs\)[^\n]*\n  text = spokenFiles\(text\);/, 'voiceLine, before its sentences are split');
 }
 console.log('one root and the settings files (round 3, item 4): passed');

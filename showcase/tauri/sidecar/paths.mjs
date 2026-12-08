@@ -51,6 +51,15 @@ export const shownFile = (key) => `settings/${key}.json`;
 export const settingFile = (name) => shownFile(fileKeyOf(name) ?? 'voice-and-persona');
 /** "models.choices in settings/models.json". */
 export const settingAt = (name) => `${name} in ${settingFile(name)}`;
+/** How a settings file is said (the owner, 2026-12-09): "your models settings file". */
+export const saidFile = (key) => `your ${key.replace(/-/g, ' ')} settings file`;
+const SAID_FILE = new RegExp(String.raw`(?:\b(the|your)\s+)?(?<![\w~/\\:.-])(?:[~\w.:\\/-]*[\\/])?settings[\\/](${Object.keys(SETTINGS_FILES).join('|')})\.json\b(?:\s+file\b)?`, 'gi');
+/** A line as it is said: each settings file it names ("settings/models.json", "~/Roamies/settings/pi.json", "the
+ *  settings/models.json file") said as "your models settings file"; the bubble and Mission Control keep the path. */
+export const spokenFiles = (text) => String(text ?? '').replace(SAID_FILE, (m, art, key, at, all) => {
+  const said = saidFile(key.toLowerCase()), start = art ? /^[A-Z]/.test(art) : /(?:^|[.!?]["'”’)]*\s+)$/.test(all.slice(0, at));
+  return start ? said.charAt(0).toUpperCase() + said.slice(1) : said;
+});
 
 /** The root: ~/Roamies. ROAMIES_ROOT moves it, for tests and benches only (the shell clears it in release builds). */
 export function rootOf(home = os.homedir()) {

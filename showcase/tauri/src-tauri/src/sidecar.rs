@@ -74,7 +74,8 @@ pub(crate) fn clean_env(cmd: &mut Command) -> &mut Command {
 fn sidecar_command(node: &std::path::Path, script: &std::path::Path, version: &str, hands: &str) -> Command {
     let mut cmd = Command::new(node);
     hide_console(&mut cmd);
-    cmd.arg(script).env("ROAMIES_VERSION", version).env("ROAMIES_HANDS", hands);
+    // ROAMIES_SHELL: the sidecar starts only when the shell runs it, or in a throwaway home (startgate.mjs; the owner, 2026-12-09).
+    cmd.arg(script).env("ROAMIES_VERSION", version).env("ROAMIES_HANDS", hands).env("ROAMIES_SHELL", "1");
     // Linux: "x11" or "wayland", for what the sidecar offers and how it words things (platform.mjs).
     #[cfg(target_os = "linux")]
     cmd.env("ROAMIES_SESSION", crate::linux::session().name()).env("ROAMIES_LAUNCH", crate::linux::launch_command());
@@ -254,6 +255,7 @@ mod tests {
             assert_eq!(has(k), cfg!(target_os = "linux"), "{k}: Linux only, set by the shell");
         }
         assert!(seen.lines().any(|l| l == "ROAMIES_VERSION=9.9.9") && seen.lines().any(|l| l == "ROAMIES_HANDS=/x/roamies-hands"));
+        assert!(seen.lines().any(|l| l == "ROAMIES_SHELL=1"), "the shell marks its own start of the sidecar (startgate.mjs)");
         assert!(seen.lines().any(|l| l == "ROAMIES_SAY_VOICE=Daniel"), "the rest passes through");
         // The helpers the shell starts go through the same function.
         let out = clean_env(&mut Command::new(env)).output().expect("env runs");

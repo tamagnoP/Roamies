@@ -135,7 +135,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    an address on its entry, checked before every request. The local model is reached only at `local.address` on
    127.0.0.1. Venice (feature 46) is reached by an API key only, at `https://api.venice.ai`, and only at `/api/v1/models` and
    `/api/v1/chat/completions`. The key is typed into a box the model never sees and kept in the macOS Keychain; it is
-   never in settings.json, a log, the ledger, or a request other than Venice's. Only a model that Venice's own list
+   never in a settings file, a log, the ledger, or a request other than Venice's. Only a model that Venice's own list
    marks private (`model_spec.privacy`) is used, checked before every request against a list read within the day; when
    that can't be checked, nothing is sent. Venice answers only when one of its models is the one chosen, never in place
    of another provider that failed, and never a request marked private, which goes to the local model alone. Adding an entry changes this guarantee and needs the owner's yes. Below the gate, a network guard in the

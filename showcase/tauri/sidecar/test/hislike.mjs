@@ -18,7 +18,6 @@ export function hisLikeHome(name, T) {
   d.mask = { people: ['Zorbina Quell'], organisations: ['Fennick Labs'], projects: [], other: [] };
   d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.briefings = {};
   delete d.measureRequests; // his file lacks one setting
-  d.voices = { jarvis: 'Daniel' }; // and one that is no longer read
   put('Documents/roamies-pi/settings.json', `${JSON.stringify(d, null, 2)}\n`);
   put('Documents/roamies-pi/settings.default.json', '{ "reference": "written by the old build" }\n');
   put('Documents/roamies-pi/settings.json.before-2026-12-08', '{ "his": "own copy" }\n');

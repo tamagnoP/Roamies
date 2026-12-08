@@ -114,7 +114,12 @@ try {
   for (const [from, to] of [['~/Documents/roamies-vault', '~/Roamies/vault'], ['~/Documents/roamies-pi/state.json', '~/Roamies/state/state.json'], ['~/Documents/roamies-pi/log', '~/Roamies/pi/records'], ['~/Documents/roamies-pi/workspace', '~/Roamies/pi/workspace'], ['~/.gg/sidekick/memory.json', '~/Roamies/memory/memory.json'], ['~/.gg/sidekick/sessions', '~/Roamies/conversations'], [OLD_ACTIVITY, '~/Roamies/records/activity'], ['~/.gg/sidekick.json', '~/Roamies/state/app.json'], ['~/.gg/sidekick.log', '~/Roamies/records/sidecar.log']]) {
     assert.match(dry, new RegExp(`  ${from.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}  →  ${to.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}   \\(`), `${from} → ${to}`);
   }
-  { const line = dry.split('\n').find((l) => l.startsWith('  settings/privacy.json: ')); for (const n of ['masking', 'mask', 'neverLook', 'allowActions']) assert.ok(line.split(/[:,] /).includes(n), `privacy.json holds ${n}`); } assert.match(dry, /Not settings Roamies reads \(kept in settings\/voice-and-persona\.json, as they were\): voices/);
+  { const line = dry.split('\n').find((l) => l.startsWith('  settings/privacy.json: ')); for (const n of ['masking', 'mask', 'neverLook', 'allowActions']) assert.ok(line.split(/[:,] /).includes(n), `privacy.json holds ${n}`); } { // the owner, 2026-12-09: every top-level setting found is listed, and each is in one file
+    const all = Object.keys(JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'settings.json'), 'utf8'))), lines = dry.split('\n'), at = lines.indexOf(`The settings: ~/Documents/roamies-pi/settings.json holds ${all.length} top-level settings:`);
+    assert.ok(at > 0, 'the settings found, counted'); assert.equal(lines[at + 1], `  ${all.join(', ')}`, 'every one listed, as in his file');
+    const inFiles = lines.filter((l) => /^  settings\/[a-z-]+\.json: /.test(l)).flatMap((l) => l.replace(/^  settings\/[a-z-]+\.json: /, '').split(', ')).filter((n) => !n.startsWith('('));
+    assert.deepEqual([...inFiles].sort(), [...all].sort(), 'each in exactly one file');
+    assert.ok(lines.includes(`  ${all.length} of the ${all.length} settings found are in a file, each in one; none is dropped.`)); }
   assert.match(dry, /  project: ~\/Documents\/roamies-pi\/workspace  →  ~\/Roamies\/pi\/workspace/); assert.match(dry, /  readOnly\[0\]: ~\/Documents\/roamies-vault\/Daily  →  ~\/Roamies\/vault\/Daily/);
   assert.match(dry, /~\/\.gg\/auth\.json \(the sign-in, shared with GG Coder \(answer 7\)\)/); assert.match(dry, /~\/Documents\/roamies-reports \(not Roamies' own\)/);
   assert.match(dry, /~\/Roamies is already there, with only the records of starts that were refused before the move/);
@@ -209,6 +214,23 @@ try {
     assert.equal(await move({ home: h, ask: async () => 'move', say, running: none }), 1);
     assert.match(said.join('\n'), /The vault is set to ~\/Documents, which holds more than notes, so it isn't moved/);
     assert.deepEqual(tree(h), t0, 'nothing changed');
+  }
+  { // the owner, 2026-12-09: a setting with no file to go to stops the dry run and the move; nothing is dropped
+    const h = hisLikeHome('homeless'), f = path.join(h, 'Documents', 'roamies-pi', 'settings.json'), s = JSON.parse(fs.readFileSync(f, 'utf8'));
+    s.voices = { jarvis: 'Daniel' }; fs.writeFileSync(f, JSON.stringify(s));
+    said.length = 0; const t0 = tree(h);
+    assert.equal(await move({ home: h, dryRun: true, say, running: none }), 1, 'the dry run stops');
+    const line = 'The setting "voices" in ~/Documents/roamies-pi/settings.json has no file to go to among the 8, so the move would drop it. Take it out of settings.json, or correct its name, then run this again.';
+    assert.ok(said.includes(`  ${Object.keys(s).join(', ')}`), 'every setting found is listed, voices among them');
+    assert.deepEqual(said.slice(-3), [line, '', 'The dry run stops here; nothing has been written.']);
+    assert.ok(!said.some((l) => /^  settings\/|^They are written/.test(l)), 'no split shown');
+    said.length = 0;
+    assert.equal(await move({ home: h, ask: async () => 'move', say, running: none }), 1, 'the move stops');
+    assert.deepEqual(said, [line, 'Nothing was changed.']);
+    assert.deepEqual(tree(h), t0, 'nothing changed');
+    s.voices2 = 1; fs.writeFileSync(f, JSON.stringify(s)); said.length = 0;
+    await move({ home: h, dryRun: true, say, running: none });
+    assert.match(said.at(-3), /^The settings "voices", "voices2" in ~\/Documents\/roamies-pi\/settings\.json have no file to go to among the 8, so the move would drop them\. Take them out of settings\.json, or correct their names, then run this again\.$/);
   }
   console.log('the move to ~/Roamies, rehearsed in homes built like his: passed');
 } finally {

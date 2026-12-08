@@ -5,6 +5,7 @@
 // in:  {type:'menu', id} {type:'answer', id, text} {type:'ui_ready'}
 // out: {type:'menu', items} {type:'ui', msg} {type:'overlays', ids}
 import * as netguard from './netguard.mjs'; // first: the network guard is in place before anything else loads (the owner, 2026-11-28 17:53)
+import './startcheck.mjs'; // second: an import of this file, or a run by hand in the real home, starts nothing (the owner, 2026-12-09)
 import { Agent } from '@kenkaiiii/gg-agent';
 import { ClaudeCodeAgent, SDK_TOOL_SHADOWED, closeSpare, isToolShadowWarning } from './claudecode.mjs';
 import { SAFE, checkDrawAction, checkLink, checkOwnOpen, checkReveal } from './safety.mjs';
@@ -45,7 +46,7 @@ import { createActivity } from './activity.mjs';
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
 import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, holdWrites, limitsFor, loadSettings, settingsDefaults, stateFolder, settingsProblem, referenceFile, macVoice } from './pi.mjs';
-import { FILE_ABOUT, MOVE_COMMAND, SETTINGS_FILES, placesOf, settingFile, settingsFileOf, unmoved } from './paths.mjs'; // round 3, item 4: one root
+import { FILE_ABOUT, MOVE_COMMAND, SETTINGS_FILES, placesOf, settingFile, settingsFileOf, spokenFiles, unmoved } from './paths.mjs'; // round 3, item 4: one root
 import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: the settings files that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
 import { leanTools } from './lean.mjs';
@@ -331,6 +332,7 @@ let settingsSpeech = Promise.resolve();
 function settingsSay(shown, spoken, mood = 'concerned', kind = 'reply') {
   sayAsIs(shown, mood);
   if (!spoken || !speech.on) return;
+  spoken = spokenFiles(spoken); // the owner, 2026-12-09: "your models settings file" said, settings/models.json shown
   settingsSpeech = settingsSpeech.then(() => {
     lineUntil = Date.now() + 1500 + spoken.length * 75;
     speech.setVoice('');
@@ -687,6 +689,7 @@ const { tools, hands, ink, nextTurn } = createTools({ // Local-only build: where
 function voiceLine(text, mark = false, asIs = false, kind = 'reply') { // kind: for company (company.mjs), 'neutral' said as it is
   if (!text || !VOICE_ON()) return null;
   if (!asIs) text = sir(text, { said: true }); // feature 21a: a line worded by the app carries the form of address, when the clock allows
+  text = spokenFiles(text); // the owner, 2026-12-09: "your models settings file" said, settings/models.json shown
   const parts = String(text).match(/[^.!?\n]+[.!?]*\s*/g) ?? [String(text)];
   if (turnVoice && !turnVoice.done) { for (const p of parts) turnVoice.say(p, kind); return mark ? turnVoice.mark() : null; }
   lineUntil = Date.now() + 1500 + String(text).length * 75; // roughly how long it takes to say: sync lines wait for it (calQuiet)

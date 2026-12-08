@@ -274,7 +274,9 @@ isn't there means its settings take their defaults (copy one from `~/Roamies/ref
 - **A missing file**: its settings take their defaults; a protecting setting that was there before gets the notice
   that it was taken out.
 - **Saves are picked up** in all 8 files, as one `settings.json` was.
-- **Lines name the file**: "models.choices in settings/models.json". A value that names a place from before the move
+- **Lines name the file**: "models.choices in settings/models.json". Said aloud, a settings file is "your models
+  settings file" (and so on for each file); the bubble and Mission Control show the path, `settings/models.json`
+  (`spokenFiles` in `paths.mjs`, on every line handed to a voice; the owner, 2026-12-09). A value that names a place from before the move
   is a wrong value: "project names ~/Documents/roamies-pi/workspace, from before the move; it is
   ~/Roamies/pi/workspace now."
 - **Mission Control, Settings → Files** has one row per file: what it covers, its state ("in use", "in use; 3
@@ -304,7 +306,9 @@ an old place that is still there gets a notice ("… is from before the move and
 - It stops if Roamies, pi or a test run of Roamies is going ("Quit Roamies first."); the dry run goes on, and says
   what has to stop before the move.
 - **The dry run writes nothing.** It lists each place, its old path, its new path, its size and how many files it
-  holds; the settings split, file by file; each value that names an old place, with its new value; what is kept only
+  holds; every top-level setting found in `settings.json`, and the settings split, file by file (a setting with no
+  file to go to stops the dry run and the move with a plain line naming it, so none is ever dropped; the owner,
+  2026-12-09); each value that names an old place, with its new value; what is kept only
   in the archive; what isn't Roamies' own (kept as it was in `~/Roamies/from-before-the-move`); what stays; and
   anything in the way.
 - **The move** asks you to type `move`. First one archive, `~/Roamies-backup-<date>-<time>.tar`, only you can open,
@@ -331,6 +335,17 @@ an old place that is still there gets a notice ("… is from before the move and
 - Guarantee 7: "**pi is never started in `~/Roamies` or in any folder inside it but `~/Roamies/pi/workspace`**, or in
   any folder containing `~/Roamies`."
 - Guarantee 11, the chooser: "listed in `settings/models.json` (`models.choices`)"; the rest word for word.
+- Guarantee 12, Venice's key: "never in a settings file, a log, the ledger, or a request other than Venice's" (was
+  "never in settings.json"; the owner, 2026-12-09).
+
+**The sidecar starts only as the app's program** (`startgate.mjs`, `startcheck.mjs`; the owner, 2026-12-09, after it
+was started in his real home by an import, LESSONS.md). `sidekick.mjs` loads the check second, after the network
+guard, before any other module. Importing `sidekick.mjs` starts nothing, reads nothing and writes nothing: the import
+fails with a line saying so. Run as a program, it starts when the shell runs it (the shell sets `ROAMIES_SHELL=1`), or
+in a throwaway home, as the tests and benches run it (`HOME` another folder than the account's own home folder, and
+`ROAMIES_ROOT`, if set, outside the home folder or inside that throwaway home or the temporary folder); otherwise it
+prints why and exits. `test/startgate.test.mjs` imports it in homes that look real, before and after the move, and
+checks that nothing in them changed.
 
 **A new Mac**: there is nothing to move; Roamies makes `~/Roamies` and its own folders, never a settings file.
 **Bringing your data from another Mac**: copy `~/Roamies`.
