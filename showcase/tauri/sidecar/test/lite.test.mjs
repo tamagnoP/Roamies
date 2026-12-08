@@ -54,6 +54,14 @@ const PLAN = [{ todo: 'k3f9', title: 'Budget review', start: at(25, 10), minutes
   await go('Schedule 45 minutes for the grant report draft tomorrow at 11.', 'schedule_block', { todo: 'grant report draft' });
   assert.deepEqual(seen.pop(), ['schedule_block', { todo: 'p2x7', date: 'tomorrow', start: '11:00', minutes: 45 }]);
   assert.deepEqual(await go('Book the thesis chapter for Friday.', 'schedule_block', { todo: 'thesis chapter' }), { ask: 'What time? For how long? Nothing was changed.' });
+  // Round 3 (Venice's bench, W2 and W3): his whole sentence as a new block's title: his times are still read, and the
+  // title is its own words
+  await go('Block Monday from 10 to 12 for the figure revisions.', 'schedule_block', { todo: 'Block Monday from 10 to 12 for the figure revisions' });
+  assert.deepEqual(seen.pop(), ['schedule_block', { title: 'figure revisions', date: 'monday', start: '10:00', end: '12:00' }]);
+  await go('Book half an hour for the email backlog tomorrow at 4.', 'schedule_block', { todo: 'Book half an hour for the email backlog tomorrow at 4' });
+  assert.deepEqual(seen.pop(), ['schedule_block', { title: 'email backlog', date: 'tomorrow', start: '16:00', minutes: 30 }]);
+  await go('Book an hour for the Friday seminar prep tomorrow at 3.', 'schedule_block', { todo: 'Friday seminar prep' });
+  assert.deepEqual(seen.pop(), ['schedule_block', { title: 'Friday seminar prep', date: 'tomorrow', start: '15:00', minutes: 60 }], 'a title with a day in it that isn\'t his time: as it is');
   await go('Move the grant report draft from 3 to half past four.', 'move_block', { todo: 'grant report draft' });
   assert.deepEqual(seen.pop(), ['move_block', { todo: 'p2x7', start: '16:30' }], 'the block at 3 starts at half past four');
   await go('Move the 3 o\'clock from 3 to 5.', 'move_block', { todo: 'the 3 o\'clock' }); assert.deepEqual(seen.pop(), ['move_block', { todo: 'p2x7', start: '17:00' }], 'no title: the only block there');

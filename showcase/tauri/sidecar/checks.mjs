@@ -396,6 +396,27 @@ export function readPlaces(action, said, { now = Date.now(), dayStart = 540, day
   return { places: r.places };
 }
 
+const BOOK_VERB = /^(?:book|schedule|block(?: out)?|reserve|set aside|put|plan|make)\s+/;
+/** Round 3 (Venice's bench, W2 and W3): the title the model gave a new block, when it holds his times (his whole
+ *  sentence as the title), so that leaving it out of his sentence would take his times away. → null when it doesn't
+ *  (the title as it is), else the title without his times and the words around them ("figure revisions" from "Block
+ *  Monday from 10 to 12 for the figure revisions"), in his capitals, or '' when nothing of it is left. */
+export function newBlockTitle(given, said, { now = Date.now(), dayStart = 540, dayEnd = 1080 } = {}) {
+  const o = { now, dayStart, dayEnd }, t = normal(given);
+  if (!t || !` ${normal(said)} `.includes(` ${t} `)) return null;
+  const stripped = ` ${normal(said)} `.replace(` ${t} `, ' it ').trim();
+  if (readTimes(stripped, o).times.length >= readTimes(said, o).times.length) return null;
+  const r = readTimes(given, o), left = r.words.filter((_, j) => !r.used.has(j));
+  const fr = left.lastIndexOf('for'), part = fr >= 0 && fr < left.length - 1 ? left.slice(fr + 1) : left;
+  let s = part.join(' ').replace(/\b(?:on|in) (?:my|the) calendar\b/g, ' ').replace(/\s+/g, ' ').trim().replace(BOOK_VERB, '');
+  const edge = (w) => LEAD.has(w) || ['my', 'a', 'an', 'it'].includes(w);
+  const ws = s.split(' ').filter(Boolean);
+  while (ws.length && edge(ws[0])) ws.shift();
+  while (ws.length && edge(ws.at(-1))) ws.pop();
+  s = ws.join(' ');
+  return s ? hisWords(given, s) : '';
+}
+
 /** A to-do named by its title, among items [{ id, title }]: an id, an exact title, or the one title that holds his
  *  words (one word only as a title's first word: "thesis" is "Thesis chapter 2", "review" is not "Budget review"),
  *  or whose words he used in full. → the item, { none: true }, or { ask } when more than one fits. */

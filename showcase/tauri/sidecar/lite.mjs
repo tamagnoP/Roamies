@@ -11,7 +11,7 @@
 // model is asked only for what it must supply (a to-do's or a note's free text). A reply that is a tool call written
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
-import { BLOCK_OR_DEADLINE, NOT_SAVED, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOT_SAVED, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, newBlockTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
@@ -115,7 +115,11 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
     const titled = ['update_commitment', 'schedule_block', 'move_block', 'unschedule_block'].includes(name);
     const found = titled ? await find(a.todo) : null;
     if (found?.ask) return found;
-    const tw = (titled ? a.titleWords : null) ?? found?.title ?? (titled ? String(a.todo ?? '') : '');
+    let tw = (titled ? a.titleWords : null) ?? found?.title ?? (titled ? String(a.todo ?? '') : '');
+    // Round 3 (Venice's bench, W2 and W3): a new block's title that holds his times is cut to its own words, and his
+    // times are read from his whole sentence.
+    const cut = name === 'schedule_block' && found?.none && a.titleWords == null ? newBlockTitle(tw, said(), { now: now() }) : null;
+    if (cut) { a = { ...a, todo: cut }; tw = cut; } else if (cut === '') tw = '';
     let p = place(name, a, { title: tw }); // the owner, 2026-12-04: the words of a title he said
     // The owner, 2026-12-05: a bare number ("actually make it 5"): code asks "At 5, or for 5 minutes?" with buttons
     // (choose), and places his sentence as the answer completes it. No way to ask: the question is the line.

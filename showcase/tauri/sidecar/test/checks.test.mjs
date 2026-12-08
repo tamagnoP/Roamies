@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {
   bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion,
-  ACTION_OF, DECIDED, NOTHING_CHANGED, ONE_AT_A_TIME, PLACES, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle,
+  ACTION_OF, DECIDED, NOTHING_CHANGED, ONE_AT_A_TIME, PLACES, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle, newBlockTitle,
   oneChange, placeTimes, promised, readTimes, reminderByCode, reminderLine, startSaid, todoByCode, timesIn, titleIn, unconfirmed, updateLine, whenLine, whenSaid,
   appClaims, asksLocalChange, claimedNow, partIn,
 } from '../checks.mjs';
@@ -427,4 +427,13 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.deepEqual(placeTimes('move', bareFilled('actually make it 5', 5, 'for'), o), { places: { minutes: 5 } });
   for (const [t, want] of [['At 5', 'at'], ['at five', 'at'], ['um, at 5 please', 'at'], ['for 5 minutes', 'for'], ['5 minutes', 'for'], ['yes', null], ['at 6', null]]) assert.equal(bareAnswer(t, 5), want, t);
   assert.equal(bareQuestion(5), 'At 5, or for 5 minutes?'); assert.deepEqual(bareChoices(5), ['At 5', 'For 5 minutes']); }
+// Round 3 (Venice's bench, W2 and W3): a new block's title that holds his times
+{ const o = { now: new Date(2026, 10, 25, 14, 5).getTime() };
+  assert.equal(newBlockTitle('Block Monday from 10 to 12 for the figure revisions', 'Block Monday from 10 to 12 for the figure revisions.', o), 'figure revisions');
+  assert.equal(newBlockTitle('Book half an hour for the email backlog tomorrow at 4', 'Book half an hour for the email backlog tomorrow at 4.', o), 'email backlog');
+  assert.equal(newBlockTitle('Book the Email Backlog for half an hour tomorrow', 'Book the Email Backlog for half an hour tomorrow at 9.', o), 'Email Backlog', 'his capitals');
+  assert.equal(newBlockTitle('Put the ethics form on my calendar tomorrow from 10 to 11', 'Put the ethics form on my calendar tomorrow from 10 to 11.', o), 'ethics form');
+  assert.equal(newBlockTitle('figure revisions', 'Block Monday from 10 to 12 for the figure revisions.', o), null, 'no time in the title: as it is');
+  assert.equal(newBlockTitle('Friday seminar prep', 'Book an hour for the Friday seminar prep tomorrow at 3.', o), null, 'a day in the title that isn\'t his time');
+  assert.equal(newBlockTitle('tomorrow at 4', 'Book half an hour tomorrow at 4.', o), '', 'nothing of it left'); }
 console.log('checks tests passed');
