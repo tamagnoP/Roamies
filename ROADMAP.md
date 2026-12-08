@@ -3457,6 +3457,22 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   bench 109 of 109 the same; Claude 60 of 63 (D5 right → asked, right again on a rerun of set D), 35 requests.
   LESSONS.md has the lesson.
 
+- **2026-12-08, round 3, item 3, step 4 built and merged: Venice by API key** (branch `venice`, merged into `round-2`;
+  the owner's go of 2026-12-08 with his GET of Venice's list). His list: 68 text models, all marked private, none
+  anonymized; the field names as planned (`model_spec.privacy`, `capabilities.supportsFunctionCalling`,
+  `supportsReasoning`, `availableContextTokens`, `supportsE2EE`, `supportsTeeAttestation`); `qwen-4-35b-a3b` private,
+  tools, reasoning, 500,000 tokens; 10 `e2ee-` models (E2EE and TEE), 8 with tools. Built: `venice.mjs` (the two URLs,
+  the list kept in state.json and read with the key when venice.use turns on, at the start, when the key is saved and
+  a day after; a model used only if private, with tools, not end-to-end encrypted and not offline, checked before every
+  request; Venice's switches fixed; reasoning by the list), `veniceroute.mjs` (the local route's lite request, masked,
+  without private items, its own history, a ledger line naming Venice), `venice` in settings.json (protecting),
+  `"venice:<id>"` in models.choices, the menu's Add/Replace/Forget the Venice Key (Keychain only), Venice on ALLOWED and
+  the network guard's list while venice.use is true, nothing to Anthropic while Venice is chosen, "What left the Mac
+  today?" and Mission Control name it; guarantees 1 and 12 word for word as approved; `ROUTE=venice` in the bench.
+  test:all EXIT 0 (207 tests). Local bench 109 of 109 the same; Claude 58 of 63 (N0, N1, G5 → miss; what Claude got
+  byte-identical to round-2's on N and G; right again on a rerun of N and G), 40 requests. The bench on a real Venice
+  model waits for the owner (a file he runs). Report `2026-12-08_1515_round-3-item-3-step-4-venice.md`.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").
