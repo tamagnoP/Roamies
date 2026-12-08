@@ -15,12 +15,11 @@ import readline from 'node:readline';
 import { startFakeLocal } from './fakelocal.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TOKEN = 'Rt'.repeat(16);
 
 function startSP() {
@@ -105,7 +104,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
 const memFile = P.memoryFile;
-const C = (id, text) => ({ id, text, due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' });
+const C = (id, text) => ({ id, text, due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' });
 fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [C('c_et', 'Ethics form'), C('c_lab', 'Lab inventory'), C('c_bu', 'Budget review')] }));
 fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
@@ -134,15 +133,15 @@ async function typed(text) {
 }
 let timer = null;
 
-const setLocal = async (fn) => { const d = readSettings(home); fn(d.local); writeSettings(home, d); await sleep(1200); };
+const setLocal = async (fn) => { const n = ((await log.settled()).match(/ settings_seen \{/g) ?? []).length; const d = readSettings(home); fn(d.local); writeSettings(home, d); await log.waitFor((t) => (t.match(/ settings_seen \{/g) ?? []).length > n, 10_000, 'the save seen'); };
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
 const port = Number(new URL(local.address).port);
 const python = path.join(home, 'env', 'bin', 'python'); fs.mkdirSync(path.dirname(python), { recursive: true }); fs.writeFileSync(python, '');
 const FULL = { repo: 'mlx-community/Qwen3-4B-4bit', revision: 'a'.repeat(40), sha256: '1'.repeat(64) };
 const missionHas = (text) => out.some((o) => o.type === 'mission' && JSON.stringify(o).includes(text));
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1500);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
 
   // ---- Roamies' own server, a model written out in full, not rated: held
   await setLocal((l) => { l.start.python = python; l.start.port = port; l.start.model = FULL; });
@@ -155,9 +154,9 @@ try {
   assert.equal(local.requests.length, 0, 'nothing sent to it'); assert.equal(anthropic.bodies.length, 0, 'nor to Anthropic');
   tell({ type: 'mission_open', page: 'systems', tab: 'models' });
   await waitFor(() => missionHas('this Mac, nothing sent out · not rated yet') && missionHas('not yet (Gemma E4B: 80 of 87)') && missionHas('Not used until it is rated: say \\"rate the local model\\".'), 5000, 'Mission Control says so');
-  tell({ type: 'mission_act', act: 'model_choose', id: 'local' }); await sleep(800);
+  tell({ type: 'mission_act', act: 'model_choose', id: 'local' }); await log.settled();
   assert.notEqual(state().models?.chosen, 'local', 'nor from the chooser');
-  tell({ type: 'mission_close', why: 'test' }); await sleep(500);
+  tell({ type: 'mission_close', why: 'test' }); await log.settled();
 
   // ---- a server Roamies doesn't start: rated on "rate the local model"
   await setLocal((l) => { l.start.python = ''; l.start.model = 'e4b'; });
@@ -171,13 +170,13 @@ try {
   await log.has(new RegExp(` local_rated \\{"right":${r.right},"of":87,"ms":\\d+\\}`));
   tell({ type: 'mission_open', page: 'systems', tab: 'models' });
   await waitFor(() => missionHas(`${r.right} of 87 (Gemma E4B: 80 of 87)`), 5000, 'shown beside Gemma\'s');
-  tell({ type: 'mission_close', why: 'test' }); await sleep(500);
+  tell({ type: 'mission_close', why: 'test' }); await log.settled();
   from = await typed('use the local model');
   await waitFor(() => /Switched to the local model/i.test(said(from)), 5000, 'a server he set up: chosen as before');
   assert.doesNotMatch(await log.settled(), /Ethics|Qwen3/, 'no titles and no repository in the log');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close(); sp.server.close(); await local.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

@@ -17,12 +17,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, settingsFileOf, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Midnight would start a new day mid-run: a run that would cross it waits.
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'settings-broken-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp); // its own temporary folder: a killed sidecar's voice files stay here
@@ -49,8 +48,8 @@ const commaAt = (() => { const lines = comma.split('\n'), i = lines.findIndex((l
 const LINE = `Your settings file isn't valid JSON: line ${commaAt.line}, column ${commaAt.column}, in ~/Roamies/settings/privacy.json. There's a stray comma just before it. I won't act on requests until it's fixed.`;
 fs.writeFileSync(file, comma);
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-const dueAt = Date.now() + 40_000;
-fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, commitments: [{ id: 'c1', text: 'Call the dentist', due: dueAt, createdAt: Date.now(), status: 'open', remindedAt: null, kind: 'reminder' }], facts: [] }));
+const dueAt = clock.now() + 40_000; // on the fixed clock, which goes on at its normal pace; every time here is the clock's
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, commitments: [{ id: 'c1', text: 'Call the dentist', due: dueAt, createdAt: clock.now(), status: 'open', remindedAt: null, kind: 'reminder' }], facts: [] }));
 fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'classic', replies: 'text' }));
 
 const out = [];
@@ -59,7 +58,7 @@ const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
 side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
-  out.push({ at: Date.now(), m });
+  out.push({ at: clock.now(), m });
   if (m.type === 'ui' && m.msg?.kind === 'speech' && m.msg.mark) tell({ type: 'speech_mark', mark: m.msg.mark });
 });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => ({ at: o.at, ...o.m.msg }));
@@ -72,17 +71,19 @@ async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
   await waitFor(() => page(from).some((m) => m.kind === 'ask' && m.bar), 3000, 'the ask field');
-  const t0 = Date.now();
+  const t0 = clock.now();
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
   return { from, t0 };
 }
 function spoken(text) {
-  const from = out.length, t0 = Date.now();
+  const from = out.length, t0 = clock.now();
   tell({ type: 'voice_state', state: 'listening' }); tell({ type: 'voice_state', state: 'processing' }); tell({ type: 'voice', text, ms: 300 }); tell({ type: 'voice_state', state: 'idle' });
   return { from, t0 };
 }
+/** Every line said so far has reached its first audio. */
+const heardAll = () => activity.waitFor((t) => (t.match(/ speech_start \{/g) ?? []).length === (t.match(/ speech_first_audio \{/g) ?? []).length, 15_000, 'each line said reaches its first audio');
 try {
-  await sleep(3000);
+  await activity.settled();
   assert.equal(side.exitCode, null, 'it started');
   // the start-up notice: the line, with where and the comma, shown and said
   let logFrom = (await activity.settled()).length;
@@ -112,7 +113,7 @@ try {
 
   // the reminder, at its time: shown and said, followed by the line
   logFrom = (await activity.settled()).length; from = out.length;
-  await waitFor(() => said(from).some((t) => t.startsWith('Call the dentist') && t.endsWith(`\n${LINE}`)), Math.max(0, dueAt - Date.now()) + 6000, 'the reminder, then the line');
+  await waitFor(() => said(from).some((t) => t.startsWith('Call the dentist') && t.endsWith(`\n${LINE}`)), Math.max(0, dueAt - clock.now()) + 6000, 'the reminder, then the line');
   const late = page(from).find((m) => m.kind === 'say' && m.text.startsWith('Call the dentist')).at - dueAt;
   assert.ok(late < 4000, `not delayed (${late} ms after its time)`);
   if (SPEAKS) await waitFor((t) => spokenSince(t, logFrom) >= 1, 4000, 'the reminder said');
@@ -125,13 +126,14 @@ try {
 
   // saved with a wrong value in a setting that protects something: the line, naming it, once, within a few seconds
   from = out.length;
-  const t1 = Date.now();
+  const t1 = clock.now();
   fs.writeFileSync(file, good); fs.writeFileSync(piFile, goodPi.replace('"sandbox": true', '"sandbox": "no"'));
   const SANDBOX = 'Your settings file has a wrong value, in ~/Roamies/settings/pi.json: sandbox should be true or false. I won\'t act on requests until it\'s fixed.';
   await waitFor(() => said(from).includes(SANDBOX), 5000, 'the line after the save');
   const watchMs = page(from).find((m) => m.kind === 'say' && m.text === SANDBOX).at - t1;
-  await sleep(4000);
+  await activity.settled();
   assert.equal(said(from).filter((t) => t === SANDBOX).length, 1, 'once');
+  if (SPEAKS) await heardAll(); // the line said before has reached its first audio (the sleeps before it waited for that)
   r = await typed('And now?');
   await waitFor(() => said(r.from).includes(SANDBOX), 2000, 'refused for the wrong value too');
   await activity.has(/ settings_refused \{"by":"typed","kind":"value"\}/);
@@ -140,8 +142,9 @@ try {
   from = out.length;
   fs.writeFileSync(piFile, goodPi);
   await waitFor(() => said(from).includes('Your settings can be read again.'), 5000, 'mended, said');
-  await sleep(3000);
+  await activity.settled();
   assert.equal(said(from).filter((t) => t === 'Your settings can be read again.').length, 1, 'once');
+  if (SPEAKS) await heardAll(); // the line said before has reached its first audio (the sleeps before it waited for that)
   r = await typed('What is on my list today?');
   await waitFor(() => provider.length >= 1, 15_000, 'the request reached the provider');
   await waitFor(() => page(r.from).some((m) => m.kind === 'agent' && m.e?.type === 'done'), 20_000, 'answered');
@@ -150,13 +153,16 @@ try {
   // a wrong value in a setting that protects nothing: nothing said, and requests go on
   from = out.length;
   fs.writeFileSync(voiceFile, goodVoice.replace('"closingReply": "Any time."', '"closingReply": ""'));
-  await sleep(5000);
+  await activity.settled();
   assert.deepEqual(said(from), [], 'a save that leaves it usable says nothing');
   const before = provider.length;
+  if (SPEAKS) await heardAll(); // the line said before has reached its first audio (the sleeps before it waited for that)
   r = await typed('Thanks, and one more thing: what time is it?');
   await waitFor(() => provider.length > before, 15_000, 'still answered');
 
-  // nothing uncaught, nothing failed because of it, and the process never ended
+  // nothing uncaught, nothing failed because of it, and the process never ended (each line said heard first: the last
+  // one's first audio can come after the reply)
+  if (SPEAKS) await heardAll();
   const log = await activity.settled();
   for (const bad of [' uncaught', 'unhandled rejection', ' error prompt', ' error calendar', ' daily_failed ', ' calendar_error ', 'settings_unreadable {"from":"uncaught"}', 'settings_unreadable {"from":"unhandled"}', 'settings_unreadable {"from":"message']) assert.ok(!log.includes(bad), `no "${bad.trim()}" in the log`);
   assert.equal(side.exitCode, null, 'still running');
@@ -164,7 +170,7 @@ try {
   if (SPEAKS) { const started = log.match(/ speech_start \{"id":"(s\d+)"/g).length, heard = log.match(/ speech_first_audio \{"id":"(s\d+)"/g).length; assert.equal(heard, started, 'every line said was heard to its first audio: none cut off by the next'); }
   console.log(`  the line: typed ${typedMs} ms, spoken ${spokenMs} ms; after a save ${watchMs} ms; the reminder ${late} ms after its time`);
 } finally {
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   model.close();
 }
 console.log('settings that can\'t be used, the sidecar run: passed');
