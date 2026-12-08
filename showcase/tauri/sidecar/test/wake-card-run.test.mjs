@@ -14,12 +14,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A stand-in for Anthropic's messages API, streamed: the newest message's words choose the reply. */
 async function standIn() {
@@ -93,8 +92,8 @@ async function typed(text) {
 }
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1500);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
 
   // ---- item 2: a reply that asks keeps its card; the next words release it
   let from = await typed('what should I book today');
@@ -104,13 +103,13 @@ try {
   from = await typed('never mind');
   await waitFor((t) => / exchange_end \{"by":"dropped"\}/.test(t), 4000, 'dropped');
   assert.deepEqual(keeps(from), [false], 'released');
-  await sleep(1500);
+  await log.settled();
   assert.equal(anthropic.bodies.length, 1, '"never mind" went to no model');
   assert.deepEqual(said(from), [], 'nothing said');
 
   from = await typed('add milk to the list');
   await waitFor((t) => done(t, 2), 20_000, 'a reply with no question');
-  await sleep(800);
+  await log.settled();
   assert.deepEqual(keeps(from), [], 'no question: nothing kept, nothing to release');
   from = await typed('what should I book today');
   await waitFor((t) => done(t, 3), 20_000, 'asked again');
@@ -128,10 +127,12 @@ try {
   await waitFor(() => said(from).some((t) => /^I'm here(, sir)?\.$/.test(t)), 4000, 'the short line');
   await log.has(/ wake \{"stood":false\}\n/);
   // stood down, with a calendar line held that goes by: "Hey, Jarvis, wake up." said ends it and gives the summary
-  tell({ type: 'stand_down', by: 'key' }); await sleep(800);
+  tell({ type: 'stand_down', by: 'key' }); await log.settled();
   assert.equal(state().standDown.on, true);
-  fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), calendar: { ...state().calendar, held: [{ text: 'A placed block, now over.', until: Date.now() + 1500 }] } }));
-  await sleep(7000);
+  const heldUntil = clock.now() + 1500;
+  fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), calendar: { ...state().calendar, held: [{ text: 'A placed block, now over.', until: heldUntil }] } }));
+  await waitFor((t) => / quiet_queued \{"kind":"calendarLine","why":"stood"\}/.test(t), ticks(5), 'the line waits, stood down');
+  await clock.jump(side, heldUntil + 1000); // its block goes by
   from = out.length;
   tell({ type: 'voice_state', state: 'listening' }); tell({ type: 'voice_state', state: 'processing' });
   tell({ type: 'voice', text: 'Hey, Jarvis, wake up.' }); tell({ type: 'voice_state', state: 'idle' });
@@ -140,12 +141,12 @@ try {
   await log.has(/ wake \{"stood":true\}\n/);
   await waitFor((t) => / stand_down_said /.test(t), 8000, 'the summary is given at once');
   assert.ok(said(from).some((t) => /^While I stood down: 1 calendar line went by, its block over\.$/.test(t)), `the summary (${said(from).join(' | ')})`);
-  await sleep(1500);
+  await log.settled();
   assert.equal(anthropic.bodies.length, 5, 'neither went to a model');
   assert.doesNotMatch(await log.settled(), /wake up|are you there|never mind/i, 'no words in the log');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

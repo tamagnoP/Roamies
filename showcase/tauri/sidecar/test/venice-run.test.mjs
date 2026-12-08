@@ -22,7 +22,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
-import { fixedClock, started, stopSidecar } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, waitUntil } from './runclock.mjs';
 import { activityLog, count, fileOf } from './runlog.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
@@ -122,7 +122,7 @@ const said = (from) => says(from).map((m) => m.text).join(' | ');
 const menuNow = () => out.filter((o) => o.type === 'menu').at(-1)?.items ?? [];
 const log = activityLog(P.records);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const until = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 100)); assert.ok(ok(), what); };
+const until = (ok, ms, what) => waitUntil(ok, ms, what);
 const state = () => JSON.parse(fs.readFileSync(stateFile, 'utf8'));
 const settings = () => readSettings(home);
 async function save(change) {

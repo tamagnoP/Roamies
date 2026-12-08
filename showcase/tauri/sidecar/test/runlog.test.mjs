@@ -88,11 +88,13 @@ try {
 // The owner, 2026-12-07: the run tests that failed once and passed on a rerun since round 2 began are made independent
 // of the hour and of a busy Mac: a fixed clock (test/runclock.mjs), waits for log lines, messages and files, and no
 // fixed sleeps or waits for a time of day (LESSONS.md).
-const ROBUST = ['settings-broken-tools-run', 'welcome-run', 'selfcheck-run', 'mask-run', 'nomodel-run', 'quiet-run', 'onecall-run'];
+// Round 3, item 4 (the owner, 2026-12-08): every run test, not only the seven that had failed once.
+const ROBUST = fs.readdirSync(path.join(SIDECAR, 'test')).filter((f) => f.endsWith('-run.test.mjs')).map((f) => f.replace('.test.mjs', '')).sort();
+assert.equal(ROBUST.length, 42, 'the 42 run tests');
 for (const name of ROBUST) {
   const t = read(`test/${name}.test.mjs`);
   assert.match(t, /from '\.\/runclock\.mjs'/, `${name}: test/runclock.mjs`);
-  assert.match(t, /spawn\(process\.execPath, clock\.args\(\), \{ cwd: SIDECAR, env: clock\.env\(env\)/, `${name}: the sidecar on the fixed clock`);
+  assert.match(t, /spawn\(process\.execPath, (?:\[\.\.\.pre, \.\.\.)?clock\.args\((?:script)?\)\]?, \{ cwd(?:: SIDECAR)?, env: clock\.env\(env\)/, `${name}: the sidecar on the fixed clock`);
   assert.doesNotMatch(t, /\bsleep\(|setTimeout\(r, \d|getHours\(\) \* 60/, `${name}: no fixed sleep, no wait for a time of day`);
   assert.doesNotMatch(t, /side\.kill\('SIGKILL'\)/, `${name}: stopped by stopSidecar`);
 }

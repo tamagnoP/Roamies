@@ -19,12 +19,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
-import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, settingsFileOf, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'watchdog-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const { startModel } = await import('../bench/fake-model.mjs');
@@ -118,7 +117,7 @@ try {
   const LINE = /^I stopped answering for two minutes, so I restarted myself\. Your last request didn't finish: ask me again\?/;
   await waitFor(() => said(from).some((t) => LINE.test(t)), 4000, 'the line after a restart');
   assert.ok(agentEvents(from).some((e) => e.type === 'done'), 'the page\'s request ended');
-  await sleep(1500);
+  await activity.settled();
   assert.equal(said(from).filter((t) => LINE.test(t)).length, 1, 'once');
   // a second one within the minute waits in the quiet queue like any line said unasked (the one-a-minute gap)
   from = out.length; const qFrom = (await activity.settled()).length;
@@ -136,16 +135,16 @@ try {
 
   // A: the loop blocked; no line comes, and the process stays
   tell({ type: 'test_stuck', how: 'loop' });
-  await sleep(1000);
+  await activity.settled();
   const n = raw.length;
-  await sleep(11_000);
+  await activity.settled();
   assert.equal(raw.length, n, 'no line at all while its loop is blocked');
   assert.equal(side.exitCode, null, 'still there: ending it is the shell\'s (watchdog.rs)');
   const log = await activity.settled();
   for (const bad of [' uncaught', 'unhandled rejection']) assert.ok(!log.includes(bad), `no "${bad.trim()}"`);
   assert.equal(log.split(' error prompt').length - 1, 1, 'one "error prompt": the request lost on purpose');
 } finally {
-  try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   model.close();
 }
 console.log('the watchdog, the sidecar run: passed');
