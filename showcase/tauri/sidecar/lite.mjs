@@ -388,8 +388,11 @@ export async function liteRequest(o) {
   if (holder.learnt && c.length === 1 && c[0].ok && c[0].by === 'model' && c[0].shown && c[0].answer === 'yes' && c[0].name === holder.learnt.tool) out.learn = holder.learnt;
   return out;
 }
-async function liteRequestOnce({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {} }) { // persona: its name, which may come before "remind me" and the other frames
+async function liteRequestOnce({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [] }) { // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history });
+  // Venice's tools, proposed (2026-12-09), measured by the bench only (TOOLS=actions): more, tools with no arguments
+  // that end the request as an action code does, as open naming Mission Control does. Nothing passes more in the app.
+  const moreNames = new Set(more.map((t) => t.function.name)), withMore = more.length ? { tools: [...LITE_TOOLS, ...more] } : {};
   const messages = [system, { role: 'user', content: newest }];
   const out = { reply: '', by: 'model', calls: [], noStreamRetries: 0, usage: [], firstMs: null };
   const check = createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
@@ -417,14 +420,14 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     seeded = true;
   }
   for (let step = 0; step <= maxSteps; step++) {
-    const r = await chat(step === 0 && !seeded ? liteBody(model, [system], { transient_context: newest }) : liteBody(model, messages));
+    const r = await chat(step === 0 && !seeded ? liteBody(model, [system], { transient_context: newest, ...withMore }) : liteBody(model, messages, withMore));
     out.usage.push(r.usage ?? null); out.noStreamRetries += r.noStreamRetries ?? 0;
     if (out.firstMs == null) out.firstMs = r.firstMs ?? null;
     if (!r.toolCalls?.length) { out.reply = String(r.content ?? '').trim(); break; }
     if (step === maxSteps) return done('steps', 'That needed more steps than I can take here. Nothing more was changed.');
     // Mission Control (turn 3): open naming it ends the request; no other call of the turn runs and nothing goes back to
     // the model. Code opens Roamies' own window once the request has ended, never macOS's, with no yes (it only shows).
-    const acts = r.toolCalls.map((c) => { let a = {}; try { a = JSON.parse(c.args || '{}'); } catch { a = {}; } return actionCall(c.name, a); });
+    const acts = r.toolCalls.map((c) => { let a = {}; try { a = JSON.parse(c.args || '{}'); } catch { a = {}; } return actionCall(c.name, a) ?? (moreNames.has(c.name) ? c.name : null); });
     const at = acts.findIndex(Boolean);
     if (at >= 0) {
       out.calls.push(...r.toolCalls.map((c, i) => (i === at ? { name: acts[at], args: {}, ok: true, by: 'model', ...(acts[at] !== c.name ? { model: { name: c.name, args: c.args } } : {}) } : { name: c.name, args: c.args, ok: false, notRun: true })));

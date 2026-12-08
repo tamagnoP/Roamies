@@ -103,6 +103,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 import { NOW, at, runLocal, shapesLine, todosFor } from './localrun.mjs'; // the local route's run, shared with the app's rating (round 3, item 3, step 2)
 import { createKeychain } from '../keychain.mjs';
 import { VENICE_ORIGIN, createVenice, veniceBody } from '../venice.mjs';
+import { ACTION_TOOLS } from './venicetools.mjs';
+// TOOLS=actions: Venice's tools as proposed on 2026-12-09 (venicetools.mjs); unset: the local route's 14.
+const MORE = process.env.TOOLS === 'actions' ? ACTION_TOOLS : [];
 
 // ---------- a Venice model (round 3, item 3, step 4) ----------
 async function veniceRoute() {
@@ -116,10 +119,10 @@ async function veniceRoute() {
   const why = await v.check(id); // one read of the list, with the key; the model checked as the app checks it
   if (why) throw new Error(why);
   const mark = v.markOf(id);
-  console.log(JSON.stringify({ route: 'venice', model: id, marks: { privacy: mark.privacy, tools: mark.tools, reasoning: mark.reasoning, efforts: mark.efforts, context: mark.context }, thinking: level, max }));
+  console.log(JSON.stringify({ route: 'venice', model: id, tools: MORE.length ? 'actions' : 'lite', marks: { privacy: mark.privacy, tools: mark.tools, reasoning: mark.reasoning, efforts: mark.efforts, context: mark.context }, thinking: level, max }));
   const chat = (body, signal) => v.chat({ body: veniceBody(body, { id, maxTokens: 1024, level, model: mark }), signal });
-  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line) });
-  return { route: 'venice', model: id, thinking: level, facts: FACTS, requests, stopped, rows };
+  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line), more: MORE });
+  return { route: 'venice', model: id, tools: MORE.length ? 'actions' : 'lite', thinking: level, facts: FACTS, requests, stopped, rows };
 }
 
 // ---------- the local route ----------

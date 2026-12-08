@@ -334,6 +334,14 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   // any other app is still opened as before
   ({ out } = await req('Open Safari.', []));
   assert.deepEqual(seen.pop(), ['open', { app: 'Safari' }]); assert.equal(out.action, undefined);
+  // Venice's tools as proposed (2026-12-09, the bench's TOOLS=actions): more tools end the request as an action, and
+  // are sent only when given; without them a call to one is refused as before
+  const { ACTION_TOOLS } = await import('../bench/venicetools.mjs');
+  ({ out, f } = await req('Have I missed anything while I was out?', [{ calls: [['whats_waiting', {}]] }], { more: ACTION_TOOLS }));
+  assert.deepEqual([out.by, out.action, seen.length, f.bodies.length], ['action', 'whats_waiting', 0, 1]);
+  assert.deepEqual(f.bodies[0].tools.map((t) => t.function.name), [...LITE_NAMES, 'whats_waiting', 'self_check', 'review_day', 'what_left', 'stand_down', 'close_mission_control']);
+  ({ out, f } = await req('Have I missed anything while I was out?', [{ calls: [['whats_waiting', {}]] }, { content: 'Nothing.' }]));
+  assert.deepEqual([out.action, out.calls[0].ok, f.bodies[0].tools.length], [undefined, false, LITE_NAMES.length]);
 }
 
 // ---- turn 3: the claim check's narrowing; no change asked, a reply is replaced only for a change claimed now
