@@ -52,13 +52,16 @@ import { fullOf } from './describe.mjs'; // Local-only build (round 2, item 3): 
 import { createFind, foundLine, nothingLine, pickRow, WHICH_FILE } from './findany.mjs'; // Local-only build (feature 40): find a file anywhere, by code alone
 import { countTools, createLedger, estimateCall, isLeftAsk as leftPhrase, signInFailed } from './ledger.mjs'; // Local-only build (feature 32): the ledger
 import { createLocalRoute } from './localroute.mjs'; // Local-only build (feature 23): requests to the local model
+import { LINES as VENICE_LINES, LIST_MAX_AGE_MS, VENICE_ORIGIN, VENICE_TAG, createVenice, isVeniceEntry, marksOf, refusedWhy, thoughtAt, veniceIdOf } from './venice.mjs'; // round 3, item 3, step 4 (feature 46): Venice by API key
+import { createVeniceRoute } from './veniceroute.mjs';
+import { NO_STORE, createKeychain } from './keychain.mjs'; // round 3, item 3, step 3: Venice's key in the macOS Keychain
 import { LOST_LINE, createWatchdog, pruneStuck, restartLine } from './watchdog.mjs'; // Local-only build (the owner, 2026-12-03): the watchdog's sidecar half
 import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, off by default
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
 import { modelLabel, modelOf } from './localserver.mjs'; // round 3, item 3, step 2: a local model written out in full
 import { GEMMA, RATE_TASKS, heldLine, rate, rateAsk, rateKey, ratedLine, ratingsFrom, withRating } from './rating.mjs'; // round 3, item 3, step 2: rating a local model
 import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
-import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
+import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { SP, TOOLS as TOOLS_SETTING, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
@@ -500,19 +503,24 @@ function choiceNow() {
 }
 const choiceOr = () => tryv(() => choiceNow(), null);
 const localChosen = () => choiceOr()?.local === true;
+/** Round 3, item 3, step 4: the Venice model chosen (its id), or null. */
+const veniceChosen = () => choiceOr()?.venice ?? null;
+/** Another than Claude answers: the local model or a Venice model is the one chosen. */
+const otherChosen = () => localChosen() || !!veniceChosen();
 // Round 3, item 3, step 1 (the owner's answer 4, 2026-12-06): while the local model is chosen, no job of any kind makes a
 // request to Anthropic. Held here for every job (replies, warming the claude program, side calls, the memory pass,
 // folding, signing in), and below them by the network guard (Anthropic's hosts refused) and claudecode.mjs (no spare).
 // Each job is logged once per choice (claude_held {job}); a memory pass waits until Claude is chosen again.
-const claudeHeld = () => localChosen();
-const HELD_LINE = 'The local model is chosen, so nothing goes to Anthropic. Say "use Claude" first.';
+// Round 3, item 3, step 4: the same while a Venice model is chosen (guarantee 1: only the provider answering).
+const claudeHeld = () => otherChosen();
+const claudeHeldLine = () => (veniceChosen() ? 'Venice is chosen, so nothing goes to Anthropic. Say "use Claude" first.' : 'The local model is chosen, so nothing goes to Anthropic. Say "use Claude" first.');
 const heldSaid = new Set();
 function holdClaude(job) {
   if (!claudeHeld()) return false;
   if (!heldSaid.has(job)) { heldSaid.add(job); logLine('claude_held', { job }); }
   return true;
 }
-const heldError = () => Object.assign(new Error(HELD_LINE), { held: true });
+const heldError = () => Object.assign(new Error(claudeHeldLine()), { held: true });
 /** Claude's model to use: the chosen one; while the local model is chosen, the default when it is Claude's, else the
  *  first of Claude's listed. */
 function claudeWanted() {
@@ -521,7 +529,14 @@ function claudeWanted() {
   if (isClaude(c.entry)) return c.entry;
   return isClaude(c.models.default) ? c.models.default : c.models.choices.find(isClaude) ?? config.model;
 }
-const choiceName = (entry) => (entry === LOCAL_CHOICE ? 'the local model on this Mac' : nameOf(entry, getModel));
+const choiceName = (entry) => (entry === LOCAL_CHOICE ? 'the local model on this Mac' : isVeniceEntry(entry) ? `${veniceIdOf(entry)} on Venice` : nameOf(entry, getModel));
+/** Round 3, item 3, step 4: why a Venice model can't be chosen now, by the list kept (the chooser asks nothing), or ''. */
+function veniceChooseWhy(entry) {
+  if (!veniceUse()) return 'Venice is off (venice.use in settings.json), so nothing changed.';
+  const v = venice.stored();
+  if (!v) return 'Venice\'s list of models hasn\'t been read yet, so I can\'t check that the model is private. Nothing changed.';
+  return refusedWhy(veniceIdOf(entry), v.models, 'so nothing changed');
+}
 /** The chooser (Mission Control's Systems → Models, the menu's Model list) and the phrases: one entry of
  *  models.choices, written to state.json only. → the line to say, or '' when nothing changed (logged). */
 function chooseModel(entry, by) {
@@ -530,13 +545,14 @@ function chooseModel(entry, by) {
   if (isClaude(entry) && !gate.allowsModel(PROVIDER, entry, getModelsForProvider)) { refuseOther(by === 'menu' ? 'menu' : 'guide', 'model'); return ''; }
   if (entry === c.entry) return `${choiceName(entry).replace(/^the /, 'The ')} is already answering.`;
   if (entry === LOCAL_CHOICE && localHeld()) { logLine('model_refused', { by, why: 'unrated' }); return 'The local model isn\'t rated yet, so nothing changed. Say "rate the local model" first.'; } // round 3, item 3, step 2
+  if (isVeniceEntry(entry)) { const why = veniceChooseWhy(entry); if (why) { logLine('model_refused', { by, why: 'venice' }); return why; } } // round 3, item 3, step 4
   writeState(DIR, { ...readState(DIR), models: { ...(readState(DIR).models ?? {}), chosen: entry } });
   logLine('model_chosen', { by, entry: entry === LOCAL_CHOICE ? 'local' : entry });
   heldSaid.clear();
   if (isClaude(entry)) ensureModel();
   agent = null;
-  if (entry === LOCAL_CHOICE) closeSpare(); else memoryAgain(); // no claude program waits while the local model is chosen; the passes that waited run now
-  announcer.before(entry === LOCAL_CHOICE ? 'local' : 'claude', 'chosen'); // the switch is said here, not again before the next reply
+  if (entry === LOCAL_CHOICE || isVeniceEntry(entry)) closeSpare(); else memoryAgain(); // no claude program waits while another is chosen; the passes that waited run now
+  announcer.before(entry === LOCAL_CHOICE ? 'local' : isVeniceEntry(entry) ? 'venice' : 'claude', 'chosen'); // the switch is said here, not again before the next reply
   menu(); mission();
   return `Switched to ${choiceName(entry)}.`;
 }
@@ -593,9 +609,8 @@ async function rateLocal() {
 function useModel(want) {
   const c = choiceOr();
   if (!c) return;
-  if (want === 'venice') { logLine('model_refused', { by: 'phrase', why: 'venice' }); aloud('Venice isn\'t set up yet, so nothing changed.', 'concerned'); return; }
   const entry = pickFor(want, c.models, c.entry);
-  if (!entry) { logLine('model_refused', { by: 'phrase', why: 'unlisted' }); aloud(want === 'local' ? 'The local model isn\'t among the models in settings.json (models.choices), so nothing changed.' : 'No Claude model is among the models in settings.json (models.choices), so nothing changed.', 'concerned'); return; }
+  if (!entry) { logLine('model_refused', { by: 'phrase', why: 'unlisted' }); aloud(want === 'local' ? 'The local model isn\'t among the models in settings.json (models.choices), so nothing changed.' : want === 'venice' ? 'No Venice model is among the models in settings.json (models.choices), so nothing changed.' : 'No Claude model is among the models in settings.json (models.choices), so nothing changed.', 'concerned'); return; }
   const line = chooseModel(entry, 'phrase');
   if (line) aloud(line, 'happy');
 }
@@ -698,7 +713,7 @@ const pi = createPi({
   userName, ask, hold: (seconds, why) => watchdog.hold(seconds, why), // Local-only build (the watchdog): git that blocks the loop is announced first
   // Feature 22: the Send bubble and the folder question are said, get an answer window, and are kept when unanswered.
   askYesNo: (opts, signal) => answers.ask(opts, signal), question: (q) => flow.question(q),
-  company: () => tryv(() => company.on(), true), micFree: (since) => micFreeSince(since), localChosen: () => localChosen(), // round 3, item 2: a yes for a hand-off that can edit retext: (text, heard) => ui({ kind: 'ask_text', text: sir(text, { again: true }), ...(heard ? { heard: String(heard) } : {}) }),
+  company: () => tryv(() => company.on(), true), micFree: (since) => micFreeSince(since), localChosen: () => otherChosen(), // round 3, item 2 (and Venice, step 4): a yes for a hand-off that can edit retext: (text, heard) => ui({ kind: 'ask_text', text: sir(text, { again: true }), ...(heard ? { heard: String(heard) } : {}) }),
   say: (text) => say(text),
   tell: (text, spoken) => { if (text) say(text, 'happy'); voiceLine(spoken); },
   taskWords: () => ownWords, // feature 41: the task in his own words, for the digest of pi's work
@@ -2665,7 +2680,7 @@ let piUpdating = false;
 async function piWords(watch, final = null) {
   const s = settingsNow(), t0 = Date.now(), kind = final ? 'piSummary' : 'piUpdate', own = s.piUpdatesOwnWork, limits = s.limits;
   const d = watch.digest(final);
-  const route = privateMode() || localChosen() ? (s.local.address ? 'local' : 'none') : offlineNow() ? (s.local.address && s.local.whenOffline ? 'local' : 'none') : config.model ? 'provider' : 'none';
+  const route = privateMode() || otherChosen() ? (s.local.address ? 'local' : 'none') : offlineNow() ? (s.local.address && s.local.whenOffline ? 'local' : 'none') : config.model ? 'provider' : 'none';
   const plain = s.piUpdates === 'plain' || route === 'none';
   let raw = null, why = '';
   if (!plain) {
@@ -2731,6 +2746,67 @@ const localRoute = createLocalRoute({
   record: (line) => ledger.record(line),
   log: (kind, data) => logLine(kind, data),
 });
+// Round 3, item 3, step 4 (feature 46): Venice, by API key. Its key in the macOS Keychain (keychain.mjs), asked for only
+// while venice.use is true; its list of models in state.json; its requests through veniceroute.mjs, masked, without
+// private items, with their own history. The address is Venice's own (a stand-in on 127.0.0.1 only in the tests:
+// ROAMIES_TEST_VENICE, TEST_ONLY_ENV, compiled out of the bundle).
+const VENICE_BASE = (typeof ROAMIES_BUNDLED === 'undefined' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(process.env.ROAMIES_TEST_VENICE ?? '') && process.env.ROAMIES_TEST_VENICE) || VENICE_ORIGIN;
+const keychain = createKeychain({ hands: process.env.ROAMIES_HANDS || '' });
+const veniceUse = () => tryv(() => settingsNow().venice.use === true, false);
+let veniceKeySaved = null; // whether the Keychain holds a Venice key, once asked while venice.use is true (null: not asked)
+/** The Venice key from the Keychain, or null; only while venice.use is true. Never logged or kept. */
+async function veniceKey() {
+  if (!veniceUse()) return null;
+  const k = await keychain.get('venice');
+  if (veniceKeySaved !== !!k) { veniceKeySaved = !!k; menu(); }
+  return k;
+}
+const venice = createVenice({
+  settings: settingsNow, key: veniceKey, readState: () => readState(DIR), writeState: (st) => writeState(DIR, st),
+  record: (line) => ledger.record(line), log: (kind, data) => logLine(kind, data), base: VENICE_BASE,
+  fetchImpl: (u, init) => netguard.withRoute('venice', () => fetch(u, init)),
+});
+const veniceRoute = createVeniceRoute({
+  venice, settings: settingsNow, userName,
+  tool: (name) => tools.find((t) => t.name === name) ?? null,
+  todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment', ...(c.private ? { private: true } : {}) })),
+  blocks: () => cal.blocks(),
+  readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },
+  confirm: async ({ question }) => {
+    try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
+  },
+  choose: ({ n }) => askBare(n, () => { localLate = true; }),
+  record: (line) => ledger.record(line), log: (kind, data) => logLine(kind, data),
+  masker: () => maskNow(), hide: (t) => forClaude(t),
+});
+/** Venice's list read with the key (when venice.use turns on, when the key is saved); said when asked for by saving. */
+function veniceList(why) {
+  return venice.readList(why).then((r) => {
+    menu(); mission();
+    if (why !== 'key') return r;
+    const line = r.problem ?? `Venice's list is read: ${r.models.filter((m) => !refusedWhy(m.id, r.models)).length} of its ${r.models.length} text models are private and can use tools.`;
+    say(line, r.problem ? 'concerned' : 'happy');
+    return r;
+  }).catch((e) => { failed('venice list', e); return { problem: VENICE_LINES.noList }; });
+}
+/** "Add a Venice Key…" (the menu): typed into a box the model never sees, kept in the Keychain only. */
+async function veniceKeyBox(given, via) {
+  if (!veniceUse()) { logLine('venice_refused', { why: 'off', via }); say('Venice is off (venice.use in settings.json), so no key was asked for.', 'concerned'); return; }
+  if (keychain.kind !== 'keychain') { logLine('venice_refused', { why: 'store', via }); say(NO_STORE, 'concerned'); return; }
+  const key = given ?? (await ask({ prompt: 'Paste your Venice API key', placeholder: 'API key', mask: true }));
+  if (!key?.trim()) return;
+  try { await keychain.set('venice', key); } catch (e) { logLine('venice_key', { saved: false }); say(/^That doesn't look like a key/.test(String(e?.message)) ? String(e.message) : 'The Keychain didn\'t take the key, so it wasn\'t saved.', 'concerned'); return; }
+  veniceKeySaved = true; logLine('venice_key', { saved: true }); menu();
+  say('Got it. The Venice key is in the Keychain.', 'happy');
+  veniceList('key');
+}
+/** "Forget the Venice Key" (the menu): taken out of the Keychain. */
+async function veniceForget() {
+  if (keychain.kind !== 'keychain') return;
+  try { await keychain.delete('venice'); } catch { say('The Keychain didn\'t let the key go, so it is still there.', 'concerned'); return; }
+  veniceKeySaved = false; logLine('venice_key', { forgotten: true }); menu();
+  say('The Venice key is forgotten: it\'s out of the Keychain.', 'happy');
+}
 // Feature 23, stage 4: private mode, kept in state.json; it never ends by itself, only on "back to Claude".
 const privateMode = () => readState(DIR).privateMode === true;
 function setPrivateMode(on) {
@@ -2812,6 +2888,55 @@ async function localPrompt(text, byVoice, why, priv) {
   if (!ctl.signal.aborted && localLast?.action === 'open_mission_control') setImmediate(() => { logLine('mission_phrase', { open: true, by: 'tool', route: 'local' }); send({ type: 'mission_show' }); });
   // Answer 9: Claude can't be reached and the day has turned: the local model writes part two, after the answer.
   if (why === 'offline') running = running.then(() => localDayTurn()).catch((e) => console.error('local handover', e));
+}
+/** Round 3, item 3, step 4: a request answered by the Venice model chosen (veniceroute.mjs): the refusal of what it
+ *  can't do (the local route's tools only), a to-do code picked that is private, its reply in a bubble tagged
+ *  "Venice", said in an exchange started by voice. Nothing here sends anything to Anthropic. With no answer at all
+ *  (the network), the local model answers when local.whenOffline is on, as it does for Claude. */
+let veniceLast = null;
+async function venicePrompt(text, byVoice, id, kind = 'request') {
+  veniceLast = null; brokeDuring = null; localLate = false;
+  let learned = null, network = false;
+  if (pickedPrivate(text)) { pickedOnly(text); logLine('private_unsent', { why: 'pick', route: 'venice' }); aloud('That to-do is private, so it isn\'t sent to Venice. Nothing was changed.', 'concerned'); flow.settle(); return; }
+  busy = true; quiet = false; reqSeq++; flow.activity(); menu();
+  controller = new AbortController();
+  const ctl = controller, t0 = Date.now(), level = thinkOnce ?? everydayLevel();
+  let reply = '', mood = 'happy', first = '';
+  timing.sent();
+  try {
+    const cant = cantOnVenice(text);
+    if (cant) { reply = cant; logLine('venice_refused', { why: 'cant' }); }
+    else {
+      const sh = shapesFor({ answer: nextAnswer, priv: false }); // round 3, item 6
+      const out = await veniceRoute.request(text, { id, level, signal: ctl.signal, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh });
+      veniceLast = out;
+      for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how);
+      const forgot = out.shape ? shapeAnswered(out.shape) : '';
+      if (out.shapeConflict) logLine('shape_conflict', {});
+      if (out.learn && sh?.learn) learned = { shape: out.learn, byVoice };
+      if (out.problem) { reply = out.problem; mood = 'concerned'; network = !!out.network; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' '); first = out.action && !reply ? '' : announcer.before('venice', 'chosen'); }
+    }
+    if (brokeDuring) throw brokeDuring;
+    if (ctl.signal.aborted) return;
+    const local = tryv(() => settingsNow().local, {});
+    if (network && kind === 'request' && local.address && local.whenOffline) { logLine('switch_local', { why: 'venice' }); running = running.then(() => localPrompt(text, byVoice, 'venice-offline', false)).catch((e) => console.error('local request', e)); return; }
+    timing.firstText(); timing.replied(); timing.done({ route: 'venice', thinking: thoughtAt(venice.markOf(id), level), tools: veniceLast?.calls?.map((c) => c.name) ?? [] });
+    const full = [first, reply].filter(Boolean).join(' ');
+    if (full) {
+      ui({ kind: 'say', text: sir(full), mood, tag: VENICE_TAG });
+      keepCard(full);
+      if (byVoice || flow.spoken()) voiceLine(forVoice(full));
+    }
+  } catch (e) {
+    if (brokeDuring || (isSettingsProblem(e) && !ctl.signal.aborted)) refuse(brokeDuring ?? e, byVoice, 'during');
+    else if (!ctl.signal.aborted) { console.error('venice request', e?.name ?? 'error'); ui({ kind: 'say', text: sir('The request to Venice ran into a problem; nothing was sent elsewhere.'), mood: 'concerned', tag: VENICE_TAG }); }
+  } finally {
+    logLine('venice_done', { ms: Date.now() - t0, thinking: level });
+    busy = false; menu();
+    flow.settle(whenPlayed(speech.mark()));
+  }
+  if (learned && !ctl.signal.aborted) { const l = learned; setImmediate(() => offerShape(l)); }
+  if (!ctl.signal.aborted && veniceLast?.action === 'open_mission_control') setImmediate(() => { logLine('mission_phrase', { open: true, by: 'tool', route: 'venice' }); send({ type: 'mission_show' }); });
 }
 /** The day turned while Claude can't be reached (the owner's answer 9): part one by code as always; part two by the
  *  local model, from that day's local exchanges (not the private ones) and as much of the end of the old conversation
@@ -2920,7 +3045,7 @@ let lastReply = '', lastFailed = false;
 // The agent for the next request, made or rebuilt if needed: null when ready, else what to tell the user.
 async function readyAgent() {
   await resumed;
-  if (holdClaude('reply')) return HELD_LINE;
+  if (holdClaude('reply')) return claudeHeldLine();
   await refreshAuth();
   if (!ensureModel()) return `Sign in with Claude first: ${SIGN_IN_AT}. Then ask me again!`;
   if (!session) { session = newSession(PROVIDER, config.model); liveBlocks.clear(); agent = null; pruneSessions(); }
@@ -2983,7 +3108,7 @@ function handoverSoon(byVoice) {
   running = running.then(async () => {
     await resumed;
     let need = null, route = 'claude';
-    try { need = session ? handover.needed(session) : null; route = routeFor({ privateMode: privateMode(), privateThis: false, offline: offlineNow(), local: settingsNow().local, chosen: localChosen() ? 'local' : 'claude' }); } catch { return; }
+    try { need = session ? handover.needed(session) : null; route = routeFor({ privateMode: privateMode(), privateThis: false, offline: offlineNow(), local: settingsNow().local, chosen: localChosen() ? 'local' : veniceChosen() ? 'venice' : 'claude' }); } catch { return; }
     if (!need || (route !== 'claude' && !(route === 'local' && offlineNow()))) return;
     logLine('handover_soon', { route });
     if (route !== 'claude') return localDayTurn();
@@ -3062,15 +3187,16 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     const lift = liftAsk(text);
     if (lift) { await liftPrivate(lift.title, byVoice); flow.settle(); return; }
   }
-  const local = settingsNow().local, priv = privateThis || privateMode(), mine = localChosen();
-  const route = ownAsk ? routeFor({ privateMode: privateMode(), privateThis, offline: offlineNow(), local, chosen: mine ? 'local' : 'claude' }) : priv || mine || (offlineNow() && local.address && local.whenOffline) ? 'skip' : 'claude';
-  if (thinkPhrase) { thinkPhrase = false; const c = choiceOr(); if (route === 'claude' && c) thinkOnce = phraseLevel(c.models, everydayLevel()); logLine('think_phrase', { route, level: route === 'claude' ? thinkOnce : null }); }
+  const local = settingsNow().local, priv = privateThis || privateMode(), mine = localChosen(), ven = veniceChosen();
+  const route = ownAsk ? routeFor({ privateMode: privateMode(), privateThis, offline: offlineNow(), local, chosen: mine ? 'local' : ven ? 'venice' : 'claude' }) : priv || mine || ven || (offlineNow() && local.address && local.whenOffline) ? 'skip' : 'claude'; // round 3, item 3, step 4: an instruction of the app's isn't sent to Venice either
+  if (thinkPhrase) { thinkPhrase = false; const c = choiceOr(); if ((route === 'claude' || route === 'venice') && c) thinkOnce = phraseLevel(c.models, everydayLevel()); logLine('think_phrase', { route, level: route === 'claude' || route === 'venice' ? thinkOnce : null }); }
   if (fellNote && ownAsk) { const f = fellNote; fellNote = ''; say(f, 'concerned'); if (byVoice || flow.spoken()) voiceLine(forVoice(f)); } // round 3, item 3, step 1: a choice settings.json no longer lists
   if (route === 'none' && !priv) { logLine('local_unsent', { why: 'chosen' }); aloud('The local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'none') { logLine('private_unsent', {}); aloud('Private: the local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'skip' && briefing) return localBriefing(briefing, byVoice); // answer 9: worded by the local model
   if (route === 'skip') { logLine('local_system_skipped', { kind }); return; } // an instruction for Claude while it isn't used: not sent
-  if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : mine && !offlineNow() ? 'chosen' : 'offline', priv); }
+  if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : mine && !offlineNow() ? 'chosen' : ven ? 'venice-offline' : 'offline', priv); }
+  if (route === 'venice') { watchdog.route(reqNow, 'local'); return venicePrompt(text, byVoice, ven, kind); } // round 3, item 3, step 4
   const privatePick = pickedPrivate(text);
   if (ownAsk && !briefing && kind === 'request' && !image && await codeDid(text, byVoice)) return; // round 2, item 6: no request
   if (ownAsk && !briefing && kind === 'request' && !image && !note && await shapeDid(text, byVoice)) return; // round 3, item 6: a learned shape, no request
@@ -3361,7 +3487,7 @@ function cancelLogin(id) {
 function oauthLogin(provider, via, id = `l${++loginSeq}`) { return netguard.withRoute('sign-in', () => oauthLoginRun(provider, via, id)); }
 async function oauthLoginRun(provider, via, id) {
   if (!gate.allows(provider, 'sign-in')) return refuseOther(via, 'sign-in', id);
-  if (holdClaude('sign-in')) { const line = 'The local model is chosen, so I didn\'t sign in to Anthropic. Say "use Claude" first.'; if (via === 'guide') ob({ kind: 'login', provider, id, phase: 'error', error: line }); else say(line, 'concerned'); return; }
+  if (holdClaude('sign-in')) { const line = `${veniceChosen() ? 'Venice is' : 'The local model is'} chosen, so I didn't sign in to Anthropic. Say "use Claude" first.`; if (via === 'guide') ob({ kind: 'login', provider, id, phase: 'error', error: line }); else say(line, 'concerned'); return; }
   cancelLogin();
   const run = { id, provider, controller: new AbortController() };
   loginRun = run; loggingIn = provider; loginStatus = ''; menu();
@@ -3413,6 +3539,7 @@ async function oauthLoginRun(provider, via, id) {
 function apiKeyLogin(id, given, via) { return netguard.withRoute('sign-in', () => apiKeyLoginRun(id, given, via)); }
 async function apiKeyLoginRun(id, given, via) {
   if (!gate.allows(id, 'key')) return refuseOther(via, 'key', id);
+  if (gate.entry(id).setting) return veniceKeyBox(given, via); // round 3, item 3, step 4: Venice's key goes to the Keychain only, never to auth.json
   const key = given ?? (await ask({ prompt: `Paste your ${LABEL} API key`, placeholder: 'API key', mask: true }));
   if (!key?.trim()) return;
   await auth.setCredentials(gate.entry(id).id, { accessToken: key.trim(), refreshToken: '', expiresAt: Date.now() + 100 * 365 * 864e5 });
@@ -3599,7 +3726,7 @@ function switches() {
       ['allowActions', m.allowActions ? 'allowed' : 'off'],
     ],
     menu: [
-      ['Model', choiceOr()?.local ? 'the local model' : current ? current.name : 'not signed in'],
+      ['Model', choiceOr()?.local ? 'the local model' : veniceChosen() ? `${veniceChosen()} (Venice)` : current ? current.name : 'not signed in'],
       ['Thinking', choiceOr()?.thinking ?? ''],
       ['Spoken replies', config.replies === 'voice' ? 'on' : 'off'],
       ['Sound cues', config.sound ? 'on' : 'off'],
@@ -3609,12 +3736,14 @@ function switches() {
 }
 function menu() {
   const current = getModel(config.model), ch = choiceOr();
-  const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : ch?.local ? 'The local model · this Mac' : current ? `${current.name} · ${LABEL}` : 'Not signed in';
+  const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : ch?.local ? 'The local model · this Mac' : ch?.venice ? `${ch.venice} · Venice` : current ? `${current.name} · ${LABEL}` : 'Not signed in';
   const check = (id, label, on, more = {}) => ({ id, label, checked: !!on, ...more });
   const m = moved();
   // Round 3, item 3, step 1: the same chooser as Mission Control's, from models.choices; it writes state.json only.
   const modelItems = !ch ? [{ id: 'nomodel', label: 'settings.json can\'t be used', enabled: false }]
-    : ch.models.choices.map((e) => check(`choose:${e}`, e === LOCAL_CHOICE ? 'The Local Model (This Mac)' : nameOf(e, getModel), e === ch.entry, { enabled: e === LOCAL_CHOICE || (signedIn && canRun(e)) }));
+    : ch.models.choices.map((e) => check(`choose:${e}`, e === LOCAL_CHOICE ? 'The Local Model (This Mac)' : nameOf(e, getModel), e === ch.entry, { enabled: e === LOCAL_CHOICE || (isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e)) }));
+  // Round 3, item 3, step 4: Venice's key, typed into a box the model never sees and kept in the Keychain (macOS only).
+  const veniceItems = veniceUse() && keychain.kind === 'keychain' ? [{ id: 'venice_key', label: veniceKeySaved ? 'Replace the Venice Key…' : 'Add a Venice Key…' }, ...(veniceKeySaved ? [{ id: 'venice_forget', label: 'Forget the Venice Key' }] : [])] : [];
   const thinkingItems = !ch ? [] : THINKING_LEVELS.map((l) => check(`thinking:${l}`, LEVEL_WORDS[l], l === ch.thinking, { enabled: THINKING_LEVELS.indexOf(l) <= THINKING_LEVELS.indexOf(ch.models.thinkingCeiling) }));
   const items = [
     { id: 'status', label: status, enabled: false },
@@ -3630,6 +3759,7 @@ function menu() {
     { id: 'models', label: 'Model', items: modelItems },
     ...(thinkingItems.length ? [{ id: 'thinking', label: 'Thinking', items: thinkingItems }] : []),
     { id: 'setup', label: signedIn ? 'Sign In Again or Add a Key…' : 'Sign In…' },
+    ...veniceItems,
     { sep: true },
     check('replies', 'Spoken Replies', config.replies === 'voice', { enabled: speech.on }),
     ...(VOICE_OK && NEEDS_MODEL && m.talkKeys && !voiceReady() && voiceModel.status !== 'downloading' ? [{ id: 'voicedl', label: voiceModel.status === 'error' ? 'Retry the Speech Model Download' : `Download the Speech Model (${sizeLabel()})` }] : []),
@@ -3730,9 +3860,9 @@ function missionSource() {
     pending: tryv(() => flow.pending(), []),
     openItems: tryv(() => handover.openItems().map((i) => ({ ...i, text: shown(i.text, address) })), []), handover: hs?.last ? { ...hs.last, decided: (hs.last.decided ?? []).map((t) => shown(t, address)), remember: (hs.last.remember ?? []).map((t) => shown(t, address)) } : null, // the owner's second queue, item 3: "the owner" shown with his form of address
     ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
-    localChosen: localChosen(), answering: localChosen() ? 'The local model, as you chose' : signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
+    localChosen: localChosen(), veniceChosen: veniceChosen(), veniceOn: veniceUse(), venice: veniceUse() ? tryv(() => { const v = venice.stored(); return { on: true, now, key: veniceKeySaved, listAt: v?.at ?? null, models: v?.models.length ?? 0, usable: v ? v.models.filter((m) => !refusedWhy(m.id, v.models)).length : 0 }; }, { on: true, now }) : null, answering: localChosen() ? 'The local model, as you chose' : veniceChosen() ? `${veniceChosen()} on Venice, as you chose` : signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
     // Round 3, item 3, step 1: the chooser, from models.choices (settings.json) and the choice (state.json)
-    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: nameOf(e, getModel), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
+    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: nameOf(e, getModel), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}), ...(isVeniceEntry(e) ? { marks: veniceUse() ? (venice.stored() ? marksOf(venice.markOf(veniceIdOf(e))) : 'Venice\'s list not read yet') : 'off (venice.use)' } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
     conversation: session ? `since ${new Date(session.startedAt ?? now).toTimeString().slice(0, 5)} · ${tryv(() => approxTokens(session.messages), 0).toLocaleString('en-GB')} of ${(lim.historyTokens ?? 0).toLocaleString('en-GB')} tokens` : 'none yet today',
     local: missionLocal(set),
@@ -3986,6 +4116,8 @@ async function onMenu(id) {
   } else if (id.startsWith('choose:')) { const line = chooseModel(id.slice(7), 'menu'); if (line) say(line, 'happy'); } // round 3, item 3, step 1
   else if (id.startsWith('thinking:')) { const line = chooseThinking(id.slice(9), 'menu'); if (line) say(line, 'happy'); } else if (id.startsWith('login:')) oauthLogin(id.slice(6), 'menu');
   else if (id.startsWith('key:')) apiKeyLogin(id.slice(4), undefined, 'menu');
+  else if (id === 'venice_key') veniceKeyBox(undefined, 'menu').catch((e) => failed('venice key', e)); // round 3, item 3, step 4
+  else if (id === 'venice_forget') veniceForget().catch((e) => failed('venice key', e));
   else if (id === 'replies:text') setReplies('text');
   else if (id === 'replies:voice') setReplies('voice');
   else if (id === 'replies') setReplies(config.replies === 'voice' ? 'text' : 'voice'); // the menu's Spoken Replies switch
@@ -4500,6 +4632,10 @@ setInterval(() => { try { if (stood.turned()) standUp('day'); } catch (e) { fail
 const SETTINGS_WATCH_MS = 2000;
 const settingsStamp = () => { try { const st = statSync(settingsPath(HOME)); return `${st.ino}:${st.size}:${st.mtimeMs}`; } catch (e) { return `none:${e?.code ?? ''}`; } };
 let settingsSeen = settingsStamp();
+let veniceWas = veniceUse();
+// Started with venice.use on: its list read now when none is kept or it is a day old (as if it had just turned on), so
+// it can be chosen; else only whether a key is saved, for the menu. The key itself isn't kept.
+if (veniceWas) { const v = venice.stored(); if (!v || Date.now() - v.at >= LIST_MAX_AGE_MS) veniceList('start'); else veniceKey().catch(() => {}); }
 // The protecting settings the file lacked at the last read that could be used (null: not known yet). A save that takes
 // out one it had gets a notice naming it and the default it now takes; no refusal (the owner, 2026-11-28).
 let protectMissing = (() => { try { return loadSettings(HOME).missing; } catch { return null; } })();
@@ -4513,6 +4649,9 @@ setInterval(() => {
     const p = trouble();
     if (p) { settingsBad = true; logLine('settings_notice', { chars: p.message.length, refused: true, from: 'save' }); settingsSay(p.message, p.spoken); return; }
     if (settingsBad) readableAgain(noticesOn()); else memoryAgain();
+    const vu = veniceUse(); // round 3, item 3, step 4: venice.use turned on: Venice's list is read with the key
+    if (vu && !veniceWas) veniceList('on'); else if (!vu && veniceWas) { veniceKeySaved = null; menu(); }
+    veniceWas = vu;
     const missing = loadSettings(HOME).missing, gone = removedProtecting(protectMissing, missing);
     protectMissing = missing;
     if (gone.length) { logLine('settings_removed', { names: gone }); unasked({ kind: 'notice', text: removedNotice(gone, HOME), mood: 'concerned' }); }

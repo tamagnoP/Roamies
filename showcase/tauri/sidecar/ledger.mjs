@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import { SMALL_WORDS, saidAlone } from './phrases.mjs';
 
-export const KINDS = ['request', 'briefing', 'piSummary', 'piUpdate', 'fold', 'memory', 'handover', 'warmup', 'pi', 'own', 'signInFailed', 'download'];
+export const KINDS = ['request', 'briefing', 'piSummary', 'piUpdate', 'fold', 'memory', 'handover', 'warmup', 'pi', 'own', 'signInFailed', 'download', 'models']; // models: Venice's list of models read with the key (round 3, item 3, step 4)
 /** Whether a request's error is a failed sign-in (the provider or the claude program refused the login). Such a
  *  request is kept as its own kind and named apart in the answer (the owner, 2026-11-26). */
 export const signInFailed = (err) => /not logged in|NotLoggedIn|\b401\b|unauthori|invalid api key|please run \/login|authentication[_ ]?(?:error|failed)/i.test(String(err?.message ?? err ?? ''));
@@ -74,7 +74,9 @@ export function leftLine(lines, now = Date.now()) {
   const today = lines.filter((l) => dayOf(l.t) === dayOf(now));
   const failed = today.filter((l) => l.kind === 'signInFailed');
   const downloads = today.filter((l) => l.kind === 'download');
-  const out = today.filter((l) => l.where === 'provider' && l.kind !== 'pi' && l.kind !== 'signInFailed' && l.kind !== 'download'), mac = today.filter((l) => l.where === 'mac' && l.kind !== 'pi'), pi = today.filter((l) => l.kind === 'pi');
+  const sentOut = today.filter((l) => l.where === 'provider' && l.kind !== 'pi' && l.kind !== 'signInFailed' && l.kind !== 'download'), mac = today.filter((l) => l.where === 'mac' && l.kind !== 'pi'), pi = today.filter((l) => l.kind === 'pi');
+  // Round 3, item 3, step 4: Venice is named apart ("To Venice: …"), its list of models read with the key too.
+  const out = sentOut.filter((l) => l.provider !== 'venice'), ven = sentOut.filter((l) => l.provider === 'venice');
   const parts = [];
   if (out.length) {
     const kinds = KINDS.filter((k) => k !== 'own' && out.some((l) => l.kind === k)).map((k) => { const c = out.filter((l) => l.kind === k).length; return `${fmt(c)} ${KIND_WORDS[k][c === 1 ? 0 : 1]}`; });
@@ -95,7 +97,15 @@ export function leftLine(lines, now = Date.now()) {
     const swaps = sumOf(out, 'swaps'), back = sumOf(out, 'swapsBack'), masked = out.filter((l) => l.swaps > 0).length;
     if (swaps || back) parts.push(`Private words swapped for stand-ins: ${plural(swaps, 'time')} in ${plural(masked, 'request')} (${fmt(back)} swapped back).`);
     if (priv) parts.push(`${plural(priv, 'private request')} went to the provider.`);
-  } else parts.push(failed.length ? 'No request to the provider was answered today.' : 'Nothing went to the provider today.');
+  } else if (!ven.length) parts.push(failed.length ? 'No request to the provider was answered today.' : 'Nothing went to the provider today.');
+  if (ven.length) {
+    const req = ven.filter((l) => l.kind !== 'models'), lists = ven.length - req.length, sum = (f) => req.reduce((a, l) => a + f(l), 0);
+    const listWords = lists ? `its list of models, read ${lists === 1 ? 'once' : `${fmt(lists)} times`}` : '';
+    parts.push(req.length ? `To Venice: ${plural(req.length, 'request')}, ${fmt(sum((l) => l.tokens.new + l.tokens.cacheRead + l.tokens.cacheWrite))} tokens sent and ${fmt(sum((l) => l.tokens.out))} answered${lists ? `; ${listWords}` : ''}.` : `To Venice: ${listWords}; no request.`);
+    for (const [k, w] of [['file', 'File texts sent to Venice'], ['note', 'Note texts sent to Venice']]) { const c = sumOf(req, `${k}Texts`); if (c) parts.push(`${w}: ${fmt(c)} (${plural(sumOf(req, `${k}Chars`), 'character')}).`); }
+    const swaps = sumOf(req, 'swaps'), back = sumOf(req, 'swapsBack'), masked = req.filter((l) => l.swaps > 0).length;
+    if (swaps || back) parts.push(`Private words swapped for stand-ins on the way to Venice: ${plural(swaps, 'time')} in ${plural(masked, 'request')} (${fmt(back)} swapped back).`);
+  }
   if (failed.length) parts.push(`${plural(failed.length, 'request')} to ${[...new Set(failed.map((l) => l.provider || 'the provider'))].join(' and ')} failed at sign-in and got no answer; what ${failed.length === 1 ? 'it' : 'they'} sent before failing, if anything, isn't known.`);
   const warm = mac.filter((l) => l.kind === 'warmup').length, asked = mac.length - warm;
   if (mac.length) parts.push(`${asked ? `${plural(asked, 'request')} stayed on this Mac, with the local model` : 'Nothing was asked of the local model on this Mac'}${warm ? `${asked ? ', besides' : ', apart from'} ${plural(warm, 'warm-up')} checking it` : ''}.`);

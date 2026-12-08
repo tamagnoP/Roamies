@@ -90,7 +90,7 @@ async function typed(text) {
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
   return from;
 }
-const REFUSED = 'Roamies works with Anthropic only, so I didn\'t do that.';
+const REFUSED = 'Roamies works with Anthropic and Venice only, so I didn\'t do that.';
 const SECRET = 'sk-test-not-a-real-key-0123456789';
 let timer = null;
 try {

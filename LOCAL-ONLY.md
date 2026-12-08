@@ -2877,12 +2877,11 @@ voice for replies, the setup guide and the panel say replies use a Mac's own voi
 
 ## Anthropic and the local model only (the owner, 2026-11-28 15:33 and 16:15)
 
-Roamies talks to Anthropic and to the local model, and to no other AI provider. The sidecar enforces it; it isn't
-only what the panel and the setup guide show. The end state is three: Anthropic, the local model and, later,
-Venice.ai by API key (feature 46, planned after part (b); nothing built for it yet).
+Roamies talks to Anthropic, to Venice.ai while `venice.use` is true (feature 46; see "Venice" below), and to the local
+model, and to no other AI provider. The sidecar enforces it; it isn't only what the menu and the setup guide show.
 
-- **A fixed list, in code.** `providers.mjs` holds `ALLOWED`, frozen when it loads, with one entry today
-  (Anthropic). Each entry names only its own ways in (a browser sign-in, an API key), its own models (gg-core's list
+- **A fixed list, in code.** `providers.mjs` holds `ALLOWED`, frozen when it loads, with two entries: Anthropic, and
+  Venice (round 3, item 3, step 4: a key only, its one address, no loopback, off unless `venice.use` is true). Each entry names only its own ways in (a browser sign-in, an API key), its own models (gg-core's list
   for its id), its own web addresses and whether a server on this Mac may stand in for it. Every check goes through
   the list's gate (`makeGate`), which refuses an entry that names anything wider: another way in, a plain-http
   address, an address with a path, a port, a login or a wildcard. A second entry adds exactly what it names; the
@@ -2901,7 +2900,9 @@ Venice.ai by API key (feature 46, planned after part (b); nothing built for it y
   (The panel and its key field are deleted, feature 21 part b; its messages now do nothing.) A sign-in, a key or a model for any other provider, from these or
   from a message written by hand, is refused before anything is stored, opened in the browser or asked for (logged
   `provider_refused {via, what}`, with `via` menu, panel or guide and `what` sign-in, key or model; never the name
-  given). You see "Roamies works with Anthropic only, so I didn't do that.": a bubble, or the guide's error.
+  given). You see "Roamies works with Anthropic and Venice only, so I didn't do that.": a bubble, or the guide's error.
+  A key for Venice, from the menu or a message written by hand, goes to the Keychain only (see "Venice"), never to
+  `auth.json`; the setup guide has no Venice card.
 - **Anthropic's credential stays Anthropic's.** gg-core lets a stored credential carry its own address. Roamies uses
   Anthropic's only with no address, Anthropic's API (`https://api.anthropic.com`), or a server on this Mac's loopback
   address (`http://127.0.0.1:<port>`): the addresses on its entry. It checks this before every request on the API route and for each side call.
@@ -2936,8 +2937,8 @@ Venice.ai by API key (feature 46, planned after part (b); nothing built for it y
 
 ## Choosing the model (round 3, item 3, step 1; feature 48; the owner, 2026-12-06)
 
-settings.json says which models may be chosen; `state.json` says which one is chosen now. Venice (feature 46) comes
-in step 4; nothing of it is built, and a `"venice:…"` entry is refused.
+settings.json says which models may be chosen; `state.json` says which one is chosen now. A Venice model is listed as
+`"venice:<its id>"`, only while `venice.use` is true (see "Venice" below).
 
 - **`models` in settings.json** (protecting: a wrong value refuses requests, named):
 
@@ -2966,7 +2967,7 @@ in step 4; nothing of it is built, and a `"venice:…"` entry is refused.
   counted on the catalogue's `use_model` row:
   - "use Claude": the one chosen if it is Claude's, else `default` if it is, else the first of Claude's listed.
   - "use the local model": `"local"`, when listed.
-  - "use Venice": nothing changes ("Venice isn't set up yet, so nothing changed.").
+  - "use Venice": the one chosen if it is Venice's, else `default` if it is, else the first Venice model listed (step 4).
   - "rate the local model" (round 3, item 3, step 2): rates the local model on made-up tasks, on this Mac (see "Another
     local model, written out in full"); counted on its own row, `rate_local`.
   - Each is confirmed aloud: "Switched to …", "… is already answering.", or why nothing changed.
@@ -3012,8 +3013,81 @@ Built ahead of Venice (step 4), which is what will use it; until then nothing as
   takes no other name, so the cloud voice's key, or any other, can't come back this way.
 - **Only on macOS.** There is no other store: no plain file, no Windows or Linux store, and no test switch that writes
   one. Without the helper, saving says "The key can be kept only in the macOS Keychain, so it wasn't saved."
-- **When it is read** (step 4): only while `venice.use` is on and a key was saved, so nobody else gets a Keychain prompt.
-  "Forget the Venice key" deletes it.
+- **When it is read** (step 4): only while `venice.use` is on, so nobody else gets a Keychain prompt: once at the start
+  (whether a key is saved, for the menu, or to read Venice's list; the key isn't kept), then for each read of Venice's list and each request to
+  it. A Keychain with no key gives no prompt. The menu's "Forget the Venice Key" deletes it.
+
+## Venice (round 3, item 3, step 4; feature 46; the owner's answers of 2026-12-06 and 2026-12-08; guarantees 1 and 12)
+
+Venice.ai by API key, off unless set up. The address, the paths and the checks are fixed in code (`venice.mjs`); the
+requests go through the local route's code layer (`veniceroute.mjs`).
+
+- **Off unless set up:** `venice.use` (protecting, false by default) and `venice.maxTokens` (a reply's length, 1,024;
+  64 to 4,096). While `venice.use` is false: the network guard refuses `api.venice.ai`, the Keychain isn't asked, the
+  menu has no key item, a key is refused unasked, and a `"venice:…"` entry in `models.choices` is a settings problem
+  that names it.
+- **The key:** "Add a Venice Key…" in the menu (while `venice.use` is on, on macOS): a masked box the model never sees;
+  kept in the Keychain only (see above), trimmed; "Forget the Venice Key" takes it out. Logged `venice_key {saved}` or
+  `{forgotten}`, never the key. It goes only into the `Authorization` header of Venice's two requests.
+- **The address:** `https://api.venice.ai`, and only `GET /api/v1/models?type=text` (the list of text models) and
+  `POST /api/v1/chat/completions`; any other URL is refused before a connection, and a redirect is an error. A model id
+  is matched in full (`[a-z0-9._-]`, no `:`), so Venice's model-name suffixes, which can switch its web search on,
+  can't be written.
+- **The list** is read with the key when `venice.use` turns on (or Roamies starts with it on and no list from the last
+  day), when the key is saved (said: "Venice's list is read: N
+  of its M text models are private and can use tools."), and before a request when the one kept is a day old. Kept in
+  `state.json` (`venice.at`, `venice.models`: each id with privacy, tools, reasoning, the reasoning levels it takes,
+  context, end-to-end encryption, TEE, offline). Each read is a ledger line (`kind: models`, provider venice) and
+  logged `venice_list {why, models, private, anonymized, tools, e2ee, usable}`; one that fails, `venice_list_failed`.
+- **Which model:** one listed in `models.choices` that Venice's own list marks private (`model_spec.privacy`), that can
+  call tools (`supportsFunctionCalling`), that isn't end-to-end encrypted (`supportsE2EE`, or an id starting `e2ee-`:
+  that step isn't built, so such a model is never used as an ordinary private one) and isn't offline. "Anonymized"
+  models are refused outright. Checked when it is chosen (against the list kept; choosing asks Venice nothing) and
+  before every request (against a list read within the day); when that can't be checked, nothing is sent. Each
+  refusal has its line, for example "e2ee-glm-5-3-p is end-to-end encrypted, and Roamies can't use those models yet
+  (that step isn't built), so nothing was sent."
+- **Each request:** the local route's lite request, its 14 tools and its checks (code places the times and does the
+  obvious actions; a change the model chose is shown for a yes), with:
+  - Venice's own switches fixed: its system prompt, web search, scraping, citations and X search off; thinking stripped
+    from the reply (`venice_parameters`). Nothing the local server alone takes is sent.
+  - Reasoning only on a model whose list entry says it reasons, at the chosen thinking level when the model lists it
+    (`reasoning_effort`); off otherwise. A thinking phrase raises it for that request, as on Claude's route. What it
+    thinks is never read, shown or said.
+  - Masking at the door (guarantee 9): words on the list swapped for stand-ins in all that is sent, and back before
+    anything is shown, said or passed to a tool.
+  - No private item: the to-dos and blocks given to it leave them out, the tools run without `seePrivate` (as Claude's
+    do), and tool results and the daily note have private titles replaced. A to-do code picked that is private is
+    refused ("That to-do is private, so it isn't sent to Venice.").
+  - Its own history, never the local route's (which holds private exchanges) and never Claude's conversation.
+  - Its reply tagged "Venice"; a ledger line per model call (provider venice, the model, tokens, swaps, the level it
+    thought at); logged `venice_request` and `venice_done`.
+  - What the local model can't do here, Venice can't either (a hand-off to pi, the screen, drawing, clicking): "That
+    needs Claude: … can't be done with Venice. Nothing was sent."
+- **Where requests go with a Venice model chosen:** to Venice. A private request ("keep this private", private mode)
+  goes to the local model alone. With no network at all and `local.whenOffline` on, the local model answers ("Venice
+  can't be reached, so the local model on this Mac is answering."). Venice never answers in place of another provider
+  that failed. Instructions of the app's own (a briefing) aren't sent to Venice: the local model words a briefing, as
+  in private mode.
+- **Nothing to Anthropic while a Venice model is chosen** (guarantee 1, the provider answering): every job is held as
+  while the local model is chosen (see "Choosing the model"), with "Venice is chosen, so …" in the lines.
+- **When Venice fails:** nothing goes elsewhere, and code says what happened: "Venice didn't answer, so nothing was
+  sent elsewhere."; "Venice refused the key, …"; "Venice says the account has no credit left, …"; "Venice says there
+  have been too many requests; try again in a moment. …"; "Venice sent nothing for two minutes, so I stopped the
+  request. …".
+- **What is recorded:** "What left the Mac today?" says "To Venice: N requests, T tokens sent and A answered; its list
+  of models, read once." Mission Control: the chooser shows what Venice's list says of each model ("sent to Venice ·
+  private · tools · reasoning"); a Venice panel under Systems → Models (the address, whether a key is saved, when the
+  list was read); Privacy → Today counts requests to Anthropic and Venice and the list's reads; the guarantees page
+  names Venice while `venice.use` is on.
+- **Not covered, and said so:** what Venice does with a request on its own servers: "private" is Venice's statement,
+  which Roamies reads but can't check.
+- **Tests:** `test/venice.test.mjs` (the list on rows shaped like the owner's GET of 2026-12-08, each refusal, the two
+  URLs, the body, the list's reads and checks, the route's masking and private items, where requests go, the ledger,
+  the wiring) and `test/venice-run.test.mjs` (the real sidecar with a stand-in Venice, `ROAMIES_TEST_VENICE`, which is
+  on `TEST_ONLY_ENV` and compiled out of the bundle: every step above, nothing to Anthropic, and the key in no file).
+- **The bench on a real Venice model** (`ROUTE=venice` in `bench/both.mjs`): the local route's sets through the same
+  request and checks, the key read from the Keychain through the installed app's helper, at most 40 requests a run.
+  The owner runs it himself.
 
 ## The network guard (the owner, 2026-11-28 17:53; guarantee 12)
 
@@ -3026,9 +3100,10 @@ so it is in place before any library.
   resolvers) are checked the same way. UDP, worker threads (which would load `net` without the guard) and the raw
   socket handles are refused. Each replacement is locked: no library can put the original back.
 - **The list, fixed in code:** Anthropic's API, `api.anthropic.com` on 443 (taken from its entry in `providers.mjs`),
-  and `127.0.0.1` on any port: the local model, Super Productivity, the voice helper and the test stand-ins. Not
-  `localhost`, `::1`, a subdomain, another port, or Anthropic by IP address. An `ALLOWED` entry may name a setting;
-  its one address joins the list only while that setting is true (room for feature 46; nothing uses it yet).
+  Venice's API, `api.venice.ai` on 443, only while `venice.use` is true, and `127.0.0.1` on any port: the local model,
+  Super Productivity, the voice helper and the test stand-ins. Not `localhost`, `::1`, a subdomain, another port, or
+  a provider by IP address. An `ALLOWED` entry may name a setting; its one address joins the list only while that
+  setting is true (Venice's, `venice.use`).
 - **A refused connection:** closed with the error `EROAMIESGUARD` before any lookup; logged as
   `net_refused {route, host, port}` (the route is set where each call starts: chat, side, local, calendar, sign-in,
   else other; the socket never sees a path); and said once per run: "I stopped a connection to <host> that Roamies

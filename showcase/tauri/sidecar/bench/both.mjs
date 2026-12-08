@@ -2,6 +2,11 @@
 // same checks on what reached the tools.
 //   ROUTE=local SETS=A,B,H node bench/both.mjs [port]      the local model, through the real lite request (lite.mjs)
 //   ROUTE=claude SETS=A,B,C,D node bench/both.mjs           Claude's route: the real sidecar in a throwaway home
+//   ROUTE=venice SETS=A,B,C node bench/both.mjs             a Venice model (round 3, item 3, step 4): the local route's
+//     lite request and stand-in tools, sent as the app sends to Venice (venice.mjs: its list checked first, its body,
+//     its address); the key read from the Keychain through the hands helper (HANDS, default the installed app's), never
+//     printed or written. MODEL (default qwen-4-35b-a3b), THINK (default low), MAX (default 40) caps the run's requests,
+//     the list's read included. VENICE_BASE=http://127.0.0.1:<port>: a stand-in instead (a dry run of this file only).
 // Claude's route uses a stand-in for Anthropic unless REAL=1, which signs in through the claude program: then CC_BIN
 // (the program) and CC_CONFIG (its sign-in folder) must be given, and MAX (default 40) caps the requests of the run.
 // OUT=<folder> (default /tmp/both) gets one JSON file per run. Nothing of the owner's is read or written.
@@ -96,6 +101,26 @@ const FACTS = process.env.FACTS === '1';
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 import { NOW, at, runLocal, shapesLine, todosFor } from './localrun.mjs'; // the local route's run, shared with the app's rating (round 3, item 3, step 2)
+import { createKeychain } from '../keychain.mjs';
+import { VENICE_ORIGIN, createVenice, veniceBody } from '../venice.mjs';
+
+// ---------- a Venice model (round 3, item 3, step 4) ----------
+async function veniceRoute() {
+  const id = process.env.MODEL || 'qwen-4-35b-a3b', level = process.env.THINK || 'low', max = Number(process.env.MAX ?? 40);
+  const base = /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(process.env.VENICE_BASE ?? '') ? process.env.VENICE_BASE : VENICE_ORIGIN;
+  const keychain = createKeychain({ hands: process.env.HANDS || '/Applications/Roamies.app/Contents/MacOS/roamies-hands' });
+  if (keychain.kind !== 'keychain') throw new Error('The Venice key is read from the macOS Keychain only.');
+  let st = {}, requests = 0;
+  const v = createVenice({ settings: () => ({ venice: { use: true, maxTokens: 1024 } }), key: () => keychain.get('venice'), readState: () => st, writeState: (x) => { st = x; }, base,
+    fetchImpl: (u, init) => { if (requests >= max) throw new Error(`the cap of ${max} requests`); requests++; return fetch(u, init); }, log: (k, d) => console.log(JSON.stringify({ [k]: d })) });
+  const why = await v.check(id); // one read of the list, with the key; the model checked as the app checks it
+  if (why) throw new Error(why);
+  const mark = v.markOf(id);
+  console.log(JSON.stringify({ route: 'venice', model: id, marks: { privacy: mark.privacy, tools: mark.tools, reasoning: mark.reasoning, efforts: mark.efforts, context: mark.context }, thinking: level, max }));
+  const chat = (body, signal) => v.chat({ body: veniceBody(body, { id, maxTokens: 1024, level, model: mark }), signal });
+  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line) });
+  return { route: 'venice', model: id, thinking: level, facts: FACTS, requests, stopped, rows };
+}
 
 // ---------- the local route ----------
 async function localRoute() {
@@ -373,8 +398,8 @@ async function claudeRoute() {
   return { route: 'claude', real: REAL, facts: FACTS, word: process.env.WORD === '1', thinking: process.env.THINK || 'low', model: process.env.MODEL || 'claude-haiku-5-5', requests: total, rows };
 }
 
-const result = ROUTE === 'claude' ? await claudeRoute() : await localRoute();
+const result = ROUTE === 'claude' ? await claudeRoute() : ROUTE === 'venice' ? await veniceRoute() : await localRoute();
 const file = path.join(OUT, `${ROUTE}${ROUTE === 'claude' && !REAL ? '-dry' : ''}-${NAMES.join('')}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
 fs.writeFileSync(file, JSON.stringify(result, null, 2));
-console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}  → ${file}`);
+console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped before ${result.stopped}` : ''}` : ''}  → ${file}`);
 process.exit(0);

@@ -19,6 +19,8 @@ pub(crate) const TEST_ONLY_ENV: &[&str] = &[
     "ROAMIES_SP_PORT",
     // Local-only build (the owner, 2026-12-03): makes the sidecar block its loop or lose a request (watchdog-run).
     "ROAMIES_TEST_STUCK",
+    // Round 3, item 3, step 4: a test's stand-in Venice on 127.0.0.1 in place of https://api.venice.ai (venice-run).
+    "ROAMIES_TEST_VENICE",
     // Local-only build (the owner's second queue, item 6): the bench's clock (sidecar/bench/clock.mjs, which the app never loads).
     "BENCH_NOW",
     // 2026-12-07 (the owner: run tests independent of the hour and of a busy Mac): where a run test asks that clock to jump.

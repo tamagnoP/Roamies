@@ -9,11 +9,14 @@
 //     Systems → Models and the menu's Model list) and by the phrases. Nothing else writes them.
 //   - A choice settings.json no longer lists falls back to its default, said once; a level above the ceiling is used
 //     at the ceiling.
+//   - Venice (round 3, item 3, step 4): "venice:<id>" among the choices, only while venice.use is true (crossCheck);
+//     the model itself is checked against Venice's own list before it is chosen and before every request (venice.mjs).
 //   - The phrases are fixed and matched exactly, with the small words every phrase answered by code shares; never by
 //     meaning and never learned: "use Claude", "use Venice", "use the local model" (said alone), and "think it
 //     through", "take your time on this one", "think hard about this" at the start or the end of a request.
 import { getModelsForProvider } from '@kenkaiiii/gg-core';
 import { SMALL_WORDS, afterSmall, phraseWords, saidAlone } from './phrases.mjs';
+import { isVeniceEntry, veniceIdOf } from './venice.mjs';
 
 export const THINKING_LEVELS = Object.freeze(['off', 'low', 'medium', 'high']);
 export const EFFORT_LEVELS = Object.freeze(['low', 'medium', 'high']);
@@ -26,32 +29,32 @@ const CHOICES_WHY = (v) => {
   if (!Array.isArray(v) || !v.length || !v.every((x) => typeof x === 'string')) return 'should be a list of model ids, each in quotes, at least one';
   if (v.length > MAX_CHOICES) return `should hold at most ${MAX_CHOICES} models`;
   if (new Set(v).size !== v.length) return 'a model is there twice';
-  const venice = v.filter((x) => /^venice:/i.test(x));
-  if (venice.length) return 'Venice isn\'t built yet, so a "venice:" model can\'t be listed';
-  const bad = v.filter((x) => x !== LOCAL_CHOICE && !isClaude(x));
-  if (bad.length) return `${bad.slice(0, 3).map((x) => JSON.stringify(x.slice(0, 40))).join(', ')} ${bad.length === 1 ? 'is not' : 'are not'} one of Anthropic's models (${anthropicIds().join(', ')}) or "local"`;
+  const bad = v.filter((x) => x !== LOCAL_CHOICE && !isClaude(x) && !isVeniceEntry(x));
+  if (bad.length) return `${bad.slice(0, 3).map((x) => JSON.stringify(x.slice(0, 40))).join(', ')} ${bad.length === 1 ? 'is not' : 'are not'} one of Anthropic's models (${anthropicIds().join(', ')}), "local" or "venice:<a model's id>"`;
   return null;
 };
 export const MODELS = {
   choices: { get default() { return anthropicIds(); }, ok: (v) => !CHOICES_WHY(v), why: CHOICES_WHY },
-  default: { default: 'claude-haiku-5-5', ok: (v) => typeof v === 'string' && (v === LOCAL_CHOICE || isClaude(v)) },
+  default: { default: 'claude-haiku-5-5', ok: (v) => typeof v === 'string' && (v === LOCAL_CHOICE || isClaude(v) || isVeniceEntry(v)) },
   thinking: { default: 'low', ok: (v) => THINKING_LEVELS.includes(v) },
   thinkingCeiling: { default: 'high', ok: (v) => THINKING_LEVELS.includes(v) },
   thinkingEffort: { default: 'medium', ok: (v) => EFFORT_LEVELS.includes(v) },
 };
 export const MODELS_SHOULD = {
-  'models.choices': `should be a list of Anthropic's model ids, each in quotes (${anthropicIds().map((x) => `"${x}"`).join(', ')}), or "local" while local.address is set; at most ${MAX_CHOICES}, none twice`,
+  'models.choices': `should be a list of Anthropic's model ids, each in quotes (${anthropicIds().map((x) => `"${x}"`).join(', ')}), "local" while local.address is set, or "venice:<a model's id>" while venice.use is true; at most ${MAX_CHOICES}, none twice`,
   'models.default': 'should be one of models.choices',
   'models.thinking': `should be ${THINKING_LEVELS.map((x) => `"${x}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`,
   'models.thinkingCeiling': `should be ${THINKING_LEVELS.map((x) => `"${x}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`,
   'models.thinkingEffort': `should be ${EFFORT_LEVELS.map((x) => `"${x}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`,
 };
 
-/** The checks across parts, once each part is usable: "local" needs local.address; the default must be listed (one not
- *  written is the first listed). → [the models part as used, the problems ({ name, using, why })] */
-export function crossCheck(models, { written = {}, localAddress = '' } = {}) {
+/** The checks across parts, once each part is usable: "local" needs local.address; a Venice model needs venice.use; the
+ *  default must be listed (one not written is the first listed). → [the models part as used, the problems ({ name,
+ *  using, why })] */
+export function crossCheck(models, { written = {}, localAddress = '', veniceUse = false } = {}) {
   const out = { ...models, choices: [...models.choices] }, problems = [];
   if (out.choices.includes(LOCAL_CHOICE) && !localAddress) problems.push({ name: 'models.choices', using: MODELS.choices.default, why: 'it lists "local", but local.address is ""' });
+  if (out.choices.some(isVeniceEntry) && veniceUse !== true) problems.push({ name: 'models.choices', using: MODELS.choices.default, why: 'it lists a Venice model, but venice.use is false' });
   if (!out.choices.includes(out.default)) {
     if (Object.hasOwn(written, 'default')) problems.push({ name: 'models.default', using: out.choices[0], why: 'it isn\'t one of models.choices' });
     out.default = out.choices[0];
@@ -71,7 +74,7 @@ export function chosen(models, state = {}) {
   const listed = typeof s.chosen === 'string' && models.choices.includes(s.chosen);
   const entry = listed ? s.chosen : models.default;
   const level = THINKING_LEVELS.includes(s.thinking) ? s.thinking : models.thinking;
-  return { entry, local: entry === LOCAL_CHOICE, thinking: underCeiling(level, models.thinkingCeiling), fell: typeof s.chosen === 'string' && !listed ? s.chosen : null };
+  return { entry, local: entry === LOCAL_CHOICE, venice: veniceIdOf(entry), thinking: underCeiling(level, models.thinkingCeiling), fell: typeof s.chosen === 'string' && !listed ? s.chosen : null };
 }
 /** The level a thinking phrase gives one request: models.thinkingEffort, never above the ceiling, never below the
  *  everyday level. */
@@ -82,10 +85,11 @@ export const effortOf = (level) => (THINKING_LEVELS.includes(level) && level !==
 /** An entry's name, as the chooser shows it. */
 export function nameOf(entry, getModel = () => null) {
   if (entry === LOCAL_CHOICE) return 'The local model';
+  if (isVeniceEntry(entry)) return `${veniceIdOf(entry)} (Venice)`;
   return getModel(entry)?.name ?? entry;
 }
 /** Where a request goes with this entry. */
-export const whereOf = (entry) => (entry === LOCAL_CHOICE ? 'this Mac' : 'Anthropic');
+export const whereOf = (entry) => (entry === LOCAL_CHOICE ? 'this Mac' : isVeniceEntry(entry) ? 'Venice' : 'Anthropic');
 export const LEVEL_WORDS = Object.freeze({ off: 'Off', low: 'Low', medium: 'Medium', high: 'High' });
 
 // ---- the phrases
@@ -111,11 +115,12 @@ export function thinkAsk(text, fill = SMALL_WORDS) {
   return null;
 }
 
-/** The entry "use Claude" or "use the local model" picks. want: 'claude' | 'local'. → the entry, or null when
- *  settings.json lists none. "use Claude": the current one when it is Claude, else the default when it is, else the
- *  first Claude listed. */
+/** The entry "use Claude", "use Venice" or "use the local model" picks. want: 'claude' | 'venice' | 'local'. → the entry,
+ *  or null when settings.json lists none. "use Claude" ("use Venice"): the current one when it is Claude's (Venice's),
+ *  else the default when it is, else the first listed. */
 export function pickFor(want, models, current) {
   if (want === 'local') return models.choices.includes(LOCAL_CHOICE) ? LOCAL_CHOICE : null;
+  if (want === 'venice') return isVeniceEntry(current) ? current : isVeniceEntry(models.default) ? models.default : models.choices.find(isVeniceEntry) ?? null;
   if (want !== 'claude') return null;
   if (isClaude(current)) return current;
   if (isClaude(models.default)) return models.default;

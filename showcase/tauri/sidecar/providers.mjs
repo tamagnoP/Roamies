@@ -25,6 +25,20 @@ export const ALLOWED = deepFreeze([
     signInName: 'Claude',
     billing: 'Pay-per-token from an Anthropic Console key.',
   },
+  // Round 3, item 3, step 4 (feature 46; the owner's yes of 2026-12-06 to guarantees 1 and 12): Venice.ai, by an API key
+  // only, off unless venice.use is true (the network guard allows its address only then). Its key is kept in the macOS
+  // Keychain (keychain.mjs), never through gg-core's auth.json; its models are Venice's own list's, checked in venice.mjs.
+  {
+    id: 'venice',
+    label: 'Venice',
+    ways: ['key'],
+    origins: ['https://api.venice.ai'],
+    loopback: false,
+    defaultModel: '', // none: the model is one of models.choices ("venice:<id>"), checked against Venice's own list
+    keyLink: 'https://venice.ai/settings/api',
+    billing: 'Pay-per-token from a Venice API key.',
+    setting: 'venice.use',
+  },
 ]);
 
 /** Checks a list and returns its gate. Throws on an entry that would allow more than it names. */
@@ -99,6 +113,7 @@ export function pickModel(saved, models, canRun) {
 /** Whether the provider's stored credential may be used with its own address. */
 export const addressAllowed = (baseUrl) => gate.addressAllowed(PROVIDER, baseUrl);
 
-/** The setup guide's cards: the entries' browser sign-ins and API keys. */
-export const signInCards = (on) => ALLOWED.filter((e) => e.ways.includes('sign-in')).map((e) => ({ id: e.id, name: e.signInName, company: e.label, connected: !!on }));
-export const keyCards = (on) => ALLOWED.filter((e) => e.ways.includes('key')).map((e) => ({ id: e.id, name: e.label, billing: e.billing, connected: !!on, link: e.keyLink }));
+/** The setup guide's cards: the entries' browser sign-ins and API keys. An entry that is off unless a setting is on
+ *  (Venice) has no card: its key is added from the menu, into the Keychain. */
+export const signInCards = (on) => ALLOWED.filter((e) => e.ways.includes('sign-in') && !e.setting).map((e) => ({ id: e.id, name: e.signInName, company: e.label, connected: !!on }));
+export const keyCards = (on) => ALLOWED.filter((e) => e.ways.includes('key') && !e.setting).map((e) => ({ id: e.id, name: e.label, billing: e.billing, connected: !!on, link: e.keyLink }));
