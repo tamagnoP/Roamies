@@ -3448,6 +3448,15 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   failed once on timing, passed alone and with the rest after it). Local bench 109 of 109 the same; Claude 61 of 63
   (D5 asked → right), 31 requests. Stopped before step 4 (Venice), which starts with the GET /models he runs himself.
 
+- **2026-12-08, run tests made independent of the hour and of a busy Mac** (branch `robust-runs`, merged into
+  `round-2`; the owner, 2026-12-07). The seven run tests that failed once and passed on a rerun since round 2 began
+  (`settings-broken-tools-run`, `welcome-run`, `selfcheck-run`, `mask-run`, `nomodel-run`, `quiet-run`,
+  `onecall-run`) start the sidecar on a fixed clock the test moves on (`test/runclock.mjs`; `bench/clock.mjs` reads
+  `BENCH_NOW_FILE` on `SIGUSR2`, on `TEST_ONLY_ENV`), wait for log lines, messages and files (`fileOf`), and have no
+  fixed sleeps; the sidecar logs `settings_seen` when it notices a save. test:all EXIT 0 three times in a row. Local
+  bench 109 of 109 the same; Claude 60 of 63 (D5 right → asked, right again on a rerun of set D), 35 requests.
+  LESSONS.md has the lesson.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").
