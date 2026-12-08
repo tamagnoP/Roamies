@@ -3473,6 +3473,19 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   byte-identical to round-2's on N and G; right again on a rerun of N and G), 40 requests. The bench on a real Venice
   model waits for the owner (a file he runs). Report `2026-12-08_1515_round-3-item-3-step-4-venice.md`.
 
+- **2026-12-08, round 3, item 4 built on `one-root` (not merged): settings in 8 files, one root `~/Roamies`**, as
+  planned (2026-12-07_1029) and answered (1 to 9). `paths.mjs` names every place (a test fails on any other); the 8
+  settings files (Venice's in `models.json`, `shapes.json` in `state`), one place per setting, faults file by file,
+  Roamies never writes one; requests refused before the move with the plan's line, nothing read from two places; old
+  paths refused naming the new one (`safety.mjs`); Mission Control's Settings → Files, one row per file; the shell's
+  logs and `stuck/` in `~/Roamies/records`; `ROAMIES_ROOT` for tests; `move-to-root.mjs` (dry run, archive read back,
+  move by renames, settings last, journal, `--restore` setting `~/Roamies` aside), rehearsed in homes built like his,
+  an interrupted move finished and one undone (`move-run`); guarantees 2, 7 and 11 as approved, on the branch only.
+  All 43 run tests on the fixed clock with waits, through the shared settings helper (`test/settingsfiles.mjs`).
+  test:all EXIT 0 three times in a row (209 tests, 2,565 to 2,567 s). Local bench 109 of 109 the same; Claude 55 of
+  63 at first (B5, N3, G0 new), sets B, N and G run again all right; what Claude is sent differs from `round-2`'s only
+  by the places' names. Waits for his dry run's output. Report `2026-12-08_2219_round-3-item-4-one-root.md`.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").
