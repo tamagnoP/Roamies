@@ -327,7 +327,7 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 
 ## Run tests that failed once and passed on a rerun, each fixed one at a time (since round 2, 2026-12-03 to 2026-12-07)
 
-- **What went wrong:** since round 2 began, eight run tests failed once in `test:all` and passed when run again:
+- **What went wrong:** since round 2 began, seven run tests failed once in `test:all` (ten failures) and passed when run again:
   `settings-broken-tools-run` and `welcome-run` (a log line read too early, 2026-12-03), `selfcheck-run` (across
   midnight, 2026-12-05; on a busy Mac, 2026-12-07), `mask-run` (the ledger read too early, 2026-12-05; a session read
   before the fold was saved in it, 2026-12-07), `nomodel-run` (on a Sunday, 2026-12-06), `quiet-run` (a check-in not
