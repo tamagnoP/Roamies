@@ -509,6 +509,7 @@ the settings files:
     "calendarTimeoutSeconds": 20,
     "answerWindowSeconds": 10,
     "questionSeconds": 120,
+    "mentionedMinutes": 5,
     "ownQuestionGapSeconds": 120,
     "exchangeEndSeconds": 20,
     "pendingKeepHours": 24,
@@ -737,6 +738,7 @@ the settings files:
   | `calendarTimeoutSeconds` | 20 | 2 to 60 | Seconds each request to Super Productivity may take. The check that the app is there at all always gives up after 1 second. |
   | `answerWindowSeconds` | 10 | 3 to 30 | Seconds the microphone stays open by itself after Roamies has asked something. |
   | `questionSeconds` | 120 | 30 to 600, whole | Seconds any question inside a request waits for an answer, typed or spoken: a change shown for a yes, a missing piece, which to-do, a bare number, the calendar's own (an overlap, "move it or a second one?", which Friday), files' "read this file?", forget and lift. Then nothing is done, the request ends, one line says so ("No answer, so nothing was changed."), and the question isn't kept for later. pi's Send bubble keeps its own rules. |
+  | `mentionedMinutes` | 5 | 0 to 60, whole; 0 is off | Minutes the to-dos Jarvis named or showed are kept, for "that one", "the first one", "both" and the like in your next request (see "What was just mentioned"). |
   | `ownQuestionGapSeconds` | 120 | 0 to 1800, whole; 0 is no gap | Seconds between two questions Roamies starts by itself (a wording to learn, the open items, the daily note's, a check-in, laying out, the calendar's sync and first-time questions, a pending question asked again), and after start-up: one at a time, never chained (round 3, item 1; see "Conversation flow"). |
   | `exchangeEndSeconds` | 20 | 5 to 600 | Quiet seconds after Roamies' last reply that end an exchange. |
   | `pendingKeepHours` | 24 | 1 to 720 | Hours a question nobody answered is kept before it is dropped. |
@@ -1796,7 +1798,8 @@ Correcting what was heard before code or a model sees it. Three parts:
 
 - **The word list.** Made by the sidecar (`hearing.mjs`, `wordList`) from your data, in this order: the persona's
   name and `ownerName`; "Mission Control", "Super Productivity", "Claude", "private mode", "back to Claude", "we have
-  company", "alone again"; the stand-down phrase; your projects' names; the masking list's names and forms; the open
+  company", "alone again"; the stand-down phrase; the apps you have opened through Jarvis (`state.json` →
+  `appsOpened`, newest first; follow-ups, 2026-12-09); your projects' names; the masking list's names and forms; the open
   to-dos' titles, soonest due first, undated last. A private to-do's title only with `understanding.privateTitles`.
   At most 100 entries (Apple's advice), each at most 60 letters. The small words (`smallwords.json`) aren't on it:
   the recogniser hears them without help, and they would take ten places.
@@ -1822,6 +1825,81 @@ Correcting what was heard before code or a model sees it. Three parts:
 - **The other parts of step 5:** project names after "switch to" are not matched near: there is no code path for
   them yet (it comes with the catalogue's slots, step 2). DictationTranscriber is compared with SpeechTranscriber in
   the recogniser bench only (`bench/hearing.mjs`); the app is unchanged. Whisper: a report only, after your yes.
+
+## Follow-ups (the owner, 2026-12-09 15:41)
+
+With Gemma 4 E4B chosen, Jarvis named a to-do, asked about it, and at the next request no longer knew which one it was.
+Three changes, all by code, and an app's name heard nearly right.
+
+### The history the local model and Venice see
+
+- **What it is:** each route's own last exchanges, `{ his words, the reply }`, in memory only (20 kept, never across a
+  restart), of which the last `local.historyExchanges` (4) go at the top of his newest message as "Earlier in this
+  conversation:". It is in the server's transient context, after the fixed opening, so the cached prefix is the same
+  with it or without it.
+- **Before:** only what reached the route was in it: a reply of the model's, or code's line for a request code did
+  inside the route (a day looked up, a change code decided). What code answered before the route was in neither.
+- **Now:** an exchange code answers before the route is in the history of the route answering now, as his words and
+  code's own line (the line he saw). That is the local route while private mode is on or the local model is chosen
+  (marked private while private mode is on), and Venice's while a Venice model is chosen, with every private title
+  replaced, as in its tool results. Claude keeps its note on his next request (`codeNote`), as before.
+  - **In it:** the done words; code's questions before the route ("Which one?", the block or the deadline, a missing
+    piece, and "Which one?" for what was just mentioned) when nothing goes on after them ("Which one? Nothing was
+    changed."); lifting a private mark; "use …"; private mode on and off; Mission Control open and close.
+  - **Never in it** (the guarantees): "anything waiting?", check-ins and the quiet queue; "review my day"; "what left
+    the Mac today?" and "is everything all right?"; where a file is; stand down and company; and the wake phrase,
+    which can give the quiet queue. A closing ("thanks") ends an exchange and isn't one.
+  - A question code asked whose answer completes your sentence: the completed sentence goes on and is in the history
+    with its reply, as before.
+- **What it costs:** the line's tokens, read again by each of the next four requests while it is among the last four,
+  as new tokens; nothing in the prefix cache changes. Measured on set U: see the report.
+
+### What was just mentioned (`mentioned.mjs`)
+
+- **What is kept:** the to-dos Jarvis names or shows, by whole title (the open ones, and those dropped here whose tasks
+  are still open in Super Productivity), in the order named, as ids in memory only: never logged, written or sent.
+  Every line shown is read (code's lines, the local and Venice replies), and Claude's reply at its end. The lines of
+  one exchange add up; the reply to your next request replaces them, and a reply that names none leaves nothing kept
+  (unless that request was itself resolved: then those stay). A line nobody asked for that names to-dos replaces them.
+- **Used by your next request only**, within `limits.mentionedMinutes` (5; 0 is off), and only with private mode as it
+  was when they were named.
+- **The words:** "that one", "that task", "the first (one)", "the second (one)", "the third (one)", "the last (one)",
+  "both (of them)"; and "it" and "them" only where the sentence is about a to-do: code's checks decide a change to
+  that to-do once the title is in ("move it to Friday at 10", "mark them done"), or "is it urgent / important / due /
+  done / on the calendar", "when is it due", "what about it", "drop it", "rename it", "make it urgent".
+- **Never:** for the fixed phrases, a private request, pi or a hand-off, "forget", or a sentence that would open an app
+  (an app is only ever the one you named).
+- **What code does:**
+  - **One candidate:** your sentence with the whole title in the words' place ("is the second one urgent?" → "Is Grant
+    report draft urgent?"), which then goes on as complete: the done words, which to-do, a missing piece, then the
+    route (code, or the model).
+  - **Several, and your words don't pick one:** "Which one?" with their titles as buttons (a private one's as "A
+    private to-do") and "Never mind".
+  - **"Both", "them":** a change to each, one sentence each ("mark them done" marks each done, one line: "\"A\" and
+    \"B\" are done."); a question, one sentence with both titles.
+  - **None kept:** as before.
+  - A private to-do this way is never sent to Claude or Venice: "That to-do is private, so it isn't sent to Claude.
+    Nothing was changed." (with several, "One of them is private, …").
+- **The done words and "move it", "take it off the calendar", "make it due …"** keep their order for "it": a check-in
+  just asked about, a block under way, what the last request's tools touched, and now, after these, what was just
+  mentioned.
+- **Logged:** `mentioned` (how: one, each, asked; how many) and `mentioned_answer`; never a title or an id.
+
+### An app's name nearly right
+
+- **When:** `open` finds no app of the name heard ("supper productivity"), on any route, decided by code or by a model.
+- **What code does:** the name is compared, by the near words rule of the hearing (`hearing.mjs`, `nearTitle`), with
+  the apps Roamies knows: the ones you have opened through Jarvis (`state.json` → `appsOpened`, the newest 30, the
+  name only) and Super Productivity.
+  - **Exactly one near:** "Did you mean Super Productivity?" with Yes and No; yes opens it.
+  - **Several:** "Which one?" with their names and "Never mind".
+  - **None, or a no:** as before ("There's no app called …"; after a no, "… isn't an app here, so nothing was
+    opened.").
+- **Unchanged:** an exact name opens as before, and only the app you named is ever opened.
+- **Every app opened** goes into `appsOpened` and from there onto the hearing word list.
+- **Not built (it waits for the owner's yes, guarantee 2):** every installed app's name, which would mean listing the
+  names in /Applications, ~/Applications and /System/Applications.
+- **Logged:** `app_near` (how many were asked about, the answer); never the names.
 
 ## Laying things out
 
@@ -2112,7 +2190,7 @@ and the conversation so far. Two things keep that from growing without end.
 - **Which to-do** (round 2, item 6; the owner, 2026-12-04). For a block moved or taken off the calendar and a due day,
   as the done words have it: "it" or "that" ("take it off the calendar", "move it to Friday at 2", "it's due on
   Monday") is the to-do a check-in has just asked about, a block under way or just ended, or what the last request's
-  tools touched; a title two or three to-dos share, or one near what was heard (with `understanding.nearly`), is asked
+  tools touched, else what was just mentioned (see "What was just mentioned"); a title two or three to-dos share, or one near what was heard (with `understanding.nearly`), is asked
   about: "Which one?" (no title is spoken), the titles as buttons (a private to-do's as "A private to-do") and "Never
   mind". The pick completes your sentence with the to-do's whole title, which then goes on (a missing piece asked,
   code, or the model; when two to-dos share the title, the one you picked). A private to-do picked never goes to Claude:
@@ -2806,7 +2884,7 @@ ways like a to-do of its own.
   to a check-in, as before. A title is the to-do's whole title, maybe followed by a description of it ("the test
   number one that we had scheduled for today"). "It" and "that" are worked out by code: the to-do a check-in has just
   asked about (in the last 30 minutes), then a block under way or ended in the last 30 minutes, then what the last
-  request's tools named or made; the first that gives exactly one wins, two or three are asked about with buttons,
+  request's tools named or made, else what was just mentioned (follow-ups, 2026-12-09); the first that gives exactly one wins, two or three are asked about with buttons,
   and with none the words go on to the model as before. The "which one?" question's last button is "None of these"
   (the owner, 2026-11-29; said: "none of these", "none", "neither"): nothing is changed, nothing is said, and the
   exchange ends (`done_which {picked: false, none: true}`). With three titles it is the fourth button. It is marked done as a check-in's "Done" marks it (a block
@@ -3248,7 +3326,9 @@ requests go through the local route's code layer (`veniceroute.mjs`).
     do), and tool results and the daily note have private titles replaced. A file's text is the local route's smaller
     part (`limits.localFileChars`). A to-do code picked that is private is
     refused ("That to-do is private, so it isn't sent to Venice.").
-  - Its own history, never the local route's (which holds private exchanges) and never Claude's conversation.
+  - Its own history, never the local route's (which holds private exchanges) and never Claude's conversation. The
+    exchanges code answers before the route are in it too, private titles replaced (see "The history the local model
+    and Venice see").
   - Its reply tagged "Venice"; a ledger line per model call (provider venice, the model, tokens, swaps, the level it
     thought at); logged `venice_request` and `venice_done`.
   - What the local model can't do here, Venice can't either (a hand-off to pi, the screen, drawing, clicking): "That
@@ -3529,6 +3609,9 @@ request fails with a network error before any reply; and in private mode. A slow
   `reference.understanding`. `src-tauri/voice/main.swift`: the context words, the alternatives, `--test-alternatives`;
   `src/voice.rs`, `src/main.rs`: the alternatives to the sidecar only, the context words to the helper. Tests:
   `meaning`, `understanding-run`, `test/meaning-sets.json` (the bench's sets).
+- `showcase/tauri/sidecar/mentioned.mjs` (new): follow-ups (2026-12-09): what was just mentioned: the to-dos a line
+  names, the memory of them for his next request, and what "that one", "the first one", "both", "it" and "them" refer
+  to. Pure.
 - `showcase/tauri/sidecar/hearing.mjs` (new): the hearing (the owner's second queue, item 6, step 5): the word list,
   near titles, the name heard near. `sidekick.mjs`: `voiceContext`, `contextTick`, `nameHeard` in `onSpoken`,
   `nearItems`. `donewords.mjs`: `doneAsk`'s `near`, `nearQuestion`. `pi.mjs`: `understanding.privateTitles`,

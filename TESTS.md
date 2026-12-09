@@ -1586,6 +1586,35 @@ The two findings:
     the model chosen now by its name and where it runs, and how to change it (Model in the menu, Systems → Models, or the
     phrase that would change it).
 
+### Follow-ups: what was just mentioned, the history, an app's name nearly right (2026-12-09, `follow-ups`)
+
+Before: reinstall from `round-2`. Gemma 4 E4B chosen ("use the local model"), and two to-dos with blocks today.
+
+Said:
+
+1. **The second one.** Say "what's on my calendar today?", then "is the second one urgent?". You should hear about the
+   second to-do named (by its name), never "which one?" or the first.
+2. **That one.** Say "what's on my calendar today?", then "what about that one?". You should see "Which one?" with the
+   two names and Never mind; pick one: you hear about that one.
+3. **Move it.** Say "move <the first to-do> to 4", then "move it to Friday at 10". It moves to Friday 10:00, no
+   question.
+4. **Mark them done.** (With two to-dos you can close.) Say "what's on my calendar today?", then "mark them done": one
+   line, "… and … are done.", and both are done in Super Productivity too.
+5. **Nothing kept.** Say "open Zotero" (or any app), then "move it to Friday at 10": nothing of yours moves (a question,
+   or the model's answer).
+6. **The same on Claude and Venice.** "use Claude" and repeat 1 and 2; with Venice chosen, repeat 1.
+7. **The history.** On the local model, say "<a to-do> is done", then "what did I just close?": Jarvis names it.
+8. **An app's name nearly right.** Say "open Super Productivity" so it is heard nearly right, or type "open supper
+   productivity". You should see "Did you mean Super Productivity?"; yes opens it. Type "open Supper" (nothing near
+   enough): "There's no app called …" as before.
+
+Looked at:
+
+9. **Private mode.** "private mode", then "what's on my calendar today?", then "back to Claude", then "is the first one
+   urgent?": it isn't taken as the to-do named in private mode (the words go on as said).
+10. **The setting.** `limits.mentionedMinutes` is 5 in `settings/limits.json` (Mission Control → Settings shows it);
+    with 0, check 1 asks or goes to the model as before.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.
