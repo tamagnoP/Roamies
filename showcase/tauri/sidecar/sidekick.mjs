@@ -541,16 +541,19 @@ function claudeWanted() {
 // Mission Control's new look, addition (a) (the owner, 2026-12-09): wherever the app says who answers, the model's own name
 // and where it runs; never a bare "the local model". The local model's name: the one Roamies starts (local.start.model),
 // else local.model, else the one the server listed at its last check (asked nothing here).
-const localName = () => tryv(() => { const l = settingsNow().local; if (ownLocal(l)) return modelLabel(l.start.model); return l.model || servedModel() || ratedServed || `the model at ${String(localAddress(l.address) ?? '127.0.0.1').replace(/^https?:\/\//, '').replace(/\/v1$/, '')}`; }, null) || 'the model on this Mac';
-/** An entry by its name and where it runs: { name, where, line } ("Gemma E4B on this Mac", "Claude Sonnet 5.5 at Anthropic"). */
+const localName = () => tryv(() => { const l = settingsNow().local; if (ownLocal(l)) return modelOf(l.start.model)?.label ?? modelLabel(l.start.model); return l.model || servedModel() || ratedServed || `the model at ${String(localAddress(l.address) ?? '127.0.0.1').replace(/^https?:\/\//, '').replace(/\/v1$/, '')}`; }, null) || 'the model on this Mac';
+/** A Venice model by the readable name Venice's list gives it (model_spec.name, kept in state.json by venice.mjs
+ *  modelsFrom), else its id (the owner, 2026-12-09). Reads the list kept; asks nothing. */
+const veniceName = (id) => (id ? tryv(() => venice.markOf(id)?.name, '') || id : id);
+/** An entry by its name and where it runs: { name, where, line, id (Venice) } ("Gemma 4 E4B on this Mac", "Claude Sonnet 5.5 at Anthropic"). */
 function answererOf(entry) {
   if (entry === LOCAL_CHOICE) { const name = localName(); return { name, where: 'this Mac', line: `${name} on this Mac` }; }
-  if (isVeniceEntry(entry)) { const name = veniceIdOf(entry); return { name, where: 'Venice', line: `${name} at Venice` }; }
+  if (isVeniceEntry(entry)) { const id = veniceIdOf(entry), name = veniceName(id); return { name, id, where: 'Venice', line: `${name} at Venice` }; }
   const name = nameOf(entry, getModel); return { name, where: 'Anthropic', line: `${name} at Anthropic` };
 }
 const choiceName = (entry) => answererOf(entry).line;
 /** The names the lines saying who answers use (route.mjs named). */
-const answerNames = () => ({ local: localName(), venice: veniceChosen() ?? '', claude: tryv(() => getModel(claudeWanted())?.name, '') ?? '' });
+const answerNames = () => ({ local: localName(), venice: veniceName(veniceChosen()) ?? '', claude: tryv(() => getModel(claudeWanted())?.name, '') ?? '' });
 /** Round 3, item 3, step 4: why a Venice model can't be chosen now, by the list kept (the chooser asks nothing), or ''. */
 function veniceChooseWhy(entry) {
   if (!veniceUse()) return 'Venice is off (venice.use in settings/models.json), so nothing changed.';
@@ -3893,9 +3896,9 @@ function missionSource() {
     pending: tryv(() => flow.pending(), []),
     openItems: tryv(() => handover.openItems().map((i) => ({ ...i, text: shown(i.text, address) })), []), handover: hs?.last ? { ...hs.last, decided: (hs.last.decided ?? []).map((t) => shown(t, address)), remember: (hs.last.remember ?? []).map((t) => shown(t, address)) } : null, // the owner's second queue, item 3: "the owner" shown with his form of address
     ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
-    localChosen: localChosen(), veniceChosen: veniceChosen(), veniceOn: veniceUse(), venice: veniceUse() ? tryv(() => { const v = venice.stored(); return { on: true, now, key: veniceKeySaved, listAt: v?.at ?? null, models: v?.models.length ?? 0, usable: v ? v.models.filter((m) => !refusedWhy(m.id, v.models)).length : 0 }; }, { on: true, now }) : null, answering: localChosen() ? `${localName()} on this Mac, as you chose` : veniceChosen() ? `${veniceChosen()} at Venice, as you chose` : signedIn ? `${cur?.name ?? 'Claude'} at Anthropic${privateMode() ? ` · private mode: ${localName()} on this Mac answers` : ''}` : 'Not signed in', localName: localName(), // addition (a): by its name and where it runs
+    localChosen: localChosen(), veniceChosen: veniceChosen(), veniceOn: veniceUse(), venice: veniceUse() ? tryv(() => { const v = venice.stored(); return { on: true, now, key: veniceKeySaved, listAt: v?.at ?? null, models: v?.models.length ?? 0, usable: v ? v.models.filter((m) => !refusedWhy(m.id, v.models)).length : 0 }; }, { on: true, now }) : null, answering: localChosen() ? `${localName()} on this Mac, as you chose` : veniceChosen() ? `${veniceName(veniceChosen())} at Venice, as you chose` : signedIn ? `${cur?.name ?? 'Claude'} at Anthropic${privateMode() ? ` · private mode: ${localName()} on this Mac answers` : ''}` : 'Not signed in', localName: localName(), veniceName: veniceName(veniceChosen()), // addition (a): by its name and where it runs
     // Round 3, item 3, step 1: the chooser, from models.choices (settings/models.json) and the choice (state.json)
-    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: answererOf(e).name, where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}), ...(isVeniceEntry(e) ? { marks: veniceUse() ? (venice.stored() ? marksOf(venice.markOf(veniceIdOf(e))) : 'Venice\'s list not read yet') : 'off (venice.use)' } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
+    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: answererOf(e).name, ...(isVeniceEntry(e) ? { id: veniceIdOf(e) } : {}), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}), ...(isVeniceEntry(e) ? { marks: veniceUse() ? (venice.stored() ? marksOf(venice.markOf(veniceIdOf(e))) : 'Venice\'s list not read yet') : 'off (venice.use)' } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
     conversation: session ? `since ${new Date(session.startedAt ?? now).toTimeString().slice(0, 5)} · ${tryv(() => approxTokens(session.messages), 0).toLocaleString('en-GB')} of ${(lim.historyTokens ?? 0).toLocaleString('en-GB')} tokens` : 'none yet today',
     local: missionLocal(set),
@@ -3956,7 +3959,7 @@ function missionLocal(set) {
   const own = !!(address && l.start?.python && address === `http://127.0.0.1:${l.start.port}/v1`);
   const last = tryv(() => ledger.lines().filter((x) => x.where === 'mac' && x.kind !== 'pi' && x.kind !== 'warmup').at(-1)?.t ?? null, null);
   const ratings = ratingsNow(), served = l?.model || servedModel() || ratedServed, key = own ? rateKey(l, true) : served ? rateKey(l, false, served) : null;
-  return { address, own, running: own && !!modelServer.running, model: own ? modelLabel(l.start.model) : l?.model ?? '', last, draft: own ? l.start.draft !== false : false, sleepAfter: own ? l.start.sleepAfterMinutes : null,
+  return { address, own, running: own && !!modelServer.running, model: own ? modelOf(l.start.model)?.label ?? modelLabel(l.start.model) : l?.model ?? '', last, draft: own ? l.start.draft !== false : false, sleepAfter: own ? l.start.sleepAfterMinutes : null,
     rated: key && ratings[key] ? { right: ratings[key].right, of: ratings[key].of } : null, gemma: GEMMA, rating: !!rating, held: !!localHeld() }; // round 3, item 3, step 2
 }
 const tildeOf = (p) => (typeof p === 'string' && p.startsWith(HOME) ? `~${p.slice(HOME.length)}` : p ?? '');

@@ -1394,18 +1394,18 @@ other store) and `no-cloud-voice.test` (the helper keeps one name).
 
 ### Local models in full, and the rating (round 3, item 3, step 2, 2026-12-07, `local-models`)
 
-Before: reinstall from `round-2`. `local.address` and `local.start` as you have them (Roamies starts Gemma E4B).
+Before: reinstall from `round-2`. `local.address` and `local.start` as you have them (Roamies starts Gemma 4 E4B).
 
 Said:
 
 1. **Rated.** Say "rate the local model". You should hear "Rating the local model on 87 made-up tasks, on this Mac. …",
-   then, about a minute later, "Rated: Gemma E4B got 80 of 87 of the made-up tasks right. Gemma E4B, which Roamies ships
+   then, about a minute later, "Rated: Gemma 4 E4B got 80 of 87 of the made-up tasks right. Gemma 4 E4B, which Roamies ships
    with, got 80 of 87." (another number means this Mac's run differs from ours; say so). Nothing appears in "What left
    the Mac today?".
 
 Looked at:
 
-2. **Mission Control.** Systems → Models, the local model's box: "Rated 80 of 87 (Gemma E4B: 80 of 87)".
+2. **Mission Control.** Systems → Models, the local model's box: "Rated 80 of 87 (Gemma 4 E4B: 80 of 87)".
 3. **Written out in full, not pinned.** In settings.json, replace `"model": "e4b"` inside `"start"` with E2B written
    out in full (it is in your cache): `"model": { "repo": "mlx-community/gemma-4-e2b-it-4bit", "revision":
    "238767527555cb75a05732a84dff5d6ba0dd6809" },`. Say "keep this private: what's on today?": "The local model
@@ -1414,7 +1414,7 @@ Looked at:
    038e39a3…: if this is the model you mean, add "sha256": … to local.start.model in settings.json."
 4. **Pinned, then rated.** Add the `"sha256"` it gave (the same as E2B's pin in code, `038e39a3…`). "use the local
    model": "The local model isn't rated yet, so nothing changed." Systems → Models: the chooser's local model says
-   "not rated yet", its Use is off. Say "rate the local model": rated, with E2B's score beside Gemma E4B's 80 of 87.
+   "not rated yet", its Use is off. Say "rate the local model": rated, with E2B's score beside Gemma 4 E4B's 80 of 87.
    Then "use the local model": switched. Say "use Claude", and put `"model": "e4b"` back.
 5. **A wrong one.** `"revision": "main"`: requests are refused until it is fixed, naming local.start.model.
 
@@ -1471,7 +1471,8 @@ before it). Use made-up to-dos.
 
 Said:
 
-1. **Chosen.** Say "use Venice": "Switched to qwen-4-35b-a3b on Venice."
+1. **Chosen.** Say "use Venice": "Switched to <the name Venice's list gives, e.g. Qwen 4 35B A3B> at Venice." (the id
+   when the list gives no name)
 2. **A reply.** Ask "Give me three ideas for the lab meeting.": the reply's bubble is tagged "Venice".
 3. **A change.** Say "Put the poster printing on my calendar tomorrow from 9 to 10." The change is shown for your yes
    (or done by code); say yes.
@@ -1483,7 +1484,8 @@ Said:
 Looked at:
 
 7. **The menu.** "Replace the Venice Key…" and "Forget the Venice Key" are there; with `"use": false` neither is.
-8. **Mission Control.** Systems → Models: qwen-4-35b-a3b "sent to Venice · private · tools · reasoning"; the Venice box
+8. **Mission Control.** Systems → Models: the model by its name, then "qwen-4-35b-a3b · sent to Venice · private · tools ·
+   reasoning" under it; the Venice box
    (the address, "Key: in the Keychain", the list read today, "N of M private with tools").
 9. **Refused.** Add `"venice:e2ee-glm-5-3-p"` to `"choices"`: in the chooser it reads "… end-to-end encrypted · can't be
    chosen now"; the menu's item is greyed. Take it out again.
@@ -1554,9 +1556,9 @@ Said:
 2. **Said and heard.** Ask by voice "how long have I got left in this block?". You should see: "said HH:MM ›" and the
    line under Jarvis's half; "heard HH:MM ›" and your words under yours; a filled mark "answered you" on Jarvis's track
    at that time.
-3. **Who answers, by name.** Say "use the local model". You should hear "Switched to Gemma E4B on this Mac." (the name
-   of your model), and see it on Now's Who is answering tile ("on this Mac"), in Jarvis's half, in the menu's first line
-   and Model list ("Gemma E4B (This Mac)"). Ask something: no "the local model" anywhere it says who answers. Say "use
+3. **Who answers, by name.** Say "use the local model". You should hear "Switched to Gemma 4 E4B on this Mac." (the name
+   of your model; "Gemma 4 E2B" for E2B, never "e4b"), and see it on Now's Who is answering tile ("on this Mac"), in Jarvis's half, in the menu's first line
+   and Model list ("Gemma 4 E4B (This Mac)"). Ask something: no "the local model" anywhere it says who answers. Say "use
    Claude": "Switched to Claude … at Anthropic."
 4. **A hand-off on Now.** Ask for a hand-off that can edit. Jarvis's half turns amber: the prompt's first sentence, the
    tags, the whole prompt in a box that scrolls (Tab reaches it, the arrows scroll it), Send filled in amber, Don't

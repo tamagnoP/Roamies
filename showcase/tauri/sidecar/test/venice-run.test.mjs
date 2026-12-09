@@ -31,7 +31,7 @@ const clock = fixedClock(), clockNow = clock.now;
 const KEY = 'vk-RUN-TEST-0123456789abcdef';
 const spec = (privacy, cap = {}) => ({ privacy, availableContextTokens: 500000, capabilities: { supportsFunctionCalling: true, supportsReasoning: true, supportsReasoningEffort: true, reasoningEffortOptions: ['none', 'low', 'medium', 'high'], supportsE2EE: false, supportsTeeAttestation: false, ...cap } });
 const listOf = (qwen = 'private') => ({ object: 'list', data: [
-  { id: 'qwen-4-35b-a3b', type: 'text', model_spec: spec(qwen) },
+  { id: 'qwen-4-35b-a3b', type: 'text', model_spec: { ...spec(qwen), name: 'Qwen 4 35B A3B' } }, // the readable name Venice's list gives (model_spec.name)
   { id: 'e2ee-glm-5-3-p', type: 'text', model_spec: spec('private', { supportsE2EE: true, supportsTeeAttestation: true }) },
   { id: 'made-up-anonymized', type: 'text', model_spec: spec('anonymized') },
   { id: 'grok-4-20-multi-agent', type: 'text', model_spec: spec('private', { supportsFunctionCalling: false }) },
@@ -189,7 +189,7 @@ try {
   }
   assert.equal(state().models?.chosen, undefined, 'nothing chosen');
   from = await typed('use Venice');
-  await until(() => /Switched to qwen-4-35b-a3b at Venice\./.test(said(from)), 5000, 'Venice chosen');
+  await until(() => /Switched to Qwen 4 35B A3B at Venice\./.test(said(from)), 5000, 'Venice chosen');
   assert.equal(state().models.chosen, 'venice:qwen-4-35b-a3b');
   assert.equal(venice.auth.length, 1, 'choosing asked Venice nothing');
 
@@ -246,7 +246,7 @@ try {
   tell({ type: 'mission_open', page: 'systems', tab: 'models' });
   await until(() => out.slice(from).some((o) => o.type === 'mission'), 5000, 'the page');
   const pg = JSON.stringify(out.slice(from).filter((o) => o.type === 'mission').at(-1));
-  assert.match(pg, /sent to Venice · private · tools · reasoning/); assert.match(pg, /end-to-end encrypted · can't be chosen now/); assert.match(pg, /anonymized · tools · reasoning · can't be chosen now/);
+  assert.match(pg, /"text":"Qwen 4 35B A3B","sub":"qwen-4-35b-a3b · sent to Venice · private · tools · reasoning/, 'by the name Venice\'s list gives, its id in the small line (the owner, 2026-12-09)'); assert.match(pg, /"text":"grok-4-20-multi-agent","sub":"sent to Venice · /, 'no name in the list: the id, once'); assert.match(pg, /end-to-end encrypted · can't be chosen now/); assert.match(pg, /anonymized · tools · reasoning · can't be chosen now/);
   assert.match(pg, /"title":"Venice"/); assert.match(pg, /not saved: menu → Add a Venice Key/);
   assert.equal(venice.auth.length, sent, 'Mission Control asked Venice nothing');
   tell({ type: 'mission_closed' });

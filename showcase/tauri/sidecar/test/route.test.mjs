@@ -50,14 +50,21 @@ for (const t of ['Remind me at 5 to call home', 'What is on my calendar today?',
 // Mission Control's new look, addition (a) (the owner, 2026-12-09): a line saying who answers names the model and where it runs
 {
   const { named, createAnnouncer: make, SWITCH_CHOSEN: C, SWITCH_OFFLINE: O, SWITCH_PRIVATE: P, SWITCH_VENICE: V, SWITCH_VENICE_OFFLINE: VO, PRIVATE_ON: ON, BACK_AGAIN: B } = await import('../route.mjs');
-  const n = { local: 'Gemma E4B', claude: 'Claude Sonnet 5.5', venice: 'qwen-4-35b-a3b' };
-  assert.equal(named(C, n), 'Gemma E4B on this Mac is answering, as you chose.');
-  assert.equal(named(O, n), 'Claude can\'t be reached, so Gemma E4B on this Mac is answering.');
-  assert.equal(named(P, n), 'Private: Gemma E4B on this Mac is answering, and nothing goes to Claude.');
-  assert.equal(named(VO, n), 'Venice can\'t be reached, so Gemma E4B on this Mac is answering.');
+  const n = { local: 'Gemma 4 E4B', claude: 'Claude Sonnet 5.5', venice: 'qwen-4-35b-a3b' };
+  assert.equal(named(C, n), 'Gemma 4 E4B on this Mac is answering, as you chose.');
+  assert.equal(named(O, n), 'Claude can\'t be reached, so Gemma 4 E4B on this Mac is answering.');
+  assert.equal(named(P, n), 'Private: Gemma 4 E4B on this Mac is answering, and nothing goes to Claude.');
+  assert.equal(named(VO, n), 'Venice can\'t be reached, so Gemma 4 E4B on this Mac is answering.');
   assert.equal(named(V, n), 'qwen-4-35b-a3b at Venice is answering, as you chose.');
   assert.equal(named(B, n), 'Claude Sonnet 5.5 at Anthropic is answering again.');
-  assert.equal(named(ON, n), 'Private mode is on: Gemma E4B on this Mac answers, and nothing goes to Claude until you say "back to Claude".');
+  assert.equal(named(ON, n), 'Private mode is on: Gemma 4 E4B on this Mac answers, and nothing goes to Claude until you say "back to Claude".');
+  { // the names the sidecar gives: Roamies' own model by its label ("Gemma 4 E4B", not the key "e4b"); a Venice model by
+    // the name Venice's list gives (model_spec.name, kept by venice.mjs modelsFrom), else its id (the owner, 2026-12-09)
+    const side = (await import('node:fs')).readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+    assert.match(side, /const localName = \(\) => tryv\(\(\) => \{ const l = settingsNow\(\)\.local; if \(ownLocal\(l\)\) return modelOf\(l\.start\.model\)\?\.label \?\? /);
+    assert.match(side, /const veniceName = \(id\) => \(id \? tryv\(\(\) => venice\.markOf\(id\)\?\.name, ''\) \|\| id : id\);/);
+    assert.match(side, /if \(isVeniceEntry\(entry\)\) \{ const id = veniceIdOf\(entry\), name = veniceName\(id\);/);
+  }
   assert.equal(named(C, {}), C, 'no name known: the line as it was');
   for (const l of [C, O, P, VO, ON]) assert.doesNotMatch(named(l, n), /the local model/i, 'never a bare "the local model"');
   const a = make({ names: () => n }); assert.equal(a.before('local', 'chosen'), named(C, n)); assert.equal(a.before('local', 'chosen'), ''); assert.equal(a.before('claude'), named(B, n));

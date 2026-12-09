@@ -285,7 +285,7 @@ function lastRequest(tm, s = {}) {
   const bars = [['hearing', secs(tm.hearing)], ['reading the prompt', secs(tm.reading)], ['the reply', secs(tm.reply)], ['voice', secs(tm.voice)]].filter(([, v]) => v != null);
   const total = secs(tm.toFirstSound);
   const local = s.localName ? `${s.localName} on this Mac` : null; // addition (a): by its name and where it runs
-  const named = { claude: s.model ? `${s.model} at Anthropic` : null, local, 'local-private': local ? `${local}, private` : null, venice: s.veniceChosen ? `${s.veniceChosen} at Venice` : null }[tm.route];
+  const named = { claude: s.model ? `${s.model} at Anthropic` : null, local, 'local-private': local ? `${local}, private` : null, venice: s.veniceChosen ? `${s.veniceName || s.veniceChosen} at Venice` : null }[tm.route];
   const where = `${named ?? ROUTE[tm.route] ?? 'Claude'}${tm.thinking ? `, thought (${tm.thinking})` : ''}`;
   return { title: 'The last request, in seconds', bars, note: `${where}${tm.at ? `, at ${hm(tm.at)}` : ''}. ${total != null ? `From the end of your words to the first spoken word: ${total} s.` : tm.hearing == null ? 'Typed, so there is no hearing time.' : 'Not spoken back.'} Kept in memory only, never written.` };
 }
@@ -298,13 +298,13 @@ function chooser(c) {
   const ceiling = LEVELS.indexOf(c.ceiling);
   return {
     title: 'Choose the model',
-    items: c.entries.map((e) => ({ text: e.name, sub: e.where === 'Venice' ? `sent to Venice · ${e.marks ?? ''}${e.usable ? '' : ' · can\'t be chosen now'}` : `${e.where === 'this Mac' ? 'this Mac, nothing sent out' : `sent to ${e.where}`}${e.usable ? '' : e.held ? ' · not rated yet' : e.where === 'this Mac' ? ' · off (local.address)' : ' · not signed in'}`, ...(e.entry === c.chosen ? { tag: 'chosen', tone: 'accent' } : {}),
+    items: c.entries.map((e) => ({ text: e.name, sub: e.where === 'Venice' ? `${e.id && e.id !== e.name ? `${e.id} · ` : ''}sent to Venice · ${e.marks ?? ''}${e.usable ? '' : ' · can\'t be chosen now'}` : `${e.where === 'this Mac' ? 'this Mac, nothing sent out' : `sent to ${e.where}`}${e.usable ? '' : e.held ? ' · not rated yet' : e.where === 'this Mac' ? ' · off (local.address)' : ' · not signed in'}`, ...(e.entry === c.chosen ? { tag: 'chosen', tone: 'accent' } : {}),
       actions: [act('model_choose', 'Use', { id: e.entry, disabled: e.entry === c.chosen || !e.usable })] })),
     note: `Thinking: ${c.thinking}. Every day: ${c.everyday}, at most ${c.ceiling}; "think it through" asks for ${c.effort} once (models in settings/models.json). Only the models settings/models.json lists can be chosen; this writes state.json and sends nothing.`,
     actions: LEVELS.map((l, i) => act('thinking_set', LEVEL_LABELS[l], { id: l, ...(l === c.thinking ? { tone: 'accent' } : {}), disabled: i > ceiling || l === c.thinking })),
   };
 }
-/** Round 3, item 3, step 2: the local model's rating beside Gemma E4B's (s.local.rated: { right, of } or null; gemma;
+/** Round 3, item 3, step 2: the local model's rating beside Gemma 4 E4B's (s.local.rated: { right, of } or null; gemma;
  *  rating: one is running; held: written out in full and not rated, so not used). */
 export function ratedRow(l) {
   if (!l?.address) return null;
@@ -615,7 +615,7 @@ function footprintPanel(f) {
 /** What the local model's server holds while Roamies has it loaded (s.local: { model, draft, sleepAfter }). */
 export function loadedNote(l = {}) {
   const sleep = Number(l.sleepAfter) > 0 ? `Roamies stops it after ${plural(Number(l.sleepAfter), 'minute')} without a request (local.start.sleepAfterMinutes).` : 'It runs until Roamies quits (local.start.sleepAfterMinutes is 0).';
-  return `Loaded: its memory holds the model's weights (${l.model || 'the model'}${/^e[24]b$/.test(l.model ?? '') ? ', 4-bit' : ''})${l.draft ? ', its drafter when the drafter\'s files are here,' : ''} and the cache of your recent prompts, in memory only, never on disk. ${sleep}`;
+  return `Loaded: its memory holds the model's weights (${l.model || 'the model'}${/^Gemma 4 E[24]B$/.test(l.model ?? '') ? ', 4-bit' : ''})${l.draft ? ', its drafter when the drafter\'s files are here,' : ''} and the cache of your recent prompts, in memory only, never on disk. ${sleep}`;
 }
 
 // ---- Last heard (the owner, 2026-12-07, answer 3): the last line said aloud, or shown only (company, text mode),

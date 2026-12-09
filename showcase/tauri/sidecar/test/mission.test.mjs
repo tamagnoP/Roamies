@@ -54,7 +54,7 @@ const fx = {
     { t: at(14, 4), kind: 'request', where: 'provider', provider: 'anthropic', model: 'claude-haiku-5-5', tokens: { new: 1000, cacheRead: 30000, cacheWrite: 0, out: 204 }, captures: { marked: 0, screenshots: 0, photos: 0 }, windowTexts: 0, fileTexts: 0, fileChars: 0, swaps: 2, swapsBack: 1, private: false },
   ],
   answering: 'Claude Haiku 5.5', model: 'Claude Haiku 5.5', reach: 'your Claude subscription', conversation: 'since 09:02 · 12,400 of 40,000 tokens',
-  local: { address: 'http://127.0.0.1:8080/v1', own: true, running: false, model: 'e4b', last: null }, voice: { engine: 'kokoro', kokoro: 'bm_george', mac: 'Daniel' }, voiceHelper: 'ready · 675 MB',
+  local: { address: 'http://127.0.0.1:8080/v1', own: true, running: false, model: 'Gemma 4 E4B', last: null }, voice: { engine: 'kokoro', kokoro: 'bm_george', mac: 'Daniel' }, voiceHelper: 'ready · 675 MB',
   hearing: { keys: '⌃⌥', seconds: 10, questions: false, snap: 'Control+Option+A', snapSeconds: 12 }, mic: false, phrases: ['stand down', 'bring up Mission Control'], timing: null,
   memory: { page: 86 * 2 ** 20, shell: 25 * 2 ** 20, sidecar: 62 * 2 ** 20 }, machine: { total: 16 * 2 ** 30, used: 11.2 * 2 ** 30, diskFree: 212 * 2 ** 30, swap: 0 },
   privateMode: false, privateItems: { todos: 1, notes: 0 }, privateShown: null,
@@ -236,12 +236,12 @@ const quiet = { ...fx, approval: null, pending: [], selfCheck: { at: now, proble
 // Addition (a): who answers, by name and where it runs, never a bare "local"
 {
   const a = (v) => buildPage('now', { ...quiet, ...v }).now;
-  assert.deepEqual([a({ answerer: { name: 'Gemma E4B', where: 'this Mac' } }).tiles[1].big, a({ answerer: { name: 'Gemma E4B', where: 'this Mac' } }).tiles[1].sub], ['Gemma E4B', 'on this Mac · voice: Kokoro, bm_george']);
+  assert.deepEqual([a({ answerer: { name: 'Gemma 4 E4B', where: 'this Mac' } }).tiles[1].big, a({ answerer: { name: 'Gemma 4 E4B', where: 'this Mac' } }).tiles[1].sub], ['Gemma 4 E4B', 'on this Mac · voice: Kokoro, bm_george']);
   assert.equal(a({ answerer: { name: 'qwen-4-35b-a3b', where: 'Venice' }, chooser: { thinking: 'low' } }).tiles[1].sub, 'at Venice · thinking low · voice: Kokoro, bm_george');
-  assert.equal(a({ answerer: { name: 'Claude Haiku 5.5', where: 'Anthropic' }, privateMode: true, localName: 'Gemma E4B' }).tiles[1].big, 'Gemma E4B', 'private mode: the local model, by its name');
-  assert.equal(a({ answerer: { name: 'Gemma E4B', where: 'this Mac' } }).jarvis.right, 'Gemma E4B · this Mac');
+  assert.equal(a({ answerer: { name: 'Claude Haiku 5.5', where: 'Anthropic' }, privateMode: true, localName: 'Gemma 4 E4B' }).tiles[1].big, 'Gemma 4 E4B', 'private mode: the local model, by its name');
+  assert.equal(a({ answerer: { name: 'Gemma 4 E4B', where: 'this Mac' } }).jarvis.right, 'Gemma 4 E4B · this Mac');
   const tm = { route: 'local', hearing: null, reading: 900, reply: 1200, voice: null, toFirstSound: null, tools: [], at: now };
-  assert.match(buildPage('systems', { ...fx, timing: tm, localName: 'Gemma E4B' }, 'models').columns.flat().find((b) => b.title === 'The last request, in seconds').note, /^Gemma E4B on this Mac, at 14:05\./);
+  assert.match(buildPage('systems', { ...fx, timing: tm, localName: 'Gemma 4 E4B' }, 'models').columns.flat().find((b) => b.title === 'The last request, in seconds').note, /^Gemma 4 E4B on this Mac, at 14:05\./);
   assert.match(buildPage('systems', { ...fx, timing: { ...tm, route: 'claude' } }, 'models').columns.flat().find((b) => b.title === 'The last request, in seconds').note, /^Claude Haiku 5\.5 at Anthropic, at 14:05\./);
 }
 // Now fits 1180 × 820: what can grow is held (measured in WebKit on the live page, outside the repository)
@@ -289,8 +289,8 @@ const quiet = { ...fx, approval: null, pending: [], selfCheck: { at: now, proble
   const now2 = buildPage('now', { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 } });
   assert.deepEqual([now2.now.tiles[2].big, now2.now.tiles[2].sub], ['3,817 MB', 'shell 91 · sidecar 135 · the claude program 130'], 'the local model not loaded: the total and the largest parts');
   // His correction 3 (round 3, item 5): while the server is loaded, Now says the model's part, by its name (addition a)
-  const loadedNow = { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 }, local: { ...fx.local, own: true, running: true }, localName: 'Gemma E4B' };
-  assert.equal(buildPage('now', loadedNow).now.tiles[2].sub, 'of which Gemma E4B 2,900 MB · shell 91 · sidecar 135 · the claude program 130');
+  const loadedNow = { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 }, local: { ...fx.local, own: true, running: true }, localName: 'Gemma 4 E4B' };
+  assert.equal(buildPage('now', loadedNow).now.tiles[2].sub, 'of which Gemma 4 E4B 2,900 MB · shell 91 · sidecar 135 · the claude program 130');
   assert.equal(nowFootprint(footprint(reading, { sidecar: 11 }), true), '3,817 MB', 'no part known for the server: the total alone');
   assert.doesNotMatch(buildPage('now', { ...loadedNow, local: { ...fx.local, own: false, running: true } }).now.tiles[2].sub, /of which/, 'a server Roamies didn\'t start isn\'t its part'); assert.deepEqual(now2.now.tiles[2].link, { label: 'By part →', page: 'systems', tab: 'mac' });
   const mac = buildPage('systems', { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 }, local: { ...fx.local, running: true, draft: true, sleepAfter: 10 } }, 'mac');
@@ -298,7 +298,7 @@ const quiet = { ...fx, approval: null, pending: [], selfCheck: { at: now, proble
   assert.equal(fp.title, 'Footprint · 3,817 MB'); assert.deepEqual(fp.rows.map((r) => r.k), ['Shell', 'Sidecar', 'The claude program', 'Hearing helper', 'Voice helper', "The local model's server", "The pages' web content", 'Other programs it started']);
   assert.match(fp.note, /can't tell one window's share from another's/, 'said so: the web content is the app\'s, not one page\'s');
   assert.match(fp.note, /Measured by the shell from macOS.*Nothing leaves this Mac\.$/);
-  assert.equal(mac.columns[0][1].title, "The local model's server · loaded"); assert.match(mac.columns[0][1].note, /^Loaded: its memory holds the model's weights \(e4b, 4-bit\), its drafter when the drafter's files are here, and the cache of your recent prompts, in memory only, never on disk\. Roamies stops it after 10 minutes without a request/);
+  assert.equal(mac.columns[0][1].title, "The local model's server · loaded"); assert.match(mac.columns[0][1].note, /^Loaded: its memory holds the model's weights \(Gemma 4 E4B, 4-bit\), its drafter when the drafter's files are here, and the cache of your recent prompts, in memory only, never on disk\. Roamies stops it after 10 minutes without a request/);
   assert.equal(buildPage('systems', fx, 'mac').columns[0].length, 1, 'no note while it isn\'t loaded');
   assert.match(loadedNote({ model: 'e4b', sleepAfter: 0 }), /It runs until Roamies quits/);
   assert.match(JSON.stringify(buildPage('systems', { ...fx, reading: { processes: [], webkit: [] } }, 'mac')), /not measured: the shell reads memory on macOS only/);

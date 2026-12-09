@@ -854,7 +854,7 @@ faces, hands, acts and sounds are deleted. The credit stays: "Based on Roamies b
   Code, or an Anthropic API key; ChatGPT and the thirteen other key providers are gone from it, and the sidecar takes
   no other sign-in or key from the guide. (The menu and the panel still list them until part (b).)
 - **The guide's last step says which model answers now** (his finding of 2026-12-09): signing in chooses no model, so
-  Find me ends with "Answering now: Gemma E4B on this Mac answers now. To change it: Model in my menu, Systems →
+  Find me ends with "Answering now: Gemma 4 E4B on this Mac answers now. To change it: Model in my menu, Systems →
   Models in Mission Control, or say “use Claude”." Worded by the sidecar from `models.choices` and `state.json`
   (`guideAnswering`); the phrases offered are the ones that would change it. It asks nothing.
 - **The cloud voice from upstream is deleted** (the owner, 14:09), not only hidden: its key form, the "Get a free key
@@ -964,7 +964,7 @@ running behind it.
   - **Three tiles:** Waiting on you (the hand-off and the questions in amber, else "Nothing.", with the quiet queue
     and the open items counted); Who is answering (the model by its name, where it runs, the thinking level and the
     voice; "Choose →"); Footprint (Jarvis's memory and its largest parts; while Roamies' own local model server is
-    loaded, "of which Gemma E4B 2,900 MB"; "By part →").
+    loaded, "of which Gemma 4 E4B 2,900 MB"; "By part →").
   - **The bottom line:** what left this Mac today (requests, screen captures, answered here) and the self-check's
     last result (amber with problems).
   - **It fits its window** at the default size (1180 × 820) without scrolling, in every state: the block's title has
@@ -3147,18 +3147,22 @@ settings/models.json says which models may be chosen; `state.json` says which on
     local model, written out in full"); counted on its own row, `rate_local`.
   - Each is confirmed aloud: "Switched to …", "… is already answering.", or why nothing changed.
 - **Who answers, by name and where it runs** (Mission Control's new look, the owner's addition a, 2026-12-09):
-  everywhere the app says who answers, never a bare "the local model": "Switched to Gemma E4B on this Mac.", "Claude
-  Sonnet 5.5 at Anthropic is already answering.", "qwen-4-35b-a3b at Venice is answering, as you chose.", "Claude
-  can't be reached, so Gemma E4B on this Mac is answering.", "Claude Sonnet 5.5 at Anthropic is answering again.",
+  everywhere the app says who answers, never a bare "the local model": "Switched to Gemma 4 E4B on this Mac.", "Claude
+  Sonnet 5.5 at Anthropic is already answering.", "Qwen 4 35B A3B at Venice is answering, as you chose.", "Claude
+  can't be reached, so Gemma 4 E4B on this Mac is answering.", "Claude Sonnet 5.5 at Anthropic is answering again.",
   private mode's line, the sign-in refused while another is chosen, the menu (its status line, the Model list, e.g.
-  "Gemma E4B (This Mac)", "Claude Sonnet 5.5 (Anthropic)"), Mission Control (the chooser, Now, Systems → Models' last
+  "Gemma 4 E4B (This Mac)", "Claude Sonnet 5.5 (Anthropic)"), Mission Control (the chooser, Now, Systems → Models' last
   request, Settings → As they are now) and the setup guide's last step. The local model's name is the one Roamies
-  starts (`local.start.model`, e.g. "Gemma E4B"), else `local.model`, else the one your server listed at its last
-  check, else "the model at 127.0.0.1:<port>"; nothing is asked to find it. The phrases stay as they are ("use the
-  local model", "rate the local model").
+  starts (`local.start.model`, e.g. "Gemma 4 E4B"), else `local.model`, else the one your server listed at its last
+  check, else "the model at 127.0.0.1:<port>"; nothing is asked to find it. Roamies' two are "Gemma 4 E4B" and
+  "Gemma 4 E2B" (the owner, 2026-12-09); the ledger and the log keep their keys, `e4b` and `e2b`. A Venice model goes
+  by the readable name Venice's list gives it, the `model_spec.name` field of GET /api/v1/models (kept, cleaned, with
+  the list in `state.json`), e.g. "Qwen 4 35B A3B", and by its id when the list gives none; the chooser's small line
+  keeps the id ("qwen-4-35b-a3b · sent to Venice · private · tools · reasoning"). Refusals name the model by its id.
+  The phrases stay as they are ("use the local model", "rate the local model").
 - **The local model chosen:** every request goes to it, as offline (its reply tagged "local"); it isn't private mode,
   so memory and saving work as usual. The switch is said when it is made, not again before the next reply
-  ("Gemma E4B on this Mac is answering, as you chose." comes only after another route answered in between).
+  ("Gemma 4 E4B on this Mac is answering, as you chose." comes only after another route answered in between).
   pi's updates are worded by it too, and the handover's second part isn't asked of Claude. With `local.address` empty
   nothing is sent anywhere.
 - **Nothing to Anthropic while the local model is chosen** (the owner, 2026-12-06): no job of any kind makes a
@@ -3378,11 +3382,11 @@ request fails with a network error before any reply; and in private mode. A slow
 - **"Rate the local model"**, said or typed alone, answered by code (the owner's answer 10: only then, never by
   itself). Roamies runs the bench's 87 made-up tasks (sets A to H, N, Y and W, `bench/localrun.mjs`, the same code as
   `ROUTE=local node bench/both.mjs`) on the local model: their own to-dos and clock, stand-in tools that change
-  nothing and read nothing of yours, every request to `local.address` only. It takes a few minutes; Gemma E4B takes
-  about one. It says "Rated: <name> got 71 of 87 of the made-up tasks right. Gemma E4B, which Roamies ships with, got
-  80 of 87." Gemma E4B's 80 of 87 is fixed in code, from our bench (2026-12-07, the same in four runs). The score goes
+  nothing and read nothing of yours, every request to `local.address` only. It takes a few minutes; Gemma 4 E4B takes
+  about one. It says "Rated: <name> got 71 of 87 of the made-up tasks right. Gemma 4 E4B, which Roamies ships with, got
+  80 of 87." Gemma 4 E4B's 80 of 87 is fixed in code, from our bench (2026-12-07, the same in four runs). The score goes
   into `state.json`, `models.ratings`, under the model's key (`e4b`, `e2b`, the repository, revision and hash, or the
-  name a server you start lists), at most 20 kept. Systems → Models' local model shows "Rated: 71 of 87 (Gemma E4B: 80
+  name a server you start lists), at most 20 kept. Systems → Models' local model shows "Rated: 71 of 87 (Gemma 4 E4B: 80
   of 87)". Logged: `local_rating {own}`, `local_rated {right, of, ms}`, `local_rating_failed {why}`; no ledger line, as
   nothing leaves the Mac.
 - **Never silent.** The first local reply after a switch starts with a line saying so, every local bubble carries a

@@ -45,12 +45,12 @@ export const snapshotDir = (home, pin) => path.join(home, '.cache', 'huggingface
 /** The model local.start.model names. → { key (what its rating is kept under), label, pin, draft (a pin, or null),
  *  full (written out in full) }, or null. */
 export function modelOf(v) {
-  if (typeof v === 'string') return MODELS[v] ? { key: v, label: `Gemma ${v.toUpperCase()}`, pin: MODELS[v], draft: DRAFTS[v] ?? null, full: false } : null;
+  if (typeof v === 'string') return MODELS[v] ? { key: v, label: `Gemma 4 ${v.toUpperCase()}`, pin: MODELS[v], draft: DRAFTS[v] ?? null, full: false } : null;
   if (!isFullModel(v)) return null;
   const pin = (p, extra = {}) => Object.freeze({ repo: p.repo, revision: p.revision, weights: p.sha256 ?? null, full: true, ...extra });
   return { key: `${v.repo}@${v.revision}#${v.sha256 ?? ''}`, label: v.repo.slice(v.repo.indexOf('/') + 1), pin: pin(v), draft: v.draft ? pin(v.draft, { blockSize: v.draft.blockSize ?? 4 }) : null, full: true };
 }
-/** A model's name as it is shown and logged: "e4b", "e2b", or a full one's name (its repository's second part). */
+/** A model's name as it is logged (the ledger, the activity log): "e4b", "e2b", or a full one's name (its repository's second part). */
 export const modelLabel = (v) => (typeof v === 'string' ? v : modelOf(v)?.label ?? 'local');
 const shown = (home, p) => (p.startsWith(home + path.sep) ? `~${p.slice(home.length)}` : p);
 /** The weights of a model written out in full, in its snapshot: model.safetensors, or the files its index lists. →
