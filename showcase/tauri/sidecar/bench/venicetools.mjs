@@ -1,4 +1,4 @@
-// Venice's tools, a proposal (2026-12-09), for the bench only (both.mjs, TOOLS=actions): the local route's 14, and the
+// Venice's tools, a proposal (2026-12-08), for the bench only (both.mjs, TOOLS=actions): the local route's 14, and the
 // six that code answers alone on Claude's route (the catalogue's byCode "alone", but show_matrix, which is never the
 // model's, and open_mission_control, which open naming it already is). Each takes no arguments and ends the request:
 // code does it, as when the meaning table catches the phrase, and nothing goes back to Venice. The app doesn't use

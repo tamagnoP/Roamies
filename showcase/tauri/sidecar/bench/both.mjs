@@ -104,7 +104,7 @@ import { NOW, at, runLocal, shapesLine, todosFor } from './localrun.mjs'; // the
 import { createKeychain } from '../keychain.mjs';
 import { VENICE_ORIGIN, createVenice, veniceBody } from '../venice.mjs';
 import { ACTION_TOOLS } from './venicetools.mjs';
-// TOOLS=actions: Venice's tools as proposed on 2026-12-09 (venicetools.mjs); unset: the local route's 14.
+// TOOLS=actions: Venice's tools as proposed on 2026-12-08 (venicetools.mjs); unset: the local route's 14.
 const MORE = process.env.TOOLS === 'actions' ? ACTION_TOOLS : [];
 
 // ---------- a Venice model (round 3, item 3, step 4) ----------
