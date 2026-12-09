@@ -89,8 +89,8 @@ assert.match(side, /function pieceTyped\(text\) \{\n  if \(!pieceOpen\) return f
 assert.match(side, /free: \(day, minutes, n\) => cal\.freeStarts\(day, minutes, n\)/, 'the calendar\'s free starts');
 const fn = side.slice(side.indexOf('async function askPiece('), side.indexOf('\n}\n', side.indexOf('async function askPiece(')));
 assert.match(fn, /answers\.ask\(\{ placeholder: m\.question, spoken: m\.question, choices: m\.choices, clicks: m\.clicks, hint: m\.hint, parse: m\.parse, limit: true \}, ctl\.signal\)/, 'with the time limit (the owner, 2026-12-05)');
-assert.match(fn, /if \(late\) \{ logLine\(logKind, \{ by: 'time' \}\); aloud\(sir\(NO_ANSWER\), 'concerned'\); flow\.settle\(\); return; \}/, 'its time ran out: one line, nothing changed');
-assert.match(fn, /if \(a\?\.kind === 'none'\) \{ flow\.endNow\('none'\); return; \}/, 'never mind: nothing changed, nothing said');
+assert.match(fn, /if \(late\) \{ logLine\(logKind, \{ by: 'time' \}\); (?:codeExchange\(text, [^;]*\); )?aloud\(sir\(NO_ANSWER\), 'concerned'\); flow\.settle\(\); return; \}/, 'its time ran out: one line, nothing changed');
+assert.match(fn, /if \(a\?\.kind === 'none'\) \{ (?:codeExchange\(text, [^;]*\); )?flow\.endNow\('none'\); return; \}/, 'never mind: nothing changed, nothing said');
 assert.match(fn, /enqueue\(filled, \{ interrupt: true, byVoice \}\);/, 'then his sentence, completed, as a request');
 assert.ok(!/logLine\('piece_[a-z]+', \{[^}]*(?:text|filled|question)/.test(side), 'the log has the action, the piece and how it was answered, never the words');
 

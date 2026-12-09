@@ -6,7 +6,8 @@
 //   - Private items are never sent: the to-dos and blocks given to the request leave them out, the tools run without
 //     seePrivate (as Claude's do), and every tool result and the daily note have their titles replaced (privacy.mjs).
 //     A private request never comes here (route.mjs sends it to the local model alone).
-//   - Its own history, never the local route's (which holds private exchanges) and never Claude's conversation.
+//   - Its own history, never the local route's (which holds private exchanges) and never Claude's conversation; the
+//     exchanges code answered before the route are in it too, private titles replaced (remember).
 //   - The model is checked before every request (venice.mjs: private, tools, not end-to-end encrypted, within the day).
 //   - A ledger line per model call, provider "venice", with its tokens, its swaps and the level it thought at.
 import { stallWatch } from './agentstream.mjs';
@@ -96,5 +97,8 @@ export function createVeniceRoute({ venice, settings, userName = 'the user', too
     while (history.length > 20) history.shift();
     return out;
   }
-  return { request, history: () => [...history] };
+  /** Follow-ups (the owner, 2026-12-09, item 2): an exchange code answered before the route, with every private title
+   *  replaced, as in its tool results. */
+  const remember = ({ said, reply } = {}) => { if (!String(said ?? '').trim() || !String(reply ?? '').trim()) return; history.push({ said: hide(String(said).trim()), reply: hide(String(reply).trim()), at: now() }); while (history.length > 20) history.shift(); };
+  return { request, remember, history: () => [...history] };
 }

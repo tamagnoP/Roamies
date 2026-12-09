@@ -1,7 +1,7 @@
 // The owner's second queue, item 6, step 5 (2026-12-01, moved up): correct the hearing before any model sees it.
 // Three parts, all pure (no state, no I/O):
 // - wordList: the words the Mac's recogniser is told to expect, made from his data (the persona's name and his, the
-//   fixed phrases, his project folders, the masking list's names, the open to-dos' titles, soonest due first; private
+//   fixed phrases, the apps he has opened through Jarvis, his project folders, the masking list's names, the open to-dos' titles, soonest due first; private
 //   titles only with understanding.privateTitles). At most 100 (Apple's advice for contextual strings). The voice helper
 //   keeps it in memory for its next session; it is never logged, kept on disk or sent anywhere.
 // - nearTitles: a title near what he said where a title is expected (the done words' slot). Code never acts on one:
@@ -23,7 +23,7 @@ const base = (p) => clean(String(p ?? '').replace(/\/+$/, '').split('/').pop());
  * todos: [{ text, due, private }] (open ones); due: a time in ms or null (no date: after the dated ones, in the order
  * given). privateTitles: include the private to-dos' titles (default: left out).
  */
-export function wordList({ persona = '', owner = '', standDown = '', projects = [], masked = [], todos = [], privateTitles = false } = {}) {
+export function wordList({ persona = '', owner = '', standDown = '', apps = [], projects = [], masked = [], todos = [], privateTitles = false } = {}) {
   const out = [], seen = new Set();
   const add = (s) => {
     const w = clean(s);
@@ -34,6 +34,7 @@ export function wordList({ persona = '', owner = '', standDown = '', projects = 
   add(persona); add(owner);
   for (const w of FIXED_WORDS) add(w);
   add(standDown);
+  for (const a of apps) add(a); // follow-ups (the owner, 2026-12-09, item 5): the apps he has opened through Jarvis
   for (const p of projects) add(base(p));
   for (const m of masked) add(m);
   const open = todos.filter((t) => t && clean(t.text) && (privateTitles || !t.private));

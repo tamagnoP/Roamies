@@ -349,6 +349,7 @@ export const LIMITS = {
   calendarTimeoutSeconds: { default: 20, min: 2, max: 60 }, // each request to Super Productivity (not the 1-second "is it there?" check)
   answerWindowSeconds: { default: 10, min: 3, max: 30 }, // how long the microphone stays open by itself after Roamies has asked something
   questionSeconds: { default: 120, min: 30, max: 600, whole: true }, // the owner, 2026-12-05: how long a request's question waits for an answer; then nothing is saved and the request ends
+  mentionedMinutes: { default: 5, min: 0, max: 60, whole: true, zero: 'off: "it", "that one" and the like go on as said' }, // follow-ups (the owner, 2026-12-09, item 3): how long the to-dos Jarvis named are kept for "that one", "the first one" and the like in his next request
   ownQuestionGapSeconds: { default: 120, min: 0, max: 1800, whole: true, zero: 'no gap: one may follow the last at once, and come right after start-up' }, // round 3, item 1 (the owner, 2026-12-06): questions code starts by itself (a wording to learn, the open items, check-ins, the calendar's, a pending one asked again) come one at a time, this long after the last one ended and after start-up
   exchangeEndSeconds: { default: 20, min: 5, max: 600 }, // quiet time after Roamies' last reply that ends an exchange (a pending question is then raised)
   pendingKeepHours: { default: 24, min: 1, max: 720 }, // a question nobody answered is dropped when it is older than this

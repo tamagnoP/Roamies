@@ -90,7 +90,7 @@ try {
 // fixed sleeps or waits for a time of day (LESSONS.md).
 // Round 3, item 4 (the owner, 2026-12-08): every run test, not only the seven that had failed once.
 const ROBUST = fs.readdirSync(path.join(SIDECAR, 'test')).filter((f) => f.endsWith('-run.test.mjs')).map((f) => f.replace('.test.mjs', '')).sort();
-assert.equal(ROBUST.length, 43, 'the 43 run tests (move-run, round 3, item 4, among them)');
+assert.equal(ROBUST.length, 44, 'the 44 run tests (move-run, round 3, item 4, and followups-run, 2026-12-09, among them)');
 for (const name of ROBUST) {
   const t = read(`test/${name}.test.mjs`);
   assert.match(t, /from '\.\/runclock\.mjs'/, `${name}: test/runclock.mjs`);

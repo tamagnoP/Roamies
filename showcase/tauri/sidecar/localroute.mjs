@@ -7,7 +7,8 @@
 //   - Before the first request to a server, the warm-up doubles as the live check (localserver.mjs). A problem is a
 //     notice, and the local model is not used until the server is started again.
 //   - The model's own words never reach a tool unchecked: the runner turns a call into the real tools' arguments.
-//   - Its history is its own last local exchanges (local.historyExchanges), never the provider's conversation.
+//   - Its history is its own last local exchanges (local.historyExchanges), never the provider's conversation; the
+//     exchanges code answered before the route are in it too, as his words and code's line (remember).
 import { chat as chatOnce, localAddress, probe } from './local.mjs';
 import { stallWatch } from './agentstream.mjs';
 import { LOCAL_STALL_LINE, LOCAL_STALL_MS } from './watchdog.mjs';
@@ -127,5 +128,8 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
   }
   /** The private exchanges not yet summarised, and the mark that they are. */
   const privateSince = (t) => history.filter((h) => h.private && h.at > t);
-  return { request, oneShot, privateSince, ready: async () => (await ready()).problem ?? '', reset: () => { checked = null; }, history: () => [...history], served: () => checked?.model ?? null }; // served: round 3, item 3, step 2
+  /** Follow-ups (the owner, 2026-12-09, item 2): an exchange code answered before the route, in the history the next
+   *  request sees: his words and code's own line. */
+  const remember = ({ said, reply, private: priv = false } = {}) => { if (!String(said ?? '').trim() || !String(reply ?? '').trim()) return; history.push({ said: String(said).trim(), reply: String(reply).trim(), at: now(), private: !!priv }); while (history.length > 20) history.shift(); };
+  return { request, oneShot, privateSince, remember, ready: async () => (await ready()).problem ?? '', reset: () => { checked = null; }, history: () => [...history], served: () => checked?.model ?? null }; // served: round 3, item 3, step 2
 }

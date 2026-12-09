@@ -70,7 +70,11 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L']);
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U']);
+  // set U (follow-ups, 2026-12-09): eleven pairs, four of them controls; each second follows its first
+  const { U, PAIRS_U, ASK } = await import('../bench/local/sets.mjs');
+  assert.equal(U.length, 22); assert.deepEqual(PAIRS_U.second, [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21]); assert.deepEqual(PAIRS_U.control, [9, 11, 13, 15]);
+  for (const k of PAIRS_U.control) assert.ok(ASK.U[k] && U[k][1](null, { reply: 'Which one?', ran: [] }), `control ${k}: a question and no change is right`);
   // set L (round 3, item 6): eight pairs and six near misses, each with his answer (yes to the pairs, no to the rest)
   const { L, SHAPES_L, REPLIES } = await import('../bench/local/sets.mjs');
   assert.equal(L.length, 22); assert.deepEqual([SHAPES_L.teach.length, SHAPES_L.second.length, SHAPES_L.near.length], [8, 8, 6]);
@@ -103,9 +107,10 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { createHash } = await import('node:crypto');
   const { SETS, mean } = await import('../bench/local/sets.mjs');
   const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
-  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L').map(([k, v]) => [k, v.map((x) => x[0])])));
+  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U').map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.R.map((x) => x[0]))).digest('hex'), '1cf96c504eda54ce8654accc78b09fc554294383f9fe7dca2a58da6dc18466ec', 'set R\'s sentences, as committed before any run (2026-12-04)');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.U.map((x) => x[0]))).digest('hex'), 'cd7b6a1cb22d569fcb819079c7bdbcc2c39290b2918fc9dd6b0650bbf9682453', 'set U\'s sentences, as committed before any run (follow-ups, 2026-12-09, 202700a)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.L.map((x) => x[0]))).digest('hex'), '96308bd8923b8c0c1dd727b1ad472fd9853145dca768cf685f2f7730dac3ded2', 'set L\'s sentences, as committed before any run (round 3, item 6, 2026-12-07)');
   // round 2, item 5: set M and its answers, as committed before any run (2026-12-04)
   const { ANSWERS } = await import('../bench/local/sets.mjs');
