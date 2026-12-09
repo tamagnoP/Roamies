@@ -117,7 +117,7 @@ try {
   const box = pages(from).filter((p) => p.tab === 'mac').at(-1).columns.flat().find((b) => b.title === 'Self-check');
   assert.deepEqual(pages(from).filter((p) => p.tab === 'mac').at(-1).tabs.find((t) => t.id === 'mac').badge, '2 to look at', 'its tab says so in amber');
   { const f = out.length; tell({ type: 'mission_page', page: 'now' }); await waitFor(() => pages(f).some((p) => p.id === 'now'), 4000, 'Now');
-    const now = pages(f).at(-1); assert.equal(now.focus.title, 'Self-check', 'the focus card, with nothing else waiting'); assert.match(now.foot[1].text, /^Self-check \d\d:\d\d: 2 problems\.$/); }
+    const now = pages(f).at(-1).now; assert.equal(now.jarvis.title, 'Self-check', 'Jarvis\'s half, with nothing else waiting'); assert.match(now.bottom[1].text, /^self-check \d\d:\d\d: 2 problems$/); }
   assert.equal(box.chip.text, '2 need you'); assert.deepEqual(box.items.map((i) => i.text), [words(screenP).shown, words(vaultP).shown]);
   tell({ type: 'mission_closed', why: 'closed' });
   await log.settled();

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ACTS, FOCUS, OPENABLE, PAGES, PARTS, TABS, TAB_TITLES, TIMED, TITLES, buildPage, clock, dial, doingNow, focusOf, footprint, guarantees, hearingRows, lastLineOf, loadedNote, localState, NOW_NEXT, NOW_PROBLEMS, firstSentence, handoffTags, nowFootprint, maskGroups, maskingState, needsYou, pageKey, sandboxState, voiceName, workingDay } from '../mission.mjs';
+import { ACTS, FOCUS, OPENABLE, PAGES, PARTS, TABS, TAB_TITLES, TIMED, TITLES, buildPage, clock, dial, doingNow, focusOf, footprint, guarantees, hearingRows, lastLineOf, loadedNote, localState, NOW_LINES, NOW_PROBLEMS, firstSentence, handoffTags, nowFootprint, maskGroups, maskingState, needsYou, pageKey, sandboxState, voiceName, workingDay } from '../mission.mjs';
 import { toolsSnapshot } from '../catalogue.mjs';
 import { isMissionClose, isMissionOpen } from '../phrases.mjs';
 import { STAND_FILL, isStandDown } from '../standdown.mjs';
@@ -73,10 +73,11 @@ assert.deepEqual(Object.values(TABS).flat().map((t) => TAB_TITLES[t]), ['Plan', 
 for (const [id, tab] of ALL) {
   const p = buildPage(id, fx, tab), k = pageKey(id, tab);
   assert.equal(p.id, id); assert.equal(p.tab, tab); assert.equal(p.title, TITLES[id]);
-  assert.ok(id === 'now' ? p.focus && p.grid.length >= 3 && p.foot.length >= 2 : Array.isArray(p.columns) && p.columns.length >= 1, `${k}: built`);
+  assert.ok(id === 'now' ? p.now && p.now.you && p.now.jarvis && p.now.tracks && p.now.tiles.length === 3 && p.now.bottom.length === 2 : Array.isArray(p.columns) && p.columns.length >= 1, `${k}: built`);
   assert.deepEqual(p.nav.map((n) => [n.id, n.key]), PAGES.map((x, i) => [x, `⌘${i + 1}`]));
   assert.deepEqual(p.tabs.map((t) => t.id), TABS[id]);
   assert.equal(p.header.name, 'Jarvis'); assert.equal(p.header.when, 'Friday 27 November · 14:05'); assert.equal(p.header.unasked, 'Unasked 2 of 4 this hour');
+  assert.equal(p.header.short, 'Fri 27 Nov · 14:05 · unasked 2 of 4', 'the new look\'s top bar');
   assert.equal(p.header.standDown.act, 'stand_down');
   assert.equal(p.timed, TIMED.has(k));
   const text = JSON.stringify(p);
@@ -101,9 +102,9 @@ assert.match(JSON.stringify(buildPage('privacy', { ...fx, ledger: 7 }, 'today'))
 {
   const PLACES = [
     // Overview (11)
-    ['overview', 'Now (heard, said)', 'now', null, 'Last heard'], ['overview', 'the hand-off waiting', 'now', null, 'Waiting for your send'], ['overview', 'the quiet queue', 'day', 'plan', /^Quiet queue/],
+    ['overview', 'Now (heard, said): said', 'now', null, 'Said'], ['overview', 'the hand-off waiting', 'now', null, 'Waiting for your send'], ['overview', 'the quiet queue', 'day', 'plan', /^Quiet queue/],
     ['overview', 'Today with the dial', 'day', 'plan', 'The day'], ['overview', 'open items', 'day', 'items', /^Open items/], ['overview', 'the handover', 'day', 'handover', /^Handover/],
-    ['overview', 'Systems', 'now', null, 'Answering'], ['overview', 'self-check', 'systems', 'mac', 'Self-check'], ['overview', 'This Mac', 'systems', 'mac', 'This Mac'],
+    ['overview', 'Systems', 'now', null, 'Who is answering'], ['overview', 'self-check', 'systems', 'mac', 'Self-check'], ['overview', 'This Mac', 'systems', 'mac', 'This Mac'],
     ['overview', 'left this Mac today', 'privacy', 'today', 'Left this Mac today'], ['overview', 'Authority', 'privacy', 'guarantees', 'Authority'],
     // Today (4)
     ['today', 'the dial', 'day', 'plan', 'The day'], ['today', 'the plan', 'day', 'plan', 'Plan'], ['today', 'due', 'day', 'plan', 'Due'], ['today', 'waiting for your answer', 'day', 'plan', /^Waiting for your answer/],
@@ -132,93 +133,129 @@ assert.match(JSON.stringify(buildPage('privacy', { ...fx, ledger: 7 }, 'today'))
   assert.equal(PLACES.length, 58, 'the 56 panels of the plan (11 + 4 + 6 + 7 + 6 + 5 + 4 + 4 + 9), and two of round 3, item 4 (the defaults, before the move)');
   const full = { ...fx, oldFacts: { due: true, items: [{ id: 'o1', text: 'Old', why: 'not used' }] }, settingsProblem: 'settings/models.json has a mistake on line 3, column 7.', timing: { route: 'claude', hearing: 400, reading: 900, reply: 1200, voice: 500, toFirstSound: 2400, tools: [], at: now },
     tools: { ...fx.tools, review: { ready: false } } };
-  const boxes = (id, tab) => [full, { ...full, settingsProblem: null }, { ...full, unmoved: true, moveCommand: 'node move-to-root.mjs --dry-run' }].flatMap((v) => { const p = buildPage(id, v, tab); return [p.focus, ...(p.grid ?? []), ...(p.below ?? []), ...(p.columns ?? []).flat()].filter(Boolean); }); // the problem takes the focus card
+  // Now in the new look: Jarvis's half (titled by what waits), the tiles, and the two last lines: "said" (his) and "heard" (yours)
+  const nowParts = (p) => (p.now ? [p.now.jarvis, ...p.now.tiles, { ...p.now.jarvis.said, title: 'Said' }, { ...p.now.you.last, title: 'Heard' }] : []);
+  const boxes = (id, tab) => [full, { ...full, settingsProblem: null }, { ...full, unmoved: true, moveCommand: 'node move-to-root.mjs --dry-run' }].flatMap((v) => { const p = buildPage(id, v, tab); return [...nowParts(p), ...(p.columns ?? []).flat()].filter(Boolean); }); // the problem takes Jarvis's half
+  assert.ok(boxes('now', null).some((b) => b.title === 'Heard'), 'overview: Now (heard, said): heard, the other of the two lines');
   for (const [from, what, id, tab, title] of PLACES) {
     const found = boxes(id, tab).some((b) => (typeof title === 'string' ? b.title === title : title.test(b.title ?? '')));
     assert.ok(found, `${from}: ${what} has its place under ${id}${tab ? ` → ${tab}` : ''}`);
   }
-  // The hand-off card alone is shown twice: the same card, the same two buttons (on Now, its note beside them and its
-  // title held to two lines, so Now fits its window).
-  const onNow = buildPage('now', fx).focus, onPi = buildPage('systems', fx, 'pi').columns[0][0];
-  assert.deepEqual({ ...onNow, focus: undefined, noteInRow: undefined, clamp: undefined }, { ...onPi, focus: undefined, noteInRow: undefined, clamp: undefined });
+  // The hand-off alone is shown twice: the same title line, tags, whole prompt and the same two controls, on Now (Jarvis's
+  // half) and under Systems → Pi (boxed in amber).
+  const onNow = buildPage('now', fx).now.jarvis, onPi = buildPage('systems', fx, 'pi').columns[0][0];
+  assert.deepEqual([onNow.titleLine, onNow.tags, onNow.prompt, onNow.actions.map((a) => [a.act, a.label])], [onPi.headline, onPi.tags, onPi.code, onPi.actions.map((a) => [a.act, a.label])]);
+  assert.equal(onPi.boxed, true); assert.equal(onPi.actions[0].tone, 'fill'); assert.equal(onNow.actions[0].tone, 'fill');
 }
 
-// ---- round 3, item 5: Now
-const ov = buildPage('now', fx), ovt = JSON.stringify(ov);
-assert.deepEqual(ov.grid.map((b) => b.title), ['Doing', 'Answering', 'Waiting', 'Last heard'], 'four tiles under the focus card');
-assert.match(ovt, /"act":"pi_send"/); assert.equal(ov.focus.title, 'Waiting for your send');
-assert.equal(ov.grid[0].headline, 'Retrain on plate 4'); assert.match(ov.grid[0].note, /^14:00 to 15:30 · 1 h 25 min left · next: 16:00 \[private\] · pi idle$/);
-assert.equal(ov.grid[0].bar, 6);
-assert.equal(ov.grid[1].headline, 'Claude Haiku 5.5'); assert.match(ov.grid[1].note, /^Voice: Kokoro, bm_george · local model asleep$/); assert.deepEqual(ov.grid[1].link, { label: 'Choose the model →', page: 'systems', tab: 'models' });
-// His correction 2: Waiting is counts, one line each, each a link to where it is
-assert.deepEqual(ov.grid[2].links, [{ label: '1 hand-off, above', tone: 'amber' }, { label: '1 question →', page: 'day', tab: 'plan', tone: 'amber' }, { label: '1 in the quiet queue →', page: 'day', tab: 'plan' }, { label: '1 open item →', page: 'day', tab: 'items' }], 'the hand-off is the focus card');
-assert.deepEqual(buildPage('now', { ...fx, settingsProblem: 'x' }).grid[2].links[0], { label: '1 hand-off →', page: 'systems', tab: 'pi', tone: 'amber' });
-assert.equal(ov.grid[2].items, undefined, 'no second line under a count');
-assert.equal(ov.foot[0].text, 'Left this Mac today: 1 request to Anthropic, no screen captures · 1 answered on this Mac.', "today's requests only");
-assert.deepEqual(ov.foot[0].link, { label: 'Privacy →', page: 'privacy', tab: 'today' });
-assert.match(ov.foot.at(-1).text, /^Jarvis's memory: reading…\.$/, 'the Footprint line, before the shell\'s first reading');
-// The focus order (the owner, 2026-12-07, answer 4)
+// ---- Mission Control's new look (the owner's yes, 2026-12-09): Now, side by side
+const ov = buildPage('now', fx), ovt = JSON.stringify(ov), N = ov.now;
+assert.deepEqual(Object.keys(N), ['kind', 'you', 'ring', 'jarvis', 'tracks', 'tiles', 'bottom'], 'one card in two halves with the ring, two tracks, three tiles, the bottom line');
+assert.equal(ov.focus, undefined, 'no focus card or grid any more'); assert.equal(ov.grid, undefined);
+assert.match(ovt, /"act":"pi_send"/); assert.equal(N.kind, 'handoff'); assert.equal(N.jarvis.title, 'Waiting for your send');
+// his half: the block now, its times, the time left and what follows; his last words
+assert.deepEqual([N.you.right, N.you.headline, N.you.quiet, N.you.sub], ['14:00 → 15:30', 'Retrain on plate 4', false, '1 h 25 min left in this block. A private block follows at 16:00.']);
+assert.deepEqual(N.you.last, { text: 'nothing heard from you yet today' });
+// the ring: how far through the block, and the word
+assert.deepEqual([N.ring.pct, N.ring.block, N.ring.word, N.ring.tone], [6, true, 'Your call', 'amber']);
+// the tiles
+assert.deepEqual(N.tiles.map((t) => t.title), ['Waiting on you', 'Who is answering', 'Footprint']);
+assert.deepEqual([N.tiles[0].big, N.tiles[0].tone, N.tiles[0].sub], ['1 hand-off for your send and 1 question', 'amber', '1 in the quiet queue · 1 open item']);
+assert.deepEqual(N.tiles[1].link, { label: 'Choose →', page: 'systems', tab: 'models' }); assert.deepEqual(N.tiles[2].link, { label: 'By part →', page: 'systems', tab: 'mac' });
+assert.equal(N.bottom[0].text, 'left this Mac today: 1 request to Anthropic · no screen captures · 1 answered here', "today's requests only");
+assert.deepEqual(N.bottom[0].link, { label: 'Privacy →', page: 'privacy', tab: 'today' });
+assert.equal(N.tiles[2].big, 'reading…', 'the Footprint, before the shell\'s first reading');
+// The focus order (the owner, 2026-12-07, answer 4), now in Jarvis's half
 assert.deepEqual(FOCUS, ['settings', 'handoff', 'question', 'selfcheck', 'stood']);
+const quiet = { ...fx, approval: null, pending: [], selfCheck: { at: now, problems: [] }, stood: false, settingsProblem: null, state: 'At rest' };
 {
-  const quiet = { ...fx, approval: null, pending: [], selfCheck: { at: now, problems: [] }, stood: false, settingsProblem: null };
   const all = { settingsProblem: 'settings/day.json has a mistake on line 3.', approval: fx.approval, pending: fx.pending, selfCheck: { at: now, problems: [{ kind: 'voice', text: 'The voice helper stopped.' }] }, stood: true };
   const order = [];
   for (let k = 0; k <= FOCUS.length; k++) { const v = { ...quiet, ...Object.fromEntries(Object.entries(all).filter(([key]) => ['settingsProblem', 'approval', 'pending', 'selfCheck', 'stood'].indexOf(key) >= k)) }; order.push(focusOf(v)); }
   assert.deepEqual(order, [...FOCUS, 'calm'], 'each comes before the ones after it');
-  const card = (v) => buildPage('now', { ...quiet, ...v }).focus;
-  assert.match(card({ settingsProblem: all.settingsProblem }).title, /^Requests are refused/); assert.deepEqual(card({ settingsProblem: all.settingsProblem }).link, { label: 'All of it: Settings → Files', page: 'settings', tab: 'files' });
-  assert.equal(card({ pending: fx.pending }).headline, 'Send to pi: create flow.txt');
-  assert.equal(card({ selfCheck: all.selfCheck }).tone, 'amber');
-  assert.equal(card({ stood: true }).title, 'Stood down');
-  // Nothing waiting: the block now, large; the lower half holds the next blocks and the Footprint line, nothing else
-  const calm = buildPage('now', quiet);
-  assert.deepEqual([calm.focus.headline, calm.focus.chip.text], ['Retrain on plate 4', '14:00 to 15:30']);
-  assert.deepEqual(calm.grid.map((b) => b.title), ['Answering', 'Waiting', 'Last heard'], 'no Doing tile: the card is the block');
-  assert.equal(calm.grid[1].headline, 'Nothing needs you.'); assert.deepEqual(calm.grid[1].links.map((i) => i.label), ['1 in the quiet queue →', '1 open item →']);
-  assert.deepEqual(calm.below.map((b) => b.title), ['Next', 'Footprint'], 'the owner\'s remark: the empty lower half, and nothing else');
-  assert.deepEqual(calm.below[0].items.map((i) => [i.text, i.sub]), [['[private]', '16:00 to 17:30']]);
-  assert.ok(!calm.foot.some((f) => /memory/.test(f.text)), 'the Footprint line is not said twice');
-  const noBlock = buildPage('now', { ...quiet, now: at(15, 45) }).focus;
-  assert.equal(noBlock.headline, 'No block now'); assert.match(noBlock.note, /^next: 16:00 \[private\] · pi idle$/);
-  assert.equal(buildPage('now', { ...quiet, blocks: [] }).focus.headline, 'No plan for today');
-  assert.match(buildPage('now', { ...quiet, pi: { ...fx.pi, busy: true, today: [{ at: at(14, 0), task: 'Tidy the imports', status: 'running' }] } }).focus.note, /pi working: Tidy the imports$/);
-  // lunch is one of the next blocks
-  assert.deepEqual(doingNow({ ...quiet, now: at(11, 0) }).next.map((b) => b.title), ['Lunch', 'Retrain on plate 4', '[private]']);
+  const half = (v) => buildPage('now', { ...quiet, ...v }).now;
+  const set = half({ settingsProblem: all.settingsProblem });
+  assert.deepEqual([set.jarvis.tone, set.jarvis.titleLine, set.jarvis.note, set.ring.word], ['amber', "Requests are refused: the settings can't be used", all.settingsProblem, 'Your call']);
+  assert.deepEqual(set.jarvis.link, { label: 'All of it: Settings → Files', page: 'settings', tab: 'files' }); assert.deepEqual(set.jarvis.clamp, { note: 4 });
+  const q = half({ pending: [...fx.pending, { brief: 'Another', at: now }] }).jarvis;
+  assert.deepEqual([q.tone, q.titleLine, q.note], ['amber', 'Send to pi: create flow.txt', 'asked 13:42 · and 1 more question · asked again when your next exchange ends']); assert.deepEqual(q.link, { label: 'Day → Plan', page: 'day', tab: 'plan' });
+  const sc = half({ selfCheck: { at: now, problems: Array.from({ length: 4 }, (_, i) => ({ kind: 'voice', text: `Problem ${i}` })) } }).jarvis;
+  assert.deepEqual([sc.titleLine, sc.problems.length, sc.more, sc.right], ['4 things need you', NOW_PROBLEMS, 'and 2 more problems', 'checked 14:05']); assert.deepEqual(sc.link, { label: 'Systems → This Mac', page: 'systems', tab: 'mac' });
+  const sd = half({ stood: true, stoodAt: at(13, 30), queue: [1, 2] });
+  assert.deepEqual([sd.jarvis.tone, sd.jarvis.doing, sd.jarvis.right, sd.ring.word, sd.ring.tone], ['grey', 'Nothing is said or shown unasked', 'since 13:30', 'Stood down', '']);
+  assert.deepEqual(sd.jarvis.lines, ['Holding 2 lines for when it ends', 'Reminders wait, and come when it ends', 'Your next request, spoken or typed, ends it']);
+  // the read-only hand-off that sends itself
+  const ro = half({ approval: { ...fx.approval, mode: 'read', auto: 4 }, editYesByVoice: false }).jarvis;
+  assert.deepEqual([ro.actions[0].label, ro.hint], ['Send now', 'asking pi in 4 s · or say “send”']);
+  assert.equal(half({ approval: fx.approval, editYesByVoice: true }).jarvis.hint, 'or say “yes, go ahead”', 'the hint follows editYesByVoice');
 }
-// The hand-off card's hint follows editYesByVoice (the owner's remark on the mock-up)
-assert.match(buildPage('now', { ...fx, editYesByVoice: true }).focus.note, /Or say "yes, go ahead" while its bubble is open\.$/);
-assert.match(buildPage('now', { ...fx, editYesByVoice: false }).focus.note, /Or say "send" while its bubble is open\.$/);
-assert.doesNotMatch(JSON.stringify(buildPage('systems', fx, 'pi')), /yes, go ahead/, 'not while it is off (the fixture leaves it out)');
-// His correction 1: the hand-off card's title line (the prompt's first sentence) and its tags, on Now and Systems → Pi
+// Calm: his half, IN SYNC, and Jarvis's state, the model answering, the alongside line and up to three lines
 {
-  assert.equal(ov.focus.headline, 'Add a plot of Dice per epoch to report.md');
-  assert.equal(firstSentence('Add the sources to refs.bib, as the others. Keep the keys.\nChange nothing else.'), 'Add the sources to refs.bib, as the others.');
-  assert.equal(firstSentence('Look at v2.1 of the script and tell me why it fails'), 'Look at v2.1 of the script and tell me why it fails', 'a full stop inside a word ends nothing');
-  assert.equal(firstSentence('First line\nsecond line'), 'First line');
-  assert.equal(firstSentence('x'.repeat(300)).length, 140);
-  assert.deepEqual(handoffTags({ mode: 'edit', sandboxed: true, project: '~/Projects/thesis' }), [{ text: 'Can edit files and run commands', tone: 'amber' }, { text: 'Sandboxed' }, { text: 'in ~/Projects/thesis' }]);
-  assert.deepEqual(handoffTags({ mode: 'read', sandboxed: null, project: '~/p' }), [{ text: 'Read-only' }, { text: 'in ~/p' }], 'read-only in the quiet colour; the sandbox not known, not said');
-  assert.deepEqual(handoffTags({ mode: 'edit', sandboxed: false, project: '' })[1], { text: 'Not sandboxed', tone: 'amber' });
-  const pi = buildPage('systems', { ...fx, approval: { ...fx.approval, sandboxed: true } }, 'pi').columns[0][0];
-  assert.deepEqual(pi.tags.map((t) => t.text), ['Can edit files and run commands', 'Sandboxed', 'in ~/Projects/seg']);
-  assert.equal(pi.sub, 'Send to pi?'); assert.equal(pi.code, fx.approval.prompt, 'the whole prompt, as before');
+  const track = { done: [{ at: at(9, 1), kind: 'handover', words: 'handover written' }, { at: at(13, 50), kind: 'answered', words: 'answered you' }],
+    coming: [{ at: at(15, 25), kind: 'layingOut', text: 'laying out a private block', long: '15:25 · Laying out a private block' }, { at: at(15, 30), kind: 'checkIn', text: 'check-in', long: '15:30 · A check-in as “Retrain on plate 4” ends' }, { at: at(18, 0), kind: 'review', text: "the day's review", long: "18:00 · The day's review" }], line: '09:01 handover written · 13:50 answered you · next 15:25 laying out a private block · 15:30 check-in' };
+  const c = buildPage('now', { ...quiet, track, chooser: { thinking: 'low' }, answerer: { name: 'Claude Haiku 5.5', where: 'Anthropic' }, pi: { ...fx.pi, lastEnd: at(13, 21) } }).now;
+  assert.deepEqual([c.kind, c.ring.word, c.ring.tone, c.jarvis.tone], ['calm', 'In sync', '', '']);
+  assert.deepEqual([c.jarvis.who, c.jarvis.right, c.jarvis.doing], ['Jarvis ● At rest', 'Claude Haiku 5.5 · Anthropic · low', 'Next: laying out a private block at 15:25']);
+  assert.deepEqual(c.jarvis.lines, ['Holding 1 line until you next speak', '15:30 · A check-in as “Retrain on plate 4” ends', 'pi is idle; its last hand-off finished at 13:21']);
+  assert.ok(c.jarvis.lines.length <= NOW_LINES);
+  const speaking = buildPage('now', { ...quiet, state: 'Speaking', track }).now.jarvis;
+  assert.equal(speaking.doing, 'Answering you'); assert.equal(speaking.lines[1], '15:25 · Laying out a private block', 'the first coming mark, when the alongside line is the state');
+  assert.equal(buildPage('now', { ...quiet, state: 'Thinking', doingNow: 'Reading new-sources.md' }).now.jarvis.doing, 'Reading new-sources.md', "the activity panel's own words");
+  assert.equal(buildPage('now', { ...quiet, state: 'Thinking' }).now.jarvis.doing, 'Working on your request');
+  const busy = buildPage('now', { ...quiet, state: 'Pi working', pi: { ...fx.pi, busy: true, today: [{ at: at(14, 0), task: 'Tidy the imports', status: 'running' }] } }).now.jarvis;
+  assert.deepEqual([busy.doing, busy.lines.at(-1)], ['pi is working on your hand-off', '14:00 · pi: “Tidy the imports”']);
+  assert.equal(buildPage('now', { ...quiet, track: { done: [], coming: [] }, pi: { busy: false } }).now.jarvis.lines.at(-1), "pi can't start: the settings can't be used");
+  assert.equal(buildPage('now', { ...quiet, track: { done: [], coming: [] } }).now.jarvis.doing, 'Nothing more planned today');
+  // the tracks: positions in the working day, his blocks (lunch among them), each mark saying what it is (addition b)
+  const tr = c.tracks;
+  assert.deepEqual([tr.from, tr.to, tr.now], ['09:00', '18:00', 56.5]);
+  assert.deepEqual(tr.blocks.map((b) => [b.cls, b.name, b.tip]), [['done', '', '09:00 to 10:30 State of the art, done'], ['lunch', 'Lunch', '12:30 to 13:30 Lunch'], ['cur', 'Retrain on plate 4', '14:00 to 15:30 Retrain on plate 4'], ['later', 'Private', '16:00 to 17:30 Private']]);
+  assert.deepEqual(tr.marks.map((m) => [m.coming, m.tip]), [[false, '09:01 handover written'], [false, '13:50 answered you'], [true, '15:25 laying out a private block, planned'], [true, '15:30 check-in, planned'], [true, "18:00 the day's review, planned"]]);
+  assert.deepEqual(tr.marks.map((m) => m.left), [0.2, 53.7, 71.3, 72.2, 100]);
+  assert.equal(tr.line, track.line); assert.equal(tr.jLabel, 'Jarvis: 2 things done, 3 planned');
+  assert.equal(tracksOfAfterDay(), null, 'after the working day: no now line');
+  function tracksOfAfterDay() { return buildPage('now', { ...quiet, now: at(20, 0) }).now.tracks.now; }
 }
-// His correction 2: Now fits its window. What can grow is held: the titles and lines to a few lines each, the self-check's
-// problems and the next blocks to a count, with the rest named (the fit itself is measured in a real WebKit view at
-// 1180 × 820, outside the repository, in every state of the card).
+// his half's other states, and the ring outside a block
 {
-  const quiet = { ...fx, approval: null, pending: [], selfCheck: { at: now, problems: [] }, stood: false, settingsProblem: null };
-  const many = buildPage('now', { ...quiet, selfCheck: { at: now, problems: Array.from({ length: 5 }, (_, i) => ({ kind: 'voice', text: `Problem ${i}` })) } }).focus;
-  assert.equal(many.items.length, NOW_PROBLEMS); assert.equal(many.note, 'and 3 more problems'); assert.deepEqual(many.link, { label: 'Systems → This Mac', page: 'systems', tab: 'mac' });
-  const blocks = Array.from({ length: 7 }, (_, i) => ({ start: at(15 + i, 0), end: at(15 + i, 30), title: `Block ${i}` }));
-  const next = buildPage('now', { ...quiet, now: at(14, 50), blocks }).below[0];
-  assert.equal(next.items.length, NOW_NEXT); assert.equal(next.note, 'and 3 more'); assert.equal(next.compact, true);
-  const p = buildPage('now', fx);
-  assert.equal(p.gridCols, 4); assert.equal(buildPage('now', quiet).gridCols, 3);
-  assert.deepEqual([p.focus.clamp, p.grid[0].clamp, p.grid[3].clamp], [{ headline: 2 }, { headline: 2, note: 3 }, { headline: 4, note: 2 }]);
+  const nb = buildPage('now', { ...quiet, now: at(15, 45) }).now;
+  assert.deepEqual([nb.you.headline, nb.you.quiet, nb.you.right, nb.you.sub], ['No block now', true, 'until 16:00', 'A private block follows at 16:00.']);
+  assert.deepEqual([nb.ring.pct, nb.ring.block], [75, false], 'how far through the working day');
+  const np = buildPage('now', { ...quiet, blocks: [] }).now;
+  assert.deepEqual([np.you.headline, np.you.right, np.you.sub], ['No plan for today', 'no plan', 'No blocks are planned today.']);
+  assert.equal(buildPage('now', { ...quiet, now: at(20, 0) }).now.ring.pct, null, 'outside the working day: "—"');
+  assert.deepEqual(doingNow({ ...quiet, now: at(11, 0) }).next.map((b) => b.title), ['Lunch', 'Retrain on plate 4', '[private]'], 'lunch is one of the next blocks');
+  const priv = buildPage('now', { ...quiet, now: at(16, 10) }).now;
+  assert.equal(priv.you.headline, 'A private block', 'a private block is never named on his half');
+}
+// No private title anywhere on Now (the [private] mark, a private reminder or block in the coming marks)
+{
+  const t2 = { done: [{ at: at(9, 0), kind: 'layingOut', words: 'laid out a private block' }], coming: [{ at: at(15, 55), kind: 'layingOut', text: 'laying out a private block', long: '15:55 · Laying out a private block' }, { at: at(16, 0), kind: 'reminder', text: 'a private reminder', long: '16:00 · A private reminder' }], line: '' };
+  for (const v of [quiet, { ...quiet, now: at(16, 10) }, { ...quiet, now: at(15, 45) }, fx]) { const j = JSON.stringify(buildPage('now', { ...v, track: t2 }).now); assert.ok(!j.includes('[private]'), 'never the [private] mark'); assert.ok(!j.includes('Call the clinic')); }
+}
+// Addition (a): who answers, by name and where it runs, never a bare "local"
+{
+  const a = (v) => buildPage('now', { ...quiet, ...v }).now;
+  assert.deepEqual([a({ answerer: { name: 'Gemma E4B', where: 'this Mac' } }).tiles[1].big, a({ answerer: { name: 'Gemma E4B', where: 'this Mac' } }).tiles[1].sub], ['Gemma E4B', 'on this Mac · voice: Kokoro, bm_george']);
+  assert.equal(a({ answerer: { name: 'qwen-4-35b-a3b', where: 'Venice' }, chooser: { thinking: 'low' } }).tiles[1].sub, 'at Venice · thinking low · voice: Kokoro, bm_george');
+  assert.equal(a({ answerer: { name: 'Claude Haiku 5.5', where: 'Anthropic' }, privateMode: true, localName: 'Gemma E4B' }).tiles[1].big, 'Gemma E4B', 'private mode: the local model, by its name');
+  assert.equal(a({ answerer: { name: 'Gemma E4B', where: 'this Mac' } }).jarvis.right, 'Gemma E4B · this Mac');
+  const tm = { route: 'local', hearing: null, reading: 900, reply: 1200, voice: null, toFirstSound: null, tools: [], at: now };
+  assert.match(buildPage('systems', { ...fx, timing: tm, localName: 'Gemma E4B' }, 'models').columns.flat().find((b) => b.title === 'The last request, in seconds').note, /^Gemma E4B on this Mac, at 14:05\./);
+  assert.match(buildPage('systems', { ...fx, timing: { ...tm, route: 'claude' } }, 'models').columns.flat().find((b) => b.title === 'The last request, in seconds').note, /^Claude Haiku 5\.5 at Anthropic, at 14:05\./);
+}
+// Now fits 1180 × 820: what can grow is held (measured in WebKit on the live page, outside the repository)
+{
+  const p = buildPage('now', fx).now;
+  assert.deepEqual(p.jarvis.clamp, { titleLine: 2 });
   const css = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'mission.css'), 'utf8'), page = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'mission.js'), 'utf8');
-  assert.match(css, /#page\.now pre\.code \{ max-height: 116px; \}/, "the prompt's box, shorter on Now; the whole prompt scrolls inside it");
-  assert.match(page, /\$\('page'\)\.className = page\.id === 'now' \? 'now' : '';/);
+  assert.match(css, /\.prompt \{[^}]*max-height: 128px; overflow: auto; \}/, "the prompt's box: the whole prompt scrolls inside it");
+  assert.match(css, /\.jarvis ul\.holds li \{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/, "Jarvis's lines, one line each");
+  assert.match(css, /\.trackline \{[^}]*white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/);
+  assert.match(page, /\$\('page'\)\.className = page\.now \? 'now' : 'page';/);
+  assert.match(css, /@font-face \{ font-family: "Space Grotesk"; src: url\("fonts\/space-grotesk\/SpaceGrotesk-wght\.woff2"\)/, 'the bundled fonts');
+  assert.match(css, /\.mark:hover::after, \.mark:focus::after \{ display: block; \}/, 'addition (b): a mark says what it is on hover and keyboard focus');
+  assert.doesNotMatch(css, /@import|url\(["']?(?:https?:)?\/\//, 'nothing from the network');
 }
 // Last heard: said aloud, or only shown (marked), and his own last words
 {
@@ -231,12 +268,12 @@ assert.doesNotMatch(JSON.stringify(buildPage('systems', fx, 'pi')), /yes, go ahe
   assert.equal(lastLineOf({ text: 'Epoch 40 of 60.', at: T }, { text: 'Saved the note "Methods".', at: T + 900 }).how, 'shown', 'a later line, not said');
   assert.equal(lastLineOf({ text: 'Epoch 40 of 60.', at: T }, { text: 'Epoch 40 of 60. More.', at: T + 60_000 }).how, 'shown', 'too long after to be the same');
   assert.equal(lastLineOf({ text: 'Something for you on screen.', at: T + 200, neutral: true }, { text: 'The grant report is due Friday.', at: T }).how, 'shown', 'company: the line was only shown');
-  const lh = (v) => buildPage('now', { ...fx, ...v }).grid.find((b) => b.title === 'Last heard');
-  assert.deepEqual([lh({ lines: { spoken: { text: 'Epoch 40 of 60, sir.', at: T } } }).headline, lh({ lines: { spoken: { text: 'Epoch 40 of 60, sir.', at: T } } }).sub], ['“Epoch 40 of 60, sir.”', 'Jarvis, 14:04 · spoken']);
-  assert.equal(lh({ lines: { shown: { text: 'Saved.', at: T } } }).sub, 'Jarvis, 14:04 · shown');
-  assert.equal(lh({ lastWords: { text: 'How is the run going?', at: T } }).note, 'Heard, 14:04: “How is the run going?”');
-  assert.equal(lh({ lastWords: { text: 'how is the run going', at: T, typed: true } }).note, 'Typed, 14:04: “how is the run going”');
-  assert.equal(lh({}).headline, 'Nothing said yet.');
+  const lh = (v) => buildPage('now', { ...quiet, ...v }).now;
+  assert.deepEqual(lh({ lines: { spoken: { text: 'Epoch 40 of 60, sir.', at: T } } }).jarvis.said, { label: 'said 14:04 ›', text: 'Epoch 40 of 60, sir.' });
+  assert.deepEqual(lh({ lines: { shown: { text: 'Saved.', at: T } } }).jarvis.said, { label: 'shown 14:04 ›', text: 'Saved.' });
+  assert.deepEqual(lh({ lastWords: { text: 'How is the run going?', at: T } }).you.last, { label: 'heard 14:04 ›', text: 'How is the run going?' });
+  assert.deepEqual(lh({ lastWords: { text: 'how is the run going', at: T, typed: true } }).you.last, { label: 'typed 14:04 ›', text: 'how is the run going' });
+  assert.deepEqual(lh({}).jarvis.said, { text: 'nothing said yet today' });
 }
 // Footprint: Jarvis's memory by part, from the shell's reading; the reference figures at rest (the owner, 2026-12-07)
 {
@@ -250,13 +287,12 @@ assert.doesNotMatch(JSON.stringify(buildPage('systems', fx, 'pi')), /yes, go ahe
   const atRest = footprint({ processes: reading.processes.slice(0, 5).concat([{ pid: 15, parent: 11, name: 'Python', mb: 375 }]), webkit: [] }, { sidecar: 11, kokoro: 15 });
   assert.deepEqual(atRest.parts.map((p) => p.mb), [91, 135, 130, 34, 375], 'no model server part while it isn\'t loaded');
   const now2 = buildPage('now', { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 } });
-  assert.equal(now2.foot.at(-1).text, "Jarvis's memory: 3,817 MB.", 'the local model not loaded: the total alone');
-  // His correction 3: while the server is loaded, Now says the model's part
-  const loadedNow = { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 }, local: { ...fx.local, own: true, running: true } };
-  assert.equal(buildPage('now', loadedNow).foot.at(-1).text, "Jarvis's memory: 3,817 MB, of which the local model 2,900 MB.");
-  assert.equal(buildPage('now', { ...loadedNow, approval: null, pending: [], selfCheck: { at: now, problems: [] }, stood: false }).below[1].headline, '3,817 MB, of which the local model 2,900 MB');
+  assert.deepEqual([now2.now.tiles[2].big, now2.now.tiles[2].sub], ['3,817 MB', 'shell 91 · sidecar 135 · the claude program 130'], 'the local model not loaded: the total and the largest parts');
+  // His correction 3 (round 3, item 5): while the server is loaded, Now says the model's part, by its name (addition a)
+  const loadedNow = { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 }, local: { ...fx.local, own: true, running: true }, localName: 'Gemma E4B' };
+  assert.equal(buildPage('now', loadedNow).now.tiles[2].sub, 'of which Gemma E4B 2,900 MB · shell 91 · sidecar 135 · the claude program 130');
   assert.equal(nowFootprint(footprint(reading, { sidecar: 11 }), true), '3,817 MB', 'no part known for the server: the total alone');
-  assert.equal(buildPage('now', { ...loadedNow, local: { ...fx.local, own: false, running: true } }).foot.at(-1).text, "Jarvis's memory: 3,817 MB.", 'a server Roamies didn\'t start isn\'t its part'); assert.deepEqual(now2.foot.at(-1).link, { label: 'Systems → This Mac', page: 'systems', tab: 'mac' });
+  assert.doesNotMatch(buildPage('now', { ...loadedNow, local: { ...fx.local, own: false, running: true } }).now.tiles[2].sub, /of which/, 'a server Roamies didn\'t start isn\'t its part'); assert.deepEqual(now2.now.tiles[2].link, { label: 'By part →', page: 'systems', tab: 'mac' });
   const mac = buildPage('systems', { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 }, local: { ...fx.local, running: true, draft: true, sleepAfter: 10 } }, 'mac');
   const fp = mac.columns[0][0];
   assert.equal(fp.title, 'Footprint · 3,817 MB'); assert.deepEqual(fp.rows.map((r) => r.k), ['Shell', 'Sidecar', 'The claude program', 'Hearing helper', 'Voice helper', "The local model's server", "The pages' web content", 'Other programs it started']);
@@ -358,7 +394,7 @@ assert.match(side, /const titleOf = \(id\) => \(privIds\.has\(id\) \? PRIVATE_WO
 // The page: no network and no HTML from data
 const page = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'mission.js'), 'utf8'), html = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'index.html'), 'utf8');
 assert.doesNotMatch(page, /innerHTML|outerHTML|insertAdjacentHTML|fetch\(|XMLHttpRequest|WebSocket|eval\(/);
-assert.match(html, /connect-src ipc: http:\/\/ipc\.localhost;? *font-src 'none'|connect-src ipc: http:\/\/ipc\.localhost; font-src 'none'/, 'the page may reach only the shell');
+assert.match(html, /connect-src ipc: http:\/\/ipc\.localhost; font-src 'self'">/, 'the page may reach only the shell; its fonts are its own files (the new look)');
 assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in the page');
 // ---- 5. Roamies' own screenshots leave the Mission Control window out (the owner, 2026-11-28 12:06)
 {
@@ -419,9 +455,9 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
     const sb = textOf(P.pi, 'The sandbox').chip.text, sbRow = rowOf(textOf(P.safeguards, 'Checked now'), "pi's sandbox");
     assert.equal(sb, sbRow, `sandbox: Pi and Safeguards agree (${v.sandbox})`); assert.equal(sb, sandboxState(v).word);
     const lm = localState(v), modelsBox = textOf(P.models, 'Local model');
-    assert.match(textOf(P.now, 'Answering').note, new RegExp(` · local model ${lm.word}$`)); assert.equal(modelsBox.title, `Local model · ${lm.word}`, 'local model: Now and Systems → Models agree');
+    assert.equal(modelsBox.title, `Local model · ${lm.word}`, 'local model: Systems → Models says its state');
     assert.ok(rowOf(modelsBox, 'Model') && rowOf(modelsBox, 'Where'), 'Model and Where are never blank');
-    assert.ok(textOf(P.now, 'Answering').note.startsWith(`Voice: ${rowOf(textOf(P.voice, 'Voice'), 'Speaks with')} · `), 'voice: Now and Systems → Voice agree');
+    assert.ok(P.now.now.tiles[1].sub.endsWith(`voice: ${rowOf(textOf(P.voice, 'Voice'), 'Speaks with')}`), 'voice: Now and Systems → Voice agree');
   }
   assert.ok(variants.length >= 300, 'every combination');
   assert.doesNotMatch(src, /g\.masking|g\.sandbox|p\.sandbox|guards\.masking|s\.local\?\.state|row\('Speaks with', s\.voice|row\('Voice', s\.voice|masking\.on \?\? |s\.masking\?\.on/, 'no page words one of these states by itself');
@@ -466,7 +502,7 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   const ovf = textOf(buildPage('privacy', fx, 'today'), 'Left this Mac today');
   assert.equal(ovf.note, 'This list shows only the time and size of each request, never what was in it.');
   { const shot = { ...fx.ledger[3], captures: { marked: 1, screenshots: 2, photos: 0 } }; assert.match(textOf(buildPage('privacy', { ...fx, ledger: [...fx.ledger, shot] }, 'today'), 'Left this Mac today').bigNote, / · 3 screen captures$/);
-    assert.match(buildPage('now', { ...fx, ledger: [...fx.ledger, shot] }).foot[0].text, /, 3 screen captures · /); }
+    assert.match(buildPage('now', { ...fx, ledger: [...fx.ledger, shot] }).now.bottom[0].text, / · 3 screen captures · /); }
 }
 // H: the listening pill in the instrument colours (the orb's and Mission Control's), square and flat
 { const wave = fs.readFileSync(path.join(sidecar, '..', 'src-tauri', 'voice', 'wave.swift'), 'utf8');
@@ -474,7 +510,8 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.match(wave, /private let instrumentAccent = CGColor\(srgbRed: 0x62 \/ 255, green: 0xD5 \/ 255, blue: 0xF8 \/ 255, alpha: 1\)/);
   assert.match(wave, /pill\.fillColor = ground\n\s+pill\.strokeColor = instrumentAccent/); assert.match(wave, /b\.backgroundColor = instrumentAccent/);
   assert.doesNotMatch(wave, /0x78 \/ 255|0x4f \/ 255|shadowOpacity|pixelPill/, 'the old green, its glow and the pixel corners are gone');
-  const css = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'mission.css'), 'utf8'); assert.match(css, /--ground: #06090F;.*--accent: #62D5F8;/s, 'the same colours as Mission Control'); }
+  // Mission Control's new look (2026-12-09) has its own colours; the pill keeps the orb's (showcase/roamies).
+}
 // The page: a null is never written into it as the word "null" (C: the Overview showed "null" under its heading)
-assert.doesNotMatch(page, /replaceChildren\((?!\.\.\.\[[^;]*\]\.filter\(Boolean\)\)|\.\.\.page\.nav|\.\.\.parts\))/, 'replaceChildren is given no null');
+assert.doesNotMatch(page, /replaceChildren\((?!\.\.\.\[[^;]*\]\.filter\(Boolean\)\)|\.\.\.page\.nav|\.\.\.parts\)|\.\.\.tabs\.map|\.\.\.\(h\.standDown \? \[)/, 'replaceChildren is given no null');
 console.log('Mission Control tests: passed');

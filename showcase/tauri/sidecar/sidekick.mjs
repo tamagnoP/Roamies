@@ -43,6 +43,7 @@ import { stripNote } from './intro.mjs'; // feature 21: the guide's chat, tour a
 import { SpeechText, CueFilter, VOICE_CUES, courtesyQuestion, endsWithQuestion, needsAnswer } from './speech.mjs';
 import { createSpeaker } from './speaker.mjs';
 import { createActivity } from './activity.mjs';
+import { coming as trackComing, createTrack, doneWords, trackLine } from './track.mjs'; // Mission Control's new look: Jarvis's track
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
 import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, holdWrites, limitsFor, loadSettings, settingsDefaults, stateFolder, settingsProblem, referenceFile, macVoice } from './pi.mjs';
@@ -2626,8 +2627,17 @@ const toolNames = new Map(); // tool call id → tool name (tool_call_end doesn'
 // Activity log: ~/Roamies/records/activity/YYYY-MM-DD.log, one line per event, kept 7 days. What Sidekick did and how it
 // went (tools, steps, timings, errors), for working out what went wrong. Typed text is reduced to its length.
 const LOG_DIR = PLACES.activity;
+// Mission Control's new look (the owner's yes, 2026-12-09): Jarvis's track (track.mjs), kinds, times and counts only, in
+// memory. Today's log is read once here, before any line of this run is written, then each new line's kind and flags
+// are handed to it in logLine. Nothing new is written for it.
+const track = createTrack({ dayTurnsAt: () => settingsNow().calendar.dayTurnsAt });
+{
+  const ymdOf = (d) => d.toLocaleDateString('en-CA'), t = new Date(), y = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1);
+  for (const d of [y, t]) { try { track.load(readFileSync(path.join(LOG_DIR, `${ymdOf(d)}.log`), 'utf8')); } catch { /* no log that day */ } }
+}
 const logLine = (kind, data) => {
   catalogueSaw(kind, data); // Local-only build (round 2, item 2): the catalogue's use counts
+  track.feed(kind, data); // Mission Control's new look: the kind and its flags only (track.mjs)
   const now = new Date(), day = now.toLocaleDateString('en-CA');
   const line = `${now.toISOString()} ${kind} ${typeof data === 'string' ? data : JSON.stringify(data)}\n`;
   fs.mkdir(LOG_DIR, { recursive: true, mode: 0o700 }).then(() => fs.appendFile(path.join(LOG_DIR, `${day}.log`), line, { mode: 0o600 })).catch(() => {});
@@ -2867,7 +2877,7 @@ async function localPrompt(text, byVoice, why, priv) {
   busy = true; quiet = false; reqSeq++; flow.activity(); menu();
   controller = new AbortController();
   const ctl = controller, t0 = Date.now();
-  let reply = '', mood = 'happy';
+  let reply = '', mood = 'happy', answered = false; // answered: Mission Control's new look, Jarvis's track (an answer was made)
   timing.sent();
   try {
     // The line saying the local model is answering comes only when it did answer (2026-11-26): a refusal by code, or a
@@ -2884,7 +2894,7 @@ async function localPrompt(text, byVoice, why, priv) {
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
       if (out.shapeConflict) logLine('shape_conflict', {});
       if (out.learn && sh?.learn) learnedLocal = { shape: out.learn, byVoice };
-      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' '); first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
+      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' '); first = out.action && !reply ? '' : announcer.before('local', why); answered = reply !== NO_ANSWER && (!!reply || !!out.action); } // turn 3: Mission Control is opened by code
     }
     if (brokeDuring) throw brokeDuring;
     if (ctl.signal.aborted) return;
@@ -2899,7 +2909,7 @@ async function localPrompt(text, byVoice, why, priv) {
     if (brokeDuring || (isSettingsProblem(e) && !ctl.signal.aborted)) refuse(brokeDuring ?? e, byVoice, 'during'); // the owner, 2026-11-28
     else if (!ctl.signal.aborted) { console.error('local request', e); ui({ kind: 'say', text: sir('The local model ran into a problem; nothing was sent.'), mood: 'concerned', tag: priv ? PRIVATE_TAG : LOCAL_TAG }); }
   } finally {
-    logLine('local_done', { why, private: !!priv, ms: Date.now() - t0 });
+    logLine('local_done', { why, private: !!priv, ms: Date.now() - t0, answered: answered && !ctl.signal.aborted && !brokeDuring });
     busy = false; menu();
     flow.settle(whenPlayed(speech.mark()));
   }
@@ -2922,7 +2932,7 @@ async function venicePrompt(text, byVoice, id, kind = 'request') {
   busy = true; quiet = false; reqSeq++; flow.activity(); menu();
   controller = new AbortController();
   const ctl = controller, t0 = Date.now(), level = thinkOnce ?? everydayLevel();
-  let reply = '', mood = 'happy', first = '';
+  let reply = '', mood = 'happy', first = '', answered = false; // answered: Jarvis's track (Mission Control's new look)
   timing.sent();
   try {
     const cant = cantOnVenice(text);
@@ -2935,7 +2945,7 @@ async function venicePrompt(text, byVoice, id, kind = 'request') {
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
       if (out.shapeConflict) logLine('shape_conflict', {});
       if (out.learn && sh?.learn) learned = { shape: out.learn, byVoice };
-      if (out.problem) { reply = out.problem; mood = 'concerned'; network = !!out.network; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' '); first = out.action && !reply ? '' : announcer.before('venice', 'chosen'); }
+      if (out.problem) { reply = out.problem; mood = 'concerned'; network = !!out.network; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' '); first = out.action && !reply ? '' : announcer.before('venice', 'chosen'); answered = reply !== NO_ANSWER && (!!reply || !!out.action); }
     }
     if (brokeDuring) throw brokeDuring;
     if (ctl.signal.aborted) return;
@@ -2952,7 +2962,7 @@ async function venicePrompt(text, byVoice, id, kind = 'request') {
     if (brokeDuring || (isSettingsProblem(e) && !ctl.signal.aborted)) refuse(brokeDuring ?? e, byVoice, 'during');
     else if (!ctl.signal.aborted) { console.error('venice request', e?.name ?? 'error'); ui({ kind: 'say', text: sir('The request to Venice ran into a problem; nothing was sent elsewhere.'), mood: 'concerned', tag: VENICE_TAG }); }
   } finally {
-    logLine('venice_done', { ms: Date.now() - t0, thinking: level });
+    logLine('venice_done', { ms: Date.now() - t0, thinking: level, answered: answered && !ctl.signal.aborted && !brokeDuring && !(network && tryv(() => settingsNow().local.whenOffline && !!settingsNow().local.address, false)) });
     busy = false; menu();
     flow.settle(whenPlayed(speech.mark()));
   }
@@ -3422,7 +3432,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     logUsage({ ...counted, ms: Date.now() - use.t });
     recordRequest();
     timing.replied(); timing.done({ route: 'claude', thinking: getModel(config.model)?.supportsThinking ? agentThinking : null, tools: names, tokens: { new: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out } });
-    logLine('request_done', { turn, ms: Date.now() - use.t, calls: use.calls, tools: use.tools, in: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out });
+    logLine('request_done', { turn, ms: Date.now() - use.t, calls: use.calls, tools: use.tools, in: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out, stalled, ...(cut ? { cut: true } : {}) }); // stalled, cut: Mission Control's new look (the owner's yes, 2026-12-09): a stall that ends here isn't "answered you" on Jarvis's track
   } catch (err) {
     claimGateNow = null; // what was held goes with the request (claims.mjs)
     estimateCut(); // round 2: a call stopped before the provider reported its tokens, estimated (API route)
@@ -3850,7 +3860,7 @@ function missionHandoffs(set, now) {
     const lines = tryv(() => readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean), []);
     const first = tryv(() => JSON.parse(lines[0]), null), last = tryv(() => JSON.parse(lines.at(-1)), null);
     if (first?.type !== 'roamies_handoff') continue;
-    out.push({ at: Date.parse(first.at), task: first.prompt, mode: first.mode, status: last?.type === 'roamies_result' ? `${last.status}${last.ms ? ` · ${Math.round(last.ms / 1000)} s` : ''}` : 'running', undo: first.undo ?? null });
+    out.push({ at: Date.parse(first.at), task: first.prompt, mode: first.mode, status: last?.type === 'roamies_result' ? `${last.status}${last.ms ? ` · ${Math.round(last.ms / 1000)} s` : ''}` : 'running', undo: first.undo ?? null, end: last?.type === 'roamies_result' && Number.isFinite(last.ms) ? Date.parse(first.at) + last.ms : null });
   }
   return out;
 }
@@ -3873,7 +3883,9 @@ function missionSource() {
   const lastUndo = hands.filter((h) => h.undo).at(-1);
   const disk = tryv(() => statfsSync(HOME), null);
   return {
-    now, name: lookName(), state: missionState(), stood: !!stood?.on(),
+    now, name: lookName(), state: missionState(), stood: !!stood?.on(), stoodAt: tryv(() => Date.parse(stood.state()?.since), null) || null,
+    track: missionPage === 'now' ? tryv(() => trackNow(set, now), null) : null, doingNow: busy ? activity.doing() : null, // Mission Control's new look: Jarvis's half and track
+    answerer: tryv(() => { const e = choiceNow().entry; return e === LOCAL_CHOICE || isVeniceEntry(e) || signedIn ? answererOf(e) : null; }, null), // addition (a)
     budget: tryv(() => ({ spoken: queue.state().hour.filter((t) => now - t < 3600_000).length, perHour: speakingNow().perHour }), null),
     lines: { spoken: heardLines.spoken, shown: heardLines.shown }, lastWords: heardLines.words, // round 3, item 5: Last heard (memory only)
     approval: tryv(() => pi.waiting(), null), editYesByVoice: set?.editYesByVoice === true, queue: tryv(() => queue.state().items, []),
@@ -3901,7 +3913,7 @@ function missionSource() {
     tools: missionTab === 'tools' ? tryv(() => { const st = readState(DIR), core = session?.core ?? coreNow(); return toolsSnapshot({ sizes: toolSizes(), sent: session?.core && sentSizes ? sentSizes : measureTools(lookupSplit(core).sent), core, toolUse: st.toolUse, toolDays: st.toolDays, toolSince: st.toolSince, today: new Date().toLocaleDateString('en-CA'), wordings: wordingsNow().map((w) => ({ words: w.words.join(' '), action: w.action })) }); }, null) : null, // round 2, items 2 and 3
     wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), shapes: shapesData().shapes.map((x) => ({ id: String(x.id), words: shapeWords(x), action: shapeAction(x), learned: x.learned, used: x.used ?? 0, no: x.no ?? 0 })), learnShapes: tryv(() => settingsNow().understanding.learnShapes, null), // round 3, item 6 learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
-    pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
+    pi: set ? { busy: pi.busy(), lastEnd: hands.filter((h) => Number.isFinite(h.end)).at(-1)?.end ?? null, today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
     settingsProblem: problem, missing: (set?.missing ?? []).filter((n) => !spokenFor(n)), // queue item 5: the moved ones are noted in their own box
     unmoved: unmoved(HOME), moveCommand: MOVE_COMMAND, settingsDir: tildeOf(PLACES.settings), settingsFiles: settingsFilesNow(set), // round 3, item 4 (rule 7)
@@ -3910,6 +3922,33 @@ function missionSource() {
     keys: [['Talk', `hold ${talkSymbols()}`], ['Stand down', standSettings().shortcut ?? ''], ['Mission Control', 'the tray icon, or say "bring up Mission Control"'], ['Close it', 'Esc']],
     build: `${VERSION}`,
   };
+}
+/** Mission Control's new look: Jarvis's track for Now. Done marks from track.mjs (the log's kinds) and the self-check's
+ *  latest run; coming marks from the settings and today's plan only (track.mjs coming); private titles never. */
+function trackNow(set, now) {
+  const day = track.day(), end = new Date(new Date(now).setHours(24, 0, 0, 0)).getTime();
+  const items = tryv(() => todoItems(), []), byId = new Map(items.map((t) => [t.id, t]));
+  const open = tryv(() => openCommitments(), []), privIds = new Set(open.filter((c) => c.private).map((c) => c.id));
+  const startOf = new Date(now); startOf.setHours(0, 0, 0, 0);
+  const blocks = Object.entries(tryv(() => cal.blocks(), {})).filter(([, b]) => b.start >= startOf.getTime() && b.start < end)
+    .map(([id, b]) => ({ id, start: b.start, end: b.start + b.minutes * 60_000, title: privIds.has(id) ? PRIVATE_WORD : byId.get(id)?.text ?? 'Taken', private: privIds.has(id), open: byId.get(id)?.status !== 'done', done: byId.get(id)?.status === 'done' }));
+  const sc = tryv(() => selfCheck.state(), null), problems = (sc?.problems ?? []).length;
+  const minutesBefore = set?.layingOut?.minutesBefore ?? 5;
+  const done = [...track.done(), ...(Number.isFinite(sc?.at) && sc.at >= day ? [{ at: sc.at, kind: problems ? 'selfCheckProblems' : 'selfCheck', n: 1 }] : [])].sort((a, b) => a.at - b.at)
+    .map((m) => ({ at: m.at, kind: m.kind, words: doneWords(m, { blocks, minutesBefore, problems }) }));
+  const today = (c) => Number.isFinite(c.due) && c.due > now && c.due < end;
+  const reminders = open.filter((c) => c.kind === 'reminder' && today(c)).map((c) => ({ at: c.due, private: !!c.private }));
+  const blocked = new Set(blocks.map((b) => b.id));
+  const at = (m) => (Number.isFinite(m) ? new Date(startOf.getTime()).setHours(Math.floor(m / 60), m % 60, 0, 0) : null);
+  const given = tryv(() => readState(DIR).briefings ?? {}, {}), stamp = new Date(now).toLocaleDateString('en-CA');
+  const next = trackComing(set ? {
+    now, blocks, layingOut: set.layingOut, laidOut: new Set(Object.keys(tryv(() => layout.state().done, {}))),
+    checkIn: { on: set.speaking?.checkIn !== false, perDay: set.limits?.checkInsPerDay ?? 6, today: track.count('checkIn') },
+    dueToday: open.filter((c) => (c.kind ?? 'commitment') === 'commitment' && today(c) && !blocked.has(c.id)).map((c) => ({ at: c.due, title: c.private ? PRIVATE_WORD : c.text, private: !!c.private })),
+    reminders, briefings: { on: set.speaking?.briefing !== false, morning: at(set.briefings?.morning), evening: at(set.briefings?.evening), given: { morning: given.morning === stamp, evening: given.evening === stamp }, morningUntil: Number.isFinite(set.briefings?.morning) ? at(set.briefings.morning) + (set.limits?.morningBriefingWindowHours ?? 4) * 3600_000 : null },
+    reviewAt: at(set.calendar?.reviewAt), reviewDone: track.count('review') > 0, stood: !!stood?.on(), settingsProblem: !!trouble(),
+  } : { now, reminders, settingsProblem: true });
+  return { done, coming: next, line: trackLine(done, next) };
 }
 /** The local model for Mission Control, from the settings and the server Roamies starts; never by asking it. */
 function missionLocal(set) {

@@ -1539,6 +1539,51 @@ Looked at:
     then without `--dry-run` and type `restore`: the old places are back and `~/Roamies` is set aside as
     `~/Roamies-set-aside-<…>`; reinstall `round-2` before starting Roamies.
 
+### Mission Control's new look, and the two findings from the install (2026-12-09, `new-look`)
+
+Before: reinstall from `new-look`. Nothing to add to the settings files. The checks you say come first; then the ones
+you look at. Older checks on this page that name Now's focus card, its tiles or Last heard: the card is now Jarvis's
+half, "Answering" is "Who is answering", and Last heard is "said" (Jarvis's half) and "heard" or "typed" (your half).
+
+Said:
+
+1. **It opens on Now, side by side.** Say "bring up Mission Control". You should see: the top bar (MISSION CONTROL, NOW
+   · DAY · SYSTEMS · PRIVACY · SETTINGS, the date, time and "unasked N of M", STAND DOWN, CLOSE), the card in two halves
+   with the ring between (IN SYNC under it when nothing waits on you), today on two tracks, three tiles and the bottom
+   line; nothing scrolls, and the text is in Space Grotesk and IBM Plex Mono.
+2. **Said and heard.** Ask by voice "how long have I got left in this block?". You should see: "said HH:MM ›" and the
+   line under Jarvis's half; "heard HH:MM ›" and your words under yours; a filled mark "answered you" on Jarvis's track
+   at that time.
+3. **Who answers, by name.** Say "use the local model". You should hear "Switched to Gemma E4B on this Mac." (the name
+   of your model), and see it on Now's Who is answering tile ("on this Mac"), in Jarvis's half, in the menu's first line
+   and Model list ("Gemma E4B (This Mac)"). Ask something: no "the local model" anywhere it says who answers. Say "use
+   Claude": "Switched to Claude … at Anthropic."
+4. **A hand-off on Now.** Ask for a hand-off that can edit. Jarvis's half turns amber: the prompt's first sentence, the
+   tags, the whole prompt in a box that scrolls (Tab reaches it, the arrows scroll it), Send filled in amber, Don't
+   send, and the hint; the ring says YOUR CALL. Don't send.
+
+Looked at:
+
+5. **The marks say what they are.** Point at a mark on Jarvis's track: a label with its time and what it is ("10:07 pi
+   finished", "13:25 laying out …, planned"). Tab until a mark has the focus: the same label; ← and → move between the
+   marks, Home and End to the first and last, and no tab changes.
+6. **The coming marks are true.** Each hollow mark is something scheduled: laying out before a later block, a check-in
+   as a block of an open to-do ends, a reminder (never named, "a reminder"), the day's review. Stand down: only the
+   review stays hollow, and the half is grey with STOOD DOWN.
+7. **No private title on Now.** With a private to-do's block today: "A private block" on your half, "Private" on your
+   track, "a private block" in Jarvis's lines and on the marks.
+8. **The other four groups.** ⌘2 to ⌘5: the tabs in a row under the bar, a one-line lead, every panel in its place; the
+   hand-off under Systems → Pi in an amber box; the Day dial in the new colours. ⌘1 to ⌘5 and the arrows as before.
+
+The two findings:
+
+9. **Before a move, only the line.** (Only if you set up a throwaway account like before the move; not on your own
+   Mac, which is moved.) A build that sees the old places and no `~/Roamies/settings` shows only the line about the move
+   at start; the menu's Sign In… gives the line again; the setup guide never opens.
+10. **The guide's last step.** Menu → Sign In… and go to the last step (Find me). You should see "Answering now" with
+    the model chosen now by its name and where it runs, and how to change it (Model in the menu, Systems → Models, or the
+    phrase that would change it).
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

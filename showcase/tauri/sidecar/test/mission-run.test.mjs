@@ -144,21 +144,22 @@ try {
     let tick = told(from, 'measure_memory'); tell({ type: 'mission_page', page: 'systems', tab: 'models' });
     await waitUntil(() => { if (box()) return true; const k = told(from, 'measure_memory'); if (k > tick) { tick = k; tell({ type: 'mission_page', page: 'systems', tab: 'models' }); } return false; }, 15_000, 'the last request\'s timing');
     const b = box();
-    assert.ok(b, 'the typed request before: its timing, kept in memory with measuring off'); assert.match(b.note, /^Claude, thought \(low\), at \d\d:\d\d\. Typed, so there is no hearing time\./); // round 3, item 3, step 1: the level it thought at
+    assert.ok(b, 'the typed request before: its timing, kept in memory with measuring off'); assert.match(b.note, /^Claude Haiku 5\.5 at Anthropic, thought \(low\), at \d\d:\d\d\. Typed, so there is no hearing time\./); // addition (a): by its name and where it runs // round 3, item 3, step 1: the level it thought at
     assert.ok(!/ timing \{/.test(await log.settled()), 'and not written to the log'); }
   const pv = pages(from).filter((p) => p.id === 'privacy');
   assert.match(JSON.stringify(pv), /1 people, 1 projects/); assert.ok(!/Alice Example|Project Zebra/.test(JSON.stringify(pages(from))), 'never a masked word');
   assert.match(JSON.stringify(pv), /"14:\d\d"|"\d\d:\d\d","request","Anthropic/, 'the earlier request is in the ledger table');
   { // round 3, item 5: Last heard, in memory only: the reply to the typed request (shown; replies here are text only), and his words, typed
-    const lh = pages(from).find((p) => p.id === 'now').grid.find((b) => b.title === 'Last heard');
-    assert.match(lh.sub, /^Jarvis, \d\d:\d\d · shown$/, `the reply, marked shown (${JSON.stringify(lh)})`); assert.match(lh.note, /^Typed, \d\d:\d\d: “bring up the mission control slides”$/); }
+    const nw = pages(from).find((p) => p.id === 'now').now; // the new look: "said" in Jarvis's half, "typed" in his
+    assert.match(nw.jarvis.said.label, /^shown \d\d:\d\d ›$/, `the reply, marked shown (${JSON.stringify(nw.jarvis.said)})`); assert.deepEqual([nw.you.last.label.replace(/\d/g, '0'), nw.you.last.text], ['typed 00:00 ›', 'bring up the mission control slides']);
+    assert.ok(Array.isArray(nw.tracks.marks) && nw.tracks.marks.some((m) => !m.coming && / answered you/.test(m.tip)), `Jarvis's track: the typed request answered, from the activity log (${JSON.stringify(nw.tracks.marks)})`); }
   tell({ type: 'mission_page', page: 'now' });
   const t0 = pages(from).length;
   await waitUntil(() => pages(from).length - t0 >= 2, ticks(1), 'Now refreshes on its timer (every second here)');
   assert.ok(told(from, 'measure_memory') >= 2, 'and asks the shell for memory');
   // Footprint: by part, from the shell's reading (round 3, item 5, answer 7)
   tell({ type: 'memory', asked: 'mission', processes: [{ pid: 1, parent: 0, name: 'roamies', mb: 91 }, { pid: side.pid, parent: 1, name: 'node', mb: 50 }, { pid: 77, parent: 1, name: 'roamies-voice', mb: 34 }, { pid: 78, parent: side.pid, name: 'claude', mb: 20 }], webkit: [{ pid: 9, name: 'WebKit', mb: 80 }], pressure: 1, swapMB: 0 });
-  await waitFor(() => pages(from).at(-1)?.below?.find((b) => b.title === 'Footprint')?.headline === '275 MB', 3000, 'the Footprint line on Now, in its lower half while nothing is waiting');
+  await waitFor(() => pages(from).at(-1)?.now?.tiles?.find((b) => b.title === 'Footprint')?.big === '275 MB', 3000, 'the Footprint tile on Now');
   { const f = out.length; tell({ type: 'mission_page', page: 'systems', tab: 'mac' }); await waitFor(() => pages(f).length > 0, 3000, 'This Mac');
     const fp = pages(f).at(-1).columns[0][0];
     assert.deepEqual(fp.rows.map((r) => [r.k, r.v]), [['Shell', '91 MB'], ['Sidecar', '50 MB'], ['The claude program', '20 MB'], ['Hearing helper', '34 MB'], ["The pages' web content", '80 MB']], 'the sidecar known by its own pid');
@@ -195,7 +196,7 @@ try {
   await waitFor(() => pages(from).at(-1)?.header?.state === 'Stood down', 3000, 'shown stood down');
   from = await typed('bring up Mission Control');
   await waitFor(() => told(from, 'mission_show') === 1, 3000, 'opens while stood down');
-  { const f = out.length; tell({ type: 'mission_page', page: 'now' }); await waitFor(() => pages(f).length > 0, 3000, 'a page'); assert.equal(pages(f).at(-1).header.state, 'Stood down', 'and stand down goes on'); assert.equal(pages(f).at(-1).focus.title, 'Stood down', 'the focus card says so'); }
+  { const f = out.length; tell({ type: 'mission_page', page: 'now' }); await waitFor(() => pages(f).length > 0, 3000, 'a page'); assert.equal(pages(f).at(-1).header.state, 'Stood down', 'and stand down goes on'); assert.equal(pages(f).at(-1).now.jarvis.title, 'Stood down', 'Jarvis\'s half says so'); }
   const good = fs.readFileSync(settingsFile, 'utf8');
   fs.writeFileSync(settingsFile, good.replace('{', '{ oops'));
   await log.settled();
@@ -204,7 +205,7 @@ try {
   from = out.length;
   tell({ type: 'mission_page', page: 'settings', tab: 'files' });
   await waitFor(() => /A file can't be used/.test(JSON.stringify(pages(from).at(-1) ?? {})), 3000, 'its Settings page shows the line');
-  { const f = out.length; tell({ type: 'mission_page', page: 'now' }); await waitFor(() => pages(f).length > 0, 3000, 'Now'); assert.match(pages(f).at(-1).focus.title, /^Requests are refused/, 'first on Now, before stand down'); }
+  { const f = out.length; tell({ type: 'mission_page', page: 'now' }); await waitFor(() => pages(f).length > 0, 3000, 'Now'); assert.match(pages(f).at(-1).now.jarvis.title, /^Requests are refused/, 'first on Now, before stand down'); }
   { const f = out.length; tell({ type: 'mission_open', page: 'settings' }); await log.settled();
     assert.equal(told(f, 'mission_sharing'), 0, 'while the file can\'t be used, nothing changes (still hidden)'); }
   // (readable again: said then, or at the next open, whichever comes first; once either way)

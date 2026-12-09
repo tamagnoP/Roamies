@@ -118,7 +118,7 @@ first, grouped so each group takes a few minutes.
 | 18 | Daily note (plan, log, review) and task pages | In `next` at `be67580` (review accepted 2026-11-25, with the 70 % rule removed); waiting for test session 1 (`TESTS.md`) | `next` |
 | 19 | Roles and helpers: coder, reviewer, and small single-task helpers | Queued (Prompt F, draft); round 4, after 46 (the owner, 2026-12-03) | |
 | 20 | Literature toolbox and roles | Held, not designed; after 15 | |
-| 21 | The new look and manner: one orb, bubbles and panel restyled, a personality | 21a done with 16 (`c857a0b`); design delivered 2026-11-27 (`roamies-design`); plan for both parts written 2026-11-28, waiting for his go | |
+| 21 | The new look and manner: one orb, bubbles and panel restyled, a personality | 21a done with 16 (`c857a0b`); design delivered 2026-11-27 (`roamies-design`); plan for both parts written 2026-11-28, waiting for his go; Mission Control's new look built 2026-12-09 on `new-look` (not merged) | |
 | 22 | Conversation flow: spoken questions, answer window, pending questions | Done | `4916c04`, `dd039b9`, `12fb0eb`, `898237b`, `9fcb136`, `bfa3138`, `981001e`, `3190ef8` |
 | 23 | Offline mode with a local model | Planned 2026-11-25 (branch `offline-ledger`); measured and built 2026-11-26: times taken from code, ask before saving what the model decided (C to F: no wrong save), stages 1 to 6 built; waiting for the owner's tests (TESTS.md group 2) | |
 | 24 | Lean running | Fixes 1 to 6, the helper's hour and sleep, and pi's leftovers done; `lean-running` fast-forwarded into `local-only` at `86149ef` (2026-11-24, after the owner's checks). Still to check live: fix 4 (a quit during a spoken reply). The page rebuild without the orb moving: `rebuild-still` (`e3fdb19`) fast-forwarded into `local-only` (2026-11-25, after the owner's check) | `local-only` |
@@ -3510,6 +3510,17 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `LANG=C`. tar prints such names decomposed (and with `LANG=C` as octal escapes), and a listing can't tell " -> " in a
   name from a link, so the read-back stopped the move for no reason; it now takes the names from the archive's headers,
   and the restore puts back each name's form. "Quit Obsidian too if it has the vault open." `test:all` EXIT 0.
+- **2026-12-09, Mission Control's new look built on `new-look`** (off `round-2`, not merged), after his move and his
+  "proceed", with his additions (a) the model's own name and where it runs everywhere the app says who answers, never
+  bare "local", and (b) each mark on Jarvis's track says what it is on hover and keyboard focus. `track.mjs` (kinds,
+  times and counts from the activity log, read once at start and fed by `logLine`; coming marks from the settings and
+  today's plan), Now side by side in `mission.mjs`, the page rewritten (`mission.js`, `mission.css`, `index.html` with
+  `font-src 'self'`), the two fonts bundled in `showcase/mission/fonts/`. `request_done` gained `stalled` (and `cut`),
+  and, found while reading the code, `local_done` and `venice_done` gained `answered` (both logged in a `finally`, so a
+  failure looked like an answer). His two findings from the install on the same branch: before the move the guide
+  never opens and only the line about the move shows (start and the menu's Sign In…); the guide's last step says which
+  model answers now, by name and where it runs, and how to change it. His answers and findings saved in
+  `new-look/2026-12-09_1151_his-answers-and-two-findings.md`.
 
 ## 6. Still to test
 
