@@ -1499,8 +1499,12 @@ nothing to Anthropic while Venice is chosen, the key in no file).
 ### One root, ~/Roamies, and the settings in 8 files (round 3, item 4, 2026-12-08, `one-root`)
 
 Not merged into `round-2` until your live test of it ends. Before: quit Roamies, install from `one-root`, and run the
-dry run first (`node …/move-to-root.mjs --dry-run`, the line in the report); send its output. Then, with Roamies quit,
-the same command without `--dry-run`, and type `move`.
+dry run first (`node …/move-to-root.mjs --dry-run`, the line in the report); send its output. It lists every top-level
+setting found in your `settings.json` and ends the split with "N of the N settings found are in a file, each in one;
+none is dropped."; a setting with no file to go to stops it with a line naming it (2026-12-08). Then, with Roamies
+quit, the same command without `--dry-run`, and type `move`. Automated (2026-12-08): `startgate.test` (importing the
+sidecar in a home that looks real starts nothing and writes nothing), `move-run` (every setting listed; one with no
+file stops the dry run and the move), `paths.test` (a settings file said as "your … settings file").
 
 Said:
 
@@ -1525,8 +1529,9 @@ Looked at:
    defaults shows `~/Roamies/reference` in Finder.
 9. **Obsidian.** Open `~/Roamies/vault` once as a vault: your notes are there.
 10. **A setting in the wrong file.** Move `"allowActions": false` from `privacy.json` into `pi.json` and save:
-    requests are refused with "… allowActions belongs in settings/privacy.json, so the one here isn't used. …"; move it
-    back: "Your settings can be read again."
+    requests are refused. The bubble shows "… allowActions belongs in settings/privacy.json, so the one here isn't
+    used. …"; with spoken replies on you hear "… allowActions belongs in your privacy settings file …" (no path said).
+    Move it back: "Your settings can be read again."
 11. **Optional, the undo.** Quit Roamies, run `node …/move-to-root.mjs --restore ~/Roamies-backup-<…>.tar --dry-run`,
     then without `--dry-run` and type `restore`: the old places are back and `~/Roamies` is set aside as
     `~/Roamies-set-aside-<…>`; reinstall `round-2` before starting Roamies.
