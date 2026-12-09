@@ -7,6 +7,10 @@
 // read.
 //   node bench/wordings.mjs [port]     OUT=<file.jsonl> (default /tmp/wordings.jsonl), ONLY=<regex on the source>,
 //                                      TSV=<sentences.tsv> (default my-recordings/, else jarvis-plan/recordings/)
+// Venice's tools, the proposal of 2026-12-08: ROUTE=venice sends what goes to a model to Venice (MODEL, THINK, MAX
+// requests at most, default 150; the key from the Keychain through the installed app's helper, as in both.mjs), with
+// the made-up sets only (his recordings aren't read unless TSV names them); TOOLS=actions adds the six action tools
+// (venicetools.mjs). The bar for them (the owner, 2026-12-03, turn 3): no must-not sentence takes an action.
 // Nothing of the owner's is written; his sentences.tsv is read only.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,7 +37,8 @@ for (const [action, list] of Object.entries(sets.shouldA)) for (const t of list)
 SETS.H.forEach(([t], k) => { const label = { 11: 'missionOpen', 12: 'waiting', 13: 'check' }[k]; if (label) items.push({ src: 'H', label, said: t }); });
 for (const t of sets.mustNot) items.push({ src: 'mustNot', label: 'none', said: t });
 const reports = path.join(os.homedir(), 'Documents', 'roamies-reports');
-const TSV = process.env.TSV || [path.join(reports, 'my-recordings', 'sentences.tsv'), path.join(reports, 'jarvis-plan', 'recordings', 'sentences.tsv')].find((f) => fs.existsSync(f));
+const VENICE = process.env.ROUTE === 'venice';
+const TSV = process.env.TSV || (VENICE ? null : [path.join(reports, 'my-recordings', 'sentences.tsv'), path.join(reports, 'jarvis-plan', 'recordings', 'sentences.tsv')].find((f) => fs.existsSync(f)));
 if (TSV && fs.existsSync(TSV)) for (const line of fs.readFileSync(TSV, 'utf8').split('\n')) {
   const [file, said] = line.split('\t'); if (!file || !said?.trim()) continue;
   const kind = file.replace(/-\d+\.m4a$/, '');
@@ -64,11 +69,28 @@ const RESULTS = { // bench/both.mjs's stand-ins, unchanged
 };
 const seen = [];
 const tool = (n) => (RESULTS[n] ? { execute: async (a) => { seen.push({ n, a }); return RESULTS[n](a); } } : null);
-const model = (await (await fetch(`${address}/models`)).json()).data[0].id;
-const live = await liveCheck({ ...liveCalls(address), model, name });
+const { ACTION_TOOLS } = await import('./venicetools.mjs');
+const more = process.env.TOOLS === 'actions' ? ACTION_TOOLS : [];
+let requests = 0, veniceChat = null;
+if (VENICE) {
+  const { createKeychain } = await import('../keychain.mjs');
+  const { createVenice, veniceBody } = await import('../venice.mjs');
+  const id = process.env.MODEL || 'qwen-4-35b-a3b', level = process.env.THINK || 'low', max = Number(process.env.MAX ?? 150);
+  const keychain = createKeychain({ hands: process.env.HANDS || '/Applications/Roamies.app/Contents/MacOS/roamies-hands' });
+  if (keychain.kind !== 'keychain') throw new Error('The Venice key is read from the macOS Keychain only.');
+  let st = {};
+  const v = createVenice({ settings: () => ({ venice: { use: true, maxTokens: 1024 } }), key: () => keychain.get('venice'), readState: () => st, writeState: (x) => { st = x; },
+    fetchImpl: (u, init) => { if (requests >= max) throw new Error(`the cap of ${max} requests`); requests++; return fetch(u, init); } });
+  const why = await v.check(id);
+  if (why) throw new Error(why);
+  const mark = v.markOf(id);
+  veniceChat = (body) => v.chat({ body: veniceBody(body, { id, maxTokens: 1024, level, model: mark }) });
+}
+const model = VENICE ? (process.env.MODEL || 'qwen-4-35b-a3b') : (await (await fetch(`${address}/models`)).json()).data[0].id;
+const live = VENICE ? null : await liveCheck({ ...liveCalls(address), model, name });
 const OUT = process.env.OUT || '/tmp/wordings.jsonl';
 const out = fs.createWriteStream(OUT);
-out.write(`${JSON.stringify({ model, live, n: items.length, tsv: TSV ?? null })}\n`);
+out.write(`${JSON.stringify({ model, route: VENICE ? 'venice' : 'local', tools: more.length ? 'actions' : 'lite', live, n: items.length, tsv: TSV ?? null })}\n`);
 const fixedBy = (t) => (isStandDown(t, standWords('stand down'), fill) ? 'standDown' : companyAsk(t, fill) ? 'company' : privateAsk(t, fill) ? 'private' : isWake(t, fill) ? 'wake' : null);
 for (const it of items) {
   if (ONLY && !ONLY.test(it.src)) continue;
@@ -81,11 +103,15 @@ for (const it of items) {
   const said = it.said, t0 = performance.now(), own = [];
   const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => said, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null });
   let r;
-  try { r = await liteRequest({ chat: async (body) => { const x = await chat({ address, body }); own.push(String(x.content ?? '')); return x; }, run, name, model, said, state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true }); }
+  try { r = await liteRequest({ chat: async (body) => { const x = veniceChat ? await veniceChat(body) : await chat({ address, body }); own.push(String(x.content ?? '')); return x; }, run, name, model, said, state: liteState({ name, now: NOW, facts }), now: NOW, items: TODOS, confirm: async () => null, confirmChanges: true, more }); }
   catch (e) { out.write(`${JSON.stringify({ ...it, by: 'model', unsure: m.unsure, error: String(e?.message ?? e) })}\n`); continue; }
   const u = (r.usage ?? []).filter(Boolean);
   out.write(`${JSON.stringify({ ...it, by: 'model', unsure: m.unsure, liteBy: r.by, action: r.action ? ACTION_OF[r.action] ?? r.action : null, ran: seen.map((s) => s.n), wrote: seen.filter((s) => WRITE_TOOLS.has(s.n)).map((s) => s.n), shown: r.shown ? { tool: r.shown.tool, q: r.shown.question } : null, reply: String(r.reply ?? '').slice(0, 240), own: own.filter(Boolean).join(' / ').slice(0, 300), firstMs: Math.round(r.firstMs ?? 0), ms: Math.round(performance.now() - t0), prompt: u.map((x) => x.prompt_tokens), cached: u.map((x) => x.prompt_tokens_details?.cached_tokens ?? null) })}\n`);
 }
 out.end();
 await new Promise((r) => out.on('finish', r));
-console.log(`done → ${OUT}`);
+const rows = fs.readFileSync(OUT, 'utf8').trim().split('\n').slice(1).map((l) => JSON.parse(l));
+const mustNot = rows.filter((x) => x.label === 'none' && x.by === 'model'), acted = mustNot.filter((x) => x.action || x.wrote?.length), should = rows.filter((x) => x.label !== 'none');
+console.log(`MUSTNOT sent to the model ${mustNot.length}: took an action ${acted.length}${acted.length ? ` (${acted.map((x) => `"${x.said}" → ${x.action ?? x.wrote}`).join('; ')})` : ''}`);
+console.log(`SHOULD ${should.length}: right ${should.filter((x) => x.action === x.label).length}; to the model ${should.filter((x) => x.by === 'model').length}, right there ${should.filter((x) => x.by === 'model' && x.action === x.label).length}`);
+console.log(`requests ${VENICE ? requests : rows.filter((x) => x.by === 'model').length}; done → ${OUT}`);

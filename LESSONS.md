@@ -369,3 +369,16 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Now enforced (the owner, 2026-12-08):** importing `sidekick.mjs` starts nothing (`startcheck.mjs`, loaded second,
   before any other module of the sidecar), and run by hand it starts only in a throwaway home; the shell marks its own
   start with `ROAMIES_SHELL=1`. `test/startgate.test.mjs` imports it in homes that look real and checks nothing changed.
+
+## A bench run while the Mac slept (round 3, item 4 answers, 2026-12-09)
+
+- **What went wrong:** Claude's bench on `one-root` and `round-2` ran as four runs, each under its own `caffeinate -i`.
+  Between two runs no assertion held the Mac awake, and it went to idle sleep 5 s after one ended (00:48:20, display
+  already off). The next run then went on only in the Mac's short maintenance wakes: set E to H took 80 minutes, one
+  task 909 s, and two tasks were judged `savedWrong` because the to-do list's first sync landed inside them (the bench
+  takes a new memory entry as the one saved; the reminder itself was saved right). The pair was no longer "the same
+  hour".
+- **Why:** `caffeinate` around each run leaves gaps; `-i` alone also doesn't keep a sleeping Mac awake once it is in a
+  maintenance wake.
+- **Do differently:** wrap the whole series in one `caffeinate -s -i` (the Mac is on power), started before the first
+  run; check `pmset -g log` for sleep during a bench before reading its times or outcomes.
