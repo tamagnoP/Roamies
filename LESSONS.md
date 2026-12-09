@@ -382,3 +382,16 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   maintenance wake.
 - **Do differently:** wrap the whole series in one `caffeinate -s -i` (the Mac is on power), started before the first
   run; check `pmset -g log` for sleep during a bench before reading its times or outcomes.
+
+## Hunks staged with zero context put a paragraph in the wrong place (Mission Control's new look, 2026-12-09)
+
+- **What went wrong:** to split one working tree into three commits I staged chosen hunks with `git diff -U0` and
+  `git apply --cached --unidiff-zero`; a LOCAL-ONLY.md paragraph landed under the Venice heading in the first commit,
+  and after `git stash pop` the file held it twice. Then `git checkout stash@{0} -- .` and `git stash drop` left the
+  untracked files (track.mjs, its test, the fonts) out of the tree; they were restored from the stash's third parent.
+- **Why:** with zero context and only some hunks, a later hunk's line numbers no longer match, and git applies it at
+  the number it was given; and a stash's untracked files live in a parent `checkout stash -- .` doesn't read.
+- **Do differently:** build each commit's file from the base with the chosen hunks applied in order, keeping the
+  offset (a script, then `git update-index --cacheinfo`), check each staged file (`node --check`, grep the paragraph's
+  count), restore a stash with `git restore --source=<stash>` and `--source=<stash>^3` for untracked files, and drop
+  it only after `git status` shows every file back.
