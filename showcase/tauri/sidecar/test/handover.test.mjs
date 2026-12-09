@@ -10,7 +10,7 @@ import { createTaskPages } from '../notes.mjs';
 import { codeReference, readState } from '../pi.mjs';
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'handover-home-')));
-const vault = path.join(home, 'Documents', 'roamies-vault');
+const vault = path.join(home, 'Roamies', 'vault');
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
 const words = (t) => t.split(/\s+/).filter(Boolean).length;
 
@@ -141,7 +141,7 @@ for (const [k, d] of logs) assert.ok(!/venue|reagents|parking|Bo/i.test(JSON.str
   // a quiet day: one line
   d.handoverPartOne('2026-11-25', {});
   assert.equal(fs.readFileSync(path.join(vault, 'Daily', '2026-11-25.md'), 'utf8'), '---\ndate: 2026-11-25\n---\n\n# Wednesday 25 November 2026\n\n← [[2026-11-24]] · [[2026-11-26]] →\n\n## Handover (written Friday 27 November, 09:12)\n- Nothing changed on the list, no question is waiting, and no block is kept.\n', 'a day with no note yet gets one, without a Plan');
-  assert.ok(!('snap' in (readState(path.join(home, 'Documents', 'roamies-pi')).daily.days['2026-11-26'] ?? {})), 'the list at the last check is kept once, not per day');
+  assert.ok(!('snap' in (readState(path.join(home, 'Roamies', 'state')).daily.days['2026-11-26'] ?? {})), 'the list at the last check is kept once, not per day');
 }
 
 // ---- closing open items
@@ -151,7 +151,7 @@ for (const [said, want] of [
 ]) assert.equal(saysDone(said), want, said);
 {
   const home2 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'handover-items-')));
-  const v2 = path.join(home2, 'Documents', 'roamies-vault', 'Daily');
+  const v2 = path.join(home2, 'Roamies', 'vault', 'Daily');
   let now2 = at(20, 10), words2 = '', answer = null, k = 0;
   const lines = [], said = [], asked = [], logs2 = [];
   const h2 = createHandover({

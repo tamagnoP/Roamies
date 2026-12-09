@@ -8,7 +8,7 @@
 // imports: none). Every page is worded here, by code.
 //
 // Round 3, item 3, step 1 (feature 48, guarantee 11's third control of its own): the chooser, under Systems → Models.
-// It sets which of the models listed in settings.json (models.choices) answers, and the thinking level, as the menu
+// It sets which of the models listed in settings/models.json (models.choices) answers, and the thinking level, as the menu
 // does; what it writes is state.json only, it sends nothing and makes no request, and a model not listed there can't
 // be chosen (sidekick.mjs chooseModel and chooseThinking check it again).
 //
@@ -26,7 +26,7 @@ export const TITLES = Object.freeze({ now: 'Now', day: 'Day', systems: 'Systems'
 /** Each entry's tabs, in order; Now has none. A tab's id is unique across the entries. */
 export const TABS = Object.freeze({ now: Object.freeze([]), day: Object.freeze(['plan', 'items', 'handover', 'remembered']), systems: Object.freeze(['models', 'voice', 'pi', 'tools', 'mac']), privacy: Object.freeze(['today', 'modes', 'guarantees']), settings: Object.freeze(['files', 'values', 'keys', 'about']) });
 export const TAB_TITLES = Object.freeze({ plan: 'Plan', items: 'Open items', handover: 'Handover', remembered: 'Remembered', models: 'Models', voice: 'Voice and hearing', pi: 'Pi', tools: 'Tools', mac: 'This Mac', today: 'Today', modes: 'Private, company, masking', guarantees: 'Guarantees', files: 'Files', values: 'As they are now', keys: 'Keys and wordings', about: 'About' });
-const LEADS = Object.freeze({ day: "What you're doing today, and what is carried from one day to the next.", systems: 'Who answers, who speaks, who does the work, and with what.', privacy: 'What left this Mac today, what never does, and the guarantees.', settings: 'Yours alone. Jarvis reads settings.json and never writes it, so nothing here is a switch.' });
+const LEADS = Object.freeze({ day: "What you're doing today, and what is carried from one day to the next.", systems: 'Who answers, who speaks, who does the work, and with what.', privacy: 'What left this Mac today, what never does, and the guarantees.', settings: 'Yours alone. Jarvis reads the settings files and never writes one, so nothing here is a switch.' });
 /** The entry and tab a page is: "now", or "day/plan". */
 export const pageKey = (id, tab) => (tab ? `${id}/${tab}` : id);
 /** Pages with a value that changes with time alone (a clock, a now line, memory): refreshed every
@@ -38,7 +38,10 @@ export const TEST_LINE = 'This is how I sound. Mission Control asked for a test 
 /** Controls that change something; everything else only shows, copies or opens. */
 export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'shape_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set']);
 /** What "Open …" may open: Roamies' own files and folders only, by name (the page never sends a path). */
-export const OPENABLE = Object.freeze(['settings', 'reference', 'logs', 'records', 'local-only', 'daily']);
+// Round 3, item 4: one id per settings file (settings-<key>) and its defaults (reference-<key>), and the reference folder.
+// The keys are paths.mjs's SETTINGS_FILES (test/paths.test.mjs holds them equal; this module imports nothing).
+export const SETTINGS_KEYS = Object.freeze(['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring']);
+export const OPENABLE = Object.freeze([...SETTINGS_KEYS.flatMap((k) => [`settings-${k}`, `reference-${k}`]), 'reference', 'logs', 'records', 'local-only', 'daily']);
 
 // ---- the phrases ("bring up Mission Control", "close Mission Control") are in phrases.mjs, with the small words every
 // phrase answered by code shares.
@@ -66,15 +69,15 @@ export const clock = (v) => { const m = minutesOf(v); return m == null ? '' : `$
 export const workingDay = (c) => (c ? `${clock(c.dayStart)} to ${clock(c.dayEnd)}${Array.isArray(c.lunch) && c.lunch.length === 2 ? ` · lunch ${clock(c.lunch[0])} to ${clock(c.lunch[1])}` : ''}` : '');
 
 // ---- states more than one page shows: each worded once, here, so no two pages can disagree (the owner, 2026-11-29)
-/** Masking: on only when it is on in settings.json and its list has a word that is used. s.masking: { setting (true,
- *  false, or null when settings.json can't be read), groups: { people: n, … } (the usable entries, counted) }. */
+/** Masking: on only when it is on in settings/privacy.json and its list has a word that is used. s.masking: { setting (true,
+ *  false, or null when the settings can't be read), groups: { people: n, … } (the usable entries, counted) }. */
 export function maskingState(s) {
   const m = s.masking ?? {}, total = Object.values(m.groups ?? {}).reduce((a, n) => a + n, 0);
   if (m.setting == null) return { on: null, word: '', words: '', line: '' };
-  if (m.setting === false) return { on: false, word: 'off', words: 'none used: masking is off in settings.json', line: 'off in settings.json' };
+  if (m.setting === false) return { on: false, word: 'off', words: 'none used: masking is off in settings/privacy.json', line: 'off in settings/privacy.json' };
   return total ? { on: true, word: 'on', words: plural(total, 'word'), line: `on, ${plural(total, 'word')}` } : { on: false, word: 'off', words: 'none listed', line: 'off, no words listed' };
 }
-/** pi's sandbox: s.sandbox true, false, or null when settings.json can't be read. */
+/** pi's sandbox: s.sandbox true, false, or null when settings/pi.json can't be read. */
 export const sandboxState = (s) => (s.sandbox == null ? { on: null, word: '' } : { on: !!s.sandbox, word: s.sandbox ? 'on' : 'off' });
 /** The voice that speaks: s.voice { engine, kokoro (its voice name), mac (the Mac voice's name) }. */
 export function voiceName(s) {
@@ -87,7 +90,7 @@ export function voiceName(s) {
  *  running), model (local.start.model when Roamies starts it, else local.model), last (ms of its last ledger line) }. */
 export function localState(s) {
   const l = s.local ?? {};
-  if (!l.address) return { word: 'off', model: 'none', where: 'not set', means: 'Off: local.address in settings.json is empty, so no local model is used.' };
+  if (!l.address) return { word: 'off', model: 'none', where: 'not set', means: 'Off: local.address in settings/models.json is empty, so no local model is used.' };
   const model = l.model || "the server's first model";
   if (l.own) return l.running
     ? { word: 'running', model, where: l.address, means: 'Running: Roamies started its server, and it is up now.' }
@@ -97,11 +100,11 @@ export function localState(s) {
 /** Every way the microphone can open, from the switches and settings that govern each (s.hearing). */
 export function hearingRows(s) {
   const h = s.hearing ?? {}, secs = `${num(h.seconds ?? 10)} s`;
-  if (!h.keys) return [row('The microphone opens', 'never: talkKeys is off in settings.json')];
+  if (!h.keys) return [row('The microphone opens', 'never: talkKeys is off in settings/listening.json')];
   return [
     row('Talk keys', `while you hold ${h.keys}`),
     row('A question with buttons', `for ${secs} after it is said, when you asked by voice`),
-    row(`${s.name || 'Jarvis'}'s own question`, h.questions ? `for ${secs} after it is said, when you asked by voice` : 'off: autoListenQuestions in settings.json'),
+    row(`${s.name || 'Jarvis'}'s own question`, h.questions ? `for ${secs} after it is said, when you asked by voice` : 'off: autoListenQuestions in settings/listening.json'),
     ...(h.snap ? [row('Ask About an Area', `up to ${num(h.snapSeconds ?? 12)} s after ${h.snap}, for what goes with the picture`)] : []),
     row('A clap', 'no: hands-free wake is not built'),
   ];
@@ -278,16 +281,16 @@ function lastRequest(tm) {
 }
 const LEVELS = Object.freeze(['off', 'low', 'medium', 'high']);
 const LEVEL_LABELS = Object.freeze({ off: 'Off', low: 'Low', medium: 'Medium', high: 'High' });
-/** Round 3, item 3, step 1: the chooser. Each model settings.json lists, where a request goes with it, and Use; the
+/** Round 3, item 3, step 1: the chooser. Each model the settings files list, where a request goes with it, and Use; the
  *  thinking levels up to the ceiling. */
 function chooser(c) {
-  if (!c) return { title: 'Choose the model', note: 'settings.json can\'t be used, so nothing can be chosen.' };
+  if (!c) return { title: 'Choose the model', note: 'The settings can\'t be used, so nothing can be chosen.' };
   const ceiling = LEVELS.indexOf(c.ceiling);
   return {
     title: 'Choose the model',
     items: c.entries.map((e) => ({ text: e.name, sub: e.where === 'Venice' ? `sent to Venice · ${e.marks ?? ''}${e.usable ? '' : ' · can\'t be chosen now'}` : `${e.where === 'this Mac' ? 'this Mac, nothing sent out' : `sent to ${e.where}`}${e.usable ? '' : e.held ? ' · not rated yet' : e.where === 'this Mac' ? ' · off (local.address)' : ' · not signed in'}`, ...(e.entry === c.chosen ? { tag: 'chosen', tone: 'accent' } : {}),
       actions: [act('model_choose', 'Use', { id: e.entry, disabled: e.entry === c.chosen || !e.usable })] })),
-    note: `Thinking: ${c.thinking}. Every day: ${c.everyday}, at most ${c.ceiling}; "think it through" asks for ${c.effort} once (models in settings.json). Only the models settings.json lists can be chosen; this writes state.json and sends nothing.`,
+    note: `Thinking: ${c.thinking}. Every day: ${c.everyday}, at most ${c.ceiling}; "think it through" asks for ${c.effort} once (models in settings/models.json). Only the models settings/models.json lists can be chosen; this writes state.json and sends nothing.`,
     actions: LEVELS.map((l, i) => act('thinking_set', LEVEL_LABELS[l], { id: l, ...(l === c.thinking ? { tone: 'accent' } : {}), disabled: i > ceiling || l === c.thinking })),
   };
 }
@@ -341,7 +344,7 @@ function systemsPi(s) {
       [
         { title: 'Where it works', rows: [row('Project', p.project ?? '', { mono: true }), row('Other projects', plural(p.projects ?? 0, 'listed', 'listed')), row('Read-only folders', plural(p.readOnly ?? 0, 'listed', 'listed')), row('Time limit', p.maxMinutes ? `${num(p.maxMinutes)} minutes` : ''), row('Docker here', p.docker ? 'allowed' : 'not allowed')] },
         { title: 'The sandbox', chip: { text: sandboxState(s).word, tone: sandboxState(s).on ? 'accent' : 'amber' },
-          note: sandboxState(s).on === null ? "settings.json can't be read, so pi isn't started." : sandboxState(s).on ? "Pi may write only in the project. It can't read your keys, your settings or Roamies' own records. When pi stops, everything its commands started is ended. Not stopped by the sandbox: pi's commands can signal your other processes; Docker containers keep running." : 'The sandbox is off in settings.json: pi runs with your full access.' },
+          note: sandboxState(s).on === null ? "The settings can't be read, so pi isn't started." : sandboxState(s).on ? "Pi may write only in the project. It can't read your keys, your settings or Roamies' own records. When pi stops, everything its commands started is ended. Not stopped by the sandbox: pi's commands can signal your other processes; Docker containers keep running." : 'The sandbox is off in settings/pi.json: pi runs with your full access.' },
         { title: 'Stop', actions: [act('pi_stop', 'Stop pi now', { tone: 'amber', disabled: !p.busy })], note: p.busy ? 'Pi is working.' : 'Pi is idle.' },
       ],
     ],
@@ -443,7 +446,7 @@ function privacyGuarantees(s) {
       [
         { title: 'Authority', groups: [{ title: 'Does when told', lines: ['reads, reminders, the calendar'] }, { title: 'Asks first', lines: ['edits through pi, a named note'] }, { title: 'Never', lines: ['deletes, the network, an app you didn\'t name'] }] },
         { title: 'Never looked at', words: g.neverLookNames ?? [], note: 'Never captured, read or worked in, by name and by window.' },
-        { title: 'Checked now', rows: [row('pi\'s sandbox', sandboxState(s).word), row('Masking', maskingState(s).line), row('settings.json', s.settingsProblem ? 'can\'t be used' : `${num((s.missing ?? []).length)} missing`)] },
+        { title: 'Checked now', rows: [row('pi\'s sandbox', sandboxState(s).word), row('Masking', maskingState(s).line), row('The settings files', s.settingsProblem ? 'can\'t be used' : `${num((s.missing ?? []).length)} missing`)] },
         { title: 'Not covered', note: "pi and the claude program are separate programs with their own connections; Roamies can't see what they send. Nor are the browser it opens links in, the natural voice's helper, the local model's server, or the app's own window." },
       ],
     ],
@@ -455,9 +458,11 @@ function settingsFiles(s) {
   const missing = s.missing ?? [];
   return {
     columns: [[
-      ...(s.settingsProblem ? [{ title: "The file can't be used", tone: 'amber', note: s.settingsProblem }] : []),
-      { title: 'Files', actions: [act('open', 'Open settings.json', { id: 'settings' }), act('open', 'Open the reference', { id: 'reference' })] },
-      ...(missing.length ? [{ title: `${plural(missing.length, 'setting')} missing`, note: 'Missing from your file, so the defaults apply. Copy them from the reference when you want to change them.', words: missing }] : []),
+      ...(s.unmoved ? [{ title: 'Before the move', tone: 'amber', note: `${s.settingsProblem} Quit Roamies, then in Terminal: ${s.moveCommand}`, mono: true }] : s.settingsProblem ? [{ title: "A file can't be used", tone: 'amber', note: s.settingsProblem }] : []),
+      // Round 3, item 4 (rule 7): one row per settings file, what it covers, its state, and Open; it writes nothing.
+      { title: 'Your settings files', note: `In ${s.settingsDir ?? '~/Roamies/settings'}. Roamies reads them and never writes one; a file that isn't there means its settings take their defaults.`, items: (s.settingsFiles ?? []).map((f) => ({ text: `${f.key}.json`, sub: `${f.state} · ${f.about}`, ...(f.problem ? { tone: 'amber' } : {}), actions: [f.there ? act('open', 'Open', { id: `settings-${f.key}` }) : act('open', 'Open its defaults', { id: `reference-${f.key}` })] })) },
+      { title: 'The defaults', actions: [act('open', 'Open the defaults', { id: 'reference' })], note: 'One file per settings file, written by Roamies at each start and never read: copy a file to settings/ to change one.' },
+      ...(missing.length ? [{ title: `${plural(missing.length, 'setting')} missing`, note: 'Missing from their files, so the defaults apply. Copy them from the defaults when you want to change them.', words: missing }] : []),
     ]],
   };
 }
@@ -467,7 +472,7 @@ function settingsValues(s) {
     columns: [
       [{ title: 'As they are now', rows: (st.rows ?? []).map((r) => row(r[0], r[1], { mono: !!r[2] })) }],
       [
-        { title: 'In settings.json', note: s.switches?.undecided?.length ? `Not in settings.json yet: ${s.switches.undecided.join(', ')}. The stricter value is used until you add ${s.switches.undecided.length > 1 ? 'them' : 'it'}.` : 'Changed only in settings.json; shown here and, greyed, in the icon\'s menu.', rows: (s.switches?.settings ?? []).map((r) => row(r[0], r[1], { mono: true })) },
+        { title: 'In the settings files', note: s.switches?.undecided?.length ? `Not in their files yet: ${(s.switches.undecidedAt ?? s.switches.undecided).join(', ')}. The stricter value is used until you add ${s.switches.undecided.length > 1 ? 'them' : 'it'}.` : 'Changed only in the settings files; shown here and, greyed, in the icon\'s menu.', rows: (s.switches?.settings ?? []).map((r) => row(r[0], r[1], { mono: true })) },
         { title: 'In the menu', note: 'Set in the icon\'s menu (right click); shown here only.', rows: (s.switches?.menu ?? []).map((r) => row(r[0], r[1])) },
       ],
     ],
@@ -482,7 +487,7 @@ function settingsAbout(s) {
 /** The owner's second queue, item 5 (39a): the wordings Jarvis has learned (state.json), each with Forget. */
 export function wordingsPanel(s) {
   const l = s.wordings ?? [], name = s.name || 'Jarvis';
-  const how = s.learn === 'off' ? 'Learning is off (understanding.learn in settings.json).' : s.learn === 'quiet' ? `When ${name} acts on a new wording through the model, he takes it from then on (understanding.learn "quiet").` : `When ${name} acts on a new wording through the model, he asks whether to take it from then on.`;
+  const how = s.learn === 'off' ? 'Learning is off (understanding.learn in settings/privacy.json).' : s.learn === 'quiet' ? `When ${name} acts on a new wording through the model, he takes it from then on (understanding.learn "quiet").` : `When ${name} acts on a new wording through the model, he asks whether to take it from then on.`;
   return { title: `Your wordings · ${num(l.length)}`, items: l.map((w) => ({ text: `"${clip(w.words, 120)}"`, sub: [w.action, w.learned ? `learned ${longDate(w.learned)}` : '', `used ${plural(w.used ?? 0, 'time')}`].filter(Boolean).join(' · '), actions: [act('wording_forget', 'Forget', { id: w.id, ask: `Forget the wording "${clip(w.words, 80)}"?` })] })),
     note: l.length ? `Matched only when said or typed alone, word for word. ${how}` : `None learned yet. ${how}` };
 }
@@ -492,7 +497,7 @@ export function wordingsPanel(s) {
  *  setting. */
 export function shapesPanel(s) {
   const l = s.shapes ?? [], name = s.name || 'Jarvis';
-  const how = s.learnShapes === 'off' ? 'Shapes are off (understanding.learnShapes in settings.json): none is learned, and these aren\'t used.' : s.learnShapes === 'quiet' ? `After you say yes to a change the model chose, ${name} keeps the shape of your sentence (understanding.learnShapes "quiet").` : `After you say yes to a change the model chose, ${name} asks whether to keep the shape of your sentence.`;
+  const how = s.learnShapes === 'off' ? 'Shapes are off (understanding.learnShapes in settings/privacy.json): none is learned, and these aren\'t used.' : s.learnShapes === 'quiet' ? `After you say yes to a change the model chose, ${name} keeps the shape of your sentence (understanding.learnShapes "quiet").` : `After you say yes to a change the model chose, ${name} asks whether to keep the shape of your sentence.`;
   return { title: `Your sentence shapes · ${num(l.length)}`, items: l.map((x) => ({ text: `"${clip(x.words, 120)}"`, sub: [x.action, x.learned ? `learned ${longDate(x.learned)}` : '', `used ${plural(x.used ?? 0, 'time')}`, x.no ? `${plural(x.no, 'no')}` : ''].filter(Boolean).join(' · '), actions: [act('shape_forget', 'Forget', { id: x.id, ask: `Forget the shape "${clip(x.words, 80)}"?` })] })),
     note: `${l.length ? 'A sentence that fits one is done by code, with no model, and always shown for your yes; two noes to a shape forget it. ' : 'None learned yet. '}${how}` };
 }
@@ -503,16 +508,16 @@ export function shapesPanel(s) {
 export const FORGET_WHERE = 'Your wordings are listed with their tool; to forget one, go to Settings → Keys and wordings.';
 const BY_CODE = { alone: 'code does it alone', slots: 'code does it once what it needs is said', model: 'the model only' };
 const KIND_WORDS = { tool: '', server: 'run by Anthropic', action: 'answered by code, no tool' };
-/** Round 2, item 3: the core set's review: what code suggests, and the settings.json line that would do it. Roamies only
- *  proposes; tools.core is changed by him, in settings.json (the owner, 2026-12-01). */
+/** Round 2, item 3: the core set's review: what code suggests, and the the settings files line that would do it. Roamies only
+ *  proposes; tools.core is changed by him, in settings/models.json (the owner, 2026-12-01). */
 function coreReview(v) {
   if (!v.ready) return { title: 'The core set', note: 'Reviewed once 30 days of Claude\'s requests are counted: a tool used in more than 1 call in 20 is suggested for the core, a core tool not used in that time is suggested out.' };
   if (!v.into.length && !v.out.length) return { title: 'The core set', note: 'Nothing to change, from the last 30 days.' };
   return { title: 'The core set', tone: 'amber', rows: [
     ...v.into.map((x) => row('Suggested for the core', `${x.name} (used ${plural(x.uses, 'time')} in 30 days)`, { mono: true })),
     ...v.out.map((n) => row('Suggested out of the core', `${n} (not used in 30 days)`, { mono: true })),
-    row('The line in settings.json', `"tools": { "core": ${JSON.stringify(v.core)} }`, { mono: true }),
-  ], note: 'Roamies only suggests; the change is yours to make in settings.json. It takes effect at the next fresh conversation.' };
+    row('The line in settings/models.json', `"tools": { "core": ${JSON.stringify(v.core)} }`, { mono: true }),
+  ], note: 'Roamies only suggests; the change is yours to make in settings/models.json. It takes effect at the next fresh conversation.' };
 }
 function systemsTools(s) {
   const t = s.tools;
@@ -540,7 +545,7 @@ function systemsTools(s) {
     columns: [
       [
         { title: 'What is sent', rows: [row('To Claude, with every request', `${plural(t.claude.tools, 'tool')}, about ${num(t.claude.tokens)} tokens`), ...(t.rare?.tools ? [row('Through the look-up, when needed', `${plural(t.rare.tools, 'tool')}, about ${num(t.rare.tokens)} tokens`)] : []), row('To the local model', `${plural(t.local.tools, 'tool')}, about ${num(t.local.tokens)} tokens`)],
-          note: `Tokens are characters ÷ 4, of each tool's name, description and arguments as sent.${t.core ? ' Claude gets the core set (tools.core in settings.json) and the look-up, which gives and runs the others; the list is the conversation\'s, and a change of tools.core takes effect at the next fresh conversation.' : ''}` },
+          note: `Tokens are characters ÷ 4, of each tool's name, description and arguments as sent.${t.core ? ' Claude gets the core set (tools.core in settings/models.json) and the look-up, which gives and runs the others; the list is the conversation\'s, and a change of tools.core takes effect at the next fresh conversation.' : ''}` },
         ...(t.review ? [coreReview(t.review)] : []),
         ok ? { title: 'The catalogue', note: `Every tool has a row, and every row a tool (${plural(t.rows.length, 'row')}).` }
           : { title: 'The catalogue', tone: 'amber', note: 'The catalogue and the tools disagree.', rows: [...(t.check.missing.length ? [row('Tools with no row', t.check.missing.join(', '), { mono: true })] : []), ...(t.check.extra.length ? [row('Rows with no tool', t.check.extra.join(', '), { mono: true })] : [])] },
@@ -551,7 +556,7 @@ function systemsTools(s) {
 }
 
 const GROUPS = ['people', 'organisations', 'projects', 'other'];
-/** The masking list's words per group, counted: never the words (mask in settings.json: { people: [...], … }). */
+/** The masking list's words per group, counted: never the words (mask in settings/privacy.json: { people: [...], … }). */
 export function maskGroups(mask) {
   const out = {};
   for (const g of GROUPS) { const l = mask && typeof mask === 'object' ? mask[g] : null; if (Array.isArray(l) && l.length) out[g] = l.length; }

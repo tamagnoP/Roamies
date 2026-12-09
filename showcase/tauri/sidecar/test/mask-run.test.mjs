@@ -30,6 +30,7 @@ import { everydayNotice } from '../reference.mjs';
 import { keepErr } from './keeperr.mjs';
 import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
 import { activityLog, fileOf, ledgerOf } from './runlog.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock();
@@ -87,8 +88,8 @@ const port = server.address().port;
 const local = await startFakeLocal({ answers: [{ content: 'She wants the figures by Friday.' }] });
 
 // ---- the throwaway home
-const dir = path.join(home, 'Documents', 'roamies-pi'), vault = path.join(home, 'Documents', 'roamies-vault');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick', 'sessions'), { recursive: true });
+const P = runPlaces(home), dir = P.state, vault = path.join(P.vault);
+fs.mkdirSync(P.conversations, { recursive: true });
 fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(vault, { recursive: true });
 fs.mkdirSync(path.join(home, 'Projects', 'halyard'), { recursive: true });
 fs.writeFileSync(path.join(home, 'Projects', 'halyard', 'notes.txt'), 'Fennick Labs owns the Halyard quellium data (file-marker-7).\n');
@@ -96,25 +97,25 @@ fs.writeFileSync(path.join(vault, 'Halyard plan.md'), 'ZORBINA QUELL at Fennick 
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   import { newSession } from './store.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.local.address = '${local.address}';
   d.project = '~/Projects/halyard'; d.projects = ['~/Projects/halyard']; d.briefings = { evening: '00:00' }; d.briefingWords = 'worded'; d.selfCheck.on = false; // worded by the model: its request is masked (the owner's second queue, item 4: "plain" makes none)
   d.mask = { people: [${JSON.stringify(me)}, { name: 'Zorbina Quell', also: ['Zorbina'] }], organisations: ['Fennick Labs'], projects: ['Halyard'], other: ['Quellium'] };
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+  writeSettings(os.homedir(), d);
   const s = newSession('anthropic', 'claude-haiku-5-5'), old = ${clock.now()} - 2 * 864e5;
   s.startedAt = old; s.lastActiveAt = old;
   s.messages = [{ role: 'user', content: '[two days ago] Zorbina said the Halyard samples are late.' }, { role: 'assistant', content: [{ type: 'text', text: 'I will remember that Zorbina Quell is waiting on Fennick Labs.' }] }];
-  fs.writeFileSync(path.join(os.homedir(), '.gg', 'sidekick', 'sessions', s.id + '.json'), JSON.stringify(s));
+  fs.mkdirSync(path.join(os.homedir(), 'Roamies', 'conversations'), { recursive: true }); fs.writeFileSync(path.join(os.homedir(), 'Roamies', 'conversations', s.id + '.json'), JSON.stringify(s));
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
 // The masking list's everyday-words notice, as already given for this list: a start-up notice would hold the briefing
 // for a minute (one unasked line a minute, feature 42), and this run is about masking.
 everydayNotice(home);
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, commitments: [], facts: [{ id: 'f1', text: `${me} works with Zorbina Quell at Fennick Labs.`, createdAt: clock.now() }] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, commitments: [], facts: [{ id: 'f1', text: `${me} works with Zorbina Quell at Fennick Labs.`, createdAt: clock.now() }] }));
+fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
 
 const out = [];
 let side = null;
@@ -128,9 +129,9 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
 const shown = (from = 0) => page(from).map((m) => (m.kind === 'agent' && m.e?.type === 'text' ? m.e.text : m.kind === 'say' ? `\n${m.text}\n` : '')).join('');
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
+const ledger = ledgerOf(P.records);
 const replied = (from) => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'done');
 const firstText = (from) => out.slice(from).find((o) => o.m.type === 'ui' && o.m.msg?.kind === 'agent' && o.m.msg.e?.type === 'text')?.at;
 async function typed(text) {
@@ -141,7 +142,7 @@ async function typed(text) {
   return Date.now();
 }
 const said = (text) => { tell({ type: 'voice_state', state: 'listening' }); tell({ type: 'voice_state', state: 'processing' }); tell({ type: 'voice', text }); tell({ type: 'voice_state', state: 'idle' }); };
-const sessions = fileOf(() => fs.readdirSync(path.join(home, '.gg', 'sidekick', 'sessions')).filter((f) => f.endsWith('.json') || f.endsWith('.folded.jsonl')).map((f) => fs.readFileSync(path.join(home, '.gg', 'sidekick', 'sessions', f), 'utf8')).join('\n'), 'the sessions');
+const sessions = fileOf(() => fs.readdirSync(P.conversations).filter((f) => f.endsWith('.json') || f.endsWith('.folded.jsonl')).map((f) => fs.readFileSync(path.join(P.conversations, f), 'utf8')).join('\n'), 'the sessions');
 let timer = null;
 try {
   await started(log, tell); beat(); timer = setInterval(beat, 1000);
@@ -186,7 +187,7 @@ try {
   // the fold (ROAMIES_COMPACT_AT is tiny here): asked masked; its summary and facts kept in his words
   await waitFor((t) => / compacted \{/.test(t), 30_000, 'the fold');
   assert.ok(bodies.some((b) => /You compress the older part/.test(b.raw) && /Person 2/.test(b.raw)), 'the fold was asked with stand-ins');
-  const facts = await fileOf(() => fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8'), 'memory.json').has(/works with Zorbina Quell on Halyard\./, 'the fold\'s fact');
+  const facts = await fileOf(() => fs.readFileSync(P.memoryFile, 'utf8'), 'memory.json').has(/works with Zorbina Quell on Halyard\./, 'the fold\'s fact');
   assert.match(facts, new RegExp(`${/^\p{Lu}/u.test(me) ? 'The owner' : me} works with Zorbina Quell on Halyard\\.`)); // the owner's second queue, item 3: the account's name becomes "the owner" on disk assert.doesNotMatch(facts, /Person \d|Project 1/);
   await sessions.has(/Zorbina Quell asked .* about Halyard at Fennick Labs, and it was noted\./, 'the fold\'s summary, saved');
 
@@ -214,13 +215,13 @@ try {
   const step = async (text) => { const f = out.length, k = mainBodies().length, t0 = await typed(text); await waitFor(() => replied(f), 20_000, `the reply to "${text}"`); const prev = cacheOrder(mainBodies()[k - 1].raw), now = cacheOrder(mainBodies()[k].raw); return { from: f, ms: firstText(f) - t0, same: prefix(prev, now), of: now.length, raw: mainBodies()[k].raw }; };
   await step('What comes next?');
   const plainStep = await step('And after that?');
-  const settingsFile = path.join(dir, 'settings.json'), set = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
-  set.mask.other.push('Gorvane'); fs.writeFileSync(settingsFile, JSON.stringify(set, null, 2)); listed.push({ from: bodies.length, words: [...WORDS, 'Gorvane'] });
+  const set = readSettings(home);
+  set.mask.other.push('Gorvane'); writeSettings(home, set); listed.push({ from: bodies.length, words: [...WORDS, 'Gorvane'] });
   const added = await step('Tell me about Gorvane, the Halyard and quellium.');
   assert.match(added.raw, /Tell me about Term 2, the Project 1 and term 1\./); assert.match(added.raw, /PERSON 2 at Organisation 1 leads Project 1; term 1 samples/, 'the earlier conversation is in it, masked');
   assert.match(shown(added.from), /Gorvane is noted, with Zorbina Quell and Fennick Labs\./);
   await log.has(/ mask_list \{"entries":6,"ignored":0\}/); await log.has(/ mask_changed \{"transcriptDeleted":false\}/);
-  set.mask.other.push('samples'); fs.writeFileSync(settingsFile, JSON.stringify(set, null, 2)); listed.push({ from: bodies.length, words: [...WORDS, 'Gorvane', 'samples'] });
+  set.mask.other.push('samples'); writeSettings(home, set); listed.push({ from: bodies.length, words: [...WORDS, 'Gorvane', 'samples'] });
   const inside = await step('And the samples?');
   assert.match(inside.raw, /And the term 3\?/); assert.match(inside.raw, /leads Project 1; term 1 term 3 \(note-marker-9\)/, 'the earlier conversation, masked with the new word');
   for (const [what, r] of [['no change', plainStep], ['a word added that is not in the conversation', added], ['a word added that is in it', inside]]) console.log(`  measured, API route, ${what}: ${r.ms} ms to the first text; ${r.same} of ${r.of} characters the same from the start as the request before`);

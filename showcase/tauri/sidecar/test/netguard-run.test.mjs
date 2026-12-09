@@ -20,12 +20,13 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { errText, keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const NO_SP_PORT = new URL('./nospport.mjs', import.meta.url).pathname;
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 3 * 60_000) await sleep(left + 30_000); }
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 
 /** A stand-in for Anthropic's messages API: tool calls for the first request (see_photo, then draw), text after. */
 async function anthropicStandIn() {
@@ -83,30 +84,29 @@ function makeHome(anthropicPort, localPort) {
   const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin');
   fs.mkdirSync(tmp); fs.mkdirSync(bin);
   for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "$@" >> ${JSON.stringify(path.join(home, 'opened.txt'))}\n`, { mode: 0o755 });
-  const dir = path.join(home, 'Documents', 'roamies-pi');
-  fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+  const P = runPlaces(home), dir = P.state;
   const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
     import { AuthStorage } from '@kenkaiiii/gg-core';
-    import { settingsDefaults } from './pi.mjs';
+    import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
     await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropicPort}' });
     const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
     d.tools.core.push('see_photo', 'draw'); /* round 2, item 3: the stand-in calls them directly */ d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false;
     d.local.address = 'http://127.0.0.1:${localPort}/v1'; d.local.model = 'stand-in'; d.local.whenOffline = true; d.local.confirmChanges = false;
-    fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+    writeSettings(os.homedir(), d);
   `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-  fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: true, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+  fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: true, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
   return { home, env };
 }
 
 function start(home, env, script = 'sidekick.mjs', cwd = SIDECAR, pre = []) {
   const out = [];
-  const side = keepErr(spawn(process.execPath, [...pre, script], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+  const side = keepErr(spawn(process.execPath, [...pre, ...clock.args(script)], { cwd, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } out.push(m); });
   const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
   const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
-  const log = activityLog(path.join(home, '.gg', 'sidekick'));
+  const log = activityLog(placesIn(home).records);
   const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
   const typed = async (text) => {
     const from = out.length;
@@ -130,13 +130,13 @@ try {
     const s = start(home, { ...env, ROAMIES_NET_OBSERVE: '1', ROAMIES_COMPACT_AT: '40' });
     let timer;
     try {
-      await sleep(2500); s.tell({ type: 'ui_ready' }); s.beat(); timer = setInterval(s.beat, 1000); await sleep(1500);
+      await started(s.log, s.tell); s.beat(); timer = setInterval(s.beat, 1000); await s.log.settled();
       // the stand-in on 127.0.0.1: see_photo, a drawing with a photo, sources and a link button; then the fold
       let from = await s.typed('Show me the tower');
       await s.waitFor(() => anthropic.bodies.length >= 2, 30_000, 'see_photo, then draw');
       const drawn = () => s.page(from).find((m) => m.kind === 'draw' || m.kind === 'drawing' || m.beats);
       await s.waitFor(() => drawn() || s.done(from), 30_000, 'the drawing is sent to the page');
-      await sleep(1500); s.tell({ type: 'menu', id: 'stop' }); await sleep(1000);
+      await s.log.settled(); s.tell({ type: 'menu', id: 'stop' }); await s.log.settled();
       assert.ok(anthropic.bodies.some((b) => /pictures from the web are switched off/.test(b)), 'see_photo and the photo card: refused in draw.mjs, before any connection');
       assert.ok(anthropic.bodies.some((b) => /"name":"draw"/.test(b) && /tool_result/.test(b)), 'the drawing ran (its sources\' favicons asked for)');
       from = await s.typed('Thanks, and one more thing about the tower');
@@ -149,13 +149,13 @@ try {
       const before = anthropic.bodies.length;
       from = await s.typed('Hello again, what time is it?');
       await s.waitFor(() => s.page(from).some((m) => m.kind === 'agent' && (m.e?.type === 'done' || m.e?.type === 'error')) || s.page(from).some((m) => m.kind === 'say'), 60_000, 'the request ends (refused, then the local model)');
-      await sleep(3000);
+      await s.log.settled();
       from = await s.typed('keep this private');
-      await sleep(1500);
+      await s.log.settled();
       from = await s.typed('What should I do next?');
-      await sleep(8000);
+      await s.log.settled();
       from = await s.typed('back to Claude');
-      await sleep(1500);
+      await s.log.settled();
       // the start of a Claude sign-in, with the claude program not installed here: a bubble names the host first
       // (the owner, 2026-11-28 19:24). Don't download: nothing tried. Download: tried on the download route only.
       const npmSeen = async () => kinds(await s.log.settled(), 'net_seen').filter((e) => e.host === 'registry.npmjs.org');
@@ -166,10 +166,10 @@ try {
         const q = s.page(f).find((m) => m.kind === 'ask' && /registry\.npmjs\.org/.test(m.placeholder ?? ''));
         assert.match(q.placeholder, /^Signing in to Claude needs the claude program, which isn't on this Mac yet\. Download it once from registry\.npmjs\.org(, sir)?\? Nothing else is fetched from there\.$/);
         assert.deepEqual(q.choices, ['Download', "Don't download"]);
-        await sleep(1500);
+        await s.log.settled();
         assert.deepEqual(await npmSeen(), [], 'nothing tried before the answer');
         s.tell({ type: 'answer', id: q.id, text: answer });
-        await sleep(4000);
+        await s.log.settled();
       };
       await askDl(null);
       assert.deepEqual(await npmSeen(), [], "Don't download: nothing tried");
@@ -178,8 +178,8 @@ try {
       const tried = await npmSeen();
       assert.ok(tried.length > 0 && tried.every((e) => e.route === 'download'), 'Download: tried, on the download route (refused in this mode)');
       assert.deepEqual(kinds(await s.log.settled(), 'download_done').map((e) => [e.ok, e.host]), [[false, 'registry.npmjs.org']], 'it failed here, as it should');
-      await sleep(2000);
-      s.tell({ type: 'menu', id: 'stop' }); await sleep(500);
+      await s.log.settled();
+      s.tell({ type: 'menu', id: 'stop' }); await s.log.settled();
       assert.equal(anthropic.bodies.length - before, 0, 'nothing went to the stand-in once the credential named no address');
 
       const seen = kinds(await s.log.settled(), 'net_seen');
@@ -198,7 +198,7 @@ try {
       globalThis.observed = { table, signIn: seen.some((e) => e.host === 'registry.npmjs.org') };
       assert.ok(!/ uncaught| unhandled/.test(await s.log.settled()), 'nothing uncaught');
       assert.equal(s.side.exitCode, null, 'still running');
-    } finally { clearInterval(timer); try { s.side.kill('SIGKILL'); } catch { /* gone */ } }
+    } finally { clearInterval(timer); await stopSidecar(s.side); }
   }
 
   // ---- 2. as shipped (no observing): another host refused, logged, said once
@@ -207,7 +207,7 @@ try {
     const s = start(home, { ...env, ROAMIES_NET_TRY: 'example.org' });
     let timer;
     try {
-      await sleep(2500); s.tell({ type: 'ui_ready' }); s.beat(); timer = setInterval(s.beat, 1000); await sleep(1500);
+      await started(s.log, s.tell); s.beat(); timer = setInterval(s.beat, 1000); await s.log.settled();
       const before = anthropic.bodies.length;
       let from = await s.typed('Hello there');
       await s.waitFor(() => s.done(from), 20_000, 'a request to the stand-in on 127.0.0.1 still goes');
@@ -221,10 +221,10 @@ try {
       await s.waitFor(() => s.page(from).some((m) => (m.kind === 'notice' || m.kind === 'say') && String(m.text).startsWith(line.slice(0, -1))), 8000, 'said once');
       s.tell({ type: 'net_try' });
       await s.waitFor((t) => kinds(t, 'net_refused').length === 2, 5000, 'the second, logged');
-      await sleep(3000);
+      await s.log.settled();
       assert.equal(s.page(from).filter((m) => String(m.text ?? '').startsWith('I stopped a connection')).length, 1, 'and not said again');
       assert.equal(s.side.exitCode, null, 'still running');
-    } finally { clearInterval(timer); try { s.side.kill('SIGKILL'); } catch { /* gone */ } }
+    } finally { clearInterval(timer); await stopSidecar(s.side); }
   }
 
   // ---- 3. the bundled sidecar: the test-only switches do nothing there
@@ -237,15 +237,15 @@ try {
     const s = start(home, { ...env, ROAMIES_NET_OBSERVE: '1', ROAMIES_NET_TRY: 'example.org' }, path.join(outDir, 'sidekick.mjs'), outDir, ['--import', NO_SP_PORT]);
     let timer;
     try {
-      await sleep(3000); s.tell({ type: 'ui_ready' }); s.beat(); timer = setInterval(s.beat, 1000); await sleep(1500);
+      await started(s.log, s.tell); s.beat(); timer = setInterval(s.beat, 1000); await s.log.settled();
       const from = await s.typed('Hello from the bundle');
       await s.waitFor(() => s.done(from), 20_000, 'the bundled sidecar answers through the stand-in');
-      s.tell({ type: 'net_try' }); await sleep(2000);
+      s.tell({ type: 'net_try' }); await s.log.settled();
       assert.deepEqual(kinds(await s.log.settled(), 'net_seen'), [], 'ROAMIES_NET_OBSERVE does nothing in the bundle');
       assert.deepEqual(kinds(await s.log.settled(), 'net_refused'), [], 'ROAMIES_NET_TRY does nothing in the bundle');
       await s.waitFor(() => errText().includes('nospport: refused a connection to port 3876'), 20_000, 'the bundle\'s sync with 127.0.0.1:3876 is refused before it is made');
       assert.doesNotMatch(await s.log.settled(), /calendar_failed \{[^}]*"reached":true/, 'nothing answered it');
-    } finally { clearInterval(timer); try { s.side.kill('SIGKILL'); } catch { /* gone */ } }
+    } finally { clearInterval(timer); await stopSidecar(s.side); }
   }
   console.log(`  observing run: ${globalThis.observed.table.size} addresses; sign-in's npm download ${globalThis.observed.signIn ? 'asked first, tried only after the yes (refused in this mode)' : 'not tried'}; as shipped: refused, logged, said once; bundled: switches inert`);
   console.log('network guard, the sidecar run: passed');

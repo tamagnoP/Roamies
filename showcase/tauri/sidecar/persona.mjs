@@ -1,5 +1,5 @@
 // Local-only build (feature 21a): the personality. Everything here is built by code from the "persona" setting
-// (settings.json, read for each request, so a change needs no rebuild):
+// (the settings files, read for each request, so a change needs no rebuild):
 // - opening() and personaText(): the part of the model's instructions that says who is speaking and how;
 // - restyle(): upstream's reply style with its chatty parts swapped for the persona's;
 // - addressed(): the form of address ("sir") on a sentence worded by the app, not by the model;
@@ -116,7 +116,7 @@ export function addressed(text, address) {
     let end = i;
     while (end + 1 < line.length && /[.!?]/.test(line[end + 1])) end++;
     const after = line[end + 1], before = line.slice(0, i);
-    const ok = (after === undefined || /\s/.test(after)) // not "settings.json", "14.05", "v1.2"
+    const ok = (after === undefined || /\s/.test(after)) // not "the settings files", "14.05", "v1.2"
       && !(c === '.' && ABBREV.test(before)) && /[\p{L}\p{N})"”%]$/u.test(before);
     if (ok) { if (!toLast) return put(i); last = i; }
     i = end;

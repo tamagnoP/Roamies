@@ -1,47 +1,73 @@
 // Local-only build: no setting has a value the owner can't see.
 //
-// settings.json is the owner's and Roamies never writes it. So at start-up Roamies writes settings.default.json beside
-// it instead: every setting with its default, and under "reference" what stays in code (the sandbox's lists, the
-// guards and the fixed facts). That file is for reading and copying from: nothing in Roamies reads it back, and
-// the values used for a setting that settings.json lacks come from the same table in pi.mjs the file is written from.
-// If settings.json lacks a setting, or holds a value that can't be used, Roamies says so once per start-up, in a bubble.
+// The settings files (~/Roamies/settings, round 3, item 4) are the owner's and Roamies never writes one. So at start-up
+// Roamies writes ~/Roamies/reference instead: one file per settings file, each setting with its default, and
+// fixed-in-the-app.json with what stays in code (the sandbox's lists, the guards and the fixed facts). Those files are
+// for reading and copying from: nothing in Roamies reads them back, and the values used for a setting a file lacks
+// come from the same table in pi.mjs they are written from. If a settings file lacks a setting, or holds a value that
+// can't be used, Roamies says so once per start-up, in a bubble.
 import fs from 'node:fs';
+import path from 'node:path';
+import { SETTINGS_FILES, fileKeyOf, settingFile, shownFile, unmoved } from './paths.mjs'; // round 3, item 4
 import os from 'node:os';
 import { codeReference, loadSettings, protects, readState, referenceFile, settingsDefaults, writeState } from './pi.mjs';
 import { cleanMask, everydayForms, everydayLine } from './mask.mjs'; // feature 34
 import { RATE, SAY } from './localvoice.mjs';
 import { MOVED, movedLine, shortcutsLine, spokenFor } from './switches.mjs'; // queue item 5
 
-const ABOUT = 'Written by Roamies each time it starts, for you to read and copy from. Roamies never reads this file: your settings are in settings.json, and an edit here changes nothing. Everything above "reference" is a setting with its default; a setting that settings.json lacks uses the value shown here. Everything under "reference" is fixed in the app and is shown so you can see it; it cannot be changed from settings.json.';
+const about = (key) => `Written by Roamies each time it starts, for you to read and copy from. Roamies never reads this file: your settings are in ${shownFile(key)}, and an edit here changes nothing. Each setting below is shown with its default; a setting that ${shownFile(key)} lacks, or all of them when that file isn't there, uses the value shown here. Copy this file to ${shownFile(key)} (leaving "about" out) to change one.`;
+export const FIXED_FILE = 'fixed-in-the-app';
+const FIXED_ABOUT = 'Written by Roamies each time it starts, for you to read. Roamies never reads this file. Everything here is fixed in the app and is shown so you can see it; no settings file changes it.';
 
-/** What settings.default.json holds: every setting with its default, then "reference". */
+/** What the reference folder holds, together: every setting with its default, then "reference" (what is fixed in the
+ *  app). referenceFiles splits it into the files written. */
 export function settingsReference(home = os.homedir()) {
-  return { ...settingsDefaults(home), reference: { about: ABOUT, ...codeReference(), voice: { program: SAY, sampleRate: RATE, fallbackVoiceVariable: 'ROAMIES_SAY_VOICE' } } };
+  return { ...settingsDefaults(home), reference: { about: FIXED_ABOUT, ...codeReference(), voice: { program: SAY, sampleRate: RATE, fallbackVoiceVariable: 'ROAMIES_SAY_VOICE' } } };
+}
+/** The reference files: { <key>: { about, ...each of that file's settings with its default }, [FIXED_FILE]: { ... } }. */
+export function referenceFiles(home = os.homedir()) {
+  const r = settingsReference(home);
+  return {
+    ...Object.fromEntries(Object.entries(SETTINGS_FILES).map(([key, names]) => [key, { about: about(key), ...Object.fromEntries(names.map((n) => [n, r[n]])) }])),
+    [FIXED_FILE]: r.reference,
+  };
 }
 
-/** Writes settings.default.json afresh, for the owner only (mode 600). What was there is replaced unread: the file
- *  is never opened for reading, here or anywhere else. */
+/** Writes the reference folder afresh, for the owner only (mode 600). What was there is replaced unread: no file in
+ *  it is ever opened for reading, here or anywhere else. */
 export function writeReference(home = os.homedir()) {
-  const file = referenceFile(home);
-  fs.rmSync(file, { force: true }); // a new file each time, so the owner-only mode holds whatever was there
-  fs.writeFileSync(file, `${JSON.stringify(settingsReference(home), null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+  const dir = referenceFile(home);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  for (const [key, body] of Object.entries(referenceFiles(home))) {
+    const file = path.join(dir, `${key}.json`);
+    fs.rmSync(file, { force: true }); // a new file each time, so the owner-only mode holds whatever was there
+    fs.writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+  }
 }
 
 const shown = (v) => { const t = JSON.stringify(v); return t.length > 80 ? `${t.slice(0, 79)}…` : t; };
 
-/** The start-up bubble's text: which settings settings.json lacks, and which hold a value that can't be used, one
+/** The start-up bubble's text: which settings a settings file lacks, and which hold a value that can't be used, one
  *  line each. '' when there's nothing to say. A wrong value in a setting that protects something isn't among them: the
  *  file is then refused as a whole, and the text is the refusal line (the owner, 2026-11-28). */
 export function settingsNotice(home = os.homedir()) {
   let s;
   try { s = loadSettings(home); } catch (e) { return e.message; }
   const lines = [];
+  // Round 3, item 4: before anything else, the old places when they are still there, and the files that can't be used.
+  if (s.oldNotice) lines.push(s.oldNotice);
+  lines.push(...s.fileNotices);
+  for (const m of s.misplaced) if (!protects(m.name)) lines.push(`${m.name} belongs in ${shownFile(m.belongs)}; the one in ${shownFile(m.in)} isn't used.`);
   const missing = s.missing.filter((n) => !spokenFor(n)); // queue item 5: the moved switches and shortcuts have their own lines
-  if (missing.length) lines.push(`settings.json doesn't have: ${missing.join(', ')}. I'm using the values in settings.default.json until you add them.`);
+  for (const key of Object.keys(SETTINGS_FILES)) {
+    const here = missing.filter((n) => fileKeyOf(n) === key);
+    if (here.length) lines.push(`${shownFile(key)} doesn't have: ${here.join(', ')}. I'm using the values in reference/${key}.json until you add them.`);
+  }
   for (const line of [movedLine(s), shortcutsLine(s)]) if (line) lines.push(line);
-  for (const { name, using, why } of s.invalid) lines.push(`settings.json has a value I can't use for: ${name}${why ? ` (${why})` : ''}. I'm using ${shown(using)}.`);
+  for (const { name, using, why } of s.invalid) lines.push(`${settingFile(name)} has a value I can't use for: ${name}${why ? ` (${why})` : ''}. I'm using ${shown(using)}.`);
   // Feature 21: one look, so one voice: "voices" is no longer read (the owner, 2026-11-28).
-  if (Object.hasOwn(s.raw, 'voices')) lines.push(voicesLine(s.raw.voices, s.voice, Object.hasOwn(s.raw, 'voice')));
+  const voicesIn = Object.values(s.fileStates).find((f) => f.extra && Object.hasOwn(f.extra, 'voices'));
+  if (voicesIn) lines.push(voicesLine(voicesIn.extra.voices, s.voice, Object.hasOwn(s.raw, 'voice')));
   // Feature 34: what on the masking list can't be used (these lines name words: shown, never logged).
   if (s.masking !== false) lines.push(...cleanMask(s.mask, { maxEntries: s.limits.maskEntries }).problems);
   return lines.join('\n');
@@ -60,7 +86,7 @@ const valueAt = (o, name) => name.split('.').reduce((v, k) => (v && typeof v ===
 function defaultWords(name, value) {
   if (name === 'mask') return 'an empty list, so no word is masked';
   if (Array.isArray(value)) return value.length ? shown(value) : 'an empty list';
-  if (value && typeof value === 'object') return 'the values under it in settings.default.json';
+  if (value && typeof value === 'object') return `the values under it in reference/${fileKeyOf(name)}.json`;
   if (value === '') return 'empty ("")';
   return shown(value);
 }
@@ -68,7 +94,7 @@ function defaultWords(name, value) {
  *  default. */
 export function removedNotice(names, home = os.homedir()) {
   const d = settingsDefaults(home);
-  return names.map((n) => (MOVED.includes(n) ? `${n} was taken out of settings.json, so the stricter of its default and what the menu had is used until you add it again.` : `${n} was taken out of settings.json, so it now takes its default: ${defaultWords(n, valueAt(d, n))}.`)).join('\n');
+  return names.map((n) => (MOVED.includes(n) ? `${n} was taken out of ${settingFile(n)}, so the stricter of its default and what the menu had is used until you add it again.` : `${n} was taken out of ${settingFile(n)}, so it now takes its default: ${defaultWords(n, valueAt(d, n))}.`)).join('\n');
 }
 
 /** The notice for a settings file that still has "voices": it is no longer read, and the line to add for the voice it
@@ -76,15 +102,15 @@ export function removedNotice(names, home = os.homedir()) {
 export function voicesLine(voices, voice, hasVoice) {
   const named = voices && typeof voices === 'object' && !Array.isArray(voices) ? Object.entries(voices).filter(([, v]) => typeof v === 'string' && v.trim()) : [];
   const keep = (named.find(([k]) => k.toLowerCase() === 'jarvis') ?? named[0])?.[1]?.trim() ?? '';
-  const head = 'settings.json still has "voices", which is no longer read: there is one look, so one voice.';
+  const head = 'A settings file still has "voices", which is no longer read: there is one look, so one voice.';
   if (!keep || (hasVoice && voice === keep)) return `${head} You can take it out.`;
-  return `${head} To keep ${JSON.stringify(keep)}, add the line "voice": ${JSON.stringify(keep)}, and take "voices" out.`;
+  return `${head} To keep ${JSON.stringify(keep)}, add the line "voice": ${JSON.stringify(keep)} to ${settingFile('voice')}, and take "voices" out.`;
 }
 
 /** At start-up: the reference file is written and the notice worked out. Never throws; → the notice ('' for none). */
 export function startupSettings(home = os.homedir()) {
   const notice = [settingsNotice(home), everydayNotice(home)].filter(Boolean).join('\n'); // first: this makes the folder
-  try { writeReference(home); } catch (e) { return [notice, `I couldn't write settings.default.json (${e.message}).`].filter(Boolean).join('\n'); }
+  try { if (!unmoved(home)) writeReference(home); } catch (e) { return [notice, `I couldn't write the reference files in ~/Roamies/reference (${e.message}).`].filter(Boolean).join('\n'); }
   return notice;
 }
 

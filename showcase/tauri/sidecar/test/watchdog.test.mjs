@@ -17,6 +17,7 @@ import { BEAT_MS, LOCAL_STALL_LINE, LOCAL_STALL_MS, LOST_LINE, STUCK_LINE, STUCK
 import { COMPARE_GIT_CALLS, LIMITS, SNAPSHOT_GIT_CALLS, loadSettings, settingsDefaults } from '../pi.mjs';
 import { createLocalRoute } from '../localroute.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const HERE = path.dirname(new URL(import.meta.url).pathname), SIDECAR = path.join(HERE, '..');
 const read = (f) => fs.readFileSync(path.join(SIDECAR, f), 'utf8');
@@ -72,10 +73,10 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
 {
   assert.deepEqual({ ...LIMITS.watchdogSeconds, zero: undefined }, { default: 60, min: 20, max: 600, whole: true, off: true, zero: undefined });
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wd-settings-')));
-  const file = path.join(home, 'Documents', 'roamies-pi', 'settings.json');
+  const file = settingsFileOf(home, 'models');
   loadSettings(home);
   const d = settingsDefaults(home);
-  const with_ = (v) => { fs.writeFileSync(file, JSON.stringify({ ...d, limits: { ...d.limits, watchdogSeconds: v } })); const s = loadSettings(home); return [s.limits.watchdogSeconds, s.invalid.some((i) => i.name === 'limits.watchdogSeconds')]; };
+  const with_ = (v) => { writeSettings(home, { ...d, limits: { ...d.limits, watchdogSeconds: v } }); const s = loadSettings(home); return [s.limits.watchdogSeconds, s.invalid.some((i) => i.name === 'limits.watchdogSeconds')]; };
   assert.equal(d.limits.watchdogSeconds, 60);
   assert.deepEqual(with_(0), [0, false], '0 is off');
   assert.deepEqual(with_(20), [20, false]); assert.deepEqual(with_(600), [600, false]);
@@ -100,6 +101,9 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
   }
   for (const { f, i, line } of found) {
     if (f === 'pi.mjs' && /spawnSync\(GIT,/.test(line)) { assert.match(line, /timeout: limits\.gitTimeoutSeconds \* 1000/, `${f}:${i}`); continue; }
+    // round 3, item 4: the move script is run by the owner with Roamies quit, never by the sidecar (no module imports it):
+    // its archive may take long, so its own limit
+    if (f === 'move-to-root.mjs') { assert.match(line, /timeout: (?:TAR_MS|10_000) \}\)/, `${f}:${i}`); assert.ok(!mods.some((g) => g !== f && /from '\.\/move-to-root\.mjs'|import\('\.\/move-to-root/.test(read(g))), 'no module of the sidecar loads it'); continue; }
     const m = /timeout: ([\d_]+)/.exec(line);
     assert.ok(m, `${f}:${i} starts a program synchronously with no timeout: ${line.trim().slice(0, 120)}`);
     assert.ok(Number(m[1].replace(/_/g, '')) <= 10_000, `${f}:${i}: a timeout well under 60 s`);

@@ -6,6 +6,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { placesOf } from './paths.mjs';
 import { pipeline } from 'node:stream/promises';
 
 export const MODEL = {
@@ -22,8 +23,7 @@ export const totalBytes = (model = MODEL) => model.files.reduce((n, f) => n + f.
 export const sizeLabel = (model = MODEL) => `${Math.round(totalBytes(model) / 1e6)} MB`;
 
 export function modelDir(model = MODEL) {
-  const root = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Roamies') : path.join(os.homedir(), '.gg', 'sidekick');
-  return path.join(root, 'models', model.id);
+  return path.join(placesOf(os.homedir()).voiceModels, model.id); // round 3, item 4: ~/Roamies/voice-models, on Windows too
 }
 
 const READY = 'ready.json';

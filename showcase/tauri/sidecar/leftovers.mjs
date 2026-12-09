@@ -108,7 +108,7 @@ export function prepareLeftovers({ tmpdir = os.tmpdir(), spawnSyncImpl = spawnSy
   let dir = null;
   const unflag = (record) => { try { spawnSyncImpl(CHFLAGS, ['nouappnd', record], { stdio: 'ignore', timeout: 5000 }); } catch { /* already gone */ } };
   try {
-    dir = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir, 'roamies-pi-')));
+    dir = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir, 'roamies-handoff-')));
     const record = path.join(dir, RECORD), extension = path.join(dir, EXTENSION);
     if (/['"\\\n\r\0]/.test(record)) throw new Error('a temporary folder with a quote or line break in its name');
     fs.writeFileSync(record, '', { mode: 0o600 });

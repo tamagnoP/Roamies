@@ -9,6 +9,7 @@ import { ROWS, countDays, doesOf, reviewCore } from '../catalogue.mjs';
 import { leanTools } from '../lean.mjs';
 import { MORE, USE, innerCall, splitTools } from '../lookup.mjs';
 import { LOOKUP_TOOLS, TOOLS, loadSettings } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const ran = [];
 const mk = (name, shape, extra = {}) => ({ name, description: `${name}, the tool.`, parameters: z.object(shape), execute: async (a, ctx) => { ran.push([name, a, ctx?.toolCallId]); return `${name} done`; }, ...extra });
@@ -57,7 +58,7 @@ assert.ok(!core.includes('draw') && !core.includes('act_in_app'), 'draw is rare 
 const tools2 = new Set(ROWS.filter((r) => r.kind === 'tool' || r.kind === 'server').map((r) => r.name));
 assert.ok(core.every((n) => tools2.has(n) && !LOOKUP_TOOLS.includes(n)));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lookup-'));
-const write = (tools) => { fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true }); fs.writeFileSync(path.join(home, 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify({ tools })); };
+const write = (tools) => writeSettings(home, { tools });
 try {
   write({ core: ['open', 'draw'] });
   assert.deepEqual(loadSettings(home).tools.core, ['open', 'draw']);

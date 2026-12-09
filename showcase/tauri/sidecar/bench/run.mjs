@@ -29,23 +29,23 @@ const model = await startModel({ onRequest: (r) => requests.push({ t: secs(), ..
 const home = `/tmp/lean/home-${name}`;
 fs.rmSync(home, { recursive: true, force: true });
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true });
-fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true });
+fs.mkdirSync(path.join(home, 'Roamies', 'state'), { recursive: true }); // round 3, item 4: the one root
 fs.mkdirSync(path.join(home, '.cache'), { recursive: true });
 fs.symlinkSync(path.join(os.homedir(), '.cache', 'huggingface'), path.join(home, '.cache', 'huggingface'));
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.1.34', ROAMIES_SP_PORT: '1' };
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   const a = new AuthStorage();
   await a.setCredentials('anthropic', { accessToken: 'measure', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${model.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = '${mode === 'kokoro' ? 'kokoro' : 'system'}';
   d.kokoro.model = '/tmp/lean/Kokoro-82M-bf16'; // the copy already on this Mac, by a link named for the model: the throwaway home has no download of its own
   if (${Number(process.env.KOKORO_SLEEP ?? -1)} >= 0) d.kokoro.sleepAfterMinutes = ${Number(process.env.KOKORO_SLEEP ?? -1)}; // KOKORO_SLEEP=<minutes>: feature 24, the helper sleeps when quiet
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: true, allowActions: false, voice: true, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: mode === 'kokoro' || mode === 'system' ? 'voice' : 'text' }));
+fs.writeFileSync(path.join(home, 'Roamies', 'state', 'app.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: true, allowActions: false, voice: true, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: mode === 'kokoro' || mode === 'system' ? 'voice' : 'text' }));
 
 // ---- the overlay page
 const host = spawn(path.join(here, 'host'), [DIST, ...(PROBE ? [PROBE] : [])], { stdio: ['pipe', 'pipe', 'inherit'] });

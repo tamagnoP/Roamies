@@ -7,14 +7,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { FILE_TOOLS, createFiles, namedIn } from '../files.mjs';
 import { loadSettings, settingsDefaults } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'files-home-')));
 const put = (rel, text) => { const f = path.join(home, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
 loadSettings(home);
-const settingsFile = path.join(home, 'Documents', 'roamies-pi', 'settings.json');
+const settingsFile = settingsFileOf(home, 'models');
 function settings(o = {}, limits = {}) {
   const d = settingsDefaults(home);
-  fs.writeFileSync(settingsFile, JSON.stringify({ ...d, project: '~/Projects/thesis', projects: ['~/Projects/thesis', '~/Projects/other'], readOnly: ['~/Data', '~/Documents/roamies-vault', '~/Documents/roamies-pi'], ...o, limits: { ...d.limits, ...limits } }, null, 2));
+  writeSettings(home, { ...d, project: '~/Projects/thesis', projects: ['~/Projects/thesis', '~/Projects/other'], readOnly: ['~/Data', '~/Roamies/vault', '~/Roamies'], ...o, limits: { ...d.limits, ...limits } });
 }
 settings();
 put('Projects/thesis/segment.py', 'def segment(image):\n    threshold = 0.6\n    return image > threshold\n');
@@ -32,9 +33,9 @@ put('Secret/h.txt', 'hard\n');
 fs.linkSync(path.join(home, 'Secret/h.txt'), path.join(home, 'Projects/thesis/hard.txt'));
 put('Projects/other/notes.txt', 'other project threshold\n');
 put('Data/results.csv', 'a,b\n1,2\n');
-put('Documents/roamies-vault/Lab plan.md', 'threshold 0.6\n');
-put('Documents/roamies-pi/pending.txt', 'a prompt\n');
-put('Documents/roamies-pi/workspace/scratch.txt', 'workspace text\n');
+put('Roamies/vault/Lab plan.md', 'threshold 0.6\n');
+put('Roamies/pi/pending.txt', 'a prompt\n'); put('Roamies/pi/stray.txt', 'x\n');
+put('Roamies/pi/workspace/scratch.txt', 'workspace text\n');
 
 let words = '', turnNo = 1;
 const asked = [], logs = [], counts = [];
@@ -68,7 +69,7 @@ turn('');
 for (const [n, a] of [['read_file', { path: 'segment.py' }], ['list_files', {}], ['find_files', { name: 'seg' }], ['search_files', { text: 'threshold' }]]) await fails(run(n, a), /only in a request they typed or spoke; this one came from the app, so nothing was read/);
 settings({ files: false });
 turn('read segment.py');
-await fails(run('read_file', { path: 'segment.py' }), /File reading is off \("files" is false in settings\.json\), so nothing was read\./);
+await fails(run('read_file', { path: 'segment.py' }), /File reading is off \("files" is false in settings\/privacy\.json\), so nothing was read\./);
 settings();
 
 // ---- reading: named in his words, no bubble; the ledger's count
@@ -113,14 +114,16 @@ const refused = [
   ['.env', /holds passwords or keys/],
   ['hard.txt', /more than one name \(a hard link\)/],
   ['image.bin', /isn't a text file/],
-  ['~/Documents/roamies-vault/Lab plan.md', /in the notes vault/],
-  ['~/Documents/roamies-pi/settings.json', /sandbox's blocked list/],
-  ['~/Documents/roamies-pi/pending.txt', /one of Roamies' own files/],
+  ['~/Roamies/vault/Lab plan.md', /in the notes vault/],
+  ['~/Roamies/settings/models.json', /sandbox's blocked list/],
+  ['~/Documents/roamies-pi/state.json', /^Error: That names ~\/Documents\/roamies-pi\/state\.json, from before the move; it is ~\/Roamies\/state\/state\.json now\.$/], // round 3, item 4
+  ['~/Roamies/pi/pending.txt', /sandbox's blocked list/],
+  ['~/Roamies/pi/stray.txt', /one of Roamies' own files/],
   ['nothing-here.txt', /There's no file called "nothing-here\.txt"/],
 ];
 for (const [p, re] of refused) await fails(run('read_file', { path: p }), re);
 assert.equal(asked.length, 0, 'a refusal never asks');
-assert.match(await run('read_file', { path: '~/Documents/roamies-pi/workspace/scratch.txt' }), /workspace text/, 'pi\'s workspace is a project like any other');
+assert.match(await run('read_file', { path: '~/Roamies/pi/workspace/scratch.txt' }), /workspace text/, 'pi\'s workspace is a project like any other');
 
 // ---- parts, and the local route's smaller part
 settings({}, { fileReadChars: 1000, localFileChars: 1000 });
@@ -156,7 +159,7 @@ out = await run('list_files', {});
 assert.equal(out, '~/Projects/thesis:\nbig.log\nhard.txt\nimage.bin\nlink-out (a link, not followed)\nnode_modules/\nREADME.md\nsegment.py\nsrc/\nssh-link (a link, not followed)\n(1 entry left out: blocked.)');
 assert.match(await run('list_files', { dir: 'src' }), /^~\/Projects\/thesis\/src:\ndataLoader\.py$/);
 await fails(run('list_files', { dir: '~/Secret' }), /I can't look in ~\/Secret: it isn't in Tiago's project folders/);
-await fails(run('list_files', { dir: '~/Documents/roamies-vault' }), /in the notes vault/);
+await fails(run('list_files', { dir: '~/Roamies/vault' }), /in the notes vault/);
 assert.equal(await run('find_files', { name: 'loader' }), '~/Projects/thesis/src/dataLoader.py');
 assert.equal(await run('find_files', { name: '*.csv' }), '~/Data/results.csv');
 assert.equal(await run('find_files', { name: 'match' }), 'No file with "match" in its name in Tiago\'s project folders.', 'node_modules is skipped');
@@ -192,7 +195,7 @@ const src = fs.readFileSync(new URL('../files.mjs', import.meta.url), 'utf8');
 assert.ok(!/child_process|spawn|exec\(/.test(src), 'no program is started');
 assert.ok(!/writeFile|appendFile|unlink|rename|mkdir|rmSync|rmdir|symlink|copyFile|truncate|O_WRONLY|O_RDWR|O_CREAT|'w'|"w"/.test(src), 'nothing is written');
 assert.ok(src.includes("from './safety.mjs'") && src.includes('checkRead(p, realHome())'), 'every path goes through safety.mjs');
-assert.ok(src.includes('blockedPaths(home, s.dir)'), 'the sandbox\'s blocked list, the same one');
+assert.ok(src.includes('blockedPaths(home)'), 'the sandbox\'s blocked list, the same one');
 
 // ---- sidekick.mjs: the tools are given, after the app's, only with his words in that request
 const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');

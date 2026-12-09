@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { NOTE_TOOLS, VaultRefused, createNotes, createVault, noteName } from '../notes.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'notes-home-')));
-const vault = path.join(home, 'Documents', 'roamies-vault');
+const vault = path.join(home, 'Roamies', 'vault');
 let clock = new Date(2026, 10, 11, 9, 5).getTime();
 const notes = createNotes({ home, userName: 'Tiago', now: () => clock });
 const tool = (n) => notes.tools.find((t) => t.name === n);
@@ -18,7 +19,7 @@ assert.equal(noteName('../../.ssh/authorized_keys'), 'ssh authorized_keys');
 assert.equal(noteName('a/b\\c:d*e?f"g<h>i|j#k^l[m]n'), 'a b c d e f g h i j k l m n');
 assert.equal(noteName('...'), ''); assert.equal(noteName('x'.repeat(300)).length, 100);
 
-assert.match(notes.live(), /^- Notes vault: ~\/Documents\/roamies-vault \(0 notes\)\.$/);
+assert.match(notes.live(), /^- Notes vault: ~\/Roamies\/vault \(0 notes\)\.$/);
 assert.equal(await tool('search_notes').execute({ query: 'anything' }), 'The vault has no notes yet.');
 
 // A new note: front matter with the date, the text as given, nothing outside the vault.
@@ -112,7 +113,7 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   const logs = [], told3 = [];
   const n3 = createNotes({ home, userName: 'Tiago', now: () => clock, todos: () => todos, log: (k, d) => logs.push([k, d]), onNote: (t, task) => told3.push([t, task]) });
   const t3 = (n) => n3.tools.find((t) => t.name === n);
-  const pagesState = () => JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), 'utf8')).taskPages;
+  const pagesState = () => JSON.parse(fs.readFileSync(path.join(home, 'Roamies', 'state', 'state.json'), 'utf8')).taskPages;
   const day12 = '[[Daily/2026-11-12|Thursday 12 November]]';
   assert.deepEqual(n3.tools.map((t) => t.name), NOTE_TOOLS);
   assert.equal(await t3('notes_for').execute({ task: 'c1' }), 'No note is linked to that to-do yet.');
@@ -173,10 +174,10 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
 }
 
 // A vault set outside the home folder is refused.
-fs.writeFileSync(path.join(home, 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify({ vault: '/tmp' }));
+writeSettings(home, { vault: '/tmp' });
 await assert.rejects(tool('write_note').execute({ title: 'a', content: 'b' }), /inside the home folder/);
 assert.match(notes.live(), /not usable/);
-fs.writeFileSync(path.join(home, 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify({ vault: '~/Notes/Lab' }));
+writeSettings(home, { vault: '~/Notes/Lab' });
 await tool('write_note').execute({ title: 'Moved', content: 'here' });
 assert.ok(fs.existsSync(path.join(home, 'Notes', 'Lab', 'Moved.md')));
 

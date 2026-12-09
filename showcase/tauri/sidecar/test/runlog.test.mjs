@@ -28,7 +28,7 @@ for (const f of starters) assert.doesNotMatch(read(f), /ledger\.jsonl/, `${f} re
 assert.ok(starters.filter((f) => /ledgerOf\(/.test(read(f))).length >= 10, 'the run tests that read the ledger use ledgerOf');
 const readers = starters.filter((f) => /from '\.\/runlog\.mjs'/.test(read(f)));
 assert.ok(readers.length >= 25, `the run tests that read the log use runlog.mjs (${readers.length})`);
-for (const f of readers) assert.match(read(f), /activityLog\((?:path\.join\(home, '\.gg', 'sidekick'\)|sideDir|side_)\)/, `${f}: the log of its own throwaway home`);
+for (const f of readers) assert.match(read(f), /activityLog\((?:P|places)\.records\)/, `${f}: the log of its own throwaway home (round 3, item 4: placesIn(home).records)`);
 // the check itself catches the old reader
 assert.match("const logText = () => { const d = path.join(home, '.gg', 'sidekick', 'logs'); };", LOGS_DIR);
 assert.match('const d = `${home}/.gg/sidekick/logs`;', LOGS_DIR);
@@ -43,7 +43,7 @@ try {
     assert.ok(r instanceof Promise, `${k} gives a promise`);
     await r;
   }
-  const logs = path.join(dir, 'logs'), file = path.join(logs, '2026-12-03.log');
+  const logs = path.join(dir, 'activity'), file = path.join(logs, '2026-12-03.log');
   const later = (ms, line) => setTimeout(() => { fs.mkdirSync(logs, { recursive: true }); fs.appendFileSync(file, `${line}\n`); }, ms);
 
   // a line on its way: found by waiting, not by a read made at once
@@ -88,11 +88,13 @@ try {
 // The owner, 2026-12-07: the run tests that failed once and passed on a rerun since round 2 began are made independent
 // of the hour and of a busy Mac: a fixed clock (test/runclock.mjs), waits for log lines, messages and files, and no
 // fixed sleeps or waits for a time of day (LESSONS.md).
-const ROBUST = ['settings-broken-tools-run', 'welcome-run', 'selfcheck-run', 'mask-run', 'nomodel-run', 'quiet-run', 'onecall-run'];
+// Round 3, item 4 (the owner, 2026-12-08): every run test, not only the seven that had failed once.
+const ROBUST = fs.readdirSync(path.join(SIDECAR, 'test')).filter((f) => f.endsWith('-run.test.mjs')).map((f) => f.replace('.test.mjs', '')).sort();
+assert.equal(ROBUST.length, 43, 'the 43 run tests (move-run, round 3, item 4, among them)');
 for (const name of ROBUST) {
   const t = read(`test/${name}.test.mjs`);
   assert.match(t, /from '\.\/runclock\.mjs'/, `${name}: test/runclock.mjs`);
-  assert.match(t, /spawn\(process\.execPath, clock\.args\(\), \{ cwd: SIDECAR, env: clock\.env\(env\)/, `${name}: the sidecar on the fixed clock`);
+  assert.match(t, /spawn\(process\.execPath, (?:\[\.\.\.pre, \.\.\.)?clock\.args\((?:script)?\)\]?, \{ cwd(?:: SIDECAR)?, env: clock\.env\(env\)/, `${name}: the sidecar on the fixed clock`);
   assert.doesNotMatch(t, /\bsleep\(|setTimeout\(r, \d|getHours\(\) \* 60/, `${name}: no fixed sleep, no wait for a time of day`);
   assert.doesNotMatch(t, /side\.kill\('SIGKILL'\)/, `${name}: stopped by stopSidecar`);
 }

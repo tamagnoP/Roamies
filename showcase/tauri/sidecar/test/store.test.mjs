@@ -9,7 +9,7 @@ process.env.HOME = TMP; process.env.USERPROFILE = TMP;
 const STORE = new URL('../store.mjs', import.meta.url).href;
 process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
 const S = await import(STORE);
-const dir = S.DIR;
+const dir = S.DIR, CONV = path.join(TMP, 'Roamies', 'conversations'); // round 3, item 4: memory/ and conversations/
 assert.ok(dir.startsWith(TMP), 'store must live under the test HOME: ' + dir);
 assert.ok(dir.startsWith(process.env.HOME), 'store must live under the test HOME: ' + dir);
 
@@ -33,11 +33,11 @@ assert.equal(JSON.stringify(disk).includes('AAAA'), false, 'image bytes not save
 // atomic save + resume
 s.messages = disk;
 await S.saveSession(s);
-const f = path.join(dir, 'sessions', `${s.id}.json`);
+const f = path.join(CONV, `${s.id}.json`);
 assert.ok(fs.existsSync(f));
 // Unix permission bits don't exist on Windows (NTFS reports 0666), so only check them elsewhere.
 if (process.platform !== 'win32') assert.equal((fs.statSync(f).mode & 0o777).toString(8), '600', 'private file');
-assert.equal(fs.readdirSync(path.join(dir, 'sessions')).some((n) => n.endsWith('.tmp')), false, 'no temp leftovers');
+assert.equal(fs.readdirSync(path.join(CONV)).some((n) => n.endsWith('.tmp')), false, 'no temp leftovers');
 assert.equal((await S.loadLatestSession()).id, s.id, 'a conversation quiet for days still resumes');
 
 // Regression: a Get to Know Me chat (newer) replaced the conversation it interrupted after a restart.
@@ -45,7 +45,7 @@ assert.equal((await S.loadLatestSession()).id, s.id, 'a conversation quiet for d
   const chat = { ...S.newSession('p', 'm'), id: '29991230-000000-intro1', kind: 'intro', messages: [{ role: 'user', content: 'hi' }] };
   await S.saveSession(chat);
   assert.equal((await S.loadLatestSession()).id, s.id, 'the conversation before the chat resumes, not the chat');
-  fs.unlinkSync(path.join(dir, 'sessions', `${chat.id}.json`));
+  fs.unlinkSync(path.join(CONV, `${chat.id}.json`));
 }
 // Regression: a reply still running when the app restarted (an update) wasn't saved.
 {
@@ -55,10 +55,10 @@ assert.equal((await S.loadLatestSession()).id, s.id, 'a conversation quiet for d
 }
 
 // corrupt newest session → skipped, kept aside, older one still loads
-const bad = path.join(dir, 'sessions', '29991231-235959-zzzzzz.json');
+const bad = path.join(CONV, '29991231-235959-zzzzzz.json');
 fs.writeFileSync(bad, '{"version":1,"messa');
 assert.equal((await S.loadLatestSession()).id, s.id, 'falls back past a corrupt file');
-assert.ok(fs.readdirSync(path.join(dir, 'sessions')).some((n) => n.startsWith('29991231-235959-zzzzzz.json.corrupt-')), 'corrupt file kept aside');
+assert.ok(fs.readdirSync(path.join(CONV)).some((n) => n.startsWith('29991231-235959-zzzzzz.json.corrupt-')), 'corrupt file kept aside');
 
 // context trimming keeps the newest three screenshots only, and fits budget at a user boundary
 const many = [{ role: 'system', content: 'sys' }];
@@ -103,12 +103,12 @@ const fresh = await import(STORE + '?again');
 assert.ok(fresh.openCommitments().length >= 1, 'recovered from .bak');
 
 // pruning keeps 60 newest, never touches other files
-fs.writeFileSync(path.join(dir, 'sessions', 'notes.txt'), 'mine');
-fs.writeFileSync(path.join(dir, 'sessions', '20200101-000000-aaaaa0.folded.jsonl'), '{}\n');
-fs.writeFileSync(path.join(dir, 'sessions', `${s.id}.folded.jsonl`), '{}\n');
-for (let i = 0; i < 70; i++) fs.writeFileSync(path.join(dir, 'sessions', `2020${String(1 + (i % 12)).padStart(2, '0')}${String(1 + i % 28).padStart(2, '0')}-000000-${String(i).padStart(6, 'a')}.json`), '{}');
+fs.writeFileSync(path.join(CONV, 'notes.txt'), 'mine');
+fs.writeFileSync(path.join(CONV, '20200101-000000-aaaaa0.folded.jsonl'), '{}\n');
+fs.writeFileSync(path.join(CONV, `${s.id}.folded.jsonl`), '{}\n');
+for (let i = 0; i < 70; i++) fs.writeFileSync(path.join(CONV, `2020${String(1 + (i % 12)).padStart(2, '0')}${String(1 + i % 28).padStart(2, '0')}-000000-${String(i).padStart(6, 'a')}.json`), '{}');
 await S.pruneSessions();
-const left = fs.readdirSync(path.join(dir, 'sessions'));
+const left = fs.readdirSync(path.join(CONV));
 assert.equal(left.filter((n) => /^\d{8}-\d{6}-[a-z0-9]{6}\.json$/.test(n)).length, 60);
 assert.ok(left.includes('notes.txt'), 'unrelated file untouched');
 assert.ok(left.some((n) => n.includes('.corrupt-')), 'corrupt copy untouched');
@@ -215,11 +215,11 @@ console.log('store tests: all passed');
     const s = S.newSession('p', 'm'); s.messages = Array.from({ length: 4000 }, (_, i) => ({ role: 'user', content: 'message ' + i }));
     S.saveSession(s); S.writeJson(${JSON.stringify(path2.join(dir, 'x.json'))}, { ok: 1 });
     await S.flushWrites(); process.exit(0);`;
-  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, ROAMIES_DATA_DIR: dir } });
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, ROAMIES_ROOT: dir } });
   assert.equal(r.status, 0, String(r.stderr));
-  const saved = fsx.readdirSync(path2.join(dir, 'sidekick', 'sessions'));
+  const saved = fsx.readdirSync(path2.join(dir, 'conversations'));
   assert.equal(saved.length, 1, 'session saved before exit');
-  assert.equal(JSON.parse(fsx.readFileSync(path2.join(dir, 'sidekick', 'sessions', saved[0]), 'utf8')).messages.length, 4000);
+  assert.equal(JSON.parse(fsx.readFileSync(path2.join(dir, 'conversations', saved[0]), 'utf8')).messages.length, 4000);
   assert.ok(fsx.existsSync(path2.join(dir, 'x.json')), 'every queued write landed');
   fsx.rmSync(dir, { recursive: true, force: true });
   console.log('flush on exit tests: passed');
@@ -344,7 +344,7 @@ console.log('store tests: all passed');
   const ses = S8.newSession('anthropic', 'claude-haiku-5-5');
   await S8.archiveFolded(ses.id, conv.slice(0, plan.end));
   await S8.archiveFolded('../escape', conv.slice(0, 2));
-  const arc = path.join(dir, 'sessions', `${ses.id}.folded.jsonl`);
+  const arc = path.join(CONV, `${ses.id}.folded.jsonl`);
   assert.equal(fs.readFileSync(arc, 'utf8').trim().split('\n').length, plan.end, 'one line per folded message');
   if (process.platform !== 'win32') assert.equal((fs.statSync(arc).mode & 0o777).toString(8), '600', 'private archive');
   assert.ok(!fs.existsSync(path.join(dir, 'escape.folded.jsonl')), 'only session ids name an archive');
@@ -354,10 +354,10 @@ console.log('store tests: all passed');
 // A memory.json written by a newer app (version 2) is never overwritten by this one.
 {
   const data = fs.mkdtempSync(path.join(TMP, 'newer-'));
-  const prev = process.env.ROAMIES_DATA_DIR;
-  process.env.ROAMIES_DATA_DIR = data;
+  const prev = process.env.ROAMIES_ROOT;
+  process.env.ROAMIES_ROOT = data;
   const N = await import(STORE + '?newer');
-  if (prev === undefined) delete process.env.ROAMIES_DATA_DIR; else process.env.ROAMIES_DATA_DIR = prev;
+  if (prev === undefined) delete process.env.ROAMIES_ROOT; else process.env.ROAMIES_ROOT = prev;
   const mem = path.join(N.DIR, 'memory.json');
   fs.mkdirSync(N.DIR, { recursive: true });
   const newer = JSON.stringify({ version: 2, things: ['from the future'] });

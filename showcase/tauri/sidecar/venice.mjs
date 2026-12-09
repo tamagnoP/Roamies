@@ -28,7 +28,7 @@ export const VENICE_ID = /^[a-z0-9][a-z0-9._-]{0,79}$/;
 export const VENICE_PARAMETERS = Object.freeze({ include_venice_system_prompt: false, enable_web_search: 'off', enable_web_scraping: false, enable_web_citations: false, enable_x_search: false, strip_thinking_response: true });
 export const VENICE_TAG = 'Venice';
 
-/** settings.json's "venice" (protecting): use (false: nothing can reach Venice), maxTokens (a reply's length). */
+/** settings/models.json's "venice" (protecting): use (false: nothing can reach Venice), maxTokens (a reply's length). */
 export const VENICE = {
   use: { default: false, ok: (v) => typeof v === 'boolean' },
   maxTokens: { default: 1024, ok: (v) => Number.isInteger(v) && v >= 64 && v <= 4096 },
@@ -40,7 +40,7 @@ export const isVeniceEntry = (e) => typeof e === 'string' && e.startsWith(VENICE
 export const veniceIdOf = (e) => (isVeniceEntry(e) ? e.slice(VENICE_PREFIX.length) : null);
 
 export const LINES = Object.freeze({
-  off: 'Venice is off (venice.use in settings.json), so nothing was sent.',
+  off: 'Venice is off (venice.use in settings/models.json), so nothing was sent.',
   noKey: 'There\'s no Venice key in the Keychain, so nothing was sent. Add it from the menu: Add a Venice Key.',
   noKeychain: 'The Keychain couldn\'t be read, so nothing was sent to Venice.',
   noList: 'Venice\'s list of models couldn\'t be read, so I couldn\'t check that the model is private. Nothing was sent.',

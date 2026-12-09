@@ -23,6 +23,7 @@ import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { fixedClock, started, stopSidecar } from './runclock.mjs';
 import { activityLog, count } from './runlog.mjs';
+import { placesIn, readSettings, runPlaces, settingsFileOf, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock();
@@ -56,7 +57,7 @@ const go = setInterval(() => {
 async function run(route) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `settings-tools-run-${route}-`)));
   const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
-  const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json'), project = path.join(home, 'Projects', 'plates');
+  const P = runPlaces(home), dir = P.state, file = settingsFileOf(home, 'privacy'), voiceFile = settingsFileOf(home, 'voice-and-persona'), project = path.join(home, 'Projects', 'plates');
   const record = path.join(home, 'fake-claude.jsonl');
   const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ...(route === 'cc' ? { ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record, FAKE_CLAUDE_BREAK: file } : {}) };
 
@@ -105,7 +106,7 @@ async function run(route) {
   const port = server.address().port;
 
   // ---- the throwaway home and project
-  fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(project, { recursive: true });
+  fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(project, { recursive: true });
   fs.writeFileSync(path.join(project, 'results.csv'), 'a,b\n1,2\n');
   const git = (...a) => execFileSync(GIT, ['-c', 'user.name=T', '-c', 'user.email=t@localhost', ...a], { cwd: project, stdio: 'ignore' });
   git('init', '-q'); git('add', '.'); git('commit', '-q', '-m', 'start');
@@ -113,18 +114,17 @@ async function run(route) {
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
     import { AuthStorage } from '@kenkaiiii/gg-core';
-    import { settingsDefaults } from './pi.mjs';
+    import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
     await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${port}' });
     const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
     d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = '';
     d.project = '~/Projects/plates'; d.projects = ['~/Projects/plates']; d.pi = ${JSON.stringify(fakePi)}; d.sandbox = false; d.progressSeconds = 1;
-    fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'good.json'), JSON.stringify(d, null, 2) + '\\n');
+    writeSettings(os.homedir(), d); // round 3, item 4: the 8 files; the test breaks and mends privacy.json
   `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-  const good = fs.readFileSync(path.join(dir, 'good.json'), 'utf8');
-  const without = (name) => { const o = JSON.parse(good); delete o[name]; return `${JSON.stringify(o, null, 2)}\n`; };
-  fs.writeFileSync(file, good);
+  const good = fs.readFileSync(file, 'utf8'), goodVoice = fs.readFileSync(voiceFile, 'utf8');
+  const without = (name, text = good) => { const o = JSON.parse(text); delete o[name]; return `${JSON.stringify(o, null, 2)}\n`; };
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-  fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
+  fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
 
   const out = [];
   const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
@@ -137,11 +137,11 @@ async function run(route) {
   const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
   const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
   const said = (from) => page(from).filter((m) => m.kind === 'say' || m.kind === 'notice').map((m) => m.text);
-  const log = activityLog(path.join(home, '.gg', 'sidekick'));
+  const log = activityLog(P.records);
   const waitFor = (ok, ms, what) => log.waitFor(ok, ms, `${route}: ${what}`);
   const sent = () => (route === 'cc' ? (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean) : []) : bodies);
-  const vaultNotes = () => { const v = path.join(home, 'Documents', 'roamies-vault'); const found = []; const walk = (d) => { for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/plate scans|Person 2 figures/i.test(e.name) || (/\.md$/.test(e.name) && /plate scans|Person 2/i.test(fs.readFileSync(f, 'utf8')))) found.push(f); } }; walk(v); return found; };
-  const commitments = () => { try { return JSON.parse(fs.readFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), 'utf8')).commitments ?? []; } catch { return []; } };
+  const vaultNotes = () => { const v = path.join(P.vault); const found = []; const walk = (d) => { for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/plate scans|Person 2 figures/i.test(e.name) || (/\.md$/.test(e.name) && /plate scans|Person 2/i.test(fs.readFileSync(f, 'utf8')))) found.push(f); } }; walk(v); return found; };
+  const commitments = () => { try { return JSON.parse(fs.readFileSync(P.memoryFile, 'utf8')).commitments ?? []; } catch { return []; } };
   async function typed(text) {
     const from = out.length;
     tell({ type: 'menu', id: 'ask' });
@@ -152,7 +152,7 @@ async function run(route) {
   const breakFile = async () => { const from = out.length; fs.writeFileSync(file, good.replace('"Messages"\n', '"Messages",\n')); await waitFor(() => said(from).some(isLine), 6000, 'the line after the broken save'); };
   const mend = async () => { const from = out.length; fs.writeFileSync(file, good); await waitFor(() => said(from).includes('Your settings can be read again.'), 6000, 'mended'); };
   /** Writes the settings file and waits until the sidecar has seen the save. */
-  const save = async (text) => { const n = count(await log.settled(), / settings_seen \{/g); fs.writeFileSync(file, text); await waitFor((t) => count(t, / settings_seen \{/g) > n, 10_000, 'the save seen'); };
+  const save = async (text, to = file) => { const n = count(await log.settled(), / settings_seen \{/g); fs.writeFileSync(to, text); await waitFor((t) => count(t, / settings_seen \{/g) > n, 10_000, 'the save seen'); };
   let timer = null;
   const result = {};
   try {
@@ -192,7 +192,7 @@ async function run(route) {
       // ---- a protecting setting taken out: one notice, its name and default; no refusal
       from = out.length;
       fs.writeFileSync(file, without('findDrives'));
-      const NOTICE = 'findDrives was taken out of settings.json, so it now takes its default: true.';
+      const NOTICE = 'findDrives was taken out of settings/privacy.json, so it now takes its default: true.';
       await waitFor(() => said(from).includes(NOTICE), 6000, 'the notice');
       await waitFor((t) => / settings_removed \{"names":\["findDrives"\]\}/.test(t), 2000, 'logged (the log is written after, asynchronously)');
       await log.settled();
@@ -202,10 +202,10 @@ async function run(route) {
       await save(good);
       await log.settled();
       from = out.length;
-      await save(without('closingReply'));
+      await save(without('closingReply', goodVoice), voiceFile);
       await log.settled();
       assert.deepEqual(said(from), [], 'nothing said for a setting that protects nothing');
-      await save(good);
+      await save(goodVoice, voiceFile);
 
       // ---- a pi task approved before the file broke finishes while it is broken
       from = await typed('Write the report from results.csv');

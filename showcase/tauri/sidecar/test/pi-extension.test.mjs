@@ -17,10 +17,11 @@ const which = (spawnSync('/bin/sh', ['-lc', 'command -v pi'], { encoding: 'utf8'
 if (!which) { console.log('pi extension tests: skipped (no pi here)'); process.exit(0); }
 const realPi = fs.realpathSync(which);
 
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-ext-')));
 process.on('exit', () => fs.rmSync(h, { recursive: true, force: true }));
-const proj = path.join(h, 'Documents', 'proj'), d = path.join(h, 'Documents', 'roamies-pi'), bin = path.join(h, 'mytools'), agent = path.join(h, '.pi', 'agent');
+const proj = path.join(h, 'Documents', 'proj'), d = path.join(h, 'Roamies', 'state'), bin = path.join(h, 'mytools'), agent = path.join(h, '.pi', 'agent');
 for (const x of [proj, d, bin, agent]) fs.mkdirSync(x, { recursive: true });
 const model = path.join(bin, 'model.ts');
 fs.writeFileSync(model, `import fs from "node:fs";
@@ -45,7 +46,7 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { retu
 async function run(mode, tag) {
   process.env.RX_OUT = path.join(proj, tag);
   fs.rmSync(path.join(proj, 'child.pid'), { force: true });
-  fs.writeFileSync(path.join(d, 'settings.json'), JSON.stringify({ project: proj, projects: [proj], toolFolders: [bin], pi: wrapper, autoSendReadOnly: 0 }));
+  writeSettings(h, { project: proj, projects: [proj], toolFolders: [bin], pi: wrapper, autoSendReadOnly: 0 });
   const done = [], logs = [];
   const pi = createPi({ home: h, userName: 'T', shell: '/bin/sh', onDone: (r) => done.push(r), ask: async () => 'yes', log: (k, v) => logs.push([k, v]) });
   await pi.tools.find((t) => t.name === 'ask_pi').execute({ prompt: 'go', mode }, {});
@@ -59,16 +60,16 @@ const e = await run('edit', 'edit');
 assert.equal(e.r?.status, 'done', `pi ran (${e.r?.problem ?? 'no result'})`);
 assert.deepEqual(e.start.active, ['read', 'bash', 'edit', 'write'], 'the same tools');
 const bash = e.start.all.filter((t) => t.name === 'bash');
-assert.equal(bash.length, 1); assert.match(bash[0].from, /\/roamies-pi-[^/]+\/roamies-leftovers\.ts$/, 'bash is the extension\'s');
+assert.equal(bash.length, 1); assert.match(bash[0].from, /\/roamies-handoff-[^/]+\/roamies-leftovers\.ts$/, 'bash is the extension\'s');
 const child = Number(read(path.join(proj, 'child.pid')));
 assert.ok(child > 0, 'the command ran'); assert.ok(!alive(child), 'its background job was ended');
 assert.match(e.r.shown, /\n\nPi's commands had left 1 process running\. I ended it\.$/);
 assert.ok(!e.logs.some(([k]) => k === 'pi_leftovers_off'), 'the extension loaded and found spawnHook, inside the sandbox');
 assert.match(e.context, /"text":"started\\n"/, 'the command\'s output, as it was');
-const said = [e.context, read(path.join(d, 'log', fs.readdirSync(path.join(d, 'log')).find((f) => f.endsWith('_edit.jsonl')))).split('\n').filter((l) => !l.includes('"type":"roamies_')).join('\n')];
+const said = [e.context, read(path.join(placesIn(h).piRecords, fs.readdirSync(placesIn(h).piRecords).find((f) => f.endsWith('_edit.jsonl')))).split('\n').filter((l) => !l.includes('"type":"roamies_')).join('\n')];
 for (const dir of fs.readdirSync(path.join(agent, 'sessions'))) for (const f of fs.readdirSync(path.join(agent, 'sessions', dir))) said.push(read(path.join(agent, 'sessions', dir, f)));
 assert.ok(said.length >= 3, 'the model\'s context, pi\'s events and its session file');
-for (const text of said) assert.ok(!/printf|roamies-pi-|\$\$/.test(text), 'the line and the record appear in nothing pi shows or keeps');
+for (const text of said) assert.ok(!/printf|roamies-handoff-|\$\$/.test(text), 'the line and the record appear in nothing pi shows or keeps');
 assert.match(said.at(-1), /"command":"sleep 300 & echo \$! > child\.pid; echo started"/, 'pi keeps the command as the model wrote it');
 
 // the same pi without the extension: what the model is given is the same
@@ -87,6 +88,6 @@ assert.equal(r.r?.status, 'done');
 assert.deepEqual(r.start.active, ['read', 'grep', 'find', 'ls'], 'read only: exactly these');
 assert.ok(!r.start.all.some((t) => t.name === 'bash'), 'and no bash at all');
 assert.ok(!r.logs.some(([k]) => /^pi_leftovers/.test(k)), 'no extension');
-assert.equal(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('roamies-pi-')).length, 0, 'no hand-off folder left');
+assert.equal(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('roamies-handoff-')).length, 0, 'no hand-off folder left');
 
 console.log('pi extension tests: passed');

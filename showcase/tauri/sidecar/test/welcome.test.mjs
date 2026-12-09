@@ -7,6 +7,7 @@ import { NEUTRAL } from '../company.mjs';
 import { PROTECTING, WELCOME_BACK, codeReference, loadSettings, settingsDefaults } from '../pi.mjs';
 import { createQuiet } from '../quiet.mjs';
 import { RETURN_IDLE_SECONDS, SETTLE_SECONDS, SKIP_WHY, createWelcome, welcomeLine } from '../welcome.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const at = (h, m) => new Date(2026, 10, 30, h, m).getTime();
 
@@ -105,9 +106,8 @@ const conf = (o = {}) => () => ({ welcomeBack: { ...settingsDefaults(os.tmpdir()
   assert.ok(!PROTECTING.includes('welcomeBack'));
   assert.deepEqual([WELCOME_BACK.afterMinutes.min, WELCOME_BACK.afterMinutes.max], [5, 480]);
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wb-set-')));
-  const dir = path.join(home, 'Documents', 'roamies-pi'); fs.mkdirSync(dir, { recursive: true });
   const d = settingsDefaults(home); d.welcomeBack = { on: false, afterMinutes: 2 };
-  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(d));
+  writeSettings(home, d);
   const s = loadSettings(home);
   assert.deepEqual(s.welcomeBack, { on: false, afterMinutes: 30 });
   assert.ok(s.invalid.some((x) => x.name === 'welcomeBack.afterMinutes' && x.using === 30));

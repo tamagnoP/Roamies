@@ -5,11 +5,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'calendar-home-')));
-process.env.ROAMIES_DATA_DIR = path.join(home, 'data'); // for store.mjs, below
-const dir = path.join(home, 'Documents', 'roamies-pi');
-const stateFile = path.join(dir, 'state.json'), settingsFile = path.join(dir, 'settings.json');
+const dir = path.join(home, 'Roamies', 'state');
+const stateFile = path.join(dir, 'state.json'), settingsFile = settingsFileOf(home, 'models');
 const TOKEN = 'Tk'.repeat(16), tokenFile = path.join(home, 'token');
 fs.writeFileSync(tokenFile, `${TOKEN}\n`, { mode: 0o600 });
 const SECRET = 'NOTES-OF-A-TASK-ROAMIES-DID-NOT-MAKE';
@@ -106,8 +106,8 @@ assert.deepEqual(ref.reference.superProductivity.requestsSent, SP.requests); ass
 assert.equal(ref.reference.superProductivity.address, 'http://127.0.0.1:3876'); assert.ok(!JSON.stringify(ref).includes(TOKEN));
 assert.deepEqual([ref.reference.superProductivity.urgentTag, ref.reference.superProductivity.importantTag], ['EM_URGENT', 'EM_IMPORTANT']);
 assert.deepEqual(ref.reference.calendarRanges.syncSeconds, { min: 15, max: 3600 });
-const file0 = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
-const withCalendar = (calendar) => { const f = { ...file0 }; if (calendar === undefined) delete f.calendar; else f.calendar = calendar; fs.writeFileSync(settingsFile, JSON.stringify(f)); return loadSettings(home); };
+const file0 = currentSettings(home);
+const withCalendar = (calendar) => { const f = { ...file0 }; if (calendar === undefined) delete f.calendar; else f.calendar = calendar; writeSettings(home, f); return loadSettings(home); };
 s = withCalendar(undefined);
 assert.deepEqual(s.missing, ['calendar'], 'no "calendar" at all is one missing setting'); assert.equal(s.calendar.syncSeconds, 60);
 s = withCalendar({ dayStart: '08:00', dayEnd: '20:00', lunch: [], gapMinutes: 5 });
@@ -365,7 +365,7 @@ assert.match(await tool('list_commitments').execute({ words: 'room' }, { seePriv
 delete third.private; cal.takeHeld();
 // a slow answer to a real request ends the run without half-made changes being lost or repeated
 app.hang = (m) => m === 'POST';
-fs.writeFileSync(settingsFile, JSON.stringify({ ...file0, limits: { ...file0.limits, calendarTimeoutSeconds: 2 } }));
+writeSettings(home, { ...file0, limits: { ...file0.limits, calendarTimeoutSeconds: 2 } });
 const slow = add('Made while the app was slow');
 t0 = Date.now(); r = await cal.sync('timer'); took = Date.now() - t0;
 assert.equal(r.ok, false); assert.ok(took >= 1900 && took < 4000, `the request timeout is the setting (${took} ms)`);
@@ -403,10 +403,10 @@ assert.equal(noticeVoice({ lines: ['"X" is off my list. Its task is still in Sup
 assert.equal(noticeVoice({ lines: ['a', 'b', 'c'], notices: ['One.', 'Two.'] }, { exchange: false, speakNotices: true }), 'One. Two.');
 for (const n of heldNow.notices) assert.ok(n.length < 120 && (n.match(/[.!?](\s|$)/g) ?? []).length === 1, `one short sentence: ${n}`);
 assert.equal(loadSettings(home).speakNotices, true); assert.equal(settingsReference(home).speakNotices, true, 'in settings.default.json, on');
-fs.writeFileSync(settingsFile, JSON.stringify({ ...file0, speakNotices: false })); assert.equal(loadSettings(home).speakNotices, false);
-fs.writeFileSync(settingsFile, JSON.stringify({ ...file0, speakNotices: 'no' })); assert.equal(loadSettings(home).speakNotices, true); assert.ok(loadSettings(home).invalid.some((i) => i.name === 'speakNotices'));
-{ const f = { ...file0 }; delete f.speakNotices; fs.writeFileSync(settingsFile, JSON.stringify(f)); assert.equal(loadSettings(home).speakNotices, true, 'a settings.json from before it: on'); }
-fs.writeFileSync(settingsFile, JSON.stringify(file0));
+writeSettings(home, { ...file0, speakNotices: false }); assert.equal(loadSettings(home).speakNotices, false);
+writeSettings(home, { ...file0, speakNotices: 'no' }); assert.equal(loadSettings(home).speakNotices, true); assert.ok(loadSettings(home).invalid.some((i) => i.name === 'speakNotices'));
+{ const f = { ...file0 }; delete f.speakNotices; writeSettings(home, f); assert.equal(loadSettings(home).speakNotices, true, 'a settings/voice-and-persona.json from before it: on'); }
+writeSettings(home, file0);
 // the question about a task deleted in the app is said too, in one sentence, whenever replies are spoken; with the
 // setting off, only in an exchange (always: false)
 {
@@ -414,9 +414,9 @@ fs.writeFileSync(settingsFile, JSON.stringify(file0));
   const calN = createCalendar({ home, todos, port, tokenFile, now: () => clock, ask: async (o) => { got.push(o); return null; } });
   await calN.askDeleted({ todo: 'c0', title: 'Gone' });
   assert.deepEqual([got[0].spoken, got[0].always], ['The task for "Gone" was deleted in Super Productivity: take it off my to-do list as well?', true]);
-  fs.writeFileSync(settingsFile, JSON.stringify({ ...file0, speakNotices: false }));
+  writeSettings(home, { ...file0, speakNotices: false });
   await calN.askDeleted({ todo: 'c0', title: 'Gone' }); assert.equal(got[1].always, false);
-  fs.writeFileSync(settingsFile, JSON.stringify(file0));
+  writeSettings(home, file0);
 }
 const calm = { ready: true, busy: false, queued: 0, asking: false, voice: 'idle', speakingUntil: 1000, now: 2000 };
 assert.equal(quiet(calm), true);
@@ -610,7 +610,7 @@ assert.deepEqual([linkOf(p4).local.start, linkOf(p1).local.start], [at(24, 18), 
 assert.equal(writes(mark).filter((w) => w.method === 'POST').length, 0);
 assert.equal(loadSettings(home).calendar.dayEnd, 1080, 'the setting itself is as it was');
 // no lunch break, and a gap, when the settings say so
-fs.writeFileSync(settingsFile, JSON.stringify({ ...file0, calendar: { ...file0.calendar, lunch: [], gapMinutes: 10 } }));
+writeSettings(home, { ...file0, calendar: { ...file0.calendar, lunch: [], gapMinutes: 10 } });
 const q1 = add('Plan: a'), q2 = add('Plan: b'); await cal.sync('timer');
 await T('plan_day').execute({ date: '2026-11-26', items: [{ todo: q1.id, minutes: 200 }, { todo: q2.id, minutes: 60 }] });
 assert.deepEqual([linkOf(q1).local.start, linkOf(q2).local.start], [at(26, 9), at(26, 12, 30)], 'straight through what would be lunch, ten minutes apart');
@@ -1228,7 +1228,7 @@ for (const n of ['set_priority', 'sort_tasks', 'show_matrix']) assert.ok(codeRef
   app.mode = 'starting'; assert.match(await why(), /^Super Productivity answered that it isn't ready yet \(503\): it is probably still starting\./);
   app.mode = 'other'; assert.match(await why(), new RegExp(`^Something answered on port ${port} when asked to say that it is running, but not the way Super Productivity's REST API does \\(HTTP 200\\)\\.`));
   app.mode = 'up'; app.hang = (m, p) => m === 'GET' && p === '/tasks';
-  fs.writeFileSync(settingsFile, JSON.stringify({ ...file0, limits: { ...file0.limits, calendarTimeoutSeconds: 2 } }));
+  writeSettings(home, { ...file0, limits: { ...file0.limits, calendarTimeoutSeconds: 2 } });
   assert.match(await why(), /^Super Productivity didn't answer within 2 seconds when asked to give me its task list\./);
   fs.writeFileSync(settingsFile, settingsBytes); app.hang = null;
   const shut = createClient({ home, port: 1, tokenFile });
@@ -1359,7 +1359,7 @@ for (const n of ['set_priority', 'sort_tasks', 'show_matrix']) assert.ok(codeRef
     async (out, before, how) => {
       assert.equal(out.value, 'The to-do list and Super Productivity are in step.', how); assert.equal(writes(before).filter((w) => w.method === 'POST').length, 2);
       // back to before the yes, for the next way of answering
-      fs.rmSync(path.join(homeV, 'Documents', 'roamies-pi', 'state.json'));
+      fs.rmSync(path.join(homeV, 'Roamies', 'state', 'state.json'));
     },
     async (out, before) => { assert.equal(out.value, 'They didn\'t say yes, so nothing was added to Super Productivity.'); assert.deepEqual(writes(before), []); assert.equal(calV.state().started, false); });
   voiced.heard('x'); const go = settled(V('sync_todos').execute({})); await shown(); voiced.heard('yes please'); assert.match((await go).value, /in step/);
@@ -1521,7 +1521,9 @@ for (const n of ['set_priority', 'sort_tasks', 'show_matrix']) assert.ok(codeRef
 }
 
 // ---- 15. the one function added to upstream's store: a to-do's wording, changed
+process.env.ROAMIES_ROOT = path.join(home, 'Roamies'); // for store.mjs only (it reads it once, at import)
 const store = await import('../store.mjs');
+delete process.env.ROAMIES_ROOT;
 const kept = await store.addCommitment('Send the figures', at(17, 10));
 const renamed = await store.renameCommitment(kept.id, `  Send the figures to Marta ${'x'.repeat(300)}`);
 assert.equal(renamed.text.length, 200); assert.ok(renamed.text.startsWith('Send the figures to Marta'));
@@ -1529,7 +1531,7 @@ assert.deepEqual([renamed.id, renamed.due, renamed.status, renamed.kind], [kept.
 assert.equal(store.openCommitments().find((c) => c.id === kept.id).text, renamed.text);
 assert.equal(await store.renameCommitment(kept.id, '   '), null); assert.equal(await store.renameCommitment('c-none', 'x'), null);
 await store.flushWrites();
-assert.ok(fs.readFileSync(path.join(home, 'data', 'sidekick', 'memory.json'), 'utf8').includes('Send the figures to Marta'));
+assert.ok(fs.readFileSync(path.join(home, 'Roamies', 'memory', 'memory.json'), 'utf8').includes('Send the figures to Marta'));
 
 // ---- 16. over the whole run: never a DELETE, never the three fields Roamies must not set, only the two tags added
 assert.ok(!app.log.some((q) => q.method === 'DELETE'), 'no DELETE was ever sent');

@@ -1,11 +1,11 @@
 // Local-only build: notes in an Obsidian vault. The one kind of file Roamies handles itself (everything else goes
-// to pi): plain .md files in one folder, ~/Documents/roamies-vault unless "vault" in
-// ~/Documents/roamies-pi/settings.json says otherwise. Obsidian opens that folder as a vault; it doesn't have to be
+// to pi): plain .md files in one folder, ~/Roamies/vault unless "vault" in
+// ~/Roamies/settings/day.json says otherwise. Obsidian opens that folder as a vault; it doesn't have to be
 // running, and nothing here talks to it.
 //
 // What the tools can do: make a note, add to the end of one, search the notes, read one, and (feature 14) change a
 // note the owner names in that request, once he has seen the change and said save, keeping the previous version in
-// Roamies' own folder outside the vault (~/Documents/roamies-pi/note-versions), never deleted. Nothing deletes or
+// Roamies' own folder outside the vault (~/Roamies/note-versions), never deleted. Nothing deletes or
 // renames a note, and nothing touches anything outside the vault: a title is only ever a file name inside it.
 //
 // Feature 18, task pages: a to-do or reminder can have a page of its own, "Tasks/<title>.md", made the first time a
@@ -25,7 +25,7 @@ import { limitsFor, loadSettings, readState, writeState } from './pi.mjs';
 import { PRIVATE_LINE, noteDay, ymd } from './daily.mjs';
 import { dayWords } from './when.mjs'; // the owner, 2026-12-02: one wording for dates
 
-// The sizes and counts are settings ("limits" in settings.json): noteMaxChars, the characters written or read in one
+// The sizes and counts are settings ("limits" in settings/limits.json): noteMaxChars, the characters written or read in one
 // go; notesSearched, the notes looked through in a search; noteTitleOnlyBytes, over which a note is searched by its
 // title only.
 export const NOTE_TOOLS = ['write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'edit_note', 'undo_note_edit']; // the last two: feature 14
@@ -64,7 +64,7 @@ export function createVault({ home = os.homedir(), userName = 'the user' } = {})
     const dir = loadSettings(home).vault;
     fs.mkdirSync(dir, { recursive: true });
     const real = fs.realpathSync(dir), realHome = fs.realpathSync(home);
-    if (real === realHome || !real.startsWith(realHome + path.sep)) throw new Error(`The notes vault (${dir}) has to be a folder inside the home folder. ${userName} sets it as "vault" in ~/Documents/roamies-pi/settings.json.`);
+    if (real === realHome || !real.startsWith(realHome + path.sep)) throw new Error(`The notes vault (${dir}) has to be a folder inside the home folder. ${userName} sets it as "vault" in ~/Roamies/settings/day.json.`);
     return real;
   }
   const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
@@ -427,11 +427,12 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
 
   // ---- feature 14: changing a note the owner names
   const relOf = (n) => path.relative(vault(), n.file).split(path.sep).join('/');
-  const ownDir = () => loadSettings(home).dir;
-  /** The previous version, kept before a change: <roamies-pi>/note-versions/<the note's folders>/<title> <stamp>.md,
+  const ownDir = () => loadSettings(home).dir; // state.json's folder
+  const rootDir = () => loadSettings(home).root; // round 3, item 4: note-versions is in the root
+  /** The previous version, kept before a change: ~/Roamies/note-versions/<the note's folders>/<title> <stamp>.md,
    *  never written over. → its path inside the versions folder. */
   function keepVersion(rel, title, body) {
-    const own = fs.realpathSync(ownDir()), top = path.join(own, VERSIONS_FOLDER), parts = rel.split('/').slice(0, -1);
+    const own = fs.realpathSync(rootDir()), top = path.join(own, VERSIONS_FOLDER), parts = rel.split('/').slice(0, -1);
     let dir = top;
     for (const part of ['', ...parts]) {
       if (part) dir = path.join(dir, part);
@@ -545,7 +546,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         const note = editable(ctx).find((n) => relOf(n) === e.rel);
         if (!note) throw new Error(`"${e.title}" isn't in the vault where it was, so nothing was changed.`);
         let back;
-        try { back = fs.readFileSync(path.join(fs.realpathSync(ownDir()), VERSIONS_FOLDER, ...e.version.split('/')), 'utf8'); } catch { throw new Error(`The previous version of "${e.title}" isn't there any more, so nothing was changed.`); }
+        try { back = fs.readFileSync(path.join(fs.realpathSync(rootDir()), VERSIONS_FOLDER, ...e.version.split('/')), 'utf8'); } catch { throw new Error(`The previous version of "${e.title}" isn't there any more, so nothing was changed.`); }
         const was = fs.readFileSync(note.file, 'utf8');
         if (back === was) throw new Error(`"${e.title}" is already as it was before that edit.`);
         const d = new Date(e.at), at = `${pad(d.getHours())}:${pad(d.getMinutes())}`;

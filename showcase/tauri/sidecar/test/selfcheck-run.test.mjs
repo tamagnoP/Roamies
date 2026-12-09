@@ -22,6 +22,7 @@ import { START_SECONDS, tellLine, words } from '../selfcheck.mjs';
 import { keepErr } from './keeperr.mjs';
 import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
 import { activityLog, count } from './runlog.mjs';
+import { placesIn, readSettings, runPlaces, settingsFileOf, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // each start goes on from where the last one was
@@ -33,23 +34,23 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'selfcheck-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
-const dir = path.join(home, 'Documents', 'roamies-pi'), vault = path.join(home, 'Documents', 'roamies-vault');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+const P = runPlaces(home), dir = P.state, vault = path.join(P.vault);
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${server.address().port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.briefings = {};
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-const file = path.join(dir, 'settings.json'), good = fs.readFileSync(file, 'utf8');
+const file = settingsFileOf(home, 'privacy'), good = fs.readFileSync(file, 'utf8'); // round 3, item 4: a file that holds protecting settings
 // Seen before: the vault folder with earlier daily notes in it (now gone; Roamies makes it again with today's note) and
 // Screen Recording (now not given).
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ selfCheck: { said: {}, granted: { screen: true, accessibility: true, microphone: true }, seen: { vault, daily: path.join(vault, 'Daily') } } })); // the owner, 2026-11-30 (Q8): earlier daily notes had been seen in it
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'voice' }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [] }));
+fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'voice' }));
 const PERMS = { type: 'perms', mic: 'granted', speech: 'granted', speechNeeded: true, screen: 'unknown', accessibility: 'granted' };
 
 const out = [];
@@ -70,7 +71,7 @@ const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text.replace(/, sir(?=[.!?])/g, '')); // the form of address, added by its clock
 const spokeChars = (from) => page(from).filter((m) => m.kind === 'speech' && m.end && m.chars).map((m) => m.chars);
 const pages = (from = 0) => out.slice(from).filter((o) => o.type === 'mission' && o.msg?.kind === 'page').map((o) => o.msg.page);
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const checks = (t) => (t.match(/ self_check \{/g) ?? []).length;
 const near = (chars, line) => Math.abs(chars - line.length) <= 12; // the form of address, by its clock, and the voice's own tidying (forVoice)

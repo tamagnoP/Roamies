@@ -20,10 +20,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 3 * 60_000) await sleep(left + 30_000); }
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 
 /** A stand-in for Anthropic's messages API, streamed; every body kept. */
 async function standIn() {
@@ -58,16 +59,16 @@ fs.mkdirSync(bin);
 for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "$@" >> ${JSON.stringify(opened)}\n`, { mode: 0o755 });
 const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const anthropic = await standIn(), elsewhere = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi'), authFile = path.join(home, '.gg', 'auth.json'), configFile = path.join(home, '.gg', 'sidekick.json');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+const P = runPlaces(home), dir = P.state, authFile = path.join(home, '.gg', 'auth.json'), configFile = P.appFile;
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false;
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
 // Another provider's model, as an older Roamies could have saved it.
@@ -75,12 +76,12 @@ fs.writeFileSync(configFile, JSON.stringify({ provider: 'openai', model: 'gpt-6-
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } out.push(m); });
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say' || m.kind === 'notice').map((m) => m.text);
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const refusals = (t) => [...t.matchAll(/ provider_refused (\{[^\n]*\})/g)].map((m) => JSON.parse(m[1]));
 async function typed(text) {
@@ -94,7 +95,7 @@ const REFUSED = 'Roamies works with Anthropic and Venice only, so I didn\'t do t
 const SECRET = 'sk-test-not-a-real-key-0123456789';
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // ---- sidekick.json named another provider's model: Claude's default, said once
   await waitFor(() => said(0).some((t) => /^Roamies works with Anthropic only now, so I've switched to Claude Haiku 5\.5(, sir)?\.$/.test(t)), 6000, 'the switch is said');
@@ -115,11 +116,10 @@ try {
   tell({ type: 'panel_open' });
   for (const p of ['openai', 'anthropic']) tell({ type: 'panel_key', provider: p, key: SECRET });
   tell({ type: 'panel_closed', why: 'test' });
-  await sleep(1500);
   assert.equal(refusals(await log.settled()).length, 7, 'nothing refused: nothing listens'); assert.deepEqual(out.slice(from).filter((m) => m.type === 'panel' || m.type === 'ui'), [], 'nothing sent back');
 
   from = out.length;
-  tell({ type: 'ob_hello' }); await sleep(500);
+  tell({ type: 'ob_hello' }); await waitUntil(() => out.slice(from).some((m) => m.type === 'onboard' && m.msg?.kind === 'state'), 5000, 'the guide\'s state');
   tell({ type: 'ob_login', provider: 'openai', id: 'l1' });
   tell({ type: 'ob_apikey', provider: 'deepseek', key: SECRET });
   tell({ type: 'ob_apikey', provider: 'Anthropic', key: SECRET });
@@ -128,7 +128,7 @@ try {
   assert.equal(guideErrors.length, 3, 'the guide\'s error for each');
   const state = out.slice(from).find((m) => m.type === 'onboard' && m.msg?.kind === 'state')?.msg;
   assert.deepEqual(state.oauth.map((c) => c.id), ['anthropic']); assert.deepEqual(state.apikey.map((c) => c.id), ['anthropic']);
-  tell({ type: 'ob_closed' }); await sleep(500);
+  tell({ type: 'ob_closed' });
 
   assert.deepEqual(refusals(await log.settled()).map((r) => `${r.via}:${r.what}`).sort(), ['menu:sign-in', 'menu:key', 'menu:key', 'menu:model', 'menu:model', 'menu:model', 'menu:model', 'guide:sign-in', 'guide:key', 'guide:key'].sort());
   assert.equal(fs.readFileSync(authFile, 'utf8'), authBefore, 'auth.json unchanged: nothing stored');
@@ -153,7 +153,7 @@ try {
   from = await typed('Hello again');
   await waitFor(() => said(from).some((t) => /^My Anthropic login points somewhere other than Anthropic, so I didn't send anything\./.test(t)), 20_000, 'refused, with the line');
   assert.ok(!page(from).some((m) => m.kind === 'agent' && m.e?.type === 'start'), 'no request started');
-  await sleep(1500);
+  await log.settled();
   assert.equal(elsewhere.bodies.length, 0, 'nothing went to the other address');
   assert.equal(anthropic.bodies.length, n, 'nor to the old one');
   await log.has(/ provider_refused \{"via":"credential","what":"address"\}/);
@@ -163,7 +163,7 @@ try {
   console.log('  10 hand-written messages refused (menu 7, guide 3), the old panel\'s ignored, nothing stored or opened; a request with Claude; a credential with another address refused');
 } finally {
   clearInterval(timer);
-  try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close(); elsewhere.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

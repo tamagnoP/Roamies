@@ -22,8 +22,9 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
-import { fixedClock, started, stopSidecar } from './runclock.mjs';
+import { fixedClock, started, stopSidecar, waitUntil } from './runclock.mjs';
 import { activityLog, count, fileOf } from './runlog.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(), clockNow = clock.now;
@@ -84,13 +85,13 @@ else if (cmd === 'secret-delete') { delete all[name]; fs.writeFileSync(${JSON.st
 else out({ ok: false, error: 'unknown command' });
 `, { mode: 0o755 });
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_HANDS: hands, ROAMIES_TEST_VENICE: venice.base, ROAMIES_NET_TRY: 'api.venice.ai' };
-const dir = path.join(home, 'Documents', 'roamies-pi'), settingsFile = path.join(dir, 'settings.json');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+const P = runPlaces(home), dir = P.state;
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 const H = 'claude-haiku-5-5', CHOICES = [H, 'local', 'venice:qwen-4-35b-a3b', 'venice:e2ee-glm-5-3-p', 'venice:made-up-anonymized', 'venice:grok-4-20-multi-agent'];
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.sandbox = false; Object.assign(d.calendar, { syncSeconds: 3600, reviewAt: '', lunch: [] });
@@ -98,13 +99,13 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   d.local.address = '${local.address}'; d.local.whenOffline = false;
   d.mask.people = ['Maria Lopez'];
   d.models.choices = ['${H}', 'local'];
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 const stateFile = path.join(dir, 'state.json');
 fs.writeFileSync(stateFile, JSON.stringify({ calendar: { started: true, adopt: true } }));
 const C = (id, text, more = {}) => ({ id, text, due: null, createdAt: clockNow() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', ...more });
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [C('c_bud', 'Budget review'), C('c_sec', 'Secret plan', { private: true })] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: H, sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [C('c_bud', 'Budget review'), C('c_sec', 'Secret plan', { private: true })] }));
+fs.writeFileSync(P.appFile, JSON.stringify({ model: H, sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
@@ -119,14 +120,14 @@ const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o
 const says = (from) => page(from).filter((m) => m.kind === 'say');
 const said = (from) => says(from).map((m) => m.text).join(' | ');
 const menuNow = () => out.filter((o) => o.type === 'menu').at(-1)?.items ?? [];
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const until = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 100)); assert.ok(ok(), what); };
+const until = (ok, ms, what) => waitUntil(ok, ms, what);
 const state = () => JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-const settings = () => JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+const settings = () => readSettings(home);
 async function save(change) {
   const n = count(await log.settled(), / settings_seen \{/g);
-  const d = settings(); change(d); fs.writeFileSync(settingsFile, `${JSON.stringify(d, null, 2)}\n`);
+  const d = settings(); change(d); writeSettings(home, d);
   await waitFor((t) => count(t, / settings_seen \{/g) > n, 15_000, 'the save noticed');
 }
 async function typed(text) {
@@ -155,7 +156,7 @@ try {
   assert.ok(!menuNow().some((i) => /venice/.test(i.id ?? '')), 'no Venice key item in the menu');
   let from = out.length;
   tell({ type: 'menu', id: 'venice_key' });
-  await until(() => /Venice is off \(venice\.use in settings\.json\), so no key was asked for\./.test(said(from)), 5000, 'a key refused while Venice is off');
+  await until(() => /Venice is off \(venice\.use in settings\/models\.json\), so no key was asked for\./.test(said(from)), 5000, 'a key refused while Venice is off');
   assert.ok(!page(from).some((m) => m.kind === 'ask'), 'no box was shown');
   from = out.length;
   tell({ type: 'ob_apikey', provider: 'venice', key: KEY });

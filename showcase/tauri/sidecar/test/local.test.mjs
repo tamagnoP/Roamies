@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chat, guardedFetch, localAddress, probe } from '../local.mjs';
 import { loadSettings, settingsDefaults } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 // ---- only http://127.0.0.1:<port>, with or without /v1
 assert.equal(localAddress('http://127.0.0.1:8080'), 'http://127.0.0.1:8080/v1');
@@ -59,9 +60,9 @@ await assert.rejects(chat({ address: 'http://example.com', body: {} }), /no addr
 // ---- the settings: "local" and "local.start"
 {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'local-home-')));
-  const file = path.join(home, 'Documents', 'roamies-pi', 'settings.json');
+  const file = settingsFileOf(home, 'models');
   loadSettings(home);
-  const made = JSON.parse(fs.readFileSync(file, 'utf8')), put = (o) => fs.writeFileSync(file, JSON.stringify(o));
+  const made = currentSettings(home), put = (o) => writeSettings(home, o);
   assert.deepEqual(settingsDefaults(home).local, { address: '', model: '', whenOffline: true, historyExchanges: 4, maxSteps: 4, confirmChanges: true, start: { python: '', model: 'e4b', port: 8080, sleepAfterMinutes: 10, draft: true, waitSeconds: 45 } });
   assert.deepEqual(loadSettings(home).local, made.local);
   for (const [name, list] of Object.entries({ address: ['http://localhost:8080', 'https://127.0.0.1:8080', 'http://192.168.1.4:8080', 42], model: ['a b', 7], whenOffline: ['yes'], historyExchanges: [-1, 21, 2.5], maxSteps: [0, 9], confirmChanges: [0, 'false', null], start: [null, 'x', []] })) for (const v of list) {

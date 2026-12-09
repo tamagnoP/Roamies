@@ -4,6 +4,7 @@ import { ASK, BLOCK, SAFE, checkDrawAction, checkLink, checkOpen, checkRead, che
 import fs from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const HOME = '/Users/ken';
 const failures = [];
@@ -117,6 +118,18 @@ for (const n of ['no', 'nope', '', 'wait', 'why', 'cancel', 'nah', null]) assert
 assert.deepEqual(splitCommand('a | b && c; d').map((p) => [p.text, !!p.pipeIn]), [['a', false], ['b', true], ['c', false], ['d', false]]);
 assert.deepEqual(splitCommand('echo "a | b"').map((p) => p.text), ['echo "a | b"'], 'quoted pipes are text');
 assert.equal(splitCommand('echo "open'), null, 'unbalanced quotes');
+// Round 3, item 4: a place from before the move is refused, naming the new one; ~/.gg/auth.json stays a secret.
+{
+  const H = '/Users/t';
+  const r = checkRead('~/Documents/roamies-pi/state.json', H);
+  assert.equal(r.level, BLOCK); assert.equal(r.reason, 'That names ~/Documents/roamies-pi/state.json, from before the move; it is ~/Roamies/state/state.json now.');
+  assert.equal(checkRead(`${H}/.gg/sidekick/logs/2026-12-01.log`, H).reason, 'That names ~/.gg/sidekick/logs/2026-12-01.log, from before the move; it is ~/Roamies/records/activity/2026-12-01.log now.');
+  assert.equal(checkRead('~/Documents/roamies-vault/Lab.md', H).reason, 'That names ~/Documents/roamies-vault/Lab.md, from before the move; it is ~/Roamies/vault/Lab.md now.');
+  const w = checkWrite('~/.gg/sidekick/memory.json', H);
+  assert.equal(w.level, BLOCK); assert.match(w.reason, /it is ~\/Roamies\/memory\/memory\.json now\.$/);
+  assert.match(checkRead('~/.gg/auth.json', H).reason, /holds passwords or keys/, 'not an old place: the secret rule as before');
+  assert.equal(checkRead('~/Documents/roamies-reports/x.md', H).level, SAFE, 'the reports folder isn\'t Roamies\' own');
+}
 console.log('safety tests: passed');
 
 // Windows paths and commands get the same protection (the Windows build caught that they didn't).
@@ -379,19 +392,23 @@ console.log('safety loophole tests: passed');
   const { checkOwnOpen, OWN_FILES } = await import('../safety.mjs');
   const os = await import('node:os'); const fsm = await import('node:fs'); const pth = await import('node:path');
   const h = fsm.realpathSync(fsm.mkdtempSync(pth.join(os.tmpdir(), 'own-open-')));
-  const pi = pth.join(h, 'Documents', 'roamies-pi'); fsm.mkdirSync(pth.join(pi, 'log'), { recursive: true });
-  fsm.writeFileSync(pth.join(pi, 'settings.json'), '{}'); fsm.writeFileSync(pth.join(pi, 'settings.default.json'), '{}');
+  const pi = pth.join(h, 'Roamies', 'state'); fsm.mkdirSync(placesIn(h).piRecords, { recursive: true }); fsm.mkdirSync(pi, { recursive: true });
+  fsm.mkdirSync(placesIn(h).settings, { recursive: true }); fsm.mkdirSync(placesIn(h).reference, { recursive: true });
+  fsm.writeFileSync(settingsFileOf(h, 'models'), '{}'); fsm.writeFileSync(pth.join(placesIn(h).reference, 'models.json'), '{}');
   fsm.mkdirSync(pth.join(h, 'vault', 'Daily'), { recursive: true }); fsm.writeFileSync(pth.join(h, 'vault', 'Daily', '2026-11-28.md'), '');
   fsm.writeFileSync(pth.join(h, 'evil.sh'), 'echo'); fsm.symlinkSync(pth.join(h, 'evil.sh'), pth.join(pi, 'linked.json'));
-  const exp = { settings: pth.join(pi, 'settings.json'), reference: pth.join(pi, 'settings.default.json'), records: pth.join(pi, 'log'), logs: pth.join(pi, 'log'), daily: pth.join(h, 'vault', 'Daily', '2026-11-28.md') };
-  assert.deepEqual(Object.keys(OWN_FILES), ['settings', 'reference', 'local-only', 'logs', 'records', 'daily']);
-  for (const [id, how] of [['settings', 'open'], ['reference', 'open'], ['records', 'reveal'], ['daily', 'reveal']]) { const c = checkOwnOpen(id, exp, h); assert.equal(c.level, SAFE, id); assert.equal(c.how, how); }
-  for (const id of ['passwd', '../settings', '__proto__', 'constructor', '', null, 42]) assert.equal(checkOwnOpen(id, exp, h).level, BLOCK, `${id}: not one of Roamies' own`);
+  const exp = { 'settings-models': settingsFileOf(h, 'models'), 'reference-models': pth.join(placesIn(h).reference, 'models.json'), reference: placesIn(h).reference, records: placesIn(h).piRecords, logs: placesIn(h).piRecords, daily: pth.join(h, 'vault', 'Daily', '2026-11-28.md') };
+  // Round 3, item 4: each settings file and its defaults by name; the defaults folder shown, not opened.
+  const KEYS = ['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring'];
+  assert.deepEqual(Object.keys(OWN_FILES), [...KEYS.flatMap((k) => [`settings-${k}`, `reference-${k}`]), 'reference', 'local-only', 'logs', 'records', 'daily']);
+  for (const [id, how] of [['settings-models', 'open'], ['reference-models', 'open'], ['reference', 'reveal'], ['records', 'reveal'], ['daily', 'reveal']]) { const c = checkOwnOpen(id, exp, h); assert.equal(c.level, SAFE, id); assert.equal(c.how, how); }
+  assert.equal(checkOwnOpen('settings-day', exp, h).level, BLOCK, 'a file that isn\'t there: nothing (Roamies never makes one)');
+  for (const id of ['passwd', '../settings', 'settings', 'settings-../x', '__proto__', 'constructor', '', null, 42]) assert.equal(checkOwnOpen(id, exp, h).level, BLOCK, `${id}: not one of Roamies' own`);
   assert.equal(checkOwnOpen('local-only', exp, h).level, BLOCK, 'not shipped here: nothing');
-  assert.equal(checkOwnOpen('settings', { settings: pth.join(pi, 'linked.json') }, h).level, BLOCK, 'reached through a link');
-  assert.equal(checkOwnOpen('settings', { settings: pth.join(h, 'evil.sh') }, h).level, BLOCK, 'only .json or .md is opened');
-  assert.equal(checkOwnOpen('settings', { settings: pth.join(pi, 'log') }, h).level, BLOCK, 'a folder is never opened as a file');
-  assert.equal(checkOwnOpen('settings', { settings: 'Documents/roamies-pi/settings.json' }, h).level, BLOCK, 'a full path only');
+  assert.equal(checkOwnOpen('settings-models', { 'settings-models': pth.join(pi, 'linked.json') }, h).level, BLOCK, 'reached through a link');
+  assert.equal(checkOwnOpen('settings-models', { 'settings-models': pth.join(h, 'evil.sh') }, h).level, BLOCK, 'only .json or .md is opened');
+  assert.equal(checkOwnOpen('settings-models', { 'settings-models': placesIn(h).piRecords }, h).level, BLOCK, 'a folder is never opened as a file');
+  assert.equal(checkOwnOpen('settings-models', { 'settings-models': 'Roamies/settings/models.json' }, h).level, BLOCK, 'a full path only');
   assert.equal(checkOwnOpen('daily', { daily: pth.join(h, '.hidden.md') }, h).level, BLOCK);
   fsm.writeFileSync(pth.join(h, '.hidden.md'), ''); assert.equal(checkOwnOpen('daily', { daily: pth.join(h, '.hidden.md') }, h).level, BLOCK, 'a hidden file isn\'t shown');
   fsm.rmSync(h, { recursive: true, force: true });

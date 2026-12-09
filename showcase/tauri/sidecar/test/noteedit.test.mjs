@@ -10,7 +10,7 @@ import { KEEP_NOTE_WORDS, SAVE_WORDS, VERSIONS_FOLDER, createNotes } from '../no
 import { readState } from '../pi.mjs';
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'noteedit-home-')));
-const vault = path.join(home, 'Documents', 'roamies-vault'), own = path.join(home, 'Documents', 'roamies-pi');
+const vault = path.join(home, 'Roamies', 'vault'), own = path.join(home, 'Roamies'); // round 3, item 4: note-versions is in the root
 const put = (rel, text) => { const f = path.join(vault, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
 const read = (rel) => fs.readFileSync(path.join(vault, rel), 'utf8');
 const LAB = '---\ncreated: 2026-11-20 09:00\n---\n\n# Lab plan\n\nthreshold 0.6\nimages: 40\nbook the confocal\n';
@@ -59,7 +59,7 @@ assert.equal(read('Lab plan.md'), LAB.replace('threshold 0.6', 'threshold 0.7').
 assert.deepEqual(versions(), ['Lab plan 2026-11-27 1005.md']);
 assert.equal(fs.readFileSync(path.join(own, VERSIONS_FOLDER, 'Lab plan 2026-11-27 1005.md'), 'utf8'), LAB);
 assert.deepEqual(edited, ['Lab plan']);
-assert.deepEqual(readState(own).noteEdits.map((e) => [e.rel, e.title, e.version]), [['Lab plan.md', 'Lab plan', 'Lab plan 2026-11-27 1005.md']]);
+assert.deepEqual(readState(path.join(own, 'state')).noteEdits.map((e) => [e.rel, e.title, e.version]), [['Lab plan.md', 'Lab plan', 'Lab plan 2026-11-27 1005.md']]);
 assert.ok(!fs.readdirSync(vault).some((f) => f.startsWith('.')), 'no temporary file left in the vault');
 // a second edit in the same minute keeps its own version; a note in a folder keeps its folders
 words = 'in Pie chart, say lines instead of bars';

@@ -19,6 +19,7 @@ import { SettingsProblem } from '../settingsproblem.mjs';
 import { WAITING_PHRASES } from '../quiet.mjs';
 import { CHECK_PHRASES } from '../selfcheck.mjs';
 import { WAKE_PHRASES } from '../standdown.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const fill = smallFill({ name: 'Jarvis', address: 'sir' });
@@ -159,7 +160,7 @@ assert.ok(PROTECTING.includes('understanding.learnShapes') && protects('understa
 assert.deepEqual(LEARN_MODES, ['ask', 'quiet', 'off']);
 assert.ok(PROTECTING.includes('understanding.learn') && protects('understanding.learn') && protects('understanding') && !protects('understanding.nearly'));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'meaning-')));
-const write = (u) => { const d = settingsDefaults(home); if (u === undefined) delete d.understanding; else d.understanding = u; fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true }); fs.writeFileSync(path.join(home, 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d)); };
+const write = (u) => { const d = settingsDefaults(home); if (u === undefined) delete d.understanding; else d.understanding = u; writeSettings(home, d); };
 write({ on: false, nearly: false, learn: 'quiet' }); { const s = loadSettings(home); assert.deepEqual(s.understanding, { on: false, nearly: false, learn: 'quiet', learnShapes: 'ask', privateTitles: false }); assert.ok(s.missing.includes('understanding.learnShapes'), 'round 3, item 6: a file from before takes "ask"'); assert.ok(s.missing.includes('understanding.privateTitles'), 'item 6, step 5: a file from before names the new part'); }
 write({ on: true, nearly: true, learn: 'ask', privateTitles: true }); assert.equal(loadSettings(home).understanding.privateTitles, true);
 write({ on: true, nearly: true, learn: 'ask', privateTitles: 'yes' }); { const s = loadSettings(home); assert.equal(s.understanding.privateTitles, false, 'a wrong value: left out'); assert.ok(s.invalid.some((i) => i.name === 'understanding.privateTitles')); }

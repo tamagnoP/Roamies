@@ -1,7 +1,7 @@
 // Round 3, item 3, step 1 (feature 48), with the real sidecar signed in to a stand-in Anthropic, a stand-in local model
 // server and a stand-in Super Productivity on this Mac; the shell and the page played by this test. Run: npm run test:all.
 //   - The model sidekick.json kept is carried into state.json once (models.chosen), and sidekick.json keeps it no more.
-//   - The menu's Model list and Thinking are the chooser: the models settings.json lists, the levels up to the ceiling;
+//   - The menu's Model list and Thinking are the chooser: the models settings/models.json lists, the levels up to the ceiling;
 //     a choice writes state.json only, is said, and the next request uses it.
 //   - Mission Control's Systems → Models has the same chooser; a model not listed can't be chosen.
 //   - "use the local model" and "use Claude", matched exactly, switch and are confirmed aloud; "use Venice" changes
@@ -19,9 +19,11 @@ import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const TOKEN = 'Md'.repeat(16);
 
 function startSP() {
@@ -68,29 +70,28 @@ const spDir = path.join(home, 'Library', 'Application Support', 'superProductivi
 fs.writeFileSync(path.join(spDir, 'local-rest-api-token'), `${TOKEN}\n`, { mode: 0o600 });
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: String(sp.port) };
 const anthropic = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
-const settingsFile = path.join(dir, 'settings.json');
+const P = runPlaces(home), dir = P.state;
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.sandbox = false; Object.assign(d.calendar, { syncSeconds: 3600, reviewAt: '', lunch: [], dayStart: '09:00', dayEnd: '18:00' });
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
   d.local.address = '${local.address}'; d.local.whenOffline = false;
   d.models = { choices: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'local'], default: 'claude-haiku-5-5', thinking: 'low', thinkingCeiling: 'medium', thinkingEffort: 'high' };
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [] }));
-const configFile = path.join(home, '.gg', 'sidekick.json');
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [] }));
+const configFile = P.appFile;
 fs.writeFileSync(configFile, JSON.stringify({ model: 'claude-sonnet-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -99,12 +100,12 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text).join(' ');
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-const L = ledgerOf(path.join(home, '.gg', 'sidekick'));
+const L = ledgerOf(P.records);
 const lastRequest = async () => (await L.settled()).filter((l) => l.kind === 'request').at(-1);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const until = async (ok, ms, what) => { const end = Date.now() + ms; while (Date.now() < end) { if (ok()) return; await sleep(100); } assert.fail(`waited for ${what}`); };
+const until = (ok, ms, what) => waitUntil(ok, ms, what);
 const lastMenu = () => out.filter((o) => o.type === 'menu').at(-1)?.items ?? [];
 const sub = (id) => lastMenu().find((i) => i.id === id)?.items ?? [];
 async function typed(text) {
@@ -117,22 +118,22 @@ async function typed(text) {
 async function request(text) {
   const t0 = await log.settled(), n = t0.split(' request_done ').length + t0.split(' local_done ').length, from = await typed(text);
   await waitFor((t) => t.split(' request_done ').length + t.split(' local_done ').length > n, 15_000, `the request "${text}"`);
-  await sleep(600);
+  await log.settled();
   return from;
 }
 const missionPage = () => out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.tab === 'models').at(-1)?.msg.page; // round 3, item 5: Systems → Models
 const panel = (title) => (missionPage()?.columns ?? []).flat().find((p) => p.title === title);
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1500);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
 
   // ---- carried over once: sidekick.json's model into state.json; sidekick.json keeps it no more
   await until(() => state().models?.chosen === 'claude-sonnet-5-5', 8000, 'the model carried into state.json');
   await log.has(/ model_carried \{\}/);
   await until(() => !('model' in JSON.parse(fs.readFileSync(configFile, 'utf8'))), 8000, 'sidekick.json without the model');
 
-  // ---- the menu: the models settings.json lists, the chosen one ticked; the thinking levels up to the ceiling
+  // ---- the menu: the models settings/models.json lists, the chosen one ticked; the thinking levels up to the ceiling
   await until(() => sub('models').length === 3, 8000, 'the Model list');
   assert.deepEqual(sub('models').map((i) => [i.id, i.checked]), [['choose:claude-haiku-5-5', false], ['choose:claude-sonnet-5-5', true], ['choose:local', false]]);
   assert.equal(lastMenu().find((i) => i.id === 'models').label, 'Model');
@@ -170,7 +171,7 @@ try {
   tell({ type: 'menu', id: 'thinking:off' });
   await until(() => state().models.thinking === 'off', 5000, 'thinking off');
   tell({ type: 'menu', id: 'thinking:high' });
-  await sleep(500);
+  await log.settled();
   assert.equal(state().models.thinking, 'off', 'above the ceiling: refused');
   await log.has(/ thinking_refused \{"by":"menu"\}/);
   await request('Name a colour.');
@@ -195,7 +196,7 @@ try {
   from = out.length;
   const n0 = anthropic.bodies.length;
   await typed('use Venice');
-  await until(() => /No Venice model is among the models in settings\.json \(models\.choices\), so nothing changed\./.test(said(from)), 5000, 'Venice refused');
+  await until(() => /No Venice model is among the models in settings\/models\.json \(models\.choices\), so nothing changed\./.test(said(from)), 5000, 'Venice refused');
   from = await typed('Jarvis, use the local model');
   await until(() => /Switched to the local model on this Mac\./.test(said(from)), 5000, 'the local model chosen');
   assert.equal(state().models.chosen, 'local');
@@ -219,16 +220,17 @@ try {
 
   // ---- a choice settings.json no longer lists: the default, said once
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), models: { ...state().models, chosen: 'claude-sonnet-5-5' } }));
-  const d = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+  const d = readSettings(home);
   d.models.choices = ['claude-haiku-5-5', 'local'];
-  fs.writeFileSync(settingsFile, JSON.stringify(d, null, 2));
-  await sleep(1500);
+  const seen = ((await log.settled()).match(/ settings_seen \{/g) ?? []).length;
+  writeSettings(home, d);
+  await log.waitFor((t) => (t.match(/ settings_seen \{/g) ?? []).length > seen, 10_000, 'the save seen');
   from = out.length;
   await request('Name a fruit.');
   assert.equal(anthropic.bodies.at(-1).model, 'claude-haiku-5-5');
-  await until(() => /Claude Sonnet 5\.5 isn't among models\.choices in settings\.json any more, so Claude Haiku 5\.5 answers now\./.test(said(from)), 5000, 'the fallback said');
+  await until(() => /Claude Sonnet 5\.5 isn't among models\.choices in settings\/models\.json any more, so Claude Haiku 5\.5 answers now\./.test(said(from)), 5000, 'the fallback said');
   assert.equal(state().models.chosen, 'claude-haiku-5-5');
-  console.log('models chosen in settings.json and state.json (round 3, item 3, step 1): passed');
+  console.log('models chosen in settings/models.json and state.json (round 3, item 3, step 1): passed');
 } finally {
   clearInterval(timer);
   side.kill();

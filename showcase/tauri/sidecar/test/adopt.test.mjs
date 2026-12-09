@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'adopt-home-')));
-process.env.ROAMIES_DATA_DIR = path.join(home, 'data');
-const dir = path.join(home, 'Documents', 'roamies-pi');
+process.env.ROAMIES_ROOT = path.join(home, 'Roamies');
+const dir = path.join(home, 'Roamies', 'state');
 const stateFile = path.join(dir, 'state.json');
 const TOKEN = 'Tk'.repeat(16), tokenFile = path.join(home, 'token');
 fs.writeFileSync(tokenFile, `${TOKEN}\n`, { mode: 0o600 });

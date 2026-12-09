@@ -193,21 +193,21 @@ about the screen, go to the AI provider you pick. [PRIVACY.md](PRIVACY.md) lists
 
 1. Turn off **Open at login** (panel > Behavior), then quit Roamies from the menu bar.
 2. Drag Roamies from Applications to the Trash.
-3. Delete `~/.gg/sidekick` and `~/.gg/sidekick.json`. Keep `~/.gg/auth.json` if you use GG Coder.
+3. Delete `~/Roamies` (your settings, memory, conversations, vault and records). Keep `~/.gg/auth.json` if you use GG
+   Coder.
 4. Open Keychain Access, search for "Roamies" and delete the Fish Audio key.
 
 **Windows:**
 
 1. Turn off **Open at login** (panel > Behavior), then uninstall Roamies from Settings > Apps.
-2. Delete `%USERPROFILE%\.gg\sidekick` and `%USERPROFILE%\.gg\sidekick.json`. Keep `auth.json` if you use GG Coder.
-3. Delete the voice model folder, `%LOCALAPPDATA%\Roamies\models`.
+2. Delete `%USERPROFILE%\Roamies` (the voice model is in it, in `voice-models`). Keep `%USERPROFILE%\.gg\auth.json` if
+   you use GG Coder.
 
 **Linux:**
 
 1. Turn off **Open at login** (panel > Behavior), then quit Roamies from its tray menu (or the panel's About page).
 2. Remove the package (`sudo apt remove roamies` or `sudo dnf remove roamies`), or delete the AppImage.
-3. Delete `~/.gg/sidekick` (the voice model is in `~/.gg/sidekick/models`) and `~/.gg/sidekick.json`. Keep
-   `~/.gg/auth.json` if you use GG Coder.
+3. Delete `~/Roamies` (the voice model is in `~/Roamies/voice-models`). Keep `~/.gg/auth.json` if you use GG Coder.
 4. Delete the Fish Audio key: `secret-tool clear service com.kenkai.roamies account fish-audio`.
 
 ## Build with the framework

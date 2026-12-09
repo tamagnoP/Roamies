@@ -3,7 +3,7 @@
 // their counts, pi's own statements (cleaned) and the five events that must always be said. The digest never holds a
 // command, a command's output or a file's text. A model words one or two sentences from it; code checks them and adds
 // its own plain line for any event they leave out. Code sees only the words of a command: a program or script that
-// goes online, deletes or pushes by itself is not recognised (said in LOCAL-ONLY.md and settings.default.json).
+// goes online, deletes or pushes by itself is not recognised (said in LOCAL-ONLY.md and the reference files).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,7 +19,7 @@ export const MAX_SENTENCES = { update: 2, summary: 3 }; // the owner, answer 1
 export const OUT_TOKENS = { update: 120, summary: 220 };
 
 // ---- reading a command
-// What code recognises, by the words of each simple command. Shown in settings.default.json.
+// What code recognises, by the words of each simple command. Shown in the reference files.
 const JS = ['npm', 'pnpm', 'yarn', 'bun'];
 export const RECOGNISED = {
   install: [

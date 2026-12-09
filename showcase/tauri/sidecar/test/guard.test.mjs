@@ -5,11 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { createGuard } from '../guard.mjs';
 import { frontLine } from '../tools.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const HIDDEN = 'In front: an app on the never-look list (its name and window are hidden).';
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-home-')));
-const settings = path.join(home, 'Documents', 'roamies-pi', 'settings.json');
+const settings = settingsFileOf(home, 'models');
 let wins = [];
 const guard = createGuard({ home, windows: async () => { if (wins === 'fail') throw new Error('helper not answering'); return wins; } });
 const shots = [];
@@ -66,14 +67,14 @@ await assert.rejects(tool('take_screenshot').execute({ target: 'front' }), /coul
 
 // The list is the user's: their own names, or none at all.
 wins = [{ id: 9, app: 'Messages', title: 'Ana', frontApp: true }, { id: 3, app: 'Signal', title: 'x' }];
-fs.writeFileSync(settings, JSON.stringify({ neverLook: ['Signal'] }));
+writeSettings(home, { neverLook: ['Signal'] });
 assert.equal(await tool('take_screenshot').execute({ target: 'front' }), 'shot');
 await assert.rejects(tool('take_screenshot').execute({ target: 'Signal' }), /never-look list/);
 // A list entry that is a common word found in the line's fixed wording never hides another app.
-fs.writeFileSync(settings, JSON.stringify({ neverLook: ['earlier', 'messages', 'page', 'app', 'right now', 'user', 'checked', 'Tiago'] }));
+writeSettings(home, { neverLook: ['earlier', 'messages', 'page', 'app', 'right now', 'user', 'checked', 'Tiago'] });
 for (const app of ['Safari', 'Zotero', 'Finder']) { const line = frontLine({ app, title: 'Notes on a page', url: 'https://example.com/app' }, 'Tiago'); assert.equal(guard.front(line, app), line, `${app} is not hidden by a word in the line`); }
 assert.equal(guard.front(frontLine({ app: 'Pages' }, 'Tiago'), 'Pages'), HIDDEN, 'an app whose name holds an entry is still hidden');
-fs.writeFileSync(settings, JSON.stringify({ neverLook: [] }));
+writeSettings(home, { neverLook: [] });
 assert.equal(guard.front(safari, ''), safari, 'an empty list switches the check off for the line too');
 wins = 'fail';
 assert.equal(await tool('take_screenshot').execute({}), 'shot', 'an empty list switches the check off');

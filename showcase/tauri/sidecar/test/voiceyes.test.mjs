@@ -9,9 +9,10 @@ import path from 'node:path';
 import { UNCLEAR_LINE, createAnswers } from '../answers.mjs';
 import { createFlow } from '../flow.mjs';
 import { HANDOFF_ASK, SHOWN_WAIT_MS, YES_SEND_LINE, YES_WHY, createPi, loadSettings } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings as writeFiles, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'voiceyes-home-')));
-const dir = path.join(home, 'Documents', 'roamies-pi');
+const dir = path.join(home, 'Roamies', 'state');
 const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
 const fakePi = path.join(bin, 'pi');
 fs.writeFileSync(fakePi, `#!/usr/bin/env node
@@ -24,10 +25,10 @@ out({ type: 'agent_settled', aborted: false });
 `, { mode: 0o755 });
 process.env.PATH = `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH}`;
 loadSettings(home);
-const settingsFile = path.join(dir, 'settings.json');
-const writeSettings = (more = {}) => fs.writeFileSync(settingsFile, JSON.stringify({ pi: fakePi, sandbox: false, autoSendReadOnly: 0, progressSeconds: 0, editYesByVoice: true, ...more, limits: { ownQuestionGapSeconds: 0 } }));
+const settingsFile = settingsFileOf(home, 'models');
+const writeSettings = (more = {}) => writeFiles(home, ({ pi: fakePi, sandbox: false, autoSendReadOnly: 0, progressSeconds: 0, editYesByVoice: true, ...more, limits: { ownQuestionGapSeconds: 0 } }));
 const calls = () => (fs.existsSync(path.join(home, 'calls.log')) ? fs.readFileSync(path.join(home, 'calls.log'), 'utf8').trim().split('\n').filter(Boolean).length : 0);
-const records = () => { const d = path.join(dir, 'log'); return fs.existsSync(d) ? fs.readdirSync(d).sort().map((f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8').split('\n')[0])) : []; };
+const records = () => { const d = placesIn(home).piRecords; return fs.existsSync(d) ? fs.readdirSync(d).sort().map((f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8').split('\n')[0])) : []; };
 
 let t = Date.now(), due = [];
 const timers = { set: (fn, ms) => { const x = { fn, at: t + ms }; due.push(x); return x; }, clear: (x) => { const i = due.indexOf(x); if (i >= 0) due.splice(i, 1); } };

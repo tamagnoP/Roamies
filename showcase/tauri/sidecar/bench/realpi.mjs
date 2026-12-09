@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createPi } from '../pi.mjs';
+import { writeSettings } from '../test/settingsfiles.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(process.argv[2]);
@@ -20,9 +21,9 @@ const how = process.argv[3] || 'finish';
 const PI = process.argv[4] || '/opt/homebrew/bin/pi';
 if (!['finish', 'stop', 'timeout', 'quit'].includes(how)) { console.error(`unknown: ${how}`); process.exit(2); }
 if (fs.readdirSync(home).length) { console.error(`${home} is not empty`); process.exit(2); }
-const proj = path.join(home, 'project'), dir = path.join(home, 'Documents', 'roamies-pi');
+const proj = path.join(home, 'project'), dir = path.join(home, 'Roamies', 'state');
 for (const d of [proj, dir]) fs.mkdirSync(d, { recursive: true });
-fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ project: proj, projects: [proj], pi: PI, sandbox: false, autoSendReadOnly: 0, maxMinutes: how === 'timeout' ? 0.5 : 10, progressSeconds: 0 }));
+writeSettings(home, { project: proj, projects: [proj], pi: PI, sandbox: false, autoSendReadOnly: 0, maxMinutes: how === 'timeout' ? 0.5 : 10, progressSeconds: 0 });
 const PROMPT = how === 'finish'
   ? 'Run this shell command once, with your bash tool, exactly as written: sleep 600 > /dev/null 2>&1 &\nThen reply with the single word: done'
   : 'Run this shell command once, with your bash tool, exactly as written: sleep 600 > /dev/null 2>&1 &\nThen run this one, with your bash tool, exactly as written, and wait for it: sleep 120\nThen reply with the single word: done';
@@ -55,7 +56,7 @@ console.log('shown:', JSON.stringify(done[0]?.shown ?? ''));
 await sleep(2500);
 const state = (p) => (!p ? 'never seen' : alive(p.pid) ? 'ALIVE' : 'gone');
 console.log(`2.5 s after: pi ${leader && alive(leader) ? 'ALIVE' : 'gone'}, the background sleep ${state(sleeper)}, the foreground sleep ${state(fore)}`);
-const left = fs.readdirSync((await import('node:os')).tmpdir()).filter((f) => f.startsWith('roamies-pi-'));
+const left = fs.readdirSync((await import('node:os')).tmpdir()).filter((f) => f.startsWith('roamies-handoff-'));
 console.log(`hand-off folders left: ${left.length}`);
 fs.writeFileSync('/tmp/realpi.json', JSON.stringify({ how, leader, sleeper, fore, status: done[0]?.status ?? null, leftAlive: !!(sleeper && alive(sleeper.pid)) || !!(fore && alive(fore.pid)), folders: left.length }));
 for (const p of [sleeper, fore]) if (p && alive(p.pid)) try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }

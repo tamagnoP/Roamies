@@ -8,10 +8,11 @@ import { SECOND, createAnswers } from '../answers.mjs';
 import { createFlow } from '../flow.mjs';
 import { createTaskPages } from '../notes.mjs';
 import { loadSettings, readState } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-home-')));
-const dir = path.join(home, 'Documents', 'roamies-pi'), settingsFile = path.join(dir, 'settings.json');
-const vault = path.join(home, 'Documents', 'roamies-vault');
+const dir = path.join(home, 'Roamies', 'state'), settingsFile = settingsFileOf(home, 'models');
+const vault = path.join(home, 'Roamies', 'vault');
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
 let clock = at(26, 8);
 const todos = [
@@ -150,8 +151,8 @@ for (const [k, d] of logs) assert.ok(!/Write|Send|Ana|Book|Grant|Cellpose/.test(
 assert.deepEqual(Object.keys(readState(dir).daily.days).sort(), ['2026-11-26', '2026-11-27', '2026-11-28']);
 
 // ---- the settings
-const file0 = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
-const withCal = (cal, more = {}) => { fs.writeFileSync(settingsFile, JSON.stringify({ ...file0, ...more, calendar: cal })); return loadSettings(home); };
+const file0 = currentSettings(home);
+const withCal = (cal, more = {}) => { writeSettings(home, { ...file0, ...more, calendar: cal }); return loadSettings(home); };
 let s = withCal({ ...file0.calendar, reviewAt: '' }); assert.equal(s.calendar.reviewAt, null, '"" : only when asked'); assert.deepEqual(s.invalid, []);
 clock = at(29, 23); assert.equal(daily.reviewDue(), false, 'never by the clock then');
 const { reviewAt: _r, ...noReview } = file0.calendar;
@@ -163,7 +164,7 @@ s = withCal({ ...file0.calendar, dayTurnsAt: '02:30' }); assert.equal(s.calendar
 for (const bad of ['', 'Daily/Sub', '.hidden', ' Daily', 'a:b', 42]) { s = withCal(file0.calendar, { dailyFolder: bad }); assert.equal(s.dailyFolder, 'Daily', String(bad)); assert.deepEqual(s.invalid.map((i) => i.name), ['dailyFolder'], String(bad)); }
 s = withCal(file0.calendar, { dailyFolder: 'Journal' }); assert.equal(s.dailyFolder, 'Journal');
 clock = at(30, 9); daily.ensure(); assert.ok(fs.existsSync(path.join(vault, 'Journal', '2026-11-30.md')));
-fs.writeFileSync(settingsFile, JSON.stringify(file0));
+writeSettings(home, file0);
 
 // ---- the answer to "When will you do it?", judged in code (Thursday 26 November, 18:30; working day 09:00 to 18:00)
 const t1830 = at(26, 18, 30), when = (text) => { const r = parseWhen(text, { now: t1830, dayStart: 540, dayEnd: 1080 }); return r && (r.kind === 'at' ? new Date(r.start).toString().slice(0, 21) : r.kind === 'day' ? `day ${r.day.toDateString()}` : r.kind); };
@@ -245,7 +246,7 @@ for (const [said, want] of [
 // ---- the questions: after the review (missed to-dos) and in the morning (the ones that need a new time)
 {
   const home2 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-ask-')));
-  const v2 = path.join(home2, 'Documents', 'roamies-vault', 'Daily');
+  const v2 = path.join(home2, 'Roamies', 'vault', 'Daily');
   let now2 = at(26, 18, 30);
   const T2 = [
     { id: 'm1', text: 'Draft abstract', kind: 'commitment', status: 'open', due: null, doneAt: null },
@@ -299,15 +300,15 @@ for (const [said, want] of [
   assert.ok(note2('2026-11-27').endsWith('## Log\n- 09:00 Rescheduled: Old thing → due Monday 30 November\n'));
   assert.equal(d2.morningDue(), false, 'once a day'); assert.equal(d2.morningAsked(), true); assert.equal(d2.morningNote(), '', 'asked already: the briefing doesn\'t count them');
   // With a morning briefing set, the briefing asks: the end of an exchange doesn't, until its window has passed.
-  const f2 = path.join(home2, 'Documents', 'roamies-pi', 'settings.json'), set2 = JSON.parse(fs.readFileSync(f2, 'utf8'));
-  fs.writeFileSync(f2, JSON.stringify({ ...set2, briefings: { morning: '10:00' } }));
+  const f2 = settingsFileOf(home2, 'models'), set2 = currentSettings(home2);
+  writeSettings(home2, { ...set2, briefings: { morning: '10:00' } });
   now2 = at(28, 8); assert.equal(d2.morningDue(), false, 'the briefing is still to come');
   now2 = at(28, 14, 30); assert.equal(d2.morningDue(), true, 'its window (4 hours) has passed without it');
   assert.equal(d2.reviewWithBriefing(), true);
-  fs.writeFileSync(f2, JSON.stringify({ ...set2, calendar: { ...(set2.calendar ?? {}), reviewAt: '' } }));
+  writeSettings(home2, { ...set2, calendar: { ...(set2.calendar ?? {}), reviewAt: '' } });
   assert.equal(d2.reviewWithBriefing(), false, 'reviewAt "": only when asked, not by the evening briefing either');
   // At most limits.reviewQuestions: a setting.
-  fs.writeFileSync(f2, JSON.stringify({ ...set2, limits: { ...set2.limits, reviewQuestions: 1 } }));
+  writeSettings(home2, { ...set2, limits: { ...set2.limits, reviewQuestions: 1 } });
   asked.length = 0; said.length = 0; script = ['leave it'];
   assert.deepEqual(await d2.ask('morning', io), { asked: 1, left: 3 }, 'Draft abstract\'s new time (the 27th, 10:00) has passed too');
   assert.deepEqual(said, ['3 more need a new time: they\'re in today\'s note under Needs a new time.']);
@@ -340,7 +341,7 @@ for (const [said, want] of [
 {
   const home3 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-flow-')));
   loadSettings(home3);
-  { const f = path.join(home3, 'Documents', 'roamies-pi', 'settings.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); fs.writeFileSync(f, JSON.stringify({ ...d, limits: { ...d.limits, ownQuestionGapSeconds: 0 } })); } // round 3, item 1: the gap is flow.test.mjs's
+  { const f = settingsFileOf(home3, 'models'), d = currentSettings(home3); writeSettings(home3, { ...d, limits: { ...d.limits, ownQuestionGapSeconds: 0 } }); } // round 3, item 1: the gap is flow.test.mjs's
   let idle = true, ran = 0, spokenInside = null, due = true;
   const flow = createFlow({ home: home3, idle: () => idle, afterExchange: { due: () => due, run: async () => { ran++; spokenInside = flow.spoken(); } }, timers: { set: (fn) => { fn(); return 0; }, clear: () => {} } });
   assert.equal(await flow.series(async () => { spokenInside = flow.spoken(); }), true); assert.equal(spokenInside, true, 'each question is said and gets its window');
@@ -363,11 +364,11 @@ for (const [said, want] of [
   d4.ensure();
   Object.assign(T4[0], { status: 'done', doneAt: at(26, 15) }); now4 = at(26, 15, 1); d4.tick();
   d4.noted('Abstract ideas', 'p1'); d4.noted('Loose idea');
-  const page = fs.readFileSync(path.join(home4, 'Documents', 'roamies-vault', 'Tasks', 'Draft abstract.md'), 'utf8');
+  const page = fs.readFileSync(path.join(home4, 'Roamies', 'vault', 'Tasks', 'Draft abstract.md'), 'utf8');
   assert.ok(page.endsWith('- [[Daily/2026-11-26|Thursday 26 November]]: planned\n- [[Daily/2026-11-26|Thursday 26 November]]: done\n'), page);
-  const n4 = fs.readFileSync(path.join(home4, 'Documents', 'roamies-vault', 'Daily', '2026-11-26.md'), 'utf8');
+  const n4 = fs.readFileSync(path.join(home4, 'Roamies', 'vault', 'Daily', '2026-11-26.md'), 'utf8');
   assert.ok(n4.endsWith('- 15:00 Done: Draft abstract\n- 15:01 Note: [[Abstract ideas]] (for [[Tasks/Draft abstract|Draft abstract]])\n- 15:01 Note: [[Loose idea]]\n'), n4);
-  assert.ok(!fs.existsSync(path.join(home4, 'Documents', 'roamies-vault', 'Tasks', 'No page.md')), 'a page is made only by linking a note');
+  assert.ok(!fs.existsSync(path.join(home4, 'Roamies', 'vault', 'Tasks', 'No page.md')), 'a page is made only by linking a note');
   fs.rmSync(home4, { recursive: true, force: true });
 }
 
@@ -395,7 +396,7 @@ assert.ok(!/oneShot|enqueue|fetch\(|http/.test(src), 'daily.mjs makes no request
 
 // The owner, 2026-12-05 (the end-to-end pass of round 2): a review update lists what was rescheduled, moved or let go
 // since the last review; "Nothing has changed" only when nothing did.
-{ const home2 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-update-'))), vault2 = path.join(home2, 'Documents', 'roamies-vault');
+{ const home2 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-update-'))), vault2 = path.join(home2, 'Roamies', 'vault');
   let c2 = at(26, 8);
   const T = [
     { id: 'x', text: 'Old figure fix', kind: 'commitment', status: 'open', due: at(26, 10), doneAt: null },

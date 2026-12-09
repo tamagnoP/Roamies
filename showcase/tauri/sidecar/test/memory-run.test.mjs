@@ -22,14 +22,15 @@ import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
 import { dayWords } from '../when.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 4 * 60_000) await sleep(left + 30_000); }
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 
 const DAY = 864e5, MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const words = (ms) => { const d = new Date(ms); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
-const T0 = Date.now(), PAST = T0 - 5 * DAY, AHEAD = T0 + 3 * DAY;
+const T0 = clock.now(), PAST = T0 - 5 * DAY, AHEAD = T0 + 3 * DAY;
 let forgetId = null, forgetAgain = null;
 const bodies = [], sides = [];
 async function standIn() {
@@ -77,17 +78,17 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'memory-run-'
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const anthropic = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi'), side_ = path.join(home, '.gg', 'sidekick'), memFile = path.join(side_, 'memory.json'), ledgerLines = ledgerOf(side_);
+const P = runPlaces(home), dir = P.state, side_ = P.records, memFile = P.memoryFile, ledgerLines = ledgerOf(P.records);
 fs.mkdirSync(side_, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.tools.core.push('forget_fact'); /* round 2, item 3: the stand-in calls them directly */ d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.briefings = {}; d.talkKeys = false;
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.ownerName = 'Tiago';
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 const handover = { items: [
   { id: 'oi-1', text: 'Tiago still has to answer Ana about the venue', day: '2026-11-19', todo: null, askedAt: null },
@@ -104,16 +105,16 @@ const seeded = { version: 1, commitments: [{ id: 'c1', text: 'Grant budget slide
 ] };
 fs.writeFileSync(memFile, JSON.stringify(seeded));
 const seededText = fs.readFileSync(memFile, 'utf8');
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => { let m; try { m = JSON.parse(l); } catch { return; } out.push(m); });
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const pages = (from = 0) => out.slice(from).filter((o) => o.type === 'mission' && o.msg?.kind === 'page').map((o) => o.msg.page);
-const log = activityLog(side_);
+const log = activityLog(P.records);
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
 const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
 const fact = (id) => mem().facts.find((f) => f.id === id);
@@ -129,17 +130,17 @@ async function typed(text) {
 const textOf = (raw) => JSON.stringify(JSON.parse(raw));
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // ---- the one-time rewrite
   await waitFor((t) => / memory_rewrite \{/.test(t), 10_000, 'the rewrite at start');
-  await sleep(500);
+  await log.settled();
   assert.equal(fs.readFileSync(`${memFile}.before-names`, 'utf8'), seededText, 'memory.json as it was, kept beside it');
   assert.deepEqual(state().handoverBeforeNames, handover, 'the handover as it was, kept in state.json');
   assert.equal(fact('f1').text, 'The owner prefers short replies.');
   assert.deepEqual([fact('f2').text, fact('f2').retired?.why], ["The owner is testing Jarvis's voice settings.", 'testing']);
   assert.deepEqual([fact('f3').retired?.why, fact('f3').retired?.date], ['ended', dayWords(PAST)], 'its date has passed (one wording for dates, the owner, 2026-12-02)');
-  assert.ok(fact('f4').until > Date.now() && !fact('f4').retired, 'a date ahead: tied, still sent');
+  assert.ok(fact('f4').until > clock.now() && !fact('f4').retired, 'a date ahead: tied, still sent');
   assert.equal(mem().facts.length, seeded.facts.length, 'nothing deleted');
   const items = state().handover.items;
   assert.equal(items[0].text, 'The owner still has to answer Ana about the venue'); assert.equal(items[1].testing, true); assert.equal(items.length, 2);
@@ -161,7 +162,7 @@ try {
   // ---- the memory pass
   tell({ type: 'menu', id: 'new' });
   await waitFor((t) => / memory \{/.test(t), 15_000, 'the memory pass');
-  await sleep(500);
+  await log.settled();
   const pass = textOf(sides[0]);
   assert.match(pass, /a conversation between the owner and Jarvis, his assistant/); assert.match(pass, /Nothing about trying out, testing or fixing the assistant or the app/);
   assert.match(pass, /The owner: \[[^\]]*\] hello there/); assert.match(pass, /Jarvis: Hello\./); assert.doesNotMatch(pass, /Assistant: /);
@@ -175,7 +176,7 @@ try {
   // the owner, 2026-12-02: the pass left out the date he gave; code puts it back from his own words, and ties it
   const talk = mem().facts.find((f) => /talk at the institute/.test(f.text));
   assert.match(talk.text, /^The owner gives a talk at the institute, on Friday \d{1,2} [A-Z][a-z]+\.$/, talk.text);
-  assert.ok(talk.until > Date.now() && /^Friday \d{1,2} [A-Z][a-z]+$/.test(talk.dateText), 'tied to that date');
+  assert.ok(talk.until > clock.now() && /^Friday \d{1,2} [A-Z][a-z]+$/.test(talk.dateText), 'tied to that date');
   await log.has(/ fact_dropped \{"why":"testing","n":1\}/); await log.has(/ fact_replaced \{"n":1\}/);
 
   // ---- Mission Control, Memory: shown with his form of address; Keep and Forget; no request, no ledger line
@@ -194,10 +195,10 @@ try {
   tell({ type: 'mission_act', act: 'fact_keep', id: 'f2' });
   await waitFor(() => fact('f2') && !fact('f2').retired && Number.isFinite(fact('f2').keptAt), 3000, 'Keep: back');
   tell({ type: 'mission_act', act: 'fact_forget', id: 'f3' });
-  await sleep(800); assert.ok(fact('f3'), 'Forget without the yes: nothing');
+  await log.settled(); assert.ok(fact('f3'), 'Forget without the yes: nothing');
   tell({ type: 'mission_act', act: 'fact_forget', id: 'f3', confirmed: true });
   await waitFor(() => !fact('f3'), 3000, 'his Forget deletes for good');
-  await sleep(500);
+  await log.settled();
   assert.equal(bodies.length + sides.length, reqs, 'no request');
   assert.equal(await ledgerLines.settledText(), ledger, 'no ledger line');
   assert.ok(!mem().oldList, 'not gone through yet: one is still on the list');
@@ -245,7 +246,7 @@ try {
   console.log('memory, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(500); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

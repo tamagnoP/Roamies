@@ -10,14 +10,15 @@ import { CHECK_AGAIN_TIMES, checkQuestion, createCheckIns, dueWords, parseCheckI
 import { createDaily } from '../daily.mjs';
 import { THIRD, Unanswered, createAnswers } from '../answers.mjs';
 import { loadSettings, readState } from '../pi.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'checkin-home-')));
-const dir = path.join(home, 'Documents', 'roamies-pi'), settingsFile = path.join(dir, 'settings.json');
-const vault = path.join(home, 'Documents', 'roamies-vault');
+const dir = path.join(home, 'Roamies', 'state'), settingsFile = settingsFileOf(home, 'models');
+const vault = path.join(home, 'Roamies', 'vault');
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
 let clock = at(26, 8);
 loadSettings(home);
-const made = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+const made = currentSettings(home);
 const todos = [
   { id: 'a', text: 'Write methods', kind: 'commitment', status: 'open', due: null, doneAt: null },
   { id: 'b', text: 'Send slides', kind: 'commitment', status: 'open', due: at(26, 11, 30), doneAt: null },
@@ -134,7 +135,7 @@ const io = {
   todos.push({ id: 'm', text: 'Email Bo', kind: 'commitment', status: 'open', due: at(26, 14, 40), doneAt: null });
   clock = at(26, 15);
   assert.deepEqual(ids(checks.due()), ['n:due'], 'five asked so far: one left of the six');
-  fs.writeFileSync(settingsFile, JSON.stringify({ ...made, limits: { ...made.limits, checkInsPerDay: 10 } }));
+  writeSettings(home, { ...made, limits: { ...made.limits, checkInsPerDay: 10 } });
   assert.deepEqual(ids(checks.due()), ['n:due', 'm:due']);
   script = ['not yet, tomorrow at 10'];
   const n = checks.mark(checks.due()[0]);
@@ -147,16 +148,16 @@ const io = {
   assert.equal(io.asked.at(-1).placeholder.split('\n')[0], 'When will you do Email Bo?'); assert.deepEqual(io.asked.at(-1).choices, ['Leave it', 'Drop it']);
   assert.equal(readState(dir).daily.days['2026-11-26'].answered.m, 'left');
   assert.deepEqual(logs.filter(([k]) => k === 'checkin').at(-1), ['checkin', { how: 'due', answer: 'notyet', then: 'left' }]);
-  fs.writeFileSync(settingsFile, JSON.stringify(made));
+  writeSettings(home, made);
 }
 
 // ---- the day's limit (limits.checkInsPerDay, 6 by default): a, b, c, b again twice, n, m make 7 asked
 {
   todos.push({ id: 'p', text: 'Print poster', kind: 'commitment', status: 'open', due: at(26, 15, 10), doneAt: null });
   clock = at(26, 15, 20); assert.deepEqual(checks.due(), [], 'the limit is reached');
-  fs.writeFileSync(settingsFile, JSON.stringify({ ...made, limits: { ...made.limits, checkInsPerDay: 8 } }));
+  writeSettings(home, { ...made, limits: { ...made.limits, checkInsPerDay: 8 } });
   assert.deepEqual(ids(checks.due()), ['p:due']);
-  fs.writeFileSync(settingsFile, JSON.stringify(made));
+  writeSettings(home, made);
 }
 
 // ---- in the queue: out of date when the to-do is done or moved, when the review has run, when the day turns

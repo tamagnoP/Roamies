@@ -1,4 +1,5 @@
-// Local-only build (the owner, 2026-11-28): settings.json that can't be used. A file that can't be read, isn't valid
+// Local-only build (the owner, 2026-11-28): a settings file that can't be used (round 3, item 4: one of the 8 in
+// ~/Roamies/settings, named in the line). A file that can't be read, isn't valid
 // JSON, isn't one object, or holds a wrong value in a setting that protects something (PROTECTING, pi.mjs) is one
 // problem: Roamies refuses requests until it is fixed, and says why in a line worded here, by code. The line never
 // quotes the file's text (a private word could be in it): only where the problem is, and which setting.
@@ -91,8 +92,9 @@ export const READABLE_AGAIN = 'Your settings can be read again.';
  *  message: the line shown; spoken: the line said (the same without the file's path). */
 export class SettingsProblem extends Error {
   constructor(problem) {
-    const { shown, spoken } = problemLine(problem);
+    const { shown, spoken, text } = problemLine(problem);
     super(shown);
+    this.problemText = text; // the line without the refusal (a file that protects nothing: its defaults are used)
     this.name = 'SettingsProblem';
     this.problem = problem;
     this.spoken = spoken;
@@ -105,6 +107,8 @@ const WRONG_SHOWN = 3; // wrong values named in one line before "and N more"
 export function problemLine(p) {
   const at = (path) => (path ? `, in ${p.file}` : '');
   let head;
+  // Round 3, item 4 (answer 8): before the move nothing is read; the line names the command's place.
+  if (p.kind === 'unmoved') return { shown: p.line, spoken: p.line, text: p.line };
   if (p.kind === 'read') head = (path) => `I can't read your settings file (${p.why})${at(path)}.`;
   else if (p.kind === 'object') head = (path) => (path ? `Your settings file should hold one JSON object, in { }: ${p.file}.` : 'Your settings file should hold one JSON object, in curly brackets.');
   else if (p.kind === 'json') {
@@ -115,7 +119,7 @@ export function problemLine(p) {
     const list = `${named.join('; ')}${left > 0 ? `; and ${left} more` : ''}`;
     head = (path) => `Your settings file has ${w.length === 1 ? 'a wrong value' : 'wrong values'}${at(path)}: ${list}.`;
   }
-  return { shown: `${head(true)} ${REFUSE}`, spoken: `${head(false)} ${REFUSE}` };
+  return { shown: `${head(true)} ${REFUSE}`, spoken: `${head(false)} ${REFUSE}`, text: head(true) };
 }
 
 /** What a read error is, in a few words, for the line. */

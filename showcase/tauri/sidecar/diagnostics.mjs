@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { placesOf } from './paths.mjs';
 
 const KEYS = [
   [/\b(?:sk|rk|pk)-(?:ant-|proj-|or-|svcacct-)?[A-Za-z0-9_-]{16,}/g, '<key>'],
@@ -101,12 +102,11 @@ export async function activityLogs(dir, budget) {
   return out;
 }
 
-/** Where the report goes: Downloads, else the Desktop, else the home folder. */
+/** Where the report goes (round 3, item 4, answer 6): ~/Roamies/reports, made owner-only when missing. */
 export async function reportDir(home = os.homedir()) {
-  for (const d of [path.join(home, 'Downloads'), path.join(home, 'Desktop')]) {
-    if (await fs.stat(d).then((s) => s.isDirectory(), () => false)) return d;
-  }
-  return home;
+  const d = placesOf(home).reports;
+  await fs.mkdir(d, { recursive: true, mode: 0o700 });
+  return d;
 }
 
 export const reportName = (now = new Date()) => `roamies-diagnostics-${now.toISOString().slice(0, 19).replace(/[T:]/g, '-')}.log`;

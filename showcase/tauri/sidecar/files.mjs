@@ -5,7 +5,7 @@
 //   - Where: the current project, the folders under "projects" and "readOnly", by real path. Refused, wherever it
 //     sits: the sandbox's blocked list (pi.mjs blockedPaths, the same list), what safety.mjs checkRead refuses
 //     (secrets, other apps' data), the notes vault (notes have their own tools), Roamies' own files in
-//     ~/Documents/roamies-pi (its workspace aside), a file with more than one hard link, and a file that isn't text.
+//     ~/Roamies (pi's workspace aside), a file with more than one hard link, and a file that isn't text.
 //     A path is resolved before it is checked; a listing, find or search never follows a link.
 //   - When: only in a request the owner typed or spoke (heard(): his words in that request; '' for one the app makes:
 //     a briefing, pi's summary, a system note). Names (list_files, find_files) in any such request.
@@ -22,6 +22,7 @@ import { z } from 'zod';
 import { FIRST } from './answers.mjs';
 import { normal } from './checks.mjs';
 import { blockedPaths, loadSettings } from './pi.mjs';
+import { oldPathLine } from './paths.mjs'; // round 3, item 4
 import { checkRead } from './safety.mjs';
 
 export const FILE_TOOLS = ['read_file', 'list_files', 'find_files', 'search_files'];
@@ -30,7 +31,6 @@ export const SKIPPED_FOLDERS = ['.git', 'node_modules', '.venv', 'venv', '__pyca
 // Words of a file's name that don't have to be in his words for it to be named ("the final report").
 export const NAME_SMALL_WORDS = ['the', 'a', 'an', 'my', 'of', 'and', 'to', 'for', 'in', 'on', 'at', 'with'];
 const SMALL = new Set(NAME_SMALL_WORDS);
-const WORKSPACE = 'workspace'; // pi's default project, inside Roamies' own folder: readable like any project
 const SNIFF = 8192; // bytes looked at for a NUL, which makes a file not text
 
 const tilde = (p, home) => (p === home ? '~' : p.startsWith(home + path.sep) ? `~${p.slice(home.length)}` : p);
@@ -85,17 +85,17 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
   }
   /** Why a real path may not be read, or ''. */
   function refusal(p, s = settings()) {
-    if (!roots(s).some((r) => inside(p, r))) return `it isn't in ${userName}'s project folders (the current project, "projects" and "readOnly" in settings.json)`;
-    for (const [kind, b] of blockedPaths(home, s.dir)) if (kind === 'literal' ? p === b : inside(p, b)) return 'it is on the sandbox\'s blocked list';
+    if (!roots(s).some((r) => inside(p, r))) return `it isn't in ${userName}'s project folders (the current project, "projects" and "readOnly" in settings/pi.json)`;
+    for (const [kind, b] of blockedPaths(home)) if (kind === 'literal' ? p === b : inside(p, b)) return 'it is on the sandbox\'s blocked list';
     const vault = real(s.vault);
     if (vault && inside(p, vault)) return 'it is in the notes vault: notes have their own tools (read_note, search_notes)';
-    const own = real(s.dir);
-    if (own && inside(p, own) && !inside(p, path.join(own, WORKSPACE))) return 'it is one of Roamies\' own files';
+    const own = real(s.root); // round 3, item 4: the whole root but pi's workspace (the vault is refused above)
+    if (own && inside(p, own) && !inside(p, real(s.workspace) || s.workspace)) return 'it is one of Roamies\' own files';
     const c = checkRead(p, realHome());
     if (c.level === 'block') return `it ${c.reason.startsWith(p) ? c.reason.slice(p.length).trim() : c.reason}`.replace(/[.]$/, '');
     return '';
   }
-  const off = () => `File reading is off ("files" is false in settings.json), so nothing was read.`;
+  const off = () => `File reading is off ("files" is false in settings/privacy.json), so nothing was read.`;
   const notAsked = () => `I read ${userName}'s files only in a request they typed or spoke; this one came from the app, so nothing was read.`;
   /** This request's state: reads made, files he said no to. */
   let now = { key: null, reads: 0, declined: new Set() };
@@ -146,7 +146,8 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
   }
   /** The folder a tool works in: the one given (checked), else the current project. → real path. */
   function folder(dir, s) {
-    const at = dir ? given(dir, s) : s.project, r = real(at);
+    const at = dir ? given(dir, s) : s.project, old = oldPathLine(at, home), r = real(at);
+    if (old) throw new Error(old); // round 3, item 4: a place from before the move, named with the new one
     if (!r) throw new Error(`There's no folder ${tilde(at, home)}.`);
     const why = refusal(r, s);
     if (why) throw new Error(`I can't look in ${tilde(at, home)}: ${why}.`);
@@ -158,7 +159,8 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
   function which(p, s) {
     const t = String(p ?? '').trim();
     if (!t) throw new Error('Which file? Give its name or path.');
-    const at = given(t, s);
+    const at = given(t, s), old = oldPathLine(at, home);
+    if (old) throw new Error(old); // round 3, item 4
     if (/[\\/]/.test(t) || t.startsWith('~') || real(at)) {
       const r = real(at);
       if (!r) throw new Error(`There's no file ${tilde(at, home)}.`);

@@ -146,8 +146,8 @@ export function leftOut(item, ctx) {
   if (parts.some((x) => BACKUP.test(x))) return 'backup';
   if (parts.some((x) => SKIPPED.has(x))) return 'skipped';
   if (ctx.blocked.some(([kind, b]) => (kind === 'literal' ? p === b : inside(p, b)))) return 'blocked';
+  if (ctx.vault && inside(p, ctx.vault)) return 'vault'; // round 3, item 4: the vault is inside the root, so it comes first
   if (ctx.own.some((d) => inside(p, d))) return 'own';
-  if (ctx.vault && inside(p, ctx.vault)) return 'vault';
   if (ctx.leaveOut.some((d) => inside(p, d))) return 'yours';
   // A Keynote presentation ends in .key like a key file; its kind says which it is.
   if (!isKeynote(item) && checkRead(p, ctx.home).level === 'block') return 'secret';
@@ -253,8 +253,8 @@ export function createFind({ home = os.homedir(), settings = () => loadSettings(
     const h = real(home);
     return {
       home: h, drives,
-      blocked: blockedPaths(home, s.dir),
-      own: [real(s.dir), path.join(h, '.gg')],
+      blocked: blockedPaths(home),
+      own: [real(s.root), path.join(h, '.gg')], // round 3, item 4: the root and ~/.gg
       vault: s.vault ? real(s.vault) : '',
       leaveOut: (s.findLeaveOut ?? []).map((d) => real(d)),
       projects: [s.project, ...(s.projects ?? []).map((p) => p.dir)].filter(Boolean).map((d) => real(d)),

@@ -3473,6 +3473,39 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   byte-identical to round-2's on N and G; right again on a rerun of N and G), 40 requests. The bench on a real Venice
   model waits for the owner (a file he runs). Report `2026-12-08_1515_round-3-item-3-step-4-venice.md`.
 
+- **2026-12-08, round 3, item 4 built on `one-root` (not merged): settings in 8 files, one root `~/Roamies`**, as
+  planned (2026-12-07_1029) and answered (1 to 9). `paths.mjs` names every place (a test fails on any other); the 8
+  settings files (Venice's in `models.json`, `shapes.json` in `state`), one place per setting, faults file by file,
+  Roamies never writes one; requests refused before the move with the plan's line, nothing read from two places; old
+  paths refused naming the new one (`safety.mjs`); Mission Control's Settings → Files, one row per file; the shell's
+  logs and `stuck/` in `~/Roamies/records`; `ROAMIES_ROOT` for tests; `move-to-root.mjs` (dry run, archive read back,
+  move by renames, settings last, journal, `--restore` setting `~/Roamies` aside), rehearsed in homes built like his,
+  an interrupted move finished and one undone (`move-run`); guarantees 2, 7 and 11 as approved, on the branch only.
+  All 43 run tests on the fixed clock with waits, through the shared settings helper (`test/settingsfiles.mjs`).
+  test:all EXIT 0 three times in a row (209 tests, 2,565 to 2,567 s). Local bench 109 of 109 the same; Claude 55 of
+  63 at first (B5, N3, G0 new), sets B, N and G run again all right; what Claude is sent differs from `round-2`'s only
+  by the places' names. Waits for his dry run's output. Report `2026-12-08_2219_round-3-item-4-one-root.md`.
+- **2026-12-08/09, round 3, item 4: his answers, his dry run and his Venice bench** (the owner, 2026-12-08). His dry
+  run read right. On `one-root`: guarantee 12 says "never in a settings file"; spoken lines say "your models settings
+  file" (`spokenFiles`), the bubble and Mission Control the path; importing `sidekick.mjs` starts nothing, and run by
+  hand it starts only in a throwaway home (`startgate.mjs`, `startcheck.mjs`, `ROAMIES_SHELL=1` from the shell;
+  `startgate.test`); the dry run lists every top-level setting found and stops on one with no file to go to (replacing
+  choice 5). ci.yml's change shown to him (needed: `ROAMIES_ROOT` and the new places); he pushes. Claude's bench on
+  both branches, 02:25 to 02:46: 60 of 63 each, the same outcome on all 63 (an earlier pair ran while the Mac slept
+  and was set aside; LESSONS). His Venice bench (qwen-4-35b-a3b, low): 82 of 87, 60 of 63 on A to H and N (Claude 60,
+  Gemma 57); 1,024 tokens enough (highest 336). On `round-2`: W2/W3 fixed (a new block's title holding his times is
+  cut to its own words, `newBlockTitle`); Venice's tools proposed (the 14 and the six action tools, bench only:
+  `TOOLS=actions`, `wordings.mjs` on Venice; Gemma with the six: 40 of 89 must-not sentences took an action), his
+  bench file `venice-tools-bench.sh`. `test:all` EXIT 0 on `one-root`; local bench 109 of 109 the same. Round 3
+  summary in the report `2026-12-09_0515_round-3-item-4-answers-and-round-3-summary.md`.
+- **2026-12-09, Mission Control's new look (plan only).** Round 3 accepted. The owner's decision: the "side by side"
+  look replaces today's, with Space Grotesk and IBM Plex Mono bundled with their licences, nothing from the network
+  (NEW-LOOK.md). Plan: Jarvis's half and track from memory and the activity log's kinds only (`track.mjs`, fed inside
+  `logLine` and read once at start; kinds and counts, never a text), coming marks from the settings and today's plan
+  only; the card's states in the agreed focus order; the four groups under a top bar with tabs, every panel in its
+  place; guarantee 11 unchanged (`font-src 'self'`). Static pages, measured in WebKit: all 12 Now states fit 1180 × 820.
+  Report `2026-12-09_1030_mission-new-look-plan.md`; pages in `roamies-design/project/mission-new-look/`.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").

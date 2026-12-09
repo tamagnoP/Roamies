@@ -48,7 +48,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    in a request he typed or spoke ask where a file or folder is (`findany.mjs`, feature 40); it sends no name or path
    to any model, and leaves out the sandbox's blocked list, its own folders and ~/Library. It starts only its own fixed
    helpers: the macOS voice, the hands helper (`roamies-hands`, one run per command; feature 40's `find` and `reveal`
-   take their request on stdin), and the Python named in `settings.json` with the voice script shipped in the app, with
+   take their request on stdin), and the Python named in `settings/voice-and-persona.json` (`kokoro.python`) with the voice script shipped in the app, with
    text going in on a pipe only. That Python is used only if `kokoro.python` is an absolute path to an existing
    executable; it is started directly, never through a shell, with a fixed argument list, under `sandbox-exec` with
    network denied (`kokorovoice.mjs`). The voice script never writes or logs the text it is given, and its error
@@ -65,10 +65,12 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    git's own objects, through a temporary index removed after.
    The only files it
    writes are notes inside the Obsidian vault (`notes.mjs`; the daily note too, `daily.mjs`, written by code alone), where it can create and append, and change a note the owner names, once he has seen the change and said save; it never deletes one.
-   Roamies keeps the previous version of each note it changes in its own folder, `~/Documents/roamies-pi/note-versions`,
-   outside the vault, and never deletes it. It also writes its own files in `~/Documents/roamies-pi` (`state.json`, `shapes.json`, the
-   records in `log`, `pending.txt`, `settings.default.json`, and those versions), and, for a hand-off that can edit, a folder in the temporary folder made for it and
-   removed after it (pi's extension and its record). Questions nobody answered are kept in `state.json` under `pending`, never in the vault. It never writes `settings.json` after making it, and never reads `settings.default.json`.
+   Roamies keeps the previous version of each note it changes in its own folder, `~/Roamies/note-versions`, outside
+   the vault, and never deletes it. It writes its own files only in its one folder, `~/Roamies` (`state`, `memory`,
+   `conversations`, `records`, `pi` with the hand-off records and `pending.txt`, `reference`, and those versions), and,
+   for a hand-off that can edit, a folder in the temporary folder made for it and removed after it (pi's extension
+   and its record). Questions nobody answered are kept in `state/state.json` under `pending`, never in the vault. It
+   never writes a file in `~/Roamies/settings`, and never reads `reference`.
 3. **A hand-off that can edit is sent only after the owner says send, or yes to its spoken question.** Read-only
    hand-offs may send themselves after the `autoSendReadOnly` countdown. The exact prompt, folder and mode are always
    shown first. Heard hands-free (in an answer window), "send" or "send it" sends one that can edit; a yes from the yes
@@ -85,7 +87,8 @@ These are the reasons the fork exists. A change that weakens one needs the owner
 6. **`open` takes an app name only; `act_in_app` works the front app only.** Both limits live in `gateTools`.
    Showing a file in Finder (feature 40) is not `open`: only a file from the card that the owner picked, shown
    selected in Finder and never opened (`findany.mjs`, checked again by `checkReveal` in `safety.mjs`).
-7. **pi is never started in the folder that holds `settings.json`**, or in any folder containing it.
+7. **pi is never started in `~/Roamies` or in any folder inside it but `~/Roamies/pi/workspace`**, or in any folder
+   containing `~/Roamies`.
 8. **The microphone opens by itself only in an answer window** (`flow.mjs`): after the overlay has reported that
    Roamies has finished speaking, for `limits.answerWindowSeconds`, closed by the voice helper's own stop, the
    sidecar's timer, and the discarding of late phrases. Nothing heard in a question's answer window reaches the model
@@ -116,7 +119,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30). Forget, on a shape Jarvis
    learned (the same tab), takes that shape out of `shapes.json` after the page's confirmation; it sends nothing, makes
    no request and writes only `shapes.json`. The chooser, under Systems →
-   Models (feature 48): it sets which of the models listed in settings.json (`models.choices`) answers, and its
+   Models (feature 48): it sets which of the models listed in `settings/models.json` (`models.choices`) answers, and its
    thinking level (off, low, medium or high, up to `models.thinkingCeiling`), as the menu does; it writes only
    `state.json`, sends nothing and makes no request, and a model not listed there can't be chosen (the owner,
    2026-12-06). Claude's
@@ -132,7 +135,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    an address on its entry, checked before every request. The local model is reached only at `local.address` on
    127.0.0.1. Venice (feature 46) is reached by an API key only, at `https://api.venice.ai`, and only at `/api/v1/models` and
    `/api/v1/chat/completions`. The key is typed into a box the model never sees and kept in the macOS Keychain; it is
-   never in settings.json, a log, the ledger, or a request other than Venice's. Only a model that Venice's own list
+   never in a settings file, a log, the ledger, or a request other than Venice's. Only a model that Venice's own list
    marks private (`model_spec.privacy`) is used, checked before every request against a list read within the day; when
    that can't be checked, nothing is sent. Venice answers only when one of its models is the one chosen, never in place
    of another provider that failed, and never a request marked private, which goes to the local model alone. Adding an entry changes this guarantee and needs the owner's yes. Below the gate, a network guard in the
@@ -193,26 +196,30 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/modelchanges.mjs` | Ours (round 2, item 7). The rest of feature 39 on Claude's route: a change Claude chose to a to-do or the calendar gets the times his sentence holds (checks.mjs), a reminder its kind; two changes in one turn run neither; the wrapper and the request's end are in `sidekick.mjs`. |
 | `showcase/tauri/sidecar/checkin.mjs` | Ours. Feature 25: check-ins ("Is it done?") and deadlines at risk: when, the answers, what each does. |
 | `showcase/tauri/sidecar/store.mjs` | Upstream's storage (sessions, to-dos, memory). Marked edits of ours: `renameCommitment`, `makeCommitment`, `reminded` in `addCommitment`, and `doneAt` and `createdAt` in `listItems`. |
-| `showcase/tauri/sidecar/reference.mjs` | Ours. Writes `settings.default.json`; the start-up bubble for missing or unusable settings. |
+| `showcase/tauri/sidecar/reference.mjs` | Ours. Writes `~/Roamies/reference` (the defaults, one file per settings file); the start-up bubble for missing or unusable settings. |
+| `showcase/tauri/sidecar/paths.mjs` | Ours (round 3, item 4). Every place Roamies reads or writes of its own, under the one root `~/Roamies`; the 8 settings files and the settings each holds; the places from before the move and the lines naming them. |
+| `showcase/tauri/sidecar/move-to-root.mjs` | Ours (round 3, item 4). The move to `~/Roamies`, a script the owner runs with Roamies quit: `--dry-run`, the archive, the move, `--restore`. Never loaded by the sidecar. |
 | `showcase/tauri/sidecar/localvoice.mjs` | Ours. Spoken replies through `/usr/bin/say`. |
 | `showcase/tauri/sidecar/kokorovoice.mjs` | Ours. The natural voice: the Kokoro helper, its sandbox profile, the fallback to `say`. |
-| `showcase/tauri/sidecar/kokoro_server.py` | Ours. The helper's script, run with the Python named in `settings.json`. |
+| `showcase/tauri/sidecar/kokoro_server.py` | Ours. The helper's script, run with the Python named in `settings/voice-and-persona.json` (`kokoro.python`). |
 | `showcase/tauri/sidecar/persona.mjs` | Ours. The personality: a manner only, built by code from the `persona` setting. |
 | `showcase/tauri/sidecar/test/` | One test file per module, plain `node:assert`, no framework. |
 | `showcase/roamies/` | The overlay (character, bubbles), browser JavaScript drawn on a canvas. |
 | `showcase/onboarding/` | Setup guide (permissions, sign-in). The old settings panel is deleted (feature 21, part b): switches are in the tray menu. |
 | `showcase/tauri/src-tauri/` | Rust shell and the Swift helpers (voice, screen, app control). |
 
-Settings the owner edits live outside the repo, in `~/Documents/roamies-pi/settings.json`, read by `loadSettings`
-in `pi.mjs`. Add new settings there, with a default that keeps existing files working, and document them in
-`LOCAL-ONLY.md`.
+Settings the owner edits live outside the repo, in 8 files in `~/Roamies/settings` (round 3, item 4: `paths.mjs`
+`SETTINGS_FILES` says which setting is in which file), read by `loadSettings` in `pi.mjs`. Roamies never writes one.
+Add a new setting to `DEFAULTS` and to one file in `SETTINGS_FILES`, with a default that keeps existing files working,
+and document it in `LOCAL-ONLY.md`. A line that names a setting's file goes through `settingFile` (`paths.mjs`);
+`test/paths.test.mjs` fails on a path to Roamies' own files written anywhere but `paths.mjs`.
 
-**No setting has a value that lives only in code.** Every new setting goes into `settings.default.json` in the same
+**No setting has a value that lives only in code.** Every new setting goes into the reference files in the same
 commit: its default in `DEFAULTS` (or `LIMITS`, for a size, time or count) and its check in `CLEAN`, both in
 `pi.mjs`, which is all `loadSettings` and the reference file are built from. A guard or fixed fact that stays in
 code is shown under `reference` (`codeReference` in `pi.mjs`), generated from the constant itself. The sandbox's
 blocked list stays in code and no setting reaches it. `test/reference.test.mjs` fails if `loadSettings` reads a
-setting the reference file lacks, or if anything reads `settings.default.json`.
+setting the reference files lack, or if anything reads `~/Roamies/reference`.
 
 **A setting that protects something** (what leaves the Mac, what pi or Roamies may read or look at, the microphone,
 how long things are kept) goes on `PROTECTING` in `pi.mjs`, with its words in `SHOULD`: a wrong value in it refuses
@@ -322,8 +329,8 @@ The way of working from 2026-12-03 (the owner's decision; rounds replace the tes
 
 ## Do not
 
-- Read, change or delete anything in `~/Documents/roamies-pi`, the notes vault, `~/.pi` or `~/.gg`, except
-  when a test needs a throwaway copy in a temp folder.
+- Read, change or delete anything in `~/Roamies` (or, before his move, `~/Documents/roamies-pi` and
+  `~/.gg/sidekick`), the notes vault, `~/.pi` or `~/.gg`, except when a test needs a throwaway copy in a temp folder.
 - Start pi with a real task, or sign in to anything, without asking.
 - Change the model's prompt rules in `sidekick.mjs` beyond what the task needs.
 - Refactor, rename or reformat code the task does not require.

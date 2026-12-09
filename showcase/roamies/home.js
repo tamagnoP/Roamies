@@ -1,5 +1,5 @@
 // Local-only build: the character's home on the desktop. In its default and small sizes it rests at one fixed spot
-// (the "home" setting in ~/Documents/roamies-pi/settings.json) instead of popping up beside the pointer; agent.js asks
+// (the "home" setting in ~/Roamies/settings/voice-and-persona.json) instead of popping up beside the pointer; agent.js asks
 // here where that spot is. Only the rule lives in this file, so it can be tested without a screen (home.test.mjs).
 (() => {
   const R = (window.Roamie ??= {});
@@ -8,7 +8,7 @@
   // hands, ears and glow. EDGE: the closest a home given as coordinates may come (the body stays whole).
   const CORNER = { side: 2.4, top: 2.4, bottom: 1.9 }, EDGE = { side: 1.6, top: 1.8, bottom: 1.5 };
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
-  // For settings.default.json, which shows these to the owner (the sidecar's test checks its copy against them).
+  // For the reference files, which shows these to the owner (the sidecar's test checks its copy against them).
   R.homeFacts = { corners: CORNERS, corner: CORNER, edge: EDGE };
 
   /** The setting as written, made safe: one of the four corners, or { x, y } in screen points. Anything else is

@@ -1,9 +1,10 @@
 // The owner's queue, item 5 (2026-11-29): the tray menu's switches that protect something, and the shortcuts, moved
-// to settings.json (switches.mjs, pi.mjs, reference.mjs, sidekick.mjs, the setup guide, Mission Control).
+// to the settings files (switches.mjs, pi.mjs, reference.mjs, sidekick.mjs, the setup guide, Mission Control).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'roamies-switches-'));
@@ -16,10 +17,8 @@ const { buildPage } = await import('../mission.mjs');
 const settingsPage = (s) => buildPage('settings', s, 'values'); // round 3, item 5: Settings → As they are now
 const { writeChord } = await import('../platform.mjs');
 
-const dir = path.join(home, 'Documents', 'roamies-pi'), file = path.join(dir, 'settings.json');
-fs.mkdirSync(dir, { recursive: true });
 const made = settingsDefaults(home);
-const put = (o) => fs.writeFileSync(file, JSON.stringify(o));
+const put = (o) => writeSettings(home, o);
 const without = (...names) => Object.fromEntries(Object.entries(made).filter(([k]) => !names.includes(k)));
 
 // ---- 1. the settings: defaults, protecting, their words
@@ -48,7 +47,7 @@ if (process.platform === 'darwin') {
     const s = withKeys(k), [name] = Object.keys(k);
     assert.deepEqual(s.shortcuts[name], made.shortcuts[name], `${JSON.stringify(k)}: its default`);
     assert.equal(s.invalid.length, 1); assert.equal(s.invalid[0].name, `shortcuts.${name}`); assert.match(s.invalid[0].why, why);
-    assert.match(settingsNotice(home), new RegExp(`^settings\\.json has a value I can't use for: shortcuts\\.${name} \\(`));
+    assert.match(settingsNotice(home), new RegExp(`^settings/listening\\.json has a value I can't use for: shortcuts\\.${name} \\(`));
   }
   { const s = withKeys({ talk: ['control', 'shift'], typeToAsk: ['shift', 'control'] });
     assert.deepEqual(s.invalid, [{ name: 'shortcuts.typeToAsk', using: ['option', 'command'], why: 'it is the same pair as shortcuts.talk' }]);
@@ -56,7 +55,7 @@ if (process.platform === 'darwin') {
     assert.deepEqual(t.invalid, [{ name: 'shortcuts.typeToAsk', using: ['control', 'command'], why: 'it is the same pair as shortcuts.talk' }], 'its default is the talk pair: the first pair on offer that isn\'t'); }
   { const s = withKeys({ show: 'Control+Alt+KeyL' });
     assert.deepEqual(s.invalid, [{ name: 'shortcuts.list', using: 'Control+Alt+KeyS', why: 'it is the same as shortcuts.show' }], 'the later one is named; its own default is taken, so the first default free');
-    assert.equal(settingsNotice(home), 'settings.json has a value I can\'t use for: shortcuts.list (it is the same as shortcuts.show). I\'m using "Control+Alt+KeyS".');
+    assert.equal(settingsNotice(home), 'settings/listening.json has a value I can\'t use for: shortcuts.list (it is the same as shortcuts.show). I\'m using "Control+Alt+KeyS".');
     const t = withKeys({ show: 'Control+Alt+KeyJ', list: 'Control+Alt+KeyJ' });
     assert.deepEqual([t.shortcuts.show, t.shortcuts.list], ['Control+Alt+KeyJ', 'Control+Alt+KeyL'], 'its own default when it is free');
     const u = withKeys({ show: 'Control+Alt+KeyA', askAboutArea: 'Control+Alt+KeyL', list: 'Control+Alt+KeyL' });
@@ -75,11 +74,11 @@ const had = (o = {}) => ({ ...menuHad({}).switches, ...o });
 assert.deepEqual(menuHad({}), { switches: { allowActions: false, autoListenQuestions: false, muteWhileTalking: true, talkKeys: true }, keys: null }, 'sidekick.json\'s old defaults');
 assert.deepEqual(menuHad({ allowActions: true, autoListen: true, muteWhileTalking: false, voice: false, keys: { summon: 'Control+Alt+KeyJ' } }), { switches: { allowActions: true, autoListenQuestions: true, muteWhileTalking: false, talkKeys: false }, keys: { summon: 'Control+Alt+KeyJ' } });
 assert.deepEqual(menuHad(null).switches, menuHad({}).switches); assert.deepEqual(menuHad([1]).switches, menuHad({}).switches);
-assert.deepEqual(applied(null, had({ allowActions: true })), STRICT, 'settings.json can\'t be used: the strict side');
+assert.deepEqual(applied(null, had({ allowActions: true })), STRICT, 'the settings can\'t be used: the strict side');
 { const all = s0(...MOVED);
   assert.deepEqual(applied(all, had({ allowActions: true, autoListenQuestions: true, muteWhileTalking: false, talkKeys: true })), { allowActions: false, autoListenQuestions: false, muteWhileTalking: true, talkKeys: true }, 'on in the menu, off by default: off; mute off in the menu: on');
   assert.deepEqual(applied(all, had({ talkKeys: false })).talkKeys, false, 'talk keys off in the menu stays off');
-  assert.equal(movedLine(all), 'Four switches moved to settings.json, where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add them, the stricter value is used.'); }
+  assert.equal(movedLine(all), 'Four switches moved to the settings files (settings/privacy.json and settings/listening.json), where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add them, the stricter value is used.'); }
 { // written: his value, whatever the menu had
   const s = { ...s0(), allowActions: true, muteWhileTalking: false, talkKeys: false, autoListenQuestions: true };
   assert.deepEqual(applied(s, had()), { allowActions: true, autoListenQuestions: true, muteWhileTalking: false, talkKeys: false }); assert.equal(movedLine(s), ''); assert.deepEqual(undecided(s), []); }
@@ -90,7 +89,7 @@ assert.deepEqual(applied(null, had({ allowActions: true })), STRICT, 'settings.j
   assert.equal(applied({ ...s, autoListenQuestions: false }, had({ autoListenQuestions: true })).autoListenQuestions, false, 'it was on in the menu, off in the file: off');
   const t = { ...s0('talkKeys'), autoListenQuestions: true };
   assert.deepEqual(undecided(t), ['talkKeys']); assert.equal(applied(t, had()).autoListenQuestions, true);
-  assert.equal(movedLine(t), 'Four switches moved to settings.json, where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add talkKeys, the stricter value is used.');
+  assert.equal(movedLine(t), 'Four switches moved to the settings files (settings/privacy.json and settings/listening.json), where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add talkKeys, the stricter value is used.');
   assert.equal(applied(s0('autoListenQuestions'), had({ autoListenQuestions: true })).autoListenQuestions, false, 'not in the file: its default, off');
   assert.equal(applied({ ...s0(), autoListenQuestions: true }, had()).autoListenQuestions, true, 'the other three written: his value alone'); }
 { // the shortcuts: one he set before stays until he writes his own
@@ -105,8 +104,8 @@ assert.deepEqual(applied(null, had({ allowActions: true })), STRICT, 'settings.j
     assert.deepEqual(appliedKeys(part, { summon: 'Control+Alt+KeyQ', list: 'Control+Alt+KeyJ' }, opt), { ...def, summon: 'Control+Alt+KeyJ' }, 'written ones win; one set before that clashes with a written one: the default');
     assert.deepEqual(appliedKeys(lacks, { write: ['control', 'option'] }, opt).write, writeChord('darwin', ['control', 'option'], ['control', 'option']), 'type-to-ask never the talk pair');
   }
-  assert.equal(shortcutsLine(lacks), 'Your shortcuts moved to settings.json ("shortcuts"). Until you add them, the ones you set before are used.');
-  assert.equal(shortcutsLine({ ...made, missing: ['shortcuts.list', 'shortcuts.show'] }), 'Your shortcuts moved to settings.json ("shortcuts"). Until you add shortcuts.show and shortcuts.list, the ones you set before are used.');
+  assert.equal(shortcutsLine(lacks), 'Your shortcuts moved to settings/listening.json ("shortcuts"). Until you add them, the ones you set before are used.');
+  assert.equal(shortcutsLine({ ...made, missing: ['shortcuts.list', 'shortcuts.show'] }), 'Your shortcuts moved to settings/listening.json ("shortcuts"). Until you add shortcuts.show and shortcuts.list, the ones you set before are used.');
   assert.equal(shortcutsLine({ ...made, missing: [] }), '');
   for (const n of [...MOVED, 'shortcuts', 'shortcuts.talk']) assert.ok(spokenFor(n)); assert.ok(!spokenFor('sandbox'));
 }
@@ -114,20 +113,20 @@ assert.deepEqual(applied(null, had({ allowActions: true })), STRICT, 'settings.j
 // ---- 4. the start-up bubble, from a real file
 put(without(...MOVED, 'shortcuts'));
 assert.deepEqual(settingsNotice(home).split('\n'), [
-  'Four switches moved to settings.json, where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add them, the stricter value is used.',
-  'Your shortcuts moved to settings.json ("shortcuts"). Until you add them, the ones you set before are used.',
+  'Four switches moved to the settings files (settings/privacy.json and settings/listening.json), where only you change them: allowActions, autoListenQuestions, muteWhileTalking, talkKeys. Until you add them, the stricter value is used.',
+  'Your shortcuts moved to settings/listening.json ("shortcuts"). Until you add them, the ones you set before are used.',
 ], 'one line each, and no "doesn\'t have" line for them');
 put(made); assert.equal(settingsNotice(home), '', 'all in the file: nothing to say');
-assert.equal(removedNotice(['talkKeys'], home), 'talkKeys was taken out of settings.json, so the stricter of its default and what the menu had is used until you add it again.');
+assert.equal(removedNotice(['talkKeys'], home), 'talkKeys was taken out of settings/listening.json, so the stricter of its default and what the menu had is used until you add it again.');
 
 // ---- 5. Mission Control's Settings page: two boxes
 { const page = settingsPage({ settings: { rows: [] }, missing: [], switches: { undecided: ['allowActions', 'autoListenQuestions'], settings: [['allowActions', 'off'], ['talkKeys', 'on']], menu: [['Sound cues', 'on']] }, keys: [] });
   const boxes = page.columns.flat();
-  const inFile = boxes.find((b) => b.title === 'In settings.json'), inMenu = boxes.find((b) => b.title === 'In the menu');
+  const inFile = boxes.find((b) => b.title === 'In the settings files'), inMenu = boxes.find((b) => b.title === 'In the menu');
   assert.ok(inFile && inMenu && !boxes.some((b) => b.title === 'Switches'));
-  assert.equal(inFile.note, 'Not in settings.json yet: allowActions, autoListenQuestions. The stricter value is used until you add them.');
+  assert.equal(inFile.note, 'Not in their files yet: allowActions, autoListenQuestions. The stricter value is used until you add them.');
   assert.deepEqual(inFile.rows.map((r) => [r.k, r.v]), [['allowActions', 'off'], ['talkKeys', 'on']]); assert.ok(!inFile.actions && !inMenu.actions, 'shown only');
-  assert.match(settingsPage({ settings: { rows: [] }, missing: [], switches: { undecided: [], settings: [], menu: [] }, keys: [] }).columns.flat().find((b) => b.title === 'In settings.json').note, /^Changed only in settings\.json/); }
+  assert.match(settingsPage({ settings: { rows: [] }, missing: [], switches: { undecided: [], settings: [], menu: [] }, keys: [] }).columns.flat().find((b) => b.title === 'In the settings files').note, /^Changed only in the settings files/); }
 
 // ---- 6. the code: nothing else reads or writes the old switches; the menu greys them; old messages change nothing
 const side = fs.readFileSync(path.join(here, '..', 'sidekick.mjs'), 'utf8');
@@ -139,7 +138,7 @@ assert.deepEqual(REFUSED_MENU, ['actions', 'autolisten', 'mutetalk', 'voice']); 
 assert.match(side, /else if \(REFUSED_MENU\.includes\(id\)\) logLine\('switch_refused', \{ id \}\);/);
 assert.match(side, /else if \(REFUSED_GUIDE\.includes\(m\.type\)\) \{ logLine\('switch_refused', \{ id: m\.type \}\); obState\(\); \}/);
 for (const id of ['voice', 'mutetalk', 'autolisten', 'actions']) assert.match(side, new RegExp(`check\\('${id}', [^\\n]*, \\{ enabled: false \\}\\)`), `${id}: greyed`);
-assert.match(side, /\{ id: 'moved_head', label: 'Set in settings\.json', enabled: false \}/);
+assert.match(side, /\{ id: 'moved_head', label: 'Set in the settings files', enabled: false \}/);
 assert.match(side, /const moved = \(\) => \{ if \(trouble\(\)\) return \{ \.\.\.STRICT \}; try \{ return applied\(settingsNow\(\), config\.moved\?\.switches\); \} catch \{ return \{ \.\.\.STRICT \}; \} \};/, 'the strict side while the file can\'t be used');
 assert.match(side, /allowActions: \(\) => moved\(\)\.allowActions,/, 'the tools ask at each use');
 assert.match(side, /enabled: VOICE_OK && m\.talkKeys && voiceReady\(\), mute: m\.muteWhileTalking,/, 'the voice helper is told both');
@@ -147,16 +146,16 @@ assert.match(side, /sendSharing\(\); followMoved\(\); \}, 30_000\)/, 'and again 
 assert.match(side, /if \(now !== movedSent\) \{ movedSent = now; voiceConfig\(\); menu\(\); \}/);
 assert.match(side, /^voiceConfig\(\); followMoved\(\);/m, 'the first reading is taken at start, so an edit in the first 30 s is seen (the owner, 2026-11-30)');
 assert.match(side, /JSON\.stringify\(keys\(\)\) !== keysSent\)\) sendKeys\(\)/, 'shortcuts changed in the file reach the shell');
-assert.match(side, /'Voice is off\. To switch it on, set "talkKeys": true in settings\.json\.'/);
-assert.match(side, /switched OFF in settings\.json \("allowActions"; tell the user they can switch it on there if they want it\)/);
-assert.match(fs.readFileSync(path.join(here, '..', 'tools.mjs'), 'utf8'), /const actionsOff = 'File edits and commands are off in settings\.json \("allowActions"\)\. Tell the user they can switch them on there if they want this\.';/);
-assert.match(side, /Change "\$\{name\}" in settings\.json\./, 'a shortcut another app holds: the line names the setting');
+assert.match(side, /'Voice is off\. To switch it on, set "talkKeys": true in settings\/listening\.json\.'/);
+assert.match(side, /switched OFF in settings\/privacy\.json \("allowActions"; tell the user they can switch it on there if they want it\)/);
+assert.match(fs.readFileSync(path.join(here, '..', 'tools.mjs'), 'utf8'), /const actionsOff = 'File edits and commands are off in settings\/privacy\.json \("allowActions"\)\. Tell the user they can switch them on there if they want this\.';/);
+assert.match(side, /Change "\$\{name\}" in \$\{settingFile\(name\)\}\./, 'a shortcut another app holds: the line names the setting');
 // the setup guide: shows, sends nothing that would change them
 const guide = fs.readFileSync(path.join(here, '..', '..', '..', 'onboarding', 'onboarding.js'), 'utf8');
 assert.ok(!/set_actions|set_keys/.test(guide), 'the guide sends neither');
-assert.match(guide, /'Off\. To allow them, set "allowActions": true in settings\.json\.'/);
+assert.match(guide, /'Off\. To allow them, set "allowActions": true in settings\/privacy\.json\.'/);
 for (const n of ['shortcuts.talk', 'shortcuts.typeToAsk', 'shortcuts.show', 'shortcuts.askAboutArea']) assert.ok(guide.includes(`'${n}'`), `the guide names ${n}`);
 assert.ok(!/addEventListener\('keydown'[^]*?keys\.recording/.test(guide), 'no key recorder');
 
 fs.rmSync(home, { recursive: true, force: true });
-console.log('tray switches in settings.json tests: passed');
+console.log('tray switches in the settings files tests: passed');

@@ -11,9 +11,11 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { keepErr } from './keeperr.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const TOKEN = 'Sp'.repeat(16);
 const seen = [];
 const sp = http.createServer((req, res) => {
@@ -28,31 +30,31 @@ assert.notEqual(port, 3876, 'the stand-in is on a port of its own');
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'spport-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: String(port) };
-const dir = path.join(home, 'Documents', 'roamies-pi');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
+const P = runPlaces(home), dir = P.state;
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });
 fs.mkdirSync(dir, { recursive: true });
 const spDir = path.join(home, 'Library', 'Application Support', 'superProductivity'); fs.mkdirSync(spDir, { recursive: true });
 fs.writeFileSync(path.join(spDir, 'local-rest-api-token'), `${TOKEN}\n`, { mode: 0o600 });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 15; d.calendar.reviewAt = ''; d.briefings = {}; d.selfCheck && (d.selfCheck.on = false);
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, onboarded: true, onboardStep: 0, filesAsked: true, setupVersion: 2, replies: 'text' }));
+fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, onboarded: true, onboardStep: 0, filesAsked: true, setupVersion: 2, replies: 'text' }));
 
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 side.stdout.resume();
-const waitFor = async (ok, ms, what) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(200); assert.ok(ok(), what); };
+const waitFor = (ok, ms, what) => waitUntil(ok, ms, what);
 try {
   await waitFor(() => seen.some((r) => r.path === '/health'), 45_000, 'the sidecar asks the stand-in on its own port whether it is there');
   await waitFor(() => seen.some((r) => r.method === 'GET' && r.path === '/tasks'), 30_000, 'and reads the tasks there');
   assert.ok(seen.filter((r) => r.path !== '/health').every((r) => r.auth), 'with the token of the throwaway home');
   console.log(`  the stand-in on ${port} got ${seen.length} requests`);
 } finally {
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   sp.close();
 }
 console.log('the stand-in Super Productivity off the real port, the sidecar run: passed');

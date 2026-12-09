@@ -1,4 +1,4 @@
-// Local-only build: the never-look list. Apps named in "neverLook" in ~/Documents/roamies-pi/settings.json (password
+// Local-only build: the never-look list. Apps named in "neverLook" in ~/Roamies/settings/privacy.json (password
 // managers and Messages, unless the list says otherwise) are never captured, read or worked:
 //   - a screenshot or a read of that app, or of the front window when that app is in front, is refused;
 //   - a whole-screen screenshot is refused while any such app has a window open, since it could be in the picture;

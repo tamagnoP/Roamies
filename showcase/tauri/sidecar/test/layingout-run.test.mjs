@@ -22,11 +22,11 @@ import readline from 'node:readline';
 import { SHOW_CHOICES, layLine } from '../layingout.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 10 * 60_000) await sleep(left + 30_000); } // all four blocks on one day
-{ const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); if (m >= 3 * 60 + 50 && m < 4 * 60 + 10) await sleep((4 * 60 + 10 - m) * 60_000); } // away from the 04:00 day turn
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 
 const bodies = [];
 const server = http.createServer((req, res) => { let raw = ''; req.on('data', (d) => { raw += d; }).on('end', () => { bodies.push(raw); res.writeHead(500); res.end(); }); });
@@ -37,20 +37,20 @@ const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const record = path.join(tmp, 'hands.jsonl'), items = path.join(tmp, 'items.json');
 fs.writeFileSync(record, ''); fs.writeFileSync(items, '[]');
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: record, FIND_ITEMS: items };
-const dir = path.join(home, 'Documents', 'roamies-pi'), vault = path.join(home, 'Documents', 'roamies-vault');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+const P = runPlaces(home), dir = P.state, vault = path.join(P.vault);
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${server.address().port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.briefings = {}; d.selfCheck.on = false; // clock-driven, off (LESSONS.md)
   d.layingOut.minutesBefore = 1;
   d.limits.ownQuestionGapSeconds = 0; // round 3, item 1: its questions right after start-up (the gap is flow.test.mjs's)
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-const T = Date.now(), iso = new Date(T).toISOString();
+const T = clock.now(), iso = new Date(T).toISOString(); // the blocks at times from the fixed clock, which goes on at its normal pace
 const START = { c4: T - 5 * 60_000, c1: T + 100_000, c3: T + 130_000, c2: T + 200_000, c5: T + 290_000 };
 const TITLE = { c1: 'Grant budget', c2: 'Dr Lee', c3: 'Read Stringer', c4: 'Old talk', c5: 'Board slides' };
 const slot = (id) => ({ id: `k${id}`, at: iso, todo: id, title: TITLE[id], start: START[id], minutes: 30 });
@@ -61,12 +61,12 @@ fs.writeFileSync(path.join(vault, 'Sheet ideas.md'), 'See [[Tasks/Grant budget]]
 fs.writeFileSync(path.join(vault, 'Tasks', 'Board slides.md'), '# Board slides\n\n- note [[Slide notes]]\n'); fs.writeFileSync(path.join(vault, 'Slide notes.md'), 'Three slides.\n');
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true, actions: ['c4', 'c1', 'c3', 'c2', 'c5'].map(slot) }, taskPages: { c1: { name: 'Grant budget', title: 'Grant budget' }, c5: { name: 'Board slides', title: 'Board slides' } } }));
 const todo = (id, extra = {}) => ({ id, text: TITLE[id], due: null, createdAt: T, status: 'open', remindedAt: null, kind: 'commitment', ...extra });
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [todo('c1'), todo('c2', { private: true }), todo('c3'), todo('c4'), todo('c5')] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'voice' }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [todo('c1'), todo('c2', { private: true }), todo('c3'), todo('c4'), todo('c5')] }));
+fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'voice' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -75,7 +75,7 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text.replace(/, sir(?=[.!?])/g, ''));
 const spokeChars = (from) => page(from).filter((m) => m.kind === 'speech' && m.end && m.chars).map((m) => m.chars);
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const withSir = (line) => [line.length, line.replace(/\.$/, ', sir.').length, line.replace(/\?$/, ', sir?').length];
 const reveals = () => fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.args[0] === 'reveal');
@@ -89,7 +89,7 @@ async function typed(text) {
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // "Old talk" is under way: skipped at the first look
   await waitFor((t) => / laying_out_skipped \{"why":"started"\}\n/.test(t), 25_000, 'the block under way is skipped');
@@ -97,7 +97,7 @@ try {
   // he names "Read Stringer" (answered by code: a file search, no model)
   let from = await typed('where is Read Stringer.pdf?');
   await waitFor((t) => / find_file /.test(t), 10_000, 'the search');
-  await sleep(1500);
+  await log.settled();
 
   // "Grant budget": one line, the count, and the offer
   from = out.length;
@@ -106,7 +106,7 @@ try {
   const line = layLine({ title: 'Grant budget', start: START.c1, notes: 2 });
   assert.equal(q.placeholder.split('\n')[0].replace(/, sir(?=[.!?])/g, ''), line.shown);
   assert.deepEqual(q.choices, [...SHOW_CHOICES]);
-  assert.ok(Date.now() < START.c1 && Date.now() >= START.c1 - 60_000 - 1000, 'within the minute before it starts');
+  assert.ok(clock.now() < START.c1 && clock.now() >= START.c1 - 60_000 - 1000, 'within the minute before it starts');
   await waitFor(() => spokeChars(from).length > 0, 15_000, 'the line spoken');
   assert.ok(Math.abs(spokeChars(from)[0] - line.said.length) <= 8, `spoken in full (${spokeChars(from)} for ${line.said.length}; the form of address and the sentence joins aside)`);
   await log.has(/ laying_out \{"notes":2\}\n/);
@@ -143,8 +143,8 @@ try {
   from = out.length;
   await waitFor(() => page(from).some((m) => m.kind === 'ask' && /^Board slides starts at/.test(m.placeholder ?? '')), 120_000, 'the Board slides line');
   const bq = page(from).find((m) => m.kind === 'ask' && /^Board slides starts at/.test(m.placeholder ?? ''));
-  await waitFor(() => page(from).some((m) => m.kind === 'cancel_ask' && m.id === bq.id), START.c5 - Date.now() + 8000, 'the question closed at the start');
-  assert.ok(Date.now() >= START.c5 - 500, 'not before the block starts');
+  await waitFor(() => page(from).some((m) => m.kind === 'cancel_ask' && m.id === bq.id), START.c5 - clock.now() + 8000, 'the question closed at the start');
+  assert.ok(clock.now() >= START.c5 - 500, 'not before the block starts');
   await waitFor((t) => / laying_out_show \{"show":false,"closed":"started"\}\n/.test(t), 3000, 'logged');
   assert.ok(!page(from).some((m) => m.kind === 'found' && m.rows), 'no card');
 
@@ -158,7 +158,7 @@ try {
   assert.equal(bodies.length, 0, 'nothing sent to a model');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   server.close();
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

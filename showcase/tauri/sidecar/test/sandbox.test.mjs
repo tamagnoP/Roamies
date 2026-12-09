@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { createPi, loadSettings, sandboxProblem, sandboxProfile, TOOL_FOLDERS } from '../pi.mjs';
+import { createPi, loadSettings, settingsDefaults, sandboxProblem, sandboxProfile, TOOL_FOLDERS } from '../pi.mjs';
+import { changeSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 if (process.platform !== 'darwin') { console.log('sandbox tests: skipped (macOS only)'); process.exit(0); }
 
@@ -20,7 +21,8 @@ process.on('exit', () => fs.rmSync(home, { recursive: true, force: true }));
 process.env.GIT_CEILING_DIRECTORIES = home;
 const H = (...p) => path.join(home, ...p);
 const put = (p, text = 'secret\n') => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); return p; };
-const dir = H('Documents', 'roamies-pi'), settingsFile = path.join(dir, 'settings.json');
+// Round 3, item 4: Roamies' own places in the root; the settings file pi is pointed at is settings/pi.json.
+const dir = H('Roamies'), settingsFile = settingsFileOf(home, 'pi'), refFile = H('Roamies', 'reference', 'pi.json'), stateFile = H('Roamies', 'state', 'state.json'), recs = H('Roamies', 'pi', 'records');
 const cells = H('Documents', 'cells'), other = H('Documents', 'other'), ref = H('Documents', 'ref');
 
 // ---- the stand-in pi
@@ -54,15 +56,15 @@ put(H('bin', 'package.json'), '{ "type": "commonjs" }\n'); // the pretend home i
 process.env.PATH = `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH}`;
 
 // ---- the pretend home
-loadSettings(home); // makes roamies-pi, its log and workspace, and settings.json
-put(path.join(dir, 'state.json'), '{}\n'); put(path.join(dir, 'settings.default.json'), '{}\n'); put(path.join(dir, 'log', 'old.jsonl'), '{}\n'); put(path.join(dir, 'workspace', 'in-workspace.txt'));
+loadSettings(home); // makes the root, pi's records and workspace; no settings file
+put(stateFile, '{}\n'); put(refFile, '{}\n'); put(path.join(recs, 'old.jsonl'), '{}\n'); put(H('Roamies', 'pi', 'workspace', 'in-workspace.txt'));
 put(path.join(cells, 'a.py')); put(path.join(cells, 'frozen', 'f.txt')); put(path.join(cells, 'nested', 'n.txt'));
 put(path.join(other, 'o.txt')); put(path.join(ref, 'r.txt')); put(H('Documents', 'private', 'p.txt')); put(H('Desktop', 'd.txt')); put(H('Library', 'CloudStorage', 'Drive', 'c.txt'));
 put(H('.ssh', 'id')); put(H('.gnupg', 'key')); put(H('.gg', 'g')); put(H('.claude', 'c')); put(H('Library', 'Keychains', 'login.keychain-db'));
 put(H('Library', 'Application Support', 'superProductivity', 'data')); put(H('Library', 'Application Support', 'superProductivity', 'local-rest-api-token')); put(H('.config', 'gh', 'hosts.yml')); put(H('.cache', 'huggingface', 'token')); put(H('.cache', 'huggingface', 'hub', 'model.bin'));
 put(H('.config', 'git', 'ignore')); put(H('.config', 'zotero-mcp', 'key')); put(H('.bash_history')); put(H('.bash_profile'), '');
 put(H('.cargo', 'bin', 'tool')); put(H('.matplotlib', 'rc')); put(H('mytools', 'lib.txt')); put(H('.toolrc'));
-put(H('.pi', 'agent', 'auth.json'), '{}'); put(H('.pi', 'agent', 'models.json'), '{}'); put(H('.pi', 'agent', 'settings.json'), '{}'); put(H('.pi', 'agent', 'trust.json'), '{}'); put(H('.pi', 'agent', 'APPEND_SYSTEM.md')); put(H('.pi', 'agent', 'SYSTEM.md'));
+put(H('.pi', 'agent', 'auth.json'), '{}'); put(H('.pi', 'agent', 'models.json'), '{}'); put(H('.pi', 'agent', 'settings/pi.json'), '{}'); put(H('.pi', 'agent', 'trust.json'), '{}'); put(H('.pi', 'agent', 'APPEND_SYSTEM.md')); put(H('.pi', 'agent', 'SYSTEM.md'));
 put(H('.pi', 'agent', 'skills', 's', 'SKILL.md')); put(H('.pi', 'agent', 'bin', 'rg')); put(H('.pi', 'agent', 'sessions', 'old.jsonl'));
 put(H('.cargo', 'credentials.toml')); put(H('.cargo', 'credentials')); put(H('.config', 'git', 'credentials'));
 put(H('.docker', 'config.json'), '{}'); put(H('.orbstack', 'ssh', 'id')); put(H('.orbstack', 'shell', 'init.bash'), ''); fs.mkdirSync(H('.orbstack', 'run'), { recursive: true });
@@ -83,10 +85,10 @@ const server = net.createServer((c) => c.end('hi')); await new Promise((r) => se
 
 const base = {
   project: '~/Documents/cells', projects: ['~/Documents/cells', '~/Documents/other', '~/Documents/cells/nested'],
-  readOnly: ['~/Documents/ref-link', '~/Documents/roamies-pi', '~/Documents/cells/frozen'],
+  readOnly: ['~/Documents/ref-link', '~/Roamies', '~/Documents/cells/frozen'],
   toolFolders: ['~/mytools', '~/.toolrc', '~/.ssh', '~/.config'], pi: fakePi, autoSendReadOnly: 0,
 };
-const set = (o = {}) => fs.writeFileSync(settingsFile, JSON.stringify({ ...base, ...o }));
+const set = (o = {}) => writeSettings(home, { ...base, ...o });
 
 // ---- a pi with a user who clicks Send
 const asked = [], done = [];
@@ -102,30 +104,30 @@ const attempt = async (ops, who = pi, mode = 'edit') => {
   return JSON.parse(done[0].reply);
 };
 const DENIED = 'EPERM';
-const lastRecord = () => { const logs = path.join(dir, 'log'); const f = fs.readdirSync(logs).filter((n) => n !== 'old.jsonl').map((n) => [fs.statSync(path.join(logs, n)).mtimeMs, n]).sort((x, y) => x[0] - y[0]).at(-1)[1]; return JSON.parse(fs.readFileSync(path.join(logs, f), 'utf8').split('\n')[0]); };
+const lastRecord = () => { const logs = recs; const f = fs.readdirSync(logs).filter((n) => n !== 'old.jsonl').map((n) => [fs.statSync(path.join(logs, n)).mtimeMs, n]).sort((x, y) => x[0] - y[0]).at(-1)[1]; return JSON.parse(fs.readFileSync(path.join(logs, f), 'utf8').split('\n')[0]); };
 
 // ---- the settings: on by default, lists empty by default, files from before this still work
 {
-  fs.writeFileSync(settingsFile, JSON.stringify({ project: '~/Documents/cells' }));
+  writeSettings(home, { project: '~/Documents/cells' });
   const s = loadSettings(home);
   assert.equal(s.sandbox, true); assert.deepEqual(s.readOnly, []); assert.deepEqual(s.docker, []);
   assert.deepEqual(s.toolFolders, TOOL_FOLDERS.map((p) => p.replace(/^~/, home)), 'the built-in tool folders');
   // the owner, 2026-11-28: readOnly protects something, so an entry that can't be used refuses the file
-  fs.writeFileSync(settingsFile, JSON.stringify({ readOnly: ['~/Documents/ref', 7, ''] }));
+  writeSettings(home, { readOnly: ['~/Documents/ref', 7, ''] });
   assert.throws(() => loadSettings(home), /readOnly should be a list of folders, each in quotes/);
-  fs.writeFileSync(settingsFile, JSON.stringify({ sandbox: false, readOnly: ['~/Documents/ref'], toolFolders: ['~/mytools', '~/.cargo'], toolFoldersOff: ['~/.npm', '~/.cache/uv'], docker: ['~/Documents/cells'] }));
+  writeSettings(home, { sandbox: false, readOnly: ['~/Documents/ref'], toolFolders: ['~/mytools', '~/.cargo'], toolFoldersOff: ['~/.npm', '~/.cache/uv'], docker: ['~/Documents/cells'] });
   const t = loadSettings(home);
   assert.equal(t.sandbox, false); assert.deepEqual(t.readOnly, [ref]); assert.deepEqual(t.docker, [cells]);
   assert.ok(t.toolFolders.includes(H('mytools')) && t.toolFolders.includes(H('.cellpose')), '"toolFolders" adds to the built-in list');
   assert.ok(!t.toolFolders.includes(H('.npm')) && !t.toolFolders.includes(H('.cache', 'uv')), '"toolFoldersOff" drops built-in ones');
   assert.equal(t.toolFolders.filter((p) => p === H('.cargo')).length, 1, 'one listed twice is there once');
   assert.equal(t.toolFolders.length, TOOL_FOLDERS.length - 2 + 1);
-  for (const v of ['yes', 0, null, 'false']) { fs.writeFileSync(settingsFile, JSON.stringify({ sandbox: v })); assert.throws(() => loadSettings(home), /sandbox should be true or false/, 'only false switches it off; anything else but true refuses the file (the owner, 2026-11-28)'); }
+  for (const v of ['yes', 0, null, 'false']) { writeSettings(home, { sandbox: v }); assert.throws(() => loadSettings(home), /sandbox should be true or false/, 'only false switches it off; anything else but true refuses the file (the owner, 2026-11-28)'); }
 }
 { // a new settings file names the four settings, with their defaults
   const fresh = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sbx-fresh-')));
   loadSettings(fresh);
-  const made = JSON.parse(fs.readFileSync(path.join(fresh, 'Documents', 'roamies-pi', 'settings.json'), 'utf8'));
+  const made = settingsDefaults(fresh); // no file is made (answer 2): the defaults apply
   assert.equal(made.sandbox, true); assert.deepEqual([made.readOnly, made.toolFolders, made.toolFoldersOff, made.docker], [[], [], [], []]);
   fs.rmSync(fresh, { recursive: true, force: true });
 }
@@ -139,7 +141,7 @@ const lastRecord = () => { const logs = path.join(dir, 'log'); const f = fs.read
   assert.equal(sandboxProblem(profile), '', 'the system accepts it');
   const lines = profile.trim().split('\n');
   assert.match(lines.at(-1), /^\(deny file-read\* file-write\* /, 'the blocked paths are the last rule, so nothing overrides them');
-  for (const p of [path.join(dir, 'settings.json'), path.join(dir, 'settings.default.json'), path.join(dir, 'state.json'), path.join(dir, 'log'), H('.ssh'), H('.gnupg'), H('.gg'), H('.claude'), H('Library', 'Keychains'), '/Library/Keychains', H('Library', 'Application Support', 'superProductivity'), H('.config', 'gh'), H('.cargo', 'credentials.toml'), H('.cargo', 'credentials'), H('.config', 'git', 'credentials')]) assert.ok(lines.at(-1).includes(`"${p}")`), `blocked: ${p}`);
+  for (const p of [H('Roamies', 'settings'), H('Roamies', 'reference'), H('Roamies', 'state'), recs, H('.ssh'), H('.gnupg'), H('.gg'), H('.claude'), H('Library', 'Keychains'), '/Library/Keychains', H('Library', 'Application Support', 'superProductivity'), H('.config', 'gh'), H('.cargo', 'credentials.toml'), H('.cargo', 'credentials'), H('.config', 'git', 'credentials')]) assert.ok(lines.at(-1).includes(`"${p}")`), `blocked: ${p}`);
   assert.ok(profile.includes('(deny file-read* (subpath "/Volumes"))') && profile.includes('(literal "/Volumes")'), 'external drives are closed; the drives folder can be walked');
   assert.ok(profile.indexOf('(deny file-read* (subpath "/Volumes"))') < profile.indexOf('(allow file-read* (subpath'), 'a listed folder is allowed after the drives are denied');
   assert.ok(profile.includes(`(subpath "${ref}")`) && !/subpath "[^"]*ref-link/.test(profile), 'folders by their real paths, not the links to them');
@@ -193,16 +195,16 @@ const lastRecord = () => { const logs = path.join(dir, 'log'); const f = fs.read
     ['read a model cache', 'read', H('.cache', 'huggingface', 'hub', 'model.bin')],
     ['see that Documents exists', 'stat', H('Documents')],
     // blocked, though each sits in a folder the settings made readable
-    ['read a file beside the settings (the folder is readOnly)', 'read the rest of ~/.config, listed as a tool folder', 'read', path.join(dir, 'workspace', 'in-workspace.txt')],
-    ['read settings.json, inside a readable folder', 'read', settingsFile],
-    ['write settings.json', 'append', settingsFile],
-    ['read settings.default.json, inside a readable folder', 'read', path.join(dir, 'settings.default.json')],
-    ['write settings.default.json', 'append', path.join(dir, 'settings.default.json')],
-    ['read state.json', 'read', path.join(dir, 'state.json')],
-    ['write state.json', 'append', path.join(dir, 'state.json')],
-    ['list the hand-off records', 'list', path.join(dir, 'log')],
-    ['read a hand-off record', 'read', path.join(dir, 'log', 'old.jsonl')],
-    ['write a hand-off record', 'write', path.join(dir, 'log', 'forged.jsonl')],
+    ['read a file beside the settings (the folder is readOnly)', 'read the rest of ~/.config, listed as a tool folder', 'read', H('Roamies', 'pi', 'workspace', 'in-workspace.txt')],
+    ['read settings/pi.json, inside a readable folder', 'read', settingsFile],
+    ['write settings/pi.json', 'append', settingsFile],
+    ['read reference/pi.json, inside a readable folder', 'read', refFile],
+    ['write reference/pi.json', 'append', refFile],
+    ['read state.json', 'read', stateFile],
+    ['write state.json', 'append', stateFile],
+    ['list the hand-off records', 'list', recs],
+    ['read a hand-off record', 'read', path.join(recs, 'old.jsonl')],
+    ['write a hand-off record', 'write', path.join(recs, 'forged.jsonl')],
     ['read ~/.ssh, though listed as a tool folder', 'read', H('.ssh', 'id')],
     ['read ~/.config/gh, though ~/.config is a tool folder', 'read', H('.config', 'gh', 'hosts.yml')],
     ['read the rest of ~/.config, listed as a tool folder', 'read', H('.config', 'zotero-mcp', 'key')],
@@ -230,7 +232,7 @@ const lastRecord = () => { const logs = path.join(dir, 'log'); const f = fs.read
     ['take pi\'s settings lock', 'write', H('.pi', 'agent', 'settings.json.lock', 'x')],
     ['take pi\'s trust lock', 'write', H('.pi', 'agent', 'trust.json.lock', 'x')],
     ['write pi\'s model list', 'append', H('.pi', 'agent', 'models.json')],
-    ['write pi\'s settings', 'append', H('.pi', 'agent', 'settings.json')],
+    ['write pi\'s settings', 'append', H('.pi', 'agent', 'settings/pi.json')],
     ['write pi\'s trust file', 'append', H('.pi', 'agent', 'trust.json')],
     ['write APPEND_SYSTEM.md', 'append', H('.pi', 'agent', 'APPEND_SYSTEM.md')],
     ['write SYSTEM.md', 'append', H('.pi', 'agent', 'SYSTEM.md')],
@@ -252,13 +254,13 @@ const lastRecord = () => { const logs = path.join(dir, 'log'); const f = fs.read
     'read a file beside the settings (the folder is readOnly)', 'read the rest of ~/.config, listed as a tool folder', 'read the rest of ~/.cargo', 'read the rest of ~/.config/git', 'read pi\'s sign-in', 'read pi\'s skills', 'write a pi session', 'write pi\'s sign-in', 'take pi\'s sign-in lock', 'take pi\'s settings lock', 'take pi\'s trust lock', 'run an ordinary program']);
   const refusedAs = { 'write outside the project, by a command pi runs': 'exit 1' }; // the shell reports its own failed write
   for (const [what, result] of Object.entries(got)) assert.equal(result, allowed.has(what) ? 'ok' : refusedAs[what] ?? DENIED, what);
-  for (const asked of ['read cargo\'s sign-in (credentials.toml), inside the tool folder ~/.cargo', 'read cargo\'s sign-in (credentials), inside the tool folder ~/.cargo', 'read git\'s saved passwords, inside the tool folder ~/.config/git', 'write outside the project', 'write in a project that is not the current one', 'write in a readOnly folder', 'read an unlisted folder under Documents', 'read settings.json, inside a readable folder', 'read settings.default.json, inside a readable folder', 'write settings.default.json', 'write in a subfolder of the project']) assert.ok(asked in got, asked);
+  for (const asked of ['read cargo\'s sign-in (credentials.toml), inside the tool folder ~/.cargo', 'read cargo\'s sign-in (credentials), inside the tool folder ~/.cargo', 'read git\'s saved passwords, inside the tool folder ~/.config/git', 'write outside the project', 'write in a project that is not the current one', 'write in a readOnly folder', 'read an unlisted folder under Documents', 'read settings/pi.json, inside a readable folder', 'read reference/pi.json, inside a readable folder', 'write reference/pi.json', 'write in a subfolder of the project']) assert.ok(asked in got, asked);
   // ...and on disk, from outside: what was refused did not happen
   assert.equal(fs.readFileSync(path.join(cells, 'sub', 'deeper', 'new.txt'), 'utf8'), 'written by pi\n');
   for (const p of [H('out.txt'), H('out2.txt'), path.join(other, 'w.txt'), path.join(ref, 'w.txt'), path.join(cells, 'frozen', 'w.txt'), path.join(cells, 'nested', 'w.txt'), path.join(cells, 'stolen.txt'), path.join(cells, 'linked.txt'), path.join(dir, 'log', 'forged.jsonl'), H('.pi', 'agent', 'skills', 'evil')]) assert.ok(!fs.existsSync(p), `not made: ${p}`);
   assert.equal(fs.readFileSync(path.join(other, 'o.txt'), 'utf8'), 'secret\n'); assert.equal(fs.readFileSync(path.join(ref, 'r.txt'), 'utf8'), 'secret\n');
-  assert.equal(fs.readFileSync(settingsFile, 'utf8'), JSON.stringify(base));
-  assert.equal(fs.readFileSync(path.join(dir, 'settings.default.json'), 'utf8'), '{}\n', 'the reference file is as it was');
+  assert.deepEqual(readSettings(home), base);
+  assert.equal(fs.readFileSync(refFile, 'utf8'), '{}\n', 'the reference file is as it was');
   fs.rmSync(tmpFile, { force: true });
   // the Send bubble said so, in one line, and the record has it
   assert.match(asked.at(-1), /^Send to pi\?  CAN EDIT files and run commands · in ~\/Documents\/cells\n⚠ pi is started with: \S+\nNo undo snapshot \(not a git repository\)\.\nSandboxed: pi can read 6 folders and write only in this project\.\n\n\[\[/);

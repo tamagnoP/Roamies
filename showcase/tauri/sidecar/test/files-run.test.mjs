@@ -16,11 +16,12 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { runPlaces } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 // Midnight would start a new day mid-run (a second evening briefing, a day turn): a run that would cross it waits.
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 4 * 60_000) await sleep(left + 30_000); }
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'files-run-')));
 const dump = fs.mkdtempSync(path.join(os.tmpdir(), 'files-run-dump-'));
 process.env.DUMP = dump; process.env.DRAW = '1';
@@ -28,28 +29,27 @@ process.env.TOOLS = JSON.stringify([['read_file', { path: 'segment.py' }], ['rea
 const { startModel } = await import('../bench/fake-model.mjs');
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r) });
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
-fs.mkdirSync(path.join(home, 'Documents', 'roamies-pi'), { recursive: true });
+const P = runPlaces(home);
 fs.mkdirSync(path.join(home, 'Projects', 'thesis', 'src'), { recursive: true });
 fs.writeFileSync(path.join(home, 'Projects', 'thesis', 'segment.py'), 'def segment(image):\n    threshold = 0.61803\n    return image > threshold\n');
 fs.writeFileSync(path.join(home, 'Projects', 'thesis', 'src', 'dataLoader.py'), 'def load(path):\n    return open(path).read()  # loader-marker-42\n');
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${model.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = '';
   d.project = '~/Projects/thesis'; d.projects = ['~/Projects/thesis']; d.briefings = { evening: '00:00' }; d.briefingWords = 'worded'; // worded by the model: a request the app makes (the owner's second queue, item 4: "plain" makes none)
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-fs.writeFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
+fs.writeFileSync(P.stateFile, JSON.stringify({ calendar: { started: true, adopt: true } }));
+fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
 
 const out = [];
 let side = null;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push({ at: Date.now(), m });
@@ -57,9 +57,9 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 });
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
-const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
+const ledger = ledgerOf(P.records);
 /** What the provider was sent as tool results, in order. */
 const results = () => fs.readdirSync(dump).sort().flatMap((f) => { const m = JSON.parse(fs.readFileSync(path.join(dump, f), 'utf8')).at(-1); return Array.isArray(m?.content) ? m.content.filter((p) => p.type === 'tool_result').map((p) => (typeof p.content === 'string' ? p.content : (p.content ?? []).map((x) => x.text ?? '').join(''))) : []; });
 async function typed(text) {
@@ -71,7 +71,7 @@ async function typed(text) {
 const replied = (from) => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'done');
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // the evening briefing: a request the app makes; its read_file is refused, nothing read or counted
   await waitFor((t) => / briefing \{"kind":"evening"\}/.test(t), 70_000, 'the evening briefing');
@@ -79,7 +79,7 @@ try {
   assert.match(results()[0], /only in a request they typed or spoke; this one came from the app, so nothing was read/);
   assert.doesNotMatch(results()[0], /0\.61803/);
   assert.equal((await ledger.has((l) => l.kind === 'briefing', 'the briefing\'s ledger line', 20_000)).fileTexts, 0);
-  await sleep(1500);
+  await log.settled();
 
   // "Read segment.py": his words name it: read, no bubble; its text to the provider; one file text in the ledger
   let from = out.length;
@@ -119,7 +119,7 @@ try {
   console.log('file reading, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  try { side?.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   model.close();
   fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(dump, { recursive: true, force: true });
 }

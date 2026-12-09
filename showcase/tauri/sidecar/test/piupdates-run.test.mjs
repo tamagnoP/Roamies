@@ -20,10 +20,11 @@ import readline from 'node:readline';
 import { answerFor } from './mask-script.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 4 * 60_000) await sleep(left + 30_000); }
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const GIT = '/usr/bin/git';
 const SECRETS = ['pip install', 'rm old.csv', 'curl', 'git push', 'tidy.py', 'csv-marker-3', 'cfg-marker-5', 'report-marker-8', 'https://example.com', 'Halyard', 'halyard'];
 
@@ -96,8 +97,8 @@ async function run(route) {
   const port = server.address().port;
 
   // ---- the throwaway home and project (a git repository, every file committed)
-  const dir = path.join(home, 'Documents', 'roamies-pi'), project = path.join(home, 'Projects', 'halyard');
-  fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(project, { recursive: true });
+  const P = runPlaces(home), dir = P.state, project = path.join(home, 'Projects', 'halyard');
+  fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(project, { recursive: true });
   for (const [f, t] of [['results.csv', 'a,b\ncsv-marker-3\n'], ['config.yaml', 'a\n'], ['old.csv', 'x\n'], ['scratch.txt', 'y\n'], ['tidy.py', 'import os\n']]) fs.writeFileSync(path.join(project, f), t);
   const git = (...a) => execFileSync(GIT, ['-c', 'user.name=T', '-c', 'user.email=t@localhost', ...a], { cwd: project, stdio: 'ignore' });
   git('init', '-q'); git('add', '.'); git('commit', '-q', '-m', 'start');
@@ -105,20 +106,20 @@ async function run(route) {
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
     import { AuthStorage } from '@kenkaiiii/gg-core';
-    import { settingsDefaults } from './pi.mjs';
+    import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
     await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${port}' });
     const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
     d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = '';
     d.project = '~/Projects/halyard'; d.projects = ['~/Projects/halyard']; d.pi = ${JSON.stringify(fakePi)}; d.sandbox = false; d.progressSeconds = 1;
     d.mask.projects = ['Halyard'];
-    fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+    writeSettings(os.homedir(), d);
   `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-  fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'voice' }));
+  fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'voice' }));
 
   const out = [];
   const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-  const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+  const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
   readline.createInterface({ input: side.stdout }).on('line', (l) => {
     let m; try { m = JSON.parse(l); } catch { return; }
     out.push({ at: Date.now(), m });
@@ -126,9 +127,9 @@ async function run(route) {
   });
   const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
   const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
-  const log = activityLog(path.join(home, '.gg', 'sidekick'));
+  const log = activityLog(P.records);
   const waitFor = (ok, ms, what) => log.waitFor(ok, ms, `${route}: ${what}`);
-  const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
+  const ledger = ledgerOf(P.records);
   const sent = () => (route === 'cc' ? (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean) : []) : bodies);
   const isMain = (raw) => (route === 'cc' ? JSON.parse(raw).tools.length > 0 : (JSON.parse(raw).tools ?? []).length > 0);
   async function typed(text) {
@@ -139,7 +140,7 @@ async function run(route) {
   }
   let timer = null;
   try {
-    await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+    await started(log, tell); beat(); timer = setInterval(beat, 1000);
     let from = out.length;
     await typed('Write the Halyard report from results.csv');
     await waitFor(() => page(from).some((m) => m.kind === 'ask' && /^Send to pi\?/.test(m.placeholder ?? '')), 20_000, 'the Send bubble');
@@ -201,7 +202,7 @@ async function run(route) {
     console.log(`  ${route}: ${updateLines.length} updates (${updateLines.map((u) => `${u.how} ${u.ms} ms`).join(', ')}), the summary ${sl.ms} ms; characters sent: updates and summary ${sizes(sideBodies).join(', ')}; a main chat request ${sizes(sent().filter(isMain)).at(-1)}`);
   } finally {
     clearInterval(timer);
-    try { side.kill('SIGKILL'); } catch { /* gone */ }
+    await stopSidecar(side);
     server.close();
     fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // the killed sidecar's voice may still be writing its audio files
   }

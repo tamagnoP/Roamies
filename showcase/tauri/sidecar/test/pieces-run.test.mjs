@@ -14,9 +14,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 
 async function standIn() {
   const bodies = [];
@@ -57,25 +59,25 @@ const bin = path.join(home, 'bin'), opened = path.join(tmp, 'opened.txt'); fs.mk
 fs.writeFileSync(path.join(bin, 'open'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${opened}'\n`, { mode: 0o755 });
 const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const anthropic = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi'), sideDir = path.join(home, '.gg', 'sidekick');
-fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(path.join(dir, 'log'), { recursive: true });
+const P = runPlaces(home), dir = P.state, sideDir = P.records;
+fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(P.piRecords, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.talkKeys = false; d.briefings = {}; // clock-driven, off (LESSONS.md)
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false;
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
-fs.writeFileSync(path.join(sideDir, 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c1', text: 'Thesis chapter 2', status: 'open', kind: 'commitment', createdAt: Date.now() }] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [{ id: 'c1', text: 'Thesis chapter 2', status: 'open', kind: 'commitment', createdAt: clock.now() }] }));
+fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -87,7 +89,7 @@ const shell = (from, type) => out.slice(from).filter((o) => o.type === type);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
 const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const asks = (from) => page(from).filter((m) => m.kind === 'ask' && !m.bar);
-const activity = activityLog(sideDir);
+const activity = activityLog(P.records);
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
 const waitFor = (ok, ms, what) => activity.waitFor(ok, ms, what);
 async function typed(text) {
@@ -101,8 +103,8 @@ const lastSaid = () => { const j = JSON.parse(anthropic.bodies.at(-1)); const m 
 const BUTTON = ['yes', 'second', 'third', 'fourth'];
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1000);
+  await started(activity, tell); beat(); timer = setInterval(beat, 1000);
+  await activity.settled();
 
   // ---- a reminder with no time: asked by code, with buttons; no request
   let from = await typed('Remind me to call the plumber.');
@@ -111,7 +113,7 @@ try {
   assert.equal(q.choices.at(-1), 'Never mind'); assert.ok(q.choices.length >= 2 && q.choices.length <= 4, JSON.stringify(q.choices));
   for (const c of q.choices.slice(0, -1)) assert.match(c, /^(?:\d\d:\d\d|Tomorrow, \d\d:\d\d)$/, 'a free start');
   await activity.has(/ piece_asked \{"action":"remind","piece":"when","offered":\d\}/);
-  await sleep(500);
+  await activity.settled();
   assert.equal(anthropic.bodies.length, 0, 'no request while it asks');
   // said: his sentence, completed; then made by code with no request (round 2, item 6)
   tell({ type: 'voice', text: 'at 5 pm', ms: 300, via: 'recognizer' });
@@ -126,7 +128,7 @@ try {
   await typed('tomorrow at 9');
   await waitFor(() => /I'll remind you to send Marco the slides tomorrow at 09:00\./.test(said(from).join(' ')), 10_000, 'code\'s line');
   assert.equal(anthropic.bodies.length, 0, 'no request');
-  await sleep(1500);
+  await activity.settled();
 
   // ---- typed while it is open, not an answer: the question dropped, the words a new request (the owner, 2026-12-04)
   from = await typed('Remind me to call the bank.');
@@ -136,7 +138,7 @@ try {
   assert.match(lastSaid(), /What is the capital of Peru\?\n\(The app's note on .+: the app did it itself, without asking you: remember_commitment \(to-do \w+, kind reminder, due [\d:T-]+\)\. It worked\.\)$/, 'with what code did just before (the owner, 2026-12-04)');
   assert.doesNotMatch(lastSaid(), /bank/);
   await activity.has(/ piece_dropped \{\}/);
-  await sleep(1500);
+  await activity.settled();
 
   // ---- never mind: nothing, no request
   from = await typed('Remind me to water the plants.');
@@ -144,7 +146,7 @@ try {
   q = asks(from).find((m) => /^When should I remind you/.test(m.placeholder ?? ''));
   tell({ type: 'answer', id: q.id, text: BUTTON[q.choices.length - 1] });
   await activity.has(/ piece_answer \{"by":"none"\}/);
-  await sleep(1500);
+  await activity.settled();
   assert.equal(anthropic.bodies.length, 1, 'never mind: no request');
 
   // ---- a block for an open to-do, no time: the first button's time
@@ -163,7 +165,7 @@ try {
   await waitFor(() => said(from).some((t) => /^Nothing was changed/.test(t)), 8000, 'nothing changed');
   assert.equal(anthropic.bodies.length, 1, 'no request');
   await activity.has(/ piece_answer \{"by":"pick"\}/);
-  await sleep(1500);
+  await activity.settled();
 
   // ---- complete: no bubble; code makes it, no request (round 2, item 6)
   from = await typed('Remind me in 20 minutes to call Anna.');
@@ -177,24 +179,24 @@ try {
   const n0 = anthropic.bodies.length;
   from = out.length; key('Remind me to call the dentist.');
   await waitFor(() => asks(from).some((m) => /^When should I remind you/.test(m.placeholder ?? '')), 5000, 'the spoken question');
-  await sleep(800);
+  await activity.settled();
   from = out.length; key('Who wrote Middlemarch?');
   await activity.has(/ bubble_answer \{"by":"dropped"\}/, 'closed by words that were not its answer');
   await activity.has(/ piece_dropped \{\}/);
   await waitFor(() => anthropic.bodies.length === n0 + 1, 10_000, 'the words went on as a request'); assert.match(lastSaid(), /Who wrote Middlemarch\?/);
-  assert.ok(!JSON.parse(fs.readFileSync(path.join(sideDir, 'memory.json'), 'utf8')).commitments.some((c) => /dentist/i.test(c.text)), 'nothing saved for the question');
+  assert.ok(!JSON.parse(fs.readFileSync(P.memoryFile, 'utf8')).commitments.some((c) => /dentist/i.test(c.text)), 'nothing saved for the question');
   const heardBefore = (await activity.settled()).split('\n').filter((l) => / bubble_heard /.test(l)).length;
   from = out.length; key('What is the capital of Peru?');
   await waitFor(() => anthropic.bodies.length === n0 + 2, 10_000, 'a request to the model'); await waitFor(() => /Noted/.test(shown(from) + said(from).join(' ')), 10_000, 'its reply');
-  await sleep(1500);
+  await activity.settled();
   from = out.length; key('Remind me in 30 minutes to stretch.');
   await waitFor(() => /I'll remind you to stretch (?:tomorrow )?at \d\d:\d\d\./.test(said(from).join(' ')), 10_000, 'made by code');
-  await sleep(1500);
+  await activity.settled();
   from = out.length; key('What is on my calendar today?');
   await waitFor(() => said(from).some((t) => /today|calendar/i.test(t)), 10_000, 'answered by code');
-  await sleep(1500);
+  await activity.settled();
   from = out.length; key('Thanks.');
-  await sleep(1500);
+  await activity.settled();
   assert.equal((await activity.settled()).split('\n').filter((l) => / bubble_heard /.test(l)).length, heardBefore, 'no later request went to a bubble');
   assert.equal(asks(0).filter((m) => /^When should I remind you/.test(m.placeholder ?? '')).length >= 1, true);
 
@@ -203,7 +205,7 @@ try {
   console.log('missing pieces, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(500); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

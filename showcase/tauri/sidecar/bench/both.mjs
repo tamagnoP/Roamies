@@ -190,8 +190,8 @@ const NOTES = { 'Lab meeting.md': '# Lab meeting\n\nBring the slides.\n', 'Confo
 
 function makeHome(set, modelPort, spPort) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join('/private/tmp', `both-${set}-`)));
-  const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin'), dir = path.join(home, 'Documents', 'roamies-pi'), vault = path.join(home, 'Documents', 'roamies-vault'), project = path.join(home, 'Projects', 'thesis');
-  for (const d of [tmp, bin, dir, path.join(vault, '.obsidian'), path.join(home, '.gg', 'sidekick'), project]) fs.mkdirSync(d, { recursive: true });
+  const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin'), dir = path.join(home, 'Roamies', 'state'), vault = path.join(home, 'Roamies', 'vault'), project = path.join(home, 'Projects', 'thesis');
+  for (const d of [tmp, bin, dir, path.join(vault, '.obsidian'), path.join(home, '.gg'), path.join(home, 'Roamies', 'memory'), project]) fs.mkdirSync(d, { recursive: true }); // round 3, item 4: the one root
   const spDir = path.join(home, 'Library', 'Application Support', 'superProductivity'); fs.mkdirSync(spDir, { recursive: true });
   fs.writeFileSync(path.join(spDir, 'local-rest-api-token'), `${TOKEN}\n`, { mode: 0o600 });
   // `open` would start apps on this Mac: a stand-in that only records what it was asked
@@ -210,7 +210,7 @@ function makeHome(set, modelPort, spPort) {
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
     import { AuthStorage } from '@kenkaiiii/gg-core';
-    import { settingsDefaults } from './pi.mjs';
+    import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
     const a = new AuthStorage();
     ${REAL ? 'await a.setClaudeCodeLogin();' : `await a.setCredentials('anthropic', { accessToken: 'bench', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${modelPort}' });`}
     const d = settingsDefaults(os.homedir());
@@ -221,11 +221,11 @@ function makeHome(set, modelPort, spPort) {
     ${process.env.MODEL ? `d.models.default = ${JSON.stringify(process.env.MODEL)};` : ''}
     Object.assign(d.calendar, { syncSeconds: 15, lunch: [], dayStart: '09:00', dayEnd: '18:00', reviewAt: '23:58', dayTurnsAt: '04:00' });
     d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
-    fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+    writeSettings(os.homedir(), d);
   `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-  fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, facts: FACTS ? benchFacts(NOW) : [], commitments: [] }));
-  fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: null, sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+  fs.writeFileSync(path.join(home, 'Roamies', 'memory', 'memory.json'), JSON.stringify({ version: 1, facts: FACTS ? benchFacts(NOW) : [], commitments: [] }));
+  fs.writeFileSync(path.join(dir, 'app.json'), JSON.stringify({ model: null, sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
   return { home, env, opened };
 }
 
@@ -242,12 +242,12 @@ function startSide(h) {
   });
   const S = { out, tell };
   S.page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
-  S.log = () => { const d = path.join(h.home, '.gg', 'sidekick', 'logs'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+  S.log = () => { const d = path.join(h.home, 'Roamies', 'records', 'activity'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
   S.lines = (kind) => S.log().split('\n').filter((l) => l.includes(` ${kind} `));
-  S.ledger = () => { const f = path.join(h.home, '.gg', 'sidekick', 'ledger.jsonl'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []; };
+  S.ledger = () => { const f = path.join(h.home, 'Roamies', 'records', 'ledger.jsonl'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []; };
   S.requests = () => S.ledger().filter((r) => r.where === 'provider' && r.kind !== 'download' && r.kind !== 'pi').length;
-  S.memory = () => JSON.parse(fs.readFileSync(path.join(h.home, '.gg', 'sidekick', 'memory.json'), 'utf8'));
-  S.session = () => { const d = path.join(h.home, '.gg', 'sidekick', 'sessions'); const f = fs.existsSync(d) ? fs.readdirSync(d).filter((n) => /^\d{8}-\d{6}-[a-z0-9]{6}\.json$/.test(n)).sort().at(-1) : null; return f ? JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')) : null; };
+  S.memory = () => JSON.parse(fs.readFileSync(path.join(h.home, 'Roamies', 'memory', 'memory.json'), 'utf8'));
+  S.session = () => { const d = path.join(h.home, 'Roamies', 'conversations'); const f = fs.existsSync(d) ? fs.readdirSync(d).filter((n) => /^\d{8}-\d{6}-[a-z0-9]{6}\.json$/.test(n)).sort().at(-1) : null; return f ? JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')) : null; };
   S.until = async (ok, ms) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(200); return !!ok(); };
   S.boot = async () => { await sleep(2500); tell({ type: 'ui_ready' }); S.timer = setInterval(() => tell({ type: 'presence', idle: 1, mic: false, net: true }), 1000); await sleep(1500); };
   S.typed = async (text) => {

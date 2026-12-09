@@ -12,6 +12,7 @@ import { codeReference, loadSettings } from '../pi.mjs';
 import { settingsReference } from '../reference.mjs';
 import { MEASURE_SECONDS, SETTLE_HOLD_SECONDS, createPageRebuild, measureLine } from '../rebuild.mjs';
 import { HOME, atSpot, page } from './page.mjs';
+import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 // ---- 1. when
 {
@@ -96,14 +97,14 @@ import { HOME, atSpot, page } from './page.mjs';
   assert.equal(measureLine({ src: 'page', rows: [Array.from({ length: 30 }, () => 1)] }).rows[0].length, 16, 'at most 16 values a row');
   // the setting: off by default, shown in settings.default.json with what stays in code; true or false only
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rebuild-home-')));
-  const file = path.join(home, 'Documents', 'roamies-pi', 'settings.json');
+  const file = settingsFileOf(home, 'voice-and-persona');
   assert.equal(loadSettings(home).measurePageRebuild, false);
   assert.equal(settingsReference(home).measurePageRebuild, false, 'in settings.default.json, off');
   assert.deepEqual([codeReference().pageRebuild.measureSeconds, codeReference().pageRebuild.settleHoldSeconds], [MEASURE_SECONDS, SETTLE_HOLD_SECONDS]);
-  const file0 = JSON.parse(fs.readFileSync(file, 'utf8'));
-  fs.writeFileSync(file, JSON.stringify({ ...file0, measurePageRebuild: true })); assert.equal(loadSettings(home).measurePageRebuild, true);
-  fs.writeFileSync(file, JSON.stringify({ ...file0, measurePageRebuild: 'yes' })); assert.equal(loadSettings(home).measurePageRebuild, false); assert.ok(loadSettings(home).invalid.some((i) => i.name === 'measurePageRebuild'));
-  { const f = { ...file0 }; delete f.measurePageRebuild; fs.writeFileSync(file, JSON.stringify(f)); assert.equal(loadSettings(home).measurePageRebuild, false, 'a settings.json from before it: off'); assert.ok(loadSettings(home).missing.includes('measurePageRebuild')); }
+  const file0 = currentSettings(home);
+  writeSettings(home, { ...file0, measurePageRebuild: true }); assert.equal(loadSettings(home).measurePageRebuild, true);
+  writeSettings(home, { ...file0, measurePageRebuild: 'yes' }); assert.equal(loadSettings(home).measurePageRebuild, false); assert.ok(loadSettings(home).invalid.some((i) => i.name === 'measurePageRebuild'));
+  { const f = { ...file0 }; delete f.measurePageRebuild; writeSettings(home, f); assert.equal(loadSettings(home).measurePageRebuild, false, 'a settings/measuring.json from before it: off'); assert.ok(loadSettings(home).missing.includes('measurePageRebuild')); }
   fs.rmSync(home, { recursive: true, force: true });
 }
 

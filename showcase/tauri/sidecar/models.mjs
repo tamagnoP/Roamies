@@ -1,13 +1,13 @@
 // Local-only build, round 3, item 3, step 1 (feature 48, the owner's answers of 2026-12-06): which model answers, and
 // how much it thinks.
 //
-//   - settings.json says what may be chosen ("models"): choices (Anthropic's model ids, and "local" for the local
+//   - settings/models.json says what may be chosen ("models"): choices (Anthropic's model ids, and "local" for the local
 //     model as "local" sets it), default (one of them), thinking (the everyday level: "off", "low", "medium" or
 //     "high"; "low" as before), thinkingCeiling (no level above it is used) and thinkingEffort (the level a thinking
 //     phrase asks for, one request at a time). Protecting: a wrong value refuses requests.
 //   - state.json says what is chosen now: models.chosen and models.thinking, written by the chooser (Mission Control's
 //     Systems → Models and the menu's Model list) and by the phrases. Nothing else writes them.
-//   - A choice settings.json no longer lists falls back to its default, said once; a level above the ceiling is used
+//   - A choice the settings files no longer list falls back to its default, said once; a level above the ceiling is used
 //     at the ceiling.
 //   - Venice (round 3, item 3, step 4): "venice:<id>" among the choices, only while venice.use is true (crossCheck);
 //     the model itself is checked against Venice's own list before it is chosen and before every request (venice.mjs).
@@ -67,7 +67,7 @@ const rank = (level) => THINKING_LEVELS.indexOf(level);
 export const underCeiling = (level, ceiling) => (rank(level) > rank(ceiling) ? ceiling : level);
 
 /** What is chosen now. models: the "models" part as loadSettings gives it; state: state.json.
- *  → { entry, local, thinking (the everyday level, under the ceiling), fell (the entry state.json held that settings.json
+ *  → { entry, local, thinking (the everyday level, under the ceiling), fell (the entry state.json held that the settings files
  *  no longer lists, or null) } */
 export function chosen(models, state = {}) {
   const s = state?.models && typeof state.models === 'object' ? state.models : {};
@@ -116,7 +116,7 @@ export function thinkAsk(text, fill = SMALL_WORDS) {
 }
 
 /** The entry "use Claude", "use Venice" or "use the local model" picks. want: 'claude' | 'venice' | 'local'. → the entry,
- *  or null when settings.json lists none. "use Claude" ("use Venice"): the current one when it is Claude's (Venice's),
+ *  or null when the settings files list none. "use Claude" ("use Venice"): the current one when it is Claude's (Venice's),
  *  else the default when it is, else the first listed. */
 export function pickFor(want, models, current) {
   if (want === 'local') return models.choices.includes(LOCAL_CHOICE) ? LOCAL_CHOICE : null;

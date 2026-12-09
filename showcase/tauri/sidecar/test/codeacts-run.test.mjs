@@ -17,10 +17,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 4 * 60_000) await sleep(left + 30_000); }
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const TOKEN = 'Cq'.repeat(16);
 
 /** A stand-in Super Productivity: only the requests calendar.mjs makes. */
@@ -89,28 +90,28 @@ const spDir = path.join(home, 'Library', 'Application Support', 'superProductivi
 fs.writeFileSync(path.join(spDir, 'local-rest-api-token'), `${TOKEN}\n`, { mode: 0o600 });
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: String(sp.port) };
 const anthropic = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+const P = runPlaces(home), dir = P.state;
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.sandbox = false; Object.assign(d.calendar, { syncSeconds: 3600, reviewAt: '', lunch: [], dayStart: '09:00', dayEnd: '18:00' });
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-const memFile = path.join(home, '.gg', 'sidekick', 'memory.json');
-const t0 = new Date(); const dayAfter = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + 2).getTime();
-const C = (id, text, more = {}) => ({ id, text, due: null, createdAt: Date.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', ...more });
+const memFile = P.memoryFile;
+const t0 = new Date(clock.now()); const dayAfter = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + 2).getTime();
+const C = (id, text, more = {}) => ({ id, text, due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', ...more });
 fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [C('c_gr', 'Grant report draft'), C('c_th', 'Thesis chapter 2'), C('c_pp', 'Secret plan draft', { private: true }), C('c_bu', 'Budget review', { due: dayAfter })] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -120,7 +121,7 @@ const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
 const asks = (from) => page(from).filter((m) => m.kind === 'ask' && !m.bar);
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
 const blocks = () => { const c = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).calendar ?? {}, o = {}; for (const a of c.actions ?? []) o[a.todo] = { start: a.start, minutes: a.minutes }; for (const [id, l] of Object.entries(c.links ?? {})) if (l.local?.start != null) o[id] = { start: l.local.start, minutes: l.local.minutes }; return o; };
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
@@ -135,15 +136,15 @@ async function typed(text) {
 const userText = (raw) => { const j = JSON.parse(raw), m = j.messages.filter((x) => x.role === 'user' && (typeof x.content === 'string' || x.content.some((p) => p.type === 'text'))).at(-1); return typeof m.content === 'string' ? m.content : m.content.filter((p) => p.type === 'text').map((p) => p.text).join(' '); };
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1500);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
+  await log.settled();
 
   // ---- booked by code (whole title, all its times): no request; then "actually make it 5" carries the note, once
   let from = await typed('Schedule 45 minutes for the grant report draft tomorrow at 11.');
   await waitFor(() => blocks().c_gr, 10_000, 'the block');
   assert.equal(hm(blocks().c_gr.start), '11:00'); assert.equal(blocks().c_gr.minutes, 45);
   assert.equal(anthropic.bodies.length, 0, 'no request');
-  await sleep(800);
+  await log.settled();
   from = await typed('Actually make it 5.');
   await waitFor(() => anthropic.bodies.length >= 1, 10_000, 'the request');
   const note = userText(anthropic.bodies[0]);
@@ -151,10 +152,10 @@ try {
   // the owner, 2026-12-05: a bare number is asked about first, "At 5, or for 5 minutes?"; its first button is at 5
   await waitFor(() => asks(from).some((m) => /^At 5, or for 5 minutes\?/.test(m.placeholder ?? '')), 10_000, 'the bare-number question');
   { const b = asks(from).find((m) => /^At 5, or for 5 minutes\?/.test(m.placeholder ?? '')); b.done = true; tell({ type: 'answer', id: b.id, text: 'yes' }); }
-  for (let i = 0; i < 40 && hm(blocks().c_gr?.start ?? 0) !== '17:00'; i++) { const q = asks(from).find((m) => /^Move the block for "Grant report draft"/.test(m.placeholder ?? '')); if (q && !q.done) { tell({ type: 'answer', id: q.id, text: 'yes' }); q.done = true; } await sleep(250); }
+  await waitUntil(() => { const q = asks(from).find((m) => /^Move the block for "Grant report draft"/.test(m.placeholder ?? '')); if (q && !q.done) { tell({ type: 'answer', id: q.id, text: 'yes' }); q.done = true; } return hm(blocks().c_gr?.start ?? 0) === '17:00'; }, 10_000, 'the move answered and made');
   assert.equal(hm(blocks().c_gr.start), '17:00', 'moved to 5');
   await log.has(/ code_note \{\}/);
-  await sleep(1500);
+  await log.settled();
   const n1 = anthropic.bodies.length;
   await typed('Tell me a joke.');
   await waitFor(() => anthropic.bodies.length > n1, 10_000, 'the next request');
@@ -162,7 +163,7 @@ try {
 
   // ---- part of a title, one open to-do with those words: a yes with the whole title and all the times, then booked
   const n2 = anthropic.bodies.length;
-  await sleep(800);
+  await log.settled();
   from = await typed('Book 30 minutes tomorrow at 4 for the thesis chapter.');
   await waitFor(() => asks(from).length > 0, 8000, 'the yes');
   let q = asks(from)[0];
@@ -171,7 +172,7 @@ try {
   await waitFor(() => blocks().c_th, 10_000, 'the block');
   assert.equal(hm(blocks().c_th.start), '16:00'); assert.equal(blocks().c_th.minutes, 30);
   assert.equal(anthropic.bodies.length, n2, 'no request');
-  await sleep(800);
+  await log.settled();
   // a private one: never named in the question; a no changes nothing
   from = await typed('Book an hour for the plan draft tomorrow at 9.');
   await waitFor(() => asks(from).length > 0, 8000, 'the yes');
@@ -181,12 +182,12 @@ try {
   tell({ type: 'answer', id: q.id, text: 'no' });
   await waitFor(() => said(from).some((t) => /^Nothing was changed/.test(t)), 8000, 'nothing changed');
   assert.equal(blocks().c_pp, undefined); assert.equal(anthropic.bodies.length, n2, 'no request');
-  await sleep(800);
+  await log.settled();
 
   // ---- "change <title> to <time>", a block and a due time: the block or the deadline; the deadline
   from = await typed('Book an hour for the budget review tomorrow at 14:00.');
   await waitFor(() => blocks().c_bu, 10_000, 'the block');
-  await sleep(800);
+  await log.settled();
   from = await typed('Change the budget review to tomorrow at 10.');
   await waitFor(() => asks(from).length > 0, 8000, 'the question');
   q = asks(from)[0];
@@ -199,7 +200,7 @@ try {
   assert.equal(anthropic.bodies.length, n2, 'no request');
   await log.has(/ block_or_deadline \{"asked":true\}/);
   await log.has(/ block_or_deadline_answer \{"by":"pick","row":1\}/);
-  await sleep(800);
+  await log.settled();
 
   // ---- his answer 4 on item 7: part of a title for a due time, off the calendar and done, with the same yes
   from = await typed('The grant report is due on Friday.');
@@ -209,14 +210,14 @@ try {
   tell({ type: 'answer', id: q.id, text: 'yes' });
   await waitFor(() => mem().commitments.find((x) => x.id === 'c_gr').due != null, 10_000, 'the due day');
   assert.equal(new Date(mem().commitments.find((x) => x.id === 'c_gr').due).getDay(), 5, 'due on a Friday');
-  await sleep(800);
+  await log.settled();
   from = await typed('Take the thesis chapter off the calendar.');
   await waitFor(() => asks(from).length > 0, 8000, 'the yes');
   q = asks(from)[0];
   assert.equal(q.placeholder.split('\n')[0], 'Take the block for "Thesis chapter 2" off the calendar?');
   tell({ type: 'answer', id: q.id, text: 'yes' });
   await waitFor(() => !blocks().c_th, 10_000, 'off the calendar');
-  await sleep(800);
+  await log.settled();
   from = await typed('Mark the report draft as done.');
   await waitFor(() => asks(from).length > 0, 8000, 'the yes');
   q = asks(from)[0];
@@ -229,7 +230,7 @@ try {
   assert.doesNotMatch(await log.settled(), /grant|thesis|secret|budget|plan draft/i, 'no words in the log');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(800); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close(); sp.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

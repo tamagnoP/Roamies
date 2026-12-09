@@ -5,6 +5,7 @@
 // in:  {type:'menu', id} {type:'answer', id, text} {type:'ui_ready'}
 // out: {type:'menu', items} {type:'ui', msg} {type:'overlays', ids}
 import * as netguard from './netguard.mjs'; // first: the network guard is in place before anything else loads (the owner, 2026-11-28 17:53)
+import './startcheck.mjs'; // second: an import of this file, or a run by hand in the real home, starts nothing (the owner, 2026-12-08)
 import { Agent } from '@kenkaiiii/gg-agent';
 import { ClaudeCodeAgent, SDK_TOOL_SHADOWED, closeSpare, isToolShadowWarning } from './claudecode.mjs';
 import { SAFE, checkDrawAction, checkLink, checkOwnOpen, checkReveal } from './safety.mjs';
@@ -44,8 +45,9 @@ import { createSpeaker } from './speaker.mjs';
 import { createActivity } from './activity.mjs';
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
-import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, limitsFor, loadSettings, settingsDefaults, settingsFolder, settingsPath, settingsProblem, referenceFile, macVoice } from './pi.mjs';
-import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: settings.json that can't be used
+import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, holdWrites, limitsFor, loadSettings, settingsDefaults, stateFolder, settingsProblem, referenceFile, macVoice } from './pi.mjs';
+import { FILE_ABOUT, MOVE_COMMAND, SETTINGS_FILES, placesOf, settingFile, settingsFileOf, spokenFiles, unmoved } from './paths.mjs'; // round 3, item 4: one root
+import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: the settings files that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
 import { leanTools } from './lean.mjs';
 import { fullOf } from './describe.mjs'; // Local-only build (round 2, item 3): every tool's description from the catalogue
@@ -74,8 +76,8 @@ const variant = createVariants(); // round 3, item 2, part 9: every question of 
 const spokenForm = (brief) => { const max = limitsFor(HOME).spokenQuestionChars, b = String(brief ?? ''), v = variant(b); return (v.length <= max ? v : b).slice(0, max); };
 // round 3, item 2: the change shown for a yes, said in Claude's words // Local-only build (feature 34): masking
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
-import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spokenFor, undecided } from './switches.mjs'; // Local-only build (queue item 5): the switches that protect something, and the shortcuts, in settings.json
-import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: settings.default.json and the start-up notice
+import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spokenFor, undecided } from './switches.mjs'; // Local-only build (queue item 5): the switches that protect something, and the shortcuts, in settings/listening.json
+import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: the reference files and the start-up notice
 import { createNotes } from './notes.mjs';
 import { createFiles } from './files.mjs'; // Local-only build (feature 14): Roamies reads files at the owner's request
 import { createDaily, isReviewAsk as reviewPhrase } from './daily.mjs'; // Local-only build (feature 18): the daily note
@@ -180,7 +182,7 @@ function saidLine(id, text, neutral) {
 }
 const heardWords = (text, typed) => { if (typeof text === 'string' && text.trim()) heardLines.words = { text: text.trim().slice(0, 300), at: Date.now(), typed: !!typed }; };
 const ob = (msg) => send({ type: 'onboard', msg });
-// Local-only build (feature 21a): the persona, as settings.json has it now, and the form of address on a line worded
+// Local-only build (feature 21a): the persona, as settings/voice-and-persona.json has it now, and the form of address on a line worded
 // by the app (persona.mjs). say() is such a line; sayAsIs() is for text that isn't the app's own (pi's reply).
 function personaNow() { try { return loadSettings(HOME).persona; } catch { return PERSONA_DEFAULT; } }
 // When the form of address is used is decided by one clock, for these lines and the model's replies together
@@ -195,8 +197,9 @@ const sayOut = say;
 const VERSION = process.env.ROAMIES_VERSION || '0.0.0';
 const UPDATE_REPO = 'KenKaiii/Roamies';
 const HOME = os.homedir();
-// ROAMIES_DATA_DIR (tests and benchmarks): config, sessions and memory go there instead; sign-in stays in ~/.gg.
-const CONFIG_PATH = process.env.ROAMIES_DATA_DIR ? path.join(process.env.ROAMIES_DATA_DIR, 'sidekick.json') : path.join(HOME, '.gg', 'sidekick.json');
+// Round 3, item 4: every place is paths.mjs's (~/Roamies; ROAMIES_ROOT in tests and benches). Sign-in stays in ~/.gg.
+const PLACES = placesOf(HOME);
+const CONFIG_PATH = PLACES.appFile; // the app's own choices (state/app.json)
 // The owner, 2026-11-28 15:33: one provider, Anthropic (providers.mjs), and the local model (localroute.mjs). The
 // sign-in is Claude's, through Claude Code (downloaded once, about 140 MB; it keeps the token, auth.json a marker), or
 // an Anthropic API key. A sign-in, a key or a model for any other provider is refused (refuseOther).
@@ -236,7 +239,7 @@ const DEFAULT_KEYS = process.platform === 'win32'
   ? { talk: ['control', 'option'], summon: 'Control+Shift+KeyS', snap: 'Control+Shift+KeyA', list: 'Control+Shift+KeyL' }
   : { talk: ['control', 'option'], summon: 'Control+Alt+KeyS', snap: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' };
 // Local-only build (queue item 5, the owner, 2026-11-29): allowActions, voice (Talk Keys), muteWhileTalking, autoListen
-// and keys moved to settings.json (switches.mjs). "moved" keeps what the menu had, once, for the stricter-of rule.
+// and keys moved to the settings files (switches.mjs). "moved" keeps what the menu had, once, for the stricter-of rule.
 const DEFAULTS = {
   model: null, sound: true,
   onboarded: false, onboardStep: 0, filesAsked: false, setupVersion: 0,
@@ -251,7 +254,7 @@ const WAYLAND = SESSION === 'wayland';
 const POINTER_OK = seesPointer(process.platform, SESSION);
 const HOTKEYS_OK = hasHotkeys(process.platform, SESSION);
 // Feature 21: one look, the orb (showcase/roamies/orb.js). Its name is the persona's (Jarvis by default); its size on
-// screen is orb.size in settings.json; its voice, when the natural one isn't used, is "voice" in settings.json.
+// screen is orb.size in settings/voice-and-persona.json; its voice, when the natural one isn't used, is "voice" in settings/voice-and-persona.json.
 const lookName = () => personaNow().name || 'Roamies';
 const voiceNow = () => macVoice(HOME);
 const orbSize = () => { try { return loadSettings(HOME).orb.size; } catch { return settingsDefaults(HOME).orb.size; } };
@@ -263,8 +266,8 @@ const MODEL_DIR = modelDir();
 const voiceModel = { status: !NEEDS_MODEL || isReady(MODEL_DIR) ? 'ready' : 'missing', done: 0, total: totalBytes(), error: null };
 const voiceReady = () => voiceModel.status === 'ready';
 let config = { ...DEFAULTS };
-let savedModel = null; // the model sidekick.json named at start-up (round 3, item 3, step 1)
-let leftProvider = false; // sidekick.json named another provider's model at start-up
+let savedModel = null; // the model app.json named at start-up (round 3, item 3, step 1)
+let leftProvider = false; // app.json named another provider's model at start-up
 let keptMoved = false; // Local-only build (queue item 5): what the menu had was kept at this start
 let diagnosing = false; // a diagnostics file is being made (diagnostics.mjs)
 let shellInfo = null; // resolves the shell's reply to it: screens, tray, Mission Control, helpers, permissions, microphones
@@ -280,8 +283,12 @@ let shellInfo = null; // resolves the shell's reply to it: screens, tray, Missio
   // Local-only build (queue item 5): what the menu had, from the file as it was read, kept once and never changed.
   if (!config.moved || typeof config.moved !== 'object' || Array.isArray(config.moved)) { config.moved = { ...menuHad(saved), keptAt: new Date().toISOString() }; keptMoved = !!saved; }
 }
-const saveConfig = () => writeJson(CONFIG_PATH, { ...config, model: undefined }, { backup: true }); // round 3, item 3, step 1: the choice is state.json's alone
-if (keptMoved) saveConfig(); // Local-only build (queue item 5): the old switches go from sidekick.json, kept under "moved"
+// Round 3, item 4 (answer 8): before the move nothing is read from the old places and nothing written in the root but
+// the records (the activity log, the ledger); requests are refused with the line naming the move (loadSettings).
+const UNMOVED = unmoved(HOME);
+if (UNMOVED) holdWrites();
+const saveConfig = () => (UNMOVED ? Promise.resolve() : writeJson(CONFIG_PATH, { ...config, model: undefined }, { backup: true })); // round 3, item 3, step 1: the choice is state.json's alone
+if (keptMoved) saveConfig(); // Local-only build (queue item 5): the old switches go from app.json, kept under "moved"
 
 // ---------- local-only build ----------
 // Claude Code (the Anthropic sign-in route) inherits this process's environment. These switch off its usage metrics,
@@ -293,13 +300,13 @@ let voiceProblemAt = 0;
 // Local-only build (feature 16): the natural voice's helper (kokorovoice.mjs). When it can't start or stops, that is
 // said once, and the macOS voice speaks for the rest of the session.
 const settingsNow = () => loadSettings(HOME);
-// Local-only build (the owner, 2026-11-28): settings.json that can't be used (not readable, not valid JSON, not one
+// Local-only build (the owner, 2026-11-28): the settings files that can't be used (not readable, not valid JSON, not one
 // object, or a wrong value in a setting that protects something: PROTECTING in pi.mjs). Every request of the owner's
 // gets one line worded by code, shown and said, and nothing else; no request goes to any model; what runs by itself
 // is skipped (logged once per kind until it can be used again), but for the reminders he set. Nothing throws out of a
 // timer or an event handler because of it. The file is watched: a save that leaves it broken gives the line once, and
 // one that mends it says so.
-const DIR = settingsFolder(HOME); // where state.json is: known without reading the settings
+const DIR = stateFolder(HOME); // where state.json is: known without reading the settings
 const trouble = () => settingsProblem(HOME); // the problem, or null; never throws
 // Local-only build (feature 44): company, kept in state.json; "company.on" switches the feature (on while the file can't be used).
 const company = createCompany({
@@ -325,6 +332,7 @@ let settingsSpeech = Promise.resolve();
 function settingsSay(shown, spoken, mood = 'concerned', kind = 'reply') {
   sayAsIs(shown, mood);
   if (!spoken || !speech.on) return;
+  spoken = spokenFiles(spoken); // the owner, 2026-12-08: "your models settings file" said, settings/models.json shown
   settingsSpeech = settingsSpeech.then(() => {
     lineUntil = Date.now() + 1500 + spoken.length * 75;
     speech.setVoice('');
@@ -403,7 +411,7 @@ const MOD_WORD = process.platform === 'darwin'
   ? { control: 'Control', option: 'Option', shift: 'Shift', command: 'Command' }
   : { control: 'Ctrl', option: 'Alt', shift: 'Shift', command: LINUX ? 'Super' : 'Win' };
 // write: the type-to-ask pair (a quick tap of two modifier keys), never the same pair as talk (platform.mjs).
-// Local-only build (queue item 5): the shortcuts come from settings.json ("shortcuts"); a part it lacks is the one set
+// Local-only build (queue item 5): the shortcuts come from settings/listening.json ("shortcuts"); a part it lacks is the one set
 // before. While the file can't be used, the last ones read stay (a shortcut isn't changed to its default meanwhile).
 const SHORTCUT_OK = Object.fromEntries(Object.entries(SHORTCUTS).map(([n, t]) => [n, t.ok]));
 let keysKept = null;
@@ -414,7 +422,7 @@ const keys = () => {
   return { ...k, write: writeChord(process.platform, k.talk, k.write) };
 };
 /** Local-only build (queue item 5): allowActions, autoListenQuestions, muteWhileTalking and talkKeys as they apply now
- *  (switches.mjs); the strict side while settings.json can't be used. */
+ *  (switches.mjs); the strict side while the settings can't be used. */
 const moved = () => { if (trouble()) return { ...STRICT }; try { return applied(settingsNow(), config.moved?.switches); } catch { return { ...STRICT }; } };
 const sortMods = (m) => [...m].sort((a, b) => MOD_ORDER.indexOf(a) - MOD_ORDER.indexOf(b));
 const talkSymbols = () => (process.platform === 'darwin' ? sortMods(keys().talk).map((m) => MOD_SYMBOL[m]).join('') : talkWords());
@@ -443,7 +451,7 @@ const HANDS_OK = hasHands(process.platform, process.env.ROAMIES_HANDS);
 const SNAP_OK = canSnap(process.platform, process.env.ROAMIES_HANDS);
 const CIRCLE_OK = canCircle(process.platform);
 // A shortcut as people on this computer say it: "Control+Option+S" on a Mac, "Ctrl+Alt+S" on Windows.
-const keyWords = (accel) => (accel == null ? 'no shortcut' : accel).replace(/Key|Digit/g, '').split('+') // Local-only build (queue item 5): null when settings.json leaves none free
+const keyWords = (accel) => (accel == null ? 'no shortcut' : accel).replace(/Key|Digit/g, '').split('+') // Local-only build (queue item 5): null when the settings files leave none free
   .map((p) => (MAC ? { Alt: 'Option' }[p] ?? p : { Control: 'Ctrl', Command: LINUX ? 'Super' : 'Win' }[p] ?? p)).join('+');
 const TRAY = MAC ? 'menu bar' : 'system tray';
 // Feature 21, part b (the owner, 2026-11-28 12:06): the panel is gone. The switches are in the icon's menu (right
@@ -476,8 +484,8 @@ function ensureModel() {
   return true;
 }
 // Round 3, item 3, step 1 (feature 48, the owner's answers of 2026-12-06): the model chosen and its thinking, from
-// settings.json's "models" (what may be chosen) and state.json's (what is chosen now), models.mjs. The model sidekick.json
-// kept before is carried into state.json once, when that holds no choice and settings.json lists it. config.model is
+// settings/models.json's "models" (what may be chosen) and state.json's (what is chosen now), models.mjs. The model app.json
+// kept before is carried into state.json once, when that holds no choice and the settings files list it. config.model is
 // Claude's model in memory: the one chosen, or (while the local model is chosen) the one side jobs use.
 let carried = false, fellSaid = false, fellNote = '';
 function choiceNow() {
@@ -496,7 +504,7 @@ function choiceNow() {
     fellSaid = true;
     try { writeState(DIR, { ...st, models: { ...st.models, chosen: c.entry } }); } catch { /* said again at the next start */ }
     logLine('model_fell_back', {});
-    const line = `${nameOf(c.fell, getModel)} isn't among models.choices in settings.json any more, so ${nameOf(c.entry, getModel).replace(/^The /, 'the ')} answers now.`;
+    const line = `${nameOf(c.fell, getModel)} isn't among models.choices in settings/models.json any more, so ${nameOf(c.entry, getModel).replace(/^The /, 'the ')} answers now.`;
     fellNote = line; // said before the next reply (promptRun), once
   }
   return { ...c, models: s.models };
@@ -532,7 +540,7 @@ function claudeWanted() {
 const choiceName = (entry) => (entry === LOCAL_CHOICE ? 'the local model on this Mac' : isVeniceEntry(entry) ? `${veniceIdOf(entry)} on Venice` : nameOf(entry, getModel));
 /** Round 3, item 3, step 4: why a Venice model can't be chosen now, by the list kept (the chooser asks nothing), or ''. */
 function veniceChooseWhy(entry) {
-  if (!veniceUse()) return 'Venice is off (venice.use in settings.json), so nothing changed.';
+  if (!veniceUse()) return 'Venice is off (venice.use in settings/models.json), so nothing changed.';
   const v = venice.stored();
   if (!v) return 'Venice\'s list of models hasn\'t been read yet, so I can\'t check that the model is private. Nothing changed.';
   return refusedWhy(veniceIdOf(entry), v.models, 'so nothing changed');
@@ -541,7 +549,7 @@ function veniceChooseWhy(entry) {
  *  models.choices, written to state.json only. → the line to say, or '' when nothing changed (logged). */
 function chooseModel(entry, by) {
   const c = choiceOr();
-  if (!c || typeof entry !== 'string' || !c.models.choices.includes(entry)) { logLine('model_refused', { by, why: c ? 'unlisted' : 'settings' }); return c ? 'That model isn\'t among the models in settings.json (models.choices), so nothing changed.' : ''; }
+  if (!c || typeof entry !== 'string' || !c.models.choices.includes(entry)) { logLine('model_refused', { by, why: c ? 'unlisted' : 'settings' }); return c ? 'That model isn\'t among the models in settings/models.json (models.choices), so nothing changed.' : ''; }
   if (isClaude(entry) && !gate.allowsModel(PROVIDER, entry, getModelsForProvider)) { refuseOther(by === 'menu' ? 'menu' : 'guide', 'model'); return ''; }
   if (entry === c.entry) return `${choiceName(entry).replace(/^the /, 'The ')} is already answering.`;
   if (entry === LOCAL_CHOICE && localHeld()) { logLine('model_refused', { by, why: 'unrated' }); return 'The local model isn\'t rated yet, so nothing changed. Say "rate the local model" first.'; } // round 3, item 3, step 2
@@ -610,7 +618,7 @@ function useModel(want) {
   const c = choiceOr();
   if (!c) return;
   const entry = pickFor(want, c.models, c.entry);
-  if (!entry) { logLine('model_refused', { by: 'phrase', why: 'unlisted' }); aloud(want === 'local' ? 'The local model isn\'t among the models in settings.json (models.choices), so nothing changed.' : want === 'venice' ? 'No Venice model is among the models in settings.json (models.choices), so nothing changed.' : 'No Claude model is among the models in settings.json (models.choices), so nothing changed.', 'concerned'); return; }
+  if (!entry) { logLine('model_refused', { by: 'phrase', why: 'unlisted' }); aloud(want === 'local' ? 'The local model isn\'t among the models in settings/models.json (models.choices), so nothing changed.' : want === 'venice' ? 'No Venice model is among the models in settings/models.json (models.choices), so nothing changed.' : 'No Claude model is among the models in settings/models.json (models.choices), so nothing changed.', 'concerned'); return; }
   const line = chooseModel(entry, 'phrase');
   if (line) aloud(line, 'happy');
 }
@@ -635,7 +643,7 @@ function refuseOther(via, what, id) {
 
 // Local-only build (the owner's second queue, item 3, Q15): the Mac account's name is no longer put into the prompts.
 // It is kept only to be taken out of what is remembered (facts.mjs backstop). The prompts call him ownerName from
-// settings.json (read when Roamies starts), or "the owner".
+// the settings files (read when Roamies starts), or "the owner".
 const accountNames = (() => {
   const out = [];
   try { if (process.platform === 'darwin') { const full = String(execFileSync('id', ['-F'], { timeout: 2000 })).trim(); if (full) out.push(full.split(/\s+/)[0]); } } catch {}
@@ -681,6 +689,7 @@ const { tools, hands, ink, nextTurn } = createTools({ // Local-only build: where
 function voiceLine(text, mark = false, asIs = false, kind = 'reply') { // kind: for company (company.mjs), 'neutral' said as it is
   if (!text || !VOICE_ON()) return null;
   if (!asIs) text = sir(text, { said: true }); // feature 21a: a line worded by the app carries the form of address, when the clock allows
+  text = spokenFiles(text); // the owner, 2026-12-08: "your models settings file" said, settings/models.json shown
   const parts = String(text).match(/[^.!?\n]+[.!?]*\s*/g) ?? [String(text)];
   if (turnVoice && !turnVoice.done) { for (const p of parts) turnVoice.say(p, kind); return mark ? turnVoice.mark() : null; }
   lineUntil = Date.now() + 1500 + String(text).length * 75; // roughly how long it takes to say: sync lines wait for it (calQuiet)
@@ -752,8 +761,8 @@ const pi = createPi({
   log: (kind, data) => { logLine(kind, data); if (kind === 'pi_start') ledger.record({ kind: 'pi', where: 'provider' }); }, // feature 32: each hand-off; pi's own requests are not counted
   onChange: () => { menu(); piMark(); },
 });
-// Local-only build: at start-up settings.default.json is written beside the owner's settings.json (every setting with
-// its default, and what stays in code), and what settings.json lacks or has wrong is said once, in a bubble. The
+// Local-only build: at start-up the reference files is written beside the owner's the settings files (every setting with
+// its default, and what stays in code), and what a settings file lacks or has wrong is said once, in a bubble. The
 // bubble is held until the overlay can show it: the overlay is up, and the setup guide isn't in the way (it's closed,
 // or was finished on an earlier run).
 let uiReady = false, guideClosed = false;
@@ -770,12 +779,12 @@ const offerKokoroNotice = () => kokoroSaid(uiReady && !onboarding && (!!config.o
 // The owner, 2026-11-28: when the file can't be used, the start-up notice is the refusal line, said too (whatever
 // speakNotices says: it can't be read), and not counted against the speaking budget.
 const startTrouble = trouble();
-const startNotice = startupSettings(HOME); // settings.default.json is written either way
+const startNotice = startupSettings(HOME); // the reference files is written either way
 const settingsNotice = startTrouble
   ? heldNotice(startTrouble.message, () => { const p = trouble(); if (!p) return; settingsBad = true; logLine('settings_notice', { chars: p.message.length, refused: true }); settingsSay(p.message, p.spoken); })
   : heldNotice(startNotice, (text) => { logLine('settings_notice', { chars: text.length }); unasked({ kind: 'notice', text, mood: 'concerned' }); });
 const offerSettingsNotice = () => settingsNotice(uiReady && !onboarding && (!!config.onboarded || guideClosed));
-function startKokoro() { if (MAC) { try { if (settingsNow().voiceEngine === 'kokoro') kokoro.start(); } catch { /* settings.json can't be used: the macOS voice speaks; started once it can (afterReadable) */ } } }
+function startKokoro() { if (MAC) { try { if (settingsNow().voiceEngine === 'kokoro') kokoro.start(); } catch { /* settings/voice-and-persona.json can't be used: the macOS voice speaks; started once it can (afterReadable) */ } } }
 /** The voice a reply is made in (speaker.mjs asks at each; o.reply: a reply, not a short line made ahead). The natural
  *  one when its helper is ready, or loading at start: the reply then waits for it, up to kokoro.waitAtStartSeconds
  *  (kokorovoice.mjs). */
@@ -1372,7 +1381,7 @@ function sendSharing() {
   const hide = tryv(() => settingsNow().missionControl.hideFromSharing !== false, true);
   if (hide !== sharingSent) { sharingSent = hide; send({ type: 'mission_sharing', hide }); }
 }
-/** Local-only build (queue item 5): when the four switches in settings.json change, the voice helper is told again
+/** Local-only build (queue item 5): when the four switches in settings/voice-and-persona.json change, the voice helper is told again
  *  (talkKeys, muteWhileTalking) and the menu shows them; checked with the sharing setting, every 30 seconds. The first
  *  call, at start, takes the first reading (the owner, 2026-11-30). */
 let movedSent = null;
@@ -1471,7 +1480,7 @@ let standKeySaid = () => false;
 function standKeyNotice(m) {
   logLine('stand_down_key_failed', {});
   const accel = String(m.accel ?? '').slice(0, 60), phrase = standSettings().phrase;
-  standKeySaid = heldNotice(`I couldn't set the stand-down shortcut, ${accel}: another app or another Roamies shortcut has it. Change "standDown.shortcut" in settings.json. Saying "${phrase}" still works.`, (t) => unasked({ kind: 'notice', text: t, mood: 'concerned' }));
+  standKeySaid = heldNotice(`I couldn't set the stand-down shortcut, ${accel}: another app or another Roamies shortcut has it. Change "standDown.shortcut" in settings/listening.json. Saying "${phrase}" still works.`, (t) => unasked({ kind: 'notice', text: t, mood: 'concerned' }));
   offerStandKeyNotice();
 }
 const offerStandKeyNotice = () => standKeySaid(uiReady && !onboarding && (!!config.onboarded || guideClosed));
@@ -1758,7 +1767,7 @@ function nameHeard(text) {
   if (out !== text) logLine('name_near', {});
   return out;
 }
-/** What he means by text, past today's tables (understanding in settings.json). → understand()'s answer, or null. */
+/** What he means by text, past today's tables (understanding in settings/privacy.json). → understand()'s answer, or null. */
 function meaningNow(text, alts = []) {
   let u;
   try { u = settingsNow().understanding; } catch { return null; }
@@ -1931,7 +1940,7 @@ Before anything slow (reading a file, looking at the screen, acting in an app, r
 `;
 // Local-only build (feature 21a): who is speaking, and how, comes from the persona (persona.mjs), not from the look.
 const stablePrompt = () => `${opening(personaNow(), userName)} You live in Roamies, a desktop app by Ken Kai (Mac, Windows and Linux) that puts little companions on your screen; this is Roamies ${VERSION}. ${nameRule(personaNow())}
-About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac: Now (what is going on and what needs ${userName}), then Day, Systems, Privacy and Settings, each with its tabs. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
+About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac: Now (what is going on and what needs ${userName}), then Day, Systems, Privacy and Settings, each with its tabs. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings/pi.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings/models.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings/voice-and-persona.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings/listening.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
 ${replyStyle()}Your body does the acting: to act out a feeling, start your reply with one tag, which is never shown: ${EMOTES.map((e) => `[${e}]`).join(' ')}. hype marks a real win, remind goes with a reminder, wave is hello or goodbye; upset and motivate are not used. Most replies need no tag.
 Lead with the answer: the fact, number, pick or result they asked for, then only the context that makes it useful, then stop. A count or total gathered over several pages, files or results: note each one's count in a few words as you go ("Page 1: two."), add those up, and check the total you lead with against the items you then name. No opener about checking, looking or searching ("Let me see…", "I found…").
 After using a tool, never repeat what you already said; only add what's new.
@@ -1983,7 +1992,7 @@ const livePrompt = (context = '', given = new Map()) => {
     ['pi', pi.live()],
     ['notes', notes.live()],
     ['calendar', cal.live()],
-    ['actions', `- Clicking and typing in other apps: ${moved().allowActions ? 'ALLOWED' : 'switched OFF in settings.json ("allowActions"; tell the user they can switch it on there if they want it)'}.`],
+    ['actions', `- Clicking and typing in other apps: ${moved().allowActions ? 'ALLOWED' : 'switched OFF in settings/privacy.json ("allowActions"; tell the user they can switch it on there if they want it)'}.`],
     ['voice', `${VOICE_OK ? `- Voice: ${!moved().talkKeys ? 'off' : voiceReady() ? `on; ${HOTKEYS_OK ? `${userName} holds ${talkWords()} to talk` : `${userName} presses the key they bound to ${BIND.talk} to start talking and again to send (a pause sends too)`}${moved().autoListenQuestions ? '. Auto-listen is on: when your reply to a spoken question ends with a question, the mic opens by itself for their answer' : ''}` : `on, but the speech model isn't downloaded yet (${voiceModel.status === 'downloading' ? 'downloading now' : `Download the Speech Model in ${MENU_AT}`})`}.` : ''}`],
     ['shortcuts', `- Shortcuts: ${HOTKEYS_OK ? `type a question to you: a quick tap of ${writeWords()} (press both and let go), which opens a text field beside the cursor (Enter sends, Shift+Enter adds a line, Esc or another tap closes it); show or hide you ${keyWords(keys().summon)}` : `on this Wayland desktop no app can have global shortcuts, so ${userName} binds keys to these commands in their desktop's keyboard settings: ${BIND.summon} (show or hide you), ${BIND.ask} (ask you), ${BIND.list} (the list), ${BIND.talk} (talk) and ${BIND.panel} (Mission Control)`}${SNAP_OK ? `; ask about an area ${keyWords(keys().snap)}` : ''}${CIRCLE_OK ? "; while holding the talk keys, moving the cursor round something circles it (no clicking; it snaps shut with a click when the circle closes, and loose lines don't count) and you'll see what they circled" : ''}${HOTKEYS_OK ? `; show the list ${keyWords(keys().list)}` : ''}.${HANDS_OK ? '' : ' Asking about an area, reading app windows, finding things on screen by their words and working other apps need the Roamies app, which isn\'t running here; draw there with x, y from a screenshot.'}`],
   ];
@@ -2011,7 +2020,7 @@ const tzOffset = () => { const m = -new Date().getTimezoneOffset(), a = Math.abs
 const fmtWhen = (ms) => whenWords(ms, { seconds: true });
 const stampNow = () => stampWords(Date.now(), TZ);
 // ---------- agent ----------
-// The conversation lives in `session` (saved to ~/.gg/sidekick/sessions). The Agent is rebuilt from it
+// The conversation lives in `session` (saved to ~/Roamies/conversations). The Agent is rebuilt from it
 // whenever settings change, so switching model or toggling a setting never loses the conversation.
 let agent = null, controller = null, busy = false, quiet = false, running = Promise.resolve();
 const activity = createActivity();
@@ -2040,7 +2049,7 @@ async function claudeCodeRoute() {
 }
 let agentRoute = null;
 // The chat's thinking level (null: off); side calls never think harder than the everyday one. Round 3, item 3, step 1:
-// models.thinking in settings.json, or the one chosen (state.json), under models.thinkingCeiling; a thinking phrase
+// models.thinking in settings/models.json, or the one chosen (state.json), under models.thinkingCeiling; a thinking phrase
 // raises it for one request (thinkOnce). ROAMIES_THINKING is for measuring only: the shell clears it.
 const THINKING_TEST = process.env.ROAMIES_THINKING || null;
 let thinkOnce = null, thinkPhrase = false, agentThinking;
@@ -2602,9 +2611,9 @@ function freshSession(why) {
 const toolT = new Map(); // tool call id → start time, for the activity log
 const toolNames = new Map(); // tool call id → tool name (tool_call_end doesn't carry it)
 
-// Activity log: ~/.gg/sidekick/logs/YYYY-MM-DD.log, one line per event, kept 7 days. What Sidekick did and how it
+// Activity log: ~/Roamies/records/activity/YYYY-MM-DD.log, one line per event, kept 7 days. What Sidekick did and how it
 // went (tools, steps, timings, errors), for working out what went wrong. Typed text is reduced to its length.
-const LOG_DIR = path.join(process.env.ROAMIES_DATA_DIR ? path.join(process.env.ROAMIES_DATA_DIR, 'sidekick') : path.join(HOME, '.gg', 'sidekick'), 'logs');
+const LOG_DIR = PLACES.activity;
 const logLine = (kind, data) => {
   catalogueSaw(kind, data); // Local-only build (round 2, item 2): the catalogue's use counts
   const now = new Date(), day = now.toLocaleDateString('en-CA');
@@ -2643,18 +2652,18 @@ process.on('unhandledRejection', (e) => (isSettingsProblem(e) ? logLine('setting
 // If it is killed outright, the watcher pi.mjs starts beside each hand-off does the same within seconds.
 process.on('exit', () => { try { pi.killNow(); } catch { /* nothing running */ } });
 process.on('uncaughtException', (e, origin) => {
-  // The owner, 2026-11-28: the last net. settings.json that can't be used leaves nothing in an unknown state: logged by
+  // The owner, 2026-11-28: the last net. the settings files that can't be used leaves nothing in an unknown state: logged by
   // its own kind (the run test checks it never comes), and the process goes on.
   if (isSettingsProblem(e)) { logLine('settings_unreadable', { from: 'uncaught' }); return; }
   console.error(`uncaught exception (${origin}):`, e);
   // A sync throw leaves state unknown; exit after the log line lands so the app restarts us cleanly.
   setTimeout(() => process.exit(1), 200);
 });
-// One line per request in ~/.gg/sidekick/usage.jsonl: token counts and timings only, never what was said.
-const USAGE_FILE = path.join(process.env.ROAMIES_DATA_DIR ? path.join(process.env.ROAMIES_DATA_DIR, 'sidekick') : path.join(HOME, '.gg', 'sidekick'), 'usage.jsonl');
+// One line per request in ~/Roamies/records/usage.jsonl: token counts and timings only, never what was said.
+const USAGE_FILE = PLACES.usage;
 const usageToday = { day: '', requests: 0, tokens: 0 };
 // Local-only build (feature 32): the ledger, beside usage.jsonl: one line per request to any model, never its content.
-const ledger = createLedger({ file: path.join(path.dirname(USAGE_FILE), 'ledger.jsonl'), keepDays: () => limitsFor(HOME).ledgerDays, log: (kind, data) => logLine(kind, data) });
+const ledger = createLedger({ file: PLACES.ledger, keepDays: () => limitsFor(HOME).ledgerDays, log: (kind, data) => logLine(kind, data) });
 const sideUse = (kind) => (u) => ledger.record({ kind: u.own ? 'own' : kind, where: 'provider', ...u });
 /** Feature 34: a side call (the fold, the memory pass, the handover's part two) masked on the way out, its answer
  *  with the words back before anything is kept; the swaps are counted on its ledger lines. */
@@ -2791,7 +2800,7 @@ function veniceList(why) {
 }
 /** "Add a Venice Key…" (the menu): typed into a box the model never sees, kept in the Keychain only. */
 async function veniceKeyBox(given, via) {
-  if (!veniceUse()) { logLine('venice_refused', { why: 'off', via }); say('Venice is off (venice.use in settings.json), so no key was asked for.', 'concerned'); return; }
+  if (!veniceUse()) { logLine('venice_refused', { why: 'off', via }); say('Venice is off (venice.use in settings/models.json), so no key was asked for.', 'concerned'); return; }
   if (keychain.kind !== 'keychain') { logLine('venice_refused', { why: 'store', via }); say(NO_STORE, 'concerned'); return; }
   const key = given ?? (await ask({ prompt: 'Paste your Venice API key', placeholder: 'API key', mask: true }));
   if (!key?.trim()) return;
@@ -3190,7 +3199,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   const local = settingsNow().local, priv = privateThis || privateMode(), mine = localChosen(), ven = veniceChosen();
   const route = ownAsk ? routeFor({ privateMode: privateMode(), privateThis, offline: offlineNow(), local, chosen: mine ? 'local' : ven ? 'venice' : 'claude' }) : priv || mine || ven || (offlineNow() && local.address && local.whenOffline) ? 'skip' : 'claude'; // round 3, item 3, step 4: an instruction of the app's isn't sent to Venice either
   if (thinkPhrase) { thinkPhrase = false; const c = choiceOr(); if ((route === 'claude' || route === 'venice') && c) thinkOnce = phraseLevel(c.models, everydayLevel()); logLine('think_phrase', { route, level: route === 'claude' || route === 'venice' ? thinkOnce : null }); }
-  if (fellNote && ownAsk) { const f = fellNote; fellNote = ''; say(f, 'concerned'); if (byVoice || flow.spoken()) voiceLine(forVoice(f)); } // round 3, item 3, step 1: a choice settings.json no longer lists
+  if (fellNote && ownAsk) { const f = fellNote; fellNote = ''; say(f, 'concerned'); if (byVoice || flow.spoken()) voiceLine(forVoice(f)); } // round 3, item 3, step 1: a choice the settings files no longer list
   if (route === 'none' && !priv) { logLine('local_unsent', { why: 'chosen' }); aloud('The local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'none') { logLine('private_unsent', {}); aloud('Private: the local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'skip' && briefing) return localBriefing(briefing, byVoice); // answer 9: worded by the local model
@@ -3217,7 +3226,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   menu();
   controller = new AbortController();
   agent.setSignal(controller.signal);
-  ui({ kind: 'home', home: homeFor(HOME) }); // Local-only build: an edit of "home" in settings.json shows from the next request
+  ui({ kind: 'home', home: homeFor(HOME) }); // Local-only build: an edit of "home" in settings/voice-and-persona.json shows from the next request
   ui({ kind: 'agent', e: { type: 'start' } });
   if (TEST_STUCK && testLose) { testLose = false; throw new Error('test: a request lost after its start'); } // test-only (watchdog-run)
   // Voice: the socket opens now, while the model thinks; sentences are spoken as soon as each is ready.
@@ -3668,7 +3677,6 @@ async function saveDiagnostics() {
   diagnosing = true; menu();
   say('Putting together a diagnostics file…', 'determined');
   try {
-    const gg = path.join(HOME, '.gg'); // where the app writes its own logs (log_stdio in main.rs), whatever the data dir
     // Microphones as the system lists them (Windows' come from the voice helper, in the shell's section).
     const audio = MAC ? run('system_profiler', ['SPAudioDataType'], 15000)
       : LINUX ? Promise.all([run('pactl', ['info']), run('pactl', ['list', 'short', 'sources']), run('arecord', ['-l'])]).then((a) => a.join('\n\n'))
@@ -3693,12 +3701,12 @@ async function saveDiagnostics() {
       ['System', system], ['Roamies', app], ['Screens, tray, Mission Control, helpers and permissions (from the app)', shellOut],
       ...(audioText ? [['Audio devices (from the system)', audioText]] : []),
       ['Settings (secrets and names removed)', scrubConfig(config)],
-      ['Agent log (sidekick.log)', await tail(path.join(gg, 'sidekick.log'), 400_000)],
-      ['Voice helper log (sidekick-voice.log)', await tail(path.join(gg, 'sidekick-voice.log'), 200_000)],
-      ['Setup guide log (sidekick-guide.log)', await tail(path.join(gg, 'sidekick-guide.log'), 100_000)],
+      ['Agent log (records/sidecar.log)', await tail(PLACES.sidecarLog, 400_000)],
+      ['Voice helper log (records/voice.log)', await tail(PLACES.voiceLog, 200_000)],
+      ['Setup guide log (records/guide.log)', await tail(PLACES.guideLog, 100_000)],
       ...(await activityLogs(LOG_DIR, 800_000)),
     ];
-    const file = path.join(await reportDir(HOME), reportName());
+    const file = path.join(await reportDir(HOME), reportName()); // round 3, item 4 (answer 6): ~/Roamies/reports
     await fs.writeFile(file, buildReport({ version: VERSION, sections }), { mode: 0o600 });
     logLine('diagnostics', { bytes: (await fs.stat(file)).size });
     reveal(file);
@@ -3715,12 +3723,13 @@ async function saveDiagnostics() {
 // The icon's menu (right click; a left click opens Mission Control): the basics and the switches. The owner,
 // 2026-11-28 12:06: the panel's switches moved here and its sign-in to the setup guide; Mission Control shows their
 // values, read-only. The keys still used: Anthropic's (an API key, in the setup guide); no other.
-/** The switches' values, for Mission Control's Settings page, read-only: those in settings.json (queue item 5) and
+/** The switches' values, for Mission Control's Settings page, read-only: those in the settings files (queue item 5) and
  *  those in the menu. */
 function switches() {
   const current = getModel(config.model), m = moved();
   return {
     undecided: tryv(() => (trouble() ? [] : undecided(settingsNow())), []),
+    undecidedAt: tryv(() => (trouble() ? [] : undecided(settingsNow()).map((n) => `${n} (${settingFile(n)})`)), []),
     settings: [
       ...(VOICE_OK ? [['talkKeys', m.talkKeys ? 'on' : 'off'], ...(MAC ? [['muteWhileTalking', m.muteWhileTalking ? 'on' : 'off']] : []), ['autoListenQuestions', m.autoListenQuestions ? 'on' : 'off']] : []),
       ['allowActions', m.allowActions ? 'allowed' : 'off'],
@@ -3740,7 +3749,7 @@ function menu() {
   const check = (id, label, on, more = {}) => ({ id, label, checked: !!on, ...more });
   const m = moved();
   // Round 3, item 3, step 1: the same chooser as Mission Control's, from models.choices; it writes state.json only.
-  const modelItems = !ch ? [{ id: 'nomodel', label: 'settings.json can\'t be used', enabled: false }]
+  const modelItems = !ch ? [{ id: 'nomodel', label: 'The settings can\'t be used', enabled: false }]
     : ch.models.choices.map((e) => check(`choose:${e}`, e === LOCAL_CHOICE ? 'The Local Model (This Mac)' : nameOf(e, getModel), e === ch.entry, { enabled: e === LOCAL_CHOICE || (isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e)) }));
   // Round 3, item 3, step 4: Venice's key, typed into a box the model never sees and kept in the Keychain (macOS only).
   const veniceItems = veniceUse() && keychain.kind === 'keychain' ? [{ id: 'venice_key', label: veniceKeySaved ? 'Replace the Venice Key…' : 'Add a Venice Key…' }, ...(veniceKeySaved ? [{ id: 'venice_forget', label: 'Forget the Venice Key' }] : [])] : [];
@@ -3765,9 +3774,9 @@ function menu() {
     ...(VOICE_OK && NEEDS_MODEL && m.talkKeys && !voiceReady() && voiceModel.status !== 'downloading' ? [{ id: 'voicedl', label: voiceModel.status === 'error' ? 'Retry the Speech Model Download' : `Download the Speech Model (${sizeLabel()})` }] : []),
     check('sound', 'Sound Cues', config.sound),
     ...(login.supported ? [check('login', 'Open at Login', login.on)] : []),
-    // Local-only build (queue item 5): the four that protect something are set in settings.json; shown greyed.
+    // Local-only build (queue item 5): the four that protect something are set in the settings files; shown greyed.
     { sep: true },
-    { id: 'moved_head', label: 'Set in settings.json', enabled: false },
+    { id: 'moved_head', label: 'Set in the settings files', enabled: false },
     ...(VOICE_OK ? [
       check('voice', HOTKEYS_OK ? `Talk Keys (hold ${talkSymbols()})` : 'Talk Keys', m.talkKeys, { enabled: false }),
       ...(MAC ? [check('mutetalk', 'Mute Mac While Talking', m.muteWhileTalking, { enabled: false })] : []),
@@ -3799,7 +3808,7 @@ function mission() {
 function missionTick() {
   clearTimeout(missionTimer); missionTimer = null;
   if (!missionOn || !TIMED.has(pageKey(missionPage, missionTab))) return;
-  const every = Math.max(1, Math.min(60, Number(limitsFor(HOME).missionRefreshSeconds) || 5)); // works while settings.json can't be used (the owner, 2026-11-28 12:06: the settings gate lets Mission Control open)
+  const every = Math.max(1, Math.min(60, Number(limitsFor(HOME).missionRefreshSeconds) || 5)); // works while the settings can't be used (the owner, 2026-11-28 12:06: the settings gate lets Mission Control open)
   missionTimer = setTimeout(() => { send({ type: 'measure_memory', asked: 'mission' }); mission(); missionTick(); }, every * 1000);
   missionTimer.unref?.();
 }
@@ -3823,7 +3832,7 @@ function missionState() {
 /** Today's hand-offs from pi's records (one file per hand-off, its first line the hand-off, a result line at the end). */
 function missionHandoffs(set, now) {
   const day = new Date(now), key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}_`;
-  const dir = path.join(set.dir, 'log');
+  const dir = PLACES.piRecords;
   const out = [];
   for (const f of tryv(() => readdirSync(dir), []).filter((x) => x.startsWith(key) && x.endsWith('.jsonl')).sort().slice(-20)) {
     const lines = tryv(() => readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean), []);
@@ -3861,7 +3870,7 @@ function missionSource() {
     openItems: tryv(() => handover.openItems().map((i) => ({ ...i, text: shown(i.text, address) })), []), handover: hs?.last ? { ...hs.last, decided: (hs.last.decided ?? []).map((t) => shown(t, address)), remember: (hs.last.remember ?? []).map((t) => shown(t, address)) } : null, // the owner's second queue, item 3: "the owner" shown with his form of address
     ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
     localChosen: localChosen(), veniceChosen: veniceChosen(), veniceOn: veniceUse(), venice: veniceUse() ? tryv(() => { const v = venice.stored(); return { on: true, now, key: veniceKeySaved, listAt: v?.at ?? null, models: v?.models.length ?? 0, usable: v ? v.models.filter((m) => !refusedWhy(m.id, v.models)).length : 0 }; }, { on: true, now }) : null, answering: localChosen() ? 'The local model, as you chose' : veniceChosen() ? `${veniceChosen()} on Venice, as you chose` : signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
-    // Round 3, item 3, step 1: the chooser, from models.choices (settings.json) and the choice (state.json)
+    // Round 3, item 3, step 1: the chooser, from models.choices (settings/models.json) and the choice (state.json)
     chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: nameOf(e, getModel), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}), ...(isVeniceEntry(e) ? { marks: veniceUse() ? (venice.stored() ? marksOf(venice.markOf(veniceIdOf(e))) : 'Venice\'s list not read yet') : 'off (venice.use)' } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
     conversation: session ? `since ${new Date(session.startedAt ?? now).toTimeString().slice(0, 5)} · ${tryv(() => approxTokens(session.messages), 0).toLocaleString('en-GB')} of ${(lim.historyTokens ?? 0).toLocaleString('en-GB')} tokens` : 'none yet today',
@@ -3883,6 +3892,7 @@ function missionSource() {
     pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
     settingsProblem: problem, missing: (set?.missing ?? []).filter((n) => !spokenFor(n)), // queue item 5: the moved ones are noted in their own box
+    unmoved: unmoved(HOME), moveCommand: MOVE_COMMAND, settingsDir: tildeOf(PLACES.settings), settingsFiles: settingsFilesNow(set), // round 3, item 4 (rule 7)
     settings: { rows: set ? [['Name and address', `${set.persona?.name ?? ''} · "${set.persona?.address ?? ''}"`], ['Home on screen', String(config.home ?? 'bottom left').replace('-', ' ')], ['Working day', workingDay(set.calendar), true], ['Speaks unasked', `${set.speaking?.perHour} an hour`], ['File contents', String(set.fileContents ?? '')], ['Never looked at', `${set.neverLook?.length ?? 0} apps`], ['Sandbox', set.sandbox !== false ? 'on' : 'off'], ['Mission Control refresh', `every ${lim.missionRefreshSeconds} s`, true]] : [] },
     switches: switches(),
     keys: [['Talk', `hold ${talkSymbols()}`], ['Stand down', standSettings().shortcut ?? ''], ['Mission Control', 'the tray icon, or say "bring up Mission Control"'], ['Close it', 'Esc']],
@@ -3924,10 +3934,20 @@ async function missionAct(m) {
   else if (a === 'thinking_set') { const line = chooseThinking(id, 'mission'); if (line) { say(line, 'happy'); voiceLine(line); } }
   mission();
 }
+/** Round 3, item 4 (rule 7): each settings file's state for Mission Control's Settings page, from loadSettings. */
+function settingsFilesNow(set) {
+  const files = set?.fileStates ?? {}, problemFile = trouble()?.problem?.file ?? '';
+  return Object.keys(SETTINGS_FILES).map((key) => {
+    const f = files[key], lacks = (set?.missing ?? []).filter((n) => SETTINGS_FILES[key].includes(n.split('.')[0])).length;
+    const bad = problemFile.endsWith(`/${key}.json`) ? trouble() : null, there = existsSync(settingsFileOf(key, HOME));
+    const state = bad ? (bad.problem.line ? `a problem at line ${bad.problem.line}, column ${bad.problem.column}` : 'a problem: requests are refused') : f?.state === 'problem' ? 'can\'t be used: its settings take their defaults' : f?.state === 'absent' || !there ? 'not there: its settings take their defaults' : lacks ? `in use; ${lacks} ${lacks === 1 ? 'setting takes its default' : 'settings take their defaults'}` : 'in use';
+    return { key, about: FILE_ABOUT[key], state, there, problem: !!bad || f?.state === 'problem' };
+  });
+}
 /** Roamies' own files, by name only, through safety.mjs (checkOwnOpen). */
 function missionOpenFile(id) {
-  const set = tryv(() => settingsNow(), null), folder = settingsFolder(HOME), day = new Date(), ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-  const expected = { settings: settingsPath(HOME), reference: referenceFile(HOME), logs: LOG_DIR, records: path.join(folder, 'log'), 'local-only': LOCAL_ONLY_DOC, daily: set?.vault ? path.join(set.vault, set.dailyFolder ?? 'Daily', `${ymd}.md`) : '' };
+  const set = tryv(() => settingsNow(), null), day = new Date(), ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  const expected = { ...Object.fromEntries(Object.keys(SETTINGS_FILES).flatMap((k) => [[`settings-${k}`, settingsFileOf(k, HOME)], [`reference-${k}`, path.join(referenceFile(HOME), `${k}.json`)]])), reference: referenceFile(HOME), logs: LOG_DIR, records: PLACES.piRecords, 'local-only': LOCAL_ONLY_DOC, daily: set?.vault ? path.join(set.vault, set.dailyFolder ?? 'Daily', `${ymd}.md`) : '' };
   const c = checkOwnOpen(id, expected, HOME);
   logLine('mission_file', { id, ok: c.level === SAFE });
   if (c.level !== SAFE) return;
@@ -4038,7 +4058,7 @@ async function onCli(action) {
   if (action === 'list') return showList({ seconds: 20, toggle: true });
   if (action === 'ask') return onMenu('ask');
   if (action !== 'talk' || !VOICE_OK) return;
-  if (!moved().talkKeys) return say('Voice is off. To switch it on, set "talkKeys": true in settings.json.', 'happy'); // Local-only build (queue item 5)
+  if (!moved().talkKeys) return say('Voice is off. To switch it on, set "talkKeys": true in settings/listening.json.', 'happy'); // Local-only build (queue item 5)
   if (!voiceReady()) return startVoiceDownload();
   send({ type: 'talk_toggle' });
 }
@@ -4122,7 +4142,7 @@ async function onMenu(id) {
   else if (id === 'replies:voice') setReplies('voice');
   else if (id === 'replies') setReplies(config.replies === 'voice' ? 'text' : 'voice'); // the menu's Spoken Replies switch
   else if (id === 'sound') { config.sound = !config.sound; saveConfig(); voiceConfig(); menu(); } // the voice helper's own cues (the page has no sounds since feature 21)
-  else if (REFUSED_MENU.includes(id)) logLine('switch_refused', { id }); // Local-only build (queue item 5): set in settings.json only
+  else if (REFUSED_MENU.includes(id)) logLine('switch_refused', { id }); // Local-only build (queue item 5): set in the settings files only
   else if (id === 'update') checkUpdates(true);
   else if (id === 'install_update') installUpdate();
   else if (id === 'login') setLogin(!login.on);
@@ -4279,7 +4299,7 @@ async function filesStatus(request) {
   return out;
 }
 
-/** Local-only build (queue item 5): another app holds a shortcut from settings.json. Said once for each one, naming
+/** Local-only build (queue item 5): another app holds a shortcut from the settings files. Said once for each one, naming
  *  the setting; the setup guide shows it too. */
 const takenSaid = new Set();
 function shortcutTaken(m) {
@@ -4287,10 +4307,10 @@ function shortcutTaken(m) {
   if (!name) return;
   const accel = String(m.accel ?? '').slice(0, 60);
   logLine('shortcut_taken', { which: name });
-  ob({ kind: 'keys', keys: keys(), error: `Another app already uses ${keyWords(accel)}. Change "${name}" in settings.json.` });
+  ob({ kind: 'keys', keys: keys(), error: `Another app already uses ${keyWords(accel)}. Change "${name}" in ${settingFile(name)}.` });
   if (takenSaid.has(`${name}=${accel}`)) return;
   takenSaid.add(`${name}=${accel}`);
-  unasked({ kind: 'notice', text: `I couldn't set ${keyWords(accel)} for ${name}: another app or another Roamies shortcut has it. Change "${name}" in settings.json.`, mood: 'concerned' });
+  unasked({ kind: 'notice', text: `I couldn't set ${keyWords(accel)} for ${name}: another app or another Roamies shortcut has it. Change "${name}" in ${settingFile(name)}.`, mood: 'concerned' });
 }
 /** Feature 42: a shortcut another app holds, for the self-check's list (said by shortcutTaken or standKeyNotice). */
 function shortcutNoted(m) {
@@ -4307,7 +4327,7 @@ async function onGuide(m) {
   else if (m.type === 'ob_login_cancel') cancelLogin(typeof m.id === 'string' ? m.id : undefined);
   else if (m.type === 'ob_apikey') apiKeyLogin(String(m.provider ?? ''), String(m.key ?? ''), 'guide').catch((e) => ob({ kind: 'login', provider: m.provider, phase: 'error', error: String(e?.message ?? e).slice(0, 120) }));
   else if (m.type === 'ob_files') ob({ kind: 'files', status: await filesStatus(!!m.request) });
-  else if (REFUSED_GUIDE.includes(m.type)) { logLine('switch_refused', { id: m.type }); obState(); } // Local-only build (queue item 5): set in settings.json only
+  else if (REFUSED_GUIDE.includes(m.type)) { logLine('switch_refused', { id: m.type }); obState(); } // Local-only build (queue item 5): set in the settings files only
   else if (m.type === 'set_login') setLogin(!!m.on);
   else if (m.type === 'ob_voice_model') getVoiceModel();
   else if (m.type === 'keybind_error') { shortcutNoted(m); shortcutTaken(m); }
@@ -4341,15 +4361,15 @@ function shellMessage(m) {
       retired = Promise.resolve([]); leftNote = '';
       if (lines.length) say(lines.join(' '), 'concerned');
     });
-    ui({ kind: 'orb', size: orbSize() }); // feature 21: the orb's size on screen (orb.size in settings.json)
-    ui({ kind: 'home', home: homeFor(HOME) }); // Local-only build: where it rests on the desktop ("home" in settings.json)
+    ui({ kind: 'orb', size: orbSize() }); // feature 21: the orb's size on screen (orb.size in settings/voice-and-persona.json)
+    ui({ kind: 'home', home: homeFor(HOME) }); // Local-only build: where it rests on the desktop ("home" in settings/voice-and-persona.json)
     whenReadable('dial', () => pageDial(true)); piShown = pi.busy(); ui({ kind: 'pi', on: piShown }); // feature 21: the working day and today's blocks, and pi working
     if (stood?.on()) ui({ kind: 'stand', on: true }); // Local-only build (feature 33): a new page (a rebuild, a restart) keeps the stood-down look
     if (privateMode()) ui({ kind: 'private', on: true }); // feature 23: and private mode's mark (it never ends by itself)
     if (company.on()) ui({ kind: 'company', on: true }); // feature 44: and company's
     queueCount(); // feature 31: and the quiet queue's count
     if (keep) ui({ kind: 'settle', hold: SETTLE_HOLD_SECONDS, ...(Number.isFinite(keep.spin) ? { spin: keep.spin } : {}) });
-    uiReady = true; offerSettingsNotice(); offerKokoroNotice(); offerStandKeyNotice(); // Local-only build: what settings.json lacks, said once per start-up
+    uiReady = true; offerSettingsNotice(); offerKokoroNotice(); offerStandKeyNotice(); // Local-only build: what a settings file lacks, said once per start-up
   } else if (m.type === 'stand_down') standDownNow(m.by === 'key' ? 'key' : 'phrase'); // Local-only build (feature 33): from the shell
   else if (m.type === 'memory') { if (m.asked === 'mission') { if (missionOn) { missionMem = m; mission(); } } else timing.memory(m); } // feature 23, stage 5: the shell's memory reading (memory.rs)
   else if (m.type === 'speech_first') timing.firstSound(); // feature 23, stage 5: the reply's first sound played (voice-out.js)
@@ -4545,7 +4565,7 @@ function plainBriefing(b, given) {
   }).catch((e) => console.error('briefing', e)).finally(() => { briefingWaiting = false; if (--queued === 0) maybeCompact(); });
   return running;
 }
-// Local-only build: the briefings set up in ~/Documents/roamies-pi/settings.json ("briefings"). Checked once a minute;
+// Local-only build: the briefings set up in ~/Roamies/settings/day.json ("briefings"). Checked once a minute;
 // given when nothing else is going on, once a day each.
 setInterval(() => {
   if (trouble()) { skipped('briefing'); return; } // the owner, 2026-11-28
@@ -4622,15 +4642,16 @@ setInterval(() => whenReadable('daily', () => {
   daily.checkTicks(markDone).catch((e) => dailyDo('ticks', () => { throw e; })).finally(() => { if (trouble()) return skipped('check-ins'); try { checkTick(); } catch (e) { failed('check-ins', e); } });
 }), 30_000);
 // Local-only build (feature 33): stand down ends by itself at the day turn ("standDown.endsAtDayTurn"), saying nothing
-// aloud; and the shortcut and phrase follow settings.json when it changes.
+// aloud; and the shortcut and phrase follow the settings files when it changes.
 setInterval(() => { try { if (stood.turned()) standUp('day'); } catch (e) { failed('stand down', e); } if (!trouble() && (JSON.stringify(standKeys()) !== standKeysSent || JSON.stringify(keys()) !== keysSent)) sendKeys(); sendSharing(); followMoved(); }, 30_000); // the owner, 2026-11-28: the shortcut isn't changed to the default while the file can't be used
 
-// The owner, 2026-11-28: settings.json is watched. Its size, time and file are looked at every SETTINGS_WATCH_MS (a
+// The owner, 2026-11-28: the settings files are watched. Its size, time and file are looked at every SETTINGS_WATCH_MS (a
 // look, not a read: an editor that saves by replacing the file is seen too); after a save, a file that can't be used
 // gives the line once, as a notice, and one that can again, when he was told it couldn't, says so. A save that
 // leaves it usable says nothing. No restart, and no request.
 const SETTINGS_WATCH_MS = 2000;
-const settingsStamp = () => { try { const st = statSync(settingsPath(HOME)); return `${st.ino}:${st.size}:${st.mtimeMs}`; } catch (e) { return `none:${e?.code ?? ''}`; } };
+// Round 3, item 4: the 8 files in ~/Roamies/settings, each looked at the same way.
+const settingsStamp = () => Object.keys(SETTINGS_FILES).map((k) => { try { const st = statSync(settingsFileOf(k, HOME)); return `${st.ino}:${st.size}:${st.mtimeMs}`; } catch (e) { return `none:${e?.code ?? ''}`; } }).join('|');
 let settingsSeen = settingsStamp();
 let veniceWas = veniceUse();
 // Started with venice.use on: its list read now when none is kept or it is a day old (as if it had just turned on), so
@@ -4638,7 +4659,7 @@ let veniceWas = veniceUse();
 if (veniceWas) { const v = venice.stored(); if (!v || Date.now() - v.at >= LIST_MAX_AGE_MS) veniceList('start'); else veniceKey().catch(() => {}); }
 // The protecting settings the file lacked at the last read that could be used (null: not known yet). A save that takes
 // out one it had gets a notice naming it and the default it now takes; no refusal (the owner, 2026-11-28).
-let protectMissing = (() => { try { return loadSettings(HOME).missing; } catch { return null; } })();
+let protectMissing = (() => { try { return loadSettings(HOME).lacking; } catch { return null; } })();
 setInterval(() => {
   const now = settingsStamp();
   if (now === settingsSeen) return;
@@ -4652,7 +4673,7 @@ setInterval(() => {
     const vu = veniceUse(); // round 3, item 3, step 4: venice.use turned on: Venice's list is read with the key
     if (vu && !veniceWas) veniceList('on'); else if (!vu && veniceWas) { veniceKeySaved = null; menu(); }
     veniceWas = vu;
-    const missing = loadSettings(HOME).missing, gone = removedProtecting(protectMissing, missing);
+    const missing = loadSettings(HOME).lacking, gone = removedProtecting(protectMissing, missing);
     protectMissing = missing;
     if (gone.length) { logLine('settings_removed', { names: gone }); unasked({ kind: 'notice', text: removedNotice(gone, HOME), mood: 'concerned' }); }
   } catch (e) { failed('settings watch', e); }

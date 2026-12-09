@@ -1,4 +1,4 @@
-// Local-only build, feature 34: masking. The words on the owner's list ("mask" in settings.json: people,
+// Local-only build, feature 34: masking. The words on the owner's list ("mask" in settings/privacy.json: people,
 // organisations, projects and other) are swapped by code for stand-ins ("Person 1", "Organisation 2", "Project 3",
 // "Term 4") in everything sent to the provider, and swapped back in everything that comes back before it is shown,
 // spoken, written or passed to a tool. The conversation on the Mac stays in his words; the local model gets them as

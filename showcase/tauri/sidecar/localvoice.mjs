@@ -5,7 +5,7 @@
 // audio had been made).
 // Each sentence is made by one `say` run, in order: the text goes in on stdin (never on the command line), the
 // audio comes back as a WAV file in a private temp folder that's read and deleted straight away.
-// The voice is the one named in ~/Documents/roamies-pi/settings.json ("voice"), else the one
+// The voice is the one named in ~/Roamies/settings/voice-and-persona.json ("voice"), else the one
 // in ROAMIES_SAY_VOICE, else the system voice (System Settings > Accessibility > Spoken Content > System voice).
 // Names are those `say -v '?'` lists. A voice that isn't installed is skipped: the system voice speaks instead.
 import { spawn } from 'node:child_process';

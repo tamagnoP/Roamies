@@ -16,10 +16,11 @@ import readline from 'node:readline';
 import { MASK_NOTE } from '../mask.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 4 * 60_000) await sleep(left + 30_000); }
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mask-cc-run-')));
 const record = path.join(home, 'fake-claude.jsonl');
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record };
@@ -28,31 +29,31 @@ const WORDS = [me, 'Zorbina Quell', 'Fennick Labs', 'Halyard', 'Quellium'];
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const leaks = (text, words) => words.filter((w) => fold(text).includes(fold(w)));
 
-const dir = path.join(home, 'Documents', 'roamies-pi'), vault = path.join(home, 'Documents', 'roamies-vault');
+const P = runPlaces(home), dir = P.state, vault = path.join(P.vault);
 const transcripts = path.join(home, '.gg', 'claude-code', 'config', 'projects');
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
+fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });
 fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(vault, { recursive: true });
 fs.mkdirSync(path.join(home, 'Projects', 'halyard'), { recursive: true });
 fs.writeFileSync(path.join(home, 'Projects', 'halyard', 'notes.txt'), 'Fennick Labs owns the Halyard quellium data (file-marker-7).\n');
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:9' }); // never used: the route is the stand-in program
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = '';
   d.project = '~/Projects/halyard'; d.projects = ['~/Projects/halyard'];
   d.mask = { people: [${JSON.stringify(me)}, 'Zorbina Quell'], organisations: ['Fennick Labs'], projects: ['Halyard'], other: ['Quellium'] };
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick', 'memory.json'), JSON.stringify({ version: 1, commitments: [], facts: [{ id: 'f1', text: `${me} works with Zorbina Quell at Fennick Labs.`, createdAt: Date.now() }] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, commitments: [], facts: [{ id: 'f1', text: `${me} works with Zorbina Quell at Fennick Labs.`, createdAt: clock.now() }] }));
+fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true }));
 
 const out = [];
 let side = null;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push({ at: Date.now(), m });
@@ -61,7 +62,7 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net: true });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
 const shown = (from = 0) => page(from).map((m) => (m.kind === 'agent' && m.e?.type === 'text' ? m.e.text : m.kind === 'say' ? `\n${m.text}\n` : '')).join('');
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const runs = () => { try { return fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch { return []; } };
 const replied = (from) => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'done');
@@ -79,7 +80,7 @@ async function typed(text) {
 }
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
+  await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // typed: a note written through the bridge, with the words back in its arguments; the reply in his words
   const noted = await typed('Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday.');
@@ -102,8 +103,8 @@ try {
   const oldTranscript = kept()[0];
 
   // the list changes: a fresh session, seeded with the conversation masked with the new list; the old transcript goes
-  const settingsFile = path.join(dir, 'settings.json'), set = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
-  set.mask.other.push('Gorvane'); fs.writeFileSync(settingsFile, JSON.stringify(set, null, 2));
+  const set = readSettings(home);
+  set.mask.other.push('Gorvane'); writeSettings(home, set);
   const changed = await typed('Tell me about Gorvane and the Halyard.');
   assert.equal(changed.run.resume, null, 'not resumed');
   const seed = changed.run.input.map((b) => b.text).join('\n');
@@ -132,7 +133,7 @@ try {
   console.log('masking, Claude\'s route, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  try { side?.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   fs.rmSync(home, { recursive: true, force: true });
 }
 process.exit(0);

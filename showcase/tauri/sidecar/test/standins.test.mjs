@@ -11,11 +11,13 @@ import path from 'node:path';
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const read = (rel) => fs.readFileSync(path.join(SIDECAR, rel), 'utf8');
 const files = [...fs.readdirSync(path.join(SIDECAR, 'test')).map((f) => `test/${f}`), ...fs.readdirSync(path.join(SIDECAR, 'bench')).map((f) => `bench/${f}`)].filter((f) => f.endsWith('.mjs'));
-const starters = files.filter((f) => /spawn\(process\.execPath, \[(?:'sidekick\.mjs'|script)\]/.test(read(f)) && f !== 'bench/run.mjs');
+// round 3, item 4: a run test starts it on the fixed clock (clock.args(), test/runclock.mjs)
+const SPAWN = String.raw`spawn\(process\.execPath, (?:\[(?:'sidekick\.mjs'|script)\]|clock\.args\(\)|\[\.\.\.pre, \.\.\.clock\.args\(script\)\])`;
+const starters = files.filter((f) => new RegExp(SPAWN).test(read(f)) && f !== 'bench/run.mjs');
 assert.ok(starters.length >= 25, `the run tests that start the sidecar are found (${starters.length})`);
 for (const f of starters) {
   const s = read(f);
-  if (f.startsWith('test/')) assert.match(s, /keepErr\(spawn\(process\.execPath, \[(?:'sidekick\.mjs'|script)\], \{[^}\n]*stdio: \['pipe', 'pipe', 'pipe'\] \}\)\)/, `${f} keeps the sidecar's error stream`);
+  if (f.startsWith('test/')) assert.match(s, new RegExp(String.raw`keepErr\(${SPAWN}, \{[^}\n]*stdio: \['pipe', 'pipe', 'pipe'\] \}\)\)`), `${f} keeps the sidecar's error stream`);
   assert.match(s, /ROAMIES_SP_PORT/, `${f} points the sidecar away from 3876`);
 }
 for (const f of files) assert.doesNotMatch(read(f), /listen\(3876\b|\.listen\(\s*SP\.port\b/, `${f} doesn't listen on Super Productivity's port`);
@@ -33,7 +35,7 @@ assert.match(read('bench/run.mjs'), /spawn\(process\.execPath, \['sidekick\.mjs'
 assert.match(read('test/netguard-run.test.mjs'), /start\(home, \{[^\n]*\}, path\.join\(outDir, 'sidekick\.mjs'\), outDir, \['--import', NO_SP_PORT\]\)/, 'netguard-run: the bundled sidecar gets nospport.mjs');
 assert.match(read('test/netguard-run.test.mjs'), /const NO_SP_PORT = new URL\('\.\/nospport\.mjs', import\.meta\.url\)\.pathname;/);
 assert.match(read('bench/relay.mjs'), /spawn\(NODE, \['--import', path\.join\(REPO_SIDECAR, 'test', 'nospport\.mjs'\), script\]/, 'bench/relay.mjs: the bundled sidecar gets nospport.mjs');
-const bundled = files.filter((f) => /bundle\.sh|bundled sidekick/.test(read(f)) && /spawn\((?:process\.execPath|NODE), \[[^\]\n]*\bscript\]/.test(read(f)));
+const bundled = files.filter((f) => /bundle\.sh|bundled sidekick/.test(read(f)) && /spawn\((?:process\.execPath|NODE), \[[^\]\n]*\bscript\)?\]/.test(read(f)));
 assert.deepEqual(bundled.sort(), ['bench/relay.mjs', 'test/netguard-run.test.mjs'], 'the tests and benches that start a bundled sidecar are these two');
 
 // nospport.mjs itself, in a process under sandbox-exec that can't reach or bind 3876 either, so that this check never

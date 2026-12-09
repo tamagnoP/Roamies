@@ -1,5 +1,5 @@
 # Local-only build: the natural voice (feature 16). Started by Roamies (kokorovoice.mjs) with the Python named in
-# settings.json, inside a sandbox with no network. It loads Kokoro once and then turns sentences into audio.
+# settings/voice-and-persona.json (kokoro.python), inside a sandbox with no network. It loads Kokoro once and then turns sentences into audio.
 #
 # In, on standard input, one JSON object per line:  {"id": 7, "text": "...", "voice": "bm_george", "speed": 1.05}
 #   "voice" may be two voices of one language joined by a comma ("bm_george,bm_daniel"): mlx_audio blends them equally.

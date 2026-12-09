@@ -20,11 +20,12 @@ import { startModel } from '../bench/fake-model.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
 import { keepErr } from './keeperr.mjs';
 import { activityLog, ledgerOf } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { runPlaces } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 // Midnight would turn the day mid-run: a run that would cross it waits.
-{ const d = new Date(), left = (24 * 60 - (d.getHours() * 60 + d.getMinutes())) * 60_000 - d.getSeconds() * 1000; if (left < 4 * 60_000) await sleep(left + 30_000); }
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'findany-run-')));
 const record = path.join(home, 'hands-record.jsonl'), itemsFile = path.join(home, 'hands-items.json');
 process.env.DUMP_BODY = '1';
@@ -32,32 +33,32 @@ const provider = []; const model = await startModel({ onRequest: (r) => provider
 const local = await startFakeLocal();
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: record, FIND_ITEMS: itemsFile };
 const file = (rel, text = 'x') => { const p = path.join(home, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); return p; };
-fs.mkdirSync(path.join(home, '.gg', 'sidekick'), { recursive: true });
+const P = runPlaces(home);
 const finance = file('Documents/Finance/budget.xlsx'), desk = file('Desktop/budget-2026.xlsx');
 const poster = path.join(home, 'Desktop', 'Poster'); fs.mkdirSync(poster, { recursive: true });
 const gone = path.join(home, 'Old', 'Poster drafts', 'poster-v1.pdf');
 fs.writeFileSync(itemsFile, JSON.stringify({ drives: [], items: [
   { path: finance, kind: 'file', changed: 2 }, { path: desk, kind: 'file', changed: 1 },
   { path: file('Library/CloudStorage/Dropbox/budget.xlsx'), kind: 'file', changed: 9 }, { path: file('.Trash/budget.xlsx'), kind: 'file', changed: 9 },
-  { path: file('Documents/roamies-pi/budget-notes.txt'), kind: 'file', changed: 9 }, { path: '/Volumes/Office/budget.xlsx', kind: 'file', changed: 9 },
+  { path: file('Roamies/pi/budget-notes.txt'), kind: 'file', changed: 9 }, { path: '/Volumes/Office/budget.xlsx', kind: 'file', changed: 9 },
   { path: poster, kind: 'folder', changed: 5 }, { path: gone, kind: 'file', changed: 1 },
 ] }));
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${model.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.briefings = {}; d.local.address = '${local.address}';
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2));
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-fs.writeFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, privacyAccepted: true }));
+fs.writeFileSync(P.stateFile, JSON.stringify({ calendar: { started: true, adopt: true } }));
+fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, privacyAccepted: true }));
 
 const out = [];
 let side = null, net = true;
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push({ at: Date.now(), m });
@@ -65,10 +66,10 @@ readline.createInterface({ input: side.stdout }).on('line', (l) => {
 });
 const beat = () => tell({ type: 'presence', idle: 1, mic: false, net });
 const page = (from = 0) => out.slice(from).filter((o) => o.m.type === 'ui').map((o) => o.m.msg);
-const log = activityLog(path.join(home, '.gg', 'sidekick'));
+const log = activityLog(P.records);
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const calls = () => (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : []);
-const ledger = ledgerOf(path.join(home, '.gg', 'sidekick'));
+const ledger = ledgerOf(P.records);
 async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
@@ -81,7 +82,7 @@ const card = (from) => page(from).find((m) => m.kind === 'found' && !m.close);
 let timer = null;
 try {
   timer = setInterval(beat, 1000);
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); await sleep(500);
+  await started(log, tell); beat(); await log.settled();
   const asked = () => provider.length + local.requests.length;
   const before = asked();
 
@@ -101,7 +102,7 @@ try {
   await waitFor(() => said(from, /^Showing/), 5000, 'the pick');
   assert.match(said(from, /^Showing/).text, /^Showing budget-2026\.xlsx in Finder(, sir)?\.$/);
   assert.deepEqual([calls()[1].args, JSON.parse(calls()[1].input)], [['reveal'], { path: desk }]);
-  tell({ type: 'found_pick', id: c.id + 99, n: 1 }); await sleep(600); assert.equal(calls().length, 2, 'a click on an old card does nothing');
+  tell({ type: 'found_pick', id: c.id + 99, n: 1 }); await log.settled(); assert.equal(calls().length, 2, 'a click on an old card does nothing');
 
   // said: the question carries the count and the first two names; "the second one" shows it
   from = out.length;
@@ -115,10 +116,10 @@ try {
   await waitFor(() => calls().length === 4, 5000, 'the reveal after "the second one"');
   assert.deepEqual(JSON.parse(calls()[3].input), { path: desk });
   await waitFor(() => said(from, /^Showing/), 5000, 'the pick\'s line');
-  spoken('thanks'); await sleep(800); // the exchange ends: what follows is typed, not said
+  spoken('thanks'); await log.settled(); // the exchange ends: what follows is typed, not said
 
   // offline: decided by code all the same; the local model isn't asked. A file that has gone since says so.
-  net = false; beat(); await sleep(1500);
+  net = false; beat(); await log.settled();
   from = out.length;
   await typed('Which folder is the poster in?');
   await waitFor(() => card(from), 10_000, 'the offline card');
@@ -130,7 +131,7 @@ try {
   tell({ type: 'found_pick', id: c.id, n: 2 });
   await waitFor(() => said(from, /isn't there any more/), 5000, 'gone');
   assert.match(said(from, /isn't there any more/).text, /^poster-v1\.pdf isn't there any more(, sir)?\.$/);
-  net = true; beat(); await sleep(1500);
+  net = true; beat(); await log.settled();
 
   // nothing found: the limits, plainly
   from = out.length;
@@ -154,13 +155,13 @@ try {
   await log.has(/ find_pick \{"row":2,"by":"click"\}/); await log.has(/ find_pick \{"row":2,"by":"voice"\}/);
   await log.has(/ find_file \{"found":0,"shown":0,/);
   // round 2 (the owner, 2026-12-03): each find, typed or said, counted as a code use of the find row; no words
-  const use = JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'state.json'), 'utf8')).toolUse;
-  assert.deepEqual(use.find, { model: 0, code: 4, last: new Date().toLocaleDateString('en-CA') });
+  const use = JSON.parse(fs.readFileSync(P.stateFile, 'utf8')).toolUse;
+  assert.deepEqual(use.find, { model: 0, code: 4, last: new Date(clock.now()).toLocaleDateString('en-CA') });
   assert.doesNotMatch(JSON.stringify(use), /budget|poster|zzz/i);
   console.log('find a file anywhere, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  try { side?.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   model.close(); local.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

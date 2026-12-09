@@ -1,5 +1,5 @@
 // Local-only build (feature 16): the natural voice. Kokoro runs in one helper process that Roamies starts itself and
-// keeps loaded: the Python named under "kokoro" in settings.json, running kokoro_server.py (shipped beside this file).
+// keeps loaded: the Python named under "kokoro" in settings/voice-and-persona.json, running kokoro_server.py (shipped beside this file).
 // - No port. Sentences go in on the helper's standard input, one JSON line each; audio comes back on its standard
 //   output as framed blocks (see kokoro_server.py). Its error stream is thrown away: nothing it prints is ever logged.
 // - No network. The helper runs under sandbox-exec with every kind of network denied, and with the libraries'

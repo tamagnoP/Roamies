@@ -47,7 +47,7 @@ assert.deepEqual(ask('find the café menu PDF').spot, ['cafe', 'menu']); assert.
 const POSIX = process.platform !== 'win32';
 // ---- 2. what is never shown
 const H = '/Users/t';
-const ctx = { home: H, drives: [{ path: '/Volumes/Backup', name: 'Backup' }], blocked: blockedPaths(H, `${H}/Documents/roamies-pi`), own: [`${H}/Documents/roamies-pi`, `${H}/.gg`], vault: `${H}/Documents/roamies-vault`, leaveOut: [`${H}/Private`], projects: [`${H}/Projects/thesis`] };
+const ctx = { home: H, drives: [{ path: '/Volumes/Backup', name: 'Backup' }], blocked: blockedPaths(H), own: [`${H}/Roamies`, `${H}/.gg`], vault: `${H}/Roamies/vault`, leaveOut: [`${H}/Private`], projects: [`${H}/Projects/thesis`] };
 const out = (p, kind = 'file', type = '') => leftOut({ path: p, kind, type }, ctx);
 const cases = {
   '': [`${H}/Documents/Finance/budget.xlsx`, '/Volumes/Backup/Finance/budget.xlsx', `${H}/Desktop/Thesis`, `${H}/Documents/Library notes.pdf`],
@@ -57,9 +57,9 @@ const cases = {
   package: [`${H}/Pictures/Old.photoslibrary/originals/budget.png`, `${H}/Documents/Talk.key/Data/budget.png`],
   backup: ['/Volumes/Backup/Backups.backupdb/Mac/2026-11-01/Users/t/budget.xlsx', '/Volumes/Backup/2026-11-01-120000.backup/Data/budget.xlsx'],
   skipped: [`${H}/Projects/app/node_modules/budget/index.js`, `${H}/Projects/x/venv/lib/budget.py`],
-  blocked: [`${H}/Documents/roamies-pi/state.json`, `${H}/Documents/roamies-pi/settings.json`],
-  own: [`${H}/Documents/roamies-pi/note-versions/budget.md`, `${H}/Documents/roamies-pi/pending.txt`],
-  vault: [`${H}/Documents/roamies-vault/Budget.md`],
+  blocked: [`${H}/Roamies/state/state.json`, `${H}/Roamies/settings/models.json`, `${H}/Roamies/note-versions/budget.md`, `${H}/Roamies/pi/pending.txt`],
+  own: [`${H}/Roamies/pi/budget.md`, `${H}/Roamies/budget.md`],
+  vault: [`${H}/Roamies/vault/Budget.md`],
   yours: [`${H}/Private/budget.xlsx`],
   secret: [`${H}/Projects/app/prod.pem`, `${H}/Documents/server.key`, `${H}/Documents/id_rsa`, `${H}/Music/Music/budget.mp3`],
 };

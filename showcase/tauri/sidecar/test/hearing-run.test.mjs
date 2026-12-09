@@ -16,9 +16,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { activityLog } from './runlog.mjs';
+import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
+import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 
 async function standIn() {
   const bodies = [];
@@ -60,29 +62,29 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hearing-run-
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
 const anthropic = await standIn();
-const dir = path.join(home, 'Documents', 'roamies-pi'), sideDir = path.join(home, '.gg', 'sidekick');
-fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(path.join(dir, 'log'), { recursive: true });
+const P = runPlaces(home), dir = P.state, sideDir = P.records;
+fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(P.piRecords, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
-  import { settingsDefaults } from './pi.mjs';
+  import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.talkKeys = false; d.briefings = {}; // clock-driven, off (LESSONS.md)
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false;
-  fs.writeFileSync(path.join(os.homedir(), 'Documents', 'roamies-pi', 'settings.json'), JSON.stringify(d, null, 2) + '\\n');
+  writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
-const T0 = Date.now();
-fs.writeFileSync(path.join(sideDir, 'memory.json'), JSON.stringify({ version: 1, facts: [], commitments: [
+const T0 = clock.now();
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [
   { id: 'c1', text: 'Budget review', status: 'open', createdAt: T0, kind: 'commitment', due: T0 + 3 * 864e5, remindedAt: T0 },
   { id: 'c2', text: 'Dentist appointment', status: 'open', private: true, createdAt: T0, kind: 'commitment', due: T0 + 2 * 864e5, remindedAt: T0 },
 ] }));
-fs.writeFileSync(path.join(home, '.gg', 'sidekick.json'), JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
+fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
 const tell = (m) => side.stdin.write(`${JSON.stringify(m)}\n`);
-const side = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
+const side = keepErr(spawn(process.execPath, clock.args(), { cwd: SIDECAR, env: clock.env(env), stdio: ['pipe', 'pipe', 'pipe'] }));
 readline.createInterface({ input: side.stdout }).on('line', (l) => {
   let m; try { m = JSON.parse(l); } catch { return; }
   out.push(m);
@@ -94,7 +96,7 @@ const shell = (from, type) => out.slice(from).filter((o) => o.type === type);
 const said = (from) => page(from).filter((m) => m.kind === 'say').map((m) => m.text);
 const shown = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const asks = (from) => page(from).filter((m) => m.kind === 'ask' && !m.bar);
-const activity = activityLog(sideDir);
+const activity = activityLog(P.records);
 const state = () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
 const waitFor = (ok, ms, what) => activity.waitFor(ok, ms, what);
 async function typed(text) {
@@ -104,12 +106,12 @@ async function typed(text) {
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
   return from;
 }
-const memory = () => JSON.parse(fs.readFileSync(path.join(sideDir, 'memory.json'), 'utf8'));
+const memory = () => JSON.parse(fs.readFileSync(P.memoryFile, 'utf8'));
 const lists = (from = 0) => [...shell(from, 'voice_config').map((m) => m.context), ...shell(from, 'voice_context').map((m) => m.words)].filter(Array.isArray);
 let timer = null;
 try {
-  await sleep(2500); tell({ type: 'ui_ready' }); beat(); timer = setInterval(beat, 1000);
-  await sleep(1000);
+  await started(activity, tell); beat(); timer = setInterval(beat, 1000);
+  await activity.settled();
 
   // ---- the word list, with the voice's settings
   await waitFor(() => lists().length > 0, 5000, 'the word list');
@@ -141,7 +143,7 @@ try {
   assert.deepEqual(q.choices, ['Budget review', 'None of these']);
   tell({ type: 'answer', id: q.id, text: 'no' });
   await waitFor((t) => / done_which \{"picked":false/.test(t), 5000, 'no');
-  await sleep(500);
+  await activity.settled();
   assert.equal(memory().commitments.find((c) => c.id === 'c1').status, 'open', 'not marked done');
   // yes: done
   from = out.length;
@@ -155,8 +157,8 @@ try {
 
   // ---- privateTitles: the list again within the minute, with the private title; the done one gone
   from = out.length;
-  const file = path.join(dir, 'settings.json'), s = JSON.parse(fs.readFileSync(file, 'utf8'));
-  s.understanding.privateTitles = true; fs.writeFileSync(file, JSON.stringify(s, null, 2) + '\n');
+  const s = readSettings(home);
+  s.understanding.privateTitles = true; writeSettings(home, s);
   await waitFor(() => lists(from).some((l) => l.includes('Dentist appointment')), 65_000, 'the private title, after the setting');
   assert.ok(!lists(from).at(-1).includes('Budget review'), 'a done to-do leaves the list');
 
@@ -165,7 +167,7 @@ try {
   console.log('the hearing, the sidecar run: passed');
 } finally {
   clearInterval(timer);
-  side.stdin.end(); await sleep(500); try { side.kill('SIGKILL'); } catch { /* gone */ }
+  await stopSidecar(side);
   anthropic.server.close();
   fs.rmSync(home, { recursive: true, force: true });
 }

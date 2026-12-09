@@ -357,6 +357,19 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Do differently:** before any fetch from the network (documentation, an API's host, with or without a key), ask
   him first, naming each URL and why; build from what he has sent until he says yes.
 
+## The sidecar imported in the real home folder, touching ~/.gg/auth.json.lock (round 3, item 4, 2026-12-08)
+
+- **What went wrong:** to check that sidekick.mjs still loaded, I ran `node -e "import('./sidekick.mjs')"` in a
+  background shell with the real home folder. Importing it starts the sidecar: for about four seconds it ran as the
+  owner, and gg-core rewrote `~/.gg/auth.json.lock` (its pid and time). Nothing else was written: `~/Roamies` wasn't
+  made (the new build saw his old places and read nothing), and his settings, memory and sign-in were untouched.
+- **Why:** a check of syntax was done with an import, and the import of the sidecar is a start of it.
+- **Do differently:** check the sidecar's syntax with `node --check`; start it only in a throwaway home (`HOME=` a temp
+  folder), as the run tests do.
+- **Now enforced (the owner, 2026-12-08):** importing `sidekick.mjs` starts nothing (`startcheck.mjs`, loaded second,
+  before any other module of the sidecar), and run by hand it starts only in a throwaway home; the shell marks its own
+  start with `ROAMIES_SHELL=1`. `test/startgate.test.mjs` imports it in homes that look real and checks nothing changed.
+
 ## A bench run while the Mac slept (round 3, item 4 answers, 2026-12-09)
 
 - **What went wrong:** Claude's bench on `one-root` and `round-2` ran as four runs, each under its own `caffeinate -i`.

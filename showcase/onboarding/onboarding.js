@@ -247,10 +247,10 @@
           el('div', {}, el('h2', { textContent: r.title }), el('p', { textContent: r.desc, title: r.desc, className: r.bad || (r.id === 'voice' && state.voiceModel.status === 'error') ? 'bad' : '' })), side);
         return li;
       }));
-      // Not an OS permission, but the agent's other half. Local-only build (queue item 5): set in settings.json only,
+      // Not an OS permission, but the agent's other half. Local-only build (queue item 5): set in settings/privacy.json only,
       // so the guide shows it and changes nothing.
       list.append(el('li', { className: 'px row', id: 'actions-row' },
-        el('div', {}, el('h2', { textContent: 'Edit files and run commands' }), el('p', { textContent: state?.actions ? 'On. Set in settings.json ("allowActions").' : 'Off. To allow them, set "allowActions": true in settings.json.' }))));
+        el('div', {}, el('h2', { textContent: 'Edit files and run commands' }), el('p', { textContent: state?.actions ? 'On. Set in settings/privacy.json ("allowActions").' : 'Off. To allow them, set "allowActions": true in settings/privacy.json.' }))));
       // Only an installed copy can start at login, so the row is hidden otherwise (login is null).
       if (state?.login != null) {
         const ls = el('button', { className: 'px switch', type: 'button', role: 'switch' });
@@ -552,8 +552,8 @@
       const b = bind();
       $('bind-row').hidden = !b; $('hotkey-row').hidden = !!b; $('chords').hidden = !!b;
       $('talk-hint').textContent = b ? 'Press your talk key, talk, then press it again (or pause) to send.' : 'Hold to talk. Tap to listen hands-free.';
-      // Local-only build (queue item 5): the shortcuts are set in settings.json ("shortcuts"); shown here, not changed.
-      $('keys-lead').textContent = b ? 'Pick keys for these, and they work from anywhere.' : 'These work from anywhere. To change them, edit "shortcuts" in settings.json.';
+      // Local-only build (queue item 5): the shortcuts are set in settings/listening.json ("shortcuts"); shown here, not changed.
+      $('keys-lead').textContent = b ? 'Pick keys for these, and they work from anywhere.' : 'These work from anywhere. To change them, edit "shortcuts" in settings/listening.json.';
       if (b) keys.renderBind(b);
       // Local-only build (queue item 5): the pairs in use, with the setting that sets each; nothing to pick here.
       const pair = (c, verb) => { const b = el('span', { className: 'px chord', role: 'img' }, capsEl(capsFor(c))); b.setAttribute('aria-label', `${verb} ${c.map((x) => (isMac() ? x[0].toUpperCase() + x.slice(1) : PC_MOD[x])).join(' and ')}`); return b; };
