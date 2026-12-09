@@ -795,7 +795,7 @@ const startNotice = startupSettings(HOME); // the reference files is written eit
 const settingsNotice = startTrouble
   ? heldNotice(startTrouble.message, () => { const p = trouble(); if (!p) return; settingsBad = true; logLine('settings_notice', { chars: p.message.length, refused: true }); settingsSay(p.message, p.spoken); })
   : heldNotice(startNotice, (text) => { logLine('settings_notice', { chars: text.length }); unasked({ kind: 'notice', text, mood: 'concerned' }); });
-const offerSettingsNotice = () => settingsNotice(uiReady && !onboarding && (!!config.onboarded || guideClosed));
+const offerSettingsNotice = () => settingsNotice(uiReady && !onboarding && (!!config.onboarded || guideClosed || UNMOVED)); // his finding 1: before the move, no guide to wait for
 function startKokoro() { if (MAC) { try { if (settingsNow().voiceEngine === 'kokoro') kokoro.start(); } catch { /* settings/voice-and-persona.json can't be used: the macOS voice speaks; started once it can (afterReadable) */ } } }
 /** The voice a reply is made in (speaker.mjs asks at each; o.reply: a reply, not a short line made ahead). The natural
  *  one when its helper is ready, or loading at start: the reply then waits for it, up to kokoro.waitAtStartSeconds
@@ -4160,7 +4160,7 @@ async function onMenu(id) {
   else if (id === 'login') setLogin(!login.on);
   else if (id === 'logs') fs.mkdir(LOG_DIR, { recursive: true, mode: 0o700 }).then(() => openUrl(LOG_DIR)).catch(() => {});
   else if (id === 'diagnostics') saveDiagnostics();
-  else if (id === 'setup') send({ type: 'onboarding' });
+  else if (id === 'setup') { if (UNMOVED) { const p = trouble(); logLine('guide_held', { why: 'unmoved' }); if (p) settingsSay(p.message, p.spoken); } else send({ type: 'onboarding' }); } // his finding 1 (2026-12-09): before the move, the line about the move, never the guide
   else if (id === 'snap') areaSnap();
   else if (id === 'list') showList({ seconds: 20 });
   else if (id === 'voicedl') startVoiceDownload();
@@ -4269,6 +4269,15 @@ function takeSnap() {
 }
 
 // ---------- setup guide ----------
+/** His finding 2 (2026-12-09): signing in chooses no model, so the guide's last step says which model is chosen now, by
+ *  its name and where it runs, and how to change it. Worded by code from models.choices and state.json; it asks nothing. */
+function guideAnswering() {
+  const c = choiceOr();
+  if (!c) return { line: 'The settings can\'t be used, so the model chosen can\'t be read now.', change: 'Mission Control, Settings, says what to fix.' };
+  const says = [['claude', 'use Claude'], ['local', 'use the local model'], ['venice', 'use Venice']].filter(([w]) => w !== 'venice' || veniceUse()).filter(([w]) => pickFor(w, c.models, c.entry) && pickFor(w, c.models, c.entry) !== c.entry).map(([, p]) => `“${p}”`);
+  const or = says.length > 1 ? `${says.slice(0, -1).join(', ')} or ${says.at(-1)}` : says[0] ?? '';
+  return { name: answererOf(c.entry).name, where: answererOf(c.entry).where, line: `${choiceName(c.entry)} answers now.`, change: `To change it: Model in my menu, Systems → Models in Mission Control${or ? `, or say ${or}` : ''}.` };
+}
 function obState() {
   const current = getModel(config.model);
   ob({
@@ -4283,6 +4292,7 @@ function obState() {
     oauth: signInCards(claudeOn),
     apikey: keyCards(keyOn),
     connected: current && signedIn ? { provider: LABEL, model: current.name } : null,
+    answering: tryv(() => guideAnswering(), null), // his finding 2: the model chosen now, by its name, and how to change it
     keys: keys(),
     actions: moved().allowActions, // Local-only build (queue item 5): shown read-only, with the settings' names
     shortcutNames: Object.keys(SHORTCUTS).map((n) => `shortcuts.${n}`),
@@ -4556,7 +4566,10 @@ const SETUP_VERSION = 2;
 if (config.onboarded && (config.setupVersion ?? 0) < SETUP_VERSION) {
   config.onboarded = false; config.onboardStep = 1; saveConfig();
 }
-if (!config.onboarded) send({ type: 'onboarding' });
+// His finding 1 (2026-12-09): a build that sees the old places and no move shows only the line about the move
+// (offerSettingsNotice), never the guide: the guide would take an empty root for a new Mac.
+if (!config.onboarded && !UNMOVED) send({ type: 'onboarding' });
+else if (!config.onboarded) logLine('guide_held', { why: 'unmoved' });
 
 /** The owner's second queue, item 4: a briefing worded by code (briefing.mjs), shown and said, with no request. In
  *  turn with the requests; held while stood down and skipped while the settings can't be used, as a briefing's

@@ -292,7 +292,10 @@ tools), and `~/.gg`.
 **Before the move.** A build of this round refuses every request while the old places are there and
 `~/Roamies/settings` isn't: "Your Roamies files are still in ~/Documents/roamies-pi and ~/.gg/sidekick. Quit Roamies
 and run the move (Mission Control, Settings, shows the command). Nothing is read from there." Nothing is read from
-the old places, and nothing is written in `~/Roamies` but its records (the activity log, the ledger). After the move,
+the old places, and nothing is written in `~/Roamies` but its records (the activity log, the ledger). That line is
+also the only thing it shows at start: the setup guide never opens before the move, not at start and not from the
+menu's Sign In… (which says the line instead), because the guide would take the empty `~/Roamies` for a new Mac (his
+finding of 2026-12-09; logged `guide_held {why: "unmoved"}`). After the move,
 an old place that is still there gets a notice ("… is from before the move and isn't read; Roamies' files are in
 ~/Roamies."), and a request or a tool that names one is refused with the line naming the new place
 (`checkRead`/`checkWrite` in `safety.mjs`, and file reading).
@@ -850,6 +853,10 @@ faces, hands, acts and sounds are deleted. The credit stays: "Based on Roamies b
   after the guide are deleted. Connect AI offers Anthropic only (the owner, 14:09): Claude's sign-in through Claude
   Code, or an Anthropic API key; ChatGPT and the thirteen other key providers are gone from it, and the sidecar takes
   no other sign-in or key from the guide. (The menu and the panel still list them until part (b).)
+- **The guide's last step says which model answers now** (his finding of 2026-12-09): signing in chooses no model, so
+  Find me ends with "Answering now: Gemma E4B on this Mac answers now. To change it: Model in my menu, Systems →
+  Models in Mission Control, or say “use Claude”." Worded by the sidecar from `models.choices` and `state.json`
+  (`guideAnswering`); the phrases offered are the ones that would change it. It asks nothing.
 - **The cloud voice from upstream is deleted** (the owner, 14:09), not only hidden: its key form, the "Get a free key
   (affiliate link)" button and its link, the billing note, the sidecar's key handling (`ob_fishkey`, the panel's and
   the menu's), the voice model picker, the socket and its MessagePack code (`fish.mjs`, `msgpack.mjs`), the recorded

@@ -95,6 +95,13 @@ try {
   assert.equal(unmoved(home), true);
   {
     const s = await sidecar(home);
+    // His finding 1 (2026-12-09): the build sees the old places and no move, so it shows only the line about the move, at
+    // start, and never the setup guide (its app.json is still in the old place, so it isn't "onboarded" yet)
+    await waitUntil(() => s.page(0).some((m) => m.kind === 'say' && m.text === unmovedLine(home)), 10_000, 'the line about the move, at start');
+    assert.ok(!s.out.some((o) => o.type === 'onboarding'), 'never the guide');
+    { const f = s.out.length; s.tell({ type: 'menu', id: 'setup' });
+      await waitUntil(() => s.page(f).some((m) => m.kind === 'say' && m.text === unmovedLine(home)), 10_000, 'the menu\'s Sign In… gives the line again');
+      assert.ok(!s.out.slice(f).some((o) => o.type === 'onboarding'), 'and no guide'); assert.match(await s.log.settled(), / guide_held \{"why":"unmoved"\}/); }
     const from = await s.typed('What is on my list?');
     await waitUntil(() => s.page(from).some((m) => m.kind === 'say' && m.text === unmovedLine(home)), 10_000, 'the line naming the move');
     assert.equal(unmovedLine(home), 'Your Roamies files are still in ~/Documents/roamies-pi and ~/.gg/sidekick. Quit Roamies and run the move (Mission Control, Settings, shows the command). Nothing is read from there.');

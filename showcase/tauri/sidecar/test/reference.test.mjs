@@ -255,7 +255,7 @@ assert.match(startupSettings(home), /isn't valid JSON/); assert.deepEqual(limits
   assert.equal(side.match(/startupSettings\(/g).length, 1); assert.equal(side.match(/offerSettingsNotice\(\)/g).length, 2, 'offered at ui_ready and at ob_closed');
   // feature 31: a notice is said unasked: it goes through the speaking budget, and waits in the quiet queue when it
   // can't be given (stood down among others), so it is no longer held back for stand down here
-  assert.ok(side.includes('settingsNotice(uiReady && !onboarding && (!!config.onboarded || guideClosed))'));
+  assert.ok(side.includes('settingsNotice(uiReady && !onboarding && (!!config.onboarded || guideClosed || UNMOVED))'), 'his finding 1 (2026-12-09): before the move there is no guide to wait for');
   assert.match(side, /const startNotice = startupSettings\(HOME\);/);
   assert.match(side, /: heldNotice\(startNotice, \(text\) => \{ logLine\('settings_notice', \{ chars: text\.length \}\); unasked\(\{ kind: 'notice', text, mood: 'concerned' \}\); \}\);/);
   // the owner, 2026-11-28: a file that can't be used gives the refusal line instead, said too, outside the budget

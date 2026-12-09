@@ -210,6 +210,14 @@ try {
   await log.has(/ think_phrase \{"route":"local","level":null\}/);
   assert.equal(anthropic.bodies.length, n0, 'nothing went to Anthropic');
   assert.equal(local.requests.length, 2);
+  // His finding 2 (2026-12-09): signing in chooses no model, so the guide's last step says which one answers now, by its
+  // name and where it runs, and how to change it
+  { const f = out.length; tell({ type: 'ob_hello' });
+    await until(() => out.slice(f).some((o) => o.type === 'onboard' && o.msg?.kind === 'state'), 5000, 'the guide\'s state');
+    const st = out.slice(f).find((o) => o.type === 'onboard' && o.msg?.kind === 'state').msg;
+    assert.match(st.answering.line, /^(?:the model at 127\.0\.0\.1:\d+|[\w.-]+) on this Mac answers now\.$/, JSON.stringify(st.answering)); assert.equal(st.answering.where, 'this Mac');
+    assert.equal(st.answering.change, 'To change it: Model in my menu, Systems → Models in Mission Control, or say “use Claude”.');
+    tell({ type: 'ob_closed' }); }
 
   // ---- "use Claude": back to the chosen Claude (the default, Haiku)
   from = await typed('use Claude');
