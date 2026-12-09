@@ -68,6 +68,16 @@ export const PRIVATE_ON = 'Private mode is on: the local model on this Mac answe
 export const PRIVATE_OFF = 'Private mode is off.';
 export const BACK_AGAIN = 'Claude is answering again.';
 export const LOCAL_TAG = 'local';
+/** Mission Control's new look, addition (a) (the owner, 2026-12-09): a line that says who answers names the model and
+ *  where it runs, never a bare "the local model". names: { local, claude, venice } (each a name, or empty to keep the
+ *  line as above). */
+export function named(line, names = {}) {
+  let t = String(line ?? '');
+  if (names.local) t = t.replace(/\b([Tt])he local model on this Mac\b/g, `${names.local} on this Mac`);
+  if (names.venice) t = t.replace(/^Venice is answering\b/, `${names.venice} at Venice is answering`);
+  if (names.claude) t = t.replace(/\bClaude is answering again\b/, `${names.claude} at Anthropic is answering again`);
+  return t;
+}
 export const PRIVATE_TAG = 'local · private';
 
 /** Where a request goes. privateMode: the mode is on; privateThis: this request is private; offline: the shell says
@@ -96,17 +106,19 @@ export function isNetworkError(err) {
 
 /** The lines that say which model is answering, kept across requests. → { before(route, why) → the line to say first
  *  ('' when none), state() } */
-export function createAnnouncer() {
+export function createAnnouncer({ names = () => ({}) } = {}) {
   let last = 'claude', lastWhy = '';
+  const said = (line) => { if (!line) return ''; let n = {}; try { n = names() ?? {}; } catch { n = {}; } return named(line, n); };
+  function raw(route, why) {
+    if (route === 'claude') { const was = last; last = 'claude'; lastWhy = ''; return was === 'local' || was === 'venice' ? BACK_AGAIN : ''; }
+    if (route === 'venice') { const line = last !== 'venice' ? SWITCH_VENICE : ''; last = 'venice'; lastWhy = why; return line; }
+    if (route !== 'local') return '';
+    const line = last !== 'local' || lastWhy !== why ? (why === 'private' ? SWITCH_PRIVATE : why === 'chosen' ? SWITCH_CHOSEN : why === 'venice-offline' ? SWITCH_VENICE_OFFLINE : SWITCH_OFFLINE) : '';
+    last = 'local'; lastWhy = why;
+    return line;
+  }
   return {
-    before(route, why = '') {
-      if (route === 'claude') { const was = last; last = 'claude'; lastWhy = ''; return was === 'local' || was === 'venice' ? BACK_AGAIN : ''; }
-      if (route === 'venice') { const line = last !== 'venice' ? SWITCH_VENICE : ''; last = 'venice'; lastWhy = why; return line; }
-      if (route !== 'local') return '';
-      const line = last !== 'local' || lastWhy !== why ? (why === 'private' ? SWITCH_PRIVATE : why === 'chosen' ? SWITCH_CHOSEN : why === 'venice-offline' ? SWITCH_VENICE_OFFLINE : SWITCH_OFFLINE) : '';
-      last = 'local'; lastWhy = why;
-      return line;
-    },
+    before: (route, why = '') => said(raw(route, why)),
     state: () => ({ last, why: lastWhy }),
   };
 }

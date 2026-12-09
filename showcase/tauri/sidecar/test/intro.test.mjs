@@ -16,4 +16,14 @@ const side = src('sidekick.mjs');
 for (const gone of ['startIntro', 'introAnswer', 'playTour', 'playShowcase', "'chat_start'", "'ob_showcase'", 'tourBeats', 'showcaseBeats']) assert.ok(!side.includes(gone), gone);
 const guide = fs.readFileSync(new URL('../../../onboarding/onboarding.js', import.meta.url), 'utf8');
 for (const gone of ["'chat_start'", "'ob_showcase'", 'step-chat', 'step-demo', "'ob_look'", "'ob_size'"]) assert.ok(!guide.includes(gone), `the guide: ${gone}`);
+// His finding 2 (2026-12-09): the guide's last step (find) says which model answers now, by its name, and how to change
+// it, in the sidecar's words (guideAnswering), never worded by the page
+{
+  const find = guide.slice(guide.indexOf('const find = {'), guide.indexOf('// ---------------------------------------------------------------- flow'));
+  assert.match(find, /const ans = state\?\.answering;\n\s+if \(ans\?\.line\) recap\.append\(el\('dt', \{ className: 'recap-word', textContent: 'Answering now' \}\), el\('dd', \{ className: 'recap-answer' \}, el\('span', \{ textContent: ans\.line \}\), ' ', el\('span', \{ textContent: ans\.change \?\? '' \}\)\)\);/);
+  assert.match(side, /answering: tryv\(\(\) => guideAnswering\(\), null\), \/\/ his finding 2/);
+  assert.match(side, /line: `\$\{choiceName\(c\.entry\)\} answers now\.`, change: `To change it: Model in my menu, Systems → Models in Mission Control\$\{or \? `, or say \$\{or\}` : ''\}\.`/);
+}
+// His finding 1: before the move, the guide never opens (move-run checks it with the real sidecar)
+assert.match(side, /if \(!config\.onboarded && !UNMOVED\) send\(\{ type: 'onboarding' \}\);/);
 console.log('intro tests: passed');

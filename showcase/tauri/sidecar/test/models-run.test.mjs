@@ -152,7 +152,7 @@ try {
   let from = out.length;
   tell({ type: 'menu', id: 'choose:claude-haiku-5-5' });
   await until(() => state().models.chosen === 'claude-haiku-5-5', 5000, 'Haiku chosen');
-  await until(() => /Switched to Claude Haiku 5\.5\./.test(said(from)), 5000, 'the switch said');
+  await until(() => /Switched to Claude Haiku 5\.5 at Anthropic\./.test(said(from)), 5000, 'the switch said');
   await request('And one about cats?');
   assert.equal(anthropic.bodies.at(-1).model, 'claude-haiku-5-5');
 
@@ -183,7 +183,8 @@ try {
   tell({ type: 'mission_open', page: 'systems', tab: 'models' }); tell({ type: 'mission_page', page: 'systems', tab: 'models' });
   await until(() => panel('Choose the model'), 8000, 'the chooser');
   const c = panel('Choose the model');
-  assert.deepEqual(c.items.map((i) => [i.text, i.tag ?? null, i.actions[0].id, !!i.actions[0].disabled]), [['Claude Haiku 5.5', 'chosen', 'claude-haiku-5-5', true], ['Claude Sonnet 5.5', null, 'claude-sonnet-5-5', false], ['The local model', null, 'local', false]]);
+  assert.deepEqual(c.items.map((i) => [i.text, i.tag ?? null, i.actions[0].id, !!i.actions[0].disabled]), [['Claude Haiku 5.5', 'chosen', 'claude-haiku-5-5', true], ['Claude Sonnet 5.5', null, 'claude-sonnet-5-5', false], [c.items[2].text, null, 'local', false]]);
+  assert.ok(c.items[2].text && !/^the local model$/i.test(c.items[2].text), 'addition (a): the local model by its own name, never a bare "local"');
   assert.deepEqual(c.actions.map((a) => [a.id, !!a.disabled]), [['off', true], ['low', false], ['medium', false], ['high', true]]);
   tell({ type: 'mission_act', act: 'model_choose', id: 'claude-opus-5-5' });
   await log.has(/ model_refused \{"by":"mission","why":"unlisted"\}/);
@@ -198,7 +199,7 @@ try {
   await typed('use Venice');
   await until(() => /No Venice model is among the models in settings\/models\.json \(models\.choices\), so nothing changed\./.test(said(from)), 5000, 'Venice refused');
   from = await typed('Jarvis, use the local model');
-  await until(() => /Switched to the local model on this Mac\./.test(said(from)), 5000, 'the local model chosen');
+  await until(() => /Switched to (?:the model at 127\.0\.0\.1:\d+|[\w.-]+) on this Mac\./.test(said(from)), 5000, 'the local model chosen');
   assert.equal(state().models.chosen, 'local');
   await log.has(/ model_chosen \{"by":"phrase","entry":"local"\}/);
   from = await request('What is the capital of France?');
@@ -209,14 +210,22 @@ try {
   await log.has(/ think_phrase \{"route":"local","level":null\}/);
   assert.equal(anthropic.bodies.length, n0, 'nothing went to Anthropic');
   assert.equal(local.requests.length, 2);
+  // His finding 2 (2026-12-09): signing in chooses no model, so the guide's last step says which one answers now, by its
+  // name and where it runs, and how to change it
+  { const f = out.length; tell({ type: 'ob_hello' });
+    await until(() => out.slice(f).some((o) => o.type === 'onboard' && o.msg?.kind === 'state'), 5000, 'the guide\'s state');
+    const st = out.slice(f).find((o) => o.type === 'onboard' && o.msg?.kind === 'state').msg;
+    assert.match(st.answering.line, /^(?:the model at 127\.0\.0\.1:\d+|[\w.-]+) on this Mac answers now\.$/, JSON.stringify(st.answering)); assert.equal(st.answering.where, 'this Mac');
+    assert.equal(st.answering.change, 'To change it: Model in my menu, Systems → Models in Mission Control, or say “use Claude”.');
+    tell({ type: 'ob_closed' }); }
 
   // ---- "use Claude": back to the chosen Claude (the default, Haiku)
   from = await typed('use Claude');
-  await until(() => /Switched to Claude Haiku 5\.5\./.test(said(from)), 5000, 'Claude again');
+  await until(() => /Switched to Claude Haiku 5\.5 at Anthropic\./.test(said(from)), 5000, 'Claude again');
   assert.equal(state().models.chosen, 'claude-haiku-5-5');
   from = out.length;
   await typed('use Claude');
-  await until(() => /Claude Haiku 5\.5 is already answering\./.test(said(from)), 5000, 'already');
+  await until(() => /Claude Haiku 5\.5 at Anthropic is already answering\./.test(said(from)), 5000, 'already');
 
   // ---- a choice settings.json no longer lists: the default, said once
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...state(), models: { ...state().models, chosen: 'claude-sonnet-5-5' } }));

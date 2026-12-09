@@ -294,6 +294,9 @@ input:focus-visible { outline: none; }
 .recap { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-items: center; margin: 0; }
 .recap dt { white-space: nowrap; }
 .recap dd { margin: 0; color: var(--ink-2); }
+.recap dt.recap-word { font-size: 13px; color: var(--ink-2); }
+.recap dd.recap-answer { font-size: 13px; }
+.recap dd.recap-answer span:first-child { color: var(--ink); }
 
 .waiting[hidden] { display: none; }
 

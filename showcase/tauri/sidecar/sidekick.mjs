@@ -43,6 +43,7 @@ import { stripNote } from './intro.mjs'; // feature 21: the guide's chat, tour a
 import { SpeechText, CueFilter, VOICE_CUES, courtesyQuestion, endsWithQuestion, needsAnswer } from './speech.mjs';
 import { createSpeaker } from './speaker.mjs';
 import { createActivity } from './activity.mjs';
+import { coming as trackComing, createTrack, doneWords, trackLine } from './track.mjs'; // Mission Control's new look: Jarvis's track
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
 import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, holdWrites, limitsFor, loadSettings, settingsDefaults, stateFolder, settingsProblem, referenceFile, macVoice } from './pi.mjs';
@@ -63,7 +64,7 @@ import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: t
 import { modelLabel, modelOf } from './localserver.mjs'; // round 3, item 3, step 2: a local model written out in full
 import { GEMMA, RATE_TASKS, heldLine, rate, rateAsk, rateKey, ratedLine, ratingsFrom, withRating } from './rating.mjs'; // round 3, item 3, step 2: rating a local model
 import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
-import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
+import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, named, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { SP, TOOLS as TOOLS_SETTING, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
@@ -521,7 +522,7 @@ const otherChosen = () => localChosen() || !!veniceChosen();
 // Each job is logged once per choice (claude_held {job}); a memory pass waits until Claude is chosen again.
 // Round 3, item 3, step 4: the same while a Venice model is chosen (guarantee 1: only the provider answering).
 const claudeHeld = () => otherChosen();
-const claudeHeldLine = () => (veniceChosen() ? 'Venice is chosen, so nothing goes to Anthropic. Say "use Claude" first.' : 'The local model is chosen, so nothing goes to Anthropic. Say "use Claude" first.');
+const claudeHeldLine = () => `${tryv(() => choiceName(choiceNow().entry), null) ?? (veniceChosen() ? 'Venice' : 'The local model')} is chosen, so nothing goes to Anthropic. Say "use Claude" first.`; // addition (a): by its name
 const heldSaid = new Set();
 function holdClaude(job) {
   if (!claudeHeld()) return false;
@@ -537,7 +538,22 @@ function claudeWanted() {
   if (isClaude(c.entry)) return c.entry;
   return isClaude(c.models.default) ? c.models.default : c.models.choices.find(isClaude) ?? config.model;
 }
-const choiceName = (entry) => (entry === LOCAL_CHOICE ? 'the local model on this Mac' : isVeniceEntry(entry) ? `${veniceIdOf(entry)} on Venice` : nameOf(entry, getModel));
+// Mission Control's new look, addition (a) (the owner, 2026-12-09): wherever the app says who answers, the model's own name
+// and where it runs; never a bare "the local model". The local model's name: the one Roamies starts (local.start.model),
+// else local.model, else the one the server listed at its last check (asked nothing here).
+const localName = () => tryv(() => { const l = settingsNow().local; if (ownLocal(l)) return modelOf(l.start.model)?.label ?? modelLabel(l.start.model); return l.model || servedModel() || ratedServed || `the model at ${String(localAddress(l.address) ?? '127.0.0.1').replace(/^https?:\/\//, '').replace(/\/v1$/, '')}`; }, null) || 'the model on this Mac';
+/** A Venice model by the readable name Venice's list gives it (model_spec.name, kept in state.json by venice.mjs
+ *  modelsFrom), else its id (the owner, 2026-12-09). Reads the list kept; asks nothing. */
+const veniceName = (id) => (id ? tryv(() => venice.markOf(id)?.name, '') || id : id);
+/** An entry by its name and where it runs: { name, where, line, id (Venice) } ("Gemma 4 E4B on this Mac", "Claude Sonnet 5.5 at Anthropic"). */
+function answererOf(entry) {
+  if (entry === LOCAL_CHOICE) { const name = localName(); return { name, where: 'this Mac', line: `${name} on this Mac` }; }
+  if (isVeniceEntry(entry)) { const id = veniceIdOf(entry), name = veniceName(id); return { name, id, where: 'Venice', line: `${name} at Venice` }; }
+  const name = nameOf(entry, getModel); return { name, where: 'Anthropic', line: `${name} at Anthropic` };
+}
+const choiceName = (entry) => answererOf(entry).line;
+/** The names the lines saying who answers use (route.mjs named). */
+const answerNames = () => ({ local: localName(), venice: veniceName(veniceChosen()) ?? '', claude: tryv(() => getModel(claudeWanted())?.name, '') ?? '' });
 /** Round 3, item 3, step 4: why a Venice model can't be chosen now, by the list kept (the chooser asks nothing), or ''. */
 function veniceChooseWhy(entry) {
   if (!veniceUse()) return 'Venice is off (venice.use in settings/models.json), so nothing changed.';
@@ -551,7 +567,7 @@ function chooseModel(entry, by) {
   const c = choiceOr();
   if (!c || typeof entry !== 'string' || !c.models.choices.includes(entry)) { logLine('model_refused', { by, why: c ? 'unlisted' : 'settings' }); return c ? 'That model isn\'t among the models in settings/models.json (models.choices), so nothing changed.' : ''; }
   if (isClaude(entry) && !gate.allowsModel(PROVIDER, entry, getModelsForProvider)) { refuseOther(by === 'menu' ? 'menu' : 'guide', 'model'); return ''; }
-  if (entry === c.entry) return `${choiceName(entry).replace(/^the /, 'The ')} is already answering.`;
+  if (entry === c.entry) return `${choiceName(entry)} is already answering.`;
   if (entry === LOCAL_CHOICE && localHeld()) { logLine('model_refused', { by, why: 'unrated' }); return 'The local model isn\'t rated yet, so nothing changed. Say "rate the local model" first.'; } // round 3, item 3, step 2
   if (isVeniceEntry(entry)) { const why = veniceChooseWhy(entry); if (why) { logLine('model_refused', { by, why: 'venice' }); return why; } } // round 3, item 3, step 4
   writeState(DIR, { ...readState(DIR), models: { ...(readState(DIR).models ?? {}), chosen: entry } });
@@ -783,7 +799,7 @@ const startNotice = startupSettings(HOME); // the reference files is written eit
 const settingsNotice = startTrouble
   ? heldNotice(startTrouble.message, () => { const p = trouble(); if (!p) return; settingsBad = true; logLine('settings_notice', { chars: p.message.length, refused: true }); settingsSay(p.message, p.spoken); })
   : heldNotice(startNotice, (text) => { logLine('settings_notice', { chars: text.length }); unasked({ kind: 'notice', text, mood: 'concerned' }); });
-const offerSettingsNotice = () => settingsNotice(uiReady && !onboarding && (!!config.onboarded || guideClosed));
+const offerSettingsNotice = () => settingsNotice(uiReady && !onboarding && (!!config.onboarded || guideClosed || UNMOVED)); // his finding 1: before the move, no guide to wait for
 function startKokoro() { if (MAC) { try { if (settingsNow().voiceEngine === 'kokoro') kokoro.start(); } catch { /* settings/voice-and-persona.json can't be used: the macOS voice speaks; started once it can (afterReadable) */ } } }
 /** The voice a reply is made in (speaker.mjs asks at each; o.reply: a reply, not a short line made ahead). The natural
  *  one when its helper is ready, or loading at start: the reply then waits for it, up to kokoro.waitAtStartSeconds
@@ -2614,8 +2630,17 @@ const toolNames = new Map(); // tool call id → tool name (tool_call_end doesn'
 // Activity log: ~/Roamies/records/activity/YYYY-MM-DD.log, one line per event, kept 7 days. What Sidekick did and how it
 // went (tools, steps, timings, errors), for working out what went wrong. Typed text is reduced to its length.
 const LOG_DIR = PLACES.activity;
+// Mission Control's new look (the owner's yes, 2026-12-09): Jarvis's track (track.mjs), kinds, times and counts only, in
+// memory. Today's log is read once here, before any line of this run is written, then each new line's kind and flags
+// are handed to it in logLine. Nothing new is written for it.
+const track = createTrack({ dayTurnsAt: () => settingsNow().calendar.dayTurnsAt });
+{
+  const ymdOf = (d) => d.toLocaleDateString('en-CA'), t = new Date(), y = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1);
+  for (const d of [y, t]) { try { track.load(readFileSync(path.join(LOG_DIR, `${ymdOf(d)}.log`), 'utf8')); } catch { /* no log that day */ } }
+}
 const logLine = (kind, data) => {
   catalogueSaw(kind, data); // Local-only build (round 2, item 2): the catalogue's use counts
+  track.feed(kind, data); // Mission Control's new look: the kind and its flags only (track.mjs)
   const now = new Date(), day = now.toLocaleDateString('en-CA');
   const line = `${now.toISOString()} ${kind} ${typeof data === 'string' ? data : JSON.stringify(data)}\n`;
   fs.mkdir(LOG_DIR, { recursive: true, mode: 0o700 }).then(() => fs.appendFile(path.join(LOG_DIR, `${day}.log`), line, { mode: 0o600 })).catch(() => {});
@@ -2824,7 +2849,7 @@ function setPrivateMode(on) {
   ui({ kind: 'private', on: !!on });
   logLine('private_mode', { on: !!on });
 }
-const announcer = createAnnouncer();
+const announcer = createAnnouncer({ names: answerNames }); // addition (a): the lines name the model and where it runs
 /** "Lift the private mark from <title>": the private to-do or note of that title, by code, then a yes. */
 async function liftPrivate(title, byVoice) {
   const todos = openCommitments().filter((c) => c.private).map((c) => ({ id: c.id, title: c.text, kind: 'todo' }));
@@ -2855,7 +2880,7 @@ async function localPrompt(text, byVoice, why, priv) {
   busy = true; quiet = false; reqSeq++; flow.activity(); menu();
   controller = new AbortController();
   const ctl = controller, t0 = Date.now();
-  let reply = '', mood = 'happy';
+  let reply = '', mood = 'happy', answered = false; // answered: Mission Control's new look, Jarvis's track (an answer was made)
   timing.sent();
   try {
     // The line saying the local model is answering comes only when it did answer (2026-11-26): a refusal by code, or a
@@ -2872,7 +2897,7 @@ async function localPrompt(text, byVoice, why, priv) {
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
       if (out.shapeConflict) logLine('shape_conflict', {});
       if (out.learn && sh?.learn) learnedLocal = { shape: out.learn, byVoice };
-      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' '); first = out.action && !reply ? '' : announcer.before('local', why); } // turn 3: Mission Control is opened by code
+      if (out.problem) { reply = out.problem; mood = 'concerned'; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' '); first = out.action && !reply ? '' : announcer.before('local', why); answered = reply !== NO_ANSWER && (!!reply || !!out.action); } // turn 3: Mission Control is opened by code
     }
     if (brokeDuring) throw brokeDuring;
     if (ctl.signal.aborted) return;
@@ -2887,7 +2912,7 @@ async function localPrompt(text, byVoice, why, priv) {
     if (brokeDuring || (isSettingsProblem(e) && !ctl.signal.aborted)) refuse(brokeDuring ?? e, byVoice, 'during'); // the owner, 2026-11-28
     else if (!ctl.signal.aborted) { console.error('local request', e); ui({ kind: 'say', text: sir('The local model ran into a problem; nothing was sent.'), mood: 'concerned', tag: priv ? PRIVATE_TAG : LOCAL_TAG }); }
   } finally {
-    logLine('local_done', { why, private: !!priv, ms: Date.now() - t0 });
+    logLine('local_done', { why, private: !!priv, ms: Date.now() - t0, answered: answered && !ctl.signal.aborted && !brokeDuring });
     busy = false; menu();
     flow.settle(whenPlayed(speech.mark()));
   }
@@ -2910,7 +2935,7 @@ async function venicePrompt(text, byVoice, id, kind = 'request') {
   busy = true; quiet = false; reqSeq++; flow.activity(); menu();
   controller = new AbortController();
   const ctl = controller, t0 = Date.now(), level = thinkOnce ?? everydayLevel();
-  let reply = '', mood = 'happy', first = '';
+  let reply = '', mood = 'happy', first = '', answered = false; // answered: Jarvis's track (Mission Control's new look)
   timing.sent();
   try {
     const cant = cantOnVenice(text);
@@ -2923,7 +2948,7 @@ async function venicePrompt(text, byVoice, id, kind = 'request') {
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
       if (out.shapeConflict) logLine('shape_conflict', {});
       if (out.learn && sh?.learn) learned = { shape: out.learn, byVoice };
-      if (out.problem) { reply = out.problem; mood = 'concerned'; network = !!out.network; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' '); first = out.action && !reply ? '' : announcer.before('venice', 'chosen'); }
+      if (out.problem) { reply = out.problem; mood = 'concerned'; network = !!out.network; } else { reply = (localLate && out.by === 'unanswered') || requestLate ? NO_ANSWER : [out.reply, forgot].filter(Boolean).join(' '); first = out.action && !reply ? '' : announcer.before('venice', 'chosen'); answered = reply !== NO_ANSWER && (!!reply || !!out.action); }
     }
     if (brokeDuring) throw brokeDuring;
     if (ctl.signal.aborted) return;
@@ -2940,7 +2965,7 @@ async function venicePrompt(text, byVoice, id, kind = 'request') {
     if (brokeDuring || (isSettingsProblem(e) && !ctl.signal.aborted)) refuse(brokeDuring ?? e, byVoice, 'during');
     else if (!ctl.signal.aborted) { console.error('venice request', e?.name ?? 'error'); ui({ kind: 'say', text: sir('The request to Venice ran into a problem; nothing was sent elsewhere.'), mood: 'concerned', tag: VENICE_TAG }); }
   } finally {
-    logLine('venice_done', { ms: Date.now() - t0, thinking: level });
+    logLine('venice_done', { ms: Date.now() - t0, thinking: level, answered: answered && !ctl.signal.aborted && !brokeDuring && !(network && tryv(() => settingsNow().local.whenOffline && !!settingsNow().local.address, false)) });
     busy = false; menu();
     flow.settle(whenPlayed(speech.mark()));
   }
@@ -3184,8 +3209,8 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (ownAsk) {
     const pa = privateAsk(text);
     if (pa?.mode || pa?.back) codeUsed('private_mode');
-    if (pa?.mode) { setPrivateMode(true); announcer.before('local', 'private'); aloud(PRIVATE_ON, 'happy'); flow.settle(); return; }
-    if (pa?.back) { const was = privateMode(); setPrivateMode(false); const line = announcer.before('claude'); aloud(was ? `${PRIVATE_OFF} ${BACK_AGAIN}` : line || BACK_AGAIN, 'happy'); flow.settle(); return; }
+    if (pa?.mode) { setPrivateMode(true); announcer.before('local', 'private'); aloud(named(PRIVATE_ON, answerNames()), 'happy'); flow.settle(); return; }
+    if (pa?.back) { const was = privateMode(); setPrivateMode(false); const line = announcer.before('claude'); aloud(was ? `${PRIVATE_OFF} ${named(BACK_AGAIN, answerNames())}` : line || named(BACK_AGAIN, answerNames()), 'happy'); flow.settle(); return; }
     if (pa?.request) { privateThis = true; text = pa.request; }
     // Round 3, item 3, step 1: "use Claude", "use Venice", "use the local model", said alone, matched exactly by code.
     const use = useAsk(text, standPhrase()[1]);
@@ -3410,7 +3435,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     logUsage({ ...counted, ms: Date.now() - use.t });
     recordRequest();
     timing.replied(); timing.done({ route: 'claude', thinking: getModel(config.model)?.supportsThinking ? agentThinking : null, tools: names, tokens: { new: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out } });
-    logLine('request_done', { turn, ms: Date.now() - use.t, calls: use.calls, tools: use.tools, in: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out });
+    logLine('request_done', { turn, ms: Date.now() - use.t, calls: use.calls, tools: use.tools, in: use.in, cacheRead: use.cacheRead, cacheWrite: use.cacheWrite, out: use.out, stalled, ...(cut ? { cut: true } : {}) }); // stalled, cut: Mission Control's new look (the owner's yes, 2026-12-09): a stall that ends here isn't "answered you" on Jarvis's track
   } catch (err) {
     claimGateNow = null; // what was held goes with the request (claims.mjs)
     estimateCut(); // round 2: a call stopped before the provider reported its tokens, estimated (API route)
@@ -3496,7 +3521,7 @@ function cancelLogin(id) {
 function oauthLogin(provider, via, id = `l${++loginSeq}`) { return netguard.withRoute('sign-in', () => oauthLoginRun(provider, via, id)); }
 async function oauthLoginRun(provider, via, id) {
   if (!gate.allows(provider, 'sign-in')) return refuseOther(via, 'sign-in', id);
-  if (holdClaude('sign-in')) { const line = `${veniceChosen() ? 'Venice is' : 'The local model is'} chosen, so I didn't sign in to Anthropic. Say "use Claude" first.`; if (via === 'guide') ob({ kind: 'login', provider, id, phase: 'error', error: line }); else say(line, 'concerned'); return; }
+  if (holdClaude('sign-in')) { const line = `${tryv(() => choiceName(choiceNow().entry), null) ?? (veniceChosen() ? 'Venice' : 'The local model')} is chosen, so I didn't sign in to Anthropic. Say "use Claude" first.`; if (via === 'guide') ob({ kind: 'login', provider, id, phase: 'error', error: line }); else say(line, 'concerned'); return; }
   cancelLogin();
   const run = { id, provider, controller: new AbortController() };
   loginRun = run; loggingIn = provider; loginStatus = ''; menu();
@@ -3735,7 +3760,7 @@ function switches() {
       ['allowActions', m.allowActions ? 'allowed' : 'off'],
     ],
     menu: [
-      ['Model', choiceOr()?.local ? 'the local model' : veniceChosen() ? `${veniceChosen()} (Venice)` : current ? current.name : 'not signed in'],
+      ['Model', choiceOr() && (otherChosen() || current) ? choiceName(choiceOr().entry) : 'not signed in'], // addition (a)
       ['Thinking', choiceOr()?.thinking ?? ''],
       ['Spoken replies', config.replies === 'voice' ? 'on' : 'off'],
       ['Sound cues', config.sound ? 'on' : 'off'],
@@ -3745,12 +3770,12 @@ function switches() {
 }
 function menu() {
   const current = getModel(config.model), ch = choiceOr();
-  const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : ch?.local ? 'The local model · this Mac' : ch?.venice ? `${ch.venice} · Venice` : current ? `${current.name} · ${LABEL}` : 'Not signed in';
+  const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : ch?.local ? `${localName()} · this Mac` : ch?.venice ? `${ch.venice} · Venice` : current ? `${current.name} · ${LABEL}` : 'Not signed in'; // addition (a): by its name
   const check = (id, label, on, more = {}) => ({ id, label, checked: !!on, ...more });
   const m = moved();
   // Round 3, item 3, step 1: the same chooser as Mission Control's, from models.choices; it writes state.json only.
   const modelItems = !ch ? [{ id: 'nomodel', label: 'The settings can\'t be used', enabled: false }]
-    : ch.models.choices.map((e) => check(`choose:${e}`, e === LOCAL_CHOICE ? 'The Local Model (This Mac)' : nameOf(e, getModel), e === ch.entry, { enabled: e === LOCAL_CHOICE || (isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e)) }));
+    : ch.models.choices.map((e) => check(`choose:${e}`, ((a) => `${a.name} (${a.where === 'this Mac' ? 'This Mac' : a.where})`)(answererOf(e)), e === ch.entry, { enabled: e === LOCAL_CHOICE || (isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e)) }));
   // Round 3, item 3, step 4: Venice's key, typed into a box the model never sees and kept in the Keychain (macOS only).
   const veniceItems = veniceUse() && keychain.kind === 'keychain' ? [{ id: 'venice_key', label: veniceKeySaved ? 'Replace the Venice Key…' : 'Add a Venice Key…' }, ...(veniceKeySaved ? [{ id: 'venice_forget', label: 'Forget the Venice Key' }] : [])] : [];
   const thinkingItems = !ch ? [] : THINKING_LEVELS.map((l) => check(`thinking:${l}`, LEVEL_WORDS[l], l === ch.thinking, { enabled: THINKING_LEVELS.indexOf(l) <= THINKING_LEVELS.indexOf(ch.models.thinkingCeiling) }));
@@ -3838,7 +3863,7 @@ function missionHandoffs(set, now) {
     const lines = tryv(() => readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean), []);
     const first = tryv(() => JSON.parse(lines[0]), null), last = tryv(() => JSON.parse(lines.at(-1)), null);
     if (first?.type !== 'roamies_handoff') continue;
-    out.push({ at: Date.parse(first.at), task: first.prompt, mode: first.mode, status: last?.type === 'roamies_result' ? `${last.status}${last.ms ? ` · ${Math.round(last.ms / 1000)} s` : ''}` : 'running', undo: first.undo ?? null });
+    out.push({ at: Date.parse(first.at), task: first.prompt, mode: first.mode, status: last?.type === 'roamies_result' ? `${last.status}${last.ms ? ` · ${Math.round(last.ms / 1000)} s` : ''}` : 'running', undo: first.undo ?? null, end: last?.type === 'roamies_result' && Number.isFinite(last.ms) ? Date.parse(first.at) + last.ms : null });
   }
   return out;
 }
@@ -3861,7 +3886,9 @@ function missionSource() {
   const lastUndo = hands.filter((h) => h.undo).at(-1);
   const disk = tryv(() => statfsSync(HOME), null);
   return {
-    now, name: lookName(), state: missionState(), stood: !!stood?.on(),
+    now, name: lookName(), state: missionState(), stood: !!stood?.on(), stoodAt: tryv(() => Date.parse(stood.state()?.since), null) || null,
+    track: missionPage === 'now' ? tryv(() => trackNow(set, now), null) : null, doingNow: busy ? activity.doing() : null, // Mission Control's new look: Jarvis's half and track
+    answerer: tryv(() => { const e = choiceNow().entry; return e === LOCAL_CHOICE || isVeniceEntry(e) || signedIn ? answererOf(e) : null; }, null), // addition (a)
     budget: tryv(() => ({ spoken: queue.state().hour.filter((t) => now - t < 3600_000).length, perHour: speakingNow().perHour }), null),
     lines: { spoken: heardLines.spoken, shown: heardLines.shown }, lastWords: heardLines.words, // round 3, item 5: Last heard (memory only)
     approval: tryv(() => pi.waiting(), null), editYesByVoice: set?.editYesByVoice === true, queue: tryv(() => queue.state().items, []),
@@ -3869,9 +3896,9 @@ function missionSource() {
     pending: tryv(() => flow.pending(), []),
     openItems: tryv(() => handover.openItems().map((i) => ({ ...i, text: shown(i.text, address) })), []), handover: hs?.last ? { ...hs.last, decided: (hs.last.decided ?? []).map((t) => shown(t, address)), remember: (hs.last.remember ?? []).map((t) => shown(t, address)) } : null, // the owner's second queue, item 3: "the owner" shown with his form of address
     ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
-    localChosen: localChosen(), veniceChosen: veniceChosen(), veniceOn: veniceUse(), venice: veniceUse() ? tryv(() => { const v = venice.stored(); return { on: true, now, key: veniceKeySaved, listAt: v?.at ?? null, models: v?.models.length ?? 0, usable: v ? v.models.filter((m) => !refusedWhy(m.id, v.models)).length : 0 }; }, { on: true, now }) : null, answering: localChosen() ? 'The local model, as you chose' : veniceChosen() ? `${veniceChosen()} on Venice, as you chose` : signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
+    localChosen: localChosen(), veniceChosen: veniceChosen(), veniceOn: veniceUse(), venice: veniceUse() ? tryv(() => { const v = venice.stored(); return { on: true, now, key: veniceKeySaved, listAt: v?.at ?? null, models: v?.models.length ?? 0, usable: v ? v.models.filter((m) => !refusedWhy(m.id, v.models)).length : 0 }; }, { on: true, now }) : null, answering: localChosen() ? `${localName()} on this Mac, as you chose` : veniceChosen() ? `${veniceName(veniceChosen())} at Venice, as you chose` : signedIn ? `${cur?.name ?? 'Claude'} at Anthropic${privateMode() ? ` · private mode: ${localName()} on this Mac answers` : ''}` : 'Not signed in', localName: localName(), veniceName: veniceName(veniceChosen()), // addition (a): by its name and where it runs
     // Round 3, item 3, step 1: the chooser, from models.choices (settings/models.json) and the choice (state.json)
-    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: nameOf(e, getModel), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}), ...(isVeniceEntry(e) ? { marks: veniceUse() ? (venice.stored() ? marksOf(venice.markOf(veniceIdOf(e))) : 'Venice\'s list not read yet') : 'off (venice.use)' } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
+    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: answererOf(e).name, ...(isVeniceEntry(e) ? { id: veniceIdOf(e) } : {}), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}), ...(isVeniceEntry(e) ? { marks: veniceUse() ? (venice.stored() ? marksOf(venice.markOf(veniceIdOf(e))) : 'Venice\'s list not read yet') : 'off (venice.use)' } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
     conversation: session ? `since ${new Date(session.startedAt ?? now).toTimeString().slice(0, 5)} · ${tryv(() => approxTokens(session.messages), 0).toLocaleString('en-GB')} of ${(lim.historyTokens ?? 0).toLocaleString('en-GB')} tokens` : 'none yet today',
     local: missionLocal(set),
@@ -3889,7 +3916,7 @@ function missionSource() {
     tools: missionTab === 'tools' ? tryv(() => { const st = readState(DIR), core = session?.core ?? coreNow(); return toolsSnapshot({ sizes: toolSizes(), sent: session?.core && sentSizes ? sentSizes : measureTools(lookupSplit(core).sent), core, toolUse: st.toolUse, toolDays: st.toolDays, toolSince: st.toolSince, today: new Date().toLocaleDateString('en-CA'), wordings: wordingsNow().map((w) => ({ words: w.words.join(' '), action: w.action })) }); }, null) : null, // round 2, items 2 and 3
     wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), shapes: shapesData().shapes.map((x) => ({ id: String(x.id), words: shapeWords(x), action: shapeAction(x), learned: x.learned, used: x.used ?? 0, no: x.no ?? 0 })), learnShapes: tryv(() => settingsNow().understanding.learnShapes, null), // round 3, item 6 learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
-    pi: set ? { busy: pi.busy(), today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
+    pi: set ? { busy: pi.busy(), lastEnd: hands.filter((h) => Number.isFinite(h.end)).at(-1)?.end ?? null, today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
     settingsProblem: problem, missing: (set?.missing ?? []).filter((n) => !spokenFor(n)), // queue item 5: the moved ones are noted in their own box
     unmoved: unmoved(HOME), moveCommand: MOVE_COMMAND, settingsDir: tildeOf(PLACES.settings), settingsFiles: settingsFilesNow(set), // round 3, item 4 (rule 7)
@@ -3899,13 +3926,40 @@ function missionSource() {
     build: `${VERSION}`,
   };
 }
+/** Mission Control's new look: Jarvis's track for Now. Done marks from track.mjs (the log's kinds) and the self-check's
+ *  latest run; coming marks from the settings and today's plan only (track.mjs coming); private titles never. */
+function trackNow(set, now) {
+  const day = track.day(), end = new Date(new Date(now).setHours(24, 0, 0, 0)).getTime();
+  const items = tryv(() => todoItems(), []), byId = new Map(items.map((t) => [t.id, t]));
+  const open = tryv(() => openCommitments(), []), privIds = new Set(open.filter((c) => c.private).map((c) => c.id));
+  const startOf = new Date(now); startOf.setHours(0, 0, 0, 0);
+  const blocks = Object.entries(tryv(() => cal.blocks(), {})).filter(([, b]) => b.start >= startOf.getTime() && b.start < end)
+    .map(([id, b]) => ({ id, start: b.start, end: b.start + b.minutes * 60_000, title: privIds.has(id) ? PRIVATE_WORD : byId.get(id)?.text ?? 'Taken', private: privIds.has(id), open: byId.get(id)?.status !== 'done', done: byId.get(id)?.status === 'done' }));
+  const sc = tryv(() => selfCheck.state(), null), problems = (sc?.problems ?? []).length;
+  const minutesBefore = set?.layingOut?.minutesBefore ?? 5;
+  const done = [...track.done(), ...(Number.isFinite(sc?.at) && sc.at >= day ? [{ at: sc.at, kind: problems ? 'selfCheckProblems' : 'selfCheck', n: 1 }] : [])].sort((a, b) => a.at - b.at)
+    .map((m) => ({ at: m.at, kind: m.kind, words: doneWords(m, { blocks, minutesBefore, problems }) }));
+  const today = (c) => Number.isFinite(c.due) && c.due > now && c.due < end;
+  const reminders = open.filter((c) => c.kind === 'reminder' && today(c)).map((c) => ({ at: c.due, private: !!c.private }));
+  const blocked = new Set(blocks.map((b) => b.id));
+  const at = (m) => (Number.isFinite(m) ? new Date(startOf.getTime()).setHours(Math.floor(m / 60), m % 60, 0, 0) : null);
+  const given = tryv(() => readState(DIR).briefings ?? {}, {}), stamp = new Date(now).toLocaleDateString('en-CA');
+  const next = trackComing(set ? {
+    now, blocks, layingOut: set.layingOut, laidOut: new Set(Object.keys(tryv(() => layout.state().done, {}))),
+    checkIn: { on: set.speaking?.checkIn !== false, perDay: set.limits?.checkInsPerDay ?? 6, today: track.count('checkIn') },
+    dueToday: open.filter((c) => (c.kind ?? 'commitment') === 'commitment' && today(c) && !blocked.has(c.id)).map((c) => ({ at: c.due, title: c.private ? PRIVATE_WORD : c.text, private: !!c.private })),
+    reminders, briefings: { on: set.speaking?.briefing !== false, morning: at(set.briefings?.morning), evening: at(set.briefings?.evening), given: { morning: given.morning === stamp, evening: given.evening === stamp }, morningUntil: Number.isFinite(set.briefings?.morning) ? at(set.briefings.morning) + (set.limits?.morningBriefingWindowHours ?? 4) * 3600_000 : null },
+    reviewAt: at(set.calendar?.reviewAt), reviewDone: track.count('review') > 0, stood: !!stood?.on(), settingsProblem: !!trouble(),
+  } : { now, reminders, settingsProblem: true });
+  return { done, coming: next, line: trackLine(done, next) };
+}
 /** The local model for Mission Control, from the settings and the server Roamies starts; never by asking it. */
 function missionLocal(set) {
   const l = set?.local, address = l ? localAddress(l.address) ?? '' : '';
   const own = !!(address && l.start?.python && address === `http://127.0.0.1:${l.start.port}/v1`);
   const last = tryv(() => ledger.lines().filter((x) => x.where === 'mac' && x.kind !== 'pi' && x.kind !== 'warmup').at(-1)?.t ?? null, null);
   const ratings = ratingsNow(), served = l?.model || servedModel() || ratedServed, key = own ? rateKey(l, true) : served ? rateKey(l, false, served) : null;
-  return { address, own, running: own && !!modelServer.running, model: own ? modelLabel(l.start.model) : l?.model ?? '', last, draft: own ? l.start.draft !== false : false, sleepAfter: own ? l.start.sleepAfterMinutes : null,
+  return { address, own, running: own && !!modelServer.running, model: own ? modelOf(l.start.model)?.label ?? modelLabel(l.start.model) : l?.model ?? '', last, draft: own ? l.start.draft !== false : false, sleepAfter: own ? l.start.sleepAfterMinutes : null,
     rated: key && ratings[key] ? { right: ratings[key].right, of: ratings[key].of } : null, gemma: GEMMA, rating: !!rating, held: !!localHeld() }; // round 3, item 3, step 2
 }
 const tildeOf = (p) => (typeof p === 'string' && p.startsWith(HOME) ? `~${p.slice(HOME.length)}` : p ?? '');
@@ -4148,7 +4202,7 @@ async function onMenu(id) {
   else if (id === 'login') setLogin(!login.on);
   else if (id === 'logs') fs.mkdir(LOG_DIR, { recursive: true, mode: 0o700 }).then(() => openUrl(LOG_DIR)).catch(() => {});
   else if (id === 'diagnostics') saveDiagnostics();
-  else if (id === 'setup') send({ type: 'onboarding' });
+  else if (id === 'setup') { if (UNMOVED) { const p = trouble(); logLine('guide_held', { why: 'unmoved' }); if (p) settingsSay(p.message, p.spoken); } else send({ type: 'onboarding' }); } // his finding 1 (2026-12-09): before the move, the line about the move, never the guide
   else if (id === 'snap') areaSnap();
   else if (id === 'list') showList({ seconds: 20 });
   else if (id === 'voicedl') startVoiceDownload();
@@ -4257,6 +4311,15 @@ function takeSnap() {
 }
 
 // ---------- setup guide ----------
+/** His finding 2 (2026-12-09): signing in chooses no model, so the guide's last step says which model is chosen now, by
+ *  its name and where it runs, and how to change it. Worded by code from models.choices and state.json; it asks nothing. */
+function guideAnswering() {
+  const c = choiceOr();
+  if (!c) return { line: 'The settings can\'t be used, so the model chosen can\'t be read now.', change: 'Mission Control, Settings, says what to fix.' };
+  const says = [['claude', 'use Claude'], ['local', 'use the local model'], ['venice', 'use Venice']].filter(([w]) => w !== 'venice' || veniceUse()).filter(([w]) => pickFor(w, c.models, c.entry) && pickFor(w, c.models, c.entry) !== c.entry).map(([, p]) => `“${p}”`);
+  const or = says.length > 1 ? `${says.slice(0, -1).join(', ')} or ${says.at(-1)}` : says[0] ?? '';
+  return { name: answererOf(c.entry).name, where: answererOf(c.entry).where, line: `${choiceName(c.entry)} answers now.`, change: `To change it: Model in my menu, Systems → Models in Mission Control${or ? `, or say ${or}` : ''}.` };
+}
 function obState() {
   const current = getModel(config.model);
   ob({
@@ -4271,6 +4334,7 @@ function obState() {
     oauth: signInCards(claudeOn),
     apikey: keyCards(keyOn),
     connected: current && signedIn ? { provider: LABEL, model: current.name } : null,
+    answering: tryv(() => guideAnswering(), null), // his finding 2: the model chosen now, by its name, and how to change it
     keys: keys(),
     actions: moved().allowActions, // Local-only build (queue item 5): shown read-only, with the settings' names
     shortcutNames: Object.keys(SHORTCUTS).map((n) => `shortcuts.${n}`),
@@ -4544,7 +4608,10 @@ const SETUP_VERSION = 2;
 if (config.onboarded && (config.setupVersion ?? 0) < SETUP_VERSION) {
   config.onboarded = false; config.onboardStep = 1; saveConfig();
 }
-if (!config.onboarded) send({ type: 'onboarding' });
+// His finding 1 (2026-12-09): a build that sees the old places and no move shows only the line about the move
+// (offerSettingsNotice), never the guide: the guide would take an empty root for a new Mac.
+if (!config.onboarded && !UNMOVED) send({ type: 'onboarding' });
+else if (!config.onboarded) logLine('guide_held', { why: 'unmoved' });
 
 /** The owner's second queue, item 4: a briefing worded by code (briefing.mjs), shown and said, with no request. In
  *  turn with the requests; held while stood down and skipped while the settings can't be used, as a briefing's

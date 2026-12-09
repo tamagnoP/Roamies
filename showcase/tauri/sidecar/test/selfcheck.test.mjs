@@ -234,7 +234,7 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   assert.equal(p.chip.text, '1 needs you'); assert.equal(p.items[0].sub, 'checked 09:05');
   const page = buildPage('systems', { now: at, selfCheck: { at, problems: [] } }, 'mac');
   assert.ok(page.columns.flat().some((b) => b.title === 'Self-check'), 'under Systems → This Mac (round 3, item 5)');
-  assert.equal(buildPage('now', { now: at, selfCheck: { at, problems: [] } }).foot[1].text, 'Self-check 09:05: all well.', 'and one line on Now');
+  assert.equal(buildPage('now', { now: at, selfCheck: { at, problems: [] } }).now.bottom[1].text, 'self-check 09:05 ok', 'and one line on Now (the new look\'s bottom line)');
   assert.ok(!/selfCheck\.check|selfCheckNow/.test(read('sidekick.mjs').slice(read('sidekick.mjs').indexOf('function missionState()'), read('sidekick.mjs').indexOf('function missionLocal('))), 'building the page checks nothing');
 }
 

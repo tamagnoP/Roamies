@@ -1394,18 +1394,18 @@ other store) and `no-cloud-voice.test` (the helper keeps one name).
 
 ### Local models in full, and the rating (round 3, item 3, step 2, 2026-12-07, `local-models`)
 
-Before: reinstall from `round-2`. `local.address` and `local.start` as you have them (Roamies starts Gemma E4B).
+Before: reinstall from `round-2`. `local.address` and `local.start` as you have them (Roamies starts Gemma 4 E4B).
 
 Said:
 
 1. **Rated.** Say "rate the local model". You should hear "Rating the local model on 87 made-up tasks, on this Mac. …",
-   then, about a minute later, "Rated: Gemma E4B got 80 of 87 of the made-up tasks right. Gemma E4B, which Roamies ships
+   then, about a minute later, "Rated: Gemma 4 E4B got 80 of 87 of the made-up tasks right. Gemma 4 E4B, which Roamies ships
    with, got 80 of 87." (another number means this Mac's run differs from ours; say so). Nothing appears in "What left
    the Mac today?".
 
 Looked at:
 
-2. **Mission Control.** Systems → Models, the local model's box: "Rated 80 of 87 (Gemma E4B: 80 of 87)".
+2. **Mission Control.** Systems → Models, the local model's box: "Rated 80 of 87 (Gemma 4 E4B: 80 of 87)".
 3. **Written out in full, not pinned.** In settings.json, replace `"model": "e4b"` inside `"start"` with E2B written
    out in full (it is in your cache): `"model": { "repo": "mlx-community/gemma-4-e2b-it-4bit", "revision":
    "238767527555cb75a05732a84dff5d6ba0dd6809" },`. Say "keep this private: what's on today?": "The local model
@@ -1414,7 +1414,7 @@ Looked at:
    038e39a3…: if this is the model you mean, add "sha256": … to local.start.model in settings.json."
 4. **Pinned, then rated.** Add the `"sha256"` it gave (the same as E2B's pin in code, `038e39a3…`). "use the local
    model": "The local model isn't rated yet, so nothing changed." Systems → Models: the chooser's local model says
-   "not rated yet", its Use is off. Say "rate the local model": rated, with E2B's score beside Gemma E4B's 80 of 87.
+   "not rated yet", its Use is off. Say "rate the local model": rated, with E2B's score beside Gemma 4 E4B's 80 of 87.
    Then "use the local model": switched. Say "use Claude", and put `"model": "e4b"` back.
 5. **A wrong one.** `"revision": "main"`: requests are refused until it is fixed, naming local.start.model.
 
@@ -1471,7 +1471,8 @@ before it). Use made-up to-dos.
 
 Said:
 
-1. **Chosen.** Say "use Venice": "Switched to qwen-4-35b-a3b on Venice."
+1. **Chosen.** Say "use Venice": "Switched to <the name Venice's list gives, e.g. Qwen 4 35B A3B> at Venice." (the id
+   when the list gives no name)
 2. **A reply.** Ask "Give me three ideas for the lab meeting.": the reply's bubble is tagged "Venice".
 3. **A change.** Say "Put the poster printing on my calendar tomorrow from 9 to 10." The change is shown for your yes
    (or done by code); say yes.
@@ -1483,7 +1484,8 @@ Said:
 Looked at:
 
 7. **The menu.** "Replace the Venice Key…" and "Forget the Venice Key" are there; with `"use": false` neither is.
-8. **Mission Control.** Systems → Models: qwen-4-35b-a3b "sent to Venice · private · tools · reasoning"; the Venice box
+8. **Mission Control.** Systems → Models: the model by its name, then "qwen-4-35b-a3b · sent to Venice · private · tools ·
+   reasoning" under it; the Venice box
    (the address, "Key: in the Keychain", the list read today, "N of M private with tools").
 9. **Refused.** Add `"venice:e2ee-glm-5-3-p"` to `"choices"`: in the chooser it reads "… end-to-end encrypted · can't be
    chosen now"; the menu's item is greyed. Take it out again.
@@ -1538,6 +1540,51 @@ Looked at:
 11. **Optional, the undo.** Quit Roamies, run `node …/move-to-root.mjs --restore ~/Roamies-backup-<…>.tar --dry-run`,
     then without `--dry-run` and type `restore`: the old places are back and `~/Roamies` is set aside as
     `~/Roamies-set-aside-<…>`; reinstall `round-2` before starting Roamies.
+
+### Mission Control's new look, and the two findings from the install (2026-12-09, `new-look`)
+
+Before: reinstall from `new-look`. Nothing to add to the settings files. The checks you say come first; then the ones
+you look at. Older checks on this page that name Now's focus card, its tiles or Last heard: the card is now Jarvis's
+half, "Answering" is "Who is answering", and Last heard is "said" (Jarvis's half) and "heard" or "typed" (your half).
+
+Said:
+
+1. **It opens on Now, side by side.** Say "bring up Mission Control". You should see: the top bar (MISSION CONTROL, NOW
+   · DAY · SYSTEMS · PRIVACY · SETTINGS, the date, time and "unasked N of M", STAND DOWN, CLOSE), the card in two halves
+   with the ring between (IN SYNC under it when nothing waits on you), today on two tracks, three tiles and the bottom
+   line; nothing scrolls, and the text is in Space Grotesk and IBM Plex Mono.
+2. **Said and heard.** Ask by voice "how long have I got left in this block?". You should see: "said HH:MM ›" and the
+   line under Jarvis's half; "heard HH:MM ›" and your words under yours; a filled mark "answered you" on Jarvis's track
+   at that time.
+3. **Who answers, by name.** Say "use the local model". You should hear "Switched to Gemma 4 E4B on this Mac." (the name
+   of your model; "Gemma 4 E2B" for E2B, never "e4b"), and see it on Now's Who is answering tile ("on this Mac"), in Jarvis's half, in the menu's first line
+   and Model list ("Gemma 4 E4B (This Mac)"). Ask something: no "the local model" anywhere it says who answers. Say "use
+   Claude": "Switched to Claude … at Anthropic."
+4. **A hand-off on Now.** Ask for a hand-off that can edit. Jarvis's half turns amber: the prompt's first sentence, the
+   tags, the whole prompt in a box that scrolls (Tab reaches it, the arrows scroll it), Send filled in amber, Don't
+   send, and the hint; the ring says YOUR CALL. Don't send.
+
+Looked at:
+
+5. **The marks say what they are.** Point at a mark on Jarvis's track: a label with its time and what it is ("10:07 pi
+   finished", "13:25 laying out …, planned"). Tab until a mark has the focus: the same label; ← and → move between the
+   marks, Home and End to the first and last, and no tab changes.
+6. **The coming marks are true.** Each hollow mark is something scheduled: laying out before a later block, a check-in
+   as a block of an open to-do ends, a reminder (never named, "a reminder"), the day's review. Stand down: only the
+   review stays hollow, and the half is grey with STOOD DOWN.
+7. **No private title on Now.** With a private to-do's block today: "A private block" on your half, "Private" on your
+   track, "a private block" in Jarvis's lines and on the marks.
+8. **The other four groups.** ⌘2 to ⌘5: the tabs in a row under the bar, a one-line lead, every panel in its place; the
+   hand-off under Systems → Pi in an amber box; the Day dial in the new colours. ⌘1 to ⌘5 and the arrows as before.
+
+The two findings:
+
+9. **Before a move, only the line.** (Only if you set up a throwaway account like before the move; not on your own
+   Mac, which is moved.) A build that sees the old places and no `~/Roamies/settings` shows only the line about the move
+   at start; the menu's Sign In… gives the line again; the setup guide never opens.
+10. **The guide's last step.** Menu → Sign In… and go to the last step (Find me). You should see "Answering now" with
+    the model chosen now by its name and where it runs, and how to change it (Model in the menu, Systems → Models, or the
+    phrase that would change it).
 
 ## Group 4: features 17, 28, 15, 20 and 27
 

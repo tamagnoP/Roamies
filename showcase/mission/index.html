@@ -2,24 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; font-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; font-src 'self'">
 <title>Mission Control</title>
 <link rel="stylesheet" href="mission.css">
 </head>
 <body>
 <div class="shell">
-  <nav class="side" aria-label="Mission Control">
-    <div class="brand"><span class="brand-name">Mission Control</span><span class="brand-sub" id="brand-sub">Jarvis · this Mac</span></div>
-    <ul id="nav" role="list"></ul>
-  </nav>
-  <div class="main">
-    <header class="top" id="top"></header>
-    <main id="page" tabindex="-1"></main>
-  </div>
-  <button type="button" class="close" id="close" aria-label="Close Mission Control">Close</button>
+  <header class="bar" id="bar">
+    <span class="brand" id="brand">Mission Control</span>
+    <nav aria-label="Mission Control"><ul id="nav" role="list"></ul></nav>
+    <p class="when" id="when"></p>
+    <span class="stand" id="stand"></span>
+    <button type="button" class="btn" id="close" aria-label="Close Mission Control">Close</button>
+  </header>
+  <div class="tabs" id="tabs" role="tablist" hidden></div>
+  <main id="page" tabindex="-1"></main>
 </div>
 <div class="confirm" id="confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-q">
-  <div class="confirm-box"><p id="confirm-q"></p><div class="row"><button type="button" class="btn accent" id="confirm-yes">Yes</button><button type="button" class="btn" id="confirm-no">No</button></div></div>
+  <div class="confirm-box"><p id="confirm-q"></p><div class="row"><button type="button" class="btn amber" id="confirm-yes">Yes</button><button type="button" class="btn" id="confirm-no">No</button></div></div>
 </div>
 <script src="mission.js"></script>
 </body>

@@ -3,7 +3,7 @@
 // shell and the page on its input. Run: npm run test:all. Nothing leaves the Mac.
 //   - With a network: the provider answers; the local model is not asked.
 //   - The shell says there is no network: the request goes to the local model, the reply starts with the switch line
-//     and carries the "local" tag; the provider gets nothing. Back online: "Claude is answering again." first.
+//     and carries the "local" tag; the provider gets nothing. Back online: "Claude Haiku 5.5 at Anthropic is answering again." first.
 //   - "Keep this private." alone: the mode, its mark; private requests go to the local model only, and the ledger
 //     marks them private and "this Mac"; the provider gets nothing, online as it is.
 //   - Private, and the local model not answering: a code-worded line, and nothing is sent anywhere (no fallback).
@@ -89,9 +89,9 @@ try {
   from = out.length; const sent = provider.length;
   local.answers.push({ calls: [['show_day', {}]] }, { content: 'Nothing is on today.' });
   await typed('Anything on my calendar today?'); // not a day decided by code, which the model isn't asked about
-  await waitFor(() => said(from, /local model/), 20_000, 'the local reply');
-  const r1 = said(from, /local model/);
-  assert.match(r1.text, /^Claude can't be reached, so the local model on this Mac is answering\. /); assert.equal(r1.tag, 'local');
+  await waitFor(() => said(from, / on this Mac is answering/), 20_000, 'the local reply');
+  const r1 = said(from, / on this Mac is answering/);
+  assert.match(r1.text, /^Claude can't be reached, so (?:the model at 127\.0\.0\.1:\d+|[\w.-]+) on this Mac is answering\. /); assert.equal(r1.tag, 'local');
   assert.equal(provider.length, sent, 'nothing to the provider');
   await ledger.waitFor((L) => L.some((l) => l.kind === 'warmup' && l.where === 'mac') && L.some((l) => l.kind === 'request' && l.where === 'mac' && !l.private), 5000, 'the warm-up and the request on the Mac');
   // measuring is on: a timing line for it (numbers and tool names), and the shell is asked for memory
@@ -110,12 +110,12 @@ try {
   await waitFor(() => said(from, /That needs Claude/), 10_000, 'the refusal');
   assert.equal(local.requests.length, asks); assert.equal(provider.length, sent);
 
-  // back online: "Claude is answering again." first
+  // back online: "Claude Haiku 5.5 at Anthropic is answering again." first
   net = true; beat(); await log.settled();
   from = out.length;
   await typed('Hello again.');
   await waitFor(() => replied(from), 20_000, 'the provider again');
-  assert.ok(said(from, /^Claude is answering again\./), 'said first');
+  assert.ok(said(from, /^Claude Haiku 5\.5 at Anthropic is answering again\./), 'said first, by its name and where it runs (addition a)');
 
   // private mode: the mark; requests go local only, private in the ledger; the provider gets nothing
   from = out.length;
@@ -160,7 +160,7 @@ try {
   // back to Claude
   from = out.length;
   await typed('Back to Claude.');
-  await waitFor(() => said(from, /Private mode is off\. Claude is answering again\./), 10_000, 'the mode ends');
+  await waitFor(() => said(from, /Private mode is off\. Claude Haiku 5\.5 at Anthropic is answering again\./), 10_000, 'the mode ends');
   assert.ok(page(from).some((m) => m.kind === 'private' && m.on === false));
   assert.equal(JSON.parse(fs.readFileSync(P.stateFile, 'utf8')).privateMode, false);
   // round 2 (the owner, 2026-12-03): the two phrases, counted as code's uses of the private_mode row

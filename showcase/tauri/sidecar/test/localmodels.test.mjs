@@ -45,8 +45,9 @@ const settingsWith = (model) => { const d = JSON.parse(JSON.stringify(written));
 }
 
 // ---- modelOf: the key a rating is kept under, the label shown and logged
-assert.deepEqual(modelOf('e4b'), { key: 'e4b', label: 'Gemma E4B', pin: MODELS.e4b, draft: modelOf('e4b').draft, full: false });
+assert.deepEqual(modelOf('e4b'), { key: 'e4b', label: 'Gemma 4 E4B', pin: MODELS.e4b, draft: modelOf('e4b').draft, full: false });
 assert.equal(modelOf('e2b').draft, null);
+assert.equal(modelOf('e2b').label, 'Gemma 4 E2B'); // the owner, 2026-12-09: "Gemma 4 E4B" and "Gemma 4 E2B"
 const o = modelOf({ ...full, draft: { repo: 'mlx-community/Qwen3-draft', revision: DREV, sha256: H2 } });
 assert.equal(o.key, `${full.repo}@${REV}#${H1}`); assert.equal(o.label, 'Qwen3-4B-4bit'); assert.ok(o.full);
 assert.deepEqual([o.pin.repo, o.pin.revision, o.pin.weights, o.draft.blockSize], [full.repo, REV, H1, 4]);
@@ -137,7 +138,7 @@ assert.deepEqual(ratingsFrom({ models: { ratings: { a: { right: 3, of: 87 }, b: 
 assert.deepEqual(ratingsFrom({}), {});
 let many = {}; for (let i = 0; i < 25; i++) many = withRating(many, `k${i}`, { right: 1, of: 87, at: `2026-12-${String(i + 1).padStart(2, '0')}` });
 assert.equal(Object.keys(many).length, 20); assert.ok(many.k24 && !many.k0, 'the newest twenty');
-assert.equal(ratedLine('Qwen3-4B-4bit', { right: 71, of: 87 }), 'Rated: Qwen3-4B-4bit got 71 of 87 of the made-up tasks right. Gemma E4B, which Roamies ships with, got 80 of 87.');
+assert.equal(ratedLine('Qwen3-4B-4bit', { right: 71, of: 87 }), 'Rated: Qwen3-4B-4bit got 71 of 87 of the made-up tasks right. Gemma 4 E4B, which Roamies ships with, got 80 of 87.');
 {
   const fake = await startFakeLocal({ model: 'qwen-standin' }), seen = [];
   try {

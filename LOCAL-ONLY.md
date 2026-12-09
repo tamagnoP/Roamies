@@ -292,7 +292,10 @@ tools), and `~/.gg`.
 **Before the move.** A build of this round refuses every request while the old places are there and
 `~/Roamies/settings` isn't: "Your Roamies files are still in ~/Documents/roamies-pi and ~/.gg/sidekick. Quit Roamies
 and run the move (Mission Control, Settings, shows the command). Nothing is read from there." Nothing is read from
-the old places, and nothing is written in `~/Roamies` but its records (the activity log, the ledger). After the move,
+the old places, and nothing is written in `~/Roamies` but its records (the activity log, the ledger). That line is
+also the only thing it shows at start: the setup guide never opens before the move, not at start and not from the
+menu's Sign In… (which says the line instead), because the guide would take the empty `~/Roamies` for a new Mac (his
+finding of 2026-12-09; logged `guide_held {why: "unmoved"}`). After the move,
 an old place that is still there gets a notice ("… is from before the move and isn't read; Roamies' files are in
 ~/Roamies."), and a request or a tool that names one is refused with the line naming the new place
 (`checkRead`/`checkWrite` in `safety.mjs`, and file reading).
@@ -850,6 +853,10 @@ faces, hands, acts and sounds are deleted. The credit stays: "Based on Roamies b
   after the guide are deleted. Connect AI offers Anthropic only (the owner, 14:09): Claude's sign-in through Claude
   Code, or an Anthropic API key; ChatGPT and the thirteen other key providers are gone from it, and the sidecar takes
   no other sign-in or key from the guide. (The menu and the panel still list them until part (b).)
+- **The guide's last step says which model answers now** (his finding of 2026-12-09): signing in chooses no model, so
+  Find me ends with "Answering now: Gemma 4 E4B on this Mac answers now. To change it: Model in my menu, Systems →
+  Models in Mission Control, or say “use Claude”." Worded by the sidecar from `models.choices` and `state.json`
+  (`guideAnswering`); the phrases offered are the ones that would change it. It asks nothing.
 - **The cloud voice from upstream is deleted** (the owner, 14:09), not only hidden: its key form, the "Get a free key
   (affiliate link)" button and its link, the billing note, the sidecar's key handling (`ob_fishkey`, the panel's and
   the menu's), the voice model picker, the socket and its MessagePack code (`fish.mjs`, `msgpack.mjs`), the recorded
@@ -878,52 +885,92 @@ running behind it.
   request at once, so no request follows the opening and no more ledger lines than the request that called it, which
   was made for his words anyway. Guarantee 11 says so (the owner, 2026-11-29): "Claude's `open_mission_control` tool
   opens it as the phrase does and ends the request it was called in."
-- **The pages** (round 3, item 5, the owner, 2026-12-07): five entries in the sidebar, ⌘1 to ⌘5, the last four with
-  tabs (the arrows move between them), and fold-outs for long lists. Each is built by code (`mission.mjs`) from what
-  Roamies already has: the ledger, state.json, memory, the calendar, pi's records, the settings, and the memory per
-  process the shell reads (`memory.rs`).
+- **The look** (the owner's choice of 2026-12-07, "side by side", built after his yes of 2026-12-09; it replaces the
+  look before, and is not a choice in settings): near-black ground, Space Grotesk for sentences and headings and IBM
+  Plex Mono for labels, times and numbers. Both fonts are bundled in the app with their licences
+  (`showcase/mission/fonts/`, the SIL Open Font License; the files unmodified, their hashes in `fonts/FONTS.md`); the
+  page loads nothing from the network: its policy allows fonts from its own files only (`font-src 'self'`), and
+  `connect-src` reaches the shell alone. The live colour (green) is Jarvis, the chosen thing and progress; amber means
+  one thing: something needs you, or "now" on the timeline. Square corners, controls at least 44 px high, every control
+  a real button, nothing moves at rest. Text is 8:1 or better on its ground.
+- **The pages:** a top bar in place of the sidebar: MISSION CONTROL, then NOW · DAY · SYSTEMS · PRIVACY · SETTINGS
+  (⌘1 to ⌘5; the active one in the live colour with a line under it, an amber count beside a group that needs you;
+  the capitals are style only, the words stay "Systems"), the date, time and "unasked N of M", STAND DOWN (STOOD DOWN
+  as words while stood down) and CLOSE. The last four groups have their tabs in a row under the bar (the arrows move
+  between them), then a one-line lead and the panels; the page heading goes, because the bar names the group. Each
+  is built by code (`mission.mjs`) from what Roamies already has: the ledger, state.json, memory, the calendar, pi's
+  records, the settings, the activity log's kinds and the memory per process the shell reads (`memory.rs`).
 
   | Entry | Its tabs |
   |---|---|
-  | **Now** (⌘1) | none: the focus card, four tiles and a bottom line (below) |
+  | **Now** (⌘1) | none: the card side by side, today on two tracks, three tiles and a bottom line (below) |
   | **Day** (⌘2) | Plan (the plan, due, the questions waiting, the quiet queue, the dial) · Open items · Handover · Remembered (old facts, facts, the vault) |
   | **Systems** (⌘3) | Models (the chooser, Claude, the local model, the last request) · Voice and hearing (with the phrases answered by code) · Pi · Tools · This Mac (Footprint, the self-check, the Mac's memory, disk and swap) |
   | **Privacy** (⌘4) | Today (the totals, the ledger, left this Mac today) · Private, company, masking (and files) · Guarantees (with Authority, never looked at, checked now, not covered) |
   | **Settings** (⌘5) | Files (a file problem first, then Open, then the missing settings) · As they are now (with the switches in the settings files and in the menu) · Keys and wordings · About |
 
-  Every panel of the nine pages before has one place, and a test lists the 56. The hand-off card alone is shown twice,
-  on Now and under Systems → Pi: the same card, with the same two buttons. Each entry's tab is remembered while the
-  window is open, in the page only; closing it forgets the tab, and it opens again on Now. A tab, a link ("Choose the
-  model →") or a fold-out only changes what is on screen. The Day dial is the working day (`calendar.dayStart` to
-  `dayEnd`), with its blocks, the lunch break and the now line.
-- **Calm, with one colour for what needs you:** no boxes but the focus card; a section is a label and a thin line.
-  Amber is for what needs you only: a count beside Day (questions waiting, old facts to look at), Systems (a hand-off
-  waiting, self-check problems) and Settings (a file problem), and on their tabs ("Pi · 1 waiting"). Blue is for what
-  is live or chosen. Nothing moves.
-- **Now** answers four questions under one focus card. The card holds the single thing that needs you most, the first
-  of: a settings fault that refuses requests; a hand-off waiting for your send (with Send and Don't send); a question
-  waiting for your answer; a self-check problem; stood down. Otherwise it holds the block you are in, large, with its
-  time left and a thin bar ("No block now · next: …", or "No plan for today"). The tiles:
-  - **Doing** (only when the card holds something else): the calendar's block now, its time left, the next two blocks,
-    and pi's task while it works. Jarvis's own state stays in the header.
-  - **Answering:** the model and its thinking level, how it is reached, the voice and the local model's word, with a
-    link to the chooser.
-  - **Waiting:** the hand-off, the questions, the quiet queue and the open items, each a count on one line that is a
-    link to its tab ("1 hand-off, above" when the card holds it); "Nothing needs you." when neither a hand-off nor a
-    question waits.
-  - **Last heard:** Jarvis's last line, with its time, marked "spoken" when it was handed to a voice or "shown" when it
-    was only shown (company, text mode, a bubble not said); under it your own last words, "Heard" or "Typed", with
-    their time. Kept by the sidecar in memory only, never written; a line company swapped for its neutral one counts
-    as shown.
-  - **The bottom line:** what left this Mac today (requests, screen captures, answered on this Mac), the self-check's
-    last result, and Jarvis's memory as one number; while Roamies' own local model server is loaded, "3,943 MB, of
-    which the local model 3,120 MB". With nothing waiting, the lower half holds the next blocks (four, then "and N
-    more") and that memory line, and nothing else.
-  - **It fits its window** at the default size (1180 × 820) without scrolling, in every state of the card (the owner,
-    2026-12-07): the four tiles stand in one row (three when calm); the card's title, the tiles' lines and Last heard
-    are held to a few lines each, ending in "…"; the hand-off's prompt has a shorter box there, which scrolls inside
-    itself (the whole prompt is in it); the card shows two self-check problems, then "and N more"; a settings fault's
-    text is held to four lines, all of it under Settings → Files. Measured in a real WebKit view at that size.
+  Every panel of the four groups keeps its tab and column; panels are a mono label and a hairline, and the hand-off
+  under Systems → Pi keeps a box, amber, since it waits on you. The hand-off alone is shown twice, on Now and under
+  Systems → Pi, with the same two buttons. Each entry's tab is remembered while the window is open, in the page only;
+  closing it forgets the tab, and it opens again on Now. A tab, a link ("Choose →") or a fold-out only changes what is
+  on screen. The Day dial is the working day (`calendar.dayStart` to `dayEnd`), with its blocks, the lunch break and the
+  now line, in the new colours.
+- **Now** is one card in two halves with a ring between:
+  - **You** (left): the block you are in, its times, its title (two lines at most; a private block is "A private
+    block"), the time left and what follows ("Lunch follows at 12:30."); else "No block now" and what follows, or "No
+    plan for today". Under it your last words, "heard 10:42 ›" or "typed 10:42 ›".
+  - **The ring:** how far through the block, in the live colour; outside a block, how far through the working day, in
+    grey with "DAY"; outside the working day, "—". Under it **IN SYNC** (nothing waits on you and you haven't stood him
+    down), **YOUR CALL** in amber (a hand-off, a question, a settings fault or a self-check problem waits on you) or
+    **STOOD DOWN**.
+  - **Jarvis** (right): when something waits on you, this half turns amber and holds the first of, in the agreed
+    order: a settings fault that refuses requests (the problem, four lines at most, and "All of it: Settings → Files");
+    a hand-off waiting for your send (the prompt's first sentence, the tags, the whole prompt in a box that scrolls by
+    itself and takes the keys, Send and Don't send, and the hint, which follows `editYesByVoice`; "Send now" and
+    "asking pi in 4 s" for a read-only one sending itself); a question (three lines at most, when it was asked, how
+    many more, and "Day → Plan"); a self-check problem (two, then "and N more", and "Systems → This Mac"); stood down
+    (grey: "Nothing is said or shown unasked", the lines held, "Reminders wait, and come when it ends", "Your next
+    request, spoken or typed, ends it"). Otherwise his state (At rest, Thinking, Speaking, Listening, Pi working) and
+    who answers, by name and where it runs, with the thinking level ("Claude Sonnet 5.5 · Anthropic · low"); one line
+    on what he is doing alongside (the activity panel's own words while a tool runs, "Reading new-sources.md";
+    "Working on your request"; "Answering you"; "Listening"; "pi is working on your hand-off"; at rest "Next: … at
+    HH:MM" or "Nothing more planned today"); up to three lines, time first: the quiet queue counted ("Holding 3 lines
+    until you next speak"), pi's task while it works, the coming marks in words ("13:25 · Laying out “Review Mara's
+    comments”", "14:00 · A reminder"), and pi at rest ("pi is idle; its last hand-off finished at 10:07", "pi is idle,
+    ready for a hand-off", or "pi can't start: the settings can't be used"). Under it his last line, "said 10:42 ›"
+    (or "shown", when it was only shown). Both last lines are kept in memory only, as before.
+  - **Today, two tracks:** the working day from settings. You: your blocks (the current one filled light, later ones
+    muted, done ones dark, lunch among them; a private block is "Private"). Jarvis: a filled mark for each thing he
+    did today and a hollow one for what he will do; an amber line for now. **Each mark says what it is on hover and on
+    keyboard focus** ("10:07 pi finished", "13:25 laying out Review Mara's comments, planned"; the owner's addition b):
+    the marks are one stop for Tab, and the arrows, Home and End move between them. Under the tracks one mono line: the
+    last four done marks, then "next" and the mark after it, at most 128 characters, the oldest dropped first.
+  - **What feeds Jarvis's track** (`track.mjs`, the owner's yes of 2026-12-09): only kinds, times and counts from the
+    activity log, kept in memory; nothing new is written. Today's log is read once at start, then each new line's kind
+    and a few flags (a briefing's kind, stalled, cut, answered, ok, pi's status) are handed to it as the line is
+    written; never a text, a title, an id or a tool's arguments. The day turn (`calendar.dayTurnsAt`) empties it.
+    Done marks: handover written, the day's plan, the morning or evening briefing, a reminder, a check-in, laid out
+    (the block named, a private one as "a private block"), a deadline warning, a calendar line, welcome back, answered
+    you (an answer made: a request that stalled or was stopped isn't one; answers within five minutes are one mark),
+    sent to pi, pi finished or stopped, the day's review, and the self-check (one mark, at its latest run, from its own
+    state). Not marked: notices, and your own actions. For this, three log lines gained a flag: `request_done` has
+    `stalled` (and `cut` when Stop ended it), `local_done` and `venice_done` have `answered`. Coming marks, from the
+    settings and today's plan only: laying out before each later block (`layingOut.on`, not laid out yet), a check-in
+    at the end of each later block of an open to-do and at a to-do's due time today without a block (`speaking.checkIn`,
+    under `limits.checkInsPerDay`, before the review), each open reminder due later today, a briefing not given today
+    while its window is open (`speaking.briefing`), and the day's review (`calendar.reviewAt`, until it is written).
+    While stood down only the review is coming; while the settings can't be used, only reminders. Self-check runs,
+    deadline warnings, calendar lines, notices and welcome back are never shown as coming.
+  - **Three tiles:** Waiting on you (the hand-off and the questions in amber, else "Nothing.", with the quiet queue
+    and the open items counted); Who is answering (the model by its name, where it runs, the thinking level and the
+    voice; "Choose →"); Footprint (Jarvis's memory and its largest parts; while Roamies' own local model server is
+    loaded, "of which Gemma 4 E4B 2,900 MB"; "By part →").
+  - **The bottom line:** what left this Mac today (requests, screen captures, answered here) and the self-check's
+    last result (amber with problems).
+  - **It fits its window** at the default size (1180 × 820) without scrolling, in every state: the block's title has
+    two lines at most, the question three, the settings problem four, each self-check problem two, "said" and "heard"
+    three; Jarvis's lines, the tiles and the line under the tracks one line each, ending in "…"; the prompt's box is
+    128 px high and scrolls by itself. Measured in a real WebKit view at that size, on the live page.
 - **The hand-off card** (on Now and under Systems → Pi) has the prompt's first sentence as its title, then its tags:
   "Can edit files and run commands" in amber, or "Read-only" in the quiet colour; "Sandboxed" when pi's sandbox is on
   ("Not sandboxed", amber, when it is off); and the folder. Then the whole prompt, Send and Don't send.
@@ -3099,9 +3146,23 @@ settings/models.json says which models may be chosen; `state.json` says which on
   - "rate the local model" (round 3, item 3, step 2): rates the local model on made-up tasks, on this Mac (see "Another
     local model, written out in full"); counted on its own row, `rate_local`.
   - Each is confirmed aloud: "Switched to …", "… is already answering.", or why nothing changed.
+- **Who answers, by name and where it runs** (Mission Control's new look, the owner's addition a, 2026-12-09):
+  everywhere the app says who answers, never a bare "the local model": "Switched to Gemma 4 E4B on this Mac.", "Claude
+  Sonnet 5.5 at Anthropic is already answering.", "Qwen 4 35B A3B at Venice is answering, as you chose.", "Claude
+  can't be reached, so Gemma 4 E4B on this Mac is answering.", "Claude Sonnet 5.5 at Anthropic is answering again.",
+  private mode's line, the sign-in refused while another is chosen, the menu (its status line, the Model list, e.g.
+  "Gemma 4 E4B (This Mac)", "Claude Sonnet 5.5 (Anthropic)"), Mission Control (the chooser, Now, Systems → Models' last
+  request, Settings → As they are now) and the setup guide's last step. The local model's name is the one Roamies
+  starts (`local.start.model`, e.g. "Gemma 4 E4B"), else `local.model`, else the one your server listed at its last
+  check, else "the model at 127.0.0.1:<port>"; nothing is asked to find it. Roamies' two are "Gemma 4 E4B" and
+  "Gemma 4 E2B" (the owner, 2026-12-09); the ledger and the log keep their keys, `e4b` and `e2b`. A Venice model goes
+  by the readable name Venice's list gives it, the `model_spec.name` field of GET /api/v1/models (kept, cleaned, with
+  the list in `state.json`), e.g. "Qwen 4 35B A3B", and by its id when the list gives none; the chooser's small line
+  keeps the id ("qwen-4-35b-a3b · sent to Venice · private · tools · reasoning"). Refusals name the model by its id.
+  The phrases stay as they are ("use the local model", "rate the local model").
 - **The local model chosen:** every request goes to it, as offline (its reply tagged "local"); it isn't private mode,
   so memory and saving work as usual. The switch is said when it is made, not again before the next reply
-  ("The local model on this Mac is answering, as you chose." comes only after another route answered in between).
+  ("Gemma 4 E4B on this Mac is answering, as you chose." comes only after another route answered in between).
   pi's updates are worded by it too, and the handover's second part isn't asked of Claude. With `local.address` empty
   nothing is sent anywhere.
 - **Nothing to Anthropic while the local model is chosen** (the owner, 2026-12-06): no job of any kind makes a
@@ -3321,11 +3382,11 @@ request fails with a network error before any reply; and in private mode. A slow
 - **"Rate the local model"**, said or typed alone, answered by code (the owner's answer 10: only then, never by
   itself). Roamies runs the bench's 87 made-up tasks (sets A to H, N, Y and W, `bench/localrun.mjs`, the same code as
   `ROUTE=local node bench/both.mjs`) on the local model: their own to-dos and clock, stand-in tools that change
-  nothing and read nothing of yours, every request to `local.address` only. It takes a few minutes; Gemma E4B takes
-  about one. It says "Rated: <name> got 71 of 87 of the made-up tasks right. Gemma E4B, which Roamies ships with, got
-  80 of 87." Gemma E4B's 80 of 87 is fixed in code, from our bench (2026-12-07, the same in four runs). The score goes
+  nothing and read nothing of yours, every request to `local.address` only. It takes a few minutes; Gemma 4 E4B takes
+  about one. It says "Rated: <name> got 71 of 87 of the made-up tasks right. Gemma 4 E4B, which Roamies ships with, got
+  80 of 87." Gemma 4 E4B's 80 of 87 is fixed in code, from our bench (2026-12-07, the same in four runs). The score goes
   into `state.json`, `models.ratings`, under the model's key (`e4b`, `e2b`, the repository, revision and hash, or the
-  name a server you start lists), at most 20 kept. Systems → Models' local model shows "Rated: 71 of 87 (Gemma E4B: 80
+  name a server you start lists), at most 20 kept. Systems → Models' local model shows "Rated: 71 of 87 (Gemma 4 E4B: 80
   of 87)". Logged: `local_rating {own}`, `local_rated {right, of, ms}`, `local_rating_failed {why}`; no ledger line, as
   nothing leaves the Mac.
 - **Never silent.** The first local reply after a switch starts with a line saying so, every local bubble carries a

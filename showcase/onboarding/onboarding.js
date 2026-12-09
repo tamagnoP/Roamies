@@ -670,6 +670,10 @@
       if (k?.snap && canSnap()) recap.append(el('dt', {}, capsEl(accelCaps(k.snap))), el('dd', { textContent: 'Ask about an area of the screen' }));
       const tray = el('span', { className: 'caps' }); const cap = el('kbd', { className: 'px cap' }); cap.innerHTML = TRAY_SVG; tray.append(cap);
       recap.append(el('dt', {}, tray), el('dd', { textContent: isMac() ? 'Everything else, in the menu bar' : 'Everything else, in the system tray' }));
+      // His finding 2 (2026-12-09): signing in chooses no model, so the last step says which one answers now, by its name
+      // and where it runs, and how to change it (worded by the sidecar: guideAnswering).
+      const ans = state?.answering;
+      if (ans?.line) recap.append(el('dt', { className: 'recap-word', textContent: 'Answering now' }), el('dd', { className: 'recap-answer' }, el('span', { textContent: ans.line }), ' ', el('span', { textContent: ans.change ?? '' })));
       // Windows keeps tray icons at the bottom right, and new ones start hidden behind the ^ arrow.
       const mac = isMac();
       const linux = isLinux();
