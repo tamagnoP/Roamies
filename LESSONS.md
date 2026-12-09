@@ -395,3 +395,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   offset (a script, then `git update-index --cacheinfo`), check each staged file (`node --check`, grep the paragraph's
   count), restore a stash with `git restore --source=<stash>` and `--source=<stash>^3` for untracked files, and drop
   it only after `git status` shows every file back.
+
+## A bench set committed without npm test (follow-ups, 2026-12-09)
+
+- **What went wrong:** set U and the bench's support for pairs were committed (`202700a`) without running `npm test`;
+  `bench-both.test.mjs` failed at that commit (the list of sets, and the hash of the sets' sentences). It was fixed in
+  the next commit (`9ba57a3`), and the bench runs were unaffected.
+- **Why:** the commit was made in a hurry to get the "before" runs going on code that had to stay round-2's, and a
+  change under `bench/` was taken as one no test reads.
+- **Do differently:** run `npm test` before every commit, a bench-only one included (`bench-both.test.mjs` pins the
+  sets, their sentences and the harness); when a new set is added, add its hash to that test in the same commit.
