@@ -124,7 +124,7 @@ try {
   assert.match(dry, /~\/\.gg\/auth\.json \(the sign-in, shared with GG Coder \(answer 7\)\)/); assert.match(dry, /~\/Documents\/roamies-reports \(not Roamies' own\)/);
   assert.match(dry, /~\/Roamies is already there, with only the records of starts that were refused before the move/);
   assert.match(dry, /from-before-the-move: ~\/Documents\/roamies-pi\/settings\.json\.before-2026-12-08/, 'his own copy is kept');
-  assert.match(dry, /To move, run the same command without --dry-run, with Roamies quit\.$/);
+  assert.match(dry, /To move, run the same command without --dry-run, with Roamies quit\. Quit Obsidian too if it has the vault open\.$/);
   assert.doesNotMatch(dry, /Zorbina|Fennick|Book the lab/, 'no setting value, memory or note in the dry run but places');
 
   // ---- 4. the move
@@ -132,7 +132,9 @@ try {
   assert.equal(await move({ home, ask: async () => 'no', say, running: none }), 1, 'anything but "move" stops');
   assert.deepEqual(tree(home), beforeMove);
   const oldSettings = JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'settings.json'), 'utf8'));
-  assert.equal(await move({ home, ask: async () => 'move', say, running: none }), 0, said.join('\n'));
+  assert.equal(await move({ home, ask: async (q) => { said.push(`ASKED ${q}`); return 'move'; }, say, running: none }), 0, said.join('\n'));
+  assert.equal(said[said.findIndex((l) => l.startsWith('ASKED '))- 1], 'Quit Obsidian too if it has the vault open.', 'the last line before it asks for "move"');
+  assert.match(said.find((l) => l.startsWith('Put back') || l.startsWith('The archive is made')), /^The archive is made and read back: \d+ entries, each there with its size\.$/);
   const archive = fs.readdirSync(home).find((n) => /^Roamies-backup-.*\.tar$/.test(n));
   assert.ok(archive, 'the archive'); assert.equal(fs.statSync(path.join(home, archive)).mode & 0o777, 0o600, 'only he can open it');
   assert.equal(JSON.parse(fs.readFileSync(path.join(home, archive.replace(/\.tar$/, '.json')), 'utf8')).state, 'done');
@@ -231,6 +233,52 @@ try {
     s.voices2 = 1; fs.writeFileSync(f, JSON.stringify(s)); said.length = 0;
     await move({ home: h, dryRun: true, say, running: none });
     assert.match(said.at(-3), /^The settings "voices", "voices2" in ~\/Documents\/roamies-pi\/settings\.json have no file to go to among the 8, so the move would drop them\. Take them out of settings\.json, or correct their names, then run this again\.$/);
+  }
+  { // the owner, 2026-12-09: names with accents and other letters beyond ASCII, spaces, " -> ", a name ending in a space,
+    // in the vault and the records; the move once in his locale and once with LANG=C and LC_ALL=C. It completes with
+    // every file compared, and --restore puts back each name byte for byte.
+    const NAMES = ['São Paulo.md', 'Coração.md', 'café.md', 'cafe\u0301 decomposed.md', 'España niño.md', '🚀 launch.md', 'two  spaces.md', 'a -> b.md', 'ends in a space.md ', 'Reuniões ç/nota é.md', 'folder ending in a space /x.md', 'Daily/Ünïcødé 日本.md'];
+    const add = (h) => {
+      const rels = [];
+      for (const base of ['Documents/roamies-vault', OLD_ACTIVITY.slice(2), 'Documents/roamies-pi/log']) for (const n of NAMES) { const rel = `${base}/${n}`; fs.mkdirSync(path.dirname(path.join(h, rel)), { recursive: true }); fs.writeFileSync(path.join(h, rel), `made-up ${n}\n`); rels.push(rel); }
+      fs.symlinkSync('café.md', path.join(h, 'Documents/roamies-vault/link -> café'));
+      return rels;
+    };
+    const inLocale = (h, loc, code) => {
+      const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
+        const m = await import(${JSON.stringify(MOVER)}); const said = [];
+        const code = await ${code};
+        console.log(JSON.stringify({ code, said }));
+      `], { cwd: SIDECAR, env: { PATH: process.env.PATH, HOME: h, TMPDIR: TMP, LANG: loc, LC_ALL: loc }, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      return JSON.parse(r.stdout.trim().split('\n').at(-1));
+    };
+    for (const loc of [process.env.LANG || 'en_US.UTF-8', 'C']) {
+      const h = hisLikeHome(`names-${loc}`), rels = add(h), was = tree(h);
+      const srcs = ['Documents/roamies-pi', 'Documents/roamies-vault', '.gg/sidekick', '.gg/sidekick.json', '.gg/sidekick.json.bak', '.gg/sidekick.log', '.gg/sidekick-voice.log'];
+      const entries = Object.keys(was).filter((p) => srcs.some((x) => p === x || p.startsWith(`${x}/`))).length;
+      const m = inLocale(h, loc, `m.move({ home: ${JSON.stringify(h)}, ask: async () => 'move', say: (l) => said.push(l), running: () => [] })`);
+      assert.equal(m.code, 0, `${loc}: ${m.said.join('\n')}`);
+      assert.ok(m.said.includes(`The archive is made and read back: ${entries} entries, each there with its size.`), `${loc}: every file compared (${entries}): ${m.said.join('\n')}`);
+      const after = tree(h);
+      for (const rel of rels) {
+        const to = rel.replace(/^Documents\/roamies-vault\//, 'Roamies/vault/').replace(`${OLD_ACTIVITY.slice(2)}/`, 'Roamies/records/activity/').replace(/^Documents\/roamies-pi\/log\//, 'Roamies/pi/records/');
+        assert.equal(after[to], was[rel], `${loc}: ${JSON.stringify(rel)} moved to ${JSON.stringify(to)}, its name and bytes the same`);
+      }
+      assert.equal(after['Roamies/vault/link -> café'], 'l:café.md', `${loc}: the link`);
+      const a = fs.readdirSync(h).find((n) => /^Roamies-backup-.*\.tar$/.test(n));
+      const r = inLocale(h, loc, `m.restore(${JSON.stringify(path.join(h, a))}, { home: ${JSON.stringify(h)}, ask: async () => 'restore', say: (l) => said.push(l), running: () => [] })`);
+      assert.equal(r.code, 0, `${loc}: ${r.said.join('\n')}`);
+      assert.deepEqual(tree(h), was, `${loc}: --restore puts back every name byte for byte`);
+    }
+  }
+  { // an archive that doesn't read back right stops the move before anything is moved, with a plain line
+    const h = hisLikeHome('bad-archive'), t0 = tree(h);
+    said.length = 0;
+    assert.equal(await move({ home: h, ask: async () => 'move', say, running: none, hooks: { archived: (f) => fs.truncateSync(f, 4096) } }), 1);
+    assert.match(said.at(-1), /^The backup archive failed its check \(.+\), so nothing was moved\. What was written of it is kept at ~\/Roamies-backup-.*\.tar\.$/, said.join('\n'));
+    assert.deepEqual(tree(h), t0, 'nothing moved');
+    assert.equal(interrupted(h), null, 'no move begun');
   }
   console.log('the move to ~/Roamies, rehearsed in homes built like his: passed');
 } finally {

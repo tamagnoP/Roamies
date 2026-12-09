@@ -313,9 +313,13 @@ an old place that is still there gets a notice ("… is from before the move and
   anything in the way.
 - **The move** asks you to type `move`. First one archive, `~/Roamies-backup-<date>-<time>.tar`, only you can open,
   with every old file; it is read back and compared by name and size, and any difference stops the move before
-  anything moves. Then each place is renamed into `~/Roamies` (on the same disk, nothing is copied twice), the
+  anything moves. The names are taken from the archive's own headers, not from tar's listing, so names with accents
+  or emoji, spaces, " -> " or a space at the end compare right in any locale (2026-12-09). Before it asks for
+  `move`: "Quit Obsidian too if it has the vault open." Then each place is renamed into `~/Roamies` (on the same disk, nothing is copied twice), the
   settings are written as the 8 files (last: that folder says the move is made), and the old places are removed.
   `~/Roamies/records/move.log` keeps what it did. The archive is never deleted.
+- **The restore** puts each name back in the form the archive holds (tar on macOS writes names with accents
+  decomposed when it extracts).
 - **Interrupted**, the move's journal (beside the archive) finds it again: running the move again finishes it ("Type
   finish"); until then the app still refuses, and reads nothing from either place.
 - **Undo**: `--restore <archive>` (with a dry run of its own) puts every file back as it was and sets `~/Roamies`

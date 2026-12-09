@@ -1504,7 +1504,10 @@ setting found in your `settings.json` and ends the split with "N of the N settin
 none is dropped."; a setting with no file to go to stops it with a line naming it (2026-12-08). Then, with Roamies
 quit, the same command without `--dry-run`, and type `move`. Automated (2026-12-08): `startgate.test` (importing the
 sidecar in a home that looks real starts nothing and writes nothing), `move-run` (every setting listed; one with no
-file stops the dry run and the move), `paths.test` (a settings file said as "your … settings file").
+file stops the dry run and the move), `paths.test` (a settings file said as "your … settings file"). 2026-12-09,
+`move-run`: names with accents, emoji, spaces, " -> " and a space at the end, in the vault and the records, moved and
+restored byte for byte in your locale and with `LANG=C`; a damaged archive stops the move before anything moves.
+The move says "Quit Obsidian too if it has the vault open." before it asks for `move`.
 
 Said:
 

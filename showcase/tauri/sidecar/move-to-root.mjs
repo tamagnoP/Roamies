@@ -160,28 +160,62 @@ export function describe(plan) {
   out.push('', `The backup first: one archive, ~/Roamies-backup-<date>-<time>.tar (about ${size(total)}), only you can open it, never deleted.`);
   if (plan.inTheWay.length) out.push('', `In the way: ${plan.inTheWay.map(t).join(', ')}. ~/Roamies holds more than the records of refused starts, so the move would stop. Move that aside first.`);
   for (const p of plan.problems) out.push('', `In the way: ${p}`);
-  out.push('', plan.inTheWay.length || plan.problems.length ? 'The move would stop here.' : 'To move, run the same command without --dry-run, with Roamies quit.');
+  out.push('', plan.inTheWay.length || plan.problems.length ? 'The move would stop here.' : `To move, run the same command without --dry-run, with Roamies quit.${plan.steps.some((x) => x.to === plan.P.vault) ? ' Quit Obsidian too if it has the vault open.' : ''}`);
   return out;
 }
 
-/** The archive: every old file, read back and compared by name and size. */
-function makeArchive(plan, file, say) {
+/** What the archive holds, read from its own headers: Map(name → { kind, bytes }). Names are taken as stored (a pax
+ *  "path" record keeps the name's bytes as they are on disk), so they don't depend on the locale or on how tar prints
+ *  them: bsdtar prints a name with accents decomposed (NFD), and with LANG=C as octal escapes (\303\247), and a
+ *  verbose listing can't tell " -> " in a name from a link. Each header's checksum is checked. */
+export function readArchive(file) { // → Map(name → { kind, bytes, link (of a symbolic link) })
+  const fd = fs.openSync(file, 'r'), end = fs.fstatSync(fd).size, out = new Map(), h = Buffer.alloc(512);
+  const str = (b) => { const z = b.indexOf(0); return (z < 0 ? b : b.subarray(0, z)).toString('utf8'); };
+  const num = (b) => { if (b[0] & 0x80) { let n = 0; for (let i = 1; i < b.length; i++) n = n * 256 + b[i]; return n; } const t = str(b).trim(); return t ? parseInt(t, 8) : 0; };
+  const pax = (b) => { const o = {}; for (let i = 0; i < b.length;) { const sp = b.indexOf(0x20, i), len = Number(b.subarray(i, sp).toString()); if (!(len > 0)) break; const r = b.subarray(sp + 1, i + len - 1).toString('utf8'), eq = r.indexOf('='); o[r.slice(0, eq)] = r.slice(eq + 1); i += len; } return o; };
+  let pos = 0, ext = {}, longName = null;
+  try {
+    for (;;) {
+      if (pos + 512 > end) throw new Error('it ends before its last entry');
+      fs.readSync(fd, h, 0, 512, pos); pos += 512;
+      if (h.every((b) => b === 0)) return out;
+      let sum = 0; for (let i = 0; i < 512; i++) sum += i >= 148 && i < 156 ? 32 : h[i];
+      if (sum !== num(h.subarray(148, 156))) throw new Error(`an entry's header is damaged, after ${out.size} entries`);
+      const type = h[156] ? String.fromCharCode(h[156]) : '0', size = num(h.subarray(124, 136));
+      const body = () => { if (pos + size > end) throw new Error('it ends inside an entry'); const b = Buffer.alloc(size); fs.readSync(fd, b, 0, size, pos); return b; };
+      if (type === 'x') ext = { ...ext, ...pax(body()) };
+      else if (type === 'L') longName = str(body());
+      else if (type !== 'g' && type !== 'K') {
+        const prefix = h.subarray(257, 262).toString() === 'ustar' ? str(h.subarray(345, 500)) : '';
+        const name = ext.path ?? longName ?? (prefix ? `${prefix}/${str(h.subarray(0, 100))}` : str(h.subarray(0, 100)));
+        const bytes = ext.size !== undefined ? Number(ext.size) : size;
+        out.set(name.replace(/\/+$/, ''), type === '2' ? { kind: type, bytes, link: ext.linkpath ?? str(h.subarray(157, 257)) } : { kind: type, bytes });
+        ext = {}; longName = null;
+        pos += '1256'.includes(type) ? 0 : Math.ceil(bytes / 512) * 512;
+        continue;
+      }
+      pos += Math.ceil(size / 512) * 512;
+    }
+  } finally { fs.closeSync(fd); }
+}
+
+/** The archive: every old file, read back and compared by name and size. hooks.archived(file) for the rehearsal of a
+ *  damaged archive (test/move-run.test.mjs); nothing else calls it. */
+function makeArchive(plan, file, say, hooks = {}) {
   const rel = [...plan.sources, ...(plan.priorRecords ? [plan.priorRecords] : [])].map((p) => path.relative(plan.home, p));
   const r = spawnSync(TAR, ['-cf', file, '-C', plan.home, ...rel], { encoding: 'utf8', timeout: TAR_MS });
-  if (r.status !== 0) throw new Error(`the archive couldn't be made (${(r.stderr || '').trim().split('\n').at(-1) || r.status})`);
+  if (r.status !== 0) throw new Error(`it couldn't be made: ${(r.stderr || '').trim().split('\n').at(-1) || r.status}`);
   fs.chmodSync(file, 0o600);
-  const listed = new Map();
-  const l = spawnSync(TAR, ['-tvf', file], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TAR_MS });
-  if (l.status !== 0) throw new Error('the archive couldn\'t be read back');
-  for (const line of l.stdout.split('\n').filter(Boolean)) {
-    const m = /^(\S)\S*\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\d+\s+\S+\s+(.+?)(?: -> .*)?$/.exec(line);
-    if (m) listed.set(m[3].replace(/\/$/, ''), { kind: m[1], bytes: Number(m[2]) });
-  }
+  hooks.archived?.(file);
+  // tar reads it to its end; the names and sizes are then taken from the archive itself (readArchive)
+  const l = spawnSync(TAR, ['-tf', file], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TAR_MS });
+  if (l.status !== 0) throw new Error(`tar can't read it back: ${(l.stderr || '').trim().split('\n').at(-1) || l.status}`);
+  const listed = readArchive(file);
   let n = 0;
   const walk = (abs) => {
-    const st = fs.lstatSync(abs), name = path.relative(plan.home, abs), got = listed.get(name);
-    if (!got) throw new Error(`the archive lacks ${name}`);
-    if (st.isFile() && got.bytes !== st.size) throw new Error(`${name} has another size in the archive`);
+    const st = fs.lstatSync(abs), name = path.relative(plan.home, abs), got = listed.get(name) ?? listed.get(name.normalize('NFD')) ?? listed.get(name.normalize('NFC'));
+    if (!got) throw new Error(`it lacks ${name}`);
+    if (st.isFile() && got.kind !== '1' && got.bytes !== st.size) throw new Error(`${name} has another size in it`);
     n++;
     if (st.isDirectory()) for (const c of fs.readdirSync(abs)) walk(path.join(abs, c));
   };
@@ -257,10 +291,11 @@ export async function move({ home = os.homedir(), dryRun = false, ask = askLine,
   if (plan.inTheWay.length || plan.problems.length) { for (const l of describe(plan).slice(-3)) say(l); return 1; }
   const total = plan.sources.reduce((n, p) => n + measure(p).bytes, 0), free = (() => { try { const s = fs.statfsSync(home); return s.bavail * s.bsize; } catch { return Infinity; } })();
   if (free < total * 1.2 + 50e6) { say(`There isn't room for the archive: it needs about ${size(total)}, and ${size(free)} is free.`); return 1; }
+  if (plan.steps.some((x) => x.to === plan.P.vault)) say('Quit Obsidian too if it has the vault open.');
   if ((await ask(`Type "move" to move ${plan.steps.length} places into ~/Roamies (a backup archive first), or anything else to stop: `)).trim().toLowerCase() !== 'move') { say('Nothing was changed.'); return 1; }
   const st = stamp(), archive = path.join(home, `Roamies-backup-${st}.tar`);
   say(`Making the archive: ${tilde(archive, home)} …`);
-  makeArchive(plan, archive, say);
+  try { makeArchive(plan, archive, say, hooks); } catch (e) { say(`The backup archive failed its check (${e.message}), so nothing was moved. What was written of it is kept at ${tilde(archive, home)}.`); return 1; }
   const journal = { state: 'moving', stamp: st, begun: new Date().toISOString(), archive, steps: plan.steps, done: [], settings: plan.settings, sources: plan.sources, priorRecords: plan.priorRecords, file: journalOf(archive) };
   fs.writeFileSync(journal.file, `${JSON.stringify({ ...journal, file: undefined }, null, 2)}\n`, { mode: 0o600 });
   carryOut(plan, journal, say, hooks);
@@ -276,10 +311,10 @@ export async function restore(archive, { home = os.homedir(), dryRun = false, as
   const file = path.resolve(String(archive ?? '').replace(/^~(?=$|\/)/, home));
   if (!archive || !exists(file)) { say(`There is no archive at ${archive ?? '(none given)'}.`); return 1; }
   const l = spawnSync(TAR, ['-tf', file], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: TAR_MS });
-  if (l.status !== 0) { say('The archive can\'t be read, so nothing was changed.'); return 1; }
+  let held, names;
+  try { if (l.status !== 0) throw new Error('unreadable'); held = readArchive(file); names = new Set(held.keys()); } catch { say('The archive can\'t be read, so nothing was changed.'); return 1; }
   // what was archived, at its top: an entry whose folder isn't in the archive itself
-  const names = new Set(l.stdout.split('\n').filter(Boolean).map((n) => n.replace(/\/$/, '')));
-  const tops = [...names].filter((n) => !names.has(path.posix.dirname(n)));
+  const tops = [...names].filter((n) => !names.has(path.posix.dirname(n)) && !(path.posix.basename(n).startsWith('._') && names.has(path.posix.join(path.posix.dirname(n), path.posix.basename(n).slice(2))))); // not the macOS metadata beside a top (._name)
   if (tops.some((t) => !t || t === '.' || t.startsWith('/') || t.split('/').includes('..'))) { say('The archive names a place outside the home folder, so nothing was changed.'); return 1; }
   const P = placesOf(home, path.join(home, 'Roamies')), now = measure(P.root);
   if (dryRun) {
@@ -295,12 +330,32 @@ export async function restore(archive, { home = os.homedir(), dryRun = false, as
   for (const t of tops.filter((x) => x !== 'Roamies')) { const p = path.join(home, t); if (exists(p)) { fs.mkdirSync(path.join(aside, 'left-in-old-places', path.dirname(t)), { recursive: true }); fs.renameSync(p, path.join(aside, 'left-in-old-places', t)); } }
   const x = spawnSync(TAR, ['-xpf', file, '-C', home], { encoding: 'utf8', timeout: TAR_MS });
   if (x.status !== 0) { say(`The archive couldn't be put back (${(x.stderr || '').trim().split('\n').at(-1)}). What was there is in ${tilde(aside, home)}.`); return 1; }
+  // each name as the archive holds it: bsdtar on macOS writes names with accents decomposed (NFD) when it extracts
+  nameAsArchived(home, held);
   // a refused start's records, put in the archive by the move: back where they were
   const j = journalOf(file);
   if (exists(j)) { try { const o = JSON.parse(fs.readFileSync(j, 'utf8')); o.state = 'restored'; o.restoredAt = new Date().toISOString(); fs.writeFileSync(j, `${JSON.stringify(o, null, 2)}\n`, { mode: 0o600 }); } catch { /* the journal is only a record */ } }
   say(`Put back: ${tops.map((t) => `~/${t}`).join(', ')}.${exists(aside) ? ` ~/Roamies is in ${tilde(aside, home)}.` : ''}`);
   say('Install the build from before the move (0.1.34, or round-2) before starting Roamies again.');
   return 0;
+}
+
+/** Names put back by tar in another Unicode form than the archive holds are renamed to the archive's form, deepest
+ *  first (the disk finds a name in either form, so each rename is of the same file); a link's target likewise. */
+function nameAsArchived(home, held) {
+  const names = [...held.keys()];
+  for (const [n, e] of held) {
+    if (e.kind !== '2' || !/[^\x00-\x7f]/.test(e.link)) continue;
+    const f = path.join(home, n);
+    try { if (fs.readlinkSync(f) !== e.link) { fs.unlinkSync(f); fs.symlinkSync(e.link, f); } } catch { /* not put back */ }
+  }
+  const listing = new Map(), ls = (d) => { if (!listing.has(d)) { try { listing.set(d, fs.readdirSync(d)); } catch { listing.set(d, []); } } return listing.get(d); };
+  for (const n of names.filter((x) => /[^\x00-\x7f]/.test(path.posix.basename(x))).sort((a, b) => b.split('/').length - a.split('/').length)) {
+    const dir = path.join(home, path.posix.dirname(n)), base = path.posix.basename(n), here = ls(dir);
+    if (here.includes(base)) continue;
+    const other = here.find((x) => x.normalize('NFC') === base.normalize('NFC'));
+    if (other) { fs.renameSync(path.join(dir, other), path.join(dir, base)); here.splice(here.indexOf(other), 1, base); }
+  }
 }
 
 async function askLine(q) {
