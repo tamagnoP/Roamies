@@ -3485,6 +3485,19 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   test:all EXIT 0 three times in a row (209 tests, 2,565 to 2,567 s). Local bench 109 of 109 the same; Claude 55 of
   63 at first (B5, N3, G0 new), sets B, N and G run again all right; what Claude is sent differs from `round-2`'s only
   by the places' names. Waits for his dry run's output. Report `2026-12-08_2219_round-3-item-4-one-root.md`.
+- **2026-12-08/09, round 3, item 4: his answers, his dry run and his Venice bench** (the owner, 2026-12-08). His dry
+  run read right. On `one-root`: guarantee 12 says "never in a settings file"; spoken lines say "your models settings
+  file" (`spokenFiles`), the bubble and Mission Control the path; importing `sidekick.mjs` starts nothing, and run by
+  hand it starts only in a throwaway home (`startgate.mjs`, `startcheck.mjs`, `ROAMIES_SHELL=1` from the shell;
+  `startgate.test`); the dry run lists every top-level setting found and stops on one with no file to go to (replacing
+  choice 5). ci.yml's change shown to him (needed: `ROAMIES_ROOT` and the new places); he pushes. Claude's bench on
+  both branches, 02:25 to 02:46: 60 of 63 each, the same outcome on all 63 (an earlier pair ran while the Mac slept
+  and was set aside; LESSONS). His Venice bench (qwen-4-35b-a3b, low): 82 of 87, 60 of 63 on A to H and N (Claude 60,
+  Gemma 57); 1,024 tokens enough (highest 336). On `round-2`: W2/W3 fixed (a new block's title holding his times is
+  cut to its own words, `newBlockTitle`); Venice's tools proposed (the 14 and the six action tools, bench only:
+  `TOOLS=actions`, `wordings.mjs` on Venice; Gemma with the six: 40 of 89 must-not sentences took an action), his
+  bench file `venice-tools-bench.sh`. `test:all` EXIT 0 on `one-root`; local bench 109 of 109 the same. Round 3
+  summary in the report `2026-12-09_0515_round-3-item-4-answers-and-round-3-summary.md`.
 
 ## 6. Still to test
 
