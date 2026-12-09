@@ -3498,6 +3498,13 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `TOOLS=actions`, `wordings.mjs` on Venice; Gemma with the six: 40 of 89 must-not sentences took an action), his
   bench file `venice-tools-bench.sh`. `test:all` EXIT 0 on `one-root`; local bench 109 of 109 the same. Round 3
   summary in the report `2026-12-09_0515_round-3-item-4-answers-and-round-3-summary.md`.
+- **2026-12-09, Mission Control's new look (plan only).** Round 3 accepted. The owner's decision: the "side by side"
+  look replaces today's, with Space Grotesk and IBM Plex Mono bundled with their licences, nothing from the network
+  (NEW-LOOK.md). Plan: Jarvis's half and track from memory and the activity log's kinds only (`track.mjs`, fed inside
+  `logLine` and read once at start; kinds and counts, never a text), coming marks from the settings and today's plan
+  only; the card's states in the agreed focus order; the four groups under a top bar with tabs, every panel in its
+  place; guarantee 11 unchanged (`font-src 'self'`). Static pages, measured in WebKit: all 12 Now states fit 1180 × 820.
+  Report `2026-12-09_1030_mission-new-look-plan.md`; pages in `roamies-design/project/mission-new-look/`.
 
 ## 6. Still to test
 
