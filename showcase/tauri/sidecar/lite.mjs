@@ -390,7 +390,7 @@ export async function liteRequest(o) {
 }
 async function liteRequestOnce({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [] }) { // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history });
-  // Venice's tools, proposed (2026-12-09), measured by the bench only (TOOLS=actions): more, tools with no arguments
+  // Venice's tools, proposed (2026-12-08), measured by the bench only (TOOLS=actions): more, tools with no arguments
   // that end the request as an action code does, as open naming Mission Control does. Nothing passes more in the app.
   const moreNames = new Set(more.map((t) => t.function.name)), withMore = more.length ? { tools: [...LITE_TOOLS, ...more] } : {};
   const messages = [system, { role: 'user', content: newest }];

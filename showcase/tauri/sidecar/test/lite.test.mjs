@@ -334,7 +334,7 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   // any other app is still opened as before
   ({ out } = await req('Open Safari.', []));
   assert.deepEqual(seen.pop(), ['open', { app: 'Safari' }]); assert.equal(out.action, undefined);
-  // Venice's tools as proposed (2026-12-09, the bench's TOOLS=actions): more tools end the request as an action, and
+  // Venice's tools as proposed (2026-12-08, the bench's TOOLS=actions): more tools end the request as an action, and
   // are sent only when given; without them a call to one is refused as before
   const { ACTION_TOOLS } = await import('../bench/venicetools.mjs');
   ({ out, f } = await req('Have I missed anything while I was out?', [{ calls: [['whats_waiting', {}]] }], { more: ACTION_TOOLS }));
