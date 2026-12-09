@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog, fileOf } from './runlog.mjs';
+import { activityLog, awake, fileOf } from './runlog.mjs';
 import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
@@ -153,8 +153,8 @@ async function typed(text) {
 }
 /** A yes to the question that shows a change Claude chose, when there is one (round 2, item 7's last part). */
 async function yesWhileAsked(from, until, ms) {
-  const t0 = Date.now();
-  await waitUntil(async () => { for (const q of asks(from)) if (!q.done) { q.done = true; tell({ type: 'answer', id: q.id, text: 'yes' }); } return (await until()) || Date.now() - t0 > ms; }, ms + 1000, 'the change');
+  const spent = awake();
+  await waitUntil(async () => { for (const q of asks(from)) if (!q.done) { q.done = true; tell({ type: 'answer', id: q.id, text: 'yes' }); } return (await until()) || spent() > ms; }, ms + 1000, 'the change');
 }
 let timer = null;
 try {
@@ -214,12 +214,12 @@ try {
   const n5b = anthropic.bodies.length;
   from = await typed('Could you find an hour tomorrow at 3 for the grant report draft, it is urgent');
   await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
-  const t5b = Date.now();
+  const t5b = awake();
   await typed('the other one');
   await log.has(/ bubble_answer \{"by":"dropped"\}/, 'closed by typed words that were not its answer');
   await log.has(/ model_change \{"tool":"schedule_block","how":"unanswered",/);
   await waitFor(() => anthropic.bodies.length === n5b + 2, 10_000, 'the words went on as a request');
-  assert.ok(Date.now() - t5b < 15_000, 'at once, not after the question\'s time');
+  assert.ok(t5b() < 15_000, 'at once, not after the question\'s time');
   assert.match(anthropic.bodies.at(-1), /the other one/);
   assert.equal(hm((await blocks()).c_gr.start), '16:00', 'not moved');
   assert.doesNotMatch(await log.settled(), / model_change \{"tool":"schedule_block","how":"timedOut"/);

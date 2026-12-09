@@ -405,3 +405,36 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   change under `bench/` was taken as one no test reads.
 - **Do differently:** run `npm test` before every commit, a bench-only one included (`bench-both.test.mjs` pins the
   sets, their sentences and the harness); when a new set is added, add its hash to that test in the same commit.
+
+## A sleeping Mac reported as a busy one, and as the claude program stalling (follow-ups, 2026-12-09)
+
+- **What went wrong:** the follow-ups report said `welcome-run` and `quiet-run` failed "under the full run's load", that
+  the Mac "was awake throughout" the benches, and that U5 on Claude's route stalled because "the claude program sent
+  nothing for 220 s". In fact the Mac was asleep each time: its lid closed on battery ("Clamshell Sleep" in `pmset -g
+  log`, 17:05 to 17:17, 18:01 to 18:05 and 19:03 to 19:23 UTC, which is the time here). Every wait in a run test was
+  timed by the wall clock, so a sleep used it up, and its first look after the wake failed.
+- **Why:** I searched `pmset -g log` with a pattern that matched only its assertion lines and read "no sleep" from that;
+  and `caffeinate -s` holds the Mac awake only on mains power, while a closed lid sleeps it whatever runs.
+- **Do differently:** before reading any result of a long run, list the sleeps with
+  `pmset -g log | grep -E "Entering Sleep|Wake from|DarkWake from"` for the run's hours, and check `pmset -g batt`
+  before starting. Tell the owner to keep the lid open (or the Mac on power) while one runs. The run tests' waits now
+  count only the time the Mac is awake (`awake()` in `test/runlog.mjs`), and a played sleep (the test and the sidecar
+  stopped with SIGSTOP, then SIGCONT) is how to check a wait against it.
+
+## A report's table split wrongly (follow-ups, 2026-12-09)
+
+- **What went wrong:** the follow-ups report gave the local bench as 100 of 109 (sets A to L) and 14 to 17 (set U); the
+  runs say 97 of 109 both times and 17 to 20. The totals (114 and 117) were right, split by hand the wrong way.
+- **Why:** the per-set numbers were written from the totals, not counted from the rows.
+- **Do differently:** every number in a report comes from a script over the saved rows, printed and pasted, never
+  split or added by hand.
+
+## state.json read half written (follow-ups, 2026-12-09)
+
+- **What went wrong:** `modelchanges-run` failed with "Unexpected end of JSON input": it read `state.json` while the
+  sidecar was writing it. The app wrote `state.json` and `shapes.json` in place (`writeFileSync`), so another process,
+  or a crash, could see half a file; `memory.json` was already written whole.
+- **Why:** the 2026-12-03 rule (read through `fileOf`) was applied to files written after a promise, and `state.json`
+  is written synchronously, so it was taken as safe; but another process sees a write in place at any moment.
+- **Do differently:** every file Roamies writes for itself is written to a temporary file renamed over the old one
+  (`writeWhole`, `writeJson`; `test/writewhole.test.mjs`), and a run test reads them through `fileOf`.

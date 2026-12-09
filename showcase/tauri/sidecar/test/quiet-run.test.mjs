@@ -19,7 +19,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
 import { fixedClock, started, stopSidecar, ticks } from './runclock.mjs';
-import { activityLog, fileOf } from './runlog.mjs';
+import { activityLog, awake, fileOf } from './runlog.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
@@ -110,8 +110,13 @@ try {
   // on a call: the next one waits, "call"
   presence = { idle: 0, mic: true }; tell({ type: 'presence', ...presence });
   await log.has(/ presence \{"away":false,"call":true\}\n/);
+  // The follow-ups' review (the owner, 2026-12-09, item 4): a sleep of the Mac here (the lid closed on battery) leaves
+  // the call's reading stale at the wake, and the check-in then waits for the hour's budget instead, as the app should;
+  // with the Mac awake throughout (no gap between two looks), only "call" passes.
+  const n4 = (await log.settled()).length, nap = awake();
   await clock.jump(side, DUE.c4 + 1000);
-  await waitFor((t) => / quiet_queued \{"kind":"checkIn","why":"call"\}\n/.test(t), ticks(30), 'on a call: it waits');
+  const t4 = await waitFor((t) => { nap(); return / quiet_queued \{"kind":"checkIn","why":"(?:call|budget)"\}\n/.test(t.slice(n4)); }, ticks(30), 'on a call: it waits');
+  if (!nap.slept()) assert.match(t4.slice(n4), / quiet_queued \{"kind":"checkIn","why":"call"\}\n/, 'on a call: "call"');
   presence = { idle: 0, mic: false }; tell({ type: 'presence', ...presence });
   await log.has(/ presence \{"away":false,"call":false\}\n/);
   const queued = async () => (await log.settled()).split('\n').filter((l) => / quiet_queued /.test(l)).map((l) => l.split(' ').slice(1).join(' ')).join(' | ');

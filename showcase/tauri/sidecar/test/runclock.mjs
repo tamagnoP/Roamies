@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { awake } from './runlog.mjs';
 
 const CLOCK = new URL('../bench/clock.mjs', import.meta.url).pathname;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -32,9 +33,9 @@ export function fixedClock(at = SETS_DAY) {
       base = to - (Date.now() - t0);
       fs.writeFileSync(file, String(to));
       child.kill('SIGUSR2');
-      const t1 = Date.now();
+      const spent = awake(); // the follow-ups' review: a sleep of the Mac doesn't use the wait up
       while (fs.existsSync(file)) {
-        if (Date.now() - t1 > ms) throw new Error('the sidecar didn\'t move its clock on');
+        if (spent() > ms) throw new Error('the sidecar didn\'t move its clock on');
         await pause(50);
       }
     },
@@ -66,7 +67,7 @@ export const ticks = (seconds, n = 2) => (seconds * n + 30) * 1000;
  *  tests' one wait for something other than the log (round 3, item 4: no fixed sleeps in any run test). ok may be async
  *  (a file read through fileOf, the follow-ups' review). */
 export async function waitUntil(ok, ms, what) {
-  const t0 = Date.now();
-  while (!(await ok()) && Date.now() - t0 < ms) await pause(50);
+  const spent = awake(); // the follow-ups' review: a sleep of the Mac doesn't use the wait up (test/runlog.mjs awake)
+  while (!(await ok()) && spent() < ms) await pause(50);
   if (!(await ok())) throw new Error(`waited ${ms} ms for: ${what}`);
 }

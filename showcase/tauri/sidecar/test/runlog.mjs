@@ -15,6 +15,21 @@ export const SETTLE_MS = 400;
 const SETTLE_MAX_MS = 5000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The follow-ups' review (the owner, 2026-12-09, item 4): a wait's time, counted only while this process runs. The
+ *  failures of welcome-run and quiet-run in test:all came while the Mac was asleep (its lid closed on battery, 18:01 to
+ *  18:05 and 19:03 to 19:23 that day): a wait measured by the wall clock was used up by the sleep, and its first look
+ *  after the wake failed before the sidecar's timers, overdue at the wake, had run. Each look adds the time since the
+ *  last one, at most AWAKE_GAP_MS; a longer gap is the Mac asleep (or this process stopped), not time the sidecar had.
+ *  → () => the ms counted so far; .slept() → whether such a gap came. */
+export const AWAKE_GAP_MS = 5000;
+export function awake() {
+  let last = Date.now(), used = 0, gaps = 0;
+  const spent = () => { const t = Date.now(), d = Math.max(0, t - last); if (d > AWAKE_GAP_MS) gaps++; used += Math.min(d, AWAKE_GAP_MS); last = t; return used; };
+  /** Whether a gap longer than AWAKE_GAP_MS came between two looks: the Mac slept (or this process was stopped). */
+  spent.slept = () => gaps > 0;
+  return spent;
+}
+
 /** The last n lines' kinds and the start of their data, for a failure message. */
 export const tail = (t, n = 8) => t.trim().split('\n').slice(-n).map((l) => l.split(' ').slice(1, 3).join(' ').slice(0, 90)).join(' / ');
 /** How many times re (with the g flag) is in the text t. */
@@ -27,9 +42,9 @@ export function activityLog(dir) {
   return {
     /** Waits until ok(the log's text) holds, ms at most, then gives the text; fails with what and the log's last lines. */
     async waitFor(ok, ms, what) {
-      const t0 = Date.now();
+      const spent = awake();
       let t = read();
-      while (!ok(t) && Date.now() - t0 < ms) { await sleep(100); t = read(); }
+      while (!ok(t) && spent() < ms) { await sleep(100); t = read(); }
       assert.ok(ok(t), `${what} (the log: ${tail(t)})`);
       return t;
     },
@@ -37,19 +52,19 @@ export function activityLog(dir) {
     has(re, what = String(re), ms = 5000) { return this.waitFor((t) => re.test(t), ms, what); },
     /** As waitFor, without failing: whether ok held within ms. */
     async until(ok, ms) {
-      const t0 = Date.now();
+      const spent = awake();
       let t = read();
-      while (!ok(t) && Date.now() - t0 < ms) { await sleep(100); t = read(); }
+      while (!ok(t) && spent() < ms) { await sleep(100); t = read(); }
       return ok(t);
     },
     /** The log's text once nothing has been added to it for SETTLE_MS (SETTLE_MAX_MS at most). */
     async settled() {
-      const t0 = Date.now();
+      const spent = awake();
       let t = read();
       for (;;) {
         await sleep(SETTLE_MS);
         const u = read();
-        if (u === t || Date.now() - t0 > SETTLE_MAX_MS) return u;
+        if (u === t || spent() > SETTLE_MAX_MS) return u;
         t = u;
       }
     },
@@ -62,21 +77,21 @@ export function ledgerOf(dir) {
   const lines = (t) => t.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
   const brief = (L) => L.slice(-6).map((l) => `${l.kind}/${l.where}`).join(' / ');
   const quiet = async () => {
-    const t0 = Date.now();
+    const spent = awake();
     let t = text();
     for (;;) {
       await sleep(SETTLE_MS);
       const u = text();
-      if (u === t || Date.now() - t0 > SETTLE_MAX_MS) return u;
+      if (u === t || spent() > SETTLE_MAX_MS) return u;
       t = u;
     }
   };
   return {
     /** Waits until ok(the lines) holds, ms at most, then gives the lines; fails with what and the last lines' kinds. */
     async waitFor(ok, ms, what) {
-      const t0 = Date.now();
+      const spent = awake();
       let L = lines(text());
-      while (!ok(L) && Date.now() - t0 < ms) { await sleep(100); L = lines(text()); }
+      while (!ok(L) && spent() < ms) { await sleep(100); L = lines(text()); }
       assert.ok(ok(L), `${what} (the ledger: ${brief(L)})`);
       return L;
     },
@@ -96,9 +111,9 @@ export function fileOf(read, name = 'the file') {
   return {
     /** Waits until ok(text) holds, ms at most; → the text. */
     async waitFor(ok, ms, what) {
-      const t0 = Date.now();
+      const spent = awake();
       let t = text();
-      while (!ok(t) && Date.now() - t0 < ms) { await sleep(100); t = text(); }
+      while (!ok(t) && spent() < ms) { await sleep(100); t = text(); }
       assert.ok(ok(t), `${what} (${name}: ${t.slice(-300)})`);
       return t;
     },

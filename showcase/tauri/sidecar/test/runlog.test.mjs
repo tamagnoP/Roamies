@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { activityLog, count, fileOf, ledgerOf, SETTLE_MS } from './runlog.mjs';
+import { AWAKE_GAP_MS, activityLog, awake, count, fileOf, ledgerOf, SETTLE_MS } from './runlog.mjs';
 import { SETS_DAY, fixedClock, stopSidecar } from './runclock.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
@@ -115,5 +115,21 @@ for (const name of ROBUST) {
   await stopSidecar(child, 2000);
   assert.ok(child.exitCode !== null || child.signalCode !== null, 'stopped');
   clock.done();
+}
+// The follow-ups' review (the owner, 2026-12-09, item 4): a wait counts only the time this process runs. A sleep of the
+// Mac (the wall clock jumps on at the wake) adds AWAKE_GAP_MS at most; the run tests' waits all go through it.
+{
+  const real = Date.now;
+  let t = 1_000_000;
+  Date.now = () => t;
+  try {
+    const spent = awake();
+    t += 100; assert.equal(spent(), 100);
+    t += 100; assert.equal(spent(), 200);
+    t += 20 * 60_000; assert.equal(spent(), 200 + AWAKE_GAP_MS, 'twenty minutes asleep count as a gap');
+    t += 100; assert.equal(spent(), 300 + AWAKE_GAP_MS);
+  } finally { Date.now = real; }
+  for (const f of ['test/runlog.mjs', 'test/runclock.mjs']) assert.doesNotMatch(read(f), /Date\.now\(\) - t[01] [<>]/, `${f}: no wait measured by the wall clock`);
+  for (const name of ROBUST) assert.doesNotMatch(read(`test/${name}.test.mjs`), /&& Date\.now\(\) - t\w* < |\|\| Date\.now\(\) - t\w* > /, `${name}: its own waits through awake()`);
 }
 console.log('run tests read the activity log and the ledger through runlog.mjs: passed');
