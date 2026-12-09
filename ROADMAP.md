@@ -3505,6 +3505,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   only; the card's states in the agreed focus order; the four groups under a top bar with tabs, every panel in its
   place; guarantee 11 unchanged (`font-src 'self'`). Static pages, measured in WebKit: all 12 Now states fit 1180 × 820.
   Report `2026-12-09_1030_mission-new-look-plan.md`; pages in `roamies-design/project/mission-new-look/`.
+- **2026-12-09, one root merged into `round-2`** (`339a657`), after his push and review of the move script. Added
+  first: the move rehearsed with names beyond ASCII, spaces, " -> " and a trailing space, in his locale and with
+  `LANG=C`. tar prints such names decomposed (and with `LANG=C` as octal escapes), and a listing can't tell " -> " in a
+  name from a link, so the read-back stopped the move for no reason; it now takes the names from the archive's headers,
+  and the restore puts back each name's form. "Quit Obsidian too if it has the vault open." `test:all` EXIT 0.
 
 ## 6. Still to test
 
