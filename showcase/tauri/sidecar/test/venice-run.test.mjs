@@ -189,7 +189,7 @@ try {
   }
   assert.equal(state().models?.chosen, undefined, 'nothing chosen');
   from = await typed('use Venice');
-  await until(() => /Switched to qwen-4-35b-a3b on Venice\./.test(said(from)), 5000, 'Venice chosen');
+  await until(() => /Switched to qwen-4-35b-a3b at Venice\./.test(said(from)), 5000, 'Venice chosen');
   assert.equal(state().models.chosen, 'venice:qwen-4-35b-a3b');
   assert.equal(venice.auth.length, 1, 'choosing asked Venice nothing');
 

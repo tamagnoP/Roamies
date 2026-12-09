@@ -140,7 +140,7 @@ async function phase(way) {
 
     // ---- the local model chosen: nothing reaches Anthropic, whatever runs
     let from = await typed('use the local model');
-    await until(() => /Switched to the local model on this Mac\./.test(said(from)), 5000, 'the local model chosen');
+    await until(() => /Switched to (?:the model at 127\.0\.0\.1:\d+|[\w.-]+) on this Mac\./.test(said(from)), 5000, 'the local model chosen');
     assert.equal(state().models.chosen, 'local');
     const n0 = reached(), l0 = local.requests.length, mark = (await log.settled()).length;
     from = await request('What is the capital of France?');
@@ -152,7 +152,7 @@ async function phase(way) {
     await log.has(/ memory_later \{"why":"new","held":true\}/);
     from = out.length;
     tell({ type: 'menu', id: 'login:anthropic' });
-    await until(() => /The local model is chosen, so I didn't sign in to Anthropic\. Say "use Claude" first\./.test(said(from)), 5000, 'signing in refused');
+    await until(() => /(?:the model at 127\.0\.0\.1:\d+|[\w.-]+) on this Mac is chosen, so I didn't sign in to Anthropic\. Say "use Claude" first\./.test(said(from)), 5000, 'signing in refused');
     await log.has(/ claude_held \{"job":"sign-in"\}/);
     tell({ type: 'net_try' });
     await log.has(/ net_refused \{"route":"test","host":"api\.anthropic\.com"/);
@@ -164,7 +164,7 @@ async function phase(way) {
 
     // ---- "use Claude": the memory pass that waited runs now; requests go to Claude again
     from = await typed('use Claude');
-    await until(() => /Switched to Claude Haiku 5\.5\./.test(said(from)), 5000, 'Claude again');
+    await until(() => /Switched to Claude Haiku 5\.5 at Anthropic\./.test(said(from)), 5000, 'Claude again');
     await until(() => sideReached() === 1, 10_000, 'the memory pass that waited');
     await log.has(/ memory \{"why":"new"/);
     const n1 = reached();
@@ -173,7 +173,7 @@ async function phase(way) {
 
     // ---- started again with the local model chosen: no warm-up, nothing at the start or after
     from = await typed('use the local model');
-    await until(() => /Switched to the local model on this Mac\./.test(said(from)), 5000, 'the local model chosen again');
+    await until(() => /Switched to (?:the model at 127\.0\.0\.1:\d+|[\w.-]+) on this Mac\./.test(said(from)), 5000, 'the local model chosen again');
     await stop();
     const n2 = reached(), warmHeld = count(await log.settled(), / claude_held \{"job":"warm-up"\}/g);
     launch(); await ready();

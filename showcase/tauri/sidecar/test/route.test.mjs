@@ -47,4 +47,28 @@ assert.equal(a.before('claude'), '');
 // ---- what the local model can't do, refused by code
 for (const t of ['Ask pi to fix the tests', 'What is on my screen?', 'Take a screenshot', 'Draw a diagram of the cell cycle', 'Click the send button', 'Type this into Mail']) assert.match(cantLocally(t), /^That needs Claude: .+ can't be done with the local model\. Nothing was sent\.$/, t);
 for (const t of ['Remind me at 5 to call home', 'What is on my calendar today?', 'Note down that the pie chart is wrong', 'Add a to-do: email Pia']) assert.equal(cantLocally(t), '', t);
+// Mission Control's new look, addition (a) (the owner, 2026-12-09): a line saying who answers names the model and where it runs
+{
+  const { named, createAnnouncer: make, SWITCH_CHOSEN: C, SWITCH_OFFLINE: O, SWITCH_PRIVATE: P, SWITCH_VENICE: V, SWITCH_VENICE_OFFLINE: VO, PRIVATE_ON: ON, BACK_AGAIN: B } = await import('../route.mjs');
+  const n = { local: 'Gemma E4B', claude: 'Claude Sonnet 5.5', venice: 'qwen-4-35b-a3b' };
+  assert.equal(named(C, n), 'Gemma E4B on this Mac is answering, as you chose.');
+  assert.equal(named(O, n), 'Claude can\'t be reached, so Gemma E4B on this Mac is answering.');
+  assert.equal(named(P, n), 'Private: Gemma E4B on this Mac is answering, and nothing goes to Claude.');
+  assert.equal(named(VO, n), 'Venice can\'t be reached, so Gemma E4B on this Mac is answering.');
+  assert.equal(named(V, n), 'qwen-4-35b-a3b at Venice is answering, as you chose.');
+  assert.equal(named(B, n), 'Claude Sonnet 5.5 at Anthropic is answering again.');
+  assert.equal(named(ON, n), 'Private mode is on: Gemma E4B on this Mac answers, and nothing goes to Claude until you say "back to Claude".');
+  assert.equal(named(C, {}), C, 'no name known: the line as it was');
+  for (const l of [C, O, P, VO, ON]) assert.doesNotMatch(named(l, n), /the local model/i, 'never a bare "the local model"');
+  const a = make({ names: () => n }); assert.equal(a.before('local', 'chosen'), named(C, n)); assert.equal(a.before('local', 'chosen'), ''); assert.equal(a.before('claude'), named(B, n));
+  const broken = make({ names: () => { throw new Error('settings'); } }); assert.equal(broken.before('local', 'private'), P, 'the names can\'t be read: the line as it was');
+}
+// The sidecar: every line that says who answers goes through the names (sidekick.mjs)
+{
+  const side = (await import('node:fs')).readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /const announcer = createAnnouncer\(\{ names: answerNames \}\);/);
+  assert.match(side, /aloud\(named\(PRIVATE_ON, answerNames\(\)\), 'happy'\)/);
+  assert.match(side, /const choiceName = \(entry\) => answererOf\(entry\)\.line;/);
+  assert.doesNotMatch(side, /'The local model, as you chose'|'The local model · this Mac'|'The Local Model \(This Mac\)'|'the local model on this Mac'/, 'no bare "the local model" where it says who answers');
+}
 console.log('route tests passed');

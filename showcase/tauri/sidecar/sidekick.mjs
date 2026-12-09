@@ -63,7 +63,7 @@ import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: t
 import { modelLabel, modelOf } from './localserver.mjs'; // round 3, item 3, step 2: a local model written out in full
 import { GEMMA, RATE_TASKS, heldLine, rate, rateAsk, rateKey, ratedLine, ratingsFrom, withRating } from './rating.mjs'; // round 3, item 3, step 2: rating a local model
 import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
-import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
+import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, named, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { SP, TOOLS as TOOLS_SETTING, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
@@ -521,7 +521,7 @@ const otherChosen = () => localChosen() || !!veniceChosen();
 // Each job is logged once per choice (claude_held {job}); a memory pass waits until Claude is chosen again.
 // Round 3, item 3, step 4: the same while a Venice model is chosen (guarantee 1: only the provider answering).
 const claudeHeld = () => otherChosen();
-const claudeHeldLine = () => (veniceChosen() ? 'Venice is chosen, so nothing goes to Anthropic. Say "use Claude" first.' : 'The local model is chosen, so nothing goes to Anthropic. Say "use Claude" first.');
+const claudeHeldLine = () => `${tryv(() => choiceName(choiceNow().entry), null) ?? (veniceChosen() ? 'Venice' : 'The local model')} is chosen, so nothing goes to Anthropic. Say "use Claude" first.`; // addition (a): by its name
 const heldSaid = new Set();
 function holdClaude(job) {
   if (!claudeHeld()) return false;
@@ -537,7 +537,19 @@ function claudeWanted() {
   if (isClaude(c.entry)) return c.entry;
   return isClaude(c.models.default) ? c.models.default : c.models.choices.find(isClaude) ?? config.model;
 }
-const choiceName = (entry) => (entry === LOCAL_CHOICE ? 'the local model on this Mac' : isVeniceEntry(entry) ? `${veniceIdOf(entry)} on Venice` : nameOf(entry, getModel));
+// Mission Control's new look, addition (a) (the owner, 2026-12-09): wherever the app says who answers, the model's own name
+// and where it runs; never a bare "the local model". The local model's name: the one Roamies starts (local.start.model),
+// else local.model, else the one the server listed at its last check (asked nothing here).
+const localName = () => tryv(() => { const l = settingsNow().local; if (ownLocal(l)) return modelLabel(l.start.model); return l.model || servedModel() || ratedServed || `the model at ${String(localAddress(l.address) ?? '127.0.0.1').replace(/^https?:\/\//, '').replace(/\/v1$/, '')}`; }, null) || 'the model on this Mac';
+/** An entry by its name and where it runs: { name, where, line } ("Gemma E4B on this Mac", "Claude Sonnet 5.5 at Anthropic"). */
+function answererOf(entry) {
+  if (entry === LOCAL_CHOICE) { const name = localName(); return { name, where: 'this Mac', line: `${name} on this Mac` }; }
+  if (isVeniceEntry(entry)) { const name = veniceIdOf(entry); return { name, where: 'Venice', line: `${name} at Venice` }; }
+  const name = nameOf(entry, getModel); return { name, where: 'Anthropic', line: `${name} at Anthropic` };
+}
+const choiceName = (entry) => answererOf(entry).line;
+/** The names the lines saying who answers use (route.mjs named). */
+const answerNames = () => ({ local: localName(), venice: veniceChosen() ?? '', claude: tryv(() => getModel(claudeWanted())?.name, '') ?? '' });
 /** Round 3, item 3, step 4: why a Venice model can't be chosen now, by the list kept (the chooser asks nothing), or ''. */
 function veniceChooseWhy(entry) {
   if (!veniceUse()) return 'Venice is off (venice.use in settings/models.json), so nothing changed.';
@@ -551,7 +563,7 @@ function chooseModel(entry, by) {
   const c = choiceOr();
   if (!c || typeof entry !== 'string' || !c.models.choices.includes(entry)) { logLine('model_refused', { by, why: c ? 'unlisted' : 'settings' }); return c ? 'That model isn\'t among the models in settings/models.json (models.choices), so nothing changed.' : ''; }
   if (isClaude(entry) && !gate.allowsModel(PROVIDER, entry, getModelsForProvider)) { refuseOther(by === 'menu' ? 'menu' : 'guide', 'model'); return ''; }
-  if (entry === c.entry) return `${choiceName(entry).replace(/^the /, 'The ')} is already answering.`;
+  if (entry === c.entry) return `${choiceName(entry)} is already answering.`;
   if (entry === LOCAL_CHOICE && localHeld()) { logLine('model_refused', { by, why: 'unrated' }); return 'The local model isn\'t rated yet, so nothing changed. Say "rate the local model" first.'; } // round 3, item 3, step 2
   if (isVeniceEntry(entry)) { const why = veniceChooseWhy(entry); if (why) { logLine('model_refused', { by, why: 'venice' }); return why; } } // round 3, item 3, step 4
   writeState(DIR, { ...readState(DIR), models: { ...(readState(DIR).models ?? {}), chosen: entry } });
@@ -2824,7 +2836,7 @@ function setPrivateMode(on) {
   ui({ kind: 'private', on: !!on });
   logLine('private_mode', { on: !!on });
 }
-const announcer = createAnnouncer();
+const announcer = createAnnouncer({ names: answerNames }); // addition (a): the lines name the model and where it runs
 /** "Lift the private mark from <title>": the private to-do or note of that title, by code, then a yes. */
 async function liftPrivate(title, byVoice) {
   const todos = openCommitments().filter((c) => c.private).map((c) => ({ id: c.id, title: c.text, kind: 'todo' }));
@@ -3184,8 +3196,8 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (ownAsk) {
     const pa = privateAsk(text);
     if (pa?.mode || pa?.back) codeUsed('private_mode');
-    if (pa?.mode) { setPrivateMode(true); announcer.before('local', 'private'); aloud(PRIVATE_ON, 'happy'); flow.settle(); return; }
-    if (pa?.back) { const was = privateMode(); setPrivateMode(false); const line = announcer.before('claude'); aloud(was ? `${PRIVATE_OFF} ${BACK_AGAIN}` : line || BACK_AGAIN, 'happy'); flow.settle(); return; }
+    if (pa?.mode) { setPrivateMode(true); announcer.before('local', 'private'); aloud(named(PRIVATE_ON, answerNames()), 'happy'); flow.settle(); return; }
+    if (pa?.back) { const was = privateMode(); setPrivateMode(false); const line = announcer.before('claude'); aloud(was ? `${PRIVATE_OFF} ${named(BACK_AGAIN, answerNames())}` : line || named(BACK_AGAIN, answerNames()), 'happy'); flow.settle(); return; }
     if (pa?.request) { privateThis = true; text = pa.request; }
     // Round 3, item 3, step 1: "use Claude", "use Venice", "use the local model", said alone, matched exactly by code.
     const use = useAsk(text, standPhrase()[1]);
@@ -3496,7 +3508,7 @@ function cancelLogin(id) {
 function oauthLogin(provider, via, id = `l${++loginSeq}`) { return netguard.withRoute('sign-in', () => oauthLoginRun(provider, via, id)); }
 async function oauthLoginRun(provider, via, id) {
   if (!gate.allows(provider, 'sign-in')) return refuseOther(via, 'sign-in', id);
-  if (holdClaude('sign-in')) { const line = `${veniceChosen() ? 'Venice is' : 'The local model is'} chosen, so I didn't sign in to Anthropic. Say "use Claude" first.`; if (via === 'guide') ob({ kind: 'login', provider, id, phase: 'error', error: line }); else say(line, 'concerned'); return; }
+  if (holdClaude('sign-in')) { const line = `${tryv(() => choiceName(choiceNow().entry), null) ?? (veniceChosen() ? 'Venice' : 'The local model')} is chosen, so I didn't sign in to Anthropic. Say "use Claude" first.`; if (via === 'guide') ob({ kind: 'login', provider, id, phase: 'error', error: line }); else say(line, 'concerned'); return; }
   cancelLogin();
   const run = { id, provider, controller: new AbortController() };
   loginRun = run; loggingIn = provider; loginStatus = ''; menu();
@@ -3735,7 +3747,7 @@ function switches() {
       ['allowActions', m.allowActions ? 'allowed' : 'off'],
     ],
     menu: [
-      ['Model', choiceOr()?.local ? 'the local model' : veniceChosen() ? `${veniceChosen()} (Venice)` : current ? current.name : 'not signed in'],
+      ['Model', choiceOr() && (otherChosen() || current) ? choiceName(choiceOr().entry) : 'not signed in'], // addition (a)
       ['Thinking', choiceOr()?.thinking ?? ''],
       ['Spoken replies', config.replies === 'voice' ? 'on' : 'off'],
       ['Sound cues', config.sound ? 'on' : 'off'],
@@ -3745,12 +3757,12 @@ function switches() {
 }
 function menu() {
   const current = getModel(config.model), ch = choiceOr();
-  const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : ch?.local ? 'The local model · this Mac' : ch?.venice ? `${ch.venice} · Venice` : current ? `${current.name} · ${LABEL}` : 'Not signed in';
+  const status = busy ? `${lookName()} is working…` : loggingIn ? `Signing in to ${LABEL}…` : ch?.local ? `${localName()} · this Mac` : ch?.venice ? `${ch.venice} · Venice` : current ? `${current.name} · ${LABEL}` : 'Not signed in'; // addition (a): by its name
   const check = (id, label, on, more = {}) => ({ id, label, checked: !!on, ...more });
   const m = moved();
   // Round 3, item 3, step 1: the same chooser as Mission Control's, from models.choices; it writes state.json only.
   const modelItems = !ch ? [{ id: 'nomodel', label: 'The settings can\'t be used', enabled: false }]
-    : ch.models.choices.map((e) => check(`choose:${e}`, e === LOCAL_CHOICE ? 'The Local Model (This Mac)' : nameOf(e, getModel), e === ch.entry, { enabled: e === LOCAL_CHOICE || (isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e)) }));
+    : ch.models.choices.map((e) => check(`choose:${e}`, ((a) => `${a.name} (${a.where === 'this Mac' ? 'This Mac' : a.where})`)(answererOf(e)), e === ch.entry, { enabled: e === LOCAL_CHOICE || (isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e)) }));
   // Round 3, item 3, step 4: Venice's key, typed into a box the model never sees and kept in the Keychain (macOS only).
   const veniceItems = veniceUse() && keychain.kind === 'keychain' ? [{ id: 'venice_key', label: veniceKeySaved ? 'Replace the Venice Key…' : 'Add a Venice Key…' }, ...(veniceKeySaved ? [{ id: 'venice_forget', label: 'Forget the Venice Key' }] : [])] : [];
   const thinkingItems = !ch ? [] : THINKING_LEVELS.map((l) => check(`thinking:${l}`, LEVEL_WORDS[l], l === ch.thinking, { enabled: THINKING_LEVELS.indexOf(l) <= THINKING_LEVELS.indexOf(ch.models.thinkingCeiling) }));
@@ -3869,9 +3881,9 @@ function missionSource() {
     pending: tryv(() => flow.pending(), []),
     openItems: tryv(() => handover.openItems().map((i) => ({ ...i, text: shown(i.text, address) })), []), handover: hs?.last ? { ...hs.last, decided: (hs.last.decided ?? []).map((t) => shown(t, address)), remember: (hs.last.remember ?? []).map((t) => shown(t, address)) } : null, // the owner's second queue, item 3: "the owner" shown with his form of address
     ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
-    localChosen: localChosen(), veniceChosen: veniceChosen(), veniceOn: veniceUse(), venice: veniceUse() ? tryv(() => { const v = venice.stored(); return { on: true, now, key: veniceKeySaved, listAt: v?.at ?? null, models: v?.models.length ?? 0, usable: v ? v.models.filter((m) => !refusedWhy(m.id, v.models)).length : 0 }; }, { on: true, now }) : null, answering: localChosen() ? 'The local model, as you chose' : veniceChosen() ? `${veniceChosen()} on Venice, as you chose` : signedIn ? `${cur?.name ?? 'Claude'}${privateMode() ? ' · private mode: the local model answers' : ''}` : 'Not signed in',
+    localChosen: localChosen(), veniceChosen: veniceChosen(), veniceOn: veniceUse(), venice: veniceUse() ? tryv(() => { const v = venice.stored(); return { on: true, now, key: veniceKeySaved, listAt: v?.at ?? null, models: v?.models.length ?? 0, usable: v ? v.models.filter((m) => !refusedWhy(m.id, v.models)).length : 0 }; }, { on: true, now }) : null, answering: localChosen() ? `${localName()} on this Mac, as you chose` : veniceChosen() ? `${veniceChosen()} at Venice, as you chose` : signedIn ? `${cur?.name ?? 'Claude'} at Anthropic${privateMode() ? ` · private mode: ${localName()} on this Mac answers` : ''}` : 'Not signed in', localName: localName(), // addition (a): by its name and where it runs
     // Round 3, item 3, step 1: the chooser, from models.choices (settings/models.json) and the choice (state.json)
-    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: nameOf(e, getModel), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}), ...(isVeniceEntry(e) ? { marks: veniceUse() ? (venice.stored() ? marksOf(venice.markOf(veniceIdOf(e))) : 'Venice\'s list not read yet') : 'off (venice.use)' } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
+    chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: answererOf(e).name, where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}), ...(isVeniceEntry(e) ? { marks: veniceUse() ? (venice.stored() ? marksOf(venice.markOf(veniceIdOf(e))) : 'Venice\'s list not read yet') : 'off (venice.use)' } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
     model: cur?.name ?? null, reach: claudeOn ? 'your Claude subscription' : keyOn ? 'an Anthropic API key' : 'not signed in',
     conversation: session ? `since ${new Date(session.startedAt ?? now).toTimeString().slice(0, 5)} · ${tryv(() => approxTokens(session.messages), 0).toLocaleString('en-GB')} of ${(lim.historyTokens ?? 0).toLocaleString('en-GB')} tokens` : 'none yet today',
     local: missionLocal(set),

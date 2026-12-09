@@ -172,7 +172,7 @@ try {
   await waitFor(() => missionHas(`${r.right} of 87 (Gemma E4B: 80 of 87)`), 5000, 'shown beside Gemma\'s');
   tell({ type: 'mission_close', why: 'test' }); await log.settled();
   from = await typed('use the local model');
-  await waitFor(() => /Switched to the local model/i.test(said(from)), 5000, 'a server he set up: chosen as before');
+  await waitFor(() => /Switched to .+ on this Mac/i.test(said(from)), 5000, 'a server he set up: chosen as before');
   assert.doesNotMatch(await log.settled(), /Ethics|Qwen3/, 'no titles and no repository in the log');
 } finally {
   clearInterval(timer);

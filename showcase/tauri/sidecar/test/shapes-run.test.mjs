@@ -212,7 +212,7 @@ try {
 
   // ---- the local route: the same, no request to the local model for the second sentence
   from = await typed('use the local model');
-  await waitFor(() => /Switched to the local model on this Mac\./.test(said(from)), 5000, 'the local model chosen');
+  await waitFor(() => /Switched to (?:the model at 127\.0\.0\.1:\d+|[\w.-]+) on this Mac\./.test(said(from)), 5000, 'the local model chosen');
   local.answers.push({ calls: [['update_commitment', { todo: 'Ethics form', status: 'dropped' }]] });
   from = await typed('Drop the ethics form, it is off the table.');
   await answering(from, () => 'yes', () => mem().commitments.find((c) => c.id === 'c_et')?.status === 'dropped', 20_000);
