@@ -114,7 +114,7 @@ try {
   for (const [from, to] of [['~/Documents/roamies-vault', '~/Roamies/vault'], ['~/Documents/roamies-pi/state.json', '~/Roamies/state/state.json'], ['~/Documents/roamies-pi/log', '~/Roamies/pi/records'], ['~/Documents/roamies-pi/workspace', '~/Roamies/pi/workspace'], ['~/.gg/sidekick/memory.json', '~/Roamies/memory/memory.json'], ['~/.gg/sidekick/sessions', '~/Roamies/conversations'], [OLD_ACTIVITY, '~/Roamies/records/activity'], ['~/.gg/sidekick.json', '~/Roamies/state/app.json'], ['~/.gg/sidekick.log', '~/Roamies/records/sidecar.log']]) {
     assert.match(dry, new RegExp(`  ${from.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}  →  ${to.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}   \\(`), `${from} → ${to}`);
   }
-  { const line = dry.split('\n').find((l) => l.startsWith('  settings/privacy.json: ')); for (const n of ['masking', 'mask', 'neverLook', 'allowActions']) assert.ok(line.split(/[:,] /).includes(n), `privacy.json holds ${n}`); } { // the owner, 2026-12-09: every top-level setting found is listed, and each is in one file
+  { const line = dry.split('\n').find((l) => l.startsWith('  settings/privacy.json: ')); for (const n of ['masking', 'mask', 'neverLook', 'allowActions']) assert.ok(line.split(/[:,] /).includes(n), `privacy.json holds ${n}`); } { // the owner, 2026-12-08: every top-level setting found is listed, and each is in one file
     const all = Object.keys(JSON.parse(fs.readFileSync(path.join(home, 'Documents', 'roamies-pi', 'settings.json'), 'utf8'))), lines = dry.split('\n'), at = lines.indexOf(`The settings: ~/Documents/roamies-pi/settings.json holds ${all.length} top-level settings:`);
     assert.ok(at > 0, 'the settings found, counted'); assert.equal(lines[at + 1], `  ${all.join(', ')}`, 'every one listed, as in his file');
     const inFiles = lines.filter((l) => /^  settings\/[a-z-]+\.json: /.test(l)).flatMap((l) => l.replace(/^  settings\/[a-z-]+\.json: /, '').split(', ')).filter((n) => !n.startsWith('('));
@@ -215,7 +215,7 @@ try {
     assert.match(said.join('\n'), /The vault is set to ~\/Documents, which holds more than notes, so it isn't moved/);
     assert.deepEqual(tree(h), t0, 'nothing changed');
   }
-  { // the owner, 2026-12-09: a setting with no file to go to stops the dry run and the move; nothing is dropped
+  { // the owner, 2026-12-08: a setting with no file to go to stops the dry run and the move; nothing is dropped
     const h = hisLikeHome('homeless'), f = path.join(h, 'Documents', 'roamies-pi', 'settings.json'), s = JSON.parse(fs.readFileSync(f, 'utf8'));
     s.voices = { jarvis: 'Daniel' }; fs.writeFileSync(f, JSON.stringify(s));
     said.length = 0; const t0 = tree(h);

@@ -1,4 +1,4 @@
-// The sidecar's start (startgate.mjs, startcheck.mjs; the owner, 2026-12-09, after it was started in his real home by
+// The sidecar's start (startgate.mjs, startcheck.mjs; the owner, 2026-12-08, after it was started in his real home by
 // an import; LESSONS.md): importing sidekick.mjs starts nothing, and a run by hand in the real home starts nothing.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';

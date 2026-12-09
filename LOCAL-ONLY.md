@@ -276,7 +276,7 @@ isn't there means its settings take their defaults (copy one from `~/Roamies/ref
 - **Saves are picked up** in all 8 files, as one `settings.json` was.
 - **Lines name the file**: "models.choices in settings/models.json". Said aloud, a settings file is "your models
   settings file" (and so on for each file); the bubble and Mission Control show the path, `settings/models.json`
-  (`spokenFiles` in `paths.mjs`, on every line handed to a voice; the owner, 2026-12-09). A value that names a place from before the move
+  (`spokenFiles` in `paths.mjs`, on every line handed to a voice; the owner, 2026-12-08). A value that names a place from before the move
   is a wrong value: "project names ~/Documents/roamies-pi/workspace, from before the move; it is
   ~/Roamies/pi/workspace now."
 - **Mission Control, Settings → Files** has one row per file: what it covers, its state ("in use", "in use; 3
@@ -308,7 +308,7 @@ an old place that is still there gets a notice ("… is from before the move and
 - **The dry run writes nothing.** It lists each place, its old path, its new path, its size and how many files it
   holds; every top-level setting found in `settings.json`, and the settings split, file by file (a setting with no
   file to go to stops the dry run and the move with a plain line naming it, so none is ever dropped; the owner,
-  2026-12-09); each value that names an old place, with its new value; what is kept only
+  2026-12-08); each value that names an old place, with its new value; what is kept only
   in the archive; what isn't Roamies' own (kept as it was in `~/Roamies/from-before-the-move`); what stays; and
   anything in the way.
 - **The move** asks you to type `move`. First one archive, `~/Roamies-backup-<date>-<time>.tar`, only you can open,
@@ -336,9 +336,9 @@ an old place that is still there gets a notice ("… is from before the move and
   any folder containing `~/Roamies`."
 - Guarantee 11, the chooser: "listed in `settings/models.json` (`models.choices`)"; the rest word for word.
 - Guarantee 12, Venice's key: "never in a settings file, a log, the ledger, or a request other than Venice's" (was
-  "never in settings.json"; the owner, 2026-12-09).
+  "never in settings.json"; the owner, 2026-12-08).
 
-**The sidecar starts only as the app's program** (`startgate.mjs`, `startcheck.mjs`; the owner, 2026-12-09, after it
+**The sidecar starts only as the app's program** (`startgate.mjs`, `startcheck.mjs`; the owner, 2026-12-08, after it
 was started in his real home by an import, LESSONS.md). `sidekick.mjs` loads the check second, after the network
 guard, before any other module. Importing `sidekick.mjs` starts nothing, reads nothing and writes nothing: the import
 fails with a line saying so. Run as a program, it starts when the shell runs it (the shell sets `ROAMIES_SHELL=1`), or

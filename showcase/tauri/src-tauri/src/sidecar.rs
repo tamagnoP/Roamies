@@ -74,7 +74,7 @@ pub(crate) fn clean_env(cmd: &mut Command) -> &mut Command {
 fn sidecar_command(node: &std::path::Path, script: &std::path::Path, version: &str, hands: &str) -> Command {
     let mut cmd = Command::new(node);
     hide_console(&mut cmd);
-    // ROAMIES_SHELL: the sidecar starts only when the shell runs it, or in a throwaway home (startgate.mjs; the owner, 2026-12-09).
+    // ROAMIES_SHELL: the sidecar starts only when the shell runs it, or in a throwaway home (startgate.mjs; the owner, 2026-12-08).
     cmd.arg(script).env("ROAMIES_VERSION", version).env("ROAMIES_HANDS", hands).env("ROAMIES_SHELL", "1");
     // Linux: "x11" or "wayland", for what the sidecar offers and how it words things (platform.mjs).
     #[cfg(target_os = "linux")]

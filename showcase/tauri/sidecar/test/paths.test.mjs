@@ -164,7 +164,7 @@ delete process.env.ROAMIES_ROOT;
   for (const k of Object.keys(SETTINGS_FILES)) { assert.equal(OWN_FILES[`settings-${k}`], 'open'); assert.equal(OWN_FILES[`reference-${k}`], 'open'); assert.ok(OPENABLE.includes(`settings-${k}`)); }
   assert.equal(OWN_FILES.reference, 'reveal', 'the defaults folder is shown, not opened');
 }
-// ---- the owner, 2026-12-09: a settings file is said as "your models settings file"; the bubble and Mission Control
+// ---- the owner, 2026-12-08: a settings file is said as "your models settings file"; the bubble and Mission Control
 // show the path
 {
   const said = { 'voice-and-persona': 'your voice and persona settings file', listening: 'your listening settings file', day: 'your day settings file', privacy: 'your privacy settings file', pi: 'your pi settings file', models: 'your models settings file', limits: 'your limits settings file', measuring: 'your measuring settings file' };

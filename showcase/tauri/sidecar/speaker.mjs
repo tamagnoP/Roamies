@@ -12,7 +12,7 @@
 // - Round 3, item 5: onSaid(id, sentence, neutral), when given, hears each sentence handed to a voice (the beats aside;
 //   neutral: company's line, said instead of the one shown), for Mission Control's "Last heard" (memory only).
 import { LocalVoice, RATE } from './localvoice.mjs';
-import { spokenFiles } from './paths.mjs'; // the owner, 2026-12-09: a settings file is said as "your models settings file"
+import { spokenFiles } from './paths.mjs'; // the owner, 2026-12-08: a settings file is said as "your models settings file"
 
 // One or two words each, so a beat never sounds canned; any of them must fit before a search, a page, the screen or a drawing.
 export const BEATS = [

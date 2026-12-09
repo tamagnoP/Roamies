@@ -86,7 +86,7 @@ export function planMove(home = os.homedir()) {
       if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x, `${where}.${k}`)]));
       return v;
     };
-    // the owner, 2026-12-09: every top-level setting found is listed, and one with no file to go to stops the move
+    // the owner, 2026-12-08: every top-level setting found is listed, and one with no file to go to stops the move
     found = Object.keys(settings);
     for (const [name, v] of Object.entries(settings)) {
       const key = fileKeyOf(name);
@@ -128,7 +128,7 @@ export function planMove(home = os.homedir()) {
 }
 
 /** The line that stops the dry run and the move: a setting in settings.json with no file to go to (the owner,
- *  2026-12-09: the move never drops a setting). */
+ *  2026-12-08: the move never drops a setting). */
 export function homelessLine(plan) {
   const n = plan.homeless, one = n.length === 1, names = n.map((x) => `"${x}"`).join(', ');
   return `${one ? 'The setting' : 'The settings'} ${names} in ${tilde(plan.settingsFile, plan.home)} ${one ? 'has' : 'have'} no file to go to among the 8, so the move would drop ${one ? 'it' : 'them'}. Take ${one ? 'it' : 'them'} out of settings.json, or correct ${one ? 'its name' : 'their names'}, then run this again.`;

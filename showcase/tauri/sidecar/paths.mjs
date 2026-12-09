@@ -51,7 +51,7 @@ export const shownFile = (key) => `settings/${key}.json`;
 export const settingFile = (name) => shownFile(fileKeyOf(name) ?? 'voice-and-persona');
 /** "models.choices in settings/models.json". */
 export const settingAt = (name) => `${name} in ${settingFile(name)}`;
-/** How a settings file is said (the owner, 2026-12-09): "your models settings file". */
+/** How a settings file is said (the owner, 2026-12-08): "your models settings file". */
 export const saidFile = (key) => `your ${key.replace(/-/g, ' ')} settings file`;
 const SAID_FILE = new RegExp(String.raw`(?:\b(the|your)\s+)?(?<![\w~/\\:.-])(?:[~\w.:\\/-]*[\\/])?settings[\\/](${Object.keys(SETTINGS_FILES).join('|')})\.json\b(?:\s+file\b)?`, 'gi');
 /** A line as it is said: each settings file it names ("settings/models.json", "~/Roamies/settings/pi.json", "the

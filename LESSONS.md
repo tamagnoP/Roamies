@@ -366,6 +366,6 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Why:** a check of syntax was done with an import, and the import of the sidecar is a start of it.
 - **Do differently:** check the sidecar's syntax with `node --check`; start it only in a throwaway home (`HOME=` a temp
   folder), as the run tests do.
-- **Now enforced (the owner, 2026-12-09):** importing `sidekick.mjs` starts nothing (`startcheck.mjs`, loaded second,
+- **Now enforced (the owner, 2026-12-08):** importing `sidekick.mjs` starts nothing (`startcheck.mjs`, loaded second,
   before any other module of the sidecar), and run by hand it starts only in a throwaway home; the shell marks its own
   start with `ROAMIES_SHELL=1`. `test/startgate.test.mjs` imports it in homes that look real and checks nothing changed.

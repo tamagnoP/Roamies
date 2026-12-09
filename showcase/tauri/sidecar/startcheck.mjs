@@ -1,4 +1,4 @@
-// The sidecar's start, decided before anything else of it loads (startgate.mjs; the owner, 2026-12-09). sidekick.mjs
+// The sidecar's start, decided before anything else of it loads (startgate.mjs; the owner, 2026-12-08). sidekick.mjs
 // imports this second, after the network guard: an import of sidekick.mjs fails here, and a run by hand in the real
 // home exits here, before any other module is loaded.
 import path from 'node:path';

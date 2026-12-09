@@ -1,4 +1,4 @@
-// Whether the sidecar may start (the owner, 2026-12-09, after it was started in his real home folder by an import;
+// Whether the sidecar may start (the owner, 2026-12-08, after it was started in his real home folder by an import;
 // LESSONS.md). startcheck.mjs, which sidekick.mjs imports second (after the network guard), asks it before anything
 // else of the sidecar loads. The sidecar starts only when it is run as the program (node sidekick.mjs), and then only:
 //   - by the shell, which sets ROAMIES_SHELL=1 (sidecar.rs); or
