@@ -719,12 +719,24 @@ export function readState(dir) {
 // Round 3, item 4 (answer 8): before the move the sidecar writes nothing in the root but its records (holdWrites).
 let writesHeld = false;
 export const holdWrites = () => { writesHeld = true; };
-export const writeState = (dir, state) => { if (!writesHeld) fs.writeFileSync(path.join(dir, PATHS.state), `${JSON.stringify(state, null, 2)}\n`); };
+/** The follow-ups' review (the owner, 2026-12-09): state.json and shapes.json are written whole, never in place: a
+ *  temporary file beside the old one (written, flushed to disk, closed), then renamed over it, so a read or a crash
+ *  mid-write sees the old file or the new one, never half of one. A write that fails leaves the old file and no
+ *  temporary one. */
+export function writeWhole(file, text) {
+  const tmp = `${file}.${process.pid}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.tmp`;
+  try {
+    const fd = fs.openSync(tmp, 'w', 0o600);
+    try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, file);
+  } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* not made */ } throw e; }
+}
+export const writeState = (dir, state) => { if (!writesHeld) writeWhole(path.join(dir, PATHS.state), `${JSON.stringify(state, null, 2)}\n`); };
 /** Round 3, item 6: the sentence shapes Roamies learned (shapes.mjs), in their own plain file beside state.json. */
 export function readShapes(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.shapes), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
 }
-export const writeShapes = (dir, data) => { if (!writesHeld) fs.writeFileSync(path.join(dir, PATHS.shapes), `${JSON.stringify(data, null, 2)}\n`); };
+export const writeShapes = (dir, data) => { if (!writesHeld) writeWhole(path.join(dir, PATHS.shapes), `${JSON.stringify(data, null, 2)}\n`); };
 
 /** Round 3, item 4: reads the 8 settings files in ~/Roamies/settings (paths.mjs SETTINGS_FILES). Roamies never writes
  *  one (answer 2): a file that isn't there means its settings take their defaults. Each setting is read from its own

@@ -63,9 +63,10 @@ export async function stopSidecar(child, ms = 10_000) {
 export const ticks = (seconds, n = 2) => (seconds * n + 30) * 1000;
 
 /** Waits until ok() holds (what the sidecar sent, a file, a stand-in's record), ms at most; fails with what. The run
- *  tests' one wait for something other than the log (round 3, item 4: no fixed sleeps in any run test). */
+ *  tests' one wait for something other than the log (round 3, item 4: no fixed sleeps in any run test). ok may be async
+ *  (a file read through fileOf, the follow-ups' review). */
 export async function waitUntil(ok, ms, what) {
   const t0 = Date.now();
-  while (!ok() && Date.now() - t0 < ms) await pause(50);
-  if (!ok()) throw new Error(`waited ${ms} ms for: ${what}`);
+  while (!(await ok()) && Date.now() - t0 < ms) await pause(50);
+  if (!(await ok())) throw new Error(`waited ${ms} ms for: ${what}`);
 }

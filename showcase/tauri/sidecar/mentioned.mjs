@@ -92,6 +92,15 @@ function referOf(t) {
   if (/\bit\b/.test(t)) return { kind: 'it', re: /\bit\b/i };
   return null;
 }
+/** The follow-ups' review (the owner, 2026-12-09, item 1): when code has put a title in place of his words, the request
+ *  that sends his sentence carries one line, worded by code, so the reply names that to-do (on every route). titles:
+ *  the whole titles, in his sentence's order. → the line, or null. */
+export function nameNote(titles = []) {
+  const list = [...new Set(titles.map((t) => String(t ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean))];
+  if (!list.length) return null;
+  const q = list.map((t) => `"${t}"`);
+  return list.length === 1 ? `(From the app: ${q[0]} is the to-do he means; name it in your answer.)` : `(From the app: ${joinTitles(q)} are the to-dos he means; name them in your answer.)`;
+}
 const joinTitles = (list) => (list.length <= 2 ? list.join(' and ') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 const finish = (s) => { const x = String(s).trim(); return /[.?!]$/.test(x) ? x : `${x}.`; };
 

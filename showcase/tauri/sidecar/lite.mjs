@@ -191,9 +191,9 @@ export const warmBody = (model, name) => ({ ...liteBody(model, [{ role: 'system'
 
 /** His newest message: the earlier local exchanges (as text, so the opening before it never changes), the app's
  *  state, and what he said. */
-export function liteMessage({ name, said, state, history = [] }) {
+export function liteMessage({ name, said, state, history = [], note = null }) { // note: code's line after the state (mentioned.mjs nameNote; the follow-ups' review, 2026-12-09)
   const earlier = history.length ? `Earlier in this conversation:\n${history.map((h) => `${name}: ${h.said}\nYou: ${h.reply}`).join('\n')}\n\n` : '';
-  return `${earlier}${state}\n\n${name}: ${said}`;
+  return `${earlier}${state}${note ? `\n${note}` : ''}\n\n${name}: ${said}`;
 }
 const plainResult = (t) => String(t ?? '').replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim();
 
@@ -388,8 +388,8 @@ export async function liteRequest(o) {
   if (holder.learnt && c.length === 1 && c[0].ok && c[0].by === 'model' && c[0].shown && c[0].answer === 'yes' && c[0].name === holder.learnt.tool) out.learn = holder.learnt;
   return out;
 }
-async function liteRequestOnce({ chat, run, name, model, said, state, history = [], maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [] }) { // persona: its name, which may come before "remind me" and the other frames
-  const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history });
+async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [] }) { // persona: its name, which may come before "remind me" and the other frames
+  const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history, note });
   // Venice's tools, proposed (2026-12-08), measured by the bench only (TOOLS=actions): more, tools with no arguments
   // that end the request as an action code does, as open naming Mission Control does. Nothing passes more in the app.
   const moreNames = new Set(more.map((t) => t.function.name)), withMore = more.length ? { tools: [...LITE_TOOLS, ...more] } : {};

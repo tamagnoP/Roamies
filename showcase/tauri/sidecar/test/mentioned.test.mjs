@@ -2,7 +2,8 @@
 // in the local and Venice histories (item 2), and the apps he opened in the hearing word list (item 5). Run: npm test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { WHICH_ONE, createMentions, namedIn, referTo, thirdLevel } from '../mentioned.mjs';
+import { WHICH_ONE, createMentions, nameNote, namedIn, referTo, thirdLevel } from '../mentioned.mjs';
+import { liteMessage } from '../lite.mjs';
 import { createLocalRoute } from '../localroute.mjs';
 import { createVeniceRoute } from '../veniceroute.mjs';
 import { wordList } from '../hearing.mjs';
@@ -93,5 +94,32 @@ assert.deepEqual([LIMITS.mentionedMinutes.default, LIMITS.mentionedMinutes.min, 
   assert.match(side, /if \(!\/\^There's no app called \/\.test\(String\(e\?\.message \?\? ''\)\)\) throw e;/, 'only after open found no app of that name');
   assert.match(side, /const APPS_KEPT = 30, KNOWN_APPS = \['Super Productivity'\];/);
   assert.match(side, /if \(!pick\) return `"\$\{heard\}" isn't an app here, so nothing was opened\.`;/, 'a no opens nothing');
+}
+// The follow-ups' review (the owner, 2026-12-09, item 1): code's line asking the reply to name what it resolved
+{
+  assert.equal(nameNote(['Grant report draft']), '(From the app: "Grant report draft" is the to-do he means; name it in your answer.)');
+  assert.equal(nameNote(['Budget review', 'Grant report draft']), '(From the app: "Budget review" and "Grant report draft" are the to-dos he means; name them in your answer.)');
+  assert.equal(nameNote(['A b', 'C d', 'E f']), '(From the app: "A b", "C d" and "E f" are the to-dos he means; name them in your answer.)');
+  assert.equal(nameNote([]), null); assert.equal(nameNote([undefined, '']), null);
+  assert.equal(nameNote(['Same', 'Same']), '(From the app: "Same" is the to-do he means; name it in your answer.)', 'once each');
+  // in the lite request: after the app's state line, before his words; the cached opening unchanged
+  const state = '(From the app, not said by Office. Now: x.)';
+  assert.equal(liteMessage({ name: 'Office', said: 'Is Grant report draft urgent?', state, note: nameNote(['Grant report draft']) }), `${state}\n(From the app: "Grant report draft" is the to-do he means; name it in your answer.)\n\nOffice: Is Grant report draft urgent?`);
+  assert.equal(liteMessage({ name: 'Office', said: 'Hi.', state }), `${state}\n\nOffice: Hi.`, 'no note: as before');
+  assert.equal(liteMessage({ name: 'Office', said: 'Hi.', state, history: [{ said: 'a', reply: 'b?' }], note: '(n)' }), `Earlier in this conversation:\nOffice: a\nYou: b?\n\n${state}\n(n)\n\nOffice: Hi.`);
+  // the sidecar: kept for the sentence it completed, taken once by the request that sends it, on all three routes
+  const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /if \(r\.texts\) r\.texts\.forEach\(\(t, k\) => keepNameNote\(t, \[titleOf\(r\.ids\[k\]\)\]\)\);\n  else keepNameNote\(r\.text, r\.ids\.map\(titleOf\)\);/);
+  assert.match(side, /const named1 = ownAsk \? takeNameNote\(text\) : null/);
+  assert.match(side, /localRoute\.request\(text, \{[^}]*note \}\)/); assert.match(side, /veniceRoute\.request\(text, \{[^}]*note \}\)/);
+  assert.match(side, /\$\{namedLine \? `\\n\$\{namedLine\}` : ''\}`;/, 'Claude: after his message, masked with it');
+  assert.match(fs.readFileSync(new URL('../veniceroute.mjs', import.meta.url), 'utf8'), /note: note \? hide\(note\) : null/, 'Venice: private titles hidden');
+}
+// The follow-ups' review (item 2): the local and Venice replies that end in a question open the answer window, by the same rules
+{
+  const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /function replyListen\(asks, reply, played, route\) \{\n  if \(!asks \|\| !autoListenOn\(\)\) return;\n  if \(courtesyQuestion\(reply, personaWords\(\)\)\)/);
+  assert.equal((side.match(/asks = byVoice && answered && mood !== 'concerned' && endsWithQuestion\(reply\);/g) ?? []).length, 2, 'local and Venice: spoken, answered, not a problem line');
+  assert.equal((side.match(/replyListen\(asks && !ctl\.signal\.aborted && !brokeDuring, reply, played, '(?:local|venice)'\);\n    flow\.settle\(played\);/g) ?? []).length, 2, 'through flow.replyWindow, before the exchange settles');
 }
 console.log('follow-ups: what was just mentioned, the history, the apps opened: passed');

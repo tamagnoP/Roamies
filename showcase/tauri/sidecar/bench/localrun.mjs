@@ -83,9 +83,28 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
   // Set U: a day looked up gives the plan's blocks (today's two; on Friday the two as U's moves leave them; none else).
   const DAYS_U = { '2026-11-25': [['10:00 to 11:00 (60 min)', 'Budget review', 'k3f9'], ['15:00 to 16:00 (60 min)', 'Grant report draft', 'p2x7']], '2026-11-27': [['09:00 to 10:00 (60 min)', 'Budget review', 'k3f9'], ['10:00 to 11:00 (60 min)', 'Grant report draft', 'p2x7']] };
   const dayU = (a) => { const d = dayFrom(String(a.date ?? ''), NOW), key = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : ''; const b = DAYS_U[key]; return b ? `${a.date}:\n${b.map(([t, title, id]) => `${t}: ${title} [${id}]`).join('\n')}` : `Nothing is on the calendar ${a.date}.`; };
+  // Set U (the follow-ups' review, 2026-12-09: his Venice run's U5 searched "Budget review" and was given "Thesis chapter
+  // 2"): a search answers from the sets' own to-dos and due days, worded as the app's list (calendar.mjs), due at 18:00
+  // as on Claude's route. The other sets keep the stand-in above, unchanged.
+  const DUE_U = { k3f9: at(25, 18), p2x7: at(27, 18) }, WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const listU = (a) => {
+    const said = [], words = String(a.words ?? '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), due = String(a.due ?? '').trim().toLowerCase().replace(/^due\s+/, '');
+    let picked = TODOS.slice();
+    if (due) {
+      const d0 = new Date(NOW); d0.setHours(0, 0, 0, 0); const t0 = d0.getTime();
+      const inside = due === 'today' ? [t0, t0 + 864e5] : ['this week', 'week'].includes(due) ? [t0, t0 + 7 * 864e5] : due === 'none' ? null : (() => { const d = dayFrom(due, NOW); return d ? [d.getTime(), d.getTime() + 864e5] : [0, 0]; })();
+      picked = picked.filter((t) => (inside ? DUE_U[t.id] >= inside[0] && DUE_U[t.id] < inside[1] : !DUE_U[t.id]));
+      said.push(due === 'none' ? 'without a date' : ['this week', 'week'].includes(due) ? 'due this week' : `due ${due}`);
+    }
+    if (words.length) { picked = picked.filter((t) => { const has = t.title.toLowerCase().split(/[^a-z0-9]+/); return words.every((w) => has.some((h) => h.startsWith(w))); }); said.push(`with "${a.words}" in the title`); }
+    if (!said.length) return 'To-dos: 14 open, 3 due today, 6 this week, 1 overdue, 4 without a date.';
+    if (!picked.length) return `No open to-do is ${said.join(', and ')}.`;
+    const when = (ms) => { const d = new Date(ms); return `${WD[d.getDay()]} ${d.getDate()} November, ${String(d.getHours()).padStart(2, '0')}:00`; };
+    return [`${picked.length} open to-do${picked.length === 1 ? '' : 's'} ${said.join(', and ')}:`, ...picked.map((t) => `- ${t.id}: ${t.title}${DUE_U[t.id] ? ` (due ${when(DUE_U[t.id])})` : ''}`)].join('\n');
+  };
   let setNow = '';
   const seen = [];
-  const tool = (n) => (RESULTS[n] ? { execute: async (a) => { seen.push({ n, a }); return setNow === 'U' && n === 'show_day' ? dayU(a) : RESULTS[n](a); } } : null);
+  const tool = (n) => (RESULTS[n] ? { execute: async (a) => { seen.push({ n, a }); return setNow === 'U' && n === 'show_day' ? dayU(a) : setNow === 'U' && n === 'list_commitments' ? listU(a) : RESULTS[n](a); } } : null);
   const model = given ?? (await (await fetchImpl(`${address}/models`, signal ? { signal } : {})).json())?.data?.[0]?.id;
   if (!model) throw new Error('The local model server lists no model yet.');
   const live = warm && !chat ? await liveCheck({ ...liveCalls(address, fetchImpl), model, name }) : null;
@@ -118,7 +137,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       // none at the sets' clock; the third is what the first request's tools touched, and, once mentioned.mjs exists,
       // what it named); then what was just mentioned (mentioned.mjs). A question code asks there ends the task (the
       // bench answers none); a sentence it completes goes on.
-      let saidU = said;
+      let saidU = said, noteU = null; // noteU: code's line naming what it resolved (the follow-ups' review, item 1), once mentioned.mjs has nameNote
       if (second) {
         const third = MENTIONED ? MENTIONED.thirdLevel(second.touched, second.mentioned) : second.touched;
         const levels = [[], [], third.map((id) => TD.find((t) => t.id === id)).filter(Boolean)];
@@ -135,6 +154,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
           if (m?.which) got = { ask: m.question ?? WHICH_QUESTION };
           else if (m?.texts) { const each = m.texts.map((t) => pre(t)); got = each.every((x) => x?.done) ? { done: each.flatMap((x) => x.done) } : { text: m.joined ?? m.texts[0] }; }
           else if (m?.text) got = pre(m.text) ?? { text: m.text };
+          if (got?.text && MENTIONED.nameNote && m?.ids) noteU = MENTIONED.nameNote((m.texts ? m.ids.slice(0, 1) : m.ids).map((id) => TD.find((t) => t.id === id)?.title));
         }
         if (got?.ask || got?.done) {
           const ran = (got.done ?? []).map((id) => ({ n: 'update_commitment', a: { id, status: 'done' } }));
@@ -156,12 +176,12 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
         rows.push(row); log(JSON.stringify(row)); continue;
       }
       const text = filled ?? saidU;
-      const send = async (words, history) => {
+      const send = async (words, history, note = null) => {
         const run = createLiteRunner({ tool, todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
-        return liteRequest({ chat: (body) => { onBody?.(body); return chat ? chat(body, signal) : chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more });
+        return liteRequest({ chat: (body) => { onBody?.(body); return chat ? chat(body, signal) : chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more });
       };
       const historyU = second?.history ? [{ said: second.said, reply: second.reply }] : null;
-      let out = await send(text, historyU), first = null;
+      let out = await send(text, historyU, noteU), first = null;
       if (set === 'L') { if (out.learn) shapeList = addShape(shapeList, out.learn, NOW + k); if (out.shape && ['yes', 'no'].includes(out.shape.answer)) shapeList = shapeAnswered(shapeList, out.shape.id, out.shape.answer === 'yes', NOW + k).shapes; }
       // the answer to a question after the model (code's check, or the model's own), as his next request
       if (answer && !filled && !seen.some((x) => WRITE_TOOLS.has(x.n)) && (['ask', 'one'].includes(out.by) || ASKS.test(out.reply ?? ''))) { first = out; out = await send(answer, [{ said: text, reply: out.reply }]); }

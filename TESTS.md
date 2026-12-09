@@ -1615,6 +1615,16 @@ Looked at:
 10. **The setting.** `limits.mentionedMinutes` is 5 in `settings/limits.json` (Mission Control → Settings shows it);
     with 0, check 1 asks or goes to the model as before.
 
+After the first review (2026-12-09, later the same day):
+
+11. **The reply names it.** Check 1 on each route (Gemma, Claude, a Venice model): the answer says the to-do's name, not
+    only "it".
+12. **A question in the reply, on the local model.** With `autoListenQuestions` on, ask by voice something the model
+    answers with a question (e.g. "help me plan the lab meeting"). When it has finished speaking the microphone opens
+    by itself; answer ("Friday, please"): the answer is about your question (it knew what it had asked). Typed instead:
+    no microphone. A reply ending "Anything else?": no microphone.
+13. **The same with a Venice model chosen.**
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

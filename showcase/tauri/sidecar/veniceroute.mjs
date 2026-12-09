@@ -43,7 +43,7 @@ export function createVeniceRoute({ venice, settings, userName = 'the user', too
   const history = [];
   let turns = 0;
   const hideResult = (r) => (typeof r === 'string' ? hide(r) : r && typeof r === 'object' && Array.isArray(r.content) ? { ...r, content: r.content.map((p) => (p?.type === 'text' ? { ...p, text: hide(p.text) } : p)) } : r);
-  async function request(said, { id, level = 'off', signal: outer, onEvent = () => {}, only = null, shapes = null } = {}) {
+  async function request(said, { id, level = 'off', signal: outer, onEvent = () => {}, only = null, shapes = null, note = null } = {}) { // note: code's line naming the to-do it resolved (mentioned.mjs nameNote), private titles hidden
     const problem = await venice.check(id);
     if (problem) return { problem };
     const stop = new AbortController(), signal = outer ? AbortSignal.any([outer, stop.signal]) : stop.signal;
@@ -80,7 +80,7 @@ export function createVeniceRoute({ venice, settings, userName = 'the user', too
           record({ kind: 'request', where: 'provider', provider: 'venice', model: id, ...taken(), swaps: use.swaps, swapsBack: use.swapsBack, thinking: thoughtAt(model, level), tokens: { new: Math.max(0, (u.prompt_tokens ?? 0) - cached), cacheRead: cached, out: u.completion_tokens ?? 0 } });
           return back;
         },
-        run, name: userName, model: id, said, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
+        run, name: userName, model: id, said, note: note ? hide(note) : null, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
         history: history.slice(-s.local.historyExchanges), maxSteps: s.local.maxSteps, now: now(), hours, items,
         confirm: async (p) => paused(() => confirm(p)), confirmChanges: s.local.confirmChanges, persona: s.persona?.name ?? '', blocked: (k) => !!b?.[k], hasDue: (k) => open.some((t) => t.id === k && t.due != null), shapes,
       });

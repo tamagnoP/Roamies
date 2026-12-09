@@ -783,6 +783,12 @@ folder, mode, whether you approved by click or by voice, and the undo snapshot i
 it emitted them (without the letter-by-letter streaming updates), then the result. Records older than `keepLogsDays`
 are deleted.
 
+**How Roamies writes its own files** (the owner, 2026-12-09, after the follow-ups' first review): whole, never in
+place. `state.json` and `shapes.json` (`pi.mjs`, `writeWhole`), and `memory.json` and `app.json` (`store.mjs`,
+`writeJson`) are each written to a temporary file beside the old one, flushed to disk, and renamed over it, so a read
+or a crash mid-write sees the old file or the new one, never half of one (`test/writewhole.test.mjs`). Until then
+`state.json` and `shapes.json` were written in place.
+
 `state.json`: Roamies' own memory, which it writes itself: the project you last switched to (with what `project` was at
 that moment, so a later edit of yours is noticed), the days the
 briefings were given, under `pending` the questions nobody answered (see "Conversation flow"; a pending hand-off's
@@ -1884,6 +1890,24 @@ Three changes, all by code, and an app's name heard nearly right.
   just asked about, a block under way, what the last request's tools touched, and now, after these, what was just
   mentioned.
 - **Logged:** `mentioned` (how: one, each, asked; how many) and `mentioned_answer`; never a title or an id.
+- **The reply names it** (the owner, 2026-12-09, after the first review): the request that sends a sentence code
+  completed this way carries one more line, worded by code: `(From the app: "Grant report draft" is the to-do he means;
+  name it in your answer.)` (two or more: "… are the to-dos he means; name them in your answer."). On Claude's route it
+  follows your message, masked with it; on the local route and Venice's it follows the app's state line, before your
+  words (Venice's with private titles replaced). It is taken once, by that sentence's own request, within two minutes,
+  and is in no history. Logged: `name_note` (the route), never the title.
+
+### A question in the reply, on every route (the owner, 2026-12-09, after the first review)
+
+- **Before:** only Claude's reply that ended in a question opened the answer window.
+- **Now:** a reply of the local model or Venice's model that ends in a question opens it too, by the same rules as
+  Claude's: the request was spoken, `autoListenQuestions` is on, the reply ends in a question, it isn't a courtesy
+  question ("Anything else?"), and it isn't a problem line. It opens through `flow.mjs` once the reply has finished
+  playing, with guarantee 8's stops: the voice helper's own stop, the sidecar's timer and late phrases discarded.
+- **Your answer** in it is your next request, to the route chosen: the same one, whose history holds the question (the
+  reply was kept in it). A closing phrase said in it ends the exchange and goes nowhere, as on Claude's route.
+- **Logged:** `auto_listen` with the route (`{"turn":"local"}`, `{"turn":"venice"}`), or `auto_listen_skipped` for a
+  courtesy question.
 
 ### An app's name nearly right
 
