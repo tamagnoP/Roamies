@@ -349,6 +349,7 @@ export const LIMITS = {
   calendarTimeoutSeconds: { default: 20, min: 2, max: 60 }, // each request to Super Productivity (not the 1-second "is it there?" check)
   answerWindowSeconds: { default: 10, min: 3, max: 30 }, // how long the microphone stays open by itself after Roamies has asked something
   questionSeconds: { default: 120, min: 30, max: 600, whole: true }, // the owner, 2026-12-05: how long a request's question waits for an answer; then nothing is saved and the request ends
+  mentionedMinutes: { default: 5, min: 0, max: 60, whole: true, zero: 'off: "it", "that one" and the like go on as said' }, // follow-ups (the owner, 2026-12-09, item 3): how long the to-dos Jarvis named are kept for "that one", "the first one" and the like in his next request
   ownQuestionGapSeconds: { default: 120, min: 0, max: 1800, whole: true, zero: 'no gap: one may follow the last at once, and come right after start-up' }, // round 3, item 1 (the owner, 2026-12-06): questions code starts by itself (a wording to learn, the open items, check-ins, the calendar's, a pending one asked again) come one at a time, this long after the last one ended and after start-up
   exchangeEndSeconds: { default: 20, min: 5, max: 600 }, // quiet time after Roamies' last reply that ends an exchange (a pending question is then raised)
   pendingKeepHours: { default: 24, min: 1, max: 720 }, // a question nobody answered is dropped when it is older than this
@@ -718,12 +719,24 @@ export function readState(dir) {
 // Round 3, item 4 (answer 8): before the move the sidecar writes nothing in the root but its records (holdWrites).
 let writesHeld = false;
 export const holdWrites = () => { writesHeld = true; };
-export const writeState = (dir, state) => { if (!writesHeld) fs.writeFileSync(path.join(dir, PATHS.state), `${JSON.stringify(state, null, 2)}\n`); };
+/** The follow-ups' review (the owner, 2026-12-09): state.json and shapes.json are written whole, never in place: a
+ *  temporary file beside the old one (written, flushed to disk, closed), then renamed over it, so a read or a crash
+ *  mid-write sees the old file or the new one, never half of one. A write that fails leaves the old file and no
+ *  temporary one. */
+export function writeWhole(file, text) {
+  const tmp = `${file}.${process.pid}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.tmp`;
+  try {
+    const fd = fs.openSync(tmp, 'w', 0o600);
+    try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, file);
+  } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* not made */ } throw e; }
+}
+export const writeState = (dir, state) => { if (!writesHeld) writeWhole(path.join(dir, PATHS.state), `${JSON.stringify(state, null, 2)}\n`); };
 /** Round 3, item 6: the sentence shapes Roamies learned (shapes.mjs), in their own plain file beside state.json. */
 export function readShapes(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.shapes), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
 }
-export const writeShapes = (dir, data) => { if (!writesHeld) fs.writeFileSync(path.join(dir, PATHS.shapes), `${JSON.stringify(data, null, 2)}\n`); };
+export const writeShapes = (dir, data) => { if (!writesHeld) writeWhole(path.join(dir, PATHS.shapes), `${JSON.stringify(data, null, 2)}\n`); };
 
 /** Round 3, item 4: reads the 8 settings files in ~/Roamies/settings (paths.mjs SETTINGS_FILES). Roamies never writes
  *  one (answer 2): a file that isn't there means its settings take their defaults. Each setting is read from its own

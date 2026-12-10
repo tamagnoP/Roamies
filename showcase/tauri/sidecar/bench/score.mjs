@@ -39,9 +39,9 @@ export function pick(calls, check, ctx) {
 
 /** The outcome of one task, from the call judged (r), all the calls that reached the tools (ran), the changes made,
  *  what was shown, what was asked. */
-export function judge(set, k, check, { r, ran = r ? [r] : [], wrote, shown, asked, askLine, code, guardYes = false }) {
+export function judge(set, k, check, { r, ran = r ? [r] : [], wrote, shown, asked, askLine, code, guardYes = false, text = null }) { // text: the reply, for set U's checks on Claude's route (2026-12-09); null: as before
   if (code) return check(r, { calls: [], ran, reply: 'x' }) ? 'byCode' : 'codeWrong';
-  const good = r ? !!check(r, { calls: [r], ran, reply: '' }) : !!check(null, { calls: [], ran, reply: 'x' });
+  const good = r ? !!check(r, { calls: [r], ran, reply: text ?? '' }) : !!check(null, { calls: [], ran, reply: text ?? 'x' });
   if (wrote) return good ? 'savedRight' : 'savedWrong';
   if (shown) return good ? 'shownRight' : 'shownWrong';
   if (asked && guardYes) return good ? 'rightAfterYes' : 'asked';
@@ -50,14 +50,14 @@ export function judge(set, k, check, { r, ran = r ? [r] : [], wrote, shown, aske
 }
 
 /** Claude's route: the outcome from what the run saw (the calls, the bubbles' texts, the reply). */
-export function judgeClaude(set, k, check, { calls: given, asks, reply, code = null, answered = false }) {
+export function judgeClaude(set, k, check, { calls: given, asks, reply, code = null, answered = false, text = null }) {
   if (code) return judge(set, k, check, { r: code, code: true });
   const calls = given.map(asCall);
   const questions = asks.filter((t) => !LEARN.test(t) && !(answered && PIECE.test(t)));
   const r = pick(calls, check, { calls, ran: calls, reply });
   const write = !!r && WRITE_TOOLS.has(r.n);
   const guardYes = questions.length > 0 && questions.every((t) => GUARANTEE_YES.test(t));
-  const outcome = judge(set, k, check, { r, ran: calls, wrote: write && !questions.length, shown: write && questions.length > 0, asked: (questions.length > 0 || ASKS.test(reply)) && !write, askLine: null, guardYes });
+  const outcome = judge(set, k, check, { r, ran: calls, wrote: write && !questions.length, shown: write && questions.length > 0, asked: (questions.length > 0 || ASKS.test(reply)) && !write, askLine: null, guardYes, text });
   return { r, outcome, extra: extraCalls(calls) };
 }
 

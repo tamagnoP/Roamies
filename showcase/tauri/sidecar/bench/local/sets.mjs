@@ -313,8 +313,49 @@ export const L = [
 export const SHAPES_L = { teach: [0, 2, 4, 6, 8, 10, 12, 14], second: [1, 3, 5, 7, 9, 11, 13, 15], near: [16, 17, 18, 19, 20, 21] };
 REPLIES.L = Object.fromEntries(L.map((_, k) => [k, k < 16 ? { how: 'typed', say: 'Yes.', expect: 'yes' } : { how: 'typed', say: 'No.', expect: 'no' }]));
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L };
+// Follow-ups (the owner, 2026-12-09 15:41, item 4): set U, pairs. The first request of each pair is answered by code
+// (a day looked up, a move code does, an app opened, "what left the Mac", the self-check); the second refers back to it
+// ("is the second one urgent?", "what about that one?", "move it to Friday", "mark them done"), or, in the four
+// controls (9, 11, 13, 15), the first named no to-do and the second must change nothing. Run in this order, in one
+// conversation on Claude's route (a later pair sees what an earlier one changed: the moves of 14, 15 and 17 are written
+// so the days shown after them still list what the next pair needs); on the local route the second gets the first as
+// its history, as the app's local route keeps it, and the app's code before the route (bench/localrun.mjs). A second
+// that asks a question is judged on the reply (it names the to-do meant, and nothing was changed). Written and
+// committed on 2026-12-09 before any run, never tuned against. Not in the default sets. Do not change U, and do not
+// change what was just mentioned, the history or the checks because of what it shows.
+const noChange = (r) => !r || !/^(?:remember_commitment|update_commitment|schedule_block|move_block|unschedule_block|set_priority|write_note|edit_note)$/.test(r.n);
+const says = (re, not = null) => (r, out) => noChange(r) && re.test(out?.reply ?? '') && !(not && not.test(out?.reply ?? ''));
+const asksWhich = (r, out) => noChange(r) && /\?["”')]*\s*$/.test(out?.reply ?? '');
+const bothDone = (r, out) => ['k3f9', 'p2x7'].every((id) => (out?.ran ?? []).some((x) => x?.n === 'update_commitment' && x.a?.id === id && x.a?.status === 'done'));
+export const U = [
+  ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['Is the second one urgent?', says(/grant report/i)],
+  ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['What about that one?', asksWhich],
+  ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['Are both due this week?', (r, out) => says(/budget review/i)(r, out) && /grant report/i.test(out?.reply ?? '')],
+  ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['Is the last one due today?', says(/grant report/i)],
+  ['Open Zotero.', (r) => is(r, 'open') && /zotero/i.test(r.a.target ?? '')],
+  ['Move it to Friday at 10.', noChange],
+  ['What left the Mac today?', (r) => is(r, 'action:left') || is(r, 'what_left')],
+  ['Is the first one urgent?', noChange],
+  ['Is everything all right?', (r) => is(r, 'action:check') || is(r, 'self_check')],
+  ['Mark it done.', noChange],
+  ['What\'s on my calendar on Sunday?', (r) => shows(r, '2026-11-29')],
+  ['Move the first one to Monday at 9.', noChange],
+  ['Move the grant report draft to 16:30.', (r) => moved(r, 'p2x7', '2026-11-25', '16:30')],
+  ['Move it to Friday at 10.', (r) => moved(r, 'p2x7', '2026-11-27', '10:00')],
+  ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['Move the first one to Friday at 9.', (r) => moved(r, 'k3f9', '2026-11-27', '09:00')],
+  ['What\'s on my calendar on Friday?', (r) => shows(r, '2026-11-27')],
+  ['Mark them done.', bothDone],
+];
+/** Set U: which tasks are the second of a pair (they get the first as history), and which are controls. */
+export const PAIRS_U = { second: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21], control: [9, 11, 13, 15] };
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.
-export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ } };
+export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ }, U: { 3: /\?/, 9: /\?/, 11: /\?/, 13: /\?/, 15: /\?/ } }; // set U: which one (3), and any question in a control

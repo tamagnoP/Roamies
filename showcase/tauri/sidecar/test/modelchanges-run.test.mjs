@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { keepErr } from './keeperr.mjs';
-import { activityLog } from './runlog.mjs';
+import { activityLog, awake, fileOf } from './runlog.mjs';
 import { fixedClock, started, stopSidecar, ticks, waitUntil } from './runclock.mjs';
 import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfiles.mjs'; // round 3, item 4: the shared settings helper
 
@@ -137,8 +137,11 @@ const page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o
 const shownText = (from) => page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('');
 const asks = (from) => page(from).filter((m) => m.kind === 'ask' && !m.bar);
 const log = activityLog(P.records);
-const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8'));
-const blocks = () => { const c = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).calendar ?? {}, o = {}; for (const a of c.actions ?? []) o[a.todo] = { start: a.start, minutes: a.minutes }; for (const [id, l] of Object.entries(c.links ?? {})) if (l.local?.start != null) o[id] = { start: l.local.start, minutes: l.local.minutes }; return o; };
+// The follow-ups' review (the owner, 2026-12-09): memory.json and state.json read through fileOf, as whole JSON only.
+const memOf = fileOf(() => fs.readFileSync(memFile, 'utf8'), 'memory.json'), stateOf = fileOf(() => fs.readFileSync(path.join(dir, 'state.json'), 'utf8'), 'state.json');
+const mem = () => memOf.json(() => true, 'memory.json read whole');
+const blocksOf = (s) => { const c = s.calendar ?? {}, o = {}; for (const a of c.actions ?? []) o[a.todo] = { start: a.start, minutes: a.minutes }; for (const [id, l] of Object.entries(c.links ?? {})) if (l.local?.start != null) o[id] = { start: l.local.start, minutes: l.local.minutes }; return o; };
+const blocks = async () => blocksOf(await stateOf.json(() => true, 'state.json read whole'));
 const waitFor = (ok, ms, what) => log.waitFor(ok, ms, what);
 const hm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 async function typed(text) {
@@ -150,8 +153,8 @@ async function typed(text) {
 }
 /** A yes to the question that shows a change Claude chose, when there is one (round 2, item 7's last part). */
 async function yesWhileAsked(from, until, ms) {
-  const t0 = Date.now();
-  await waitUntil(() => { for (const q of asks(from)) if (!q.done) { q.done = true; tell({ type: 'answer', id: q.id, text: 'yes' }); } return until() || Date.now() - t0 > ms; }, ms + 1000, 'the change');
+  const spent = awake();
+  await waitUntil(async () => { for (const q of asks(from)) if (!q.done) { q.done = true; tell({ type: 'answer', id: q.id, text: 'yes' }); } return (await until()) || spent() > ms; }, ms + 1000, 'the change');
 }
 let timer = null;
 try {
@@ -162,10 +165,10 @@ try {
   let from = await typed('Could you find an hour tomorrow at 3 for the grant report draft, it is urgent');
   await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
   assert.equal(asks(from)[0].placeholder.split('\n')[0], 'Book "Grant report draft" tomorrow at 15:00 for 1 hour?', 'shown first, with code\'s times');
-  assert.equal(blocks().c_gr, undefined, 'nothing saved before the yes');
-  await yesWhileAsked(from, () => !!blocks().c_gr, 10_000);
-  assert.ok(blocks().c_gr, 'booked');
-  assert.deepEqual([hm(blocks().c_gr.start), blocks().c_gr.minutes], ['15:00', 60], 'at 3, for an hour: his words, not the model\'s 14:00 for 90 minutes');
+  assert.equal((await blocks()).c_gr, undefined, 'nothing saved before the yes');
+  await yesWhileAsked(from, async () => !!(await blocks()).c_gr, 10_000);
+  assert.ok((await blocks()).c_gr, 'booked');
+  assert.deepEqual([hm((await blocks()).c_gr.start), (await blocks()).c_gr.minutes], ['15:00', 60], 'at 3, for an hour: his words, not the model\'s 14:00 for 90 minutes');
   await log.has(/ model_change \{"tool":"schedule_block","how":"run","placed":\["date","start","minutes"\],"kept":\[\],"args":\{"todo":"c_gr","date":"tomorrow","start":"15:00","minutes":60\}\}/);
   await waitFor((t) => / one_call \{"tool":"schedule_block","ended":true\}/.test(t), 8000, 'ended by code\'s line');
   assert.equal(anthropic.bodies.length, 1, 'one model call: code words the line');
@@ -173,15 +176,15 @@ try {
 
   // ---- a reminder: its kind and due time from his words
   from = await typed('I need to call the bank, remind me at 4.');
-  await yesWhileAsked(from, () => mem().commitments.some((c) => /bank/i.test(c.text)), 10_000);
-  { const c = mem().commitments.find((x) => /bank/i.test(x.text)); assert.equal(c.kind, 'reminder'); assert.equal(hm(c.due), '16:00'); assert.ok(c.due > clock.now() && c.due - clock.now() < 864e5, 'the next 16:00, not the model\'s 2030'); }
+  await yesWhileAsked(from, async () => (await mem()).commitments.some((c) => /bank/i.test(c.text)), 10_000);
+  { const c = (await mem()).commitments.find((x) => /bank/i.test(x.text)); assert.equal(c.kind, 'reminder'); assert.equal(hm(c.due), '16:00'); assert.ok(c.due > clock.now() && c.due - clock.now() < 864e5, 'the next 16:00, not the model\'s 2030'); }
   await log.settled();
 
   // ---- two changes in one turn: neither runs; code's line
   const n3 = anthropic.bodies.length;
   from = await typed('Book the thesis chapter 2 and the budget review tomorrow morning, an hour each.');
   await waitFor(() => /One change at a time, please\./.test(shownText(from)), 10_000, 'one at a time');
-  assert.equal(blocks().c_th, undefined); assert.equal(blocks().c_bu, undefined);
+  assert.equal((await blocks()).c_th, undefined); assert.equal((await blocks()).c_bu, undefined);
   await log.has(/ model_change \{"tool":"schedule_block","how":"one"\}/);
   assert.equal(anthropic.bodies.length, n3 + 1, 'the request ended there');
   await log.settled();
@@ -189,8 +192,8 @@ try {
   // ---- a change with a read in the same turn: the change's line ends the request
   const n4 = anthropic.bodies.length;
   from = await typed('Tell me what else is open, and push the grant report draft to 4 pm.');
-  await yesWhileAsked(from, () => hm(blocks().c_gr?.start ?? 0) === '16:00', 10_000);
-  assert.equal(hm(blocks().c_gr.start), '16:00');
+  await yesWhileAsked(from, async () => hm((await blocks()).c_gr?.start ?? 0) === '16:00', 10_000);
+  assert.equal(hm((await blocks()).c_gr.start), '16:00');
   await waitFor((t) => / one_call \{"tool":"move_block","ended":true\}/.test(t), 8000, 'ended by code\'s line');
   await log.settled();
   assert.equal(anthropic.bodies.length, n4 + 1, 'no second model call');
@@ -201,7 +204,7 @@ try {
   await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
   tell({ type: 'answer', id: asks(from)[0].id, text: 'no' });
   await waitFor(() => /Nothing was changed\./.test(shownText(from)), 10_000, 'nothing changed');
-  assert.equal(hm(blocks().c_gr.start), '16:00', 'not moved');
+  assert.equal(hm((await blocks()).c_gr.start), '16:00', 'not moved');
   await log.has(/ model_change \{"tool":"schedule_block","how":"declined",/);
   await log.settled();
   assert.equal(anthropic.bodies.length, n5 + 1, 'no second model call');
@@ -211,14 +214,14 @@ try {
   const n5b = anthropic.bodies.length;
   from = await typed('Could you find an hour tomorrow at 3 for the grant report draft, it is urgent');
   await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
-  const t5b = Date.now();
+  const t5b = awake();
   await typed('the other one');
   await log.has(/ bubble_answer \{"by":"dropped"\}/, 'closed by typed words that were not its answer');
   await log.has(/ model_change \{"tool":"schedule_block","how":"unanswered",/);
   await waitFor(() => anthropic.bodies.length === n5b + 2, 10_000, 'the words went on as a request');
-  assert.ok(Date.now() - t5b < 15_000, 'at once, not after the question\'s time');
+  assert.ok(t5b() < 15_000, 'at once, not after the question\'s time');
   assert.match(anthropic.bodies.at(-1), /the other one/);
-  assert.equal(hm(blocks().c_gr.start), '16:00', 'not moved');
+  assert.equal(hm((await blocks()).c_gr.start), '16:00', 'not moved');
   assert.doesNotMatch(await log.settled(), / model_change \{"tool":"schedule_block","how":"timedOut"/);
   await log.settled();
 
@@ -227,8 +230,8 @@ try {
   await log.settled();
   const n6 = anthropic.bodies.length;
   from = await typed('Could you find two hours on Friday at 10 for the thesis chapter 2, it matters');
-  await waitFor(() => !!blocks().c_th, 10_000, 'booked at once');
-  assert.deepEqual([hm(blocks().c_th.start), blocks().c_th.minutes], ['10:00', 120], 'his times, not the model\'s');
+  await stateOf.json((x) => !!blocksOf(x).c_th, 'booked at once');
+  assert.deepEqual([hm((await blocks()).c_th.start), (await blocks()).c_th.minutes], ['10:00', 120], 'his times, not the model\'s');
   assert.equal(asks(from).length, 0, 'no yes asked');
   await log.has(/ model_change \{"tool":"schedule_block","how":"run","asked":false,"placed":\["date","start","minutes"\]/);
   await waitFor((t) => (t.match(/ one_call \{"tool":"schedule_block","ended":true\}/g) ?? []).length >= 2, 8000, 'ended by code\'s line');
@@ -251,8 +254,8 @@ try {
   asks(from)[0].done = true; tell({ type: 'answer', id: asks(from)[0].id, text: 'yes' }); // the first button: at 5
   await waitFor(() => asks(from).length > 1, 10_000, 'then the yes');
   assert.match(asks(from)[1].placeholder, /^Move the block for "Grant report draft" to 17:00\?/);
-  await yesWhileAsked(from, () => hm(blocks().c_gr?.start ?? 0) === '17:00', 10_000);
-  assert.equal(hm(blocks().c_gr.start), '17:00', 'at 5: 17:00, not 5 minutes'); assert.equal(blocks().c_gr.minutes, 60, 'its length as it was');
+  await yesWhileAsked(from, async () => hm((await blocks()).c_gr?.start ?? 0) === '17:00', 10_000);
+  assert.equal(hm((await blocks()).c_gr.start), '17:00', 'at 5: 17:00, not 5 minutes'); assert.equal((await blocks()).c_gr.minutes, 60, 'its length as it was');
   await log.has(/ bare_number \{"answer":"at"\}/);
   await log.settled();
   // two new entries in one turn: one question, both titles and times, saved on one yes, code's line, one model call
@@ -261,8 +264,8 @@ try {
   await waitFor(() => asks(from).length > 0, 10_000, 'the one question');
   assert.equal(asks(from).length, 1, 'one question for both');
   assert.match(asks(from)[0].placeholder, /^Save both\?\n- Add the to-do "Talk at the institute", due on Tuesday 8 January\n- Add the to-do "Grant due", due on Friday 11 January\n/);
-  await yesWhileAsked(from, () => mem().commitments.filter((c) => /Talk at the institute|Grant due/.test(c.text)).length === 2, 10_000);
-  assert.equal(mem().commitments.filter((c) => /Talk at the institute|Grant due/.test(c.text)).length, 2, 'both saved');
+  await yesWhileAsked(from, async () => (await mem()).commitments.filter((c) => /Talk at the institute|Grant due/.test(c.text)).length === 2, 10_000);
+  assert.equal((await mem()).commitments.filter((c) => /Talk at the institute|Grant due/.test(c.text)).length, 2, 'both saved');
   await waitFor(() => /Saved: "Talk at the institute"[^"]*Saved: "Grant due"/.test(shownText(from)), 10_000, 'one line for both');
   await log.settled();
   assert.equal(anthropic.bodies.length, n8 + 1, 'no second model call');
@@ -270,7 +273,7 @@ try {
   // a title in place of the id: code finds the to-do, its line ends the request
   const n9 = anthropic.bodies.length;
   from = await typed('That thesis thing is now due on Monday.');
-  await yesWhileAsked(from, () => /"Thesis chapter 2" is now due/.test(shownText(from)), 10_000);
+  await yesWhileAsked(from, async () => /"Thesis chapter 2" is now due/.test(shownText(from)), 10_000);
   assert.match(shownText(from), /"Thesis chapter 2" is now due/, 'code\'s line'); await log.settled();
   assert.equal(anthropic.bodies.length, n9 + 1, 'no second model call');
   // code's question with the stored title's capitals
@@ -285,7 +288,7 @@ try {
   from = await typed('Put the budget thing back on the calendar on Friday at 2.');
   await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
   await waitFor(() => /No answer, so nothing was changed\./.test(shownText(from)), 45_000, 'its time ran out');
-  assert.equal(blocks().c_bu, undefined, 'nothing saved');
+  assert.equal((await blocks()).c_bu, undefined, 'nothing saved');
   await log.has(/ model_change \{"tool":"schedule_block","how":"timedOut",/); await log.has(/ bubble_answer \{"by":"time"\}/);
   await log.settled();
   assert.equal(anthropic.bodies.length, n10 + 1, 'the request ended');

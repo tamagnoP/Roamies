@@ -109,9 +109,11 @@ import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, 
 import { WHICH_QUESTION, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
 import { codeRequest, createLiteRunner, shapeReplay, shapeRequest } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
-import { looseName, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
+import { createMentions, nameNote, referTo, thirdLevel, WHICH_ONE } from './mentioned.mjs';
+import { installedAppNames, nearInstalled } from './installedapps.mjs'; // guarantee 2, the owner, 2026-12-10 // follow-ups (the owner, 2026-12-09, item 3): what was just mentioned
+import { looseName, nearTitles, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
 import { ROW_OF_MEANING, TODO_ARGS, byTitle, countDays, countUse, doesOf, measureTools, toolsSnapshot } from './catalogue.mjs'; // Local-only build (round 2, item 2): the tool catalogue
-import { ACTIONS as MEANING_ACTIONS, ACTION_OF_TOOL, LEARN, addWording, learnable, understand, usedWording, wordingKey } from './meaning.mjs'; // Local-only build (the owner's second queue, item 5, 39a): understanding what he means // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
+import { ACTIONS as MEANING_ACTIONS, ACTION_OF_TOOL, LEARN, addWording, isMissionControl, learnable, understand, usedWording, wordingKey } from './meaning.mjs'; // Local-only build (the owner's second queue, item 5, 39a): understanding what he means // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
 
 console.log = console.info = (...a) => console.error(...a);
 const send = (o) => process.stdout.write(JSON.stringify(o) + '\n');
@@ -153,8 +155,16 @@ function standCatch(msg) {
   if (msg.kind === 'say' && typeof msg.text === 'string' && msg.text.trim()) { queue.hold({ kind: 'caught', text: String(msg.text).slice(0, 2000), mood: typeof msg.mood === 'string' ? msg.mood : null }, 'stood'); logLine('stand_down_caught', { kind: 'say', chars: msg.text.length }); }
   return true;
 }
+// Follow-ups (the owner, 2026-12-09, item 3): the to-dos Jarvis names or shows, kept by id in memory only, for "that one",
+// "the first one" and the like in his next request (mentioned.mjs). Each line shown is read for whole titles here.
+const mentions = createMentions({ minutes: () => { try { return settingsNow().limits.mentionedMinutes; } catch { return 0; } } });
+function mentionItems() {
+  try { return [...openCommitments().map((c) => ({ id: c.id, title: c.text, ...(c.private ? { private: true } : {}) })), ...(() => { try { return cal.droppedOpen().map((d) => ({ id: d.id, title: d.title })); } catch { return []; } })()]; } catch { return []; }
+}
+function noteMentioned(text) { try { if (typeof text === 'string' && text.trim()) mentions.saw(text, mentionItems(), privateMode()); } catch { /* not ready yet */ } }
 const ui = (msg) => {
   if (standCatch(msg)) return;
+  if (msg.kind === 'say') noteMentioned(msg.text);
   if (msg.kind === 'speech') {
     if (micWindow && !msg.stop) { heldSpeech.push(msg); return; }
     if (msg.stop) { send({ type: 'onboard', msg }); return send({ type: 'ui', msg }); }
@@ -181,7 +191,7 @@ function saidLine(id, text, neutral) {
   const t = Date.now(), sp = heardLines.spoken;
   heardLines.spoken = sp?.id === id && !!sp.neutral === !!neutral ? { ...sp, text: `${sp.text} ${text}`.slice(-600), at: t } : { id, text: String(text).slice(0, 600), at: t, neutral: !!neutral };
 }
-const heardWords = (text, typed) => { if (typeof text === 'string' && text.trim()) heardLines.words = { text: text.trim().slice(0, 300), at: Date.now(), typed: !!typed }; };
+const heardWords = (text, typed) => { if (typeof text === 'string' && text.trim()) { heardLines.words = { text: text.trim().slice(0, 300), at: Date.now(), typed: !!typed }; mentions.turn(); } }; // follow-ups (2026-12-09, item 3): his words, typed or said, start his next request for what was just mentioned
 const ob = (msg) => send({ type: 'onboard', msg });
 // Local-only build (feature 21a): the persona, as settings/voice-and-persona.json has it now, and the form of address on a line worded
 // by the app (persona.mjs). say() is such a line; sayAsIs() is for text that isn't the app's own (pi's reply).
@@ -630,13 +640,13 @@ async function rateLocal() {
   })();
 }
 /** "use Claude", "use Venice", "use the local model": confirmed aloud, whatever it did. */
-function useModel(want) {
+function useModel(want, said = '') {
   const c = choiceOr();
   if (!c) return;
   const entry = pickFor(want, c.models, c.entry);
   if (!entry) { logLine('model_refused', { by: 'phrase', why: 'unlisted' }); aloud(want === 'local' ? 'The local model isn\'t among the models in settings/models.json (models.choices), so nothing changed.' : want === 'venice' ? 'No Venice model is among the models in settings/models.json (models.choices), so nothing changed.' : 'No Claude model is among the models in settings/models.json (models.choices), so nothing changed.', 'concerned'); return; }
   const line = chooseModel(entry, 'phrase');
-  if (line) aloud(line, 'happy');
+  if (line) { codeExchange(said, line); aloud(line, 'happy'); } // follow-ups, item 2: in the history of the route chosen now
 }
 /** Anthropic's credential for `model`. Refused when it carries an address other than Anthropic's API or a server on
  *  this Mac (addressAllowed), so a hand-edited auth.json can't send the conversation anywhere else. */
@@ -1114,7 +1124,7 @@ function itLevels(items) {
   const by = new Map(items.map((i) => [i.id, i])), t = Date.now(), near = DONE_IT_MINUTES * 60_000, pick = (ids) => ids.map((id) => by.get(id)).filter(Boolean);
   const checked = lastCheckIn && t - lastCheckIn.at <= near ? [lastCheckIn.id] : [];
   const blocks = Object.entries(tryv(() => cal.blocks(), {}) ?? {}).filter(([, b]) => b && !b.kept && Number.isFinite(b.start) && b.start <= t && t - (b.start + (b.minutes ?? 0) * 60_000) <= near).map(([id]) => id);
-  return [pick(checked), pick(blocks), pick(todoTouched.seq === reqSeq ? todoTouched.ids : [])];
+  return [pick(checked), pick(blocks), pick(thirdLevel(todoTouched.seq === reqSeq ? todoTouched.ids : [], mentions.list(tryv(() => privateMode(), false))))]; // follow-ups, item 3: else what was just mentioned
 }
 /** His words, when they are the done words: dealt with here, and true. Otherwise false (they go on as before). */
 function doneAsked(text, byVoice) {
@@ -1126,10 +1136,10 @@ function doneAsked(text, byVoice) {
   if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
   logLine('done_by_code', { how: d.it ? 'it' : d.near ? 'near' : 'title', asked: !!target.which });
   codeUsed('update_commitment');
-  doneByCode(target).catch((e) => { console.error('done by code', e?.name ?? 'error'); aloud(sir('That couldn\'t be marked done; nothing was changed.'), 'concerned'); flow.settle(); });
+  doneByCode(target, text).catch((e) => { console.error('done by code', e?.name ?? 'error'); aloud(sir('That couldn\'t be marked done; nothing was changed.'), 'concerned'); flow.settle(); });
   return true;
 }
-async function doneByCode(target) {
+async function doneByCode(target, said = '') {
   let t = target;
   if (t.which) {
     const q = t.near ? nearQuestion(t.which) : whichQuestion(t.which), rows = t.which.map((x) => ({ name: x.title }));
@@ -1137,15 +1147,17 @@ async function doneByCode(target) {
     // The owner, 2026-11-29: a last button, "None of these", changes nothing and ends the exchange.
     try { a = await answers.ask({ placeholder: q, spoken: q, choices: whichChoices(t.which), clicks: [...t.which.map((x, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: t.near && t.which.length === 1 ? '"yes" or "no"' : '"the first", its name, or "none of these"', limit: true, parse: (s) => (isWhichNone(s, standPhrase()[1]) ? { kind: 'none' } : pickRow(s, rows, { persona: personaName() })) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; if (e.timedOut) { logLine('done_which', { picked: false, by: 'time' }); aloud(sir(NO_ANSWER), 'concerned'); flow.settle(); return; } }
     logLine('done_which', { picked: a?.kind === 'pick', ...(a?.kind === 'none' ? { none: true } : {}) });
-    if (a?.kind === 'none') { flow.endNow('none'); return; } // nothing is changed, nothing said
-    if (a?.kind !== 'pick') { flow.settle(); return; } // no answer: nothing is changed
+    if (a?.kind === 'none') { codeExchange(said, `${q} Nothing was marked done.`); flow.endNow('none'); return; } // nothing is changed, nothing said
+    if (a?.kind !== 'pick') { codeExchange(said, `${q} Nothing was marked done.`); flow.settle(); return; } // no answer: nothing is changed
     t = t.which[a.row];
   }
   const linked = !!tryv(() => cal.state().links?.[t.id], null);
   await markDone(t.id); // as a check-in's "Done": a block still to come is freed first, then Super Productivity follows
   noteCodeDid('update_commitment', { id: t.id, status: 'done' }); // the owner, 2026-12-04
   const r = linked ? await cal.sync('change').catch(() => ({ ok: false })) : null;
-  aloud(doneLine(t.title, !linked ? 'only' : r?.ok ? 'both' : 'here'), 'happy');
+  const line = doneLine(t.title, !linked ? 'only' : r?.ok ? 'both' : 'here');
+  codeExchange(said, line); // follow-ups, item 2
+  aloud(line, 'happy');
   flow.settle();
 }
 // The owner, 2026-11-28 21:26: two tools with no arguments, so a misheard or unusual wording still ends in the thing
@@ -1187,6 +1199,56 @@ const forgetTool = createForget({
   heard: () => ownWords, ask: (o) => askInRequest(o), show: (t) => shown(t, personaNow()?.address), log: (kind, data) => logLine(kind, data), userName,
 });
 tools.splice(0, tools.length, ...gateTools(cal.wrap(guard.wrap(tools)), pi, [...notes.tools, ...files.tools, ...cal.tools, ...flow.tools, ...handover.tools, ...PHRASE_TOOLS], { forgetFact: forgetTool, missionControl: (...a) => PHRASE_TOOLS.find((t) => t.name === 'open_mission_control').execute(...a) })); // Local-only build: cal, flow, the open items (feature 18), the file tools (feature 14); the owner, 2026-11-28 21:26: stand down and Mission Control
+// Follow-ups (the owner, 2026-12-09, item 5): an app's name heard nearly right ("supper productivity"). When open finds
+// no app of the name he said, code compares it with the apps it knows (the near words rule, hearing.mjs nearTitle): the
+// apps he has opened through Jarvis (state.json appsOpened, the newest 30) and Super Productivity. Exactly one near:
+// "Did you mean …?", yes or no; several: "Which one?". An exact name opens as before, and only the app he named is ever
+// the target. Each app opened goes into appsOpened (its name only), and from there into the hearing word list.
+const APPS_KEPT = 30, KNOWN_APPS = ['Super Productivity'];
+const appsOpened = () => tryv(() => (Array.isArray(readState(DIR).appsOpened) ? readState(DIR).appsOpened.filter((x) => typeof x === 'string' && x.trim()) : []), []);
+function appOpened(name) {
+  const n = String(name ?? '').replace(/\s+/g, ' ').trim();
+  if (!n || n.length > 60 || /[/\\:]/.test(n) || isMissionControl(n)) return;
+  try { const st = readState(DIR), was = appsOpened(); writeState(DIR, { ...st, appsOpened: [n, ...was.filter((x) => x.toLowerCase() !== n.toLowerCase())].slice(0, APPS_KEPT) }); } catch (e) { console.error('apps opened', e?.name ?? 'error'); }
+}
+const nearApps = (heard) => { const known = [...new Map([...appsOpened(), ...KNOWN_APPS].map((n) => [n.toLowerCase(), n])).values()]; return nearTitles(heard, known.map((n) => ({ id: n, title: n }))).map((x) => x.title); };
+// The owner, 2026-12-10 (guarantee 2): when none of those is near, the installed applications' names
+// (installedapps.mjs), read by code only then, only when his own words in this request name the app, kept in this
+// call only: never written, logged, sent to a model, listed unasked or put on the hearing word list (an app picked
+// from them isn't added to appsOpened).
+const OPENED_PICK = 'Opened it.';
+let appWords = ''; // his words in this request (typed or spoken), '' for a briefing, a check-in or the app's own
+const nearOf = (heard, names) => nearTitles(heard, names.map((n) => ({ id: n, title: n }))).map((x) => x.title);
+async function askApp(near, installed = false) {
+  const rows = near.map((n) => ({ id: n, title: n }));
+  if (near.length === 1) {
+    const q = `Did you mean ${near[0]}?`;
+    let a = null;
+    try { a = await askInRequest({ placeholder: q, spoken: q, choices: ['Yes', 'No'], limit: true }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    logLine('app_near', { asked: 1, yes: a === 'yes', ...(installed ? { installed: true } : {}) });
+    return a === 'yes' ? near[0] : null;
+  }
+  let a = null;
+  try { a = await askInRequest({ placeholder: WHICH_ONE, spoken: WHICH_ONE, choices: [...near, 'Never mind'], clicks: [...near.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "never mind"', parse: (x) => whichAnswer(x, rows), limit: true }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+  const row = a?.kind === 'pick' ? a.row : typeof a === 'string' ? near.findIndex((n) => n.toLowerCase() === a.toLowerCase()) : -1;
+  logLine('app_near', { asked: near.length, picked: row >= 0, ...(installed ? { installed: true } : {}) });
+  return row >= 0 ? near[row] : null;
+}
+tools.splice(0, tools.length, ...tools.map((t) => (t.name !== 'open' ? t : { ...t, execute: async (args, ...rest) => {
+  try { const out = await t.execute(args, ...rest); appOpened(args?.target); return out; } catch (e) {
+    if (!/^There's no app called /.test(String(e?.message ?? ''))) throw e;
+    const heard = String(args?.target ?? '').trim(), known = nearApps(heard);
+    const near = known.length ? known : await nearInstalled(heard, appWords, { names: () => installedAppNames({ home: HOME }), near: nearOf });
+    if (!near.length) throw e;
+    const installed = !known.length;
+    const pick = await askApp(near, installed);
+    if (!pick) return `"${heard}" isn't an app here, so nothing was opened.`;
+    const out = await t.execute({ ...args, target: pick }, ...rest);
+    if (installed) return OPENED_PICK; // its name goes to no model, in the result or the history
+    appOpened(pick);
+    return out;
+  }
+} })));
 // The owner, 2026-11-28 21:26: which to-dos a request's tools named or made, for "tick it off" after it (doneAsked).
 const TOUCHING = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority']);
 tools.splice(0, tools.length, ...tools.map((t) => (!TOUCHING.has(t.name) ? t : { ...t, execute: async (args, ...rest) => {
@@ -1410,8 +1472,8 @@ let piStood = false; // pi was stopped by stand down: its "Stopped pi." waits fo
 /** "bring up Mission Control" / "close Mission Control", said or typed alone: the shell opens or closes the window. */
 function missionPhrase(text, by) {
   const fill = standPhrase()[1];
-  if (isMissionOpen(text, fill)) { logLine('mission_phrase', { open: true, by }); send({ type: 'mission_show' }); return true; }
-  if (isMissionClose(text, fill)) { logLine('mission_phrase', { open: false, by }); send({ type: 'mission_hide' }); return true; }
+  if (isMissionOpen(text, fill)) { logLine('mission_phrase', { open: true, by }); codeExchange(text, 'Mission Control is open.'); send({ type: 'mission_show' }); return true; } // follow-ups, item 2
+  if (isMissionClose(text, fill)) { logLine('mission_phrase', { open: false, by }); codeExchange(text, 'Mission Control is closed.'); send({ type: 'mission_hide' }); return true; }
   return false;
 }
 // Local-only build (feature 44): "we have company" and "we're alone again", said or typed alone (company.mjs): matched
@@ -1799,7 +1861,7 @@ function meaningTaken(text, byVoice, alts = []) {
   if (m.wording) { setWordings(usedWording(wordingsNow(), m.wording.id)); logLine('wording_used', { action: m.action }); }
   if (byVoice) ui({ kind: 'heard' });
   if (m.action === 'wake') wakeAsked(byVoice);
-  else if (m.action === 'missionOpen' || m.action === 'missionClose') { const open = m.action === 'missionOpen'; logLine('mission_phrase', { open, by: byVoice ? 'voice' : 'typed' }); send({ type: open ? 'mission_show' : 'mission_hide' }); }
+  else if (m.action === 'missionOpen' || m.action === 'missionClose') { const open = m.action === 'missionOpen'; logLine('mission_phrase', { open, by: byVoice ? 'voice' : 'typed' }); codeExchange(text, open ? 'Mission Control is open.' : 'Mission Control is closed.'); send({ type: open ? 'mission_show' : 'mission_hide' }); }
   else actionDone(m.action, byVoice);
   return true;
 }
@@ -2222,11 +2284,11 @@ async function askPiece(text, m, byVoice, logKind = 'piece_answer') {
   let late = false;
   try { a = await answers.ask({ placeholder: m.question, spoken: m.question, choices: m.choices, clicks: m.clicks, hint: m.hint, parse: m.parse, limit: true }, ctl.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; if (e.dropped) { logLine('piece_dropped', {}); return; } } finally { pieceOpen = false; if (pieceCtl === ctl) pieceCtl = null; }
   if (ctl.signal.aborted) return; // dropped for what he typed, which goes on as his request
-  if (late) { logLine(logKind, { by: 'time' }); aloud(sir(NO_ANSWER), 'concerned'); flow.settle(); return; } // the owner, 2026-12-05
+  if (late) { logLine(logKind, { by: 'time' }); codeExchange(text, `${m.question} ${NO_ANSWER}`); aloud(sir(NO_ANSWER), 'concerned'); flow.settle(); return; } // the owner, 2026-12-05
   logLine(logKind, { by: a?.kind ?? 'nobody', ...(logKind !== 'piece_answer' && a?.kind === 'pick' ? { row: a.row } : {}) });
-  if (a?.kind === 'none') { flow.endNow('none'); return; } // nothing is changed, nothing said
+  if (a?.kind === 'none') { codeExchange(text, `${m.question} Nothing was changed.`); flow.endNow('none'); return; } // nothing is changed, nothing said; follow-ups, item 2: in the history
   const filled = m.fill(a);
-  if (!filled) { flow.settle(); return; } // no answer: nothing is changed
+  if (!filled) { codeExchange(text, `${m.question} Nothing was changed.`); flow.settle(); return; } // no answer: nothing is changed
   enqueue(filled, { interrupt: true, byVoice });
 }
 // Round 2, item 6 (the owner, 2026-12-04): which to-do, for a block moved or taken off and a due day, as the done
@@ -2242,10 +2304,10 @@ function whichAsked(text, byVoice) {
   if (!target) return false; // "it" with nothing to point at: the words go on as before
   if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
   logLine('which_by_code', { action: w.action, how: w.it ? 'it' : w.near ? 'near' : 'title', asked: !!target.which });
-  askWhich(w, target, byVoice).catch((e) => { pieceOpen = false; console.error('which', e?.name ?? 'error'); flow.settle(); });
+  askWhich(w, target, byVoice, text).catch((e) => { pieceOpen = false; console.error('which', e?.name ?? 'error'); flow.settle(); });
   return true;
 }
-async function askWhich(w, target, byVoice) {
+async function askWhich(w, target, byVoice, said = '') {
   let t = target;
   if (t.which) {
     const choices = whichLabels(t.which);
@@ -2254,15 +2316,119 @@ async function askWhich(w, target, byVoice) {
     let late = false;
     try { a = await answers.ask({ placeholder: WHICH_QUESTION, spoken: WHICH_QUESTION, choices, clicks: [...t.which.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "never mind"', parse: (s) => whichAnswer(s, t.which), limit: true }, ctl.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; } finally { pieceOpen = false; if (pieceCtl === ctl) pieceCtl = null; }
     if (ctl.signal.aborted) return;
-    if (late) { logLine('which_answer', { by: 'time' }); aloud(sir(NO_ANSWER), 'concerned'); flow.settle(); return; } // the owner, 2026-12-05
+    if (late) { logLine('which_answer', { by: 'time' }); codeExchange(said, `${WHICH_QUESTION} ${NO_ANSWER}`); aloud(sir(NO_ANSWER), 'concerned'); flow.settle(); return; } // the owner, 2026-12-05
     logLine('which_answer', { by: a?.kind ?? 'nobody' });
-    if (a?.kind === 'none') { flow.endNow('none'); return; }
-    if (a?.kind !== 'pick') { flow.settle(); return; }
+    if (a?.kind === 'none') { codeExchange(said, `${WHICH_QUESTION} Nothing was changed.`); flow.endNow('none'); return; } // follow-ups, item 2
+    if (a?.kind !== 'pick') { codeExchange(said, `${WHICH_QUESTION} Nothing was changed.`); flow.settle(); return; }
     t = t.which[a.row];
   }
   const filled = w.fill(t);
   pickedFor = { base: filled.replace(/\.$/, ''), id: t.id, ...(t.private ? { private: true } : {}) };
   if (!blockAsked(filled, byVoice, true) && !pieceAsked(filled, byVoice)) enqueue(filled, { interrupt: true, byVoice });
+}
+// Follow-ups (the owner, 2026-12-09, item 2): an exchange code answered before the route goes into the history of the
+// route answering now, as his words and code's own line (the local route while private mode is on or the local model is
+// chosen; Venice's, private titles replaced, while a Venice model is chosen). Claude keeps its note (codeNote).
+function codeExchange(said, line) {
+  try {
+    if (!String(said ?? '').trim() || !String(line ?? '').trim()) return;
+    const priv = privateMode();
+    if (priv || localChosen()) localRoute.remember({ said, reply: line, private: priv });
+    else if (veniceChosen()) veniceRoute.remember({ said, reply: line });
+  } catch { /* the settings can't be read: nothing kept */ }
+}
+// Follow-ups (the owner, 2026-12-09, item 3): what was just mentioned (mentioned.mjs). "That one", "that task", "the
+// first one", "the second", "the last one", "both", and "it" and "them" where the sentence is about a to-do, in his next
+// request within limits.mentionedMinutes and with private mode as it was: code puts the whole title in their place; the
+// sentence then goes on as complete (the done words, which to-do, a missing piece, the route). Several and his words
+// don't pick one: "Which one?" with their titles. Never for the fixed phrases, a private request, pi or "forget". → true
+// when taken.
+function mentionTaken(text, byVoice) {
+  let r = null, priv = false;
+  try {
+    if (fixedPhrase(text)) return false;
+    priv = privateMode();
+    const list = mentions.list(priv);
+    if (!list.length) return false;
+    const c = settingsNow().calendar, open = openCommitments(), b = tryv(() => cal.blocks(), {}) ?? {};
+    r = referTo(text, { list, items: mentionItems(), now: Date.now(), dayStart: c.dayStart, dayEnd: c.dayEnd, name: personaName(), fill: standPhrase()[1], blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null) });
+  } catch { return false; }
+  if (!r) return false;
+  if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
+  logLine('mentioned', { how: r.which ? 'asked' : r.texts ? 'each' : 'one', n: (r.which ?? r.ids).length }); // ids and titles never logged
+  mentionGo(text, r, byVoice, priv).catch((e) => { pieceOpen = false; console.error('mentioned', e?.name ?? 'error'); flow.settle(); });
+  return true;
+}
+async function mentionGo(said, r0, byVoice, priv) {
+  let r = r0;
+  if (r.which) {
+    const choices = whichLabels(r.which);
+    let a = null, late = false;
+    pieceOpen = true; const ctl = pieceCtl = new AbortController();
+    try { a = await answers.ask({ placeholder: WHICH_ONE, spoken: WHICH_ONE, choices, clicks: [...r.which.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "never mind"', parse: (x) => whichAnswer(x, r.which), limit: true }, ctl.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; } finally { pieceOpen = false; if (pieceCtl === ctl) pieceCtl = null; }
+    if (ctl.signal.aborted) return;
+    logLine('mentioned_answer', { by: late ? 'time' : a?.kind ?? 'nobody' });
+    if (late) { codeExchange(said, `${WHICH_ONE} ${NO_ANSWER}`); aloud(sir(NO_ANSWER), 'concerned'); flow.settle(); return; }
+    if (a?.kind !== 'pick') { codeExchange(said, `${WHICH_ONE} Nothing was changed.`); if (a?.kind === 'none') flow.endNow('none'); else flow.settle(); return; }
+    const item = r.which[a.row];
+    r = { text: r.fill(item), ids: [item.id] };
+  }
+  mentions.resolved(r.ids, priv);
+  const items = mentionItems(), isPrivate = (id) => !!items.find((i) => i.id === id)?.private, titleOf = (id) => items.find((i) => i.id === id)?.title;
+  // The follow-ups' review (the owner, 2026-12-09, item 1): the request that sends each sentence completed here names it
+  if (r.texts) r.texts.forEach((t, k) => keepNameNote(t, [titleOf(r.ids[k])]));
+  else keepNameNote(r.text, r.ids.map(titleOf));
+  if (r.texts) {
+    // "Mark them done": each marked done by code, one line. Any other change: each sentence in turn, as his request.
+    const done = r.texts.map((t) => tryv(() => doneAsk(t, { items: doneItems(), fill: standPhrase()[1] }), null));
+    if (done.every((d) => d?.id)) { await doneMany(said, done); return; }
+    const local = priv || localChosen();
+    if (!local && r.ids.some(isPrivate)) { logLine('private_unsent', { why: 'pick', route: veniceChosen() ? 'venice' : 'claude' }); aloud(`One of them is private, so it isn't sent to ${veniceChosen() ? 'Venice' : 'Claude'}. Nothing was changed.`, 'concerned'); flow.settle(); return; }
+    for (const t of r.texts) enqueue(t, { interrupt: false, byVoice });
+    return;
+  }
+  if (r.ids.length === 1) pickedFor = { base: r.text.replace(/\.$/, ''), id: r.ids[0], ...(isPrivate(r.ids[0]) ? { private: true } : {}) };
+  else if (!(priv || localChosen()) && r.ids.some(isPrivate)) { logLine('private_unsent', { why: 'pick', route: veniceChosen() ? 'venice' : 'claude' }); aloud(`One of them is private, so it isn't sent to ${veniceChosen() ? 'Venice' : 'Claude'}. Nothing was changed.`, 'concerned'); flow.settle(); return; }
+  restChain(r.text, byVoice);
+}
+// The follow-ups' review (the owner, 2026-12-09, item 1): a sentence whose words code replaced with whole titles carries,
+// in the one request that sends it (any route), code's line asking the reply to name them (mentioned.mjs nameNote).
+// Kept in memory for two minutes at most, taken once, by the sentence it was made for.
+let nameNotes = [];
+function keepNameNote(text, titles) {
+  const t = titles.filter(Boolean);
+  if (!t.length) return;
+  nameNotes = [...nameNotes.filter((n) => Date.now() - n.at < 120_000), { base: String(text).trim().replace(/[.?!]$/, ''), titles: t, at: Date.now() }].slice(-5);
+}
+function takeNameNote(text) {
+  const said = String(text ?? '').trim(), i = nameNotes.findIndex((n) => Date.now() - n.at < 120_000 && said.startsWith(n.base));
+  if (i < 0) return null;
+  const n = nameNotes[i]; nameNotes = nameNotes.filter((_, k) => k !== i);
+  return { line: nameNote(n.titles), one: n.titles.length === 1 ? n.titles[0] : null }; // one: put in front of a local reply that leaves it out (answer b)
+}
+/** His sentence, completed by code, from the done words on: as askWhich goes on after a pick. */
+function restChain(text, byVoice) {
+  if (doneAsked(text, byVoice)) return;
+  if (whichAsked(text, byVoice)) return;
+  if (!blockAsked(text, byVoice, true) && !pieceAsked(text, byVoice)) enqueue(text, { interrupt: true, byVoice });
+}
+/** Several to-dos marked done by code at once ("mark them done"), as doneByCode marks one: one line. */
+async function doneMany(said, list) {
+  const titles = [];
+  let linked = false;
+  for (const t of list) {
+    linked = linked || !!tryv(() => cal.state().links?.[t.id], null);
+    await markDone(t.id);
+    noteCodeDid('update_commitment', { id: t.id, status: 'done' });
+    titles.push(`"${String(t.title).replace(/\s+/g, ' ').trim()}"`);
+  }
+  codeUsed('update_commitment');
+  const r = linked ? await cal.sync('change').catch(() => ({ ok: false })) : null;
+  const line = `${titles.length > 2 ? `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}` : titles.join(' and ')} are done${!linked ? '' : r?.ok ? ', here and in Super Productivity' : '; Super Productivity gets them when it\'s open'}.`;
+  logLine('done_by_code', { how: 'mentioned', asked: false, n: list.length });
+  codeExchange(said, line);
+  aloud(line, 'happy');
+  flow.settle();
 }
 // The owner, 2026-12-04: "change <title> to <time>" for a to-do with a block and a due time: "The block or the
 // deadline?" with buttons (pieces.mjs, blockOrDeadline); the answer makes his sentence a move or a new deadline, which
@@ -2851,7 +3017,7 @@ function setPrivateMode(on) {
 }
 const announcer = createAnnouncer({ names: answerNames }); // addition (a): the lines name the model and where it runs
 /** "Lift the private mark from <title>": the private to-do or note of that title, by code, then a yes. */
-async function liftPrivate(title, byVoice) {
+async function liftPrivate(title, byVoice, said = '') {
   const todos = openCommitments().filter((c) => c.private).map((c) => ({ id: c.id, title: c.text, kind: 'todo' }));
   const noteList = privateNotes().map((t) => ({ id: `note:${t}`, title: t, kind: 'note' }));
   const found = matchTitle(title, [...todos, ...noteList]);
@@ -2867,20 +3033,31 @@ async function liftPrivate(title, byVoice) {
     setPrivateNotes(privateNotes().filter((t) => t !== found.title));
   }
   logLine('private_lifted', { kind: found.kind });
+  codeExchange(said, `"${found.title}" isn't private any more.`); // follow-ups, item 2
   aloud(`"${found.title}" isn't private any more.`, 'happy');
+}
+/** The follow-ups' review (the owner, 2026-12-09, item 2): a reply of the local or Venice model that ends in a question
+ *  opens the answer window as Claude's does: asked by voice, autoListenQuestions on, not a courtesy question, opened
+ *  through flow.mjs once the reply has finished playing (guarantee 8's stops). What he says in it is his next request,
+ *  to the route chosen, whose history holds the question. */
+function replyListen(asks, reply, played, route) {
+  if (!asks || !autoListenOn()) return;
+  if (courtesyQuestion(reply, personaWords())) { logLine('auto_listen_skipped', { turn: route, why: 'courtesy' }); return; }
+  if (flow.replyWindow(played)) logLine('auto_listen', { turn: route });
 }
 /** A request answered by the local model: the line saying so when it is the first after a switch, the refusal of
  *  what it can't do, its reply in a bubble tagged "local", said in an exchange started by voice. why: 'offline' or
  *  'private'. Nothing here sends anything to the provider. */
 let localLast = null;
 let localLate = false; // the owner, 2026-12-05: a question in this local request ran out of time
-async function localPrompt(text, byVoice, why, priv) {
+async function localPrompt(text, byVoice, why, priv, note = null, namedOne = null) { // namedOne: the one to-do code resolved (the owner, 2026-12-10, answer b) // note: code's line naming the to-do it resolved (the follow-ups' review, item 1)
   localLast = null; brokeDuring = null; localLate = false;
   let learnedLocal = null; // round 3, item 6: the shape this request's change teaches, offered after it
   busy = true; quiet = false; reqSeq++; flow.activity(); menu();
   controller = new AbortController();
   const ctl = controller, t0 = Date.now();
   let reply = '', mood = 'happy', answered = false; // answered: Mission Control's new look, Jarvis's track (an answer was made)
+  let asks = false; // the follow-ups' review (the owner, 2026-12-09, item 2): a spoken reply that ends in a question
   timing.sent();
   try {
     // The line saying the local model is answering comes only when it did answer (2026-11-26): a refusal by code, or a
@@ -2891,7 +3068,8 @@ async function localPrompt(text, byVoice, why, priv) {
     else {
       privateRequest = !!priv;
       const sh = shapesFor({ answer: nextAnswer, priv: !!priv }); // round 3, item 6
-      const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh }).finally(() => { privateRequest = false; });
+      if (note) logLine('name_note', { route: 'local' });
+      const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh, note, named: namedOne }).finally(() => { privateRequest = false; });
       localLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2 (a shape's: shapeAnswered)
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
@@ -2908,13 +3086,16 @@ async function localPrompt(text, byVoice, why, priv) {
       keepCard(full); // the owner, 2026-11-28 20:17
       if (byVoice || flow.spoken()) voiceLine(forVoice(full));
     }
+    asks = byVoice && answered && mood !== 'concerned' && endsWithQuestion(reply);
   } catch (e) {
     if (brokeDuring || (isSettingsProblem(e) && !ctl.signal.aborted)) refuse(brokeDuring ?? e, byVoice, 'during'); // the owner, 2026-11-28
     else if (!ctl.signal.aborted) { console.error('local request', e); ui({ kind: 'say', text: sir('The local model ran into a problem; nothing was sent.'), mood: 'concerned', tag: priv ? PRIVATE_TAG : LOCAL_TAG }); }
   } finally {
     logLine('local_done', { why, private: !!priv, ms: Date.now() - t0, answered: answered && !ctl.signal.aborted && !brokeDuring });
     busy = false; menu();
-    flow.settle(whenPlayed(speech.mark()));
+    const played = whenPlayed(speech.mark());
+    replyListen(asks && !ctl.signal.aborted && !brokeDuring, reply, played, 'local');
+    flow.settle(played);
   }
   if (learnedLocal && !ctl.signal.aborted) { const l = learnedLocal; setImmediate(() => offerShape(l)); }
   // Turn 3 (the owner, 2026-12-03): open naming Mission Control ended the request; Roamies' own window opens, as the
@@ -2928,7 +3109,7 @@ async function localPrompt(text, byVoice, why, priv) {
  *  "Venice", said in an exchange started by voice. Nothing here sends anything to Anthropic. With no answer at all
  *  (the network), the local model answers when local.whenOffline is on, as it does for Claude. */
 let veniceLast = null;
-async function venicePrompt(text, byVoice, id, kind = 'request') {
+async function venicePrompt(text, byVoice, id, kind = 'request', note = null, namedOne = null) { // note, namedOne: as localPrompt's (namedOne only for its fallback to the local route)
   veniceLast = null; brokeDuring = null; localLate = false;
   let learned = null, network = false;
   if (pickedPrivate(text)) { pickedOnly(text); logLine('private_unsent', { why: 'pick', route: 'venice' }); aloud('That to-do is private, so it isn\'t sent to Venice. Nothing was changed.', 'concerned'); flow.settle(); return; }
@@ -2936,13 +3117,15 @@ async function venicePrompt(text, byVoice, id, kind = 'request') {
   controller = new AbortController();
   const ctl = controller, t0 = Date.now(), level = thinkOnce ?? everydayLevel();
   let reply = '', mood = 'happy', first = '', answered = false; // answered: Jarvis's track (Mission Control's new look)
+  let asks = false; // the follow-ups' review, item 2: as localPrompt's
   timing.sent();
   try {
     const cant = cantOnVenice(text);
     if (cant) { reply = cant; logLine('venice_refused', { why: 'cant' }); }
     else {
       const sh = shapesFor({ answer: nextAnswer, priv: false }); // round 3, item 6
-      const out = await veniceRoute.request(text, { id, level, signal: ctl.signal, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh });
+      if (note) logLine('name_note', { route: 'venice' });
+      const out = await veniceRoute.request(text, { id, level, signal: ctl.signal, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh, note });
       veniceLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how);
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
@@ -2953,7 +3136,7 @@ async function venicePrompt(text, byVoice, id, kind = 'request') {
     if (brokeDuring) throw brokeDuring;
     if (ctl.signal.aborted) return;
     const local = tryv(() => settingsNow().local, {});
-    if (network && kind === 'request' && local.address && local.whenOffline) { logLine('switch_local', { why: 'venice' }); running = running.then(() => localPrompt(text, byVoice, 'venice-offline', false)).catch((e) => console.error('local request', e)); return; }
+    if (network && kind === 'request' && local.address && local.whenOffline) { logLine('switch_local', { why: 'venice' }); running = running.then(() => localPrompt(text, byVoice, 'venice-offline', false, note, namedOne)).catch((e) => console.error('local request', e)); return; }
     timing.firstText(); timing.replied(); timing.done({ route: 'venice', thinking: thoughtAt(venice.markOf(id), level), tools: veniceLast?.calls?.map((c) => c.name) ?? [] });
     const full = [first, reply].filter(Boolean).join(' ');
     if (full) {
@@ -2961,13 +3144,16 @@ async function venicePrompt(text, byVoice, id, kind = 'request') {
       keepCard(full);
       if (byVoice || flow.spoken()) voiceLine(forVoice(full));
     }
+    asks = byVoice && answered && mood !== 'concerned' && endsWithQuestion(reply);
   } catch (e) {
     if (brokeDuring || (isSettingsProblem(e) && !ctl.signal.aborted)) refuse(brokeDuring ?? e, byVoice, 'during');
     else if (!ctl.signal.aborted) { console.error('venice request', e?.name ?? 'error'); ui({ kind: 'say', text: sir('The request to Venice ran into a problem; nothing was sent elsewhere.'), mood: 'concerned', tag: VENICE_TAG }); }
   } finally {
     logLine('venice_done', { ms: Date.now() - t0, thinking: level, answered: answered && !ctl.signal.aborted && !brokeDuring && !(network && tryv(() => settingsNow().local.whenOffline && !!settingsNow().local.address, false)) });
     busy = false; menu();
-    flow.settle(whenPlayed(speech.mark()));
+    const played = whenPlayed(speech.mark());
+    replyListen(asks && !ctl.signal.aborted && !brokeDuring, reply, played, 'venice');
+    flow.settle(played);
   }
   if (learned && !ctl.signal.aborted) { const l = learned; setImmediate(() => offerShape(l)); }
   if (!ctl.signal.aborted && veniceLast?.action === 'open_mission_control') setImmediate(() => { logLine('mission_phrase', { open: true, by: 'tool', route: 'venice' }); send({ type: 'mission_show' }); });
@@ -3209,17 +3395,17 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (ownAsk) {
     const pa = privateAsk(text);
     if (pa?.mode || pa?.back) codeUsed('private_mode');
-    if (pa?.mode) { setPrivateMode(true); announcer.before('local', 'private'); aloud(named(PRIVATE_ON, answerNames()), 'happy'); flow.settle(); return; }
-    if (pa?.back) { const was = privateMode(); setPrivateMode(false); const line = announcer.before('claude'); aloud(was ? `${PRIVATE_OFF} ${named(BACK_AGAIN, answerNames())}` : line || named(BACK_AGAIN, answerNames()), 'happy'); flow.settle(); return; }
+    if (pa?.mode) { setPrivateMode(true); announcer.before('local', 'private'); codeExchange(text, named(PRIVATE_ON, answerNames())); aloud(named(PRIVATE_ON, answerNames()), 'happy'); flow.settle(); return; } // follow-ups (2026-12-09, item 2): codeExchange, in the local history, as private
+    if (pa?.back) { const was = privateMode(); setPrivateMode(false); const line = announcer.before('claude'); codeExchange(text, was ? `${PRIVATE_OFF} ${named(BACK_AGAIN, answerNames())}` : line || named(BACK_AGAIN, answerNames())); aloud(was ? `${PRIVATE_OFF} ${named(BACK_AGAIN, answerNames())}` : line || named(BACK_AGAIN, answerNames()), 'happy'); flow.settle(); return; }
     if (pa?.request) { privateThis = true; text = pa.request; }
     // Round 3, item 3, step 1: "use Claude", "use Venice", "use the local model", said alone, matched exactly by code.
     const use = useAsk(text, standPhrase()[1]);
-    if (use) { codeUsed('use_model'); useModel(use); flow.settle(); return; }
+    if (use) { codeUsed('use_model'); useModel(use, text); flow.settle(); return; }
     if (rateAsk(text, standPhrase()[1])) { codeUsed('rate_local'); await rateLocal(); flow.settle(); return; } // round 3, item 3, step 2
     const think = thinkAsk(text, standPhrase()[1]);
     if (think) { text = think.text; thinkPhrase = true; }
     const lift = liftAsk(text);
-    if (lift) { await liftPrivate(lift.title, byVoice); flow.settle(); return; }
+    if (lift) { await liftPrivate(lift.title, byVoice, text); flow.settle(); return; }
   }
   const local = settingsNow().local, priv = privateThis || privateMode(), mine = localChosen(), ven = veniceChosen();
   const route = ownAsk ? routeFor({ privateMode: privateMode(), privateThis, offline: offlineNow(), local, chosen: mine ? 'local' : ven ? 'venice' : 'claude' }) : priv || mine || ven || (offlineNow() && local.address && local.whenOffline) ? 'skip' : 'claude'; // round 3, item 3, step 4: an instruction of the app's isn't sent to Venice either
@@ -3229,8 +3415,10 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (route === 'none') { logLine('private_unsent', {}); aloud('Private: the local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'skip' && briefing) return localBriefing(briefing, byVoice); // answer 9: worded by the local model
   if (route === 'skip') { logLine('local_system_skipped', { kind }); return; } // an instruction for Claude while it isn't used: not sent
-  if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : mine && !offlineNow() ? 'chosen' : ven ? 'venice-offline' : 'offline', priv); }
-  if (route === 'venice') { watchdog.route(reqNow, 'local'); return venicePrompt(text, byVoice, ven, kind); } // round 3, item 3, step 4
+  appWords = ownAsk && !briefing && kind === 'request' && !String(text).startsWith('(') ? text : ''; // guarantee 2 (the owner, 2026-12-10): installed apps' names only for his own request
+  const named1 = ownAsk ? takeNameNote(text) : null, namedLine = named1 && !briefing && kind === 'request' ? named1.line : null, namedOne = namedLine ? named1.one : null; // the follow-ups' review, item 1
+  if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : mine && !offlineNow() ? 'chosen' : ven ? 'venice-offline' : 'offline', priv, namedLine, namedOne); }
+  if (route === 'venice') { watchdog.route(reqNow, 'local'); return venicePrompt(text, byVoice, ven, kind, namedLine, namedOne); } // round 3, item 3, step 4
   const privatePick = pickedPrivate(text);
   if (ownAsk && !briefing && kind === 'request' && !image && await codeDid(text, byVoice)) return; // round 2, item 6: no request
   if (ownAsk && !briefing && kind === 'request' && !image && !note && await shapeDid(text, byVoice)) return; // round 3, item 6: a learned shape, no request
@@ -3297,7 +3485,8 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     const quiz = takeQuizNote(), ended1 = takeEndedNote(), last = ownAsk && !briefing ? ended1 : null; // taken by any request: "your last request" is the one just before
     const coded1 = takeCodeNote(), coded = ownAsk && !briefing ? coded1 : null; // the owner, 2026-12-04: what code did, once
     if (coded) logLine('code_note', {});
-    const stamped = `[${stampNow()}] ${text}${quiz ? `\n(${quiz})` : ''}${last ? `\n(${last})` : ''}${coded ? `\n(${coded})` : ''}`;
+    if (namedLine) logLine('name_note', {}); // the follow-ups' review, item 1: no title logged
+    const stamped = `[${stampNow()}] ${text}${quiz ? `\n(${quiz})` : ''}${last ? `\n(${last})` : ''}${coded ? `\n(${coded})` : ''}${namedLine ? `\n${namedLine}` : ''}`;
     // An area snap rides along as an image in the same message.
     const content = image ? [{ type: 'text', text: `${stamped}\n(Attached: the area of the screen I ${note ? 'marked' : 'selected'}.${note ? ` ${note}` : ''})` }, image] : stamped;
     // Feature 34: sent masked; kept as he made it (agentPlain, for the saved conversation).
@@ -3429,6 +3618,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     autoTurn = null;
     ui({ kind: 'agent', e: stalled ? { type: 'error', message: sir(stallMessage()) } : { type: 'done' } });
     if (!stalled && !cut) keepCard(lastReply); // the owner, 2026-11-28 20:17
+    if (!stalled && !cut) noteMentioned(lastReply); // follow-ups (2026-12-09, item 3): the to-dos Claude's reply named
     if (stalled && flow.spoken()) voiceLine(stallMessage()); // a failure is said too
     estimateCut(); // round 2: a call Stop cut off on the API route (the stream may end quietly)
     const { names, ...counted } = use;
@@ -3441,7 +3631,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     estimateCut(); // round 2: a call stopped before the provider reported its tokens, estimated (API route)
     recordRequest(err); // feature 32: a request that failed went out all the same (one that failed at sign-in as its own kind)
     // Feature 23: no reply at all, and the provider can't be reached: this request goes to the local model.
-    if (ownAsk && !lastReply && !controller.signal.aborted && !stalled && isNetworkError(err) && local.address && local.whenOffline) { logLine('switch_local', { why: 'network' }); running = running.then(() => localPrompt(text, byVoice, 'offline', false)).catch((e) => console.error('local request', e)); return; }
+    if (ownAsk && !lastReply && !controller.signal.aborted && !stalled && isNetworkError(err) && local.address && local.whenOffline) { logLine('switch_local', { why: 'network' }); running = running.then(() => localPrompt(text, byVoice, 'offline', false, namedLine, namedOne)).catch((e) => console.error('local request', e)); return; }
     lastFailed = true;
     const msg = stalled ? stallMessage() : controller.signal.aborted ? 'Okay, stopping.' : friendly(err);
     const during = brokeDuring ?? (isSettingsProblem(err) && !controller.signal.aborted ? err : null);
@@ -4016,7 +4206,7 @@ const voiceConfig = () => { const m = moved(), context = voiceContext(); context
 function voiceContext() {
   try {
     const s = settingsNow();
-    return wordList({ persona: s.persona.name, owner: s.ownerName, standDown: s.standDown.phrase, projects: s.projects.map((p) => p.name), masked: maskedWords(), todos: openCommitments().map((c) => ({ text: c.text, due: c.due ?? null, private: !!c.private })), privateTitles: s.understanding.privateTitles });
+    return wordList({ persona: s.persona.name, owner: s.ownerName, standDown: s.standDown.phrase, apps: appsOpened(), projects: s.projects.map((p) => p.name), masked: maskedWords(), todos: openCommitments().map((c) => ({ text: c.text, due: c.due ?? null, private: !!c.private })), privateTitles: s.understanding.privateTitles });
   } catch { return [...new Set(['Mission Control', 'Super Productivity', ...(personaName() ? [personaName()] : [])])]; }
 }
 // Sent again when it has changed (a to-do added or done, a setting edited), checked once a minute: at most one a minute.
@@ -4153,7 +4343,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
   if (text?.trim() && pieceTyped(text)) return; // round 2, items 5 and 6: typed while code asks for a piece or a to-do: the answer, else a new request
   if (text?.trim() && !pieceOpen && answers.open()) { if (answers.taken(text)) return; answers.drop(); } // round 3, item 1: typed while a question is open: its answer, when it is one; else it closes at once and the words go on (the owner, 2026-12-06)
-  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; handoverSoon(false); foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (whichAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else if (!pieceAsked(text.trim(), false)) enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
+  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; handoverSoon(false); foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (whichAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (mentionTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else if (!pieceAsked(text.trim(), false)) enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
   if (onboarding) return;
@@ -4286,6 +4476,8 @@ async function onSpoken(heardText, area, window = null, alts = []) {
   if (!area?.file && doneAsked(text, true)) return;
   // Round 2, item 6: "move it", "take that off the calendar", a title several to-dos have: which to-do, by code.
   if (!area?.file && whichAsked(text, true)) return;
+  // Follow-ups (the owner, 2026-12-09, item 3): "that one", "the first one", "both" and the like, by what was just mentioned.
+  if (!area?.file && mentionTaken(text, true)) return;
   // Local-only build (feature 40): "where is budget.xlsx?" and the like: answered by code from Spotlight, no model asked.
   const fq = area?.file ? null : finder.ask(text, personaName());
   if (fq) { ui({ kind: 'heard' }); flow.start(); findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); return; }

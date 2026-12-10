@@ -7,7 +7,8 @@
 //   - Before the first request to a server, the warm-up doubles as the live check (localserver.mjs). A problem is a
 //     notice, and the local model is not used until the server is started again.
 //   - The model's own words never reach a tool unchecked: the runner turns a call into the real tools' arguments.
-//   - Its history is its own last local exchanges (local.historyExchanges), never the provider's conversation.
+//   - Its history is its own last local exchanges (local.historyExchanges), never the provider's conversation; the
+//     exchanges code answered before the route are in it too, as his words and code's line (remember).
 import { chat as chatOnce, localAddress, probe } from './local.mjs';
 import { stallWatch } from './agentstream.mjs';
 import { LOCAL_STALL_LINE, LOCAL_STALL_MS } from './watchdog.mjs';
@@ -65,7 +66,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     checked = { address, model, problem: r.problem, starts: server?.starts ?? 0 };
     return checked;
   }
-  async function request(said, { signal: outer, private: priv = false, only = null, onEvent = () => {}, shapes = null } = {}) { // shapes: round 3, item 6 (lite.mjs) // only: the to-do he picked by code (round 2, item 6): others with its title are left out
+  async function request(said, { signal: outer, private: priv = false, only = null, onEvent = () => {}, shapes = null, note = null, named = null } = {}) { // named: the one to-do code resolved (lite.mjs withName; the owner, 2026-12-10, answer b) // note: code's line naming the to-do it resolved (mentioned.mjs nameNote) // shapes: round 3, item 6 (lite.mjs) // only: the to-do he picked by code (round 2, item 6): others with its title are left out
     const r = await ready();
     if (r.problem) { if (r.retry) checked = null; return { problem: r.problem }; }
     // The two-minute limit (the owner, 2026-12-03): armed once the server is ready; paused while a tool runs.
@@ -95,7 +96,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     try {
       out = await liteRequest({
         chat: async (body) => { const res = await chatOnce({ address, body, signal, fetchImpl, onChunk: seen }); record({ kind: 'request', where: 'mac', provider: 'local', model: label(r.model), private: priv, ...taken(), tokens: { new: (res.usage?.prompt_tokens ?? 0) - (res.usage?.prompt_tokens_details?.cached_tokens ?? 0), cacheRead: res.usage?.prompt_tokens_details?.cached_tokens ?? 0, out: res.usage?.completion_tokens ?? 0 } }); return res; },
-        run, name: userName, model: r.model, said, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
+        run, name: userName, model: r.model, said, note, named, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
         history: history.slice(-local.historyExchanges), maxSteps: local.maxSteps, now: now(), hours, items,
         confirm: async (p) => paused(() => confirm(p)), confirmChanges: local.confirmChanges, persona: s.persona?.name ?? '', blocked: (id) => !!b?.[id], hasDue: (id) => open.some((t) => t.id === id && t.due != null), shapes,
       });
@@ -108,7 +109,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
       return { problem: NOT_ANSWERING };
     }
     watch.stop();
-    log('local_request', { ms: now() - t0, by: out.by, ...(out.shape ? { shape: true } : {}), ...(out.by === 'replaced' ? { changeClaimed: !!out.changeClaimed } : {}), calls: out.calls.map((c) => c.name), steps: out.usage.length, firstMs: out.firstMs, retries: out.noStreamRetries });
+    log('local_request', { ms: now() - t0, by: out.by, ...(out.shape ? { shape: true } : {}), ...(out.named ? { named: true } : {}), ...(out.by === 'replaced' ? { changeClaimed: !!out.changeClaimed } : {}), calls: out.calls.map((c) => c.name), steps: out.usage.length, firstMs: out.firstMs, retries: out.noStreamRetries });
     if (out.reply) history.push({ said, reply: out.reply, at: now(), private: !!priv });
     while (history.length > 20) history.shift();
     return out;
@@ -127,5 +128,8 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
   }
   /** The private exchanges not yet summarised, and the mark that they are. */
   const privateSince = (t) => history.filter((h) => h.private && h.at > t);
-  return { request, oneShot, privateSince, ready: async () => (await ready()).problem ?? '', reset: () => { checked = null; }, history: () => [...history], served: () => checked?.model ?? null }; // served: round 3, item 3, step 2
+  /** Follow-ups (the owner, 2026-12-09, item 2): an exchange code answered before the route, in the history the next
+   *  request sees: his words and code's own line. */
+  const remember = ({ said, reply, private: priv = false } = {}) => { if (!String(said ?? '').trim() || !String(reply ?? '').trim()) return; history.push({ said: String(said).trim(), reply: String(reply).trim(), at: now(), private: !!priv }); while (history.length > 20) history.shift(); };
+  return { request, oneShot, privateSince, remember, ready: async () => (await ready()).problem ?? '', reset: () => { checked = null; }, history: () => [...history], served: () => checked?.model ?? null }; // served: round 3, item 3, step 2
 }

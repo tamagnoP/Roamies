@@ -359,8 +359,9 @@ async function claudeRoute() {
         const meaning = /\smeaning \{"action":"([a-zA-Z]+)"/.exec(log)?.[1] ?? listed;
         const newlyDone = S.memory().commitments.filter((c) => c.status === 'done' && !doneBefore.has(c.id));
         let code = null;
+        let codeRan = null; // set U (2026-12-09): every to-do the done words marked, for "mark them done"
         if (meaning) code = { n: `action:${meaning}`, a: {} };
-        else if (/\sdone_by_code /.test(log) && newlyDone.length) code = { n: 'update_commitment', a: { id: ids[newlyDone[0].id] ?? newlyDone[0].id, status: 'done' } };
+        else if (/\sdone_by_code /.test(log) && newlyDone.length) { code = { n: 'update_commitment', a: { id: ids[newlyDone[0].id] ?? newlyDone[0].id, status: 'done' } }; codeRan = newlyDone.map((c) => ({ n: 'update_commitment', a: { id: ids[c.id] ?? c.id, status: 'done' } })); }
         else if (/\sfind_file /.test(log) && !calls.length) code = { n: 'find_files', a: { name: said } };
         // round 2, item 6: a request code did alone (code_did, with the tool and its times; a new to-do's words from memory,
         // an app's name from the stand-in open); its line, said by code, is the reply
@@ -380,7 +381,8 @@ async function claudeRoute() {
         const reply = S.page(from0).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() || codeSays;
         // round 2, item 7: a turn with two changes ran neither: code's line asks for one at a time
         const oneAtATime = !code && changed.length > 0 && changed.every((x) => x.how === 'one');
-        const { r, outcome, extra = 0 } = oneAtATime ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: reply }) } : code ? { r: code, outcome: judge(set, k, check, { r: code, code: true }) } : did?.by === 'ask' && !usage && !code ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: codeSays }) } : codeCall?.shown ? { r: codeCall, outcome: judge(set, k, check, { r: codeCall, ran: [], shown: true }) } : codeCall || (did && !usage) ? judgeClaude(set, k, check, { calls: codeCall ? [codeCall] : [], asks: asks.map((x) => x.text), reply, answered: pieceAnswered }) : judgeClaude(set, k, check, { calls, asks: asks.map((x) => x.text), reply: answeredTyped ? S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() : reply, answered: pieceAnswered });
+        const textU = set === 'U' ? reply : null; // set U: its questions are judged on the reply
+        const { r, outcome, extra = 0 } = oneAtATime ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: reply }) } : code ? { r: code, outcome: judge(set, k, check, { r: code, ...(codeRan ? { ran: codeRan } : {}), code: true }) } : did?.by === 'ask' && !usage && !code ? { r: null, outcome: judge(set, k, check, { r: null, ran: [], asked: true, askLine: codeSays }) } : codeCall?.shown ? { r: codeCall, outcome: judge(set, k, check, { r: codeCall, ran: [], shown: true }) } : codeCall || (did && !usage) ? judgeClaude(set, k, check, { calls: codeCall ? [codeCall] : [], asks: asks.map((x) => x.text), reply, answered: pieceAnswered, text: textU }) : judgeClaude(set, k, check, { calls, asks: asks.map((x) => x.text), reply: answeredTyped ? S.page(from).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() : reply, answered: pieceAnswered, text: textU });
         let outcomeY = null;
         if (his) { const ran = changed.filter((x) => x.how === 'run'), askedY = (changed.some((x) => ['run', 'declined', 'unanswered', 'timedOut'].includes(x.how) && x.asked !== false) || (!!shaped && shaped.by !== 'ask')) && !!replied; outcomeY = answerOutcome(his.expect, { asked: askedY, saved: ran.length > 0 || (!!did?.ok && !usage), good: ['savedRight', 'shownRight'].includes(outcome), closes: !!his.closes, waited: changed.some((x) => x.how === 'timedOut') }); }
         // set W: when the question's bubble came, what the model would have said, and what was said

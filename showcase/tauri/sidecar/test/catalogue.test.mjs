@@ -94,7 +94,8 @@ assert.deepEqual(snap.local, { tools: 14, tokens: tokensOf(LITE_TOOLS.reduce((a,
   assert.match(side, /if \(pa\?\.mode \|\| pa\?\.back\) codeUsed\('private_mode'\);/);
   assert.match(side, /if \(use\) \{ codeUsed\('use_model'\);/); // round 3, item 3, step 1
   assert.match(side, /if \(rateAsk\(text, standPhrase\(\)\[1\]\)\) \{ codeUsed\('rate_local'\);/); // round 3, item 3, step 2
-  assert.equal((side.match(/codeUsed\('/g) ?? []).length, 7);
+  assert.match(side, /codeUsed\('update_commitment'\);\n\s*const r = linked \? await cal\.sync\('change'\)[^\n]*\n\s*const line = `\$\{titles\.length/); // follow-ups (2026-12-09): "mark them done" (doneMany), several to-dos at once
+  assert.equal((side.match(/codeUsed\('/g) ?? []).length, 8);
   assert.match(mission, /lead: `[^`]*\$\{FORGET_WHERE\}`/);
   assert.doesNotMatch(mission.slice(mission.indexOf('function toolsPage'), mission.indexOf('function toolsPage') + 4000).split('\n}\n')[0], /wording_forget/, 'no Forget on the Tools page');
 }

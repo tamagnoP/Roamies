@@ -46,7 +46,13 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    the file, or he has said yes to a bubble naming exactly the files to be read. It looks up file and folder names,
    never their contents, with Spotlight in the home folder and on local external drives only when the owner's words
    in a request he typed or spoke ask where a file or folder is (`findany.mjs`, feature 40); it sends no name or path
-   to any model, and leaves out the sandbox's blocked list, its own folders and ~/Library. It starts only its own fixed
+   to any model, and leaves out the sandbox's blocked list, its own folders and ~/Library. It reads the names of the
+   applications installed on this Mac (the names of the `.app` folders in `/Applications`, `/Applications/Utilities`,
+   `/System/Applications` and `~/Applications`, and nothing inside them) only when an app the owner named in a request
+   he typed or spoke can't be found by that name, and only to ask him "Did you mean …?" with the one or few names
+   nearest to his; it reads them by code for that purpose alone, keeps them in memory for that question only, never
+   writes, logs or sends them to any model, never lists them to him unasked, and opens an app only after his yes
+   (`installedapps.mjs`; the owner, 2026-12-10). It starts only its own fixed
    helpers: the macOS voice, the hands helper (`roamies-hands`, one run per command; feature 40's `find` and `reveal`
    take their request on stdin), and the Python named in `settings/voice-and-persona.json` (`kokoro.python`) with the voice script shipped in the app, with
    text going in on a pipe only. That Python is used only if `kokoro.python` is an absolute path to an existing
@@ -190,6 +196,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/layingout.mjs` | Ours. Feature 45: laying things out: one line before each of today's blocks, the linked notes' count, their titles on the card when he says show; worded by code. |
 | `showcase/tauri/sidecar/selfcheck.mjs` | Ours. Feature 42: the self-check: what is already known about Roamies' own parts in one list, the line said unasked, "is everything all right?", the claude program's policy file (four values only). |
 | `showcase/tauri/sidecar/watchdog.mjs` | Ours (the owner, 2026-12-03). The watchdog's sidecar half: the heartbeat to the shell (kinds, ids and times, never words), the hold before git, the lines. The shell's half is `src-tauri/src/watchdog.rs`. |
+| `showcase/tauri/sidecar/mentioned.mjs` | Ours (follow-ups, 2026-12-09). What was just mentioned: the to-dos Jarvis named, by id in memory only, for "that one", "the first one", "both", "it" and "them" in his next request (`limits.mentionedMinutes`); resolved by code before any model, on all three routes. |
 | `showcase/tauri/sidecar/catalogue.mjs`, `catalogue.json` | Ours (round 2, item 2). The tool catalogue: a row per tool and per action answered by code; the use counts (`state.json` → `toolUse`), each tool's size as sent; Mission Control's Tools page. Changes nothing that is sent. |
 | `showcase/tauri/sidecar/describe.mjs` | Ours (round 2, item 3). Every tool's description, from the catalogue's full and short forms: Claude's route through `leanTools`, the local route's `LITE_TOOLS`. |
 | `showcase/tauri/sidecar/lookup.mjs` | Ours (round 2, item 3). Claude's core set (`tools.core`) and the look-up (`more_tools`, `use_tool`): the rare tools run through the same tool objects and checks; the list is fixed per conversation. |

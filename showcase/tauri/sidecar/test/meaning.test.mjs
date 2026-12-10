@@ -187,7 +187,7 @@ assert.ok(JSON.stringify(buildPage('settings', { wordings: [], learn: 'ask' }, '
 // ---- 13. the wiring
 const side = read('sidekick.mjs');
 assert.match(side, /if \(!area\?\.file && isCheckAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)+\s*if \(!area\?\.file && meaningTaken\(text, true, alts\)\) return;\n/, 'spoken: after the tables, before the done words, find and the model');
-assert.match(side, /else if \(isCheckAsk\(text\)\) checkAsked\(false\); else if \(meaningTaken\(text, false\)\) return; else if \(fq\)/, 'typed: the same');
+assert.match(side, /else if \(isCheckAsk\(text\)\) checkAsked\(false\); else if \(meaningTaken\(text, false\)\) return; else if \(mentionTaken\(text, false\)\) return; else if \(fq\)/, 'typed: the same (follow-ups, 2026-12-09: what was just mentioned after the tables)');
 assert.match(side, /const m = understand\(text, \{ alts, wordings: wordingsNow\(\), fill: standPhrase\(\)\[1\], on: u\.on, nearly: u\.nearly \}\);\n\s*if \(m && !m\.action\) logLine\('meaning_unsure', \{ why: m\.unsure \}\);/, 'logged by shape, never the words');
 assert.doesNotMatch(side, /logLine\([^)]*\balts\b/, 'the alternatives are never logged');
 assert.match(side, /onSpoken\(m\.text\.trim\(\), m\.area, m\.window \?\? null, Array\.isArray\(m\.alts\)/);

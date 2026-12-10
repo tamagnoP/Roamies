@@ -125,7 +125,7 @@ assert.match(ref, /oneCall: \{\n\s*what: /, 'shown under reference');
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   assert.match(side, /oneCall\.end\(ctx\.toolCallId, line, \{ tool: name, result: raw \}\);/);
   assert.match(side, /const quiz = takeQuizNote\(\), ended1 = takeEndedNote\(\), last = ownAsk && !briefing \? ended1 : null;/);
-  assert.match(side, /\$\{last \? `\\n\(\$\{last\}\)` : ''\}\$\{coded \? `\\n\(\$\{coded\}\)` : ''\}`;/, 'on a line of its own after his words');
+  assert.match(side, /\$\{last \? `\\n\(\$\{last\}\)` : ''\}\$\{coded \? `\\n\(\$\{coded\}\)` : ''\}\$\{namedLine \? `\\n\$\{namedLine\}` : ''\}`;/, 'on a line of its own after his words (and the follow-ups\' review\'s line naming what code resolved, 2026-12-09)');
   // the owner, 2026-12-04: what code did, for his next request: the tool, the to-do's id, the day and the times
   assert.equal(codeNote({ tool: 'schedule_block', args: { id: 'p2x7', date: 'Thursday 2026-11-26', start: '11:00', minutes: 45 } }, { who: 'Tiago' }),
     'The app\'s note on Tiago\'s last request, not Tiago\'s words: the app did it itself, without asking you: schedule_block (to-do p2x7, day Thursday 2026-11-26, start 11:00, 45 minutes). It worked.');

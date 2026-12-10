@@ -60,11 +60,11 @@ assert.equal(whichQuestion([A, B, C]), 'Which one is done: "A", "B" or "C"?');
 
 // ---- 6. where it is used: before any request, typed and spoken, on both routes; "it" from the three places
 const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
-assert.match(side, /if \(!area\?\.file && isLeftAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)*(?:\s*if \(!area\?\.file && isCheckAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)*)?(?:\s*if \(!area\?\.file && meaningTaken\(text, true, alts\)\) return;\n(?:\s*\/\/[^\n]*\n)*)?\s*if \(!area\?\.file && doneAsked\(text, true\)\) return;\n(?:\s*\/\/[^\n]*\n)*(?:\s*if \(!area\?\.file && whichAsked\(text, true\)\) return;\n(?:\s*\/\/[^\n]*\n)*)?\s*const fq = area\?\.file \? null : finder\.ask/, 'spoken: before the request is made (either route)');
+assert.match(side, /if \(!area\?\.file && isLeftAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)*(?:\s*if \(!area\?\.file && isCheckAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)*)?(?:\s*if \(!area\?\.file && meaningTaken\(text, true, alts\)\) return;\n(?:\s*\/\/[^\n]*\n)*)?\s*if \(!area\?\.file && doneAsked\(text, true\)\) return;\n(?:\s*\/\/[^\n]*\n)*(?:\s*if \(!area\?\.file && whichAsked\(text, true\)\) return;\n(?:\s*\/\/[^\n]*\n)*)?(?:\s*if \(!area\?\.file && mentionTaken\(text, true\)\) return;\n(?:\s*\/\/[^\n]*\n)*)?\s*const fq = area\?\.file \? null : finder\.ask/, 'spoken: before the request is made (either route)');
 assert.match(side, /const fq = finder\.ask\(text, personaName\(\)\); if \(doneAsked\(text, false\)\) return; (?:if \(whichAsked\(text, false\)\) return; )?if \(isReviewAsk\(text\)\)/, 'typed: the same');
 assert.match(side, /const checked = lastCheckIn && t - lastCheckIn\.at <= near \? \[lastCheckIn\.id\] : \[\];/);
 assert.match(side, /checking = true; lastCheckIn = \{ id: item\.data\?\.id, at: Date\.now\(\) \};/, 'the check-in asked is noted');
-assert.match(side, /return \[pick\(checked\), pick\(blocks\), pick\(todoTouched\.seq === reqSeq \? todoTouched\.ids : \[\]\)\];/, 'in his order');
+assert.match(side, /return \[pick\(checked\), pick\(blocks\), pick\(thirdLevel\(todoTouched\.seq === reqSeq \? todoTouched\.ids : \[\], mentions\.list\(tryv\(\(\) => privateMode\(\), false\)\)\)\)\];/, 'in his order; follow-ups (2026-12-09): the third level, else what was just mentioned');
 assert.match(side, /await markDone\(t\.id\);/, 'marked done as a check-in\'s "Done" marks it');
 assert.match(side, /const TOUCHING = new Set\(\['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority'\]\);/);
 
@@ -89,7 +89,7 @@ for (const list of [[A, B], [A, B, C]]) {
 }
 assert.match(side, /choices: whichChoices\(t\.which\), clicks: \[\.\.\.t\.which\.map\(\(x, row\) => \(\{ kind: 'pick', row \}\)\), \{ kind: 'none' \}\]/, 'the question\'s buttons');
 assert.match(side, /parse: \(s\) => \(isWhichNone\(s, standPhrase\(\)\[1\]\) \? \{ kind: 'none' \} : pickRow\(s, rows, \{ persona: personaName\(\) \}\)\)/, 'said: "none of these"');
-assert.match(side, /if \(a\?\.kind === 'none'\) \{ flow\.endNow\('none'\); return; \}[^\n]*\n\s*if \(a\?\.kind !== 'pick'\) \{ flow\.settle\(\); return; \}[^\n]*\n\s*t = t\.which\[a\.row\];/, 'None of these: nothing marked, the exchange ended');
+assert.match(side, /if \(a\?\.kind === 'none'\) \{ (?:codeExchange\(said, [^;]*\); )?flow\.endNow\('none'\); return; \}[^\n]*\n\s*if \(a\?\.kind !== 'pick'\) \{ (?:codeExchange\(said, [^;]*\); )?flow\.settle\(\); return; \}[^\n]*\n\s*t = t\.which\[a\.row\];/, 'None of these: nothing marked, the exchange ended');
 {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'which-none-')));
   const logs = [];

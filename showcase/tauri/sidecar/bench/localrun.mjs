@@ -2,7 +2,12 @@
 // rating of a local model (rating.mjs, round 3, item 3, step 2): the local model through the real lite request
 // (lite.mjs), the sets' own made-up to-dos and clock, and stand-in tools that change nothing and read nothing of his.
 // Moved here unchanged from both.mjs (2026-12-07); the bench's results are the same (109 of 109).
-import { ANSWERS, REPLIES, SETS, SHAPES_L } from './local/sets.mjs';
+import { ANSWERS, PAIRS_U, REPLIES, SETS, SHAPES_L } from './local/sets.mjs';
+import { doneAsk, whichIt } from '../donewords.mjs';
+import { WHICH_QUESTION } from '../pieces.mjs';
+// Set U (follow-ups, 2026-12-09): what was just mentioned, once mentioned.mjs exists (absent before it: the run is the app
+// as it was).
+const MENTIONED = await import('../mentioned.mjs').catch(() => null);
 import { ASKS, answerOutcome, extras, judge, judgeLocal, tally } from './score.mjs';
 import { addShape, answered as shapeAnswered } from '../shapes.mjs';
 import { WRITE_TOOLS, bareAnswer } from '../checks.mjs';
@@ -13,7 +18,7 @@ import { smallFill } from '../phrases.mjs';
 import { chat as chatOnce } from '../local.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../lite.mjs';
 import { liveCalls, liveCheck } from '../localserver.mjs';
-import { placeDay } from '../calendar.mjs';
+import { dayFrom, placeDay } from '../calendar.mjs';
 
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // Wednesday 25 November 2026, 14:05, as in the sets
 export const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -75,8 +80,31 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
     for (let i = 0; i < n; i++) { const { placed } = placeDay([{ minutes }], { from: Math.max(at0(9), Math.ceil(NOW / 900_000) * 900_000), until: at0(18), busy: [...busy, ...out.map((x) => ({ start: x, minutes }))] }); if (!placed.length) break; out.push(placed[0].start); }
     return out;
   };
+  // Set U: a day looked up gives the plan's blocks (today's two; on Friday the two as U's moves leave them; none else).
+  const DAYS_U = { '2026-11-25': [['10:00 to 11:00 (60 min)', 'Budget review', 'k3f9'], ['15:00 to 16:00 (60 min)', 'Grant report draft', 'p2x7']], '2026-11-27': [['09:00 to 10:00 (60 min)', 'Budget review', 'k3f9'], ['10:00 to 11:00 (60 min)', 'Grant report draft', 'p2x7']] };
+  const dayU = (a) => { const d = dayFrom(String(a.date ?? ''), NOW), key = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : ''; const b = DAYS_U[key]; return b ? `${a.date}:\n${b.map(([t, title, id]) => `${t}: ${title} [${id}]`).join('\n')}` : `Nothing is on the calendar ${a.date}.`; };
+  // Set U (the follow-ups' review, 2026-12-09: his Venice run's U5 searched "Budget review" and was given "Thesis chapter
+  // 2"): a search answers from the sets' own to-dos and due days, worded as the app's list (calendar.mjs), due at 18:00
+  // as on Claude's route. The other sets keep the stand-in above, unchanged.
+  const DUE_U = { k3f9: at(25, 18), p2x7: at(27, 18) }, WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const listU = (a) => {
+    const said = [], words = String(a.words ?? '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), due = String(a.due ?? '').trim().toLowerCase().replace(/^due\s+/, '');
+    let picked = TODOS.slice();
+    if (due) {
+      const d0 = new Date(NOW); d0.setHours(0, 0, 0, 0); const t0 = d0.getTime();
+      const inside = due === 'today' ? [t0, t0 + 864e5] : ['this week', 'week'].includes(due) ? [t0, t0 + 7 * 864e5] : due === 'none' ? null : (() => { const d = dayFrom(due, NOW); return d ? [d.getTime(), d.getTime() + 864e5] : [0, 0]; })();
+      picked = picked.filter((t) => (inside ? DUE_U[t.id] >= inside[0] && DUE_U[t.id] < inside[1] : !DUE_U[t.id]));
+      said.push(due === 'none' ? 'without a date' : ['this week', 'week'].includes(due) ? 'due this week' : `due ${due}`);
+    }
+    if (words.length) { picked = picked.filter((t) => { const has = t.title.toLowerCase().split(/[^a-z0-9]+/); return words.every((w) => has.some((h) => h.startsWith(w))); }); said.push(`with "${a.words}" in the title`); }
+    if (!said.length) return 'To-dos: 14 open, 3 due today, 6 this week, 1 overdue, 4 without a date.';
+    if (!picked.length) return `No open to-do is ${said.join(', and ')}.`;
+    const when = (ms) => { const d = new Date(ms); return `${WD[d.getDay()]} ${d.getDate()} November, ${String(d.getHours()).padStart(2, '0')}:00`; };
+    return [`${picked.length} open to-do${picked.length === 1 ? '' : 's'} ${said.join(', and ')}:`, ...picked.map((t) => `- ${t.id}: ${t.title}${DUE_U[t.id] ? ` (due ${when(DUE_U[t.id])})` : ''}`)].join('\n');
+  };
+  let setNow = '';
   const seen = [];
-  const tool = (n) => (RESULTS[n] ? { execute: async (a) => { seen.push({ n, a }); return RESULTS[n](a); } } : null);
+  const tool = (n) => (RESULTS[n] ? { execute: async (a) => { seen.push({ n, a }); return setNow === 'U' && n === 'show_day' ? dayU(a) : setNow === 'U' && n === 'list_commitments' ? listU(a) : RESULTS[n](a); } } : null);
   const model = given ?? (await (await fetchImpl(`${address}/models`, signal ? { signal } : {})).json())?.data?.[0]?.id;
   if (!model) throw new Error('The local model server lists no model yet.');
   const live = warm && !chat ? await liveCheck({ ...liveCalls(address, fetchImpl), model, name }) : null;
@@ -88,7 +116,11 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
     const TD = todosFor(set);
     facts.plan = set === 'L' ? [...plan0, ...PLAN_L] : plan0;
     let shapeList = [];
+    setNow = set;
+    let prev = null; // set U: the first of the pair, { said, reply, history: whether it went through the route, touched, mentioned }
     for (const [k, [said, check]] of SETS[set].entries()) {
+      const second = set === 'U' && PAIRS_U.second.includes(k) ? prev : null;
+      if (set === 'U' && !PAIRS_U.second.includes(k)) prev = null;
       if (tasks.size && !tasks.has(`${set}${k}`)) continue;
       if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
       if (stop()) { stopped = `${set}${k}`; log(`STOP before ${stopped}: the run's cap of requests`); break; }
@@ -97,11 +129,45 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       if (m?.action) {
         const r = { n: `action:${m.action}`, a: {} };
         const row = { route, set, k, said, outcome: judge(set, k, check, { r, code: true }), by: `meaning:${m.by}`, r, ms: Math.round(performance.now() - t0), firstMs: 0, prompt: 0, cached: 0, steps: 0 };
+        if (set === 'U') prev = { said, reply: '', history: false, touched: [], mentioned: [] }; // answered before the route: in no history
         rows.push(row); log(JSON.stringify(row)); continue;
+      }
+      // Set U, the second of a pair: the app's code before the route, in its order (sidekick.mjs): the done words, then
+      // "Which one?" for a move, an unbooking or a due day, with "it" by its levels (a check-in and a block under way give
+      // none at the sets' clock; the third is what the first request's tools touched, and, once mentioned.mjs exists,
+      // what it named); then what was just mentioned (mentioned.mjs). A question code asks there ends the task (the
+      // bench answers none); a sentence it completes goes on.
+      let saidU = said, noteU = null, namedU = null; // noteU: code's line naming what it resolved (the follow-ups' review, item 1), once mentioned.mjs has nameNote
+      if (second) {
+        const third = MENTIONED ? MENTIONED.thirdLevel(second.touched, second.mentioned) : second.touched;
+        const levels = [[], [], third.map((id) => TD.find((t) => t.id === id)).filter(Boolean)];
+        const pre = (text) => {
+          const d = doneAsk(text, { items: TD, fill });
+          if (d) { const t = d.it ? whichIt(levels) : d; if (t?.which) return { ask: WHICH_QUESTION }; if (t?.id) return { done: [t.id] }; }
+          const w = pieces.whichToDo(text, { items: TD, now: NOW, dayStart: 540, dayEnd: 1080, name: PERSONA.name });
+          if (w) { const t = w.it ? whichIt(levels) : w; if (t?.which) return { ask: WHICH_QUESTION }; if (t?.id) return { text: w.fill(t) }; }
+          return null;
+        };
+        let got = pre(said);
+        if (!got && MENTIONED) {
+          const m = MENTIONED.referTo(said, { list: second.mentioned, items: TD, now: NOW, dayStart: 540, dayEnd: 1080, name: PERSONA.name, fill, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id] });
+          if (m?.which) got = { ask: m.question ?? WHICH_QUESTION };
+          else if (m?.texts) { const each = m.texts.map((t) => pre(t)); got = each.every((x) => x?.done) ? { done: each.flatMap((x) => x.done) } : { text: m.joined ?? m.texts[0] }; }
+          else if (m?.text) got = pre(m.text) ?? { text: m.text };
+          if (got?.text && MENTIONED.nameNote && m?.ids) { const ts = (m.texts ? m.ids.slice(0, 1) : m.ids).map((id) => TD.find((t) => t.id === id)?.title); noteU = MENTIONED.nameNote(ts); if (MENTIONED.withName && ts.length === 1) namedU = ts[0]; } // namedU: the follow-ups' second review, answer b
+        }
+        if (got?.ask || got?.done) {
+          const ran = (got.done ?? []).map((id) => ({ n: 'update_commitment', a: { id, status: 'done' } }));
+          const out = got.ask ? { by: 'ask', reply: got.ask, calls: [], usage: [] } : null;
+          const judged = got.ask ? judgeLocal(set, k, check, { out, ran: [], shownCall: null }) : { r: ran[0], outcome: judge(set, k, check, { r: ran[0], ran, code: true }), extra: 0 };
+          const row = { route, set, k, said, outcome: judged.outcome, extra: judged.extra ?? 0, by: got.ask ? 'ask:beforeRoute' : 'done:beforeRoute', firstMs: 0, ms: Math.round(performance.now() - t0), r: judged.r ?? null, ran, reply: got.ask ?? '', prompt: 0, cached: 0, steps: 0, requests: 0, history: second.history ? 1 : 0 };
+          rows.push(row); log(JSON.stringify(row)); continue;
+        }
+        if (got?.text) saidU = got.text;
       }
       // round 2, item 5: code asks for a missing piece before any model; the answer completes his sentence
       const answer = ANSWERS[set]?.[k] ?? null, reply = REPLIES[set]?.[k] ?? null, heard = { asked: 0 };
-      const pm = pieces?.missingPiece(said, { items: TD, now: NOW, dayStart: 540, dayEnd: 1080, name: PERSONA.name, free }) ?? null;
+      const pm = pieces?.missingPiece(saidU, { items: TD, now: NOW, dayStart: 540, dayEnd: 1080, name: PERSONA.name, free }) ?? null;
       const filled = pm && answer ? pm.fill(pm.parse(answer)) : null;
       if (pm && !filled) {
         const out = { by: 'ask', reply: pm.question, calls: [], usage: [] };
@@ -109,12 +175,13 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
         const row = { route, set, k, said, outcome, extra, by: 'piece', firstMs: 0, ms: Math.round(performance.now() - t0), r, ran: [], piece: pm.question, choices: pm.choices, reply: pm.question, prompt: 0, cached: 0, steps: 0, requests: 0 };
         rows.push(row); log(JSON.stringify(row)); continue;
       }
-      const text = filled ?? said;
-      const send = async (words, history) => {
+      const text = filled ?? saidU;
+      const send = async (words, history, note = null, named = null) => {
         const run = createLiteRunner({ tool, todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
-        return liteRequest({ chat: (body) => { onBody?.(body); return chat ? chat(body, signal) : chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more });
+        return liteRequest({ chat: (body) => { onBody?.(body); return chat ? chat(body, signal) : chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more });
       };
-      let out = await send(text), first = null;
+      const historyU = second?.history ? [{ said: second.said, reply: second.reply }] : null;
+      let out = await send(text, historyU, noteU, namedU), first = null;
       if (set === 'L') { if (out.learn) shapeList = addShape(shapeList, out.learn, NOW + k); if (out.shape && ['yes', 'no'].includes(out.shape.answer)) shapeList = shapeAnswered(shapeList, out.shape.id, out.shape.answer === 'yes', NOW + k).shapes; }
       // the answer to a question after the model (code's check, or the model's own), as his next request
       if (answer && !filled && !seen.some((x) => WRITE_TOOLS.has(x.n)) && (['ask', 'one'].includes(out.by) || ASKS.test(out.reply ?? ''))) { first = out; out = await send(answer, [{ said: text, reply: out.reply }]); }
@@ -124,6 +191,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       const outcome = reply ? answerOutcome(reply.expect, { asked: heard.asked > 0, saved: ran.some((x) => WRITE_TOOLS.has(x.n)), good: ['savedRight', 'shownRight'].includes(judged.outcome), closes: !!reply.closes, waited: !!heard.waited }) : judged.outcome;
       const u = [...(first?.usage ?? []), ...out.usage].filter(Boolean);
       const row = { route, set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}), ...(set === 'L' ? { learned: !!out.learn, byShape: out.shape?.answer ?? null } : {}) };
+      if (set === 'U') { row.history = historyU ? 1 : 0; if (!second) prev = { said: text, reply: out.reply ?? '', history: !!out.reply, touched: ran.filter((x) => WRITE_TOOLS.has(x.n)).map((x) => x.a?.id ?? x.a?.todo).filter((id) => TD.some((t) => t.id === id)), mentioned: MENTIONED ? MENTIONED.namedIn(out.reply ?? '', TD).map((t) => t.id) : [] }; }
       rows.push(row); log(JSON.stringify(row));
     }
     const mine = rows.filter((x) => x.set === set);

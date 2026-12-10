@@ -3521,6 +3521,33 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   never opens and only the line about the move shows (start and the menu's Sign In…); the guide's last step says which
   model answers now, by name and where it runs, and how to change it. His answers and findings saved in
   `new-look/2026-12-09_1151_his-answers-and-two-findings.md`.
+- **2026-12-09, new-look merged into `round-2`** (`e73dfba`), after his acceptance with two corrections: "Gemma 4 E4B"
+  and "Gemma 4 E2B"; a Venice model by the name its list gives (`model_spec.name`), its id in the chooser's small line.
+- **2026-12-09, follow-ups built on `follow-ups`** (off `round-2` `e73dfba`), from his use of the new look: with Gemma
+  chosen, Jarvis forgot at once which to-do he had just named. Item 1 found that what code answers before the route
+  was in neither the local nor Venice history, and that "it" knew only a check-in, a block under way and the last
+  request's changes. Built: (2) an exchange code answers before the route goes into the history of the route answering
+  now, as his words and code's line (Venice: private titles replaced; never what the guarantees keep from a model);
+  (3) what was just mentioned (`mentioned.mjs`): the to-dos Jarvis named, by id in memory only, for "that one", "the
+  first one", "the last one", "both", and "it" and "them" about a to-do, in his next request within
+  `limits.mentionedMinutes` (5), resolved by code before any model on all three routes; several: "Which one?";
+  never across private mode, for pi, "forget" or the fixed phrases; (5) an app's name heard nearly right: "Did you mean
+  …?" against the apps he opened through Jarvis (`state.json` → `appsOpened`) and Super Productivity; those apps join
+  the hearing word list. Every installed app's name (listing /Applications) waits for his yes (guarantee 2). Bench
+  set U (pairs) written and committed before any run (`202700a`).
+- **2026-12-09, his first review of the follow-ups** (plan: `follow-ups/2026-12-09_2250_plan-after-his-answer.md`):
+  (1) code's line asking the reply to name the to-do it resolved, on all three routes; (2) a question in a local or
+  Venice reply opens the answer window, by Claude's rules; (3) `state.json` and `shapes.json` written whole
+  (`writeWhole`), `modelchanges-run` through `fileOf`; (4) the run tests' waits count only the time the Mac is awake
+  (the failures were the Mac asleep, lid closed on battery); (5) guarantee 2's sentence proposed, not built. Not
+  merged: one task worse on each bench.
+- **2026-12-10, his second review** (`follow-ups/2026-12-10_0915_his-second-answer.md`): (a) on both routes, a sentence
+  about how things are, to a request that asked for no change and with no change tool called, is no claimed change;
+  a real false claim is still replaced (tests first, both lists); "I marked it done" (a past tense with "I") is now a
+  claim on Claude's route too, and "scheduled" a change word; (b) on the local route, code puts the one to-do it
+  resolved in front of a reply that leaves it out; (c) guarantee 2's new sentence, word for word, and the look-up of
+  the installed apps' names for "Did you mean …?" (`installedapps.mjs`). Then the benches (local U and A to L, Claude
+  U and A to H, N), `test:all`, and the merge into `round-2` if nothing is worse task by task.
 
 ## 6. Still to test
 
