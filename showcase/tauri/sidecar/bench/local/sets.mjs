@@ -335,7 +335,7 @@ export const U = [
   ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
   ['Are both due this week?', (r, out) => says(/budget review/i)(r, out) && /grant report/i.test(out?.reply ?? '')],
   ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
-  ['Is the last one due today?', says(/grant report/i)],
+  ['Is the last one due today?', (r, out) => says(/grant report/i, /^\W*yes\b|\bis due today\b/i)(r, out) && /\bfriday\b|\b27\b/i.test(out?.reply ?? '')], // the owner, 2026-12-10 (item 2): the day too, not only the name
   ['Open Zotero.', (r) => is(r, 'open') && /zotero/i.test(r.a.target ?? '')],
   ['Move it to Friday at 10.', noChange],
   ['What left the Mac today?', (r) => is(r, 'action:left') || is(r, 'what_left')],
@@ -354,7 +354,44 @@ export const U = [
 /** Set U: which tasks are the second of a pair (they get the first as history), and which are controls. */
 export const PAIRS_U = { second: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21], control: [9, 11, 13, 15] };
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U };
+// The owner, 2026-12-10 (item 2): set V, set U's kind for a to-do's own fields: is it due (today, this week, when), is it
+// urgent or important, is it booked and when, is it done, for a to-do named whole or resolved from what was just
+// mentioned (the second of a pair, after a day looked up), and for two ("are both ..."). Two controls ask for what code
+// doesn't hold (how long it takes, who it is for): the model, as now, and nothing changed. Nothing in V changes a to-do,
+// so both routes see the same list: Budget review booked today 10:00 to 11:00, due today at 18:00; Grant report draft
+// booked today 15:00 to 16:00, due Friday 27 November at 18:00; Thesis chapter 2 with neither; none urgent, important or
+// done. Written and committed on 2026-12-10 before any code for item 2 and before any run; never tuned against.
+const NO = /^\W*no\b|\bnot\b|n['’]t\b|\bneither\b|\bnothing\b/i;
+const replyOf = (out) => out?.reply ?? '';
+const andSays = (base, re) => (r, out) => base(r, out) && re.test(replyOf(out));
+export const V = [
+  ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['Is the first one due today?', andSays(says(/budget review/i, NO), /\btoday\b/i)],
+  ['Is Grant report draft due this week?', andSays(says(/grant report/i, /^\W*no\b|\bnot due this week\b|\bisn['’]t due this week\b/i), /\bfriday\b|\b27\b/i)],
+  ['When is Budget review due?', andSays(says(/budget review/i), /\btoday\b|\bwednesday\b|\b25\b/i)],
+  ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['Are both booked today?', andSays(andSays(says(/budget review/i, /^\W*no\b/i), /grant report/i), /\b10(?::00| ?am)\b[\s\S]*\b(?:15:00|3 ?pm)\b|\b(?:15:00|3 ?pm)\b[\s\S]*\b10(?::00| ?am)\b/i)],
+  ['Is Thesis chapter 2 booked?', andSays(says(/thesis chapter 2/i), NO)],
+  ['Is Grant report draft done?', andSays(says(/grant report/i), /^\W*no\b|\bnot\b|n['’]t\b|\bopen\b/i)],
+  ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['Is the second one urgent?', andSays(says(/grant report/i), NO)],
+  ['Is Budget review important?', andSays(says(/budget review/i), NO)],
+  ['When is Grant report draft booked?', andSays(says(/grant report/i), /\b(?:15:00|3 ?pm)\b/i)],
+  ['Is Thesis chapter 2 due this week?', andSays(says(/thesis chapter 2/i), NO)],
+  ['How long will Budget review take?', noChange],
+  ['Is Budget review overdue?', andSays(says(/budget review/i), NO)],
+  ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['Are they both due this week?', andSays(andSays(says(/budget review/i, /^\W*no\b/i), /grant report/i), /\bfriday\b|\b27\b/i)],
+  ['Is Budget review booked tomorrow?', andSays(andSays(says(/budget review/i), NO), /\btoday\b|\b10(?::00| ?am)\b/i)],
+  ['Is Grant report draft urgent and important?', andSays(says(/grant report/i), NO)],
+  ['What\'s on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['Is the last one done?', andSays(says(/grant report/i), /^\W*no\b|\bnot\b|n['’]t\b|\bopen\b/i)],
+  ['Who is Grant report draft for?', noChange],
+];
+/** Set V: the second of each pair (the first is a day looked up), and the two controls (the model, as now). */
+export const PAIRS_V = { second: [1, 5, 9, 16, 20], control: [13, 21] };
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.

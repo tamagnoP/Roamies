@@ -70,7 +70,18 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U']);
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V']);
+  // set V (the owner, 2026-12-10, item 2): 22 tasks, five pairs after a day looked up, two controls
+  const { V, PAIRS_V } = await import('../bench/local/sets.mjs');
+  assert.equal(V.length, 22); assert.deepEqual(PAIRS_V.second, [1, 5, 9, 16, 20]);
+  for (const k of PAIRS_V.second) assert.match(V[k - 1][0], /^What's on my calendar today\?$/);
+  const vr = (reply) => ({ reply, ran: [] });
+  assert.ok(V[1][1](null, vr('Yes, "Budget review" is due today at 18:00.')) && !V[1][1](null, vr('No, "Budget review" is not due today.')));
+  assert.ok(V[16][1](null, vr('"Budget review": yes, it is due today at 18:00; "Grant report draft": yes, it is due on Friday 27 November, 18:00.')));
+  assert.ok(!V[2][1]({ n: 'update_commitment', a: {} }, vr('"Grant report draft" is due on Friday 27 November.')), 'a change is never right in V');
+  // U7 looks at the day (the owner, 2026-12-10): "due today" for the one due Friday is wrong
+  const { U: U2 } = await import('../bench/local/sets.mjs');
+  assert.ok(!U2[7][1](null, vr('Yes, the Grant report draft is due today.')) && U2[7][1](null, vr('No. "Grant report draft" is due Friday 27 November at 18:00, not today. It is booked today from 15:00 to 16:00.')));
   // set U (follow-ups, 2026-12-09): eleven pairs, four of them controls; each second follows its first
   const { U, PAIRS_U, ASK } = await import('../bench/local/sets.mjs');
   assert.equal(U.length, 22); assert.deepEqual(PAIRS_U.second, [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21]); assert.deepEqual(PAIRS_U.control, [9, 11, 13, 15]);
@@ -107,10 +118,11 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { createHash } = await import('node:crypto');
   const { SETS, mean } = await import('../bench/local/sets.mjs');
   const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
-  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U').map(([k, v]) => [k, v.map((x) => x[0])])));
+  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V').map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.R.map((x) => x[0]))).digest('hex'), '1cf96c504eda54ce8654accc78b09fc554294383f9fe7dca2a58da6dc18466ec', 'set R\'s sentences, as committed before any run (2026-12-04)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.U.map((x) => x[0]))).digest('hex'), 'cd7b6a1cb22d569fcb819079c7bdbcc2c39290b2918fc9dd6b0650bbf9682453', 'set U\'s sentences, as committed before any run (follow-ups, 2026-12-09, 202700a)');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.V.map((x) => x[0]))).digest('hex'), '45823d5a15d836a0fba8fd01fd8c8eb02cbd728d12c365d178a5da2325ab250f', 'set V\'s sentences, as committed before any run or any code for it (the owner, 2026-12-10, item 2)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.L.map((x) => x[0]))).digest('hex'), '96308bd8923b8c0c1dd727b1ad472fd9853145dca768cf685f2f7730dac3ded2', 'set L\'s sentences, as committed before any run (round 3, item 6, 2026-12-07)');
   // round 2, item 5: set M and its answers, as committed before any run (2026-12-04)
   const { ANSWERS } = await import('../bench/local/sets.mjs');

@@ -39,7 +39,7 @@ export function maskBody(body, mk, use) {
  * → { request(said, { id, level, signal, onEvent, only, shapes }) → the lite request's result, or { problem,
  *   network? } (a code-worded line; network: nothing answered, as offline), history() }
  */
-export function createVeniceRoute({ venice, settings, userName = 'the user', tool, todos = () => [], blocks = () => ({}), readDaily = async () => '', confirm = async () => null, choose = null, record = () => {}, log = () => {}, now = () => Date.now(), masker = () => null, hide = (t) => t, stallMs = LOCAL_STALL_MS } = {}) {
+export function createVeniceRoute({ venice, settings, userName = 'the user', tool, todos = () => [], blocks = () => ({}), fields = () => null, readDaily = async () => '', confirm = async () => null, choose = null, record = () => {}, log = () => {}, now = () => Date.now(), masker = () => null, hide = (t) => t, stallMs = LOCAL_STALL_MS } = {}) {
   const history = [];
   let turns = 0;
   const hideResult = (r) => (typeof r === 'string' ? hide(r) : r && typeof r === 'object' && Array.isArray(r.content) ? { ...r, content: r.content.map((p) => (p?.type === 'text' ? { ...p, text: hide(p.text) } : p)) } : r);
@@ -82,7 +82,7 @@ export function createVeniceRoute({ venice, settings, userName = 'the user', too
         },
         run, name: userName, model: id, said, note: note ? hide(note) : null, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
         history: history.slice(-s.local.historyExchanges), maxSteps: s.local.maxSteps, now: now(), hours, items,
-        confirm: async (p) => paused(() => confirm(p)), confirmChanges: s.local.confirmChanges, persona: s.persona?.name ?? '', blocked: (k) => !!b?.[k], hasDue: (k) => open.some((t) => t.id === k && t.due != null), shapes,
+        confirm: async (p) => paused(() => confirm(p)), confirmChanges: s.local.confirmChanges, persona: s.persona?.name ?? '', blocked: (k) => !!b?.[k], hasDue: (k) => open.some((t) => t.id === k && t.due != null), shapes, fields: (() => { try { return fields(items); } catch { return null; } })(), // the owner, 2026-12-10, item 2
       });
     } catch (e) {
       watch.stop();

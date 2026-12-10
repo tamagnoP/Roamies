@@ -1644,6 +1644,17 @@ After the second review (2026-12-10):
 2. **A real change.** The same request where it is taken off: the reply says so, with no "Nothing was changed".
 3. **How things are.** "is <that to-do> urgent?": a sentence saying where its block is stays as it is.
 
+### A to-do's own fields, by code (2026-12-10, `field-answers`)
+
+On each route (Claude, the local model, a Venice model):
+
+1. **Named.** "Is <a to-do with a block> booked today?": "Yes, "…" is booked today from … to …" at once, with no wait for
+   a model. "When is <it> due?": its due day and time.
+2. **Just mentioned.** "What's on my calendar today?", then "is the first one due today?" and "are both booked today?":
+   each answered by name, the two in one line.
+3. **Not held.** "How long will <it> take?": the model answers, as before.
+4. **Done.** Mark a to-do done, then "is <it> done?": "Yes, "…" is done." (Venice: the model answers this one.)
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

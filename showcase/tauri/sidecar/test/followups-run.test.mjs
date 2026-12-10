@@ -118,6 +118,19 @@ try {
   assert.equal(status('c_gr'), 'open'); assert.equal(anthropic.bodies.length, n, 'no request');
   await log.has(/ mentioned \{"how":"one","n":1\}/);
 
+  // ---- the owner, 2026-12-10 (item 2): a to-do's own fields, by code on Claude's route: named whole (the one just marked
+  // done), and from what was just mentioned; no request, the field logged and never the title
+  await log.settled();
+  n = anthropic.bodies.length;
+  from = await typed('Is Thesis chapter 2 done?');
+  await waitFor(() => /Yes, "Thesis chapter 2" is done\./.test(said(from)), 8000, 'done, by code');
+  await claudeSays('Which to-dos are open?', 'Grant report draft and Budget review are open.');
+  n = anthropic.bodies.length;
+  from = await typed('Is the first one done?');
+  await waitFor(() => /No, "Grant report draft" is still open\./.test(said(from)), 8000, 'still open, by code');
+  assert.equal(anthropic.bodies.length, n, 'no request');
+  { const t = await log.has(/ field_answer \{"field":"done"\}/); assert.doesNotMatch(t.split('\n').filter((l) => / field_answer /.test(l)).join('\n'), /Grant|Thesis/); }
+
   // ---- "mark them done": both, one line, no request
   await claudeSays('And the others?', 'Budget review and Ethics form are still open.');
   n = anthropic.bodies.length;
@@ -154,13 +167,15 @@ try {
   assert.equal(status('c_gr'), 'open');
   await log.settled();
   await claudeSays('Which to-dos are open?', 'Grant report draft and Poster draft are open.');
+  const resolved = async () => ((await log.settled()).match(/ mentioned \{"how":"one","n":1\}/g) ?? []).length;
+  const before = await resolved();
   from = await typed('private mode');
   await waitFor(() => /Private mode is on/.test(said(from)), 5000, 'private mode on');
   await log.settled();
   from = await typed('Mark the first one done.');
   await log.settled();
   assert.equal(status('c_gr'), 'open', 'not across private mode');
-  assert.doesNotMatch(await log.settled(), / mentioned \{"how":"one","n":1\}[\s\S]* mentioned \{"how":"one","n":1\}/, 'resolved once only, before');
+  assert.equal(await resolved(), before, 'not resolved across private mode');
   from = await typed('back to Claude');
   await waitFor(() => /Private mode is off/.test(said(from)), 5000, 'private mode off');
   await log.settled();
