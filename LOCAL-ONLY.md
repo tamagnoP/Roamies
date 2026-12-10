@@ -1691,6 +1691,22 @@ Once per return. What it gathers is kept in memory only: nothing in `state.json`
 
 ## Understanding what you mean (the owner's second queue, item 5, 2026-11-30)
 
+**Widened, 2026-12-10 (the owner, item 3).** From the tuning third of the decision-model experiment's sets (no
+decision model is built in):
+- **The yes and no families** (`answers.mjs`): yes now also "sounds good", "sounds great", "that sounds good", "mm-hmm",
+  "mhm", "uh-huh", "that works", "works for me", and "sure, whatever" / "yeah, whatever" (never "whatever" alone); no now
+  also "not really", "I'd rather you didn't", "I would rather not", "I'd prefer not", "hold off (for now / on it)".
+  "Okay then" stays no answer ("okay" alone), and a mix of the families is still neither.
+- **The meaning table** (`meanings.json`): wake also "you with me?", "back to work", "you awake over there?", "you there
+  or what?"; open Mission Control also "look at", "have a look at", its window or page; close it also "exit", "get …
+  off my screen", "… away", that window; review my day also "go over today", "look back at what I got done today", "the
+  rundown of today", "my evening wrap-up"; anything waiting also "fill me in", "pending", "held back", "what have you
+  been saving for me", and "while I was out" ("Have I missed anything while I was out?"); what left the Mac also "go
+  to Anthropic", "uploaded", "outgoing", "the cloud"; is everything all right also "run a diagnostic", "a health
+  check", "any problems with the setup", "are all your parts working", and "as it should" ("Is everything working as
+  it should?"). A must-not word that is part of a target itself ("you with me") no longer refuses it. "I don't need
+  mission control anymore, close it" is left to the model: "don't" stays a word that refuses.
+
 (Queue item 10's plan, "39a", built with his answers.) The harmless actions Roamies answers by code are matched by
 what they need, not by a list of sentences: wake up, open and close Mission Control, review my day, anything waiting?,
 what left the Mac today? and is everything all right?. Each is written in `showcase/tauri/sidecar/meanings.json` as a
