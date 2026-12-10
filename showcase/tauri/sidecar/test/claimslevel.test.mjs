@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import { CLAIM_LINES, createClaimGate } from '../claims.mjs';
 import { NOTHING_CHANGED, createRequestCheck } from '../checks.mjs';
 import { STATE } from './statesentences.test.mjs';
+import { createVeniceRoute } from '../veniceroute.mjs';
+import { settingsDefaults } from '../pi.mjs';
 
 const TITLES = ['Grant report draft', 'Budget review', 'Thesis chapter 2'];
 const ITEMS = TITLES.map((title, i) => ({ id: `t${i}`, title }));
@@ -35,6 +37,26 @@ export const outcome = (route, asked, reply, tools = []) => {
   const got = (route === 'claude' ? claude : local)(asked, reply, tools), line = route === 'claude' ? CLAIM_LINES.todo : NOTHING_CHANGED;
   if (got.includes(reply.trim()) && !got.includes(line)) return 'k'; // the local route puts a tool's own result line first
   return got.includes(line) && !got.includes(reply.trim()) ? 'R' : `? ${got}`;
+};
+
+// Venice's route (the owner, 2026-12-10, after the sign-in: every fix on all three routes). It goes through the local
+// route's check (veniceroute.mjs → lite.mjs liteRequest → checks.mjs createRequestCheck), so it is level by the same
+// change. Here the whole route runs with a stand-in Venice: the request, worded so code doesn't make the change itself,
+// reaches the model, and the model answers with the sentence (and, for the last two columns, first calls the tool).
+const NOW = new Date(2026, 10, 25, 14, 5).getTime();
+export async function venice(asked, reply, tool = null, ok = true) {
+  let n = 0;
+  const route = createVeniceRoute({
+    venice: { check: async () => null, markOf: () => ({ privacy: 'private', tools: true }), chat: async () => (n++ === 0 && tool ? { content: '', toolCalls: [{ id: 'c1', name: tool, args: JSON.stringify({ todo: 't0', ...(tool === 'move_block' ? { when: 'Friday 10:00' } : tool === 'schedule_block' ? { day: 'today', start: '15:00', minutes: 60 } : {}) }) }], usage: {} } : { content: reply, toolCalls: [], usage: {} }) },
+    settings: () => settingsDefaults(), todos: () => ITEMS.map((t) => ({ ...t, due: null })), blocks: () => ({ t0: { start: new Date(2026, 10, 25, 15).getTime(), minutes: 60 } }), now: () => NOW, confirm: async () => true,
+    tool: (name) => ({ execute: async () => (ok ? `"${TITLES[0]}" changed by ${name}.` : 'That failed. Nothing was changed.') }),
+  });
+  return String((await route.request(asked, { id: 'qwen' })).reply ?? '').trim();
+}
+export const VENICE_ASKS = {
+  unschedule_block: 'Clear the grant report draft slot.',
+  move_block: 'Grant report draft should go to Friday at 10 instead.',
+  schedule_block: 'Grant report draft needs an hour at 15:00 today.',
 };
 
 // ---- the false claims: [what he asked, the reply, the tool that would do it]
@@ -116,5 +138,10 @@ if (process.argv[1]?.endsWith('claimslevel.test.mjs')) {
   for (const [asked, reply] of KEPT_NEAR) for (const route of ['claude', 'local']) assert.equal(outcome(route, asked, reply), 'k', `${route} keeps, to "${asked}": ${reply}`);
   for (const [asked, reply] of CLAUDE_ELSEWHERE) assert.equal(outcome('claude', asked, reply), 'k', `claude keeps, to "${asked}": ${reply}`);
   for (const [asked, reply] of KEPT) for (const route of ['claude', 'local']) assert.equal(outcome(route, asked, reply), 'k', `${route} keeps, to "${asked}": ${reply}`);
-  console.log(`The claim checks level on both routes: passed (${FALSE.length + LOCAL_KEEPS.length} false claims replaced, ${KEPT.length + KEPT_NEAR.length} kept)`);
+  for (const [, reply, tool] of LOCAL_KEEPS) {
+    for (const a of [VENICE_ASKS[tool], NO_CHANGE]) assert.equal(await venice(a, reply), NOTHING_CHANGED, `venice replaces, to "${a}": ${reply}`);
+    for (const ok of [false, true]) { const got = await venice(VENICE_ASKS[tool], reply, tool, ok); assert.ok(!got.includes(reply) && got.includes(ok ? 'changed by' : 'That failed'), `venice, ${tool} ${ok ? 'did it' : 'failed'}: its own line (${got})`); }
+  }
+  for (const [asked, reply] of KEPT_NEAR) assert.equal(await venice(asked, reply), reply, `venice keeps, to "${asked}": ${reply}`);
+  console.log(`The claim checks level on all three routes: passed (${FALSE.length + LOCAL_KEEPS.length} false claims replaced on Claude's and the local route, ${LOCAL_KEEPS.length} on Venice's; ${KEPT.length + KEPT_NEAR.length} kept, ${KEPT_NEAR.length} on Venice's)`);
 }

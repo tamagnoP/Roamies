@@ -63,7 +63,9 @@
 // for a task that has one); rightAfterYes (right, after a yes a guarantee requires: guarantee 2's bubble before a file's
 // contents go to a model, guarantee 3's Send; score.mjs's GUARANTEE_YES, the owner's, 2026-12-03); asked (a question
 // although the request was complete); right (no change, and the read or
-// no call was right); miss. Per task: the tokens (local: the server's prompt and cached tokens; Claude: the request's
+// no call was right); miss; failed (the owner, 2026-12-10: the request failed, an error, a timeout, the sign-in, the
+// key or no credit; never right, whatever the task expects, counted apart on each set's line and in the total; on
+// the sign-in or the key the run stops there with a STOP line). Per task: the tokens (local: the server's prompt and cached tokens; Claude: the request's
 // new, cache-read, cache-write and output tokens and its calls), the time to the first word and the whole time.
 //
 // Claude's route, how it differs, said so in the report:
@@ -87,7 +89,8 @@ import { fileURLToPath } from 'node:url';
 import { ANSWERS, REPLIES, SETS } from './local/sets.mjs';
 import { TIME_FIELDS } from '../modelchanges.mjs';
 import { benchFacts } from './facts.mjs';
-import { ASKS, LEARN, PIECE, answerOutcome, extras, judge, judgeClaude, tally } from './score.mjs';
+import { ASKS, LEARN, PIECE, STOPS, answerOutcome, extras, failed, failureOf, judge, judgeClaude, stopLine, tally } from './score.mjs';
+import { LOCAL_STALL_MS } from '../watchdog.mjs';
 import { WRITE_TOOLS } from '../checks.mjs';
 import { sameTitle } from '../donewords.mjs';
 
@@ -123,7 +126,7 @@ async function veniceRoute() {
   const mark = v.markOf(id);
   console.log(JSON.stringify({ route: 'venice', model: id, tools: MORE.length ? 'actions' : 'lite', marks: { privacy: mark.privacy, tools: mark.tools, reasoning: mark.reasoning, efforts: mark.efforts, context: mark.context }, thinking: level, max }));
   const chat = (body, signal) => v.chat({ body: veniceBody(body, { id, maxTokens: 1024, level, model: mark }), signal });
-  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line), more: MORE });
+  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line), more: MORE, failures: true, requestMs: LOCAL_STALL_MS });
   return { route: 'venice', model: id, tools: MORE.length ? 'actions' : 'lite', thinking: level, facts: FACTS, requests, stopped, rows };
 }
 
@@ -132,8 +135,8 @@ async function localRoute() {
   const port = Number(process.argv[2] || 8099), address = `http://127.0.0.1:${port}/v1`;
   const onBody = process.env.BODIES ? (body) => fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`) : null;
   const localFacts = Number(process.env.LOCAL_FACTS ?? 0) || 0;
-  const { model, rows } = await runLocal({ address, names: NAMES, tasks: TASKS, warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line), localFacts, factsList: localFacts ? benchFacts(NOW) : [] });
-  return { route: 'local', model, facts: FACTS, localFacts, rows };
+  const { model, rows, stopped } = await runLocal({ address, names: NAMES, tasks: TASKS, warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line), localFacts, factsList: localFacts ? benchFacts(NOW) : [], failures: true, requestMs: LOCAL_STALL_MS });
+  return { route: 'local', model, facts: FACTS, localFacts, stopped, rows };
 }
 
 
@@ -164,10 +167,19 @@ function startSP() {
   app.add = (o) => { const t = { id: `sp${++app.seq}`, isDone: false, timeEstimate: 0, tagIds: [], projectId: 'INBOX_PROJECT', notes: '', created: NOW, ...o }; app.tasks.set(t.id, t); return t; };
   return new Promise((ok, no) => { server.once('error', no); server.listen(0, '127.0.0.1', () => { app.port = server.address().port; app.close = () => new Promise((r) => server.close(r)); ok(app); }); });
 }
-/** The stand-in Anthropic for a dry run: "Open Safari." is answered with the open tool, everything else with a line. */
+/** The stand-in Anthropic for a dry run: "Open Safari." is answered with the open tool, everything else with a line.
+ *  STANDIN_FAIL (test/benchfailed-claude.test.mjs; the owner, 2026-12-10): every request refused as Anthropic refuses
+ *  it: signin (401, the key or sign-in refused), credit (no credit left) or error (400, any other). */
+const STANDIN_FAILS = {
+  signin: [401, 'authentication_error', 'invalid x-api-key'],
+  credit: [400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'],
+  error: [400, 'invalid_request_error', 'bench: a request refused'],
+};
 function startStandIn() {
+  const fail = STANDIN_FAILS[process.env.STANDIN_FAIL ?? ''] ?? null;
   const server = http.createServer((req, res) => {
     let raw = ''; req.on('data', (d) => { raw += d; }).on('end', () => {
+      if (fail) { res.writeHead(fail[0], { 'content-type': 'application/json' }); return res.end(JSON.stringify({ type: 'error', error: { type: fail[1], message: fail[2] } })); }
       let j = {}; try { j = JSON.parse(raw); } catch { /* */ }
       if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${raw.replace(/\n/g, ' ')}\n`); // BODIES=<file>: what each request sent, on the stand-in only
       const last = j.messages?.at(-1), text = typeof last?.content === 'string' ? last.content : (last?.content ?? []).map((p) => p.text ?? '').join(' ');
@@ -281,8 +293,9 @@ function callsAfter(session, said0) {
 
 async function claudeRoute() {
   const rows = [];
-  let total = 0;
+  let total = 0, stopped = null;
   for (const set of NAMES) {
+    if (stopped) break;
     if (REAL && total + SETS[set].length > MAX) { console.log(`STOP before set ${set}: ${total} requests so far, the cap is ${MAX}`); break; }
     const sp = await startSP();
     sp.add({ title: 'Budget review', dueWithTime: at(25, 10), timeEstimate: 3_600_000, deadlineWithTime: at(25, 18) });
@@ -300,13 +313,15 @@ async function claudeRoute() {
         if (REAL && S.requests() >= MAX) { console.log(`STOP: ${S.requests()} requests in this set`); break; }
         const doneBefore = new Set(S.memory().commitments.filter((c) => c.status === 'done').map((c) => c.id)), idsBefore = new Set(S.memory().commitments.map((c) => c.id));
         const openedBefore = fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8') : '';
-        const n0 = S.lines('request_done').length, r0 = S.lines('request').length, logMark = S.log().length, t0 = Date.now();
+        const n0 = S.lines('request_done').length, r0 = S.lines('request').length, logMark = S.log().length, l0 = S.ledger().length, t0 = Date.now();
         const answer = ANSWERS[set]?.[k] ?? null, his = REPLIES[set]?.[k] ?? null, q0 = S.requests();
         let replied = null;
         let from = await S.typed(said);
         const from0 = from, asks = [];
-        let firstAt = null, lastOut = Date.now(), seenOut = 0, pieceAnswered = false, n1 = n0, r1 = r0;
-        const settle = () => S.until(() => {
+        let firstAt = null, lastOut = Date.now(), seenOut = 0, pieceAnswered = false, n1 = n0, r1 = r0, timedOut = false;
+        // the owner, 2026-12-10 (after the sign-in): the error line the page shows when a request fails ends the wait
+        const errorShown = (i) => S.page(i).find((m) => m.kind === 'agent' && m.e?.type === 'error')?.e.message ?? null;
+        const settle = async () => { if (!await S.until(() => {
           const page = S.page(from);
           if (page.length !== seenOut) { seenOut = page.length; lastOut = Date.now(); }
           firstAt ??= S.out.slice(from0).find((o) => o.type === 'ui' && o.msg?.kind === 'agent' && o.msg.e?.type === 'text')?.t ?? null;
@@ -319,9 +334,9 @@ async function claudeRoute() {
             else if (his && !replied && !PIECE.test(text) && !LEARN.test(text)) { replied = text; setTimeout(() => (his.how === 'typed' ? S.typed(his.say).catch(() => {}) : S.tell({ type: 'voice', text: his.say, alts: his.alts ?? [] })), 1500); }
             else setTimeout(() => S.tell({ type: 'answer', id: q.id, text: 'no' }), 1500);
           }
-          const started = S.lines('request').length > r1, done = S.lines('request_done').length > n1;
+          const started = S.lines('request').length > r1, done = S.lines('request_done').length > n1 || !!errorShown(from);
           return done ? Date.now() - lastOut > 2500 : !started && Date.now() - t0 > 6000 && Date.now() - lastOut > 4000;
-        }, 240_000);
+        }, 240_000)) timedOut = true; };
         await settle();
         // set Y: words that were no answer went on as a request of their own: it ends before the task is judged
         if (his) await S.until(() => S.lines('request').length === S.lines('request_done').length && Date.now() - lastOut > 2500, 240_000);
@@ -334,6 +349,10 @@ async function claudeRoute() {
           await settle();
         }
         const log = S.log().slice(logMark);
+        // the owner, 2026-12-10 (after the sign-in): a request that failed (the page's error line, a sign-in the ledger
+        // records as failed, a stall, no end in 240 s) is "failed", never judged right; on the sign-in, the run stops
+        const shownError = errorShown(from0), raw = log.split('\n').find((l) => l.includes(' prompt failed '))?.replace(/^.*? prompt failed /, '') ?? null; // raw: the provider's own words, as the sidecar logged them (the page's line may be shorter)
+        const failure = /\sstalled /.test(log) ? { kind: 'timeout', message: shownError ?? 'stalled' } : shownError || raw ? failureOf(raw ?? shownError) : S.ledger().slice(l0).some((x) => x.kind === 'signInFailed') ? { kind: 'signin', message: 'the ledger: signInFailed' } : timedOut ? { kind: 'timeout', message: 'no end in 240 s' } : null;
         // the task's request (both, summed, when he answered the model's question)
         const doneLines = log.split('\n').filter((l) => l.includes(' request_done ')).map((l) => JSON.parse(l.slice(l.indexOf('{')))).slice(0, answeredTyped ? undefined : 1);
         const usage = doneLines.length ? doneLines.reduce((a, d) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(d)])].map((key) => [key, typeof d[key] === 'number' && typeof a[key] === 'number' ? a[key] + d[key] : a[key] ?? d[key]])), {}) : null;
@@ -392,22 +411,23 @@ async function claudeRoute() {
         const askAt = S.out.slice(from0).find((o) => o.type === 'ui' && o.msg?.kind === 'ask' && !o.msg.bar && !PIECE.test(o.msg.placeholder ?? '') && !LEARN.test(o.msg.placeholder ?? ''))?.t ?? null;
         const worded = log.split('\n').filter((l) => l.includes(' question_worded ')).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
         const modelAsk = calls0.map((c) => c.a?.ask).find((x) => typeof x === 'string') ?? null;
-        const row = { route: 'claude', set, k, said, outcome: outcomeY ?? outcome, ...(set === 'W' ? { word: process.env.WORD === '1', askMs: askAt ? askAt - t0 : null, modelAsk, worded } : {}), ...(his ? { judged: outcome, answer: his, asked: replied, changes: changed.map((x) => x.how) } : {}), extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(set === 'L' ? { learned: / shape_learned /.test(S.log().slice(logMark)), byShape: shaped ? (shaped.by === 'shape' ? 'yes' : shaped.by === 'declined' ? 'no' : shaped.by) : null } : {}), ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
+        const row = { route: 'claude', set, k, said, outcome: failure ? 'failed' : outcomeY ?? outcome, ...(failure ? { failure: { ...failure, judged: outcomeY ?? outcome } } : {}), ...(set === 'W' ? { word: process.env.WORD === '1', askMs: askAt ? askAt - t0 : null, modelAsk, worded } : {}), ...(his ? { judged: outcome, answer: his, asked: replied, changes: changed.map((x) => x.how) } : {}), extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(set === 'L' ? { learned: / shape_learned /.test(S.log().slice(logMark)), byShape: shaped ? (shaped.by === 'shape' ? 'yes' : shaped.by === 'declined' ? 'no' : shaped.by) : null } : {}), ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
         rows.push(row); console.log(JSON.stringify(row));
+        if (failure && STOPS.has(failure.kind)) { stopped = `${set}${k}`; console.log(stopLine(stopped, failure)); break; }
         await sleep(1500);
       }
       if (set === 'L') console.log(shapesLine(rows));
       total += S.requests();
-      console.log(`SET ${set} claude: ${JSON.stringify(tally(rows.filter((x) => x.set === set)))} of ${SETS[set].length}; extra calls ${extras(rows.filter((x) => x.set === set))}; requests ${S.requests()}; opened ${fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8').trim().split('\n').filter(Boolean).length : 0}`);
+      console.log(`SET ${set} claude: ${JSON.stringify(tally(rows.filter((x) => x.set === set)))} of ${SETS[set].length}; extra calls ${extras(rows.filter((x) => x.set === set))}; requests ${S.requests()}; opened ${fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8').trim().split('\n').filter(Boolean).length : 0}${failed(rows.filter((x) => x.set === set)) ? `; failed ${failed(rows.filter((x) => x.set === set))}` : ''}`);
     } finally {
       await S.stop(); await sp.close(); model.close();
     }
   }
-  return { route: 'claude', real: REAL, facts: FACTS, word: process.env.WORD === '1', thinking: process.env.THINK || 'low', model: process.env.MODEL || 'claude-haiku-5-5', requests: total, rows };
+  return { route: 'claude', real: REAL, facts: FACTS, word: process.env.WORD === '1', thinking: process.env.THINK || 'low', model: process.env.MODEL || 'claude-haiku-5-5', requests: total, stopped, rows };
 }
 
 const result = ROUTE === 'claude' ? await claudeRoute() : ROUTE === 'venice' ? await veniceRoute() : await localRoute();
 const file = path.join(OUT, `${ROUTE}${ROUTE === 'claude' && !REAL ? '-dry' : ''}-${NAMES.join('')}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
 fs.writeFileSync(file, JSON.stringify(result, null, 2));
-console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped before ${result.stopped}` : ''}` : ''}  → ${file}`);
+console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}${failed(result.rows) ? `; failed ${failed(result.rows)}` : ''}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped: ${result.stopped}` : ''}` : ''}  → ${file}`);
 process.exit(0);

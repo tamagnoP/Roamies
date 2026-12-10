@@ -3574,6 +3574,15 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   "I've taken Grant report draft off your calendar.", "I've shifted it to 10:00 on Friday." and "I've put Grant report
   draft in your calendar for 15:00." are replaced when nothing was changed, as on Claude's route
   (`test/claimslevel.test.mjs`, written first, with the sentences beside them that are still kept).
+- **2026-12-10, every fix on all three routes; failed requests in the bench** (the owner, after the sign-in:
+  `next-items/2026-12-10_2043_his-answer-signed-in.md`). Venice's route goes through the local route's claim check
+  (`veniceroute.mjs` → `lite.mjs` `liteRequest` → `checks.mjs` `createRequestCheck`), so the three sentences are replaced
+  there by the same change; `test/claimslevel.test.mjs` now runs the whole Venice route with a stand-in Venice. In the
+  bench only, on all three routes, a request that failed (an error, a timeout, the sign-in, the key, no credit) is
+  scored `failed`, never right, and counted apart; on the sign-in or the key the run stops with a STOP line
+  (`bench/score.mjs` `failureOf`, `test/benchfailed.test.mjs`, `test/benchfailed-claude.test.mjs`). Claude's route is
+  measured on Sonnet 5.5 and Opus 5.5 for every build that is merged (until now the bench ran on Haiku 5.5, the app's
+  default).
 - **2026-12-10, a task that varies** (the owner, same answer): when a task that varies from run to run is the only
   thing worse, it is run three times on the old code and three on the new, and all six are reported, before it is set
   aside (CLAUDE.md, "How to work").
