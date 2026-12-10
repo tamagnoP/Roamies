@@ -450,3 +450,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Do differently:** a stand-in answers from the set's own data, worded and filtered as the app's real tool is (read
   that tool before writing or changing the stand-in), and a new set is run once against the stand-in alone before its
   scores are read.
+
+## A bench run from the tree I was editing (next items, item 1, 2026-12-10)
+
+- **What went wrong:** item 1's Claude bench ran from the main working tree while I wrote item 2's code there. Each set
+  starts its own sidecar, so sets E to H and the second run of set U ran partly on item 2's code; the run was thrown away
+  and made again from `~/Documents/Roamies-test` at the commit (about 55 more requests to Anthropic).
+- **Why:** the local bench had finished, and I took the Claude bench, which starts a fresh sidecar for every set, as
+  already loaded.
+- **Do differently:** run every bench and `test:all` from a second tree checked out at the commit being measured, never
+  from the tree being edited; name the commit in the run's log (the scripts print it).
