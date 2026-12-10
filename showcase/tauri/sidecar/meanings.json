@@ -5,26 +5,28 @@
       "label": "wake up",
       "targets": [
         { "parts": [["wake"], ["up"]] },
-        { "parts": [["you"], ["there", "awake", "up"]], "gap": true }
+        { "parts": [["you"], ["there", "awake", "up"]], "gap": true },
+        { "parts": [["you"], ["with me"]], "gap": true },
+        { "parts": [["back to work"]] }
       ],
       "verbs": [],
-      "frame": ["are", "still", "hello", "now"],
+      "frame": ["are", "still", "hello", "now", "over", "there", "or", "what"],
       "mustNot": ["not", "dont", "never", "me", "at", "when", "him", "her", "them", "the"]
     },
     "missionOpen": {
       "label": "open Mission Control",
       "targets": [{ "parts": [["mission"], ["control"]], "near": [0, 1] }],
       "default": true,
-      "verbs": ["show", "show me", "open", "open up", "bring", "bring up", "bring me", "see", "have", "get", "get me", "pull", "pull up", "display", "put … up", "view", "give me"],
-      "frame": ["i", "me", "could", "can", "lets", "let", "we", "us", "up", "for", "a", "the", "now", "please", "would", "like", "want", "to", "may", "on", "screen"],
+      "verbs": ["show", "show me", "open", "open up", "bring", "bring up", "bring me", "see", "have", "get", "get me", "pull", "pull up", "display", "put … up", "view", "give me", "look at", "have a look at", "take a look at"],
+      "frame": ["i", "me", "could", "can", "lets", "let", "we", "us", "up", "for", "a", "the", "now", "please", "would", "like", "want", "to", "may", "on", "screen", "window", "page", "it"],
       "mustNot": ["what", "why", "how", "does", "is", "was", "explain", "tell", "about", "dont", "not", "never", "no", "opened", "showed", "closed", "she", "he", "they", "and"]
     },
     "missionClose": {
       "label": "close Mission Control",
       "targets": [{ "parts": [["mission"], ["control"]], "near": [0, 1] }],
       "needsVerb": true,
-      "verbs": ["close", "close up", "hide", "shut", "dismiss", "put … away", "take … down", "take … away", "get rid of"],
-      "frame": ["i", "me", "could", "can", "lets", "let", "we", "us", "for", "a", "the", "now", "please", "would", "like", "want", "to", "may"],
+      "verbs": ["close", "close up", "hide", "shut", "dismiss", "put … away", "take … down", "take … away", "get rid of", "away", "get … off", "take … off", "exit"],
+      "frame": ["i", "me", "could", "can", "lets", "let", "we", "us", "for", "a", "the", "now", "please", "would", "like", "want", "to", "may", "my", "screen", "off", "that", "window", "one", "it"],
       "mustNot": ["what", "why", "how", "does", "is", "was", "explain", "tell", "about", "dont", "not", "never", "no", "opened", "showed", "closed", "she", "he", "they", "and"]
     },
     "review": {
@@ -32,10 +34,12 @@
       "targets": [
         { "parts": [["review"]] },
         { "parts": [["how"], ["did"], ["my day", "the day", "today"], ["go"]] },
-        { "parts": [["how"], ["was"], ["my day", "today"]] }
+        { "parts": [["how"], ["was"], ["my day", "today"]] },
+        { "parts": [["go over", "look back at", "look back on"]], "needs": ["today", "todays", "day"] },
+        { "parts": [["rundown", "run down", "wrap up", "wrapup"]], "needs": ["today", "todays", "day", "evening"] }
       ],
       "verbs": ["do", "run", "start", "give me"],
-      "frame": ["my", "the", "day", "days", "today", "todays", "daily", "evening", "end", "of", "this", "lets", "let", "us", "we", "can", "could", "shall", "please", "now", "i", "want", "to", "would", "like"],
+      "frame": ["my", "the", "day", "days", "today", "todays", "daily", "evening", "end", "of", "this", "lets", "let", "us", "we", "can", "could", "shall", "please", "now", "i", "want", "to", "would", "like", "what", "got", "done", "at", "on"],
       "mustNot": ["and", "not", "dont", "never", "yesterday", "tomorrow", "your", "his", "her", "their"]
     },
     "waiting": {
@@ -43,17 +47,21 @@
       "targets": [
         { "parts": [["waiting"]] },
         { "parts": [["queue"]] },
-        { "parts": [["miss", "missed"]] }
+        { "parts": [["miss", "missed"]] },
+        { "parts": [["fill me in"]] },
+        { "parts": [["pending"]] },
+        { "parts": [["held back", "holding back"]] },
+        { "parts": [["you been saving", "you been keeping", "you saved", "you kept"]], "needs": ["me"] }
       ],
       "verbs": [],
-      "frame": ["anything", "is", "there", "what", "whats", "for", "me", "in", "the", "my", "did", "i", "have", "ive", "any", "something", "has", "been"],
+      "frame": ["anything", "is", "there", "what", "whats", "for", "me", "in", "the", "my", "did", "i", "have", "ive", "any", "something", "has", "been", "while", "was", "out", "away", "on", "happened", "got", "so"],
       "mustNot": ["not", "dont", "never", "you", "he", "she", "they", "we"]
     },
     "left": {
       "label": "what left the Mac today?",
-      "targets": [{ "parts": [["left", "leave", "sent", "send", "went", "gone"]], "needs": ["mac", "provider", "today", "out", "claude", "anthropic"] }],
+      "targets": [{ "parts": [["left", "leave", "sent", "send", "went", "gone", "go to", "uploaded", "upload", "outgoing"]], "needs": ["mac", "provider", "today", "out", "claude", "anthropic", "todays", "cloud"] }],
       "verbs": [],
-      "frame": ["what", "has", "have", "did", "you", "the", "this", "my", "today", "out", "to", "from", "was", "were", "been", "of", "so", "far", "anything", "show", "me", "tell", "mac", "provider", "claude", "anthropic"],
+      "frame": ["what", "has", "have", "did", "you", "the", "this", "my", "today", "out", "to", "from", "was", "were", "been", "of", "so", "far", "anything", "show", "me", "tell", "mac", "provider", "claude", "anthropic", "which", "stuff", "cloud", "give", "log", "todays"],
       "mustNot": ["i", "we", "he", "she", "they", "not", "dont", "never", "email", "emails", "message", "messages"]
     },
     "check": {
@@ -61,10 +69,13 @@
       "targets": [
         { "parts": [["everything"], ["all right", "alright", "ok", "okay", "fine", "good", "working", "running", "in order"]], "gap": true, "near": [0] },
         { "parts": [["we"], ["all right", "alright", "ok", "okay"]], "gap": true },
-        { "parts": [["all systems go"]] }
+        { "parts": [["all systems go"]] },
+        { "parts": [["diagnostic", "diagnostics", "health check", "check up", "checkup"]] },
+        { "parts": [["problems", "problem", "issues"]], "needs": ["setup", "you", "your"] },
+        { "parts": [["your parts", "all your parts"], ["working", "ok", "okay", "fine", "all right", "alright"]], "gap": true }
       ],
-      "verbs": [],
-      "frame": ["is", "are", "still", "with", "you", "your", "now"],
+      "verbs": ["run", "do", "give me"],
+      "frame": ["is", "are", "still", "with", "you", "your", "now", "a", "quick", "any", "the", "setup", "there", "all", "as", "it", "should", "be"],
       "mustNot": ["not", "dont", "never", "isnt", "arent", "he", "she", "they", "if"]
     }
   },

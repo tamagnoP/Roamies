@@ -162,7 +162,7 @@ function judge(w, a, fill, near) {
   for (const t of a.targets) {
     for (const taken of placesOf(w, t, pairs, a.frame, fill)) {
       seen = true;
-      if (mustNotIn(w, a, pairs)) continue;
+      if (mustNotIn(w, a, new Set([...pairs, ...taken]))) continue; // item 3a/3b (2026-12-10): a must-not word that is part of the target itself ("you with me") doesn't refuse it
       if (restFits(w, a, new Set([...pairs, ...taken]), fill, t)) return 'exact';
     }
   }

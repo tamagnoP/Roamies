@@ -55,9 +55,15 @@ import { SMALL_WORDS, saidAlone } from './phrases.mjs';
 // ahead"), is neither: never a yes. "Forget it" is in neither (it is a yes to "Forget <fact>?"). pi's Send bubble keeps
 // its own words (pi.mjs).
 export const YES_WORDS = ['yes', 'yes please', 'sure', 'go ahead', 'yes go ahead', 'do it', 'please do',
-  'yeah', 'yep', 'yup', 'yes sure', 'sure thing', 'sure go ahead', 'go on', 'go for it', 'yes do it', 'yes do', 'yes please do', 'please go ahead', 'do it please', 'of course', 'absolutely', 'certainly', 'ok go ahead', 'okay go ahead', 'ok do it', 'okay do it', 'ok sure', 'okay sure', 'ok yes', 'okay yes', 'yes ok', 'yes okay', 'that would be great'];
+  'yeah', 'yep', 'yup', 'yes sure', 'sure thing', 'sure go ahead', 'go on', 'go for it', 'yes do it', 'yes do', 'yes please do', 'please go ahead', 'do it please', 'of course', 'absolutely', 'certainly', 'ok go ahead', 'okay go ahead', 'ok do it', 'okay do it', 'ok sure', 'okay sure', 'ok yes', 'okay yes', 'yes ok', 'yes okay', 'that would be great',
+  // The owner, 2026-12-10 (item 3a): widened from the tuning third of the decision-model experiment's everyday answers,
+  // each a near form of one of its yes rows ("Sounds good.", "Mm-hmm.", "Yeah, sure, whatever.", "That works."); "Okay
+  // then." stays no answer ("okay" alone, his answer 6 of 2026-12-06); "whatever" alone is none.
+  'sounds good', 'sounds great', 'sounds good to me', 'that sounds good', 'that sounds great', 'mm hmm', 'mhm', 'uh huh', 'sure whatever', 'yeah whatever', 'that works', 'that works for me', 'works for me'];
 export const NO_WORDS = ['no', 'no wait', 'not now', 'leave it', "don't", 'never mind',
-  'nope', 'nah', 'no thanks', 'no thank you', 'wait no', 'not yet', 'not right now', 'not at the moment', 'not today', 'leave it for now', 'leave it for later', 'do not', "don't do it", 'do not do it', "don't bother", 'nevermind', 'no need', 'cancel', 'cancel it', 'no dont', 'no not now', 'better not', 'rather not', 'id rather not'];
+  'nope', 'nah', 'no thanks', 'no thank you', 'wait no', 'not yet', 'not right now', 'not at the moment', 'not today', 'leave it for now', 'leave it for later', 'do not', "don't do it", 'do not do it', "don't bother", 'nevermind', 'no need', 'cancel', 'cancel it', 'no dont', 'no not now', 'better not', 'rather not', 'id rather not',
+  // Item 3a, from its no rows ("Not really.", "I'd rather you didn't.", "Hold off for now.").
+  'not really', 'id rather you didnt', 'i would rather not', 'i would rather you didnt', 'id prefer not', 'id prefer you didnt', 'hold off', 'hold off for now', 'hold off on it', 'hold off on that'];
 /** What a yes/no question says, once, when the words in its answer window were neither family. */
 export const UNCLEAR_LINE = "I didn't catch a yes or a no.";
 /** The same, for a question with answers of its own (two things, a check-in, the open items). */

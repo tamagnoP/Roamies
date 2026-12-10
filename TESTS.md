@@ -1655,6 +1655,18 @@ On each route (Claude, the local model, a Venice model):
 3. **Not held.** "How long will <it> take?": the model answers, as before.
 4. **Done.** Mark a to-do done, then "is <it> done?": "Yes, "…" is done." (Venice: the model answers this one.)
 
+### Wider yes and no, and a wider meaning table (2026-12-10, `answers-meaning`)
+
+1. **Yes.** Ask something that shows a change for a yes; answer "sounds good" (typed, then said): it is made. Again with
+   "mm-hmm" and "that works".
+2. **No.** The same with "not really" and "hold off for now": nothing is changed. "Okay then": no answer (the window
+   stays open when said; typed, it goes on as a request).
+3. **On each route** (Claude, the local model, a Venice model): "Have I missed anything while I was out?" answers as
+   "anything waiting?" does, and "Is everything working as it should?" as "is everything all right?", with no wait for
+   a model. "Run a diagnostic." and "Exit mission control." too.
+4. **Not taken.** "Run a diagnostic on the printer.", "I missed the call." and "Anything pending on the grant?" go to the
+   model as before.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.
