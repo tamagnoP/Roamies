@@ -39,7 +39,7 @@ export function liteFacts(todos, blocks, now = Date.now()) {
  *   ledger lines say so), ready() → '' or the
  *   problem, reset() (the server was started again: check it again), history() }
  */
-export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), readDaily = async () => '', confirm = async () => null, choose = null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS, held = () => '' } = {}) {
+export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), fields = () => null, readDaily = async () => '', confirm = async () => null, choose = null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS, held = () => '' } = {}) {
   // The ledger's name for the model: the one local.start names (e4b, e2b) when Roamies started the server.
   const label = (model) => { try { const st = settings().local.start; return st?.python ? modelLabel(st.model) : model; } catch { return model; } };
   let checked = null; // { address, problem, model }: the live check of the server at that address
@@ -98,7 +98,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
         chat: async (body) => { const res = await chatOnce({ address, body, signal, fetchImpl, onChunk: seen }); record({ kind: 'request', where: 'mac', provider: 'local', model: label(r.model), private: priv, ...taken(), tokens: { new: (res.usage?.prompt_tokens ?? 0) - (res.usage?.prompt_tokens_details?.cached_tokens ?? 0), cacheRead: res.usage?.prompt_tokens_details?.cached_tokens ?? 0, out: res.usage?.completion_tokens ?? 0 } }); return res; },
         run, name: userName, model: r.model, said, note, named, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
         history: history.slice(-local.historyExchanges), maxSteps: local.maxSteps, now: now(), hours, items,
-        confirm: async (p) => paused(() => confirm(p)), confirmChanges: local.confirmChanges, persona: s.persona?.name ?? '', blocked: (id) => !!b?.[id], hasDue: (id) => open.some((t) => t.id === id && t.due != null), shapes,
+        confirm: async (p) => paused(() => confirm(p)), confirmChanges: local.confirmChanges, persona: s.persona?.name ?? '', blocked: (id) => !!b?.[id], hasDue: (id) => open.some((t) => t.id === id && t.due != null), shapes, fields: (() => { try { return fields(items); } catch { return null; } })(), // the owner, 2026-12-10, item 2
       });
     } catch (e) {
       watch.stop();

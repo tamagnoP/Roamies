@@ -2482,7 +2482,7 @@ async function codeDid(text, byVoice) {
     // The owner, 2026-12-04: a to-do named by part of its title is shown first for a yes (the whole title, a private
     // one as "a private to-do"); no answer changes nothing.
     const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = late || !!e.timedOut; return null; } throw e; } };
-    out = await codeRequest({ said: text, run, now: Date.now(), hours, items, persona: personaName(), blocked, hasDue, confirm });
+    out = await codeRequest({ said: text, run, now: Date.now(), hours, items, persona: personaName(), blocked, hasDue, confirm, fields: tryv(() => todoFields({ items }), null) });
   } catch (e) { console.error('code did', e?.name ?? 'error'); return false; }
   if (!out) return false;
   if (late || requestLate) out.reply = NO_ANSWER; // the owner, 2026-12-05: its question, or a tool's, ran out of time
@@ -2496,9 +2496,27 @@ async function codeDid(text, byVoice) {
     noteCodeDid(lastRun.name, { ...shown(lastRun.args), ...(made ? { id: made } : {}) });
   }
   if (out.action === 'open_mission_control') { logLine('mission_phrase', { open: true, by: 'code' }); send({ type: 'mission_show' }); flow.settle(); return true; }
-  if (out.reply) aloud(sir(out.reply), out.by === 'code' && ran?.ok ? 'happy' : 'concerned');
+  if (out.fields) logLine('field_answer', { field: out.fields }); // the owner, 2026-12-10, item 2: the field only, never a title
+  if (out.reply) aloud(sir(out.reply), out.fields ? undefined : out.by === 'code' && ran?.ok ? 'happy' : 'concerned');
   flow.settle();
   return true;
+}
+// The owner, 2026-12-10 (item 2): what code holds of each to-do, for a question about its own fields (fieldanswers.mjs):
+// done, the due time, the block (held once the calendar is linked), urgent and important (held for a to-do linked to its
+// task in Super Productivity). mine: false (Venice's route) leaves out private to-dos and done ones.
+function todoFields({ mine = true, items: given = null } = {}) { // items: the request's own (a picked to-do's twins left out)
+  const open = openCommitments().filter((c) => mine || !c.private);
+  const L = mine ? tryv(() => listItems(), null) ?? { today: [], later: [] } : { today: [], later: [] };
+  const done = [...L.today, ...L.later].filter((i) => i.done && !open.some((o) => o.id === i.id));
+  const st = tryv(() => cal.state(), null) ?? {}, b = tryv(() => cal.blocks(), {}) ?? {};
+  const items = [...(given ?? open).map((c) => ({ id: c.id, title: c.title ?? c.text })).filter((i) => open.some((o) => o.id === i.id)), ...done.map((i) => ({ id: i.id, title: i.text }))];
+  const of = (id) => {
+    const c = open.find((x) => x.id === id) ?? done.find((x) => x.id === id);
+    if (!c) return null;
+    const l = st.links?.[id];
+    return { done: !open.some((x) => x.id === id), due: typeof c.due === 'number' ? c.due : null, block: st.started ? (b[id] ? { start: b[id].start, minutes: b[id].minutes } : null) : undefined, urgent: l ? !!l.local?.urgent : undefined, important: l ? !!l.local?.important : undefined };
+  };
+  return { items, of };
 }
 // The owner, 2026-12-04: after code acts on Claude's route (codeDid, the done words), his next request to Claude in the
 // same conversation carries one line of what code did: the tool, the to-do's id (a private one's as "a private to-do"),
@@ -2936,6 +2954,7 @@ process.on('exit', () => { try { modelServer.stop('quit'); } catch { /* not runn
 const localRoute = createLocalRoute({
   settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)), held: () => localHeld(), // held: round 3, item 3, step 2
   tool: (name) => tools.find((t) => t.name === name) ?? null,
+  fields: (items) => todoFields({ items }), // the owner, 2026-12-10, item 2
   todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment', ...(c.private ? { private: true } : {}) })),
   blocks: () => cal.blocks(),
   readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },
@@ -2969,6 +2988,7 @@ const venice = createVenice({
 const veniceRoute = createVeniceRoute({
   venice, settings: settingsNow, userName,
   tool: (name) => tools.find((t) => t.name === name) ?? null,
+  fields: (items) => todoFields({ mine: false, items }), // the owner, 2026-12-10, item 2: no private to-do, and no done one (its privacy isn't kept with it)
   todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment', ...(c.private ? { private: true } : {}) })),
   blocks: () => cal.blocks(),
   readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },

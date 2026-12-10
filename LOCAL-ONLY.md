@@ -1913,6 +1913,28 @@ Three changes, all by code, and an app's name heard nearly right.
 - **Logged:** `auto_listen` with the route (`{"turn":"local"}`, `{"turn":"venice"}`), or `auto_listen_skipped` for a
   courtesy question.
 
+### A to-do's own fields, answered by code (the owner, 2026-12-10, item 2)
+
+- **When:** his whole sentence is a question about a to-do's own fields (`fieldanswers.mjs`), on all three routes, before
+  any model (`lite.mjs` `codeRequest`, which the local route, Venice's and Claude's `codeDid` run). The to-do is named
+  whole, or code put its title there from what was just mentioned ("is the first one due today?"). A few small words
+  may come before or after ("so", "sir", "please"); anything more, and it goes on as before.
+- **The questions:**
+  - due: "is it due (today / tomorrow / this week / on Friday / by Friday)?", "is it due?", "when is it due?", "what's
+    the deadline for it?", "is it overdue?";
+  - "is it urgent?", "… important?", "… urgent and important?";
+  - "is it booked / scheduled / on my calendar (today / on Friday …)?", "when is it booked?";
+  - "is it done?", "have I finished it?".
+- **The answer,** worded by code: "Yes, "Budget review" is due today at 18:00.", "No, "Grant report draft" is due on
+  Friday 27 November, 18:00.", "No, "Thesis chapter 2" has no block on the calendar.", "No, "Grant report draft" is
+  still open." Two or more ("are both due this week?"): each answered, in one line ("Budget review": yes, it is due
+  today at 18:00; "Grant report draft": yes, it is due on Friday 27 November, 18:00.).
+- **What code holds:** done and the due time (the list), the block (once the calendar is linked), urgent and important
+  (for a to-do linked to its task in Super Productivity). A field it doesn't hold, for any to-do asked about: the model,
+  as now.
+- **Venice's route:** only the to-dos it may see (no private one, and no done one).
+- **Logged:** `field_answer {field}` on Claude's route, never a title.
+
 ### An app's name nearly right
 
 - **When:** `open` finds no app of the name heard ("supper productivity"), on any route, decided by code or by a model.

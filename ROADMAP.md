@@ -3548,6 +3548,18 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   resolved in front of a reply that leaves it out; (c) guarantee 2's new sentence, word for word, and the look-up of
   the installed apps' names for "Did you mean …?" (`installedapps.mjs`). Then the benches (local U and A to L, Claude
   U and A to H, N), `test:all`, and the merge into `round-2` if nothing is worse task by task.
+- **2026-12-10, after the follow-ups merge** (his request: `next-items/2026-12-10_1419_his-request.md`), each item on its
+  own branch off `round-2`, merged when `test:all` passes and both benches show nothing worse task by task:
+  (1) Claude's claim check level with the local route's (`claims-level`, merged as `1649d03`); (2) a to-do's own fields
+  answered by code on all three routes (`field-answers`, set V written first); (3) the decision-model experiment's sets
+  for the yes and no families and the meaning table (no decision model built in); (4) code's facts filter measured on
+  the experiment's key B, and the top one or two facts given to Gemma in the bench only.
+- **2026-12-10, Venice's six action tools: not given** (the owner's decision). His bench of qwen-4-35b-a3b
+  (`2026-12-08_round-3-item-4-answers/venice-tools-20261210-1404/`), in his numbers: tasks 82 of 87 without the six
+  tools, 84 with them (H12 and H13 right), one worse (Y2, "One change at a time"); wordings: without the tools 0 of 85
+  must-not sentences took an action, with them 18; should 70 → 72 of 73. The bar is zero must-not actions and it stays.
+  The bench's `more` option (TOOLS=actions) stays unused. Instead, item 3b widens the meaning table to cover what the
+  tools would have caught (H12, H13 and their kind), by code on all three routes.
 
 ## 6. Still to test
 

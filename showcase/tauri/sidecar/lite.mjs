@@ -18,6 +18,7 @@ import { shortOf } from './describe.mjs';
 import { isMissionControl } from './meaning.mjs';
 import { argsOf, fitAll, fitShape, READS, shapeOf } from './shapes.mjs'; // round 3, item 6
 import { withName } from './mentioned.mjs'; // the follow-ups' second review, answer b
+import { fieldAnswer } from './fieldanswers.mjs'; // the owner, 2026-12-10, item 2
 
 export const LITE_MAX_TOKENS = 200;
 
@@ -277,12 +278,15 @@ export function matrixReply(text) {
   if (n.includes(null) || (!u && !all)) return 'That didn\'t work: the matrix couldn\'t be read.';
   return `In the matrix: ${n.map((x, i) => `${x} ${MATRIX_BOXES[i][1]}`).join(', ')}, and ${u ? u[1] : 0} not sorted yet.`;
 }
-export async function codeRequest({ said, run, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], persona = '', blocked = () => false, hasDue = () => false, confirm = null, check = null }) {
+export async function codeRequest({ said, run, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], persona = '', blocked = () => false, hasDue = () => false, confirm = null, check = null, fields = null }) { // fields: { items, of } (fieldanswers.mjs)
   const c = check ?? createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
   const place = (n, a, o) => c.place(n, a, o);
   const calls = [];
   const done = (by, reply, more = {}) => ({ by, reply, calls, ...more });
   const failed = (res, what) => `That didn't work: ${String(res.text || what).replace(/[.\s]+$/, '')}. ${NOT_SAVED}`;
+  // The owner, 2026-12-10 (item 2): a question about a to-do's own fields, answered from what code holds.
+  const fa = fields ? (() => { try { return fieldAnswer(said, { items: fields.items ?? items, of: fields.of, now }); } catch { return null; } })() : null;
+  if (fa) return done('code', fa.reply, { fields: fa.field });
   // A reminder code can read whole, and a new to-do: made by code.
   const mine = reminderByCode(said, { items, now, ...hours, name: persona });
   const todo = mine ? null : todoByCode(said, { items, now, ...hours, name: persona });
@@ -389,7 +393,7 @@ export async function liteRequest(o) {
   if (holder.learnt && c.length === 1 && c[0].ok && c[0].by === 'model' && c[0].shown && c[0].answer === 'yes' && c[0].name === holder.learnt.tool) out.learn = holder.learnt;
   return out;
 }
-async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [], named = null }) { // named: the one to-do code resolved, put in front of a reply that leaves it out (the owner, 2026-12-10, answer b) // persona: its name, which may come before "remind me" and the other frames
+async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [], named = null, fields = null }) { // fields: what code holds of each to-do (item 2) // named: the one to-do code resolved, put in front of a reply that leaves it out (the owner, 2026-12-10, answer b) // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history, note });
   // Venice's tools, proposed (2026-12-08), measured by the bench only (TOOLS=actions): more, tools with no arguments
   // that end the request as an action code does, as open naming Mission Control does. Nothing passes more in the app.
@@ -401,8 +405,8 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
   let lastRead = '', seeded = false;
   const done = (by, reply) => { out.by = by; out.reply = reply; return out; };
   // Round 2, item 6: what code does alone, with no model call (codeRequest).
-  const coded = await codeRequest({ said, run, now, hours, items, persona, blocked, hasDue, confirm, check });
-  if (coded) { out.calls.push(...coded.calls); if (coded.action) out.action = coded.action; if (coded.shown) out.shown = coded.shown; return done(coded.by, coded.reply); }
+  const coded = await codeRequest({ said, run, now, hours, items, persona, blocked, hasDue, confirm, check, fields });
+  if (coded) { out.calls.push(...coded.calls); if (coded.action) out.action = coded.action; if (coded.shown) out.shown = coded.shown; if (coded.fields) out.fields = coded.fields; return done(coded.by, coded.reply); }
   // Round 3, item 6: a learned shape, before the model.
   if (shapes?.use) {
     const sh = await shapeRequest({ said, run, shapes, now, hours, items, persona, blocked, hasDue, confirm, check });
