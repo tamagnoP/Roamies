@@ -46,7 +46,13 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    the file, or he has said yes to a bubble naming exactly the files to be read. It looks up file and folder names,
    never their contents, with Spotlight in the home folder and on local external drives only when the owner's words
    in a request he typed or spoke ask where a file or folder is (`findany.mjs`, feature 40); it sends no name or path
-   to any model, and leaves out the sandbox's blocked list, its own folders and ~/Library. It starts only its own fixed
+   to any model, and leaves out the sandbox's blocked list, its own folders and ~/Library. It reads the names of the
+   applications installed on this Mac (the names of the `.app` folders in `/Applications`, `/Applications/Utilities`,
+   `/System/Applications` and `~/Applications`, and nothing inside them) only when an app the owner named in a request
+   he typed or spoke can't be found by that name, and only to ask him "Did you mean …?" with the one or few names
+   nearest to his; it reads them by code for that purpose alone, keeps them in memory for that question only, never
+   writes, logs or sends them to any model, never lists them to him unasked, and opens an app only after his yes
+   (`installedapps.mjs`; the owner, 2026-12-10). It starts only its own fixed
    helpers: the macOS voice, the hands helper (`roamies-hands`, one run per command; feature 40's `find` and `reveal`
    take their request on stdin), and the Python named in `settings/voice-and-persona.json` (`kokoro.python`) with the voice script shipped in the app, with
    text going in on a pipe only. That Python is used only if `kokoro.python` is an absolute path to an existing

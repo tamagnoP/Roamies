@@ -109,7 +109,8 @@ import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, 
 import { WHICH_QUESTION, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
 import { codeRequest, createLiteRunner, shapeReplay, shapeRequest } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
-import { createMentions, nameNote, referTo, thirdLevel, WHICH_ONE } from './mentioned.mjs'; // follow-ups (the owner, 2026-12-09, item 3): what was just mentioned
+import { createMentions, nameNote, referTo, thirdLevel, WHICH_ONE } from './mentioned.mjs';
+import { installedAppNames, nearInstalled } from './installedapps.mjs'; // guarantee 2, the owner, 2026-12-10 // follow-ups (the owner, 2026-12-09, item 3): what was just mentioned
 import { looseName, nearTitles, wordList } from './hearing.mjs'; // Local-only build (the owner's second queue, item 6, step 5): the word list, the name heard near
 import { ROW_OF_MEANING, TODO_ARGS, byTitle, countDays, countUse, doesOf, measureTools, toolsSnapshot } from './catalogue.mjs'; // Local-only build (round 2, item 2): the tool catalogue
 import { ACTIONS as MEANING_ACTIONS, ACTION_OF_TOOL, LEARN, addWording, isMissionControl, learnable, understand, usedWording, wordingKey } from './meaning.mjs'; // Local-only build (the owner's second queue, item 5, 39a): understanding what he means // the owner, 2026-11-28 21:26: one table of small words for every phrase answered by code // feature 21, part b: Mission Control
@@ -1211,29 +1212,39 @@ function appOpened(name) {
   try { const st = readState(DIR), was = appsOpened(); writeState(DIR, { ...st, appsOpened: [n, ...was.filter((x) => x.toLowerCase() !== n.toLowerCase())].slice(0, APPS_KEPT) }); } catch (e) { console.error('apps opened', e?.name ?? 'error'); }
 }
 const nearApps = (heard) => { const known = [...new Map([...appsOpened(), ...KNOWN_APPS].map((n) => [n.toLowerCase(), n])).values()]; return nearTitles(heard, known.map((n) => ({ id: n, title: n }))).map((x) => x.title); };
-async function askApp(near) {
+// The owner, 2026-12-10 (guarantee 2): when none of those is near, the installed applications' names
+// (installedapps.mjs), read by code only then, only when his own words in this request name the app, kept in this
+// call only: never written, logged, sent to a model, listed unasked or put on the hearing word list (an app picked
+// from them isn't added to appsOpened).
+const OPENED_PICK = 'Opened it.';
+let appWords = ''; // his words in this request (typed or spoken), '' for a briefing, a check-in or the app's own
+const nearOf = (heard, names) => nearTitles(heard, names.map((n) => ({ id: n, title: n }))).map((x) => x.title);
+async function askApp(near, installed = false) {
   const rows = near.map((n) => ({ id: n, title: n }));
   if (near.length === 1) {
     const q = `Did you mean ${near[0]}?`;
     let a = null;
     try { a = await askInRequest({ placeholder: q, spoken: q, choices: ['Yes', 'No'], limit: true }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
-    logLine('app_near', { asked: 1, yes: a === 'yes' });
+    logLine('app_near', { asked: 1, yes: a === 'yes', ...(installed ? { installed: true } : {}) });
     return a === 'yes' ? near[0] : null;
   }
   let a = null;
   try { a = await askInRequest({ placeholder: WHICH_ONE, spoken: WHICH_ONE, choices: [...near, 'Never mind'], clicks: [...near.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "never mind"', parse: (x) => whichAnswer(x, rows), limit: true }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
   const row = a?.kind === 'pick' ? a.row : typeof a === 'string' ? near.findIndex((n) => n.toLowerCase() === a.toLowerCase()) : -1;
-  logLine('app_near', { asked: near.length, picked: row >= 0 });
+  logLine('app_near', { asked: near.length, picked: row >= 0, ...(installed ? { installed: true } : {}) });
   return row >= 0 ? near[row] : null;
 }
 tools.splice(0, tools.length, ...tools.map((t) => (t.name !== 'open' ? t : { ...t, execute: async (args, ...rest) => {
   try { const out = await t.execute(args, ...rest); appOpened(args?.target); return out; } catch (e) {
     if (!/^There's no app called /.test(String(e?.message ?? ''))) throw e;
-    const heard = String(args?.target ?? '').trim(), near = nearApps(heard);
+    const heard = String(args?.target ?? '').trim(), known = nearApps(heard);
+    const near = known.length ? known : await nearInstalled(heard, appWords, { names: () => installedAppNames({ home: HOME }), near: nearOf });
     if (!near.length) throw e;
-    const pick = await askApp(near);
+    const installed = !known.length;
+    const pick = await askApp(near, installed);
     if (!pick) return `"${heard}" isn't an app here, so nothing was opened.`;
     const out = await t.execute({ ...args, target: pick }, ...rest);
+    if (installed) return OPENED_PICK; // its name goes to no model, in the result or the history
     appOpened(pick);
     return out;
   }
@@ -2393,7 +2404,7 @@ function takeNameNote(text) {
   const said = String(text ?? '').trim(), i = nameNotes.findIndex((n) => Date.now() - n.at < 120_000 && said.startsWith(n.base));
   if (i < 0) return null;
   const n = nameNotes[i]; nameNotes = nameNotes.filter((_, k) => k !== i);
-  return nameNote(n.titles);
+  return { line: nameNote(n.titles), one: n.titles.length === 1 ? n.titles[0] : null }; // one: put in front of a local reply that leaves it out (answer b)
 }
 /** His sentence, completed by code, from the done words on: as askWhich goes on after a pick. */
 function restChain(text, byVoice) {
@@ -3039,7 +3050,7 @@ function replyListen(asks, reply, played, route) {
  *  'private'. Nothing here sends anything to the provider. */
 let localLast = null;
 let localLate = false; // the owner, 2026-12-05: a question in this local request ran out of time
-async function localPrompt(text, byVoice, why, priv, note = null) { // note: code's line naming the to-do it resolved (the follow-ups' review, item 1)
+async function localPrompt(text, byVoice, why, priv, note = null, namedOne = null) { // namedOne: the one to-do code resolved (the owner, 2026-12-10, answer b) // note: code's line naming the to-do it resolved (the follow-ups' review, item 1)
   localLast = null; brokeDuring = null; localLate = false;
   let learnedLocal = null; // round 3, item 6: the shape this request's change teaches, offered after it
   busy = true; quiet = false; reqSeq++; flow.activity(); menu();
@@ -3058,7 +3069,7 @@ async function localPrompt(text, byVoice, why, priv, note = null) { // note: cod
       privateRequest = !!priv;
       const sh = shapesFor({ answer: nextAnswer, priv: !!priv }); // round 3, item 6
       if (note) logLine('name_note', { route: 'local' });
-      const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh, note }).finally(() => { privateRequest = false; });
+      const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh, note, named: namedOne }).finally(() => { privateRequest = false; });
       localLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2 (a shape's: shapeAnswered)
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
@@ -3098,7 +3109,7 @@ async function localPrompt(text, byVoice, why, priv, note = null) { // note: cod
  *  "Venice", said in an exchange started by voice. Nothing here sends anything to Anthropic. With no answer at all
  *  (the network), the local model answers when local.whenOffline is on, as it does for Claude. */
 let veniceLast = null;
-async function venicePrompt(text, byVoice, id, kind = 'request', note = null) { // note: as localPrompt's
+async function venicePrompt(text, byVoice, id, kind = 'request', note = null, namedOne = null) { // note, namedOne: as localPrompt's (namedOne only for its fallback to the local route)
   veniceLast = null; brokeDuring = null; localLate = false;
   let learned = null, network = false;
   if (pickedPrivate(text)) { pickedOnly(text); logLine('private_unsent', { why: 'pick', route: 'venice' }); aloud('That to-do is private, so it isn\'t sent to Venice. Nothing was changed.', 'concerned'); flow.settle(); return; }
@@ -3125,7 +3136,7 @@ async function venicePrompt(text, byVoice, id, kind = 'request', note = null) { 
     if (brokeDuring) throw brokeDuring;
     if (ctl.signal.aborted) return;
     const local = tryv(() => settingsNow().local, {});
-    if (network && kind === 'request' && local.address && local.whenOffline) { logLine('switch_local', { why: 'venice' }); running = running.then(() => localPrompt(text, byVoice, 'venice-offline', false, note)).catch((e) => console.error('local request', e)); return; }
+    if (network && kind === 'request' && local.address && local.whenOffline) { logLine('switch_local', { why: 'venice' }); running = running.then(() => localPrompt(text, byVoice, 'venice-offline', false, note, namedOne)).catch((e) => console.error('local request', e)); return; }
     timing.firstText(); timing.replied(); timing.done({ route: 'venice', thinking: thoughtAt(venice.markOf(id), level), tools: veniceLast?.calls?.map((c) => c.name) ?? [] });
     const full = [first, reply].filter(Boolean).join(' ');
     if (full) {
@@ -3404,9 +3415,10 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (route === 'none') { logLine('private_unsent', {}); aloud('Private: the local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'skip' && briefing) return localBriefing(briefing, byVoice); // answer 9: worded by the local model
   if (route === 'skip') { logLine('local_system_skipped', { kind }); return; } // an instruction for Claude while it isn't used: not sent
-  const named1 = ownAsk ? takeNameNote(text) : null, namedLine = named1 && !briefing && kind === 'request' ? named1 : null; // the follow-ups' review, item 1
-  if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : mine && !offlineNow() ? 'chosen' : ven ? 'venice-offline' : 'offline', priv, namedLine); }
-  if (route === 'venice') { watchdog.route(reqNow, 'local'); return venicePrompt(text, byVoice, ven, kind, namedLine); } // round 3, item 3, step 4
+  appWords = ownAsk && !briefing && kind === 'request' && !String(text).startsWith('(') ? text : ''; // guarantee 2 (the owner, 2026-12-10): installed apps' names only for his own request
+  const named1 = ownAsk ? takeNameNote(text) : null, namedLine = named1 && !briefing && kind === 'request' ? named1.line : null, namedOne = namedLine ? named1.one : null; // the follow-ups' review, item 1
+  if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : mine && !offlineNow() ? 'chosen' : ven ? 'venice-offline' : 'offline', priv, namedLine, namedOne); }
+  if (route === 'venice') { watchdog.route(reqNow, 'local'); return venicePrompt(text, byVoice, ven, kind, namedLine, namedOne); } // round 3, item 3, step 4
   const privatePick = pickedPrivate(text);
   if (ownAsk && !briefing && kind === 'request' && !image && await codeDid(text, byVoice)) return; // round 2, item 6: no request
   if (ownAsk && !briefing && kind === 'request' && !image && !note && await shapeDid(text, byVoice)) return; // round 3, item 6: a learned shape, no request
@@ -3619,7 +3631,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     estimateCut(); // round 2: a call stopped before the provider reported its tokens, estimated (API route)
     recordRequest(err); // feature 32: a request that failed went out all the same (one that failed at sign-in as its own kind)
     // Feature 23: no reply at all, and the provider can't be reached: this request goes to the local model.
-    if (ownAsk && !lastReply && !controller.signal.aborted && !stalled && isNetworkError(err) && local.address && local.whenOffline) { logLine('switch_local', { why: 'network' }); running = running.then(() => localPrompt(text, byVoice, 'offline', false, namedLine)).catch((e) => console.error('local request', e)); return; }
+    if (ownAsk && !lastReply && !controller.signal.aborted && !stalled && isNetworkError(err) && local.address && local.whenOffline) { logLine('switch_local', { why: 'network' }); running = running.then(() => localPrompt(text, byVoice, 'offline', false, namedLine, namedOne)).catch((e) => console.error('local request', e)); return; }
     lastFailed = true;
     const msg = stalled ? stallMessage() : controller.signal.aborted ? 'Okay, stopping.' : friendly(err);
     const during = brokeDuring ?? (isSettingsProblem(err) && !controller.signal.aborted ? err : null);

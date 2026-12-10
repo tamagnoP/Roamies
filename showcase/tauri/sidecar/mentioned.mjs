@@ -101,6 +101,18 @@ export function nameNote(titles = []) {
   const q = list.map((t) => `"${t}"`);
   return list.length === 1 ? `(From the app: ${q[0]} is the to-do he means; name it in your answer.)` : `(From the app: ${joinTitles(q)} are the to-dos he means; name them in your answer.)`;
 }
+/** The follow-ups' second review (the owner, 2026-12-10, answer b): on the local route, a reply that leaves out the one
+ *  to-do code resolved gets its title in front ("Grant report draft: it is scheduled for 15:00 to 16:00 today."); a reply
+ *  that names it, or an empty one, is left as it is. → the reply. */
+export function withName(reply, title) {
+  const r = String(reply ?? '').trim(), t = String(title ?? '').replace(/\s+/g, ' ').trim();
+  if (!r || !t) return r;
+  const flat = (x) => ` ${String(x).toLowerCase().replace(/['’`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  if (flat(r).includes(flat(t))) return r;
+  const first = r.split(/\s/)[0];
+  const keep = /^I(?:['’](?:m|ve|ll|d))?[,.!?]?$/.test(first) || /^\p{Lu}{2}/u.test(first);
+  return `${t}: ${keep ? r : r.charAt(0).toLowerCase() + r.slice(1)}`;
+}
 const joinTitles = (list) => (list.length <= 2 ? list.join(' and ') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 const finish = (s) => { const x = String(s).trim(); return /[.?!]$/.test(x) ? x : `${x}.`; };
 

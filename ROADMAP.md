@@ -3535,6 +3535,19 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   …?" against the apps he opened through Jarvis (`state.json` → `appsOpened`) and Super Productivity; those apps join
   the hearing word list. Every installed app's name (listing /Applications) waits for his yes (guarantee 2). Bench
   set U (pairs) written and committed before any run (`202700a`).
+- **2026-12-09, his first review of the follow-ups** (plan: `follow-ups/2026-12-09_2250_plan-after-his-answer.md`):
+  (1) code's line asking the reply to name the to-do it resolved, on all three routes; (2) a question in a local or
+  Venice reply opens the answer window, by Claude's rules; (3) `state.json` and `shapes.json` written whole
+  (`writeWhole`), `modelchanges-run` through `fileOf`; (4) the run tests' waits count only the time the Mac is awake
+  (the failures were the Mac asleep, lid closed on battery); (5) guarantee 2's sentence proposed, not built. Not
+  merged: one task worse on each bench.
+- **2026-12-10, his second review** (`follow-ups/2026-12-10_0915_his-second-answer.md`): (a) on both routes, a sentence
+  about how things are, to a request that asked for no change and with no change tool called, is no claimed change;
+  a real false claim is still replaced (tests first, both lists); "I marked it done" (a past tense with "I") is now a
+  claim on Claude's route too, and "scheduled" a change word; (b) on the local route, code puts the one to-do it
+  resolved in front of a reply that leaves it out; (c) guarantee 2's new sentence, word for word, and the look-up of
+  the installed apps' names for "Did you mean …?" (`installedapps.mjs`). Then the benches (local U and A to L, Claude
+  U and A to H, N), `test:all`, and the merge into `round-2` if nothing is worse task by task.
 
 ## 6. Still to test
 

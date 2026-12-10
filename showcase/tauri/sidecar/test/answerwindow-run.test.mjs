@@ -173,6 +173,16 @@ try {
   assert.equal(local.requests.length, k + 1);
   { const t = String(local.requests.at(-1).transient_context ?? ''); assert.match(t, /\(From the app, not said by [^)]*\)\n\(From the app: "Grant report draft" is the to-do he means; name it in your answer\.\)\n\n[^\n]*: Is Grant report draft urgent\?$/); }
   await log.has(/ name_note \{"route":"local"\}\n/);
+  // the second review (the owner, 2026-12-10, answers a and b): a reply about how things are that leaves the to-do out is
+  // kept, with its name put in front by code; logged as named, never the title
+  local.answers.push({ content: 'Budget review and Grant report draft are open.' });
+  n = dones(await log.settled()); await typed('Which to-dos are open?'); await ended(n, 'the local list again'); await log.settled();
+  local.answers.push({ content: 'It is scheduled for 15:00 to 16:00 today.' });
+  n = dones(await log.settled()); from = out.length;
+  await typed('Is the second one urgent?'); await ended(n, 'the local request, named by code'); await log.settled();
+  await waitFor(() => /Grant report draft: it is scheduled for 15:00 to 16:00 today\./.test(said(from)), 5000, 'the name in front');
+  assert.doesNotMatch(said(from), /Nothing was changed/, 'a state sentence is no claimed change');
+  { const t = await log.settled(); assert.match(t, / local_request \{[^\n]*"named":true/); assert.doesNotMatch(t.split('\n').filter((l) => / local_request /.test(l)).join('\n'), /Grant report draft/, 'never the title'); }
 
   // item 2: a spoken request, a reply that ends in a question: the window opens once the reply has played
   local.answers.push({ content: 'Which day suits you better, Thursday or Friday?' });

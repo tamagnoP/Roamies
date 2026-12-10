@@ -1896,6 +1896,10 @@ Three changes, all by code, and an app's name heard nearly right.
   follows your message, masked with it; on the local route and Venice's it follows the app's state line, before your
   words (Venice's with private titles replaced). It is taken once, by that sentence's own request, within two minutes,
   and is in no history. Logged: `name_note` (the route), never the title.
+- **The name in front, on the local route** (the owner, 2026-12-10, answer b): when the model's reply leaves out the one
+  to-do code resolved, code puts its name in front: "Grant report draft: it is scheduled for 15:00 to 16:00 today."
+  Only then: not for two or more to-dos (the line as before), not when the reply names it, and not for a reply the
+  checks replaced or code worded. Logged: `local_request` with `named: true`, never the title.
 
 ### A question in the reply, on every route (the owner, 2026-12-09, after the first review)
 
@@ -1921,9 +1925,15 @@ Three changes, all by code, and an app's name heard nearly right.
     opened.").
 - **Unchanged:** an exact name opens as before, and only the app you named is ever opened.
 - **Every app opened** goes into `appsOpened` and from there onto the hearing word list.
-- **Not built (it waits for the owner's yes, guarantee 2):** every installed app's name, which would mean listing the
-  names in /Applications, ~/Applications and /System/Applications.
-- **Logged:** `app_near` (how many were asked about, the answer); never the names.
+- **The installed apps** (the owner's yes of 2026-12-10, guarantee 2's sentence; `installedapps.mjs`): when none of
+  those is near, code reads the names of the `.app` folders in /Applications, /Applications/Utilities,
+  /System/Applications and ~/Applications (nothing inside them), only when the name is in your own words in a request
+  you typed or spoke (not a briefing, a check-in or the model's own wording), and asks "Did you mean …?" (one) or
+  "Which one?" (two or three) the same way. The names are kept in that call only: never written, logged, sent to a
+  model, listed to you or put on the hearing word list. An app you pick from them opens, isn't added to `appsOpened`,
+  and the model is told only "Opened it." (its name goes to no model). Off macOS: nothing is read.
+- **Logged:** `app_near` (how many were asked about, the answer, `installed: true` for the installed names); never the
+  names.
 
 ## Laying things out
 
@@ -2239,8 +2249,19 @@ only when his request asks for a change (a change word, in a request rather than
 "mark it done", "could you go quiet?", not "is anything from yesterday done already?"), or the sentence says it
 happened now. A reply to a question about yesterday or an earlier request ("what did you just do?", "what was left
 open yesterday?") is a recount, and none of its claims of a change is held; with no change asked, neither is a
-sentence that names an earlier time or is in the past alone ("I moved it to Thursday"), unless it says "now", "I've",
-"I'll" or "has been". Logged as `claim_left {kind, why}`. The answers only the app can give ("nothing is waiting",
+sentence that names an earlier time or is in the past alone ("the budget review was moved to Monday"), unless it says
+"now", "I've", "I'll" or "has been". Since 2026-12-10 (the owner, the follow-ups' second review, answer a), a past
+tense with "I" and no earlier time named ("I marked it done", "I moved it to Thursday") is a claim, as on the local
+route; and "scheduled" is a change word too. Logged as `claim_left {kind, why}`.
+
+**How things are, not a claim** (the owner, 2026-12-10, answer a; `claims.mjs` `statesHowThingsAre`, used by both
+routes). In a reply to a request that asked for no change, and with no change tool called in it (done or not), a
+sentence about how things are is not a claimed change: a to-do booked, scheduled, blocked out or planned at a day or
+time ("it's booked today from 15:00", "it is scheduled for 15:00 to 16:00 today"), or marked urgent or important;
+said in the present, with no "I", "now", "just", "been", "done" or other change word, and no "sure" or "of course".
+Logged as `claim_left {"kind":"todo","why":"how things are"}` on Claude's route. A real false claim is still
+replaced: "I've booked it", "Done, it's moved", "I marked it done", "It's now booked …" (`test/statesentences.test.mjs`
+holds both lists, on both routes). The answers only the app can give ("nothing is waiting",
 "everything is fine", "nothing left the Mac") are held in every request, as before. The local route has its own
 checks (below, "The claim check on the local route"). Not covered: claims about anything else.
 

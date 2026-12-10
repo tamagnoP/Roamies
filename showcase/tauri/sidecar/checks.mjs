@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_LINES, asksChange, asksEarlier, claimOf, namesEarlier } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_LINES, asksChange, asksEarlier, claimOf, namesEarlier, statesHowThingsAre } from './claims.mjs';
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
 export const normal = (t) => String(t ?? '').toLowerCase().replace(/[’‘`]/g, '\'').replace(/(\d):(\d)/g, '$1\u0000$2').replace(/[^\p{L}\p{N}'\u0000]+/gu, ' ').replace(/\u0000/g, ':').replace(/\s+/g, ' ').trim();
@@ -186,11 +186,11 @@ const NOW_CLAIMS = CLAIMS.filter(([re]) => !re.test('done')).map(([re, tools]) =
 const PROMISE_CHANGE = /\b(?:i'll|i will|i'm going to|i am going to|i shall|let me)\b.*\b(?:set|save|add|remind|book|schedule|block|move|reschedule|mark|tick|remove|delete|drop|cancel|create|write|note down|put|open|close|change|update)\b/;
 /** With no change asked: the sentences that say a change was made now (a tool's result in the request may confirm it)
  *  or, with no tool called, promise one. */
-export function claimedNow(reply, confirmed, { called = 0, said = '' } = {}) {
+export function claimedNow(reply, confirmed, { called = 0, said = '', states = false } = {}) { // states: a sentence about how things are isn't one (no change tool called; the owner, 2026-12-10)
   const out = [], earlier = asksEarlier(said);
   for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
     const t = normal(s).replace(ACK, ' ').replace(/\s+/g, ' ').trim() + (/\?\s*$/.test(s) ? '?' : '');
-    if (!t || t === '?' || NOT_A_CLAIM.test(t) || OFFER.test(t) || earlier || namesEarlier(s)) continue;
+    if (!t || t === '?' || NOT_A_CLAIM.test(t) || OFFER.test(t) || earlier || namesEarlier(s) || (states && statesHowThingsAre(s))) continue;
     if (NOW_CLAIMS.some(([re, tools]) => re.test(t) && !tools.some((n) => confirmed.has(n))) || (!called && PROMISE_CHANGE.test(t))) out.push(s.trim());
   }
   return out;
@@ -719,7 +719,7 @@ export const oneChange = (names, changes = WRITE_TOOLS) => (names.filter((n) => 
  *  decided: the action code decided from his words (items: the open to-dos, for a title in his sentence). */
 export function createRequestCheck({ said, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, actionOf = ACTION_OF, changes = WRITE_TOOLS, items = [], name = '', blocked = () => false, hasDue = () => false }) {
   const confirmed = new Set(), lines = [];
-  let changed = 0, called = 0;
+  let changed = 0, called = 0, changeCalled = false;
   const changeAsked = asksLocalChange(said);
   const decided = decideAction(said, { items, now, ...hours, name, blocked, hasDue });
   return {
@@ -734,6 +734,7 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
     },
     result(name, res) {
       called++;
+      if (changes.has(name)) changeCalled = true;
       if (!res?.ok) return '';
       confirmed.add(name);
       if (!changes.has(name)) return '';
@@ -745,7 +746,7 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
     called: () => { called++; },
     finish(reply) {
       const app = appClaims(String(reply ?? '').trim(), { changeAsked, said }), rest = app.rest;
-      const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest))] : claimedNow(rest, confirmed, { called, said }))];
+      const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest))] : claimedNow(rest, confirmed, { called, said, states: !changeCalled }))];
       if (claims.length) return { reply: [...lines, NOTHING_CHANGED, ...app.kinds.map((k) => CLAIM_LINES[k])].join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(app.kinds.length ? { kinds: app.kinds } : {}) };
       return { reply: [...lines, app.text].filter(Boolean).join(' '), by: app.kinds.length ? 'replaced' : 'model', replaced: app.kinds.length, ...(app.kinds.length ? { changeClaimed: false, kinds: app.kinds } : {}) };
     },

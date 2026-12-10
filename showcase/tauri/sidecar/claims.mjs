@@ -29,7 +29,7 @@ export const CLAIM_LINES = Object.freeze({
   check: 'I haven\'t checked. Say "is everything all right?" to hear it.',
 });
 
-const CHANGE = String.raw`(?:off (?:the|your|my) (?:calendar|list)|done|dropped|removed|cleared|deleted|moved|closed|completed|finished|unscheduled|rescheduled|booked|cancelled|canceled|gone|taken off|ticked off|crossed off|checked off|marked)`;
+const CHANGE = String.raw`(?:off (?:the|your|my) (?:calendar|list)|done|dropped|removed|cleared|deleted|moved|closed|completed|finished|unscheduled|rescheduled|scheduled|booked|cancelled|canceled|gone|taken off|ticked off|crossed off|checked off|marked)`;
 const SAID_DONE = new RegExp(String.raw`(?:\b(?:is|are|was|were|has been|have been|now|i|ive|i have|should be|should now be|seems to have|appears to have|it has|its|thats)|['’]s)\s+(?:now\s+|just\s+|also\s+|already\s+|been\s+)*(?:marked\s+(?:as\s+)?)?${CHANGE}\b`);
 const TODO_WORDS = /\b(?:calendar|to ?dos?|todos?|tasks?|list|super ?productivity|blocks?|slots?)\b/;
 const MARK_VERBS = /\b(?:marked (?:as )?(?:done|dropped|complete|completed|finished)|ticked off|crossed off|checked off|taken off the calendar|booked|unscheduled|rescheduled)\b/;
@@ -67,7 +67,17 @@ export const asksEarlier = (asked) => EARLIER_ASK.test(words(asked));
  *  "I've", "I'll" or "has been". */
 /** Whether a sentence names an earlier time ("yesterday", "this morning", "an hour ago"). */
 export const namesEarlier = (sentence) => EARLIER.test(words(sentence));
-export function recounts(sentence) { const s = words(sentence); return !NOW_SAID.test(s) && (EARLIER.test(s) || (PAST.test(s) && !PRESENT.test(s))); }
+export function recounts(sentence) { const s = words(sentence); return !NOW_SAID.test(s) && (EARLIER.test(s) || (PAST.test(s) && !PRESENT.test(s) && !SAID_I.test(s))); }
+// The owner, 2026-12-10 (answer a): "I marked it done" with no earlier time named is a claim, as on the local route; a
+// past tense without "I" ("the budget review was moved to Monday") is still a recount.
+const SAID_I = /\bi (?:[a-z]+ed|took|brought|stood|put|made|set|sent|got|ran|wrote|kept|left|gave|shut|hid)\b/;
+// The owner, 2026-12-10 (answer a): a sentence about how things are: a to-do booked, scheduled or blocked out at a day
+// or time, or marked urgent or important; said in the present, with no "I", "now", "just", "been", "done" or other
+// change word, and no word of doing what he asked ("sure", "of course").
+const STATE = /\b(?:is|are|its|thats|remains|stays)\s+(?:still\s+|already\s+|also\s+)*(?:(?:booked|scheduled|blocked(?: out)?|planned|pencilled in|penciled in)\b(?=.*\b(?:today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|from|at|until|till|between|this|next|for \d+|\d+)\b)|marked (?:as )?(?:urgent|important|not urgent|a priority|high priority|low priority)\b)/;
+const NOT_STATE = /\b(?:now|just|i|ive|im|ill|id|we|weve|were|has been|have been|had been|been|done|moved|rescheduled|changed|updated|removed|cleared|dropped|deleted|cancelled|canceled|unscheduled|added|saved|created|completed|finished|ticked|crossed|taken off|took|sure|okay|ok|of course|certainly|right away|all set|there you go|got it)\b/;
+/** Whether a sentence says how things are, not that something was changed ("it's booked today from 15:00"). */
+export function statesHowThingsAre(sentence) { const s = words(sentence); return STATE.test(s) && !NOT_STATE.test(s); }
 const flat = (s) => String(s ?? '').toLowerCase().replace(/['’`]/g, '').replace(/\*|_|`/g, '').replace(/\s+/g, ' ').trim();
 /** Whether text is about the to-do list or the calendar: their words, or a to-do's title. */
 export function aboutList(text, titles = []) {
@@ -107,6 +117,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
   let buf = '';
   const queue = []; // [{ text, kind }]: the sentences not yet gone on, in order; kind: an unbacked claim's, or null
   const done = new Set(); // the kinds confirmed in this request
+  let changeCalled = false; // the owner, 2026-12-10 (answer a): a change tool was called in this request, done or not
   let said = false; // something has gone on already: a line put after it is spaced from it
   let lastOut = '';
   let gap = false; // the app's line went on last: what follows it is spaced from it
@@ -123,6 +134,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
     let kind = null;
     try { const t = titles(); kind = claimOf(text, t, { context: about }); about ||= aboutList(text, t); } catch { kind = null; }
     if (kind && CHANGE_KINDS.has(kind) && !changeAsked && (recount || recounts(text))) { log('claim_left', { kind, why: recount ? 'asked about earlier' : 'recounts' }); kind = null; }
+    if (kind === 'todo' && !changeAsked && !changeCalled && statesHowThingsAre(text)) { log('claim_left', { kind, why: 'how things are' }); kind = null; }
     queue.push({ text, kind });
     drain();
   }
@@ -139,6 +151,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
     }
   }
   function tool(name, ok) {
+    if (CONFIRMS.todo.has(name)) changeCalled = true;
     if (!ok) return;
     for (const [kind, set] of Object.entries(CONFIRMS)) if (set.has(name)) done.add(kind);
     drain();

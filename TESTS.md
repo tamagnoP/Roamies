@@ -1625,6 +1625,17 @@ After the first review (2026-12-09, later the same day):
     no microphone. A reply ending "Anything else?": no microphone.
 13. **The same with a Venice model chosen.**
 
+After the second review (2026-12-10):
+
+14. **How things are.** On Claude and on the local model, ask "is the second one urgent?" after a list of two: an answer
+    that says where its block is ("it's booked today from 15:00") is said as it is, with no "Nothing was changed". Then
+    "move the second one to Friday at 10" and say no to the question: no reply says it was moved.
+15. **The name in front (local model).** Check 14 on the local model: the answer says the to-do's name, either in the
+    model's words or put in front by code ("Grant report draft: …").
+16. **An installed app's name nearly right.** Type "open Notoin" (or another installed app, a letter or two off, not one
+    you've opened through Jarvis): "Did you mean Notion?"; yes opens it. No: "… isn't an app here, so nothing was
+    opened." Then Mission Control → Privacy and the activity log: no app's name.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

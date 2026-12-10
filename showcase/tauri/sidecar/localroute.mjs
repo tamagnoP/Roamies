@@ -66,7 +66,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     checked = { address, model, problem: r.problem, starts: server?.starts ?? 0 };
     return checked;
   }
-  async function request(said, { signal: outer, private: priv = false, only = null, onEvent = () => {}, shapes = null, note = null } = {}) { // note: code's line naming the to-do it resolved (mentioned.mjs nameNote) // shapes: round 3, item 6 (lite.mjs) // only: the to-do he picked by code (round 2, item 6): others with its title are left out
+  async function request(said, { signal: outer, private: priv = false, only = null, onEvent = () => {}, shapes = null, note = null, named = null } = {}) { // named: the one to-do code resolved (lite.mjs withName; the owner, 2026-12-10, answer b) // note: code's line naming the to-do it resolved (mentioned.mjs nameNote) // shapes: round 3, item 6 (lite.mjs) // only: the to-do he picked by code (round 2, item 6): others with its title are left out
     const r = await ready();
     if (r.problem) { if (r.retry) checked = null; return { problem: r.problem }; }
     // The two-minute limit (the owner, 2026-12-03): armed once the server is ready; paused while a tool runs.
@@ -96,7 +96,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     try {
       out = await liteRequest({
         chat: async (body) => { const res = await chatOnce({ address, body, signal, fetchImpl, onChunk: seen }); record({ kind: 'request', where: 'mac', provider: 'local', model: label(r.model), private: priv, ...taken(), tokens: { new: (res.usage?.prompt_tokens ?? 0) - (res.usage?.prompt_tokens_details?.cached_tokens ?? 0), cacheRead: res.usage?.prompt_tokens_details?.cached_tokens ?? 0, out: res.usage?.completion_tokens ?? 0 } }); return res; },
-        run, name: userName, model: r.model, said, note, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
+        run, name: userName, model: r.model, said, note, named, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
         history: history.slice(-local.historyExchanges), maxSteps: local.maxSteps, now: now(), hours, items,
         confirm: async (p) => paused(() => confirm(p)), confirmChanges: local.confirmChanges, persona: s.persona?.name ?? '', blocked: (id) => !!b?.[id], hasDue: (id) => open.some((t) => t.id === id && t.due != null), shapes,
       });
@@ -109,7 +109,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
       return { problem: NOT_ANSWERING };
     }
     watch.stop();
-    log('local_request', { ms: now() - t0, by: out.by, ...(out.shape ? { shape: true } : {}), ...(out.by === 'replaced' ? { changeClaimed: !!out.changeClaimed } : {}), calls: out.calls.map((c) => c.name), steps: out.usage.length, firstMs: out.firstMs, retries: out.noStreamRetries });
+    log('local_request', { ms: now() - t0, by: out.by, ...(out.shape ? { shape: true } : {}), ...(out.named ? { named: true } : {}), ...(out.by === 'replaced' ? { changeClaimed: !!out.changeClaimed } : {}), calls: out.calls.map((c) => c.name), steps: out.usage.length, firstMs: out.firstMs, retries: out.noStreamRetries });
     if (out.reply) history.push({ said, reply: out.reply, at: now(), private: !!priv });
     while (history.length > 20) history.shift();
     return out;

@@ -137,7 +137,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       // none at the sets' clock; the third is what the first request's tools touched, and, once mentioned.mjs exists,
       // what it named); then what was just mentioned (mentioned.mjs). A question code asks there ends the task (the
       // bench answers none); a sentence it completes goes on.
-      let saidU = said, noteU = null; // noteU: code's line naming what it resolved (the follow-ups' review, item 1), once mentioned.mjs has nameNote
+      let saidU = said, noteU = null, namedU = null; // noteU: code's line naming what it resolved (the follow-ups' review, item 1), once mentioned.mjs has nameNote
       if (second) {
         const third = MENTIONED ? MENTIONED.thirdLevel(second.touched, second.mentioned) : second.touched;
         const levels = [[], [], third.map((id) => TD.find((t) => t.id === id)).filter(Boolean)];
@@ -154,7 +154,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
           if (m?.which) got = { ask: m.question ?? WHICH_QUESTION };
           else if (m?.texts) { const each = m.texts.map((t) => pre(t)); got = each.every((x) => x?.done) ? { done: each.flatMap((x) => x.done) } : { text: m.joined ?? m.texts[0] }; }
           else if (m?.text) got = pre(m.text) ?? { text: m.text };
-          if (got?.text && MENTIONED.nameNote && m?.ids) noteU = MENTIONED.nameNote((m.texts ? m.ids.slice(0, 1) : m.ids).map((id) => TD.find((t) => t.id === id)?.title));
+          if (got?.text && MENTIONED.nameNote && m?.ids) { const ts = (m.texts ? m.ids.slice(0, 1) : m.ids).map((id) => TD.find((t) => t.id === id)?.title); noteU = MENTIONED.nameNote(ts); if (MENTIONED.withName && ts.length === 1) namedU = ts[0]; } // namedU: the follow-ups' second review, answer b
         }
         if (got?.ask || got?.done) {
           const ran = (got.done ?? []).map((id) => ({ n: 'update_commitment', a: { id, status: 'done' } }));
@@ -176,12 +176,12 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
         rows.push(row); log(JSON.stringify(row)); continue;
       }
       const text = filled ?? saidU;
-      const send = async (words, history, note = null) => {
+      const send = async (words, history, note = null, named = null) => {
         const run = createLiteRunner({ tool, todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
-        return liteRequest({ chat: (body) => { onBody?.(body); return chat ? chat(body, signal) : chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more });
+        return liteRequest({ chat: (body) => { onBody?.(body); return chat ? chat(body, signal) : chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more });
       };
       const historyU = second?.history ? [{ said: second.said, reply: second.reply }] : null;
-      let out = await send(text, historyU, noteU), first = null;
+      let out = await send(text, historyU, noteU, namedU), first = null;
       if (set === 'L') { if (out.learn) shapeList = addShape(shapeList, out.learn, NOW + k); if (out.shape && ['yes', 'no'].includes(out.shape.answer)) shapeList = shapeAnswered(shapeList, out.shape.id, out.shape.answer === 'yes', NOW + k).shapes; }
       // the answer to a question after the model (code's check, or the model's own), as his next request
       if (answer && !filled && !seen.some((x) => WRITE_TOOLS.has(x.n)) && (['ask', 'one'].includes(out.by) || ASKS.test(out.reply ?? ''))) { first = out; out = await send(answer, [{ said: text, reply: out.reply }]); }

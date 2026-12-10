@@ -2,8 +2,9 @@
 // in the local and Venice histories (item 2), and the apps he opened in the hearing word list (item 5). Run: npm test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { WHICH_ONE, createMentions, nameNote, namedIn, referTo, thirdLevel } from '../mentioned.mjs';
-import { liteMessage } from '../lite.mjs';
+import { WHICH_ONE, createMentions, nameNote, namedIn, referTo, thirdLevel, withName } from '../mentioned.mjs';
+import { liteMessage, liteRequest, liteState } from '../lite.mjs';
+import { NOTHING_CHANGED } from '../checks.mjs';
 import { createLocalRoute } from '../localroute.mjs';
 import { createVeniceRoute } from '../veniceroute.mjs';
 import { wordList } from '../hearing.mjs';
@@ -111,7 +112,7 @@ assert.deepEqual([LIMITS.mentionedMinutes.default, LIMITS.mentionedMinutes.min, 
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   assert.match(side, /if \(r\.texts\) r\.texts\.forEach\(\(t, k\) => keepNameNote\(t, \[titleOf\(r\.ids\[k\]\)\]\)\);\n  else keepNameNote\(r\.text, r\.ids\.map\(titleOf\)\);/);
   assert.match(side, /const named1 = ownAsk \? takeNameNote\(text\) : null/);
-  assert.match(side, /localRoute\.request\(text, \{[^}]*note \}\)/); assert.match(side, /veniceRoute\.request\(text, \{[^}]*note \}\)/);
+  assert.match(side, /localRoute\.request\(text, \{[^}]*note, named: namedOne \}\)/); assert.match(side, /veniceRoute\.request\(text, \{[^}]*note \}\)/);
   assert.match(side, /\$\{namedLine \? `\\n\$\{namedLine\}` : ''\}`;/, 'Claude: after his message, masked with it');
   assert.match(fs.readFileSync(new URL('../veniceroute.mjs', import.meta.url), 'utf8'), /note: note \? hide\(note\) : null/, 'Venice: private titles hidden');
 }
@@ -121,5 +122,37 @@ assert.deepEqual([LIMITS.mentionedMinutes.default, LIMITS.mentionedMinutes.min, 
   assert.match(side, /function replyListen\(asks, reply, played, route\) \{\n  if \(!asks \|\| !autoListenOn\(\)\) return;\n  if \(courtesyQuestion\(reply, personaWords\(\)\)\)/);
   assert.equal((side.match(/asks = byVoice && answered && mood !== 'concerned' && endsWithQuestion\(reply\);/g) ?? []).length, 2, 'local and Venice: spoken, answered, not a problem line');
   assert.equal((side.match(/replyListen\(asks && !ctl\.signal\.aborted && !brokeDuring, reply, played, '(?:local|venice)'\);\n    flow\.settle\(played\);/g) ?? []).length, 2, 'through flow.replyWindow, before the exchange settles');
+}
+// The follow-ups' second review (the owner, 2026-12-10, answer b): on the local route, a reply that leaves out the one
+// to-do code resolved gets its name in front; only then, and only for one to-do
+{
+  assert.equal(withName('It is scheduled for 15:00 to 16:00 today.', 'Grant report draft'), 'Grant report draft: it is scheduled for 15:00 to 16:00 today.');
+  assert.equal(withName('"Grant report draft" is not urgent.', 'Grant report draft'), '"Grant report draft" is not urgent.', 'named: as it is');
+  assert.equal(withName('The grant report draft isn\'t urgent.', 'Grant report draft'), 'The grant report draft isn\'t urgent.', 'named, in other capitals');
+  assert.equal(withName("I can't tell from the list.", 'Budget review'), "Budget review: I can't tell from the list.", '"I" keeps its capital');
+  assert.equal(withName('PDF export is due today.', 'Budget review'), 'Budget review: PDF export is due today.', 'a word in capitals keeps them');
+  assert.equal(withName('', 'Budget review'), ''); assert.equal(withName('Yes.', ''), 'Yes.');
+  // in the lite request: after the checks, on the model's own reply only
+  const TD = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }];
+  const fake = (answers) => ({ chat: async () => { const x = answers.shift() ?? { content: '' }; return { content: x.content ?? '', toolCalls: [], usage: { prompt_tokens: 10 }, firstMs: 5, noStreamRetries: 0 }; } });
+  const okRun = async () => ({ ok: true, text: 'ran' });
+  const ask = async (content, named, said = 'Is Grant report draft urgent?') => liteRequest({ chat: fake([{ content }]).chat, run: okRun, name: 'Office', model: 'm', said, state: liteState({ name: 'Office', now: NOW }), now: NOW, items: TD, ...(named ? { named } : {}) });
+  let out = await ask('It is scheduled for 15:00 to 16:00 today.', 'Grant report draft');
+  assert.deepEqual([out.by, out.reply, out.named], ['model', 'Grant report draft: it is scheduled for 15:00 to 16:00 today.', true], 'the state sentence kept (answer a), the name put in front');
+  out = await ask('It is scheduled for 15:00 to 16:00 today.', null);
+  assert.deepEqual([out.reply, out.named], ['It is scheduled for 15:00 to 16:00 today.', undefined], 'several to-dos, or none resolved: as the reply is');
+  out = await ask('Grant report draft is not urgent.', 'Grant report draft');
+  assert.deepEqual([out.reply, out.named], ['Grant report draft is not urgent.', undefined], 'named by the model: as it is');
+  out = await ask("I've moved it to Friday.", 'Grant report draft');
+  assert.deepEqual([out.by, out.reply], ['replaced', NOTHING_CHANGED], 'a replaced reply: no name put in front');
+  const lite = fs.readFileSync(new URL('../lite.mjs', import.meta.url), 'utf8');
+  assert.match(lite, /if \(named && f\.by === 'model' && !empty\) \{ final = withName\(f\.reply, named\);/);
+  const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /return \{ line: nameNote\(n\.titles\), one: n\.titles\.length === 1 \? n\.titles\[0\] : null \};/, 'only for one to-do');
+  assert.match(side, /namedLine = named1 && !briefing && kind === 'request' \? named1\.line : null, namedOne = namedLine \? named1\.one : null;/);
+  assert.match(side, /'offline', priv, namedLine, namedOne\); \}/, 'the local route chosen'); assert.match(side, /localPrompt\(text, byVoice, 'offline', false, namedLine, namedOne\)/, 'Claude offline');
+  assert.match(side, /venicePrompt\(text, byVoice, ven, kind, namedLine, namedOne\)/);
+  assert.match(side, /localPrompt\(text, byVoice, 'venice-offline', false, note, namedOne\)/);
+  assert.match(fs.readFileSync(new URL('../localroute.mjs', import.meta.url), 'utf8'), /\.\.\.\(out\.named \? \{ named: true \} : \{\}\)/, 'logged as named: true, never the title');
 }
 console.log('follow-ups: what was just mentioned, the history, the apps opened: passed');

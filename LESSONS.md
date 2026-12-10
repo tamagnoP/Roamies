@@ -438,3 +438,15 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   is written synchronously, so it was taken as safe; but another process sees a write in place at any moment.
 - **Do differently:** every file Roamies writes for itself is written to a temporary file renamed over the old one
   (`writeWhole`, `writeJson`; `test/writewhole.test.mjs`), and a run test reads them through `fileOf`.
+
+## A bench stand-in that answered every search the same way (follow-ups, 2026-12-09)
+
+- **What went wrong:** the bench's stand-in `list_commitments` answered "Thesis chapter 2" to every search, so on the
+  owner's Venice run a model that searched rightly for "Budget review" was told the wrong to-do, and U5 missed for a
+  reason in the bench, not the app. Then, about to "fix" the stand-in to read "A or B" as either title, I checked the
+  app's own list (`calendar.mjs`): it needs every word, as the stand-in did, so that fix would have made the bench
+  kinder than the app.
+- **Why:** the stand-in was written for sets whose searches all meant one to-do; set U's pairs mean several.
+- **Do differently:** a stand-in answers from the set's own data, worded and filtered as the app's real tool is (read
+  that tool before writing or changing the stand-in), and a new set is run once against the stand-in alone before its
+  scores are read.
