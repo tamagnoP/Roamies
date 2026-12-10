@@ -44,6 +44,15 @@ const REVIEW_CLAIM = /^(?:(?:ill|i will|im|i am|ive|i have|lets) )?(?:(?:now|jus
 const WAITING_CLAIM = /^(?:(?:yes|no|nope|sir) )*(?:nothing|nothing new|nothing else|something|one thing|\d+ things?|a few things) (?:is |are )?(?:waiting|in the queue|queued)\b|^(?:the |your )?queue is (?:empty|clear)\b|^you (?:didnt|did not|havent|have not) miss(?:ed)? anything\b/;
 const LEFT_CLAIM = /\b(?:nothing|no requests?|\d+ requests?|one request|a request|requests) (?:has |have |had )?(?:left|gone out|went out|been sent|was sent|were sent)\b|\bleft (?:the|this|your) mac today\b/;
 const CHECK_CLAIM = /^(?:(?:yes|yep|sir) )*(?:everything|all systems?|it all|all) (?:is |are |looks |seems |appears )?(?:all right|alright|fine|ok|okay|good|in order|working|running|go|well)(?: (?:sir|here|on my end|on my side))?$/;
+// The owner, 2026-12-10 (item 1): level with the local route's check. A sentence that starts with what was done, with no
+// one doing it ("Booked for Friday at 10:00.", "Taken off the calendar."), about the list; and one that says "I" (or "it's
+// been") put, took, pushed, shifted, blocked, added or moved it, naming the list or the calendar, or a day or time when
+// the reply is about the list ("I've put it on the calendar for 15:00.", "I've pushed it to Friday.").
+const OBJ = String.raw`(?:(?:it|that|this|them|those|both|the block|the slot|[\p{L}\p{N}]+(?: [\p{L}\p{N}]+){0,4}) )?`;
+const BARE = new RegExp(String.raw`^(?:(?:ok|okay|right|sure|great|perfect|all|and|so|yes|yep|sir|there)\s+)*(?:booked|scheduled|rescheduled|moved|blocked(?: out)?|pushed|shifted|unscheduled|cancelled|canceled|deleted|dropped|added|put ${OBJ}(?:on|in|into|onto)|taken ${OBJ}off|took ${OBJ}off)\b`, 'u');
+const SAID_PUT = new RegExp(String.raw`\b(?:i|ive|i have|weve|we have|been)\s+(?:now\s+|just\s+|also\s+|already\s+)*(?:put|taken|took|pushed|shifted|blocked|added|moved)\b`);
+const WHEN = /\b(?:today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|this week|noon|midday|morning|afternoon|evening|\d{1,2}(?: \d{2})?(?: ?[ap]m)?)\b/;
+const ELSEWHERE = /\b(?:note|notes|file|files|folder|memory|document|doc|vault|journal|log|project|email|message)\b/; // put or added there: not the list (pi's own tools, no claim here)
 const ASKED_CHANGE = /\b(?:tick|mark|cross|check off|done|remove|clear|drop|unschedule|book|schedule|move|reschedule|cancel)\b/;
 // The owner, 2026-12-02 (the end-to-end pass): the check applies only when his request asks for a change, or the reply
 // says something was changed in this request; a reply that recounts yesterday or an earlier request is left alone.
@@ -99,6 +108,10 @@ export function claimOf(sentence, titles = [], { context = false } = {}) {
     if (CHECK_CLAIM.test(c)) return 'check';
     if (REVIEW_CLAIM.test(c) && /\b(?:daily|evening|day|days|todays) review\b|\breview (?:of )?(?:your|the|my) day\b|\breview of today\b/.test(c) && !NOT.test(c)) return 'review'; }
   if (context && /^(?:all )?(?:done|sorted|marked|ticked off|crossed off|removed|cleared)\b/.test(s.replace(/[^\p{L}\p{N}\s]/gu, ' ').trim()) && !NOT.test(s)) return 'todo';
+  { const c = s.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+    if (!NOT.test(c) && !ELSEWHERE.test(c) && BARE.test(c) && (context || aboutList(c, titles))) return 'todo';
+    const p = SAID_PUT.exec(c);
+    if (p && !ELSEWHERE.test(c) && !NOT.test(c.slice(0, p.index + p[0].length)) && (aboutList(c, titles) || (context && WHEN.test(c)))) return 'todo'; }
   const m = SAID_DONE.exec(s.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' '));
   if (!m) return null;
   const before = s.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').slice(0, m.index + m[0].length);
