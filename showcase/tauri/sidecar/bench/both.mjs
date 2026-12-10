@@ -14,6 +14,8 @@
 // to the model server).
 // FACTS=1: the forty made-up lasting facts of bench/facts.mjs are in memory (round 2, item 4); every item is measured with
 // them and without (the owner, 2026-12-04). The local route gets none, as in the app.
+// LOCAL_FACTS=1 or 2 (the owner, 2026-12-10, item 4), the local route only: the one or two facts code's filter ranks highest
+// for the request go to Gemma, after the app's state (bench/localrun.mjs). The app gives the local route none.
 // Set M (round 2, item 5): a task with an answer (ANSWERS) gets it when it is asked for the missing piece: code's
 // question (pieces.mjs, when the code has it; before the model on both routes) by voice, the model's question or the
 // local route's code check after the model as his next request (the local route with that exchange as its history, as
@@ -129,8 +131,9 @@ async function veniceRoute() {
 async function localRoute() {
   const port = Number(process.argv[2] || 8099), address = `http://127.0.0.1:${port}/v1`;
   const onBody = process.env.BODIES ? (body) => fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`) : null;
-  const { model, rows } = await runLocal({ address, names: NAMES, tasks: TASKS, warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line) });
-  return { route: 'local', model, facts: FACTS, rows };
+  const localFacts = Number(process.env.LOCAL_FACTS ?? 0) || 0;
+  const { model, rows } = await runLocal({ address, names: NAMES, tasks: TASKS, warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line), localFacts, factsList: localFacts ? benchFacts(NOW) : [] });
+  return { route: 'local', model, facts: FACTS, localFacts, rows };
 }
 
 
