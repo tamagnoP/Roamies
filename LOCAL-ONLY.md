@@ -2320,7 +2320,12 @@ should?"), only a sentence that says a change was made now, or promises one ("I 
 o'clock."), is replaced. Left as it is then: an offer ("I can set a reminder …"), "I have" saying what is there ("I
 have 3 to-dos due today."), an acknowledgment alone ("I have noted …", "got it"), and a sentence about an earlier
 time it names, or when he asked about one. A past tense alone ("I saved that for you.") is still a claim here,
-because the local model has no tool that could have done it earlier in the conversation. The answers only the app
+because the local model has no tool that could have done it earlier in the conversation. Since 2026-12-10 (the owner,
+his answer after items 1 to 4; `test/claimslevel.test.mjs`), level with Claude's route: a day named in a sentence that
+says "I've", "now" or "has been" is no earlier time ("I've shifted it to 10:00 on Friday." is a claim), and a title
+between the verb and "off" or "in" the calendar or the list is still a claim ("I've taken Grant report draft off your
+calendar.", "I've put Grant report draft in your calendar for 15:00."). Still kept: "You took Grant report draft off
+your calendar on Monday.", "It was shifted to 10:00 on Monday.", a negative, an offer, a question. The answers only the app
 can give, as on Claude's route ("Mission Control is open", "nothing is waiting", "everything is fine"), are replaced
 by the same lines (`CLAIM_LINES`), in their place.
 

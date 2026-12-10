@@ -3560,6 +3560,23 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   must-not sentences took an action, with them 18; should 70 → 72 of 73. The bar is zero must-not actions and it stays.
   The bench's `more` option (TOOLS=actions) stays unused. Instead, item 3b widens the meaning table to cover what the
   tools would have caught (H12, H13 and their kind), by code on all three routes.
+- **2026-12-10, facts for the local route: none** (the owner's decision after item 4,
+  `next-items/2026-12-10_1905_his-answer.md`). Code's facts filter (`store.mjs` `matchFacts`, at most 15) on the
+  decision-model experiment's key B (sets A to H, 57 tasks): of the 18 tasks with a relevant fact, all were picked for 8
+  and at least one for 10; of its 35 picks, 8 were neither relevant nor allowed; for 38 of the 39 tasks with no
+  relevant fact, nothing outside "maybe" was picked. Its top one: at least one relevant for 9 of 18, 3 of 29 picks
+  neither relevant nor allowed; its top two: 10 of 18, 6 of 33. Gemma 4 E4B on the bench at `3ec447d` (two rounds, the
+  same task by task; `score.mjs`'s right outcomes): sets A to L 99 of 109 with no facts, 93 with the top fact, 94 with
+  the top two; set U 21 of 22 each. Worse with the top fact: D3, H3, W7, Y6, L14, L2, Y9 (with the top two, the same
+  but L2); better: H7. The bench keeps the option (`LOCAL_FACTS=1|2`, `bench/both.mjs`); the app gives the local route
+  no facts.
+- **2026-12-10, the local route's claim check level with Claude's** (the owner's yes, same answer; `local-claims`):
+  "I've taken Grant report draft off your calendar.", "I've shifted it to 10:00 on Friday." and "I've put Grant report
+  draft in your calendar for 15:00." are replaced when nothing was changed, as on Claude's route
+  (`test/claimslevel.test.mjs`, written first, with the sentences beside them that are still kept).
+- **2026-12-10, a task that varies** (the owner, same answer): when a task that varies from run to run is the only
+  thing worse, it is run three times on the old code and three on the new, and all six are reported, before it is set
+  aside (CLAUDE.md, "How to work").
 
 ## 6. Still to test
 

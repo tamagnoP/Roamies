@@ -1644,6 +1644,13 @@ After the second review (2026-12-10):
 2. **A real change.** The same request where it is taken off: the reply says so, with no "Nothing was changed".
 3. **How things are.** "is <that to-do> urgent?": a sentence saying where its block is stays as it is.
 
+### The local route's claim check level with Claude's (2026-12-10, `local-claims`)
+
+1. **A false claim on the local model.** "use the local model", then "take <a to-do with a block> off the calendar": if
+   nothing was taken off, the reply says "Nothing was changed.", never "I've taken <it> off your calendar."
+2. **A real change.** The same request where it is taken off: the reply says so, with no "Nothing was changed".
+3. **How things are.** "is <that to-do> booked on Friday?": a sentence saying where its block is stays as it is.
+
 ### A to-do's own fields, by code (2026-12-10, `field-answers`)
 
 On each route (Claude, the local model, a Venice model):
