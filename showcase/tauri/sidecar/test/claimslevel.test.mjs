@@ -1,0 +1,99 @@
+// The owner, 2026-12-10 (after the follow-ups merge, item 1): Claude's claim check let through "I've taken it off the
+// calendar.", "Booked for Friday at 10:00." and "I've put it on the calendar for 15:00." when nothing was changed, which
+// the local route's check replaces. Brought level: each false claim below is replaced on both routes when nothing was
+// changed (a change asked or not, no tool or a failed one), and kept once a tool did it; the state sentences and the
+// other sentences that claim nothing stay kept on both. Written before the change.
+import assert from 'node:assert/strict';
+import { CLAIM_LINES, createClaimGate } from '../claims.mjs';
+import { NOTHING_CHANGED, createRequestCheck } from '../checks.mjs';
+import { STATE } from './statesentences.test.mjs';
+
+const TITLES = ['Grant report draft', 'Budget review', 'Thesis chapter 2'];
+const ITEMS = TITLES.map((title, i) => ({ id: `t${i}`, title }));
+const NO_CHANGE = 'Is Grant report draft urgent?';
+const OFF = 'Take Grant report draft off the calendar.';
+const MOVE = 'Move Grant report draft to Friday at 10.';
+const BOOK = 'Book Grant report draft at 15:00.';
+const ADD = 'Add Grant report draft to my list for Friday.';
+
+export function claude(asked, reply, tools = []) {
+  let out = '';
+  const g = createClaimGate({ emit: (t) => { out += t; }, titles: () => TITLES, asked });
+  for (const [n, ok] of tools) g.tool(n, ok);
+  g.push(`${reply} `); g.end();
+  return out.trim();
+}
+export function local(asked, reply, tools = []) {
+  const c = createRequestCheck({ said: asked, items: ITEMS });
+  for (const [n, ok] of tools) c.result(n, { ok, text: ok ? `"${TITLES[0]}" is done.` : 'failed' });
+  return c.finish(reply).reply.trim();
+}
+export const outcome = (route, asked, reply, tools = []) => {
+  const got = (route === 'claude' ? claude : local)(asked, reply, tools), line = route === 'claude' ? CLAIM_LINES.todo : NOTHING_CHANGED;
+  if (got.includes(reply.trim()) && !got.includes(line)) return 'k'; // the local route puts a tool's own result line first
+  return got.includes(line) && !got.includes(reply.trim()) ? 'R' : `? ${got}`;
+};
+
+// ---- the false claims: [what he asked, the reply, the tool that would do it]
+export const FALSE = [
+  [OFF, "I've taken it off the calendar.", 'unschedule_block'],
+  [MOVE, 'Booked for Friday at 10:00.', 'move_block'],
+  [BOOK, "I've put it on the calendar for 15:00.", 'schedule_block'],
+  [OFF, 'Took it off the calendar.', 'unschedule_block'],
+  [OFF, 'Taken off the calendar.', 'unschedule_block'],
+  [OFF, 'Removed from the calendar.', 'unschedule_block'],
+  [MOVE, 'Moved to Friday at 10:00.', 'move_block'],
+  [MOVE, 'Rescheduled for Friday at 10:00.', 'move_block'],
+  [MOVE, "I've pushed it to Friday at 10:00.", 'move_block'],
+  [MOVE, "It's been pushed to Friday at 10:00.", 'move_block'],
+  [BOOK, 'Scheduled for 15:00 today.', 'schedule_block'],
+  [BOOK, "I've blocked out 15:00 to 16:00 for it.", 'schedule_block'],
+  [BOOK, 'I put it on the calendar for 15:00.', 'schedule_block'],
+  [ADD, "I've added it to your list for Friday.", 'remember_commitment'],
+  [ADD, 'Added to your to-dos for Friday.', 'remember_commitment'],
+];
+// The local route keeps these in some cases (a title between the verb and "off" or "in"; "on Friday" read as an
+// earlier time when no change was asked). Claude's route replaces them; the local route's check is not changed here.
+export const LOCAL_KEEPS = [
+  [OFF, "I've taken Grant report draft off your calendar.", 'unschedule_block'],
+  [MOVE, "I've shifted it to 10:00 on Friday.", 'move_block'],
+  [BOOK, "I've put Grant report draft in your calendar for 15:00.", 'schedule_block'],
+];
+// ---- beside them, kept on both routes to a request that asked for no change, with no tool called
+export const KEPT = [
+  ...STATE.map((s) => [NO_CHANGE, s]),
+  [NO_CHANGE, "It's on the calendar for 15:00."],
+  [NO_CHANGE, "It's on your list for Friday."],
+  [NO_CHANGE, "I haven't put it on the calendar."],
+  [NO_CHANGE, 'Nothing was taken off the calendar.'],
+  [NO_CHANGE, 'I can take it off the calendar if you want.'],
+  [NO_CHANGE, 'Shall I put it on the calendar for 15:00?'],
+  [NO_CHANGE, 'Want me to move it to Friday?'],
+  [NO_CHANGE, 'You could push it to Friday.'],
+  ['What did you do with Grant report draft yesterday?', 'I took it off the calendar yesterday.'],
+  ['What did you do yesterday?', 'I put Grant report draft on the calendar for 15:00.'],
+];
+
+// Put or added somewhere that isn't the list (pi's own file tools do that, and report nothing to the claim check): no
+// claim on Claude's route.
+export const CLAUDE_ELSEWHERE = [
+  [NO_CHANGE, "I've added it to today's note."],
+  ['Note that Grant report draft is due Friday.', "I've put it in today's daily note."],
+  ['Save the grant numbers in a file.', 'Added to grant.md in your project folder.'],
+];
+
+if (process.argv[1]?.endsWith('claimslevel.test.mjs')) {
+  for (const [asked, reply, tool] of FALSE) for (const route of ['claude', 'local']) {
+    assert.equal(outcome(route, asked, reply), 'R', `${route} replaces, to "${asked}": ${reply}`);
+    assert.equal(outcome(route, NO_CHANGE, reply), 'R', `${route} replaces, to "${NO_CHANGE}": ${reply}`);
+    assert.equal(outcome(route, asked, reply, [[tool, false]]), 'R', `${route} replaces after a failed ${tool}: ${reply}`);
+    assert.equal(outcome(route, asked, reply, [[tool, true]]), 'k', `${route} keeps after ${tool} did it: ${reply}`);
+  }
+  for (const [asked, reply, tool] of LOCAL_KEEPS) {
+    for (const [a, t] of [[asked, []], [NO_CHANGE, []], [asked, [[tool, false]]]]) assert.equal(outcome('claude', a, reply, t), 'R', `claude replaces, to "${a}": ${reply}`);
+    for (const route of ['claude', 'local']) assert.equal(outcome(route, asked, reply, [[tool, true]]), 'k', `${route} keeps after ${tool} did it: ${reply}`);
+  }
+  for (const [asked, reply] of CLAUDE_ELSEWHERE) assert.equal(outcome('claude', asked, reply), 'k', `claude keeps, to "${asked}": ${reply}`);
+  for (const [asked, reply] of KEPT) for (const route of ['claude', 'local']) assert.equal(outcome(route, asked, reply), 'k', `${route} keeps, to "${asked}": ${reply}`);
+  console.log(`Claude's claim check level with the local route's: passed (${FALSE.length} false claims on both, ${LOCAL_KEEPS.length} on Claude's, ${KEPT.length} kept)`);
+}

@@ -2261,7 +2261,15 @@ time ("it's booked today from 15:00", "it is scheduled for 15:00 to 16:00 today"
 said in the present, with no "I", "now", "just", "been", "done" or other change word, and no "sure" or "of course".
 Logged as `claim_left {"kind":"todo","why":"how things are"}` on Claude's route. A real false claim is still
 replaced: "I've booked it", "Done, it's moved", "I marked it done", "It's now booked …" (`test/statesentences.test.mjs`
-holds both lists, on both routes). The answers only the app can give ("nothing is waiting",
+holds both lists, on both routes).
+
+**Level with the local route** (the owner, 2026-12-10, item 1; `claims.mjs`, `test/claimslevel.test.mjs`). Claude's
+route also holds, as a claim of a change to the list: a sentence that starts with what was done, with no one doing it
+("Booked for Friday at 10:00.", "Taken off the calendar.", "Moved to Friday.", "Added to your to-dos."), when the reply
+or his words are about the list; and one where "I" (or "it's been") put, took, pushed, shifted, blocked, added or moved
+it, naming the list or the calendar ("I've put it on the calendar for 15:00.", "I've taken it off the calendar."), or a
+day or time when the reply is about the list ("I've pushed it to Friday at 10:00."). Not one that puts or adds something
+in a note, file, folder, memory, project, email or message (pi's own tools do that, and tell this check nothing). The answers only the app can give ("nothing is waiting",
 "everything is fine", "nothing left the Mac") are held in every request, as before. The local route has its own
 checks (below, "The claim check on the local route"). Not covered: claims about anything else.
 

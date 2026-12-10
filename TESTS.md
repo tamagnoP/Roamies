@@ -1636,6 +1636,14 @@ After the second review (2026-12-10):
     you've opened through Jarvis): "Did you mean Notion?"; yes opens it. No: "… isn't an app here, so nothing was
     opened." Then Mission Control → Privacy and the activity log: no app's name.
 
+### Claude's claim check level with the local route's (2026-12-10, `claims-level`)
+
+1. **A false claim on Claude.** "use Claude", then ask "take <a to-do with a block> off the calendar" and, when Claude
+   asks or says it did, look at the calendar: if nothing was taken off, the reply says "Nothing was changed in that
+   request…", never "I've taken it off the calendar."
+2. **A real change.** The same request where it is taken off: the reply says so, with no "Nothing was changed".
+3. **How things are.** "is <that to-do> urgent?": a sentence saying where its block is stays as it is.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.
