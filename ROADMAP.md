@@ -3586,6 +3586,16 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
 - **2026-12-10, a task that varies** (the owner, same answer): when a task that varies from run to run is the only
   thing worse, it is run three times on the old code and three on the new, and all six are reported, before it is set
   aside (CLAUDE.md, "How to work").
+- **2026-12-11, Opus 5.5 the default; one bench for every model** (the owner, after signing the bench in again:
+  `next-items/2026-12-11_1247_his-answer-opus.md`). The shipped default for Claude's route is `claude-opus-5-5`
+  (`models.default`, and `providers.mjs`'s default for a model that can't be used), Haiku 5.5 before; the choices are
+  unchanged. Claude's route is measured on Opus 5.5, his default, and follows it if he changes it; no Sonnet or Haiku
+  series. The bench names its model in every run and says so when it falls back to a default (`bench/named.mjs`); runs
+  are compared task by task with `bench/compare.mjs`. Every set runs on all three routes, the same tasks scored the same
+  way, and a set that can't run on a route is named with the reason; Venice's sets run from his script,
+  `bench/venice-all.sh <before> <after>`, at the end of each part of round 4 and when a step touches Venice's route.
+  The claude program's words for a login that ran out ("Failed to authenticate: this login reached its time limit …")
+  are a failed sign-in: the sign-in line, the ledger's `signInFailed`, the self-check's note (`ledger.mjs`).
 
 ## 6. Still to test
 

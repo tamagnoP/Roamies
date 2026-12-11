@@ -35,7 +35,7 @@ const CHOICES_WHY = (v) => {
 };
 export const MODELS = {
   choices: { get default() { return anthropicIds(); }, ok: (v) => !CHOICES_WHY(v), why: CHOICES_WHY },
-  default: { default: 'claude-haiku-5-5', ok: (v) => typeof v === 'string' && (v === LOCAL_CHOICE || isClaude(v) || isVeniceEntry(v)) },
+  default: { default: 'claude-opus-5-5', ok: (v) => typeof v === 'string' && (v === LOCAL_CHOICE || isClaude(v) || isVeniceEntry(v)) },
   thinking: { default: 'low', ok: (v) => THINKING_LEVELS.includes(v) },
   thinkingCeiling: { default: 'high', ok: (v) => THINKING_LEVELS.includes(v) },
   thinkingEffort: { default: 'medium', ok: (v) => EFFORT_LEVELS.includes(v) },

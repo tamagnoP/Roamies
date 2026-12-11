@@ -1294,7 +1294,7 @@ are yours; 9 and 10 Claude Code ran in the tests.
 ### Choosing the model and its thinking (round 3, item 3, step 1, 2026-12-06, `models-choice`)
 
 Before: reinstall from `round-2`. Nothing to add to settings.json for 1 to 5: `models` takes its defaults (every Claude
-model listed, Haiku the default, thinking low as before). For 6, add `"local"` to `models.choices` (it needs
+model listed, Opus 5.5 the default since 2026-12-11 (Haiku before), thinking low as before). For 6, add `"local"` to `models.choices` (it needs
 `local.address`). The spoken ones are yours; 9 Claude Code ran in the tests.
 
 1. **The menu.** Right click the icon: "Model" lists Claude's models with the one you used before ticked (carried over
@@ -1313,7 +1313,7 @@ model listed, Haiku the default, thinking low as before). For 6, add `"local"` t
    replies are tagged "local", and "What left the Mac today?" counts nothing new for Anthropic. "use Claude" brings
    back the Claude model chosen before.
 7. **A choice no longer listed.** Choose Sonnet, then take it out of `models.choices`: before the next reply, "Claude
-   Sonnet 5.5 isn't among models.choices in settings.json any more, so Claude Haiku 5.5 answers now.", once.
+   Sonnet 5.5 isn't among models.choices in settings.json any more, so Claude Opus 5.5 answers now.", once.
 8. **A wrong value.** Set `"thinking": "max"`: requests are refused with the line naming `models.thinking`; fix it.
 9. **Each rule** (the carry-over, the menu, the chooser, the phrases, the local route, one request's thinking, the
    ledger, the fallback): `models.test`, `models-run`.

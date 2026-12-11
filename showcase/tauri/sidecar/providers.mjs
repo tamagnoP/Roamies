@@ -20,7 +20,7 @@ export const ALLOWED = deepFreeze([
     ways: ['sign-in', 'key'],
     origins: ['https://api.anthropic.com'],
     loopback: true,
-    defaultModel: 'claude-haiku-5-5',
+    defaultModel: 'claude-opus-5-5', // the owner, 2026-12-11: Opus 5.5, his default (was Haiku 5.5)
     keyLink: 'https://platform.claude.com/settings/keys',
     signInName: 'Claude',
     billing: 'Pay-per-token from an Anthropic Console key.',
