@@ -3598,6 +3598,12 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   are a failed sign-in: the sign-in line, the ledger's `signInFailed`, the self-check's note (`ledger.mjs`).
   `local-claims` (with `local-facts`) merged into `round-2` with `docs/ROUND-4.md`: Opus 5.5, `52c8b65` against
   `e81de0a`, 165 tasks, 153 and 154 right, none worse (R5 better); Gemma set M 6 and 6; `test:all` on `46b6f40`.
+- **2026-12-11, round 4, A1 accepted, with four answers** (`docs/reports/round-4/A1.md`, "The owner's answers"). The
+  to-do reads are grade one on every route; reading a note, a file, a window or a screenshot is grade three on every
+  route, under today's rules. "Use Claude", "use Venice" and "use the local model" are fixed phrases (`fixed.mjs`). A
+  drawn button that would open a link is refused, as the open mark is. "Wake up" is taken by code's own table only,
+  never from a model's proposal. A2 also proposes how the actions that seem only to show can be made harmless, and
+  lists the changes a model chooses that are not shown for a yes, per route. The two builds are on `a1-answers`.
 
 ## 6. Still to test
 

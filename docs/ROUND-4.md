@@ -74,6 +74,8 @@ Status: open
 2. Propose the bar for grade one (how many wrong shows, on sentences spoken while he is addressed, are acceptable). Grades two and three stay at zero.
 3. Say which grade-two actions have an exact undo by code today, and what is missing for the rest.
 4. Propose the exact new wording for the rule "A change a model chose is shown for a yes", so that a grade-two change may instead be done and announced with an undo. Show old and new side by side.
+5. For each action that seems only to show but changes something ("anything waiting", "review my day", the sync before a to-do read, show_pending): propose either a way to make it harmless when it comes from loose wording (for example: what was given can be given again that day; the read doesn't bring the sync forward), or keep it grade two.
+6. List every change a model chooses that is NOT shown for a yes today, on each route, with the reason. Propose how to make the three routes level.
 
 Stop: owner's yes (the grades, the grade-one bar, the wording).
 
