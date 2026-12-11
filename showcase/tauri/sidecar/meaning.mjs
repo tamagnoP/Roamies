@@ -232,8 +232,8 @@ export function learnedOf(text, wordings = [], fill = SMALL_WORDS) {
 }
 /**
  * Whether his sentence may be learned as a wording of action, after the model's tool did it. → its words, or null.
- * titles: the to-dos' titles; masked: the words on his masking list; fixed(text): one of the fixed phrases (stand
- * down, company, private mode, back to Claude, alone again); wordings: those kept already.
+ * titles: the to-dos' titles; masked: the words on his masking list; fixed(text): one of the fixed phrases (fixed.mjs:
+ * stand down, company, private mode, back to Claude, alone again, "use Claude", "use Venice", "use the local model"); wordings: those kept already.
  */
 export function learnable(text, action, { fill = SMALL_WORDS, titles = [], masked = [], fixed = () => false, wordings = [] } = {}) {
   const a = ACTIONS[action];

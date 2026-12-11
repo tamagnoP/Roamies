@@ -335,6 +335,10 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   assert.deepEqual(seen.at(-1), ['act', 'front']);
   await assert.rejects(g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'open', url: 'https://example.com' }] }] }), /doesn't open links/);
   assert.equal(await g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'ring' }] }] }), 'drawn');
+  // round 4, the owner's answers to A1 (2026-12-11), answer 3: a button that would open a link is refused like the open mark
+  await assert.rejects(g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'button', text: 'Read more', action: { do: 'open', value: 'https://example.com' } }] }] }), /doesn't open links/);
+  await assert.rejects(g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'ring' }] }, { say: 'y', marks: [{ kind: 'note', text: 'n', action: { do: 'open', value: 'https://example.com' } }] }] }), /doesn't open links/, 'on any mark, in any beat');
+  assert.equal(await g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'button', text: 'More', action: { do: 'ask', value: 'Tell me more' } }, { kind: 'button', text: 'Copy', action: { do: 'copy', value: 'abc' } }] }] }), 'drawn', 'ask and copy buttons stay');
   // turn 3 (the owner, 2026-12-03): Mission Control is always Roamies' own window; open never starts macOS's
   const shown = [], n = seen.length;
   const mc = (n2) => gateTools(raw, pi, [], { missionControl: async (a) => { shown.push(a); return 'Mission Control is open.'; } }).find((t) => t.name === n2);

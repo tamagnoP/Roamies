@@ -52,6 +52,7 @@ import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // th
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
 import { leanTools } from './lean.mjs';
 import { fullOf } from './describe.mjs'; // Local-only build (round 2, item 3): every tool's description from the catalogue
+import { fixedPhrase as fixedOf } from './fixed.mjs'; // round 4, the owner's answers to A1: the fixed phrases in one list, "use Claude", "use Venice" and "use the local model" among them
 import { createFind, foundLine, nothingLine, pickRow, WHICH_FILE } from './findany.mjs'; // Local-only build (feature 40): find a file anywhere, by code alone
 import { countTools, createLedger, estimateCall, isLeftAsk as leftPhrase, signInFailed } from './ledger.mjs'; // Local-only build (feature 32): the ledger
 import { createLocalRoute } from './localroute.mjs'; // Local-only build (feature 23): requests to the local model
@@ -1872,8 +1873,9 @@ function actionDone(action, byVoice) {
   else if (action === 'left') { if (byVoice) flow.start(); leftAsked(); }
   else if (action === 'check') checkAsked(byVoice);
 }
-/** One of the fixed phrases, which are never learned: stand down, company, private mode, back to Claude. */
-const fixedPhrase = (text) => isStandDown(text, ...standPhrase()) || !!companyAsk(text, standPhrase()[1]) || !!privateAsk(text);
+/** One of the fixed phrases, which are never learned (fixed.mjs): stand down, company, private mode, back to Claude, and
+ *  "use Claude", "use Venice", "use the local model". */
+const fixedPhrase = (text) => fixedOf(text, ...standPhrase());
 const maskedWords = () => tryv(() => { const s = settingsNow(); return cleanMask(s.mask, { maxEntries: s.limits.maskEntries }).entries.flatMap((e) => [e.name, ...(e.forms ?? [])]).filter((x) => typeof x === 'string'); }, []);
 const keepWording = (words, action) => { setWordings(addWording(wordingsNow(), words, action)); logLine('wording_learned', { action }); };
 /** After a request in which the model's one tool did an action: the wording he used may be learned ("ask": after his yes
@@ -2635,14 +2637,15 @@ function forgetShape(id) {
   if (!x) return;
   if (setShapesData({ ...d, shapes: d.shapes.filter((s) => s.id !== id) })) logLine('shape_forgotten', { tool: x.tool, by: 'forget' });
 }
-// A next-step button on a drawing: ask sends its words as a new request; open and copy are checked again first.
+// A next-step button on a drawing: ask sends its words as a new request; copy is checked again first; open is refused
+// (round 4, the owner's answers to A1), as gateTools refuses a drawing with one.
 function onInkButton(part) {
   const a = ink.button(part);
   if (!a) return;
   const v = checkDrawAction({ kind: 'button', action: a });
   if (v.level !== SAFE) return console.error('ink button blocked:', v.reason);
   if (a.do === 'ask') enqueue(a.value.slice(0, 600), { interrupt: true });
-  else if (a.do === 'open') openUrl(a.value);
+  else if (a.do === 'open') { logLine('ink_open_refused', {}); return; } // round 4, the owner's answers to A1: as the open mark, refused
   else if (a.do === 'copy') ink.copy(a.value);
 }
 // A quiz answered on screen: how it went rides along with their next message (within half an hour), so the model

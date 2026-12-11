@@ -1790,7 +1790,7 @@ export const isAppName = (target) => {
 
 /** Roamies' own tools for this build: file and command tools out, pi's in, the rest refused while pi works, and
  *  the app tools narrowed: open takes an app's name only, act_in_app works the app in front only, and a drawing
- *  can't open a link by itself. (tools.mjs is left as upstream wrote it, so its own tests still hold.) missionControl:
+ *  can't open a link, by itself or from a button. (tools.mjs is left as upstream wrote it, so its own tests still hold.) missionControl:
  *  what open does when the app it names is Mission Control, which is always Roamies' own window, never macOS's (the
  *  owner, 2026-12-03, turn 3): the open_mission_control tool's own execute. */
 export function gateTools(tools, pi, extra = [], { forgetFact = null, missionControl = null } = {}) {
@@ -1810,7 +1810,8 @@ export function gateTools(tools, pi, extra = [], { forgetFact = null, missionCon
     if (t.name === 'act_in_app') return { ...t, execute: async (args, ...rest) => t.execute({ ...args, target: 'front' }, ...rest) };
     if (t.name === 'draw') {
       return { ...t, execute: async (args, ...rest) => {
-        if ((args?.beats ?? []).some((b) => (b?.marks ?? []).some((m) => m?.kind === 'open'))) throw new Error('This build doesn\'t open links from a drawing. Leave the open mark out.');
+        // round 4, the owner's answers to A1 (2026-12-11): a button (on any mark) that would open a link is refused too
+        if ((args?.beats ?? []).some((b) => (b?.marks ?? []).some((m) => m?.kind === 'open' || m?.action?.do === 'open'))) throw new Error('This build doesn\'t open links from a drawing. Leave the open mark and any open button out.');
         return t.execute(args, ...rest);
       } };
     }

@@ -1674,6 +1674,20 @@ On each route (Claude, the local model, a Venice model):
 4. **Not taken.** "Run a diagnostic on the printer.", "I missed the call." and "Anything pending on the grant?" go to the
    model as before.
 
+### Fixed model phrases, and no link from a drawn button (round 4, A1's answers, 2026-12-11, `a1-answers`)
+
+On each route (Claude, the local model, a Venice model):
+
+1. **Exact.** "use Claude", "use Venice" and "use the local model", typed and said: each switches, as before. "switch to
+   Claude" doesn't switch.
+2. **Never learned.** With `understanding.learn` on "ask", none of the three is ever offered as "Shall I take … from now
+   on?".
+
+On Claude's route:
+
+3. **No link button.** Ask for a drawing with a button that opens a web page: no such button appears, and no browser
+   page opens.
+
 ## Group 4: features 17, 28, 15, 20 and 27
 
 Not on `next` yet.

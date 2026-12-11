@@ -49,7 +49,7 @@ async function anthropicStandIn() {
       const side = /pick out what to remember|You compress the older part/.test(sys);
       if (!side && /Show me the tower/.test(msgs) && !/see_photo/.test(msgs)) tool('see_photo', { query: 'Eiffel Tower' });
       else if (!side && /Show me the tower/.test(msgs) && !/"name":"draw"|"draw"/.test(msgs.replace(/see_photo/g, ''))) {
-        tool('draw', { beats: [{ say: 'Here it is.', marks: [{ kind: 'photo', query: 'Eiffel Tower', text: 'The tower' }, { kind: 'sources', sources: [{ name: 'Example', url: 'https://www.example.org/tower' }] }, { kind: 'button', text: 'Read more', action: { do: 'open', value: 'https://www.example.org/more' } }] }] });
+        tool('draw', { beats: [{ say: 'Here it is.', marks: [{ kind: 'photo', query: 'Eiffel Tower', text: 'The tower' }, { kind: 'sources', sources: [{ name: 'Example', url: 'https://www.example.org/tower' }] }, { kind: 'button', text: 'Read more', action: { do: 'ask', value: 'Tell me more about the tower' } }] }] });
       } else {
         const text = /pick out what to remember/.test(sys) ? '{"facts": []}' : /You compress the older part/.test(sys) ? '{"summary": "A short talk.", "facts": []}' : 'Hello.';
         ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
@@ -131,7 +131,8 @@ try {
     let timer;
     try {
       await started(s.log, s.tell); s.beat(); timer = setInterval(s.beat, 1000); await s.log.settled();
-      // the stand-in on 127.0.0.1: see_photo, a drawing with a photo, sources and a link button; then the fold
+      // the stand-in on 127.0.0.1: see_photo, a drawing with a photo, sources and a button (an ask button: a drawing with an
+      // open button is refused at the gate since round 4's answers to A1, test/pi.test.mjs); then the fold
       let from = await s.typed('Show me the tower');
       await s.waitFor(() => anthropic.bodies.length >= 2, 30_000, 'see_photo, then draw');
       const drawn = () => s.page(from).find((m) => m.kind === 'draw' || m.kind === 'drawing' || m.beats);
