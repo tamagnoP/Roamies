@@ -3604,6 +3604,8 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   drawn button that would open a link is refused, as the open mark is. "Wake up" is taken by code's own table only,
   never from a model's proposal. A2 also proposes how the actions that seem only to show can be made harmless, and
   lists the changes a model chooses that are not shown for a yes, per route. The two builds are on `a1-answers`.
+  `a1-answers` (`734b599`) merged into `round-2`: Gemma 148 and 148 of 159, every reply the same; Opus 5.5 154 and 154
+  of 165 against `e81de0a`, none changed; `test:all` three times in a row on `734b599`. Venice not run.
 
 ## 6. Still to test
 

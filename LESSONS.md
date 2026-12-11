@@ -470,3 +470,12 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Why:** I searched the tests for what they expect of the default, not for what they write beside it.
 - **Do differently:** when a default changes, search the tests for every place that sets the setting's neighbours (here
   `models.choices`) and run each; in a script, keep `$?` in a variable on the line right after the command.
+
+## A trigger in A1's table copied from the rows beside it (round 4, A1, 2026-12-11)
+
+- **What went wrong:** A1's table listed "wording" among the triggers of "Wake up". Wake has no tool, so no wording or
+  shape is ever learned for it (`meaning.mjs` `learnable`); only the phrase and the meaning table wake him.
+- **Why:** the triggers were written from the rows above (Mission Control, review, waiting), which do have tools, and
+  not checked against the code that gates each one.
+- **Do differently:** every trigger in a table row is checked in the code that lets it through, row by row, before
+  the table is reported.

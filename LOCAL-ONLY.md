@@ -3313,7 +3313,9 @@ settings/models.json says which models may be chosen; `state.json` says which on
   list's gate checks Anthropic's ids). The switch is shown and said ("Switched to Claude Sonnet 5.5."); logged
   `model_chosen {by, entry}`, `thinking_chosen {by, level}`, or `model_refused` / `thinking_refused` with why.
 - **The phrases,** matched exactly by code with the small words every phrase shares, never by meaning, never learned,
-  counted on the catalogue's `use_model` row:
+  counted on the catalogue's `use_model` row. Since round 4 (the owner's answers to A1, 2026-12-11) the three "use …"
+  phrases are on code's one list of fixed phrases (`fixed.mjs`) with stand down, company and private mode, so none is
+  learned as a wording or read as "that one":
   - "use Claude": the one chosen if it is Claude's, else `default` if it is, else the first of Claude's listed.
   - "use the local model": `"local"`, when listed.
   - "use Venice": the one chosen if it is Venice's, else `default` if it is, else the first Venice model listed (step 4).
@@ -3647,7 +3649,9 @@ request fails with a network error before any reply; and in private mode. A slow
   touch is limited by the sandbox; what they send over the network is not.
 - Signing in to Anthropic the first time: a browser sign-in. The one-time download of the claude program from the
   npm registry, only after your yes to the bubble naming it (above).
-- Links you click in a reply open in your browser.
+- Links you click in a reply open in your browser. A drawing never opens one: its open mark and any button that
+  would open a link are refused at the gate (`gateTools`), and a click on such a button opens nothing (round 4, the
+  owner's answers to A1).
 - Building: `npm ci`, `cargo` and `fetch-node.sh` download dependencies once, at build time.
 
 ## Files changed
@@ -3740,6 +3744,9 @@ request fails with a network error before any reply; and in private mode. A slow
   the queue. `calendar.mjs`: `closedSince`. `pi.mjs`: the `selfCheck` setting, `reference.selfCheck`.
   `mission.mjs`: the Self-check box. `src-tauri/src/main.rs`: `perms_check` and `keybind_ok`; `voice.rs`:
   `voice_stopped`. Tests: `selfcheck`, `selfcheck-run`, `quiet`.
+- `showcase/tauri/sidecar/fixed.mjs` (new, round 4): the fixed phrases in one list, "use Claude", "use Venice" and "use
+  the local model" among them; `sidekick.mjs`'s `fixedPhrase` reads it. `pi.mjs` `gateTools` and `sidekick.mjs`
+  `onInkButton`: a drawn button that would open a link is refused.
 - `showcase/tauri/sidecar/company.mjs` (new): company (feature 44): the phrases, the neutral lines, the 30-second
   rule, the state in `state.json`, the still-on line. `speaker.mjs`: `screen(kind)`, asked for each sentence of a
   reply's voice (the beats never). `sidekick.mjs`: the phrase before the settings gate, the kinds given to each spoken
