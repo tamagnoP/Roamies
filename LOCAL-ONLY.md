@@ -3610,7 +3610,11 @@ request fails with a network error before any reply; and in private mode. A slow
   is answered from it by code and sent to no model, typed or spoken, like "review my day" and "anything waiting?";
   the local model's warm-ups are named apart from the requests that stayed on this Mac. A request that failed at
   sign-in is kept as its own kind (`signInFailed`) and has a sentence of its own in the answer, not counted among
-  those sent. The model is kept by its name (`e4b`, or the last part of a path), never a folder. Requests the claude program reports making by itself (its
+  those sent. A failed sign-in is the provider or the claude program refusing the login, in its own words: not logged
+  in, a 401, an invalid key, an authentication error, "Failed to authenticate", a login or OAuth token that has expired
+  or "reached its time limit" (the owner, 2026-12-11; `signInFailed` in `ledger.mjs`). The same words give the sign-in
+  line ("My Anthropic login isn't working. Sign in again in …") and the self-check's sign-in note; any other error,
+  one that mentions a time limit or a usage limit included, is "Something went wrong: …" and a request line. The model is kept by its name (`e4b`, or the last part of a path), never a folder. Requests the claude program reports making by itself (its
   per-model usage in each result, beyond the request's own turns) are counted too. A request ended early on Claude's
   route (an action tool such as "anything waiting?", Stop, stand down, talking over it) is counted with the model calls
   it had started: a call that ended after the stop with its whole usage, a call stopped mid-stream with what it had

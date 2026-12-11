@@ -13,8 +13,10 @@ import { SMALL_WORDS, saidAlone } from './phrases.mjs';
 
 export const KINDS = ['request', 'briefing', 'piSummary', 'piUpdate', 'fold', 'memory', 'handover', 'warmup', 'pi', 'own', 'signInFailed', 'download', 'models']; // models: Venice's list of models read with the key (round 3, item 3, step 4)
 /** Whether a request's error is a failed sign-in (the provider or the claude program refused the login). Such a
- *  request is kept as its own kind and named apart in the answer (the owner, 2026-11-26). */
-export const signInFailed = (err) => /not logged in|NotLoggedIn|\b401\b|unauthori|invalid api key|please run \/login|authentication[_ ]?(?:error|failed)/i.test(String(err?.message ?? err ?? ''));
+ *  request is kept as its own kind and named apart in the answer (the owner, 2026-11-26). The claude program's words for
+ *  a login that ran out ("Failed to authenticate: this login reached its time limit …") too, and nothing else that only
+ *  shares a word with them (the owner, 2026-12-11). */
+export const signInFailed = (err) => /not logged in|NotLoggedIn|\b401\b|unauthori|invalid api key|please run \/login|authentication[_ ]?(?:error|failed)|\bfailed to authenticate\b|\blogin (?:has )?(?:expired|reached its time limit)|\boauth token (?:has )?expired/i.test(String(err?.message ?? err ?? ''));
 // What Roamies can't see, said with every answer (LOCAL-ONLY.md says the same).
 export const UNSEEN = 'Not counted, because Roamies can\'t see them: what the claude program sends to Anthropic by itself without reporting it (it connects when it starts, and makes small checks such as counting tokens), and pi\'s own requests.';
 export const CAPTURE_TOOLS = new Set(['take_screenshot', 'see_photo']);

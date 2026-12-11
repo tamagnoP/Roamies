@@ -56,6 +56,37 @@ assert.equal(UNSEEN, 'Not counted, because Roamies can\'t see them: what the cla
 // A failed sign-in: its own kind, named apart, not among what was sent (the owner, 2026-11-26)
 for (const e of ['Not logged in · Please run /login', 'Invalid API key · Please run /login', 'HTTP 401 Unauthorized', new Error('authentication_error')]) assert.ok(signInFailed(e), String(e));
 for (const e of ['fetch failed', 'Request 4011 failed', 'rate limit']) assert.ok(!signInFailed(e), e);
+// The owner, 2026-12-11: the claude program's words for a login that ran out are a failed sign-in, and only sentences
+// that say the sign-in failed are
+const SIGNIN_WORDS = [
+  'Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended jobs',
+  'Error: Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again',
+  'Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth token has expired."}}',
+  'OAuth token has expired. Please obtain a new token or refresh your existing token.',
+  'This login has expired.',
+];
+const NOT_SIGNIN = [
+  'This request reached its time limit.',
+  'The request reached its time limit and was stopped.',
+  'Claude stopped answering for two minutes, so I gave up on that one.',
+  'Your session reached its usage limit. It resets at 17:00.',
+  'Claude usage limit reached.',
+  'Your credit balance is too low to access the Anthropic API.',
+  'Failed to connect to api.anthropic.com: ECONNREFUSED',
+  'Failed to fetch the list of models.',
+  'Failed to read the settings file.',
+  'API Error: 500 Internal server error',
+  'overloaded_error: Overloaded',
+  'Prompt is too long',
+  'Request timed out.',
+  'Claude Code stopped: error_during_execution',
+  'The token count reached its limit.',
+  'Your free trial has expired.',
+  'The login window was opened.',
+  'Signed in as the owner; the token was renewed.',
+];
+for (const e of SIGNIN_WORDS) assert.ok(signInFailed(e) && signInFailed(new Error(e)), `a failed sign-in: ${e}`);
+for (const e of NOT_SIGNIN) assert.ok(!signInFailed(e), `not a failed sign-in: ${e}`);
 {
   const fail = (t) => ledgerLine({ t, kind: 'signInFailed', provider: 'claude-code', model: 'claude-x' });
   assert.equal(leftLine([fail(at(26, 9)), fail(at(26, 9, 5))], at(26, 10)), `No request to the provider was answered today. 2 requests to claude-code failed at sign-in and got no answer; what they sent before failing, if anything, isn't known. ${UNSEEN}`);
