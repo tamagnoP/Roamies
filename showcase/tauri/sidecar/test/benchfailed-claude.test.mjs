@@ -27,6 +27,10 @@ function bench(sets, fail) {
   assert.ok(lines.some((l) => /^SET G claude: \{"failed":4,"byCode":2\} of 6;.*; failed 4$/.test(l)), 'the set\'s line counts the failed apart');
   assert.ok(rows.every((r) => r.ms < 60_000), 'a failure ends the task when it is shown, not after the wait for an end');
   assert.equal(saved.stopped, null);
+  // the owner, 2026-12-11: no MODEL given, so the app's default, and the run says so (bench/named.mjs)
+  assert.deepEqual([saved.model, saved.modelFrom], ['claude-opus-5-5', "the app's default (MODEL not set)"]);
+  assert.ok(lines.includes("model claude-opus-5-5, the app's default (MODEL not set)"), 'said at the start');
+  assert.ok(lines.some((l) => /^TOTAL claude: .*; model claude-opus-5-5, the app's default \(MODEL not set\)  → /.test(l)), 'and in the total');
 }
 // the sign-in refused: U0 to U8 are code's (no request); U9 is the first to reach the model. The run stops there.
 {

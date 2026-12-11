@@ -39,6 +39,10 @@
 // Round 3, item 3, step 1: THINK=off|low|medium|high sets models.thinking in the throwaway home (Claude's route), for
 // measuring thinking off against low; each row has firstMs (to the first text), ms and the output tokens.
 // MODEL=<Anthropic id> sets models.default there (the owner's answer 6: Sonnet 5.5 beside Haiku); the result names it.
+// The owner, 2026-12-11: every run names its model (bench/named.mjs) at its start, in the result (model, modelFrom) and
+// in its TOTAL line. Without MODEL, Claude's route runs on the app's default and Venice's on qwen-4-35b-a3b, and both
+// say so; Claude's route also lists the models its requests were answered by (the ledger's request lines, answeredBy)
+// and says when one is not the model named.
 //
 // Set L (round 3, item 6): the sentence shapes. understanding.learnShapes is "quiet" in the throwaway home (Claude's
 // route); on the local route the bench keeps the shapes across L's tasks, as shapes.json would, and passes them to the
@@ -109,12 +113,13 @@ import { NOW, at, runLocal, shapesLine, todosFor } from './localrun.mjs'; // the
 import { createKeychain } from '../keychain.mjs';
 import { VENICE_ORIGIN, createVenice, veniceBody } from '../venice.mjs';
 import { ACTION_TOOLS } from './venicetools.mjs';
+import { answeredBy, modelLine, namedModel } from './named.mjs';
 // TOOLS=actions: Venice's tools as proposed on 2026-12-08 (venicetools.mjs); unset: the local route's 14.
 const MORE = process.env.TOOLS === 'actions' ? ACTION_TOOLS : [];
 
 // ---------- a Venice model (round 3, item 3, step 4) ----------
 async function veniceRoute() {
-  const id = process.env.MODEL || 'qwen-4-35b-a3b', level = process.env.THINK || 'low', max = Number(process.env.MAX ?? 40);
+  const named = namedModel('venice'), id = named.model, level = process.env.THINK || 'low', max = Number(process.env.MAX ?? 40);
   const base = /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(process.env.VENICE_BASE ?? '') ? process.env.VENICE_BASE : VENICE_ORIGIN;
   const keychain = createKeychain({ hands: process.env.HANDS || '/Applications/Roamies.app/Contents/MacOS/roamies-hands' });
   if (keychain.kind !== 'keychain') throw new Error('The Venice key is read from the macOS Keychain only.');
@@ -124,10 +129,11 @@ async function veniceRoute() {
   const why = await v.check(id); // one read of the list, with the key; the model checked as the app checks it
   if (why) throw new Error(why);
   const mark = v.markOf(id);
-  console.log(JSON.stringify({ route: 'venice', model: id, tools: MORE.length ? 'actions' : 'lite', marks: { privacy: mark.privacy, tools: mark.tools, reasoning: mark.reasoning, efforts: mark.efforts, context: mark.context }, thinking: level, max }));
+  console.log(modelLine(named));
+  console.log(JSON.stringify({ route: 'venice', model: id, modelFrom: named.from, tools: MORE.length ? 'actions' : 'lite', marks: { privacy: mark.privacy, tools: mark.tools, reasoning: mark.reasoning, efforts: mark.efforts, context: mark.context }, thinking: level, max }));
   const chat = (body, signal) => v.chat({ body: veniceBody(body, { id, maxTokens: 1024, level, model: mark }), signal });
   const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line), more: MORE, failures: true, requestMs: LOCAL_STALL_MS });
-  return { route: 'venice', model: id, tools: MORE.length ? 'actions' : 'lite', thinking: level, facts: FACTS, requests, stopped, rows };
+  return { route: 'venice', model: id, modelFrom: named.from, tools: MORE.length ? 'actions' : 'lite', thinking: level, facts: FACTS, requests, stopped, rows };
 }
 
 // ---------- the local route ----------
@@ -136,12 +142,13 @@ async function localRoute() {
   const onBody = process.env.BODIES ? (body) => fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`) : null;
   const localFacts = Number(process.env.LOCAL_FACTS ?? 0) || 0;
   const { model, rows, stopped } = await runLocal({ address, names: NAMES, tasks: TASKS, warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line), localFacts, factsList: localFacts ? benchFacts(NOW) : [], failures: true, requestMs: LOCAL_STALL_MS });
-  return { route: 'local', model, facts: FACTS, localFacts, stopped, rows };
+  return { route: 'local', model, modelFrom: namedModel('local', process.env, model).from, facts: FACTS, localFacts, stopped, rows };
 }
 
 
 // ---------- Claude's route ----------
 const REAL = process.env.REAL === '1', MAX = Number(process.env.MAX ?? 40);
+const CLAUDE_MODEL = namedModel('claude');
 const TOKEN = 'Bn'.repeat(16);
 
 /** A stand-in Super Productivity on a free port of 127.0.0.1 chosen at start, never the real one's (3876): the sidecar
@@ -233,7 +240,7 @@ function makeHome(set, modelPort, spPort) {
     d.claude.wordQuestions = ${process.env.WORD === '1'};
     ${set === 'L' ? "d.understanding.learnShapes = 'quiet';" : ''}
     ${process.env.THINK ? `d.models.thinking = ${JSON.stringify(process.env.THINK)};` : ''}
-    ${process.env.MODEL ? `d.models.default = ${JSON.stringify(process.env.MODEL)};` : ''}
+    d.models.default = ${JSON.stringify(CLAUDE_MODEL.model)};
     Object.assign(d.calendar, { syncSeconds: 15, lunch: [], dayStart: '09:00', dayEnd: '18:00', reviewAt: '23:58', dayTurnsAt: '04:00' });
     d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
     writeSettings(os.homedir(), d);
@@ -292,8 +299,9 @@ function callsAfter(session, said0) {
 }
 
 async function claudeRoute() {
-  const rows = [];
+  const rows = [], answered = [];
   let total = 0, stopped = null;
+  console.log(modelLine(CLAUDE_MODEL));
   for (const set of NAMES) {
     if (stopped) break;
     if (REAL && total + SETS[set].length > MAX) { console.log(`STOP before set ${set}: ${total} requests so far, the cap is ${MAX}`); break; }
@@ -418,16 +426,19 @@ async function claudeRoute() {
       }
       if (set === 'L') console.log(shapesLine(rows));
       total += S.requests();
+      answered.push(...S.ledger());
       console.log(`SET ${set} claude: ${JSON.stringify(tally(rows.filter((x) => x.set === set)))} of ${SETS[set].length}; extra calls ${extras(rows.filter((x) => x.set === set))}; requests ${S.requests()}; opened ${fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8').trim().split('\n').filter(Boolean).length : 0}${failed(rows.filter((x) => x.set === set)) ? `; failed ${failed(rows.filter((x) => x.set === set))}` : ''}`);
     } finally {
       await S.stop(); await sp.close(); model.close();
     }
   }
-  return { route: 'claude', real: REAL, facts: FACTS, word: process.env.WORD === '1', thinking: process.env.THINK || 'low', model: process.env.MODEL || 'claude-haiku-5-5', requests: total, stopped, rows };
+  const by = answeredBy(answered, CLAUDE_MODEL.model);
+  if (by.other.length) console.log(`NOTE: requests answered by ${by.other.join(', ')}, not only the model named (${CLAUDE_MODEL.model})`);
+  return { route: 'claude', real: REAL, facts: FACTS, word: process.env.WORD === '1', thinking: process.env.THINK || 'low', model: CLAUDE_MODEL.model, modelFrom: CLAUDE_MODEL.from, answeredBy: by.seen, requests: total, stopped, rows };
 }
 
 const result = ROUTE === 'claude' ? await claudeRoute() : ROUTE === 'venice' ? await veniceRoute() : await localRoute();
 const file = path.join(OUT, `${ROUTE}${ROUTE === 'claude' && !REAL ? '-dry' : ''}-${NAMES.join('')}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
 fs.writeFileSync(file, JSON.stringify(result, null, 2));
-console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}${failed(result.rows) ? `; failed ${failed(result.rows)}` : ''}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped: ${result.stopped}` : ''}` : ''}  → ${file}`);
+console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}${failed(result.rows) ? `; failed ${failed(result.rows)}` : ''}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped: ${result.stopped}` : ''}` : ''}; ${modelLine({ model: result.model, from: result.modelFrom })}  → ${file}`);
 process.exit(0);

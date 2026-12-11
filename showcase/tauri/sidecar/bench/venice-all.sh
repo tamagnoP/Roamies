@@ -1,0 +1,50 @@
+#!/bin/bash
+# The owner, 2026-12-11: one bench for every model. Every set Venice's route can run, on qwen-4-35b-a3b, thinking low,
+# before and after, at most 40 requests a run. He runs it at the end of each part of docs/ROUND-4.md and when a step
+# touches Venice's route, in Terminal, with the lid open:
+#
+#   bash showcase/tauri/sidecar/bench/venice-all.sh <before commit> <after commit>
+#
+# The sets: A to H, M, N, Y, W, L, U and V, the same tasks as the local route and Claude's, scored the same way: both
+# sides run the AFTER commit's bench (bench/ and its sets) on their own app code. Set R can't run on Venice's route:
+# its tasks need the drawing, matrix, note-edit, priority, sync and folder tools, which Venice is not given (the
+# owner's decision of 2026-12-10, ROADMAP.md). Each run is one group of sets and stops itself before 40 requests (a
+# "STOP before" line names the first task not run); before and after alternate group by group, so both see the same
+# hour. 15 runs a side, so at most 1,200 requests in all; far fewer in practice, as code answers many tasks.
+# The key is read from the Keychain through the installed app's helper (secret-get venice), never printed or written;
+# the list of models is read once per run, then only POST /api/v1/chat/completions to api.venice.ai. Each commit is
+# taken into a temporary folder, removed at the end. At the end: bench/compare.mjs, task by task.
+set -u
+REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
+BEFORE=${1:-}; AFTER=${2:-}
+if [ -z "$BEFORE" ] || [ -z "$AFTER" ]; then echo "usage: bash $0 <before commit> <after commit>"; exit 2; fi
+B=$(git -C "$REPO" rev-parse --short "$BEFORE^{commit}") || exit 2
+A=$(git -C "$REPO" rev-parse --short "$AFTER^{commit}") || exit 2
+OUT="${OUT:-$HOME/Documents/roamies-reports/venice-bench/$(date +%Y%m%d-%H%M)-$B-$A}"
+GROUPS_=(U V A,B C,D E,F G H M N Y W L)
+TB=$(mktemp -d); TA=$(mktemp -d)
+trap 'rm -rf "$TB" "$TA"' EXIT
+for pair in "$TB:$B" "$TA:$A"; do
+  git -C "$REPO" archive "${pair#*:}" showcase/tauri/sidecar | tar -x -C "${pair%%:*}" || exit 1
+  ln -s "$REPO/showcase/tauri/sidecar/node_modules" "${pair%%:*}/showcase/tauri/sidecar/node_modules"
+done
+rm -rf "$TB/showcase/tauri/sidecar/bench" && cp -R "$TA/showcase/tauri/sidecar/bench" "$TB/showcase/tauri/sidecar/bench" || exit 1
+mkdir -p "$OUT/before" "$OUT/after"
+echo "before: $B, after: $A (both with $A's bench); model qwen-4-35b-a3b, named by MODEL; outputs in $OUT"
+echo "set R: not run (Venice is not given its tools)"
+caffeinate -s -i -w $$ &
+for S in "${GROUPS_[@]}"; do
+  for side in before after; do
+    T=$TB; [ $side = after ] && T=$TA
+    L="$OUT/$side/run-${S//,/}.log"
+    (cd "$T/showcase/tauri/sidecar" && ROUTE=venice MODEL=qwen-4-35b-a3b THINK=low MAX=40 SETS=$S OUT="$OUT/$side" node bench/both.mjs > "$L" 2>&1)
+    echo "$side $S: exit $?"
+    grep -hE '^(SET|TOTAL|STOP)|Error' "$L" | cut -c1-300 | sed 's/^/  /'
+    if grep -q '^STOP at' "$L"; then echo "Stopped: a request failed on the key. Nothing more is run."; exit 2; fi
+  done
+done
+echo
+(cd "$TA/showcase/tauri/sidecar" && node bench/compare.mjs "$OUT/before" "$OUT/after") | tee "$OUT/compare.md"
+echo
+echo "runs cut short by the cap (should be none):"; grep -h '^STOP before' "$OUT"/*/run-*.log || echo "  none"
+echo "errors in the logs (should be none):"; grep -lE '"venice_failed"|Error' "$OUT"/*/run-*.log || echo "  none"
