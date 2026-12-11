@@ -52,7 +52,7 @@ There is no setting for "how flexible". The behaviour is the same on every route
 
 ### A1. Table of every action (plan only)
 
-Status: open
+Status: done (2026-12-11, `5857429`). Report: [reports/round-4/A1.md](reports/round-4/A1.md).
 
 List every action Jarvis can take, on every route. For each: what triggers it today, what it changes (on disk, on screen, in state, outside the Mac), and whether it can be undone today and how.
 
