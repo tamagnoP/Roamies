@@ -64,7 +64,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.sandbox = false; Object.assign(d.calendar, { syncSeconds: 3600, reviewAt: '', lunch: [], dayStart: '09:00', dayEnd: '18:00' });
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
-  d.local.address = '${local.address}'; d.models.choices = ['claude-haiku-5-5', 'local'];
+  d.local.address = '${local.address}'; d.models.choices = ['claude-haiku-5-5', 'local']; d.models.default = 'claude-haiku-5-5'; // choices without the app's default (Opus 5.5 since 2026-12-11): one of them named
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));

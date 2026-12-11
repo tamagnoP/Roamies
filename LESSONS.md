@@ -460,3 +460,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   already loaded.
 - **Do differently:** run every bench and `test:all` from a second tree checked out at the commit being measured, never
   from the tree being edited; name the commit in the run's log (the scripts print it).
+
+## A default changed, and the tests that narrow the choices (Opus 5.5 the default, 2026-12-11)
+
+- **What went wrong:** after `models.default` became Opus 5.5, `test:all` failed in `venice-run`, and `answerwindow-run`
+  and `followups-run` failed too: each writes the defaults and then narrows `models.choices` to Haiku and others, so the
+  written default was no longer among the choices and the settings were refused. I had run only the tests that named
+  Haiku in an expectation. The script's end line also said "EXIT 0": its `$?` was read after `$(date)`.
+- **Why:** I searched the tests for what they expect of the default, not for what they write beside it.
+- **Do differently:** when a default changes, search the tests for every place that sets the setting's neighbours (here
+  `models.choices`) and run each; in a script, keep `$?` in a variable on the line right after the command.
