@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_LINES, asksChange, asksEarlier, claimOf, namesEarlier, statesHowThingsAre } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_LINES, asksChange, asksEarlier, claimOf, namesEarlier, saysNow, statesHowThingsAre } from './claims.mjs';
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
 export const normal = (t) => String(t ?? '').toLowerCase().replace(/[’‘`]/g, '\'').replace(/(\d):(\d)/g, '$1\u0000$2').replace(/[^\p{L}\p{N}'\u0000]+/gu, ' ').replace(/\u0000/g, ':').replace(/\s+/g, ' ').trim();
@@ -139,9 +139,9 @@ export const kindFor = (said) => (/\bremind me\b/.test(normal(said)) ? 'reminder
 const CLAIMS = [
   [/\b(marked|finished|completed|ticked)\b/, ['update_commitment']],
   [/\bdone\b/, ['update_commitment', 'remember_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'write_note', 'open']],
-  [/\b(dropped|removed|deleted|cancell?ed|cleared|taken (?:it )?off|took (?:it )?off)\b/, ['update_commitment', 'unschedule_block']],
+  [/\b(dropped|removed|deleted|cancell?ed|cleared|taken (?:it )?off|took (?:it )?off)\b|\b(?:taken|took) (?:\S+ ){1,5}?off (?:the |your |my )?(?:calendar|list|schedule|diary|to ?dos?)\b/, ['update_commitment', 'unschedule_block']],
   [/\b(moved|pushed|rescheduled|changed|updated|shifted)\b/, ['move_block', 'update_commitment', 'schedule_block']],
-  [/\b(booked|scheduled|blocked|put (?:it |that )?(?:on|in))\b/, ['schedule_block', 'move_block']],
+  [/\b(booked|scheduled|blocked|put (?:it |that )?(?:on|in))\b|\bput (?:\S+ ){1,5}?(?:on|in|into|onto) (?:the |your |my )?(?:calendar|list|schedule|diary|to ?dos?)\b/, ['schedule_block', 'move_block']],
   [/\b(saved|added|noted|created|written|wrote|set|stored|remembered|logged)\b|\b(?:i'll|i will|will) remind\b/, ['remember_commitment', 'write_note', 'update_commitment', 'schedule_block']],
   [/\b(opened|opening)\b/, ['open']],
 ];
@@ -175,7 +175,10 @@ export function promised(reply) {
 // holds when his words ask for a change; when they don't, a sentence is replaced only when it says a change was made
 // now, or promises one. Not a claim then: an offer ("I can set …"), "I have" saying what is there ("I have 14
 // to-dos"), an acknowledgment alone ("noted", "got it"), a recount of an earlier time (one it names, or when he asked
-// about one; a past tense alone, "I saved that", is still a claim here).
+// about one; a past tense alone, "I saved that", is still a claim here). The owner, 2026-12-10 (his answer after items 1
+// to 4), level with Claude's route: a day named in a sentence that says "I've", "now" or "has been" ("I've shifted it to
+// 10:00 on Friday") is not an earlier time; and a title between the verb and "off" or "in" the calendar or the list
+// ("I've taken Grant report draft off your calendar") is still a claim.
 /** The local tools' change words, beside claims.mjs's (remind me, save, note, add …). */
 const LOCAL_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new)\b/;
 /** Whether his words ask for a change, on the local route. */
@@ -190,7 +193,7 @@ export function claimedNow(reply, confirmed, { called = 0, said = '', states = f
   const out = [], earlier = asksEarlier(said);
   for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
     const t = normal(s).replace(ACK, ' ').replace(/\s+/g, ' ').trim() + (/\?\s*$/.test(s) ? '?' : '');
-    if (!t || t === '?' || NOT_A_CLAIM.test(t) || OFFER.test(t) || earlier || namesEarlier(s) || (states && statesHowThingsAre(s))) continue;
+    if (!t || t === '?' || NOT_A_CLAIM.test(t) || OFFER.test(t) || earlier || (namesEarlier(s) && !saysNow(s)) || (states && statesHowThingsAre(s))) continue;
     if (NOW_CLAIMS.some(([re, tools]) => re.test(t) && !tools.some((n) => confirmed.has(n))) || (!called && PROMISE_CHANGE.test(t))) out.push(s.trim());
   }
   return out;

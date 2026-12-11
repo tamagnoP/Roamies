@@ -287,6 +287,8 @@ The reset is what makes macOS ask again.
   run there moves by one or two tasks with unchanged code, so "no worse" is judged on the tasks that go through the
   code the item changed; the rest is reported as noise unless a rerun of those tasks confirms it. Each report says at
   the top how many real requests the item made (the owner, 2026-12-04).
+  When a task that varies from run to run is the only thing worse, it is run three times on the old code and three
+  times on the new, and all six outcomes are reported, before it is set aside (the owner, 2026-12-10).
 - **Mark edits to upstream files** with a comment starting `Local-only build:` saying what and why. Keep those diffs
   small; put new logic in our own modules.
 - **Leave `tools.mjs` as upstream wrote it**, apart from the removed `fetch_url`. Upstream's Mac-only tests

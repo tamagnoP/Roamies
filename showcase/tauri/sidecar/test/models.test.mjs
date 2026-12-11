@@ -13,8 +13,8 @@ import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf
 const H = 'claude-haiku-5-5', S = 'claude-sonnet-5-5';
 const models = { choices: [H, S, 'local'], default: H, thinking: 'low', thinkingCeiling: 'medium', thinkingEffort: 'high' };
 
-// the defaults: every Anthropic model, Haiku, thinking low as before, the ceiling high, a phrase medium
-assert.deepEqual(settingsDefaults('/Users/x').models, { choices: anthropicIds(), default: H, thinking: 'low', thinkingCeiling: 'high', thinkingEffort: 'medium' });
+// the defaults: every Anthropic model, Opus 5.5 (the owner, 2026-12-11; Haiku before), thinking low as before, the ceiling high, a phrase medium
+assert.deepEqual(settingsDefaults('/Users/x').models, { choices: anthropicIds(), default: 'claude-opus-5-5', thinking: 'low', thinkingCeiling: 'high', thinkingEffort: 'medium' });
 assert.ok(anthropicIds().includes(H) && anthropicIds().includes(S));
 
 // the parts, one by one

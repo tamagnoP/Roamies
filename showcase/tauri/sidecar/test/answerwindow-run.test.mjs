@@ -95,7 +95,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false; // clock-driven, off (LESSONS.md)
   d.autoListenQuestions = true; d.talkKeys = true;
   d.local.address = '${local.address}'; d.local.whenOffline = false;
-  d.venice.use = true; d.models.choices = ['${H}', 'local', 'venice:qwen-4-35b-a3b'];
+  d.venice.use = true; d.models.choices = ['${H}', 'local', 'venice:qwen-4-35b-a3b']; d.models.default = '${H}'; // choices without the app's default (Opus 5.5 since 2026-12-11): one of them named
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));

@@ -76,6 +76,8 @@ export const asksEarlier = (asked) => EARLIER_ASK.test(words(asked));
  *  "I've", "I'll" or "has been". */
 /** Whether a sentence names an earlier time ("yesterday", "this morning", "an hour ago"). */
 export const namesEarlier = (sentence) => EARLIER.test(words(sentence));
+/** Whether a sentence says it is now ("now", "I've", "I'll", "has been"): then a day it names isn't an earlier time. */
+export const saysNow = (sentence) => NOW_SAID.test(words(sentence));
 export function recounts(sentence) { const s = words(sentence); return !NOW_SAID.test(s) && (EARLIER.test(s) || (PAST.test(s) && !PRESENT.test(s) && !SAID_I.test(s))); }
 // The owner, 2026-12-10 (answer a): "I marked it done" with no earlier time named is a claim, as on the local route; a
 // past tense without "I" ("the budget review was moved to Monday") is still a recount.

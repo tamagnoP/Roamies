@@ -1,0 +1,75 @@
+// The owner, 2026-12-11: one bench for every model, compared task by task. Two folders of bench/both.mjs results
+// (before and after), each any number of runs on one route:
+//   node bench/compare.mjs <before folder> <after folder>
+// Prints the model each side ran on (and where its name came from), the requests, then per set the tasks, how many are
+// right (score.mjs RIGHT) and failed on each side, and the median time to the first word of the tasks that reached a
+// model (firstMs above 0); then every task whose outcome is right on one side and not on the other. A task run more
+// than once on a side (a set in two runs) is right on that side only when every run of it is. Exit 0.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { RIGHT } from './score.mjs';
+
+/** The results in a folder (the JSON files both.mjs writes). */
+export const readRuns = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).filter((r) => Array.isArray(r?.rows));
+
+const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+/** One side: its models, requests, and each task's outcomes and first-word times. */
+export function side(runs) {
+  const tasks = new Map();
+  for (const run of runs) for (const r of run.rows) {
+    const key = `${r.set}${r.k}`, t = tasks.get(key) ?? { set: r.set, k: r.k, outcomes: [], firstMs: [] };
+    t.outcomes.push(r.outcome);
+    if (Number(r.firstMs) > 0) t.firstMs.push(Number(r.firstMs));
+    tasks.set(key, t);
+  }
+  const models = [...new Set(runs.map((r) => `${r.model ?? 'unknown'}${r.modelFrom ? ` (${r.modelFrom})` : ' (not named by the run)'}`))];
+  const requests = runs.reduce((a, r) => a + (Number(r.requests) || r.rows.reduce((b, x) => b + (Number(x.requests) || 0), 0)), 0);
+  return { tasks, models, requests, routes: [...new Set(runs.map((r) => r.route))] };
+}
+
+const right = (t) => !!t && t.outcomes.length > 0 && t.outcomes.every((o) => RIGHT.has(o));
+const SET_ORDER = (a, b) => a.localeCompare(b);
+
+/** The comparison: per set and the tasks that changed. */
+export function compare(before, after) {
+  const sets = [...new Set([...before.tasks.values(), ...after.tasks.values()].map((t) => t.set))].sort(SET_ORDER);
+  const per = sets.map((set) => {
+    const of = (s) => [...s.tasks.values()].filter((t) => t.set === set);
+    const b = of(before), a = of(after);
+    return {
+      set, tasks: { before: b.length, after: a.length },
+      right: { before: b.filter(right).length, after: a.filter(right).length },
+      failed: { before: b.filter((t) => t.outcomes.includes('failed')).length, after: a.filter((t) => t.outcomes.includes('failed')).length },
+      firstMs: { before: median(b.flatMap((t) => t.firstMs)), after: median(a.flatMap((t) => t.firstMs)) },
+    };
+  });
+  const keys = [...new Set([...before.tasks.keys(), ...after.tasks.keys()])].sort((x, y) => SET_ORDER(x[0], y[0]) || Number(x.slice(1)) - Number(y.slice(1)));
+  const changed = keys.map((key) => ({ key, b: before.tasks.get(key), a: after.tasks.get(key) })).filter(({ b, a }) => b && a && right(b) !== right(a))
+    .map(({ key, b, a }) => ({ task: key, was: b.outcomes.join('/'), now: a.outcomes.join('/'), worse: right(b) && !right(a) }));
+  const missing = keys.filter((k) => !before.tasks.has(k) || !after.tasks.has(k));
+  const all = (s) => median([...s.tasks.values()].flatMap((t) => t.firstMs));
+  return { per, changed, missing, firstMs: { before: all(before), after: all(after) } };
+}
+
+const s1 = (ms) => (ms == null ? '-' : (ms / 1000).toFixed(1));
+/** The printed report. */
+export function report(before, after, c = compare(before, after)) {
+  const out = [`before: ${before.routes.join(', ')}; ${before.models.join('; ')}; ${before.requests} requests`, `after: ${after.routes.join(', ')}; ${after.models.join('; ')}; ${after.requests} requests`, '',
+    '| Set | Tasks | Right before | Right after | Failed before | Failed after | First word before (s, median) | First word after (s, median) |', '|---|---|---|---|---|---|---|---|'];
+  for (const p of c.per) out.push(`| ${p.set} | ${p.tasks.before === p.tasks.after ? p.tasks.after : `${p.tasks.before} / ${p.tasks.after}`} | ${p.right.before} | ${p.right.after} | ${p.failed.before} | ${p.failed.after} | ${s1(p.firstMs.before)} | ${s1(p.firstMs.after)} |`);
+  const sum = (f) => c.per.reduce((a, p) => a + f(p), 0);
+  out.push(`| All | ${sum((p) => p.tasks.after)} | ${sum((p) => p.right.before)} | ${sum((p) => p.right.after)} | ${sum((p) => p.failed.before)} | ${sum((p) => p.failed.after)} | ${s1(c.firstMs.before)} | ${s1(c.firstMs.after)} |`, '');
+  out.push(c.changed.length ? 'Tasks that changed:' : 'Tasks that changed: none');
+  for (const x of c.changed) out.push(`- ${x.task}: ${x.was} -> ${x.now} (${x.worse ? 'worse' : 'better'})`);
+  if (c.missing.length) out.push(`Run on one side only: ${c.missing.join(', ')}`);
+  out.push(`Worse: ${c.changed.filter((x) => x.worse).map((x) => x.task).join(', ') || 'none'}`);
+  return out.join('\n');
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const [b, a] = process.argv.slice(2);
+  if (!b || !a) { console.error('node bench/compare.mjs <before folder> <after folder>'); process.exit(2); }
+  console.log(report(side(readRuns(b)), side(readRuns(a))));
+}

@@ -98,7 +98,7 @@ try {
   await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // ---- sidekick.json named another provider's model: Claude's default, said once
-  await waitFor(() => said(0).some((t) => /^Roamies works with Anthropic only now, so I've switched to Claude Haiku 5\.5(, sir)?\.$/.test(t)), 6000, 'the switch is said');
+  await waitFor(() => said(0).some((t) => /^Roamies works with Anthropic only now, so I've switched to Claude Opus 5\.5(, sir)?\.$/.test(t)), 6000, 'the switch is said');
   await waitFor(() => !('model' in JSON.parse(fs.readFileSync(configFile, 'utf8'))), 3000, 'the other provider\'s model gone: the choice is state.json\'s now (round 3, item 3, step 1)');
   assert.ok(!('provider' in JSON.parse(fs.readFileSync(configFile, 'utf8'))), 'the saved provider is gone');
   await log.has(/ model_reset \{"signedIn":true\}/);
@@ -142,7 +142,7 @@ try {
   from = await typed('Hello there');
   await waitFor(() => page(from).some((m) => m.kind === 'agent' && m.e?.type === 'done'), 20_000, 'the reply');
   const asked = anthropic.bodies.map((b) => { try { return JSON.parse(b); } catch { return {}; } }).filter((j) => JSON.stringify(j.messages ?? '').includes('Hello there'));
-  assert.ok(asked.length >= 1 && asked.every((j) => j.model === 'claude-haiku-5-5'), 'Claude\'s model');
+  assert.ok(asked.length >= 1 && asked.every((j) => j.model === 'claude-opus-5-5'), 'Claude\'s model, the default (Opus 5.5 since 2026-12-11)');
 
   // ---- auth.json edited by hand: Anthropic's key given another address
   const a = JSON.parse(fs.readFileSync(authFile, 'utf8'));

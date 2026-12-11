@@ -3560,6 +3560,44 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   must-not sentences took an action, with them 18; should 70 → 72 of 73. The bar is zero must-not actions and it stays.
   The bench's `more` option (TOOLS=actions) stays unused. Instead, item 3b widens the meaning table to cover what the
   tools would have caught (H12, H13 and their kind), by code on all three routes.
+- **2026-12-10, facts for the local route: none** (the owner's decision after item 4,
+  `next-items/2026-12-10_1905_his-answer.md`). Code's facts filter (`store.mjs` `matchFacts`, at most 15) on the
+  decision-model experiment's key B (sets A to H, 57 tasks): of the 18 tasks with a relevant fact, all were picked for 8
+  and at least one for 10; of its 35 picks, 8 were neither relevant nor allowed; for 38 of the 39 tasks with no
+  relevant fact, nothing outside "maybe" was picked. Its top one: at least one relevant for 9 of 18, 3 of 29 picks
+  neither relevant nor allowed; its top two: 10 of 18, 6 of 33. Gemma 4 E4B on the bench at `3ec447d` (two rounds, the
+  same task by task; `score.mjs`'s right outcomes): sets A to L 99 of 109 with no facts, 93 with the top fact, 94 with
+  the top two; set U 21 of 22 each. Worse with the top fact: D3, H3, W7, Y6, L14, L2, Y9 (with the top two, the same
+  but L2); better: H7. The bench keeps the option (`LOCAL_FACTS=1|2`, `bench/both.mjs`); the app gives the local route
+  no facts.
+- **2026-12-10, the local route's claim check level with Claude's** (the owner's yes, same answer; `local-claims`):
+  "I've taken Grant report draft off your calendar.", "I've shifted it to 10:00 on Friday." and "I've put Grant report
+  draft in your calendar for 15:00." are replaced when nothing was changed, as on Claude's route
+  (`test/claimslevel.test.mjs`, written first, with the sentences beside them that are still kept).
+- **2026-12-10, every fix on all three routes; failed requests in the bench** (the owner, after the sign-in:
+  `next-items/2026-12-10_2043_his-answer-signed-in.md`). Venice's route goes through the local route's claim check
+  (`veniceroute.mjs` → `lite.mjs` `liteRequest` → `checks.mjs` `createRequestCheck`), so the three sentences are replaced
+  there by the same change; `test/claimslevel.test.mjs` now runs the whole Venice route with a stand-in Venice. In the
+  bench only, on all three routes, a request that failed (an error, a timeout, the sign-in, the key, no credit) is
+  scored `failed`, never right, and counted apart; on the sign-in or the key the run stops with a STOP line
+  (`bench/score.mjs` `failureOf`, `test/benchfailed.test.mjs`, `test/benchfailed-claude.test.mjs`). Claude's route is
+  measured on Sonnet 5.5 and Opus 5.5 for every build that is merged (until now the bench ran on Haiku 5.5, the app's
+  default).
+- **2026-12-10, a task that varies** (the owner, same answer): when a task that varies from run to run is the only
+  thing worse, it is run three times on the old code and three on the new, and all six are reported, before it is set
+  aside (CLAUDE.md, "How to work").
+- **2026-12-11, Opus 5.5 the default; one bench for every model** (the owner, after signing the bench in again:
+  `next-items/2026-12-11_1247_his-answer-opus.md`). The shipped default for Claude's route is `claude-opus-5-5`
+  (`models.default`, and `providers.mjs`'s default for a model that can't be used), Haiku 5.5 before; the choices are
+  unchanged. Claude's route is measured on Opus 5.5, his default, and follows it if he changes it; no Sonnet or Haiku
+  series. The bench names its model in every run and says so when it falls back to a default (`bench/named.mjs`); runs
+  are compared task by task with `bench/compare.mjs`. Every set runs on all three routes, the same tasks scored the same
+  way, and a set that can't run on a route is named with the reason; Venice's sets run from his script,
+  `bench/venice-all.sh <before> <after>`, at the end of each part of round 4 and when a step touches Venice's route.
+  The claude program's words for a login that ran out ("Failed to authenticate: this login reached its time limit …")
+  are a failed sign-in: the sign-in line, the ledger's `signInFailed`, the self-check's note (`ledger.mjs`).
+  `local-claims` (with `local-facts`) merged into `round-2` with `docs/ROUND-4.md`: Opus 5.5, `52c8b65` against
+  `e81de0a`, 165 tasks, 153 and 154 right, none worse (R5 better); Gemma set M 6 and 6; `test:all` on `46b6f40`.
 
 ## 6. Still to test
 

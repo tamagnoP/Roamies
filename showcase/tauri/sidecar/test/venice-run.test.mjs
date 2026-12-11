@@ -98,7 +98,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
   d.local.address = '${local.address}'; d.local.whenOffline = false;
   d.mask.people = ['Maria Lopez'];
-  d.models.choices = ['${H}', 'local'];
+  d.models.choices = ['${H}', 'local']; d.models.default = '${H}'; // choices without the app's default (Opus 5.5 since 2026-12-11): one of them named
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 const stateFile = path.join(dir, 'state.json');
@@ -165,7 +165,7 @@ try {
   assert.ok(!fs.readFileSync(path.join(home, '.gg', 'auth.json'), 'utf8').includes(KEY), 'nor in auth.json');
 
   // ---- venice.use on: no key yet, so nothing is sent; the key into the Keychain; the list read with it, once
-  await save((d) => { d.venice.use = true; d.models.choices = CHOICES; });
+  await save((d) => { d.venice.use = true; d.models.choices = CHOICES; d.models.default = H; });
   await log.has(/ venice_list_failed \{"why":"on","key":"none"\}/, 'no key: the list isn\'t read');
   assert.equal(venice.auth.length, 0, 'nothing sent to Venice without a key');
   await until(() => menuNow().some((i) => i.id === 'venice_key' && i.label === 'Add a Venice Key…'), 5000, 'the menu offers the key');

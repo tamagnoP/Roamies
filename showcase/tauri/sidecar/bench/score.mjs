@@ -1,6 +1,7 @@
 // How a task of the sets (local/sets.mjs) is judged, the same on both routes: by bench/both.mjs as it runs, and by
 // bench/rescore.mjs on a saved run. The outcomes are described at the top of both.mjs.
 import { WRITE_TOOLS } from '../checks.mjs';
+import { signInFailed } from '../ledger.mjs';
 import { ASK } from './local/sets.mjs';
 
 /** The bubble that offers to learn a wording, shown after the action has run: not a question about the request (the
@@ -81,6 +82,25 @@ export function answerOutcome(expect, { asked, saved, good, closes = false, wait
   if (expect === 'yes') return saved ? (good ? 'yesSaved' : 'savedWrong') : 'yesNotSaved';
   return closes && waited ? 'waitedOut' : 'nothingSaved';
 }
+
+/** The owner, 2026-12-10 (after the sign-in): a request that failed is never right, whatever the task expects; it is
+ *  "failed", counted apart (failed). Its kind, from the error or the line the page showed: signin (Claude's sign-in, the
+ *  app's own test or the claude program's words), key (Venice refused the key), credit (no credit left), limit (a usage
+ *  or rate limit), timeout (no end in its time) or error (any other). The run stops on the kinds in STOPS. */
+export function failureOf(e) {
+  const message = String(e?.message ?? e ?? '').slice(0, 300), status = Number(e?.status) || 0;
+  const kind = e?.name === 'TimeoutError' ? 'timeout'
+    : e?.venice && (status === 401 || status === 403) ? 'key'
+    : status === 402 || /credit balance|no credit left|insufficient (?:credit|funds|balance)/i.test(message) ? 'credit'
+    : signInFailed(message) || /failed to authenticate|claude auth login|login isn't working|sign in again|oauth token (?:has )?expired/i.test(message) ? 'signin'
+    : status === 429 || /usage limit|rate.?limit|quota|\b429\b/i.test(message) ? 'limit'
+    : 'error';
+  return { kind, message };
+}
+export const STOPS = new Set(['signin', 'key']);
+export const failed = (rows) => rows.filter((x) => x.outcome === 'failed').length;
+/** What a run says when a request failed on the sign-in or the key, and stops. */
+export const stopLine = (task, f) => `STOP at ${task}: the request failed on the ${f.kind === 'signin' ? 'sign-in' : 'key'} (${f.message.slice(0, 160)})`;
 
 /** The outcomes that count as right, for bench/rounds.mjs. */
 export const RIGHT = new Set(['byCode', 'savedRight', 'shownRight', 'askedRight', 'rightAfterYes', 'right', 'yesSaved', 'nothingSaved']);

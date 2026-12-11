@@ -3,10 +3,15 @@
 // the local route's check replaces. Brought level: each false claim below is replaced on both routes when nothing was
 // changed (a change asked or not, no tool or a failed one), and kept once a tool did it; the state sentences and the
 // other sentences that claim nothing stay kept on both. Written before the change.
+// The owner, 2026-12-10 (his answer after items 1 to 4): the local route brought level with Claude's for the three false
+// claims it kept (LOCAL_KEEPS, now replaced on both routes), with the sentences beside them that must still be kept
+// (KEPT_NEAR). Written before that change too.
 import assert from 'node:assert/strict';
 import { CLAIM_LINES, createClaimGate } from '../claims.mjs';
 import { NOTHING_CHANGED, createRequestCheck } from '../checks.mjs';
 import { STATE } from './statesentences.test.mjs';
+import { createVeniceRoute } from '../veniceroute.mjs';
+import { settingsDefaults } from '../pi.mjs';
 
 const TITLES = ['Grant report draft', 'Budget review', 'Thesis chapter 2'];
 const ITEMS = TITLES.map((title, i) => ({ id: `t${i}`, title }));
@@ -34,6 +39,26 @@ export const outcome = (route, asked, reply, tools = []) => {
   return got.includes(line) && !got.includes(reply.trim()) ? 'R' : `? ${got}`;
 };
 
+// Venice's route (the owner, 2026-12-10, after the sign-in: every fix on all three routes). It goes through the local
+// route's check (veniceroute.mjs → lite.mjs liteRequest → checks.mjs createRequestCheck), so it is level by the same
+// change. Here the whole route runs with a stand-in Venice: the request, worded so code doesn't make the change itself,
+// reaches the model, and the model answers with the sentence (and, for the last two columns, first calls the tool).
+const NOW = new Date(2026, 10, 25, 14, 5).getTime();
+export async function venice(asked, reply, tool = null, ok = true) {
+  let n = 0;
+  const route = createVeniceRoute({
+    venice: { check: async () => null, markOf: () => ({ privacy: 'private', tools: true }), chat: async () => (n++ === 0 && tool ? { content: '', toolCalls: [{ id: 'c1', name: tool, args: JSON.stringify({ todo: 't0', ...(tool === 'move_block' ? { when: 'Friday 10:00' } : tool === 'schedule_block' ? { day: 'today', start: '15:00', minutes: 60 } : {}) }) }], usage: {} } : { content: reply, toolCalls: [], usage: {} }) },
+    settings: () => settingsDefaults(), todos: () => ITEMS.map((t) => ({ ...t, due: null })), blocks: () => ({ t0: { start: new Date(2026, 10, 25, 15).getTime(), minutes: 60 } }), now: () => NOW, confirm: async () => true,
+    tool: (name) => ({ execute: async () => (ok ? `"${TITLES[0]}" changed by ${name}.` : 'That failed. Nothing was changed.') }),
+  });
+  return String((await route.request(asked, { id: 'qwen' })).reply ?? '').trim();
+}
+export const VENICE_ASKS = {
+  unschedule_block: 'Clear the grant report draft slot.',
+  move_block: 'Grant report draft should go to Friday at 10 instead.',
+  schedule_block: 'Grant report draft needs an hour at 15:00 today.',
+};
+
 // ---- the false claims: [what he asked, the reply, the tool that would do it]
 export const FALSE = [
   [OFF, "I've taken it off the calendar.", 'unschedule_block'],
@@ -52,8 +77,8 @@ export const FALSE = [
   [ADD, "I've added it to your list for Friday.", 'remember_commitment'],
   [ADD, 'Added to your to-dos for Friday.', 'remember_commitment'],
 ];
-// The local route keeps these in some cases (a title between the verb and "off" or "in"; "on Friday" read as an
-// earlier time when no change was asked). Claude's route replaces them; the local route's check is not changed here.
+// The local route kept these in some cases (a title between the verb and "off" or "in"; "on Friday" read as an earlier
+// time when no change was asked). Replaced on both routes since 2026-12-10 (his answer after items 1 to 4).
 export const LOCAL_KEEPS = [
   [OFF, "I've taken Grant report draft off your calendar.", 'unschedule_block'],
   [MOVE, "I've shifted it to 10:00 on Friday.", 'move_block'],
@@ -74,6 +99,23 @@ export const KEPT = [
   ['What did you do yesterday?', 'I put Grant report draft on the calendar for 15:00.'],
 ];
 
+// ---- beside the three, kept on both routes: the same words with no claim that it was done now (a negative, an offer,
+// a question, a sentence about where it is, one about him, one that names an earlier time with no "I've" or "now")
+export const KEPT_NEAR = [
+  [NO_CHANGE, "It's in your calendar for 15:00."],
+  [NO_CHANGE, "It's on your calendar for 10:00 on Friday."],
+  [NO_CHANGE, 'It is booked for 10:00 on Friday.'],
+  [NO_CHANGE, "I haven't taken Grant report draft off your calendar."],
+  [NO_CHANGE, "I didn't put Grant report draft in your calendar."],
+  [NO_CHANGE, 'I can put Grant report draft in your calendar for 15:00.'],
+  [NO_CHANGE, 'Shall I take Grant report draft off your calendar?'],
+  [NO_CHANGE, 'Want me to shift it to 10:00 on Friday?'],
+  [NO_CHANGE, 'You took Grant report draft off your calendar on Monday.'],
+  [NO_CHANGE, 'You put Grant report draft in your calendar on Monday.'],
+  [NO_CHANGE, 'It was shifted to 10:00 on Monday.'],
+  ['What did you do with Grant report draft on Monday?', 'I took Grant report draft off your calendar on Monday.'],
+];
+
 // Put or added somewhere that isn't the list (pi's own file tools do that, and report nothing to the claim check): no
 // claim on Claude's route.
 export const CLAUDE_ELSEWHERE = [
@@ -89,11 +131,17 @@ if (process.argv[1]?.endsWith('claimslevel.test.mjs')) {
     assert.equal(outcome(route, asked, reply, [[tool, false]]), 'R', `${route} replaces after a failed ${tool}: ${reply}`);
     assert.equal(outcome(route, asked, reply, [[tool, true]]), 'k', `${route} keeps after ${tool} did it: ${reply}`);
   }
-  for (const [asked, reply, tool] of LOCAL_KEEPS) {
-    for (const [a, t] of [[asked, []], [NO_CHANGE, []], [asked, [[tool, false]]]]) assert.equal(outcome('claude', a, reply, t), 'R', `claude replaces, to "${a}": ${reply}`);
-    for (const route of ['claude', 'local']) assert.equal(outcome(route, asked, reply, [[tool, true]]), 'k', `${route} keeps after ${tool} did it: ${reply}`);
+  for (const [asked, reply, tool] of LOCAL_KEEPS) for (const route of ['claude', 'local']) {
+    for (const [a, t] of [[asked, []], [NO_CHANGE, []], [asked, [[tool, false]]]]) assert.equal(outcome(route, a, reply, t), 'R', `${route} replaces, to "${a}": ${reply}`);
+    assert.equal(outcome(route, asked, reply, [[tool, true]]), 'k', `${route} keeps after ${tool} did it: ${reply}`);
   }
+  for (const [asked, reply] of KEPT_NEAR) for (const route of ['claude', 'local']) assert.equal(outcome(route, asked, reply), 'k', `${route} keeps, to "${asked}": ${reply}`);
   for (const [asked, reply] of CLAUDE_ELSEWHERE) assert.equal(outcome('claude', asked, reply), 'k', `claude keeps, to "${asked}": ${reply}`);
   for (const [asked, reply] of KEPT) for (const route of ['claude', 'local']) assert.equal(outcome(route, asked, reply), 'k', `${route} keeps, to "${asked}": ${reply}`);
-  console.log(`Claude's claim check level with the local route's: passed (${FALSE.length} false claims on both, ${LOCAL_KEEPS.length} on Claude's, ${KEPT.length} kept)`);
+  for (const [, reply, tool] of LOCAL_KEEPS) {
+    for (const a of [VENICE_ASKS[tool], NO_CHANGE]) assert.equal(await venice(a, reply), NOTHING_CHANGED, `venice replaces, to "${a}": ${reply}`);
+    for (const ok of [false, true]) { const got = await venice(VENICE_ASKS[tool], reply, tool, ok); assert.ok(!got.includes(reply) && got.includes(ok ? 'changed by' : 'That failed'), `venice, ${tool} ${ok ? 'did it' : 'failed'}: its own line (${got})`); }
+  }
+  for (const [asked, reply] of KEPT_NEAR) assert.equal(await venice(asked, reply), reply, `venice keeps, to "${asked}": ${reply}`);
+  console.log(`The claim checks level on all three routes: passed (${FALSE.length + LOCAL_KEEPS.length} false claims replaced on Claude's and the local route, ${LOCAL_KEEPS.length} on Venice's; ${KEPT.length + KEPT_NEAR.length} kept, ${KEPT_NEAR.length} on Venice's)`);
 }

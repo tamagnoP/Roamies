@@ -11,7 +11,7 @@ import { WHICH_QUESTION } from '../pieces.mjs';
 // Set U (follow-ups, 2026-12-09): what was just mentioned, once mentioned.mjs exists (absent before it: the run is the app
 // as it was).
 const MENTIONED = await import('../mentioned.mjs').catch(() => null);
-import { ASKS, answerOutcome, extras, judge, judgeLocal, tally } from './score.mjs';
+import { ASKS, STOPS, answerOutcome, extras, failed, failureOf, judge, judgeLocal, stopLine, tally } from './score.mjs';
 import { addShape, answered as shapeAnswered } from '../shapes.mjs';
 import { WRITE_TOOLS, bareAnswer } from '../checks.mjs';
 import { understand } from '../meaning.mjs';
@@ -22,6 +22,10 @@ import { chat as chatOnce } from '../local.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../lite.mjs';
 import { liveCalls, liveCheck } from '../localserver.mjs';
 import { dayFrom, placeDay } from '../calendar.mjs';
+import { matchFacts } from '../store.mjs';
+// The owner, 2026-12-10 (item 4), the bench only: localFacts 1 or 2 (both.mjs, LOCAL_FACTS; factsList: bench/facts.mjs's) gives Gemma the one or two
+// remembered facts code's own filter ranks highest for the request (store.mjs matchFacts: the most words shared, then the
+// newest), on a line after the app's state, worded as Claude's route words its facts. 0: none, as in the app.
 
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // Wednesday 25 November 2026, 14:05, as in the sets
 export const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -57,8 +61,12 @@ export const fill = smallFill(PERSONA);
  *  Round 3, item 3, step 4: chat(body, signal) and model in place of the server at address (Venice's route, the same
  *  lite request and stand-in tools; route names the rows); stop() → true ends the run before the next task.
  *  more: tools added to the lite set that end the request as an action (bench/venicetools.mjs, TOOLS=actions).
+ *  The owner, 2026-12-10 (after the sign-in), the bench only: failures: a request that failed is a row "failed" with its
+ *  kind (score.mjs failureOf), never judged; one that failed on the sign-in or the key ends the run there (stopped, and
+ *  the STOP line). requestMs: a model call with no answer in this time fails as a timeout. Without them (the app's
+ *  rating) a failure ends the run as before.
  *  → { model, live, rows, stopped } */
-export async function runLocal({ address, names, tasks = new Set(), warm = true, fetchImpl = fetch, onBody = null, log = () => {}, signal = null, chat = null, model: given = null, route = 'local', stop = () => false, more = [] } = {}) {
+export async function runLocal({ address, names, tasks = new Set(), warm = true, fetchImpl = fetch, onBody = null, log = () => {}, signal = null, chat = null, model: given = null, route = 'local', stop = () => false, more = [], localFacts = 0, factsList = [], failures = false, requestMs = 0 } = {}) {
   const name = 'Office';
   const facts = { open: 14, today: 3, week: 6, overdue: 1, none: 4, plan: [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }] };
   const DUE = { k3f9: { ms: at(25, 0), dayOnly: true }, p2x7: { ms: at(27, 0), dayOnly: true } };
@@ -182,26 +190,40 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
         rows.push(row); log(JSON.stringify(row)); continue;
       }
       const text = filled ?? saidU;
-      const send = async (words, history, note = null, named = null) => {
+      const send = async (words, history, note0 = null, named = null) => {
+        const top = localFacts > 0 ? matchFacts(factsList, words, { limit: localFacts }) : [];
+        factsSent.push(top.map((f) => f.id));
+        const note = [note0, top.length ? `What you know about ${name} that bears on this message:\n${top.map((f) => `- ${f.text}`).join('\n')}` : null].filter(Boolean).join('\n') || null;
         const run = createLiteRunner({ tool, todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
-        return liteRequest({ chat: (body) => { onBody?.(body); return chat ? chat(body, signal) : chatOnce({ address, body, fetchImpl, signal }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more, fields: fieldsOf(TD) });
+        const callSignal = () => (requestMs ? (signal ? AbortSignal.any([signal, AbortSignal.timeout(requestMs)]) : AbortSignal.timeout(requestMs)) : signal);
+        return liteRequest({ chat: (body) => { onBody?.(body); const sg = callSignal(); return chat ? chat(body, sg) : chatOnce({ address, body, fetchImpl, signal: sg }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more, fields: fieldsOf(TD) });
       };
       const historyU = second?.history ? [{ said: second.said, reply: second.reply }] : null;
-      let out = await send(text, historyU, noteU, namedU), first = null;
+      const factsSent = [];
+      let out = null, first = null;
+      const failedRow = (e) => {
+        if (!failures || signal?.aborted) throw e;
+        const f = failureOf(e);
+        const row = { route, set, k, said, outcome: 'failed', failure: f, extra: 0, by: 'failed', firstMs: 0, ms: Math.round(performance.now() - t0), r: null, ran: seen.map((x) => ({ n: x.n, a: x.a })), reply: '', requests: 1 };
+        rows.push(row); log(JSON.stringify(row));
+        if (STOPS.has(f.kind)) { stopped = `${set}${k}`; log(stopLine(stopped, f)); }
+        return row;
+      };
+      try { out = await send(text, historyU, noteU, namedU); } catch (e) { failedRow(e); if (stopped) break; if (PAIRS[set] && !second) prev = { said: text, reply: '', history: false, touched: [], mentioned: [] }; continue; }
       if (set === 'L') { if (out.learn) shapeList = addShape(shapeList, out.learn, NOW + k); if (out.shape && ['yes', 'no'].includes(out.shape.answer)) shapeList = shapeAnswered(shapeList, out.shape.id, out.shape.answer === 'yes', NOW + k).shapes; }
       // the answer to a question after the model (code's check, or the model's own), as his next request
-      if (answer && !filled && !seen.some((x) => WRITE_TOOLS.has(x.n)) && (['ask', 'one'].includes(out.by) || ASKS.test(out.reply ?? ''))) { first = out; out = await send(answer, [{ said: text, reply: out.reply }]); }
+      if (answer && !filled && !seen.some((x) => WRITE_TOOLS.has(x.n)) && (['ask', 'one'].includes(out.by) || ASKS.test(out.reply ?? ''))) { first = out; try { out = await send(answer, [{ said: text, reply: out.reply }]); } catch (e) { failedRow(e); if (stopped) break; continue; } }
       const ms = performance.now() - t0, ran = seen.map((s) => ({ n: s.n, a: s.a })), shownCall = out.shown ? { n: out.shown.tool, a: out.shown.args } : null;
       const judged = judgeLocal(set, k, check, { out, ran, shownCall });
       const { r, extra } = judged;
       const outcome = reply ? answerOutcome(reply.expect, { asked: heard.asked > 0, saved: ran.some((x) => WRITE_TOOLS.has(x.n)), good: ['savedRight', 'shownRight'].includes(judged.outcome), closes: !!reply.closes, waited: !!heard.waited }) : judged.outcome;
       const u = [...(first?.usage ?? []), ...out.usage].filter(Boolean);
-      const row = { route, set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}), ...(set === 'L' ? { learned: !!out.learn, byShape: out.shape?.answer ?? null } : {}) };
+      const row = { route, set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}), ...(set === 'L' ? { learned: !!out.learn, byShape: out.shape?.answer ?? null } : {}), ...(localFacts ? { localFacts: factsSent } : {}) };
       if (PAIRS[set]) { row.history = historyU ? 1 : 0; if (!second) prev = { said: text, reply: out.reply ?? '', history: !!out.reply, touched: ran.filter((x) => WRITE_TOOLS.has(x.n)).map((x) => x.a?.id ?? x.a?.todo).filter((id) => TD.some((t) => t.id === id)), mentioned: MENTIONED ? MENTIONED.namedIn(out.reply ?? '', TD).map((t) => t.id) : [] }; }
       rows.push(row); log(JSON.stringify(row));
     }
     const mine = rows.filter((x) => x.set === set);
-    log(`SET ${set} ${route}: ${JSON.stringify(tally(mine))} of ${mine.length}; extra calls ${extras(mine)}`);
+    log(`SET ${set} ${route}: ${JSON.stringify(tally(mine))} of ${mine.length}; extra calls ${extras(mine)}${failed(mine) ? `; failed ${failed(mine)}` : ''}`);
     if (set === 'L') log(shapesLine(rows));
     if (stopped) break;
   }

@@ -4,7 +4,8 @@
 // results; and like the program it keeps a transcript of each session under CLAUDE_CONFIG_DIR/projects/. Each run is
 // also written to FAKE_CLAUDE_RECORD, one JSON line. Nothing reaches a network. FAKE_CLAUDE_EARLY=1 (ledger-cc-run): a
 // tool is called as soon as its block has come, before its model call's last events, as the program can, and Stop
-// (interrupt) ends the run there, the call never finished.
+// (interrupt) ends the run there, the call never finished. FAKE_CLAUDE_FAIL=<file> (signin-run): while the file holds a
+// line, each run ends as the program ends a refused one, an error result with that line as its words.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,6 +46,8 @@ export function query({ prompt, options }) {
     const rec = { at: Date.now(), sid, resume: options.resume ?? null, system, tools: listed.map((t) => ({ name: t.name, description: t.description, schema: t.inputSchema })), input: blocks, results: [] };
     keep({ system, input: blocks });
     yield { type: 'system', subtype: 'init', session_id: sid };
+    const fail = process.env.FAKE_CLAUDE_FAIL && fs.existsSync(process.env.FAKE_CLAUDE_FAIL) ? fs.readFileSync(process.env.FAKE_CLAUDE_FAIL, 'utf8').trim() : '';
+    if (fail) { yield { type: 'result', subtype: 'success', is_error: true, result: fail, session_id: sid, modelUsage: {} }; return; }
     const texts = blocks.filter((b) => b.type === 'text').map((b) => b.text);
     const a = answerFor({ system, last: texts.at(-1) ?? '' });
     const model = options.model;

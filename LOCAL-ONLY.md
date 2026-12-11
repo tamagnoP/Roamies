@@ -485,7 +485,7 @@ the settings files:
   "company": { "on": true },
   "claude": { "confirmChanges": true, "wordQuestions": true },
   "models": { "choices": ["claude-fable-5-1", "claude-opus-5-5", "claude-opus-5-5-fast", "claude-sonnet-5-5", "claude-haiku-5-5"],
-              "default": "claude-haiku-5-5", "thinking": "low", "thinkingCeiling": "high", "thinkingEffort": "medium" },
+              "default": "claude-opus-5-5", "thinking": "low", "thinkingCeiling": "high", "thinkingEffort": "medium" },
   "selfCheck": { "on": true, "everyMinutes": 15, "diskFreeGB": 10 },
   "layingOut": { "on": true, "minutesBefore": 5, "spokeMinutes": 15 },
   "welcomeBack": { "on": true, "afterMinutes": 30 },
@@ -2320,7 +2320,12 @@ should?"), only a sentence that says a change was made now, or promises one ("I 
 o'clock."), is replaced. Left as it is then: an offer ("I can set a reminder …"), "I have" saying what is there ("I
 have 3 to-dos due today."), an acknowledgment alone ("I have noted …", "got it"), and a sentence about an earlier
 time it names, or when he asked about one. A past tense alone ("I saved that for you.") is still a claim here,
-because the local model has no tool that could have done it earlier in the conversation. The answers only the app
+because the local model has no tool that could have done it earlier in the conversation. Since 2026-12-10 (the owner,
+his answer after items 1 to 4; `test/claimslevel.test.mjs`), level with Claude's route: a day named in a sentence that
+says "I've", "now" or "has been" is no earlier time ("I've shifted it to 10:00 on Friday." is a claim), and a title
+between the verb and "off" or "in" the calendar or the list is still a claim ("I've taken Grant report draft off your
+calendar.", "I've put Grant report draft in your calendar for 15:00."). Still kept: "You took Grant report draft off
+your calendar on Monday.", "It was shifted to 10:00 on Monday.", a negative, an offer, a question. The answers only the app
 can give, as on Claude's route ("Mission Control is open", "nothing is waiting", "everything is fine"), are replaced
 by the same lines (`CLAIM_LINES`), in their place.
 
@@ -3236,9 +3241,9 @@ model, and to no other AI provider. The sidecar enforces it; it isn't only what 
   sidekick.json's `provider` is no longer read, and goes at its next save.
 - **Claude's model is always one of Anthropic's,** from gg-core's list for Anthropic: the one chosen (see "Choosing the
   model"; before round 3, item 3, the one sidekick.json saved), else
-  `claude-haiku-5-5` (the default it already had), else the first of Anthropic's that can run. A sidekick.json that
+  `claude-opus-5-5` (the default; `claude-haiku-5-5` until 2026-12-11), else the first of Anthropic's that can run. A sidekick.json that
   named another provider's model starts on Claude's, and says so once ("Roamies works with Anthropic only now, so
-  I've switched to Claude Haiku 5.5."; logged `model_reset {signedIn}`). If Roamies isn't signed in to Anthropic, the
+  I've switched to Claude Opus 5.5."; logged `model_reset {signedIn}`). If Roamies isn't signed in to Anthropic, the
   line asks you to sign in with Claude.
 - **Every way in is checked:** the menu's sign-in, key and model commands and the setup guide's sign-in and key.
   (The panel and its key field are deleted, feature 21 part b; its messages now do nothing.) A sign-in, a key or a model for any other provider, from these or
@@ -3289,7 +3294,7 @@ settings/models.json says which models may be chosen; `state.json` says which on
   | Part | Default | What it is |
   |---|---|---|
   | `choices` | Anthropic's models in gg-core's list | The models that can be chosen: Anthropic's ids, and `"local"` for the local model as `local` sets it (only while `local.address` is set). At most 20, none twice. |
-  | `default` | `"claude-haiku-5-5"` | The one used until another is chosen; one of `choices`. Not written: the first of `choices`. |
+  | `default` | `"claude-opus-5-5"` | The one used until another is chosen; one of `choices`. Not written: the first of `choices`. Opus 5.5, the owner's default, since 2026-12-11 (Haiku 5.5 before); Claude's bench is measured on it. |
   | `thinking` | `"low"` | The everyday thinking level: `"off"`, `"low"`, `"medium"` or `"high"`. `"low"` is what every request had before; it stays so until the owner sets it after the measurement of off against low. |
   | `thinkingCeiling` | `"high"` | No level above it is used: a level above it is used at it, and the chooser greys the levels above. |
   | `thinkingEffort` | `"medium"` | The level a thinking phrase asks for, one request at a time (`"low"`, `"medium"` or `"high"`), under the ceiling and never below the everyday level. |
@@ -3297,7 +3302,7 @@ settings/models.json says which models may be chosen; `state.json` says which on
 - **`state.json` → `models`:** `chosen` and `thinking`, written only by the chooser: Mission Control's Systems → Models
   (one of guarantee 11's four controls of their own), the menu's Model and Thinking, and the phrases. A choice
   the settings files no longer list falls back to `default`; the line ("Claude Sonnet 5.5 isn't among models.choices in
-  the settings files any more, so Claude Haiku 5.5 answers now.") is said once, before the next reply, and `state.json`
+  the settings files any more, so Claude Opus 5.5 answers now.") is said once, before the next reply, and `state.json`
   then holds the default (logged `model_fell_back`).
 - **Carried over once:** the model `sidekick.json` kept before is written to `state.json` (`models.chosen`) at the
   first start, when `state.json` holds no choice and the settings files list it (logged `model_carried`); `sidekick.json`
@@ -3605,7 +3610,11 @@ request fails with a network error before any reply; and in private mode. A slow
   is answered from it by code and sent to no model, typed or spoken, like "review my day" and "anything waiting?";
   the local model's warm-ups are named apart from the requests that stayed on this Mac. A request that failed at
   sign-in is kept as its own kind (`signInFailed`) and has a sentence of its own in the answer, not counted among
-  those sent. The model is kept by its name (`e4b`, or the last part of a path), never a folder. Requests the claude program reports making by itself (its
+  those sent. A failed sign-in is the provider or the claude program refusing the login, in its own words: not logged
+  in, a 401, an invalid key, an authentication error, "Failed to authenticate", a login or OAuth token that has expired
+  or "reached its time limit" (the owner, 2026-12-11; `signInFailed` in `ledger.mjs`). The same words give the sign-in
+  line ("My Anthropic login isn't working. Sign in again in …") and the self-check's sign-in note; any other error,
+  one that mentions a time limit or a usage limit included, is "Something went wrong: …" and a request line. The model is kept by its name (`e4b`, or the last part of a path), never a folder. Requests the claude program reports making by itself (its
   per-model usage in each result, beyond the request's own turns) are counted too. A request ended early on Claude's
   route (an action tool such as "anything waiting?", Stop, stand down, talking over it) is counted with the model calls
   it had started: a call that ended after the stop with its whole usage, a call stopped mid-stream with what it had
