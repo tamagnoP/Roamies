@@ -81,7 +81,7 @@ Stop: owner's yes (the grades, the grade-one bar, the wording).
 
 ### A2a. The owner's answers to A2, and two fixes it found
 
-Status: open
+Status: waiting (2026-12-12, `e6371df`; the build is on `a2a-fixes` at `7cf7ec8`). Report: [reports/round-4/A2a.md](reports/round-4/A2a.md). The answers are in A2's report and `test:all` passed three times in a row; the runs on the three models are owed before it is merged.
 
 **The owner's answers (2026-12-12).** Add them to `docs/reports/round-4/A2.md` under "The owner's answers".
 
