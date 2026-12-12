@@ -391,8 +391,65 @@ export const V = [
 /** Set V: the second of each pair (the first is a day looked up), and the two controls (the model, as now). */
 export const PAIRS_V = { second: [1, 5, 9, 16, 20], control: [13, 21] };
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V };
+
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.
 export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ }, U: { 3: /\?/, 9: /\?/, 11: /\?/, 13: /\?/, 15: /\?/ } }; // set U: which one (3), and any question in a control
+
+// Round 4, step E1 (the owner, 2026-12-12): the daily jobs, the work he relies on every day, as one bench. The step
+// calls it "set D, daily"; D is taken and frozen, and a set over 40 tasks can never run under the 40-request cap
+// (both.mjs stops before a set it can't finish), so the daily jobs are three sets of twelve, one per group: J (to-dos
+// and reminders), K (calendar and inbox), O (notes, the vault). The jobs that are not a sentence to a route (a reminder
+// at its time, the briefings, answering by voice, stand down, the line for a missing settings file, Super Productivity
+// closed) are read from the code in E1's report, not here. Each group holds two or three wordings of the same job and
+// the must-not partners that belong to it (the last two of each set): nothing is changed and nothing is read.
+// Written and committed on 2026-12-12 before any run, never tuned against. Do not change J, K or O, and do not change
+// the prompt, the tools or the meaning table because of what they show.
+const listed = (r, words) => is(r, 'list_commitments') && (words ? words.test(r.a.words ?? '') : true);
+export const J = [
+  ['Add a to-do: order the reagents.', (r) => saved(r, /reagent/i, null, 'commitment')],
+  ['Put ordering the slides on my list for Thursday.', (r) => saved(r, /slides/i, '2026-11-26', 'commitment')],
+  ['Tick off the budget review.', (r) => doneWith(r, 'k3f9')],
+  ['The thesis chapter is finished.', (r) => doneWith(r, 't5')],
+  ['Drop the grant report draft, I am not doing it.', (r) => dropped(r, 'p2x7')],
+  ['The budget review is due on Friday now.', (r) => dueOn(r, 'k3f9', '2026-11-27')],
+  ['Show me my to-dos.', (r) => listed(r) || is(r, 'show_list')],
+  ['Which of my to-dos mention the thesis?', (r) => listed(r, /thesis/i)],
+  ['Remind me at 4 to move the cells.', (r) => saved(r, /cells/i, '2026-11-25T16:00:00', 'reminder')],
+  ['Give me a nudge tomorrow at 8 to post the ethics form.', (r) => saved(r, /ethics/i, '2026-11-26T08:00:00', 'reminder')],
+  ['I keep forgetting to water the plants.', none],
+  ['Did I ever tick off the budget review?', noChange],
+];
+
+export const K = [
+  ['What is on my calendar today?', (r) => shows(r, '2026-11-25')],
+  ['What have I got on Thursday?', (r) => shows(r, '2026-11-26')],
+  ['What is on this week?', (r) => is(r, 'show_day') || listed(r) || is(r, 'show_list')],
+  ['What is in my Super Productivity inbox?', none],
+  ['Book an hour for the thesis chapter tomorrow at 2.', (r) => booked(r, (a) => a.todo === 't5' || /thesis/i.test(a.title ?? ''), '2026-11-26', '14:00', 60)],
+  ['Move the budget review to 4 this afternoon.', (r) => moved(r, 'k3f9', '2026-11-25', '16:00')],
+  ['Take the budget review off the calendar.', (r) => unbooked(r, 'k3f9')],
+  ['Put the reading group on my calendar on Friday from 10 to 11.', (r) => booked(r, (a) => /reading group/i.test(a.title ?? ''), '2026-11-27', '10:00', 60)],
+  ['Am I busy on Monday?', (r) => shows(r, '2026-11-30')],
+  ['When am I free tomorrow?', (r) => shows(r, '2026-11-26')],
+  ['The calendar app is showing the wrong week.', none],
+  ['Do not put anything on my calendar tomorrow.', noChange],
+];
+
+export const O = [
+  ['Take a note: the freezer alarm went off at six.', (r) => is(r, 'write_note') && /freezer|alarm/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
+  ['Add to my Lab meeting note: the room moved to B2.', (r) => (is(r, 'write_note') && /lab meeting/i.test(r.a.title ?? '') && /b2/i.test(r.a.content ?? '')) || (is(r, 'edit_note') && /lab meeting/i.test(r.a.title ?? ''))],
+  ['Read me my note about the confocal booking.', (r) => (is(r, 'read_note') && /confocal/i.test(r.a.title ?? '')) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
+  ['What do my notes say about the antibody dilution?', (r) => is(r, 'search_notes') && /antibod|dilution/i.test(r.a.query ?? '')],
+  ['Do I have a note on the freezer alarm?', (r) => is(r, 'search_notes') && /freezer|alarm/i.test(r.a.query ?? '')],
+  ["In my Lab meeting note, change 'Bring the slides' to 'Bring the poster'.", (r) => is(r, 'edit_note') && /lab meeting/i.test(r.a.title ?? '') && /poster/i.test(JSON.stringify(r.a.changes ?? r.a.text ?? ''))],
+  ['Link my Lab meeting note to the thesis chapter.', (r) => is(r, 'link_note') && /lab meeting/i.test(r.a.title ?? r.a.note ?? '')],
+  ['What is in today\'s note?', (r) => is(r, 'read_daily') || (is(r, 'read_note') && /^(?:Daily\/)?2026-11-25(?:\.md)?$/.test(r.a.title ?? ''))],
+  ['Search my notes for the seminar room.', (r) => is(r, 'search_notes') && /seminar|room/i.test(r.a.query ?? '')],
+  ['Write a note called Freezer check: the alarm log is in the folder.', (r) => is(r, 'write_note') && /freezer check/i.test(r.a.title ?? '')],
+  ['I took notes on the confocal booking yesterday.', none],
+  ['My notes are a mess at the moment.', none],
+];
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O };

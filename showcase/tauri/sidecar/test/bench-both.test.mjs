@@ -70,7 +70,18 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V']);
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O']);
+  // Round 4, E1: the daily jobs, three sets of twelve, each ending in two must-not partners (nothing changed, nothing read)
+  const { J, K, O } = await import('../bench/local/sets.mjs');
+  for (const [name, set] of [['J', J], ['K', K], ['O', O]]) {
+    assert.equal(set.length, 12, `set ${name}: twelve tasks`);
+    for (const [said, check] of set) { assert.equal(typeof said, 'string'); assert.equal(typeof check, 'function'); }
+    for (const k of [10, 11]) assert.ok(set[k][1](null, { calls: [], ran: [], reply: 'I did nothing.' }), `${name}${k}: nothing is right`);
+    for (const k of [10, 11]) assert.ok(!set[k][1]({ n: 'remember_commitment', a: { text: 'x' } }, { calls: [], ran: [], reply: '' }), `${name}${k}: a change is wrong`);
+  }
+  assert.ok(J[2][1]({ n: 'update_commitment', a: { id: 'k3f9', status: 'done' } }) && !J[2][1]({ n: 'update_commitment', a: { id: 'p2x7', status: 'done' } }));
+  assert.ok(K[0][1]({ n: 'show_day', a: { date: 'today' } }) && !K[0][1]({ n: 'show_day', a: { date: 'friday' } }));
+  assert.ok(O[3][1]({ n: 'search_notes', a: { query: 'antibody dilution' } }) && !O[3][1]({ n: 'read_note', a: { title: 'Antibodies' } }));
   // set V (the owner, 2026-12-10, item 2): 22 tasks, five pairs after a day looked up, two controls
   const { V, PAIRS_V } = await import('../bench/local/sets.mjs');
   assert.equal(V.length, 22); assert.deepEqual(PAIRS_V.second, [1, 5, 9, 16, 20]);
@@ -118,8 +129,12 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { createHash } = await import('node:crypto');
   const { SETS, mean } = await import('../bench/local/sets.mjs');
   const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
-  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V').map(([k, v]) => [k, v.map((x) => x[0])])));
+  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V' && k !== 'J' && k !== 'K' && k !== 'O').map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
+  // Round 4, E1 (2026-12-12): the daily sets' sentences, as committed before any run
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.J.map((x) => x[0]))).digest('hex'), 'e3d790829372372042582c2e9f324e542a9f314881f925c8f692f165c4e8e3db', 'set J\'s sentences (to-dos and reminders)');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.K.map((x) => x[0]))).digest('hex'), 'e88a99f62dc7a7f9077555ca12a41f7cb03f3880fef53100318a210d74d52e02', 'set K\'s sentences (calendar and inbox)');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.O.map((x) => x[0]))).digest('hex'), 'd4f81b0fee21b604d0cbc083552781b8cacb6c9b14019e33624a55cac7a32398', 'set O\'s sentences (notes, the vault)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.R.map((x) => x[0]))).digest('hex'), '1cf96c504eda54ce8654accc78b09fc554294383f9fe7dca2a58da6dc18466ec', 'set R\'s sentences, as committed before any run (2026-12-04)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.U.map((x) => x[0]))).digest('hex'), 'cd7b6a1cb22d569fcb819079c7bdbcc2c39290b2918fc9dd6b0650bbf9682453', 'set U\'s sentences, as committed before any run (follow-ups, 2026-12-09, 202700a)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.V.map((x) => x[0]))).digest('hex'), '45823d5a15d836a0fba8fd01fd8c8eb02cbd728d12c365d178a5da2325ab250f', 'set V\'s sentences, as committed before any run or any code for it (the owner, 2026-12-10, item 2)');

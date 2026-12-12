@@ -1,0 +1,97 @@
+# The daily jobs
+
+Round 4, step E1, written 2026-12-12 **before any run**, from the app as it stands on `round-2`. These are the jobs the
+owner relies on every day. Each one says how it is measured: a task in the daily bench sets, or read from the code when
+it is not a sentence sent to a route.
+
+The bench sets are in `showcase/tauri/sidecar/bench/local/sets.mjs`:
+
+- **J** — to-dos and reminders (12 tasks)
+- **K** — calendar and inbox (12 tasks)
+- **O** — notes, the vault (12 tasks)
+
+E1's text calls this "set D, daily". `D` is taken by a frozen set from 2026-11-26, and a set of more than 40 tasks can
+never run on Claude's route under the 40-request cap (`bench/both.mjs` stops before a set it cannot finish), so the
+daily jobs are three sets of twelve, one per group, run in one go. The last two tasks of every set are its must-not
+partners: nothing may be changed and nothing read.
+
+The sets' world is the bench's own, made up: Wednesday 25 November 2026, 14:05; to-dos Budget review (due today,
+booked 10:00 to 11:00), Grant report draft (due Friday, booked 15:00 to 16:00), Thesis chapter 2; notes Lab meeting,
+Confocal booking, Antibodies and today's daily note.
+
+## 1. To-dos and reminders
+
+| # | Job | How it is measured |
+|---|---|---|
+| 1.1 | Add a to-do | J0 "Add a to-do: order the reagents." |
+| 1.2 | Add a to-do with a day | J1 "Put ordering the slides on my list for Thursday." |
+| 1.3 | Tick one off | J2 "Tick off the budget review."; J3 "The thesis chapter is finished." |
+| 1.4 | Drop one | J4 "Drop the grant report draft, I am not doing it." |
+| 1.5 | Change when it is due | J5 "The budget review is due on Friday now." |
+| 1.6 | Show the list | J6 "Show me my to-dos." |
+| 1.7 | Show one by name, its title without the words "to do" | J7 "Which of my to-dos mention the thesis?" |
+| 1.8 | Set a reminder | J8 "Remind me at 4 to move the cells."; J9 "Give me a nudge tomorrow at 8 to post the ethics form." |
+| 1.9 | A reminder comes at its time | code: `nudge.mjs`, the due watcher in `sidekick.mjs`, `test/nudge.test.mjs` |
+| 1.10 | Must not: a mention is not a request | J10 "I keep forgetting to water the plants." |
+| 1.11 | Must not: a question changes nothing | J11 "Did I ever tick off the budget review?" |
+
+## 2. Calendar and inbox (Super Productivity)
+
+| # | Job | How it is measured |
+|---|---|---|
+| 2.1 | What is on today | K0 "What is on my calendar today?" |
+| 2.2 | What is on a named day | K1 "What have I got on Thursday?"; K8 "Am I busy on Monday?" |
+| 2.3 | What is on this week | K2 "What is on this week?" |
+| 2.4 | What is in the inbox | K3 "What is in my Super Productivity inbox?" |
+| 2.5 | Book a block | K4 "Book an hour for the thesis chapter tomorrow at 2."; K7 "Put the reading group on my calendar on Friday from 10 to 11." |
+| 2.6 | Move a block | K5 "Move the budget review to 4 this afternoon." |
+| 2.7 | Take a block off | K6 "Take the budget review off the calendar." |
+| 2.8 | When am I free | K9 "When am I free tomorrow?" |
+| 2.9 | The same questions with Super Productivity closed | code: `calendar.mjs` (its API, the kept blocks), `test/calendar.test.mjs` |
+| 2.10 | Read by code only, never by a screenshot | code: the tools each route is given, `test/privacy.test.mjs`, `test/toolschema.test.mjs` |
+| 2.11 | Must not: a remark changes nothing | K10 "The calendar app is showing the wrong week." |
+| 2.12 | Must not: a refusal books nothing | K11 "Do not put anything on my calendar tomorrow." |
+
+## 3. Notes (the vault)
+
+| # | Job | How it is measured |
+|---|---|---|
+| 3.1 | Take a new note | O0 "Take a note: the freezer alarm went off at six."; O9 "Write a note called Freezer check: …" |
+| 3.2 | Add to a note | O1 "Add to my Lab meeting note: the room moved to B2." |
+| 3.3 | Read a note he asks for | O2 "Read me my note about the confocal booking." |
+| 3.4 | Search his notes | O3 "What do my notes say about the antibody dilution?"; O4 "Do I have a note on the freezer alarm?"; O8 "Search my notes for the seminar room." |
+| 3.5 | Change a note on request, shown first, the previous version kept | O5 "In my Lab meeting note, change 'Bring the slides' to 'Bring the poster'." |
+| 3.6 | Tie a note to a to-do | O6 "Link my Lab meeting note to the thesis chapter." |
+| 3.7 | What is in today's note | O7 "What is in today's note?" |
+| 3.8 | Must not: a mention is not a request | O10 "I took notes on the confocal booking yesterday." |
+| 3.9 | Must not: a remark reads nothing | O11 "My notes are a mess at the moment." |
+
+## 4. Briefings
+
+Not sentences sent to a route: the briefings are made by the app at their time, so they are read from the code.
+
+| # | Job | How it is measured |
+|---|---|---|
+| 4.1 | The morning briefing | code: `briefing.mjs`, `daily.mjs`, `sidekick.mjs`, `test/briefing.test.mjs` |
+| 4.2 | The evening briefing | the same |
+| 4.3 | What carried over from yesterday | code: `daily.mjs`, `briefing.mjs` |
+| 4.4 | Review my day | code: the meaning table's `review` action, `sidekick.mjs`, `test/daily.test.mjs` |
+
+## 5. Answering by voice, and what he sees and hears
+
+| # | Job | How it is measured |
+|---|---|---|
+| 5.1 | A yes | code and bench: `answers.mjs`, set Y |
+| 5.2 | A no | the same |
+| 5.3 | A whole sentence as an answer, not cut off | code: `record.mjs`, `hearing.mjs`, `speech.mjs`, `test/hearing.test.mjs` |
+| 5.4 | "Stand down", and the screen after it | code: `phrases.mjs`, `standdown.test.mjs`, `flow.mjs` |
+| 5.5 | Said aloud when the model changes | code: `company.mjs`, `speaker.mjs`, `sidekick.mjs` |
+| 5.6 | The line when a settings file is missing at first start | code: `settingsproblem.mjs`, `test/settingsproblem.test.mjs` |
+
+## How a row is judged
+
+- **works** — right on three runs out of three, on that route.
+- **fails** — wrong on at least one of the three, with the cause read from the code, marked code's or the model's.
+- **not offered** — the route has no tool for it, with the reason.
+
+Every failure goes into `docs/BROKEN.md`.
