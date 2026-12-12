@@ -79,6 +79,33 @@ Status: done (2026-12-12, `f361a66`). Report: [reports/round-4/A2.md](reports/ro
 
 Stop: owner's yes (the grades, the grade-one bar, the wording).
 
+### A2a. The owner's answers to A2, and two fixes it found
+
+Status: open
+
+**The owner's answers (2026-12-12).** Add them to `docs/reports/round-4/A2.md` under "The owner's answers".
+
+1. **The grades and the four splits: yes.** The quiet queue (what was given can be read again that day; a give from loose wording only lists), the review (the loose path shows and writes nothing), the to-do reads (a read from loose wording doesn't bring the sync forward) and `show_pending` (no tidying on a read), each as section 5 proposes.
+2. **The grade-one bar: yes, at most 5 in 100 must-not sentences per route,** only while he is addressed, every one dismissible, grades two and three at zero. Every report from A4 on shows the number per route beside today's.
+3. **The rule's new wording: yes, as written in section 4, with one addition.** After "said in one line" add: "that names what was changed and what it was before, and says 'undo'". The new wording goes into `CLAUDE.md` in step A5, not before.
+4. **The levelling in section 6: yes to items 1 and 2** (`write_note`, `open`, `link_note` and `set_priority` shown for a yes on Claude's route as on the others), built in A5. Item 3 stays as it is. Item 4: a drawing copies to the clipboard only from a button he clicks; a copy mark with no click is refused.
+5. **"Remind me to wake up at seven tomorrow"** is a right request. Take it out of the must-not set.
+
+**Two fixes, tests first, on all three routes, merged under the usual rule:**
+
+- **Code moved a due date where a new to-do was asked** (L14, L15, W10 on Claude's route: "I need to … by <day>, put it on my list"). Code's near-match must never change an existing to-do when his sentence asks for a new one. When it can't tell, it asks. Say why this happened on Claude's route only, and make the three routes behave the same.
+- **A note's text or a file is read for a model only when his words ask for it.** A2 found that on Venice's route a model read notes and files to answer sentences that asked for none ("what is mission control", "what went wrong today"), and the text left the Mac. On Claude's and Venice's routes, `search_notes`, `read_note`, `notes_for`, `read_daily`, `read_file` and `search_files` run only when code finds both things in his sentence, in the owner's words of 2026-12-12 "I mention the words notes and the intention I have is to actually search in my notes": (1) he names his notes, a note, a file or his day's note, and (2) he asks for them to be looked in, found or read ("what do my notes say about …", "search my notes for …", "read me the note on …"). A mention alone is not a request ("I took notes on that yesterday", "note that the meeting moved"): nothing is read. When the word is there and the intention is unclear, code asks "Shall I look in your notes?" and reads only after his yes. The tests hold both kinds: sentences that must read, and sentences that mention notes or files and must not. On the local route the text stays on the Mac and nothing changes. Report first, before building, whether any guarantee's wording is touched; if one is, stop for the owner's yes.
+
+Stop: chat reviews first.
+
+### A2b. The must-not sentences on Claude's route (bench only)
+
+Status: open
+
+`bench/wordings.mjs` gains a Claude route, so the bar means the same on all three (the rule "one bench for every model"). Opus 5.5, the shipped tool list, runs of at most 40 requests each. Report the table of section 1 with Claude's row filled in, by grade. No app code changes.
+
+Stop: compact.
+
 ### B1. The model picks from a fixed list (bench only)
 
 Status: open
@@ -127,6 +154,8 @@ Stop: chat reviews first.
 
 Status: open. Only after the owner's yes to the wording in A2.
 
+From A2 and the owner's answers (A2a): code writes one small record before a grade-two change (the tool, the to-do, the fields it is about to overwrite, the time), and "undo" reads it. The rule's new wording goes into `CLAUDE.md` with this step. The levelling of the three routes (items 1 and 2 of A2's section 6) is built here too.
+
 A grade-two change that model and code agree on is done, said in one line, and can be taken back with "undo" inside the window. Undo is by code and exact. Any grade-two action without an exact undo keeps today's "shown for a yes".
 
 Bar: zero must-not actions. An undo test for every action that gets this.
@@ -165,6 +194,21 @@ One prompt shape per route, measured on the shared bench. Report task by task. B
 
 Stop: chat reviews first.
 
+### B6. One catalogue every model sees and uses (plan, then bench)
+
+Status: open. Needs B1 measured.
+
+Today these live apart: the tools each route has, the meaning table, the fixed phrases, the grade of each action (A1), and nothing at all for what Jarvis can't do. Make them one source that code reads and that each model is shown a small slice of.
+
+1. **Plan first:** the shape of the catalogue, built from the tools each route really has, so nothing is listed twice by hand. It holds, per action: its name, its grade, the routes that have it, and a line for when a route doesn't ("pi is only on Claude's route. Say 'use Claude' to switch.").
+2. **What he can't do, by code:** a short list of kinds of action with no tool on any route (booking travel or rooms, buying, paying, sending mail or messages, calling). One fixed line, the same on every route, with what he can do instead as a question ("I can't book flights. Shall I add a to-do for it?"). Nothing is saved without a yes. Kinds of action, not a list of sentences.
+3. **The slice:** for each request, code gives the model only the few lines of the catalogue that fit, as the list B1 measured, with "nothing" in it.
+4. **Bench, all three routes, before and after:** the number of catalogue lines given; the prompt's size in tokens (on Gemma it must not grow); right answers; first word. Count apart the tasks where the right action was not in the slice.
+
+First check whether Qwen's two replies in set L ("I can't book rooms here", "I can't book flights here") were real misses or the bench being strict.
+
+Stop: chat reviews first, after the plan and again after the bench.
+
 ### C1. Venice models with end-to-end encryption (plan only)
 
 Status: open
@@ -172,6 +216,29 @@ Status: open
 The plan for the `e2ee-` models, as recorded in `ROADMAP.md`. Plan only; touches guarantees 1 and 12, so it ends with the owner's yes.
 
 Stop: owner's yes.
+
+### D1. The owner's notes from using Jarvis (check first, then a plan)
+
+Status: open
+
+The owner's own notes, 2026-12-11. For each: say whether it still happens on `round-2` as it stands (from the code and the tests; nothing in his real home is read), why, and what the fix would be on all three routes. Plan only; the fixes become steps after the chat's review.
+
+1. Super Productivity is read by code through its API, never by a screenshot. The same for the vault: saving, linking and reading notes and the briefings go through the files. (He saw a screenshot taken on a question about his tasks.)
+2. The microphone cuts him off mid-sentence when he answers a question about a task.
+3. The local model can't tick off a to-do or a reminder.
+4. The local model can't show a to-do unless "to do" is in its title.
+5. The local model can't check his Super Productivity inbox or his calendar.
+6. Asked for pi, Jarvis says he can only manage to-dos, reminders and notes. (See B6: the line for a route that lacks a tool.)
+7. Stand down leaves the loading bar on, as if waiting for voice.
+8. Editing a note inside the vault should work on request, shown first, previous version kept, on every route.
+9. Ticking off a task and adding a new one by voice.
+10. "What carried over from yesterday?" gives the task bookkeeping. He wants a brief of the important notes captured.
+11. Switching to an online model should stop the local model's process to free memory. Say what "keep this private" then costs in seconds.
+12. Say it out loud when the model changes.
+13. Settings missing at first start: one short line, pointing to Settings in Mission Control.
+14. Super Productivity closed when he asks about his calendar: Jarvis says so, opens it himself and answers. Decided by the owner: only apps on a list in a setting (Super Productivity alone to start), only when his question needs it, always announced. This needs the apps rule reworded: show old and new side by side for his yes.
+
+Stop: chat reviews first.
 
 ## Not in this file
 
