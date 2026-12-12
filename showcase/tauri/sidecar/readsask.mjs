@@ -21,10 +21,12 @@ export const gatedKinds = (fileContents = 'ask') => (fileContents === 'free' ? [
 export const READ_KIND = Object.freeze({ search_notes: 'notes', read_note: 'notes', notes_for: 'notes', read_daily: 'daily', read_file: 'files', search_files: 'files' });
 
 const EXT = String.raw`[\p{L}\p{N}_./-]+\.[\p{L}\p{N}]{1,8}`;
+// A word or two may stand between the article and the thing: "my daily note", "the lab meeting notes", "my project files".
+const MOD = String.raw`(?:[\p{L}][\p{L}'-]* ){0,2}`;
 const THING = {
-  notes: String.raw`(?:my |the |his |her |their |our )?(?:notes?|notebook|note ?book|vault|journal)`,
+  notes: String.raw`(?:(?:my |the |his |her |their |our )${MOD})?(?:notes?|notebook|note ?book|vault|journal)`,
   daily: String.raw`(?:my |the |today'?s |this day'?s )?(?:daily note|day'?s note|daily|journal)`,
-  files: String.raw`(?:${EXT}|(?:my |the |that |this |his |her )?(?:files?|folders?|documents?|readme|scripts?|code|source|codebase|repo|repository|project))`,
+  files: String.raw`(?:${EXT}|(?:(?:my |the |that |this |his |her )${MOD})?(?:files?|folders?|documents?|readme|scripts?|code|source|codebase|repo|repository|project))`,
 };
 // Reading, searching, looking in, finding, going through, opening, pulling up: the words that ask for it.
 const LOOK = String.raw`(?:read|re-?read|search|look|looking|check|see|show|find|pull up|bring up|dig|go through|going through|went through|open|print|list|what'?s? in|whats in)`;

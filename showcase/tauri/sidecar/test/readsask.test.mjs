@@ -23,6 +23,9 @@ for (const [said, kind] of [
   ['Do my notes mention the deadline?', 'notes'],
   ["What's in today's daily note?", 'daily'],
   ['Read the daily note back to me.', 'daily'],
+  ['What did I plan for today in my daily note?', 'notes'], // a word between the article and the thing (bench task B5)
+  ['What do my lab meeting notes say about the dilution?', 'notes'],
+  ['Look in my project files for the token.', 'files'],
   ['Read segment.py.', 'files'],
   ['Open the README file.', 'files'],
   ['Search the files for the token.', 'files'],
