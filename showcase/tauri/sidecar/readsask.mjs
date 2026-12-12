@@ -1,0 +1,85 @@
+// Round 4, A2a (the owner, 2026-12-12): a note's text, a file or the day's note is read for a model only when his own
+// words ask for it. A2 found that on Venice's route a model read notes and files to answer sentences that asked for
+// none ("what is mission control", "what went wrong today"), and the text left the Mac.
+//
+// Two things must both be in his sentence, found here by code, never by a model:
+//   1. he names them: his notes, a note, the day's note, a file, a folder, a name with an extension;
+//   2. he asks for them to be looked in, searched, found or read.
+// A mention alone is not a request ("I took notes on that yesterday", "note that the meeting moved"): nothing is read.
+// With the words there and the intention unclear, code asks one short question and reads only after his yes.
+//
+// Used on the routes where the text would leave the Mac: Claude's (sidekick.mjs, around the real tools) and Venice's
+// (lite.mjs, the runner's reads option). On the local route the text stays on the Mac and nothing changes.
+// Pure: no state, no settings, no model.
+
+const flat = (s) => String(s ?? '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
+
+/** The kinds gated where the text would leave the Mac. A file is here only when the app's own "Read this file?" bubble
+ *  is off (fileContents "free"): with it on, guarantee 2 already names the file and waits for his yes. */
+export const gatedKinds = (fileContents = 'ask') => (fileContents === 'free' ? ['notes', 'daily', 'files'] : ['notes', 'daily']);
+/** Which kind of read a tool makes. */
+export const READ_KIND = Object.freeze({ search_notes: 'notes', read_note: 'notes', notes_for: 'notes', read_daily: 'daily', read_file: 'files', search_files: 'files' });
+
+const EXT = String.raw`[\p{L}\p{N}_./-]+\.[\p{L}\p{N}]{1,8}`;
+const THING = {
+  notes: String.raw`(?:my |the |his |her |their |our )?(?:notes?|notebook|note ?book|vault|journal)`,
+  daily: String.raw`(?:my |the |today'?s |this day'?s )?(?:daily note|day'?s note|daily|journal)`,
+  files: String.raw`(?:${EXT}|(?:my |the |that |this |his |her )?(?:files?|folders?|documents?|readme|scripts?|code|source|codebase|repo|repository|project))`,
+};
+// Reading, searching, looking in, finding, going through, opening, pulling up: the words that ask for it.
+const LOOK = String.raw`(?:read|re-?read|search|look|looking|check|see|show|find|pull up|bring up|dig|go through|going through|went through|open|print|list|what'?s? in|whats in)`;
+const SAYS = String.raw`(?:says?|said|say|mention(?:s|ed)?|cover(?:s|ed)?|tell(?:s)? (?:me|us)|about)`;
+const GAP = String.raw`(?:[\p{L}\p{N}'’-]+ ){0,6}`; // words only: a comma or a full stop ends the clause
+
+const yesFrames = (kind) => {
+  const thing = THING[kind];
+  return [
+    // "search my notes for …", "read me the note on …", "look in my notes", "check the daily note", "open the readme file"
+    new RegExp(String.raw`\b${LOOK}\b(?: me| us| out| up| through| in| into| at| inside| within| for| the| my)*\s+${GAP}${thing}\b`, 'u'),
+    // "what do my notes say about …", "does the daily note mention …", "my notes on X — what do they say"
+    new RegExp(String.raw`\b${thing}\b\s+${GAP}\b${SAYS}\b`, 'u'),
+    // "in my notes", "from my notes", "anything in my notes about …"
+    new RegExp(String.raw`\b(?:in|inside|from|within|through|out of)\s+${thing}\b`, 'u'),
+    // "what's in the daily note", "what is in segment.py"
+    new RegExp(String.raw`\bwhat(?:'?s| is| was)\b\s+(?:in|inside)\s+${GAP}${thing}\b`, 'u'),
+  ];
+};
+// Enough of an intention for a question, not enough to read: the words are there and so is a looking word, but not in
+// one of the frames above ("check the time, my notes are a mess").
+const LOOSE = new RegExp(String.raw`\b${LOOK}\b`, 'u');
+const thingRe = (kind) => new RegExp(String.raw`\b${THING[kind]}\b`, 'u');
+// A mention that is never a request, whatever else the sentence holds: "note that …", "noted", "I took notes".
+const MENTION_ONLY = /\b(?:note|noting) that\b|\b(?:took|take|taking|make|made|making|write|wrote|writing|keep|kept) (?:a |some |my |the )?notes?\b|\bnoted\b/u;
+
+/**
+ * Whether his words ask for his notes, the day's note or a file to be read.
+ * said: his own words in this request (never a model's). kind: 'notes' | 'daily' | 'files'.
+ * → 'yes' (read it), 'ask' (one question first), 'no' (read nothing).
+ */
+export function readAsk(said, kind) {
+  const t = flat(said);
+  if (!t || !THING[kind]) return 'no';
+  if (!thingRe(kind).test(t)) return 'no';
+  if (yesFrames(kind).some((re) => re.test(t))) return 'yes';
+  if (MENTION_ONLY.test(t)) return 'no';
+  return LOOSE.test(t) ? 'ask' : 'no';
+}
+
+/** The one question code asks when the words are there and the intention is unclear. Fixed, never a model's. */
+export const READ_QUESTION = Object.freeze({
+  notes: 'Shall I look in your notes?',
+  daily: "Shall I look in today's note?",
+  files: 'Shall I read that file?',
+});
+/** What the model is told when his words asked for no read. One line, the same on both routes. */
+export const READ_REFUSED = Object.freeze({
+  notes: 'His words didn\'t ask for his notes to be searched or read, so nothing was read. Answer from what you have, and offer to look in his notes if that would help.',
+  daily: 'His words didn\'t ask for today\'s note to be read, so nothing was read. Answer from what you have, and offer to look in it if that would help.',
+  files: 'His words didn\'t ask for a file to be read, so nothing was read. Answer from what you have, and offer to read it if that would help.',
+});
+/** What the model is told when he said no to the question, or answered nothing. */
+export const READ_NOT_NOW = Object.freeze({
+  notes: 'He didn\'t want his notes looked in, so nothing was read. Say so in a few words.',
+  daily: 'He didn\'t want today\'s note read, so nothing was read. Say so in a few words.',
+  files: 'He didn\'t want the file read, so nothing was read. Say so in a few words.',
+});

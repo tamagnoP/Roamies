@@ -38,6 +38,10 @@ assert.deepEqual(referTo('Move it to Friday at 10.', one), { text: 'Move Grant r
 assert.deepEqual(referTo('Is it urgent?', one), { text: 'Is Grant report draft urgent?', ids: ['p2x7'] });
 assert.ok(referTo('Move it to Friday at 10.', two).which, 'it, with two kept: which one');
 assert.equal(referTo('Is the first one urgent?', ctx([])), null, 'none kept: as before');
+// Round 4, A2a: his sentence asks for a to-do to go on the list, so "it" is never the one just mentioned (L14, L15 and
+// W10 on Claude's route moved "Methods outline"'s deadline instead of adding what he asked for).
+for (const s of ['I need to renew the library card by Monday, put it on my list.', 'I need to order new pipettes by Friday, put it on my list.', 'I need to send the reviewer response by Monday, put it on my list.', 'Put it on my list.'])
+  assert.equal(referTo(s, one), null, s);
 // the everyday sentences that must not pass (LESSONS: a rule that lets something through)
 for (const s of ['What time is it?', 'Is it raining?', 'It is fine.', 'Forget it.', 'Forget about that one.', 'Hand it off to pi.', 'Ask pi to fix it.', 'Wait a second.', 'The first thing to do is coffee.', 'The last time we met was Monday.', 'Tell them I am late.', 'Book a table for both of us.', 'How is it going?', 'Open it.', 'Open the first one.', 'Open that one.', 'Read it to me.', 'What is it?', 'Never mind it.'])
   assert.equal(referTo(s, two), null, s);
