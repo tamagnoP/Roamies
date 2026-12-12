@@ -2529,9 +2529,12 @@ for Roamies to use it.
 
 Roamies looks in your notes only when your own words ask it to (round 4, A2a, the owner, 2026-12-12): your sentence
 names them (your notes, a note, the day's note) **and** asks for them to be looked in, searched, found or read.
+Asking whether one exists is asking to look ("do I have a note on the confocal?", "is there a note about Lisbon?",
+"any notes on the reviewer response?", "have I got notes on the thesis chapter?").
 A mention is not a request: "I took notes on that yesterday" and "note that the meeting moved" read nothing. When the
 words are there and the intention is unclear, Roamies asks one fixed question, "Shall I look in your notes?", and
-reads only after your yes. Code alone decides this, on Claude's route and Venice's, where the text would otherwise
+reads only after your yes. Asking about your own writing without naming your notes ("did I write anything about …",
+"where did I write about …", "what did I write about …") gets that question too, never a silent read. Code alone decides this, on Claude's route and Venice's, where the text would otherwise
 leave the Mac; on the local route the text stays here and nothing changed.
 
 These are the only files Roamies writes itself, besides its own folder. In code, a title is only ever a file name

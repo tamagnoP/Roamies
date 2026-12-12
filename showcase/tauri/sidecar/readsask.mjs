@@ -42,8 +42,20 @@ const yesFrames = (kind) => {
     new RegExp(String.raw`\b(?:in|inside|from|within|through|out of)\s+${thing}\b`, 'u'),
     // "what's in the daily note", "what is in segment.py"
     new RegExp(String.raw`\bwhat(?:'?s| is| was)\b\s+(?:in|inside)\s+${GAP}${thing}\b`, 'u'),
+    // His own wordings (the owner, 2026-12-12): asking whether one exists is asking to look.
+    // "do I have a note on …", "have I got notes on …", "is there a note about …", "any notes on …"
+    new RegExp(String.raw`\b(?:do|did) (?:i|we) have\b(?: any| a| an| some| the| my)*\s+${GAP}${thing}\b`, 'u'),
+    new RegExp(String.raw`\bhave (?:i|we) (?:got|taken|made|kept)\b(?: any| a| an| some| the| my)*\s+${GAP}${thing}\b`, 'u'),
+    new RegExp(String.raw`\b(?:is|are) there\b(?: any| a| an| some| the)*\s+${GAP}${thing}\b`, 'u'),
+    new RegExp(String.raw`\bany\s+${GAP}${thing}\b`, 'u'),
   ];
 };
+// "did I write anything about …", "where did I write about …", "what did I write about …", "find where I wrote about …":
+// he asks about his own writing without naming his notes (the owner, 2026-12-12). Not enough to read: one question
+// first. A statement in the same words is a mention and reads nothing ("I wrote about that yesterday").
+const ASK_WRITE = /\b(?:what|where|when|which)? ?(?:did|do|does) (?:i|we) (?:ever )?(?:write|wrote|jot|note|put)\b|\bwhere (?:i|we) (?:wrote|noted|jotted)\b/u;
+// "I don't have any notes on that": a denial is never a request.
+const DENIED = /\b(?:don'?t|do not|didn'?t|did not|haven'?t|have not|hasn'?t|no) (?:have |got |see |keep )?(?:any |a |an |some )?(?:notes?|files?|documents?)\b/u;
 // Enough of an intention for a question, not enough to read: the words are there and so is a looking word, but not in
 // one of the frames above ("check the time, my notes are a mess").
 const LOOSE = new RegExp(String.raw`\b${LOOK}\b`, 'u');
@@ -59,8 +71,10 @@ const MENTION_ONLY = /\b(?:note|noting) that\b|\b(?:took|take|taking|make|made|m
 export function readAsk(said, kind) {
   const t = flat(said);
   if (!t || !THING[kind]) return 'no';
-  if (!thingRe(kind).test(t)) return 'no';
+  if (!thingRe(kind).test(t)) return kind === 'notes' && ASK_WRITE.test(t) ? 'ask' : 'no';
+  if (DENIED.test(t)) return 'no';
   if (yesFrames(kind).some((re) => re.test(t))) return 'yes';
+  if (ASK_WRITE.test(t)) return 'ask';
   if (MENTION_ONLY.test(t)) return 'no';
   return LOOSE.test(t) ? 'ask' : 'no';
 }

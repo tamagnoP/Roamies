@@ -31,6 +31,19 @@ for (const [said, kind] of [
   ['Look at my project files.', 'files'],
 ]) assert.equal(readAsk(said, kind), 'yes', said);
 
+// ---- 2b. his own wordings (the owner, 2026-12-12, after A2a's review): asking whether a note exists is asking to look
+for (const said of [
+  'Do I have any note with the dilution in it?',
+  'Do I have a note on the confocal?',
+  'Do I have a note about the ethics form?',
+  'Is there a note on the grant deadline?',
+  'Is there a note about Lisbon?',
+  'Any notes on the reviewer response?',
+  'Any note about the poster?',
+  'Have I got notes on the thesis chapter?',
+  'Have I got a note about the budget?',
+]) assert.equal(readAsk(said, 'notes'), 'yes', said);
+
 // ---- 3. the sentences that name notes or files and must not read
 for (const [said, kind] of [
   ['I took notes on that yesterday.', 'notes'],
@@ -57,6 +70,23 @@ for (const [said, kind] of [
   ['Check the time; my notes are a mess.', 'notes'],
   ['Show me the calendar, and my notes from Monday are wrong.', 'notes'],
 ]) assert.equal(readAsk(said, kind), 'ask', said);
+
+// ---- 5b. his own wordings (the owner, 2026-12-12): he asks about his own writing without naming his notes. One
+// question first, never a silent read; the mention-only sentence beside each one still reads nothing.
+for (const said of [
+  'Did I write anything about the quellium figures?',
+  'Where did I write about the confocal booking?',
+  'Could you find where I wrote about the grant?',
+  'What did I write about the reviewer response?',
+  'Did I ever write anything down about Lisbon?',
+]) assert.equal(readAsk(said, 'notes'), 'ask', said);
+for (const said of [
+  'I wrote about that yesterday.',
+  'I wrote it down somewhere.',
+  'I write about the grant every week.',
+  "I don't have any notes on that.",
+  'I took notes on the confocal booking.',
+]) assert.equal(readAsk(said, 'notes'), 'no', said);
 
 // ---- 6. an unknown kind reads nothing
 assert.equal(readAsk('Search my notes for the grant.', 'window'), 'no');
