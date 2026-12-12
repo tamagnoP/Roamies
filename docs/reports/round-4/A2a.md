@@ -1,8 +1,8 @@
 # A2a. The owner's answers to A2, and the two fixes it found
 
 Written 2026-12-12 on branch `a2a-fixes`, off `round-2`. Reviewed by the owner the same day: both fixes right, with
-his own wordings added (section 7) and his two answers (section 8). Then measured on the local model and on Claude's
-route, and merged under the usual rule (section 9).
+his own wordings added (section 6) and his two answers (section 7). Then measured on the local model and on Claude's
+route (section 8), and merged under the usual rule (section 9).
 
 **Kind of stop: chat reviews first.**
 
