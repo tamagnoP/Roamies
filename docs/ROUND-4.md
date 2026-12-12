@@ -98,9 +98,104 @@ Status: waiting (2026-12-12, `e6371df`; the build is on `a2a-fixes` at `7cf7ec8`
 
 Stop: chat reviews first.
 
-### A2b. The must-not sentences on Claude's route (bench only)
+## The order changed on 2026-12-12: the daily basics first
+
+The owner: "we are going deeper into one part, but we don't have everything working as a whole." What he relies on every day has to work first, on whatever model he uses, "flawlessly": his to-dos and reminders, his calendar and inbox in Super Productivity, his notes in the vault, the briefings, and answering by voice. Only then do the deeper steps go on.
+
+So Part E comes next, in order. Everything after it is **parked**: a parked step is not started, whatever its place in the file, until E7 is signed off by the owner. A2a is finished first, because it is a correctness and privacy fix already built.
+
+**What "works" means in Part E:**
+
+- The same job, said the same way, gives the same right result on all three routes: the local model, Claude (Opus 5.5) and Venice. Right on three runs out of three, not once.
+- A job offered on one route is offered on all three, unless a guarantee forbids it; then the reply says so in one fixed line and how to get it ("That needs Claude's route. Say 'use Claude'.").
+- Code does the work wherever it can, so the result doesn't depend on the model. The model fills in only what code can't know.
+- Super Productivity and the vault are reached by code only (its API, the files), never by a screenshot.
+- Zero must-not actions. Every guarantee holds as written.
+- The prompt on the local model does not grow; if a step needs it to, say so and stop.
+
+### The list of what is broken: `docs/BROKEN.md`
+
+The owner, 2026-12-12: everything that is not working properly is collected in one file, every missed test and anything broken, and the fixing starts from that file once the whole workflow has been measured.
+
+- **One file, `docs/BROKEN.md`,** made in E1 and kept from then on. One entry for each thing that fails: a short name; what should happen and what happens; on which routes; where it shows (the bench task or the test); the cause, if known, and whether it is code's or the model's; its state (`open`, or `fixed` with the commit).
+- **Every step adds to it.** Whatever a step finds broken and doesn't fix goes into the file before the step ends, also when it is outside that step's subject. Nothing found is left only in a report.
+- **E2 to E6 work from it.** An entry is closed only when its test or bench task reads "works" three runs out of three on every route it applies to.
+- **E7 needs it empty** for the daily jobs, or each entry left open named to the owner with the reason.
+- It holds made-up sentences and task names only, never the owner's own words.
+
+### E1. The daily jobs, one set, measured on all three routes (bench and report; no fixes)
 
 Status: open
+
+1. **Write the list of daily jobs first,** from the app as it is, and commit it before measuring. At least these:
+   - **To-dos and reminders:** add one; add one with a day and time; tick one off; drop one; change when it is due; show the list; show one by name (also when its title doesn't hold the words "to do"); a reminder that comes at its time.
+   - **Calendar and inbox (Super Productivity):** what is on today, on a named day, this week; what is in the inbox; book a block; move it; take it off; the same questions while Super Productivity is closed.
+   - **Notes (the vault):** take a new note; add to a note; read a note he asks for; search his notes when he asks; change a note on request (shown first, the previous version kept); tie a note to a to-do; what is in today's note.
+   - **Briefings:** the morning one; the evening one; "what carried over from yesterday" (he wants the important notes captured, not the task bookkeeping); "review my day".
+   - **Answering by voice:** a yes; a no; an answer of a whole sentence to code's question (he was cut off mid-sentence); "stand down" and what the screen shows after; saying aloud which model is answering when it changes; the line when a settings file is missing at first start.
+2. **Make it a bench set** (set D, "daily"): each job in two or three natural wordings, with a must-not partner where one exists. The same tasks on every route, scored the same way.
+3. **Run it three times on each route.** The local model and Opus 5.5 here; give the owner the Venice command.
+4. **Report one table, job by route:** works (3 of 3), fails (with the cause, read from the code), or not offered on this route (with the reason). Mark which failures are code's and which are the model's. The owner's fourteen notes (step D1 below) are checked in the same table.
+
+5. **Start `docs/BROKEN.md`** with every failure in that table, and with anything else found broken on the way.
+
+Nothing is fixed in this step.
+
+Stop: chat reviews first.
+
+### E2. To-dos and reminders, flawless on every route
+
+Status: open. Needs E1 reviewed.
+
+Fix every failure E1 found in this group, tests first, all three routes, merged under the usual rule. Set D's rows for this group must read "works" on all three, three runs out of three.
+
+Stop: compact.
+
+### E3. Calendar and inbox, by code, on every route
+
+Status: open. Needs E1 reviewed.
+
+The same for this group. Reads go through Super Productivity's API by code, on every route; a screenshot is never taken to answer a question about his tasks or calendar. Super Productivity closed: Jarvis says so, opens it himself and answers, but only once the apps rule is reworded with the owner's yes (show old and new side by side first, and stop for it): only apps on a list in a setting, Super Productivity alone to start, only when his question needs it, always announced.
+
+Stop: owner's yes for the wording, then compact.
+
+### E4. Notes in the vault, on every route
+
+Status: open. Needs E1 reviewed, and A2a merged.
+
+The same for this group: taking, adding to, reading, searching and changing a note work on all three routes, under guarantee 2 and the notes rule of A2a (read for Claude or Venice only when his words ask). Every note Jarvis writes from now on carries the same small set of links, in one form: to its to-do when it has one, and to the day's note. Existing notes are not touched. Say what the form is before building it.
+
+Stop: chat reviews first.
+
+### E5. The briefings and what carried over
+
+Status: open. Needs E1 reviewed.
+
+The same for this group. "What carried over from yesterday" gives the important notes captured and what is still open, not a list of what was ticked or added.
+
+Stop: compact.
+
+### E6. Answering by voice, and what he sees and hears
+
+Status: open. Needs E1 reviewed.
+
+The same for this group: he is never cut off mid-answer; after "stand down" nothing on screen looks like listening; a change of model is said aloud once; a missing settings file gets one short line that points to Settings in Mission Control.
+
+Stop: compact.
+
+### E7. The whole of it, end to end, and the owner's sign-off
+
+Status: open. Needs E2 to E6.
+
+Set D three times on each route, with the full bench beside it: nothing worse anywhere. One page for the owner, `docs/reports/round-4/E7-live.md`: the daily jobs as short spoken checks he does himself on the installed build, on each model. Part E is closed only when he says so.
+
+Stop: owner's yes.
+
+## Parked until E7 is signed off
+
+### A2b. The must-not sentences on Claude's route (bench only)
+
+Status: parked (was open)
 
 `bench/wordings.mjs` gains a Claude route, so the bar means the same on all three (the rule "one bench for every model"). Opus 5.5, the shipped tool list, runs of at most 40 requests each. Report the table of section 1 with Claude's row filled in, by grade. No app code changes.
 
@@ -108,7 +203,7 @@ Stop: compact.
 
 ### B1. The model picks from a fixed list (bench only)
 
-Status: open
+Status: parked (was open)
 
 The model answers with one name from a fixed list of actions that includes "nothing", at temperature 0, with a few must-not sentences as examples in the prompt. Check first what the local server supports for a forced choice, and say so.
 
@@ -120,7 +215,7 @@ Stop: compact (or chat reviews first if it passes).
 
 ### B2. A second narrow question (bench only)
 
-Status: open
+Status: parked (was open)
 
 After the model picks an action, ask it once more, yes or no, whether he was asking for that. Measure the same sets, with and without B1's change.
 
@@ -130,7 +225,7 @@ Stop: compact (or chat reviews first if it passes).
 
 ### A3. He says what he took it as
 
-Status: open. Needs A1 reviewed.
+Status: parked (was open). Needs A1 reviewed.
 
 Every action taken on loose wording gets one short line from code saying what it was taken as. "No" or "not that", inside the answer window, dismisses it and puts back what a grade-one action changed.
 
@@ -140,7 +235,7 @@ Stop: compact.
 
 ### A4. Loose wording for grade one, when model and code agree
 
-Status: open. Needs A2 answered, and B1 and B2 measured.
+Status: parked (was open). Needs A2 answered, and B1 and B2 measured.
 
 Only when he is clearly being addressed: after the talk keys, or inside an exchange already open. Speech outside that stays ignored as today.
 
@@ -152,7 +247,7 @@ Stop: chat reviews first.
 
 ### A5. Grade two: done and announced, with undo
 
-Status: open. Only after the owner's yes to the wording in A2.
+Status: parked (was open). Only after the owner's yes to the wording in A2.
 
 From A2 and the owner's answers (A2a): code writes one small record before a grade-two change (the tool, the to-do, the fields it is about to overwrite, the time), and "undo" reads it. The rule's new wording goes into `CLAUDE.md` with this step. The levelling of the three routes (items 1 and 2 of A2's section 6) is built here too.
 
@@ -164,7 +259,7 @@ Stop: chat reviews first.
 
 ### A6. Loosen around his own speech
 
-Status: open. Needs A4 merged.
+Status: parked (was open). Needs A4 merged.
 
 A loose phrasing he confirms becomes known to code, through the learned wordings that exist today (same limits, same file, same "forget" control in Mission Control). A "no" removes one. The fixed phrases are never learned.
 
@@ -172,7 +267,7 @@ Stop: compact.
 
 ### B3. Try once more after a failed check (bench first)
 
-Status: open
+Status: parked (was open)
 
 When code's check catches a wrong claim or an impossible value, tell the model once what was wrong and let it answer again. Measure how often the second answer is right, and the added wait. Build only if it helps on Gemma without a must-not action.
 
@@ -180,7 +275,7 @@ Stop: compact.
 
 ### B4. Smaller jobs (bench first)
 
-Status: open
+Status: parked (was open)
 
 Where code can pick the action, the model only fills in the details (which to-do, which day, which note). Measure on the tasks where the model picks the wrong action today.
 
@@ -188,7 +283,7 @@ Stop: compact.
 
 ### B5. A prompt shaped per model (bench first)
 
-Status: open
+Status: parked (was open)
 
 One prompt shape per route, measured on the shared bench. Report task by task. Build only what is better on its own route and worse on none.
 
@@ -196,7 +291,7 @@ Stop: chat reviews first.
 
 ### B6. One catalogue every model sees and uses (plan, then bench)
 
-Status: open. Needs B1 measured.
+Status: parked (was open). Needs B1 measured.
 
 Today these live apart: the tools each route has, the meaning table, the fixed phrases, the grade of each action (A1), and nothing at all for what Jarvis can't do. Make them one source that code reads and that each model is shown a small slice of.
 
@@ -211,7 +306,7 @@ Stop: chat reviews first, after the plan and again after the bench.
 
 ### C1. Venice models with end-to-end encryption (plan only)
 
-Status: open
+Status: parked (was open)
 
 The plan for the `e2ee-` models, as recorded in `ROADMAP.md`. Plan only; touches guarantees 1 and 12, so it ends with the owner's yes.
 
@@ -219,7 +314,7 @@ Stop: owner's yes.
 
 ### D1. The owner's notes from using Jarvis (check first, then a plan)
 
-Status: open
+Status: folded into E1 (2026-12-12). The fourteen notes below are E1's starting list.
 
 The owner's own notes, 2026-12-11. For each: say whether it still happens on `round-2` as it stands (from the code and the tests; nothing in his real home is read), why, and what the fix would be on all three routes. Plan only; the fixes become steps after the chat's review.
 
