@@ -68,7 +68,7 @@ Stop: chat reviews first.
 
 ### A2. Bench by grade, and the rule's new wording (plan only)
 
-Status: open
+Status: done (2026-12-12, `f361a66`). Report: [reports/round-4/A2.md](reports/round-4/A2.md). Waits for the owner's yes.
 
 1. Re-read the existing bench results (wording sets, must-not set, the Venice six-tools run) by grade: how many wrong actions fall in each grade, per route.
 2. Propose the bar for grade one (how many wrong shows, on sentences spoken while he is addressed, are acceptable). Grades two and three stay at zero.
