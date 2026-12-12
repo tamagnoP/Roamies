@@ -2245,6 +2245,10 @@ and the conversation so far. Two things keep that from growing without end.
   "a private to-do"), the day and the times, worded by code, masked with his message, sent once (the owner,
   2026-12-04), so "actually make it 5" can follow a booking. The activity log's `code_did` has the tool, whether it
   worked and its times (day, start, length, due, an id), never words; `code_note` that the line went.
+  A sentence that asks for something to go on the to-do list ("I need to renew the library card by Monday, put it on
+  my list", "stick that on my to-do list") changes no open to-do, however near a title in it looks, on any of the
+  three routes (round 4, A2a, the owner, 2026-12-12): code takes no action, and whatever the model then chooses is
+  shown for a yes as usual. The same words stop "it" and "that" from standing for a to-do just mentioned.
 - **Part of a title** (the owner, 2026-12-04). A block booked, moved, changed or taken off the calendar, a due time,
   or done (these three since his answer 4 on item 7), for a to-do named by two words or more in a row of its title
   ("the thesis chapter" for "Thesis chapter 2"), when exactly one open to-do has those words; for a due time, only
@@ -2522,6 +2526,13 @@ for Roamies to use it.
 - "Add to my note on…" adds to the end of an existing note under the date and time.
 - "What do my notes say about…" searches titles and text, in subfolders too, and can read a note back.
 - Related notes are linked the Obsidian way, `[[Title]]`.
+
+Roamies looks in your notes only when your own words ask it to (round 4, A2a, the owner, 2026-12-12): your sentence
+names them (your notes, a note, the day's note) **and** asks for them to be looked in, searched, found or read.
+A mention is not a request: "I took notes on that yesterday" and "note that the meeting moved" read nothing. When the
+words are there and the intention is unclear, Roamies asks one fixed question, "Shall I look in your notes?", and
+reads only after your yes. Code alone decides this, on Claude's route and Venice's, where the text would otherwise
+leave the Mac; on the local route the text stays here and nothing changed.
 
 These are the only files Roamies writes itself, besides its own folder. In code, a title is only ever a file name
 inside the vault, and nothing is deleted or renamed. A note is changed only as below ("Changing a note"). What it
