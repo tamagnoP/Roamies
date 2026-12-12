@@ -14,6 +14,7 @@ import { stallWatch } from './agentstream.mjs';
 import { dayFrom } from './calendar.mjs';
 import { createLiteRunner, liteRequest, liteState } from './lite.mjs';
 import { liteFacts } from './localroute.mjs';
+import { gatedKinds } from './readsask.mjs'; // round 4, A2a: the reads his words must ask for
 import { LINES, thoughtAt, veniceBody } from './venice.mjs';
 import { LOCAL_STALL_MS } from './watchdog.mjs';
 
@@ -82,7 +83,7 @@ export function createVeniceRoute({ venice, settings, userName = 'the user', too
         },
         run, name: userName, model: id, said, note: note ? hide(note) : null, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
         history: history.slice(-s.local.historyExchanges), maxSteps: s.local.maxSteps, now: now(), hours, items,
-        confirm: async (p) => paused(() => confirm(p)), confirmChanges: s.local.confirmChanges, persona: s.persona?.name ?? '', blocked: (k) => !!b?.[k], hasDue: (k) => open.some((t) => t.id === k && t.due != null), shapes, fields: (() => { try { return fields(items); } catch { return null; } })(), // the owner, 2026-12-10, item 2
+        confirm: async (p) => paused(() => confirm(p)), confirmChanges: s.local.confirmChanges, persona: s.persona?.name ?? '', blocked: (k) => !!b?.[k], hasDue: (k) => open.some((t) => t.id === k && t.due != null), shapes, fields: (() => { try { return fields(items); } catch { return null; } })(), gateReads: gatedKinds(s.fileContents), // the owner, 2026-12-10, item 2; gateReads: round 4, A2a (a note or the day's note is read only when his words ask for it; a file too where the app's own bubble is off)
       });
     } catch (e) {
       watch.stop();

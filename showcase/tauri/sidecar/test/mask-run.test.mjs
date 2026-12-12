@@ -170,7 +170,7 @@ try {
 
   // spoken: a note read; its text goes masked; the reply in his words
   from = out.length;
-  said('What does the Halyard plan say?');
+  said('What do my notes say about the Halyard plan?'); // round 4, A2a: a note is read only when his words ask for it (readsask.mjs)
   await waitFor(() => replied(from), 20_000, 'the reply after the read');
   const readBody = bodies.findLast((b) => /note-marker-9/.test(b.raw));
   assert.ok(readBody && /PERSON 2 at Organisation 1 leads Project 1; term 1 samples/.test(readBody.raw), 'the note\'s text went masked, case kept');

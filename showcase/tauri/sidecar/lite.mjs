@@ -19,6 +19,7 @@ import { isMissionControl } from './meaning.mjs';
 import { argsOf, fitAll, fitShape, READS, shapeOf } from './shapes.mjs'; // round 3, item 6
 import { withName } from './mentioned.mjs'; // the follow-ups' second review, answer b
 import { fieldAnswer } from './fieldanswers.mjs'; // the owner, 2026-12-10, item 2
+import { READ_KIND, READ_NOT_NOW, READ_QUESTION, READ_REFUSED, readAsk } from './readsask.mjs'; // round 4, A2a: a note, the day's note or a file is read only when his words ask for it
 
 export const LITE_MAX_TOKENS = 200;
 
@@ -393,7 +394,7 @@ export async function liteRequest(o) {
   if (holder.learnt && c.length === 1 && c[0].ok && c[0].by === 'model' && c[0].shown && c[0].answer === 'yes' && c[0].name === holder.learnt.tool) out.learn = holder.learnt;
   return out;
 }
-async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [], named = null, fields = null }) { // fields: what code holds of each to-do (item 2) // named: the one to-do code resolved, put in front of a reply that leaves it out (the owner, 2026-12-10, answer b) // persona: its name, which may come before "remind me" and the other frames
+async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [], named = null, fields = null, gateReads = null }) { // gateReads: round 4, A2a, the kinds gated on Venice's route (readsask.mjs gatedKinds); null on the local route // fields: what code holds of each to-do (item 2) // named: the one to-do code resolved, put in front of a reply that leaves it out (the owner, 2026-12-10, answer b) // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history, note });
   // Venice's tools, proposed (2026-12-08), measured by the bench only (TOOLS=actions): more, tools with no arguments
   // that end the request as an action code does, as open naming Mission Control does. Nothing passes more in the app.
@@ -467,6 +468,20 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
         }
         return y;
       } : ask0;
+      // Round 4, A2a: a note's text, the day's note or a file is read only when his own words ask for it; with the
+      // words there and the intention unclear, one fixed question first (readsask.mjs). Venice's route only.
+      const readKind = gateReads?.includes?.(READ_KIND[callName]) ? READ_KIND[callName] : null;
+      if (readKind) {
+        const want = readAsk(said, readKind);
+        let allowed = want === 'yes';
+        if (want === 'ask') { let y = null; try { y = await confirm({ tool: callName, args: callArgs, question: READ_QUESTION[readKind] }); } catch { y = null; } allowed = y === true; }
+        if (!allowed) {
+          out.calls.push({ name: callName, args: callArgs, ok: false, by, notRead: want === 'yes' ? 'no' : want });
+          messages.push({ role: 'tool', tool_call_id: c.id, content: want === 'no' ? READ_REFUSED[readKind] : READ_NOT_NOW[readKind] });
+          again = true;
+          continue;
+        }
+      }
       const res = await run(callName, callArgs, place, undefined, { confirm: ask });
       if (res.ask) { out.calls.push({ name: callName, args: callArgs, ok: false, asked: true, by }); stop = { by: 'ask', reply: res.ask }; messages.push({ role: 'tool', tool_call_id: c.id, content: 'Asked him.' }); continue; }
       if (res.declined) {

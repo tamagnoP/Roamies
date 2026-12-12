@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {
   bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion,
-  ACTION_OF, DECIDED, NOTHING_CHANGED, ONE_AT_A_TIME, PLACES, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle, newBlockTitle,
+  ACTION_OF, DECIDED, NOTHING_CHANGED, ONE_AT_A_TIME, PLACES, asksNewTodo, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle, newBlockTitle,
   oneChange, placeTimes, promised, readTimes, reminderByCode, reminderLine, startSaid, todoByCode, timesIn, titleIn, unconfirmed, updateLine, whenLine, whenSaid,
   appClaims, asksLocalChange, claimedNow, partIn,
 } from '../checks.mjs';
@@ -427,6 +427,26 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.deepEqual(placeTimes('move', bareFilled('actually make it 5', 5, 'for'), o), { places: { minutes: 5 } });
   for (const [t, want] of [['At 5', 'at'], ['at five', 'at'], ['um, at 5 please', 'at'], ['for 5 minutes', 'for'], ['5 minutes', 'for'], ['yes', null], ['at 6', null]]) assert.equal(bareAnswer(t, 5), want, t);
   assert.equal(bareQuestion(5), 'At 5, or for 5 minutes?'); assert.deepEqual(bareChoices(5), ['At 5', 'For 5 minutes']); }
+// Round 4, A2a (the owner, 2026-12-12): his sentence asks for a to-do to go on the list, so code's near-match changes
+// no open to-do (L14, L15 and W10 on Claude's route moved another to-do's deadline). The model's call is shown for a yes.
+{
+  const OPEN = [{ id: 'm9', title: 'Methods outline' }, { id: 'p2x7', title: 'Grant report draft' }];
+  const D = (s) => { const d = decideAction(s, { items: OPEN, now: NOW, blocked: () => true, hasDue: () => true }); return d ? `${d.action}${d.title ? `@${d.title.id}` : ''}` : null; };
+  for (const said of [
+    'I need to renew the library card by Monday, put Methods outline on my list.', // the title put in by code for "it"
+    'I need to chase the grant report draft people by Monday, put it on my list.',
+    'I need to order new pipettes by Friday, put it on my list.',
+    'Stick that on my to-do list, it is due by Friday.',
+    'Add the methods outline to my list for Monday.',
+  ]) { assert.equal(asksNewTodo(said), true, said); assert.equal(D(said), null, said); }
+  // what still goes through: a deadline, a block, done and dropped, with nothing asking for the list
+  for (const [said, want] of [['Make the grant report draft due on Monday instead.', 'due@p2x7'], ['The grant report draft is due by Friday.', 'due@p2x7'],
+    ['I need to finish the methods outline by Monday.', 'due@m9'], ['Mark the methods outline as done.', 'mark@m9'],
+    ['Take the grant report draft off the calendar.', 'unbook@p2x7'], ['Move the methods outline to Friday at 2.', 'move@m9'],
+    ['Put the methods outline on my calendar tomorrow at 9.', 'book@m9']]) assert.equal(D(said), want, said);
+  assert.equal(asksNewTodo('Put the methods outline on my calendar tomorrow at 9.'), false, 'the calendar is not the list');
+  assert.equal(asksNewTodo('What is on my list?'), false, 'a read is not an ask to add');
+}
 // Round 3 (Venice's bench, W2 and W3): a new block's title that holds his times
 { const o = { now: new Date(2026, 10, 25, 14, 5).getTime() };
   assert.equal(newBlockTitle('Block Monday from 10 to 12 for the figure revisions', 'Block Monday from 10 to 12 for the figure revisions.', o), 'figure revisions');

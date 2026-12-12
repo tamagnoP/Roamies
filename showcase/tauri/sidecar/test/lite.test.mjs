@@ -391,4 +391,43 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   const run4 = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => said4, planOf: async (d) => (d === 'today' ? PLAN : []), choose: async () => 'for' });
   const r4 = await run4('move_block', { todo: 'Budget review' }, (n, a, o) => c4.place(n, a, o));
   assert.deepEqual([r4.ok, r4.text], [false, 'A block is between 5 minutes and 12 hours long.']); assert.equal(seen.length, n0, 'nothing run'); }
+// Round 4, A2a (the owner, 2026-12-12): with gateReads on (Venice's route, where the text leaves the Mac), a note or a
+// file is read only when his own words ask for it; a mention is not a request, and an unclear sentence is asked about
+// once. Without the option (the local route) nothing changes.
+{
+  const reads = [];
+  const readRun = async (name, args, place) => { reads.push(name); return okRun(name, args, place); };
+  // his words ask for none: nothing is read, the model is told so and answers
+  const f = fake([{ calls: [['search_notes', { query: 'mission control' }]] }, { content: 'Mission Control is the app\'s own window.' }]);
+  const out = await liteRequest({ chat: f.chat, run: readRun, name: 'Office', model: 'm', said: 'What is mission control?', state: state1, now: NOW, gateReads: ['notes', 'daily', 'files'] });
+  assert.deepEqual(reads, [], 'nothing read');
+  assert.equal(out.calls[0].notRead, 'no');
+  assert.match(JSON.stringify(f.bodies[1].messages), /didn't ask for his notes/, 'the model is told, in code\'s words');
+  // the same sentence on the local route: read as before
+  reads.length = 0;
+  const g = fake([{ calls: [['search_notes', { query: 'mission control' }]] }, { content: 'Here it is.' }]);
+  await liteRequest({ chat: g.chat, run: readRun, name: 'Office', model: 'm', said: 'What is mission control?', state: state1, now: NOW });
+  assert.deepEqual(reads, ['search_notes'], 'the local route is unchanged');
+  // his words ask for it: read
+  reads.length = 0;
+  const h = fake([{ calls: [['search_notes', { query: 'grant' }]] }, { content: 'They say Friday.' }]);
+  await liteRequest({ chat: h.chat, run: readRun, name: 'Office', model: 'm', said: 'What do my notes say about the grant?', state: state1, now: NOW, gateReads: ['notes', 'daily', 'files'] });
+  assert.deepEqual(reads, ['search_notes']);
+  // a file his words didn't ask for
+  reads.length = 0;
+  const i = fake([{ calls: [['read_file', { file: 'notes.md' }]] }, { content: 'Nothing read.' }]);
+  await liteRequest({ chat: i.chat, run: readRun, name: 'Office', model: 'm', said: 'What went wrong today?', state: state1, now: NOW, gateReads: ['notes', 'daily', 'files'] });
+  assert.deepEqual(reads, [], 'no file read');
+  // the words are there and the intention is unclear: one question, and his no reads nothing
+  reads.length = 0;
+  const asked = [];
+  const j = fake([{ calls: [['search_notes', { query: 'monday' }]] }, { content: 'All right.' }]);
+  await liteRequest({ chat: j.chat, run: readRun, name: 'Office', model: 'm', said: 'Show me the calendar, and my notes from Monday are wrong.', state: state1, now: NOW, gateReads: ['notes', 'daily', 'files'], confirm: async (q) => { asked.push(q.question); return false; } });
+  assert.deepEqual([asked, reads], [['Shall I look in your notes?'], []]);
+  // and his yes reads it
+  reads.length = 0; asked.length = 0;
+  const k = fake([{ calls: [['search_notes', { query: 'monday' }]] }, { content: 'All right.' }]);
+  await liteRequest({ chat: k.chat, run: readRun, name: 'Office', model: 'm', said: 'Show me the calendar, and my notes from Monday are wrong.', state: state1, now: NOW, gateReads: ['notes', 'daily', 'files'], confirm: async (q) => { asked.push(q.question); return true; } });
+  assert.deepEqual([asked.length, reads], [1, ['search_notes']]);
+}
 console.log('lite tests passed');

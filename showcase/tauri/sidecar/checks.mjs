@@ -596,6 +596,15 @@ export function titleIn(said, items = []) {
   const hit = [...new Map(items.filter((i) => i.id && bare(i.title) && t.includes(` ${bare(i.title)} `)).map((i) => [i.id, i])).values()];
   return hit.length === 1 ? hit[0] : null;
 }
+// Round 4, A2a (the owner, 2026-12-12): his sentence asks for a to-do to be put on the list ("put it on my list",
+// "add that to my to-do list", "stick the ethics form on the list"). Code never changes an open to-do for such a
+// sentence, however near a title in it looks: the change the model chooses is shown for a yes as before.
+const ON_LIST = new RegExp(String.raw`\b(?:put|add|stick|pop|chuck|throw|get|pencil)\s+(?:(?:it|that|this|them|these|those)|(?:[\p{L}\p{N}'’-]+\s+){1,6}?)(?:on|onto|in|into|to)\s+(?:my|the)\s+(?:to ?do |todo |task )?(?:list|lists|to ?dos|todos|tasks)\b`, 'u');
+/** His sentence asks for something to go on the to-do list. Code's own near-match then changes nothing. */
+export const asksNewTodo = (said) => ON_LIST.test(normal(said));
+/** The actions that change a to-do or its calendar block; "open", "show", "matrix", "read" and the two that make a new
+ *  to-do or note are not among them. */
+const CHANGE_ACTIONS = new Set(['due', 'mark', 'unbook', 'book', 'move', 'change']);
 /** The action code decides from his words. items: the open to-dos [{ id, title }]. → { action, tool, status, title }
  *  (title: the one open to-do named in his sentence, or null), or null when no row matches or more than one does. */
 export function decideAction(said, { items = [], now = Date.now(), dayStart = 540, dayEnd = 1080, name = '', blocked = () => false, hasDue = () => false } = {}) {
@@ -604,6 +613,8 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
   const rows = DECIDED.filter((r) => r.test(t, ctx));
   if (rows.length !== 1) return null;
   const r = rows[0];
+  if (CHANGE_ACTIONS.has(r.action) && asksNewTodo(t)) return null; // round 4, A2a: his sentence asks for a new to-do
+
   // Part of a title (the owner, 2026-12-04): for a block booked, moved, changed or taken off, a due time and done (his
   // answer 4 on item 7); the one to-do with those words (partial: shown for a yes), or which of them (which).
   const BY_PART = ['book', 'move', 'change', 'due', 'mark', 'unbook'];

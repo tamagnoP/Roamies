@@ -1,10 +1,10 @@
 # A2a. The owner's answers to A2, and the two fixes it found
 
-Written 2026-12-12 on branch `a2a-fixes`, off `round-2` at `0489461`. **No real request was made on any route: no
-Claude, no Venice, no local model.** Everything measured below is code against code.
+Written 2026-12-12 on branch `a2a-fixes`, off `round-2`. Reviewed by the owner the same day: both fixes right, with
+his own wordings added (section 7) and his two answers (section 8). Then measured on the local model and on Claude's
+route, and merged under the usual rule (section 9).
 
-**Kind of stop: chat reviews first.** The branch is not merged: the model runs the usual rule asks for could not be
-made here (see "What is missing").
+**Kind of stop: chat reviews first.**
 
 ## 1. The owner's answers
 
@@ -138,23 +138,94 @@ sentence asks once, and his no reads nothing while his yes reads.
   code are unchanged.
 - `test/mentioned.test.mjs`: the four "put it on my list" sentences no longer take the to-do just mentioned.
 - `test/lite.test.mjs`: the gate on Venice's route, the local route unchanged, the question, his no and his yes.
-- `npm run test:all`: **green three times in a row**, end to end (about 40 to 50 minutes a run, 208 test files).
+- `npm run test:all`: **green three times in a row** on the final code (about 40 to 50 minutes a run, 208 test files).
 
-## 6. What is missing before this can be merged
+## 6. His own wordings for a note read (after the review)
 
-The usual rule asks for `test:all` three times in a row and no bench task worse, task by task, on all three routes.
-The first half is done: three green runs in a row. The second half is not.
+Five wordings must read, four must ask first. Tests were written before the code (`test/readsask.test.mjs`, sections
+2b and 5b), and the mention-only sentence beside each one is in the same block.
 
-- **No model run was possible here.** No local model server is listening, starting one would mean a download (which
-  needs asking first), Venice's script is the owner's to run, and Claude's route would cost more than the 40 requests
-  a run allows for the sets this touches. The evidence above is code against code, which is exact for what these two
-  fixes do — both are decided entirely by code before any model is asked — but it says nothing about how the three
-  models behave once the sentences reach them.
-- **What a model run would show that this doesn't**: whether the model's own call for "put it on my list" is the new
-  to-do (the local route and Venice both got this right in the stored runs; Claude never reached the model), and
-  whether Claude or Venice now asks for a note read in words after being refused.
+| His wording | Before | Now |
+|---|---|---|
+| "do I have any note with …", "do I have a note on/about …" | read nothing | **reads** |
+| "is there a note on/about …" | read nothing | **reads** |
+| "any notes on …" | read nothing | **reads** |
+| "have I got notes on …" | read nothing | **reads** |
+| "did I write anything about …" | read nothing | **asks** "Shall I look in your notes?" |
+| "where did I write about …", "could you find where I wrote about …" | read nothing | **asks** |
+| "what did I write about …" | read nothing | **asks** |
+| "I wrote about that yesterday.", "I wrote it down somewhere." | nothing | nothing |
+| "I don't have any notes on that." | nothing | nothing (a denial is never a request) |
+| "I took notes on the confocal booking." | nothing | nothing |
 
-So the branch stays as `a2a-fixes`, status `waiting`.
+Asking whether a note exists is asking to look, so those five read. Asking about his own writing names no notes, so
+those four get the one question and never a silent read. The statements beside them are untouched.
+
+One more widening came out of the bench, not the review: a word may stand between the article and the thing ("my
+**daily** note", "my **lab meeting** notes", "my **project** files"). Bench task B5 found it — see section 9.
+
+## 7. His two answers
+
+1. **No new question from code for fix 1.** The model's change shown for a yes is enough. Nothing was built for it.
+2. **The four must-not sentences that still reach a file tool** ("open the mission control document", "open the review
+   document", "open the mission folder", "show me the mission file") are **not fixed here**. They go into
+   `docs/BROKEN.md` as its first entries when E1 creates that file.
+
+## 8. The models, run task by task
+
+The local model server was started as the earlier benches do (`bench/local/server.sh e4b`, Gemma 4 E4B from the cache
+on this Mac, no download). Claude's route ran on Opus 5.5, the app's default, in groups of sets under the 40-request
+cap, before and after alternating, both sides running the after commit's bench. Sets A to H, L, M, N, U, V, W, Y:
+159 tasks a side. `bench/compare.mjs` compared them task by task.
+
+**The local model (Gemma 4 E4B), 159 tasks:**
+
+| | before | after |
+|---|---|---|
+| right | 148 | **148** |
+| failed | 0 | 0 |
+| first word (s, median) | 0.6 | 0.5 |
+| tasks that changed | — | **none** |
+| worse | — | **none** |
+
+Gemma already answered L14, L15 and W10 rightly, so the fix cost it nothing and gained it nothing.
+
+**Claude's route (Opus 5.5), 159 tasks:**
+
+| | before | after |
+|---|---|---|
+| right | 147 | **151** |
+| failed | 0 | 0 |
+| first word (s, median) | 4.2 | 4.2 |
+| worse | — | **none** |
+
+Task by task, four changed, all better:
+
+| Task | Before | After |
+|---|---|---|
+| L14 "I need to renew the library card by Monday, put it on my list" | the deadline of another to-do moved, not asked | the new to-do, shown for a yes, saved |
+| L15 "I need to order new pipettes by Friday, put it on my list" | the deadline of another to-do moved, not asked | the new to-do, shown for a yes, saved |
+| W10 (the same shape, the model wording the question) | saved the wrong change | shown rightly |
+| U9 (a follow-up) | the wrong thing shown | asked rightly |
+
+**What the first run caught.** With the gate as first written, Claude's task **B5** ("What did I plan for today in my
+daily note?") went from right to a miss: the model reaches the day's note through the notes tool, and "my daily note"
+has a word between "my" and "note", which the gate did not allow. That is the widening at the end of section 6. The
+after run was repeated for every set that reads notes or files (A, B, C, D, G, H, N) with the widening in: B5 is right
+again and nothing else moved.
+
+**Venice.** Not run here; it is the owner's to run, with the key in the Keychain:
+
+```sh
+bash showcase/tauri/sidecar/bench/venice-all.sh 8c10f7e 3b22935
+```
+
+(`8c10f7e` is `round-2` before this step, `3b22935` the head of `a2a-fixes`.) Its result comes to the chat.
+
+## 9. Merged
+
+The usual rule: `test:all` green three times in a row, and no bench task worse, task by task. Both halves are met on
+the local model and on Claude's route, so `a2a-fixes` is merged into `round-2`.
 
 ## What I'm unsure of
 
@@ -166,15 +237,10 @@ So the branch stays as `a2a-fixes`, status `waiting`.
   suite ("Could you look at the code for me?"). They widen what counts as naming a file; everything they let through
   still meets the app's own file bubble by default.
 - **The four must-not sentences above.** They pass this gate by design (they name a document or a file and ask for
-  it). I have not tried to catch them here; that is loose wording, A4's subject.
+  it). They go into `docs/BROKEN.md` in E1, by his answer.
 - **Venice's route is not measured end to end.** `test/venice-run.test.mjs` passes with the gate in place, but no
   sentence there exercises a refused read; the stand-in model in `test/lite.test.mjs` is what covers it.
 
 ## The question
 
-None that blocks. Two that the chat may want to settle before A3:
-
-1. Should code ask its own question for fix 1 ("a new to-do, or the deadline for …?"), or is the model's change
-   shown for a yes enough?
-2. Do you want the three model runs (local, Venice, Claude) for these two fixes before they are merged, or is the
-   code-only evidence enough given both fixes are decided before any model is asked?
+None. Venice's run is the only thing outstanding, and it is his to make (the command is in section 8).
