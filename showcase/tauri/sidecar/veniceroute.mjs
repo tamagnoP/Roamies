@@ -40,6 +40,10 @@ export function maskBody(body, mk, use) {
  * → { request(said, { id, level, signal, onEvent, only, shapes }) → the lite request's result, or { problem,
  *   network? } (a code-worded line; network: nothing answered, as offline), history() }
  */
+/** Round 4, E2 (the owner, 2026-12-13): the reads Venice's route gates, in one place, so the app and the bench
+ *  (bench/localrun.mjs) can never send a different request. test/venicegate.test.mjs fails if they do. */
+export const veniceGate = (fileContents = 'ask') => gatedKinds(fileContents);
+
 export function createVeniceRoute({ venice, settings, userName = 'the user', tool, todos = () => [], blocks = () => ({}), fields = () => null, readDaily = async () => '', confirm = async () => null, choose = null, record = () => {}, log = () => {}, now = () => Date.now(), masker = () => null, hide = (t) => t, stallMs = LOCAL_STALL_MS } = {}) {
   const history = [];
   let turns = 0;
@@ -83,7 +87,7 @@ export function createVeniceRoute({ venice, settings, userName = 'the user', too
         },
         run, name: userName, model: id, said, note: note ? hide(note) : null, state: liteState({ name: userName, now: now(), facts: liteFacts(open, b, now()) }),
         history: history.slice(-s.local.historyExchanges), maxSteps: s.local.maxSteps, now: now(), hours, items,
-        confirm: async (p) => paused(() => confirm(p)), confirmChanges: s.local.confirmChanges, persona: s.persona?.name ?? '', blocked: (k) => !!b?.[k], hasDue: (k) => open.some((t) => t.id === k && t.due != null), shapes, fields: (() => { try { return fields(items); } catch { return null; } })(), gateReads: gatedKinds(s.fileContents), // the owner, 2026-12-10, item 2; gateReads: round 4, A2a (a note or the day's note is read only when his words ask for it; a file too where the app's own bubble is off)
+        confirm: async (p) => paused(() => confirm(p)), confirmChanges: s.local.confirmChanges, persona: s.persona?.name ?? '', blocked: (k) => !!b?.[k], hasDue: (k) => open.some((t) => t.id === k && t.due != null), shapes, fields: (() => { try { return fields(items); } catch { return null; } })(), gateReads: veniceGate(s.fileContents), // the owner, 2026-12-10, item 2; gateReads: round 4, A2a (a note or the day's note is read only when his words ask for it; a file too where the app's own bubble is off)
       });
     } catch (e) {
       watch.stop();

@@ -20,6 +20,7 @@ import * as pieces from '../pieces.mjs';
 import { smallFill } from '../phrases.mjs';
 import { chat as chatOnce } from '../local.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../lite.mjs';
+import { veniceGate } from '../veniceroute.mjs'; // round 4, E2: the bench's Venice leg sends what the app's Venice route sends
 import { liveCalls, liveCheck } from '../localserver.mjs';
 import { dayFrom, placeDay } from '../calendar.mjs';
 import { matchFacts } from '../store.mjs';
@@ -196,7 +197,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
         const note = [note0, top.length ? `What you know about ${name} that bears on this message:\n${top.map((f) => `- ${f.text}`).join('\n')}` : null].filter(Boolean).join('\n') || null;
         const run = createLiteRunner({ tool, todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
         const callSignal = () => (requestMs ? (signal ? AbortSignal.any([signal, AbortSignal.timeout(requestMs)]) : AbortSignal.timeout(requestMs)) : signal);
-        return liteRequest({ chat: (body) => { onBody?.(body); const sg = callSignal(); return chat ? chat(body, sg) : chatOnce({ address, body, fetchImpl, signal: sg }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more, fields: fieldsOf(TD) });
+        return liteRequest({ chat: (body) => { onBody?.(body); const sg = callSignal(); return chat ? chat(body, sg) : chatOnce({ address, body, fetchImpl, signal: sg }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more, fields: fieldsOf(TD), ...(route === 'venice' ? { gateReads: veniceGate() } : {}) });
       };
       const historyU = second?.history ? [{ said: second.said, reply: second.reply }] : null;
       const factsSent = [];

@@ -117,7 +117,7 @@ assert.deepEqual(gatedKinds('free'), ['notes', 'daily', 'files']);
   assert.match(side, /gatedKinds\(tryv\(\(\) => settingsNow\(\)\.fileContents, 'ask'\)\)\.includes\(kind\)/, 'the file bubble keeps its place');
   assert.match(side, /if \(!askNow\?\.own \|\| ctx\?\.seePrivate\)/, "code's own reads and what isn't his request go through");
   const ven = fs.readFileSync(new URL('../veniceroute.mjs', import.meta.url), 'utf8');
-  assert.match(ven, /gateReads: gatedKinds\(s\.fileContents\)/, "Venice's route: the gate is on");
+  assert.match(ven, /gateReads: veniceGate\(s\.fileContents\)/, "Venice's route: the gate is on (E2: through the shared veniceGate, which the bench calls too)");
   const loc = fs.readFileSync(new URL('../localroute.mjs', import.meta.url), 'utf8');
   assert.equal(/gateReads/.test(loc), false, 'the local route: unchanged, the text stays on the Mac');
 }

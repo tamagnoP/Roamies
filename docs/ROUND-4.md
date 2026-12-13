@@ -163,9 +163,17 @@ Stop: owner's yes for the wording, then compact.
 
 Status: open. Needs E1 reviewed, and A2a merged.
 
-The same for this group: taking, adding to, reading, searching and changing a note work on all three routes, under guarantee 2 and the notes rule of A2a (read for Claude or Venice only when his words ask). Every note Jarvis writes from now on carries the same small set of links, in one form: to its to-do when it has one, and to the day's note. Existing notes are not touched. Say what the form is before building it.
+The same for this group: taking, adding to, reading, searching and changing a note work on all three routes, under guarantee 2 and the notes rule of A2a (read for Claude or Venice only when his words ask).
 
-Stop: chat reviews first.
+**A header on every note (the owner, 2026-12-13).** Every note Jarvis writes from now on starts with a small block of properties (YAML, the form Obsidian reads), so that a search can tell from the header alone whether a note is the one wanted, "instead of reading the whole note".
+
+1. **Say the form first, before building:** which fields the header holds (at least: what kind of note it is, the date, the to-do and project it belongs to when it has them, its links, and a few words on what it is about), and for each field who writes it: code from what is known, or a model. A field a model writes is written on the route that took the note; nothing extra leaves the Mac for it.
+2. **The links, in one form:** to its to-do when it has one, and to the day's note. Real Obsidian links.
+3. **Search reads headers first.** A search for a model goes through the headers and the titles; the text of a note is opened only when its header matches, and only that note. Report, per route, how much text goes to the model for the notes tasks of set O before and after (in characters or tokens): it must go down.
+4. **Notes without a header** (written before this step) are found as today, by title and text. They are not changed: the owner starts from a clean install once the basics are done, so there is no old pile to convert.
+5. Set O's rows must read "works" on all three routes, three runs out of three, and its must-not partners still read nothing.
+
+Stop: chat reviews first, after the form is proposed and again after the build.
 
 ### E5. The briefings and what carried over
 
