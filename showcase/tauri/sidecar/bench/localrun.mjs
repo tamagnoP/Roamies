@@ -104,6 +104,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
     open: (a) => `Opened ${a.target}.`,
     read_file: (a) => `~/Projects/thesis/${a.path} (96 bytes):\n\nThe segment step splits each image into cells and writes one mask per image.\n\n[End of the file.]`,
     find_files: (a) => `~/Projects/thesis/src/${a.name}`,
+    show_matrix: () => 'Urgent and important: 1\nImportant, not urgent: 1\nUrgent, not important: 1\nNeither urgent nor important: 2\nNot sorted yet: 2\nTitles: list_commitments with quadrant, when they ask.', // round 4, E3: the matrix asked for in so many words
     read_app: (a) => appRead(a), // round 4, E3: the app read by code, with the sets' own made-up app
   };
   /** The free starts on a day, as the calendar gives them for pieces.mjs: around today's two blocks, 09:00 to 18:00. */

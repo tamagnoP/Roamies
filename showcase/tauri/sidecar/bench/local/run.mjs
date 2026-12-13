@@ -54,6 +54,8 @@ const RESULTS = {
   open: (a) => `Opened ${a.target}.`,
   read_file: (a) => `~/Projects/thesis/${a.path} (96 bytes):\n\nThe segment step splits each image into cells and writes one mask per image.\n\n[End of the file.]`, // feature 14
   find_files: (a) => `~/Projects/thesis/src/${a.name}`, // feature 14
+  show_matrix: () => 'Urgent and important: 1\nImportant, not urgent: 1\nUrgent, not important: 1\nNeither urgent nor important: 2\nNot sorted yet: 2\nTitles: list_commitments with quadrant, when they ask.', // round 4, E3
+  read_app: (a) => appRead(a), // round 4, E3: the app read by code, with the sets' own made-up app
 };
 const seen = [];
 const tool = (n) => (RESULTS[n] ? { execute: async (a) => { seen.push({ n, a }); return RESULTS[n](a); } } : null);
