@@ -46,7 +46,7 @@ export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop'
 /** What "Open …" may open: Roamies' own files and folders only, by name (the page never sends a path). */
 // Round 3, item 4: one id per settings file (settings-<key>) and its defaults (reference-<key>), and the reference folder.
 // The keys are paths.mjs's SETTINGS_FILES (test/paths.test.mjs holds them equal; this module imports nothing).
-export const SETTINGS_KEYS = Object.freeze(['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring']);
+export const SETTINGS_KEYS = Object.freeze(['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring', 'apps']); // round 4, E3: apps.json, the apps Roamies may open itself
 export const OPENABLE = Object.freeze([...SETTINGS_KEYS.flatMap((k) => [`settings-${k}`, `reference-${k}`]), 'reference', 'logs', 'records', 'local-only', 'daily']);
 
 // ---- the phrases ("bring up Mission Control", "close Mission Control") are in phrases.mjs, with the small words every

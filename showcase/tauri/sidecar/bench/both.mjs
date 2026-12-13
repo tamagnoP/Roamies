@@ -165,6 +165,9 @@ function startSP() {
       if (req.method === 'GET' && url.pathname === '/health') return send(200, { server: 'up', rendererReady: true });
       if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(401, { code: 'UNAUTHORIZED', message: 'Invalid authorization token.' });
       const id = url.pathname.startsWith('/tasks/') ? decodeURIComponent(url.pathname.slice(7)) : null;
+      // Round 4, E3: what is kept in the app, for the reads (its projects and its tags).
+      if (req.method === 'GET' && url.pathname === '/projects') return send(200, app.projects);
+      if (req.method === 'GET' && url.pathname === '/tags') return send(200, app.tags);
       if (req.method === 'GET' && url.pathname === '/tasks') return send(200, [...app.tasks.values()].filter((t) => url.searchParams.get('source') !== 'archived' && (url.searchParams.get('includeDone') === 'true' || !t.isDone)));
       if (req.method === 'POST' && url.pathname === '/tasks') { const t = { id: `sp${++app.seq}`, title: String(body.title).trim(), isDone: false, timeEstimate: 0, tagIds: [], projectId: 'INBOX_PROJECT', notes: '', created: NOW, ...Object.fromEntries(Object.entries(body).filter(([k]) => !['title', 'isIgnoreShortSyntax'].includes(k))) }; app.tasks.set(t.id, t); return send(201, t); }
       if (id && req.method === 'GET') return app.tasks.has(id) ? send(200, app.tasks.get(id)) : send(404, { code: 'TASK_NOT_FOUND', message: 'Task not found' });
@@ -172,6 +175,8 @@ function startSP() {
       send(404, { code: 'NOT_FOUND', message: 'Route not found' });
     });
   });
+  app.projects = [{ id: 'INBOX_PROJECT', title: 'Inbox', taskIds: [], backlogTaskIds: [] }, { id: 'thesis', title: 'Thesis', taskIds: [], backlogTaskIds: [] }, { id: 'reading', title: 'Reading', taskIds: [], backlogTaskIds: [] }];
+  app.tags = [{ id: 'TODAY', title: 'Today', taskIds: [] }, { id: 'EM_URGENT', title: 'Urgent', taskIds: [] }, { id: 'EM_IMPORTANT', title: 'Important', taskIds: [] }];
   app.add = (o) => { const t = { id: `sp${++app.seq}`, isDone: false, timeEstimate: 0, tagIds: [], projectId: 'INBOX_PROJECT', notes: '', created: NOW, ...o }; app.tasks.set(t.id, t); return t; };
   return new Promise((ok, no) => { server.once('error', no); server.listen(0, '127.0.0.1', () => { app.port = server.address().port; app.close = () => new Promise((r) => server.close(r)); ok(app); }); });
 }

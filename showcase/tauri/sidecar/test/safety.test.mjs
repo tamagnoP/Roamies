@@ -399,7 +399,7 @@ console.log('safety loophole tests: passed');
   fsm.writeFileSync(pth.join(h, 'evil.sh'), 'echo'); fsm.symlinkSync(pth.join(h, 'evil.sh'), pth.join(pi, 'linked.json'));
   const exp = { 'settings-models': settingsFileOf(h, 'models'), 'reference-models': pth.join(placesIn(h).reference, 'models.json'), reference: placesIn(h).reference, records: placesIn(h).piRecords, logs: placesIn(h).piRecords, daily: pth.join(h, 'vault', 'Daily', '2026-11-28.md') };
   // Round 3, item 4: each settings file and its defaults by name; the defaults folder shown, not opened.
-  const KEYS = ['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring'];
+  const KEYS = ['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring', 'apps']; // round 4, E3: apps.json
   assert.deepEqual(Object.keys(OWN_FILES), [...KEYS.flatMap((k) => [`settings-${k}`, `reference-${k}`]), 'reference', 'local-only', 'logs', 'records', 'daily']);
   for (const [id, how] of [['settings-models', 'open'], ['reference-models', 'open'], ['reference', 'reveal'], ['records', 'reveal'], ['daily', 'reveal']]) { const c = checkOwnOpen(id, exp, h); assert.equal(c.level, SAFE, id); assert.equal(c.how, how); }
   assert.equal(checkOwnOpen('settings-day', exp, h).level, BLOCK, 'a file that isn\'t there: nothing (Roamies never makes one)');
@@ -413,4 +413,17 @@ console.log('safety loophole tests: passed');
   fsm.writeFileSync(pth.join(h, '.hidden.md'), ''); assert.equal(checkOwnOpen('daily', { daily: pth.join(h, '.hidden.md') }, h).level, BLOCK, 'a hidden file isn\'t shown');
   fsm.rmSync(h, { recursive: true, force: true });
   console.log('Mission Control open tests: passed');
+}
+
+// ---- round 4, E3 (BROKEN 25): a question about his tasks or his calendar is never answered from the screen
+{
+  const { checkScreenRead, asksAboutTasks, SCREEN_FOR_TASKS } = await import('../safety.mjs');
+  for (const said of ['What is on my calendar today?', 'What is in my Super Productivity inbox?', 'How do my to-dos sort in the matrix?', 'Which of my to-dos mention the thesis?', 'What is on my kanban board?', 'Remind me what my deadlines are']) {
+    assert.equal(checkScreenRead(said).level, BLOCK, said);
+    assert.equal(checkScreenRead(said).reason, SCREEN_FOR_TASKS);
+    assert.ok(asksAboutTasks(said), said);
+  }
+  for (const said of ['What does this error on screen mean?', 'Take a screenshot of the browser', 'What is in this document?', 'Read the window in Figma', 'What am I looking at?']) {
+    assert.equal(checkScreenRead(said).level, SAFE, said);
+  }
 }

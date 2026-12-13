@@ -51,8 +51,15 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    `/System/Applications` and `~/Applications`, and nothing inside them) only when an app the owner named in a request
    he typed or spoke can't be found by that name, and only to ask him "Did you mean …?" with the one or few names
    nearest to his; it reads them by code for that purpose alone, keeps them in memory for that question only, never
-   writes, logs or sends them to any model, never lists them to him unasked, and opens an app only after his yes
-   (`installedapps.mjs`; the owner, 2026-12-10). It starts only its own fixed
+   writes, logs or sends them to any model, never lists them to him unasked, and opens an app the owner named only after his yes
+   (`installedapps.mjs`; the owner, 2026-12-10). It opens an app without asking only when that app is named on the
+   list in `settings/apps.json`, which holds Super Productivity alone until the owner adds to it, and only when a
+   request he typed or spoke asks about what is kept in that app and cannot be answered without it, and the app is not
+   already running. It opens that app by its name through macOS' own opener, never through a shell, in the background
+   and without bringing its window forward, never on a timer, never while stood down or in company, and it says so in
+   the reply before it answers ("Super Productivity wasn't open — I've opened it"). If the app does not answer within a
+   short limit after being opened, he is told so in one line and it is not tried again in that request. It closes no
+   app, and it never opens one to make a change, only to read. Otherwise it starts only its own fixed
    helpers: the macOS voice, the hands helper (`roamies-hands`, one run per command; feature 40's `find` and `reveal`
    take their request on stdin), and the Python named in `settings/voice-and-persona.json` (`kokoro.python`) with the voice script shipped in the app, with
    text going in on a pipe only. That Python is used only if `kokoro.python` is an absolute path to an existing

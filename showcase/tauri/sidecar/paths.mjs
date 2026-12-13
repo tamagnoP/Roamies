@@ -30,6 +30,7 @@ export const SETTINGS_FILES = {
   models: ['models', 'claude', 'local', 'tools', 'venice'],
   limits: ['limits'],
   measuring: ['measurePageRebuild', 'measureRequests'],
+  apps: ['openApps'], // round 4, E3 (the owner, 2026-12-13): the apps Roamies may open itself, to read what is kept in them
 };
 /** What each file covers, in a few words (Mission Control's Settings page). */
 export const FILE_ABOUT = {
@@ -41,6 +42,7 @@ export const FILE_ABOUT = {
   models: 'the models that may be chosen, Claude, the local model, the tools sent, Venice',
   limits: 'the sizes, times and counts',
   measuring: 'measuring page rebuilds and requests',
+  apps: 'the apps Roamies may open by itself, to read what is kept in them',
 };
 const OWNER = Object.fromEntries(Object.entries(SETTINGS_FILES).flatMap(([f, names]) => names.map((n) => [n, f])));
 /** The file a setting is in ("models.choices" → "models"), or null for a name that isn't a setting. */

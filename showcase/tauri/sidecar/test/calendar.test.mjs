@@ -126,13 +126,15 @@ const settingsBytes = fs.readFileSync(settingsFile, 'utf8');
 
 // ---- 2. the requests: only these, only to this Mac, the token only where it's needed
 const client = createClient({ home, port, tokenFile });
-for (const [m, p] of [['DELETE', '/tasks/sp1'], ['PUT', '/tasks/sp1'], ['POST', '/tasks/sp1/archive'], ['POST', '/task-control/stop'], ['GET', '/notes'], ['GET', '/projects'], ['PATCH', '/tasks'], ['POST', '/tasks/sp1'], ['GET', 'http://example.com/tasks'], ['GET', '/tasks/a/b']]) {
+for (const [m, p] of [['DELETE', '/tasks/sp1'], ['PUT', '/tasks/sp1'], ['POST', '/tasks/sp1/archive'], ['POST', '/task-control/stop'], ['GET', '/notes'], ['GET', '/simple-counters'], ['GET', '/projects/x'], ['PATCH', '/tasks'], ['POST', '/tasks/sp1'], ['GET', 'http://example.com/tasks'], ['GET', '/tasks/a/b']]) {
   assert.throws(() => client.request(m, p, undefined, 500), /doesn't send/, `${m} ${p}`);
 }
 assert.equal(app.log.length, 0, 'and nothing reached the app');
 assert.equal((await client.request('GET', '/health', undefined, 1000)).status, 200);
 assert.equal(app.log[0].auth, null, 'the "is it there" check carries no token'); assert.equal(app.log[0].host, `127.0.0.1:${port}`);
 assert.equal((await client.request('GET', '/tasks?includeDone=true', undefined, 1000)).status, 200);
+// Round 4, E3: the two reads of what is kept in the app (its projects and its tags) are sent; nothing else was added.
+for (const p of ['/projects', '/tags']) assert.doesNotThrow(() => client.request('GET', p, undefined, 500), `GET ${p}`);
 assert.equal(app.log[1].auth, `Bearer ${TOKEN}`);
 const noToken = createClient({ home, port, tokenFile: path.join(home, 'nope') }), before2 = app.log.length;
 assert.throws(() => noToken.request('GET', '/tasks', undefined, 500), (e) => e instanceof Down && /access token/.test(e.message));

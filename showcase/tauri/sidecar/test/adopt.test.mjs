@@ -205,11 +205,14 @@ await cal.sync('timer');
 assert.equal(list.length, n + 2); assert.equal(writes(mark).filter((w) => w.method === 'POST').length, 1); assert.equal(linkOf(twin).from, undefined);
 
 // ---- 7. never a DELETE, and nothing of a task but the seven fields is kept or written anywhere
-assert.ok(!app.log.some((x) => x.method === 'DELETE')); assert.deepEqual(SP.requests, ['GET /health', 'GET /tasks', 'GET /tasks/:id', 'POST /tasks', 'PATCH /tasks/:id']);
+assert.ok(!app.log.some((x) => x.method === 'DELETE')); assert.deepEqual(SP.requests, ['GET /health', 'GET /tasks', 'GET /tasks/:id', 'GET /projects', 'GET /tags', 'POST /tasks', 'PATCH /tasks/:id']); // round 4, E3 added the two reads
 for (const w of written) assert.ok(!w.data.includes(SECRET) && !w.data.includes(TOKEN) && !w.data.includes('"notes"') && !w.data.includes('WORK') && !w.data.includes('rep1') && !w.data.includes('subTaskIds') && !w.data.includes('parentId'), w.file);
 assert.ok(!JSON.stringify(logged).includes('Dentist') && !JSON.stringify(logged).includes('Extra'), 'no title in the log');
 const sp = codeReference().superProductivity;
-assert.deepEqual(sp.neverRead, ['notes', 'attachments', 'other tags', 'the project', 'sub-tasks', 'the repeat rule']); assert.equal(sp.neverSent, 'DELETE'); assert.ok(!('fromTasksRoamiesDidNotMake' in sp));
+assert.deepEqual(sp.neverRead, ['notes', 'attachments', 'sub-tasks', 'the repeat rule']);
+// Round 4, E3: a task's project and its other tags are read for his questions about the app, and kept nowhere.
+assert.deepEqual(sp.readForHisQuestions.notGiven, ['boards (kanban)', 'the planner']);
+assert.equal(sp.readForHisQuestions.kept, 'nothing: the lists are read, the answer is worded by code, and they are dropped'); assert.equal(sp.neverSent, 'DELETE'); assert.ok(!('fromTasksRoamiesDidNotMake' in sp));
 
 // ---- 8. what the model is given: an outline with each request, never the list (2026-11-19)
 clock = at(14, 8);

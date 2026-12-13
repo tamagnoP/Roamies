@@ -27,6 +27,7 @@
 // Roamies' value, the app's, and the value both had after the last run. What only one side changed goes to the other;
 // what both changed is the app's. What was written or read becomes the agreed value, so the next run finds nothing
 // to do and writes nothing back.
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -34,9 +35,12 @@ import path from 'node:path';
 import { z } from 'zod';
 import { FIRST, MOVE_WORDS, NEW_WORDS, SECOND, SECOND_WORDS, THAT_WORDS, byButton, whichButton } from './answers.mjs';
 import { NUDGE, SP, limitsFor, loadSettings, readState, writeState } from './pi.mjs';
+import { APP_READS, BOARDS_NOT_GIVEN, appLine, inboxOf, matrixOf, projectNamed, projectsOf, tagsOf } from './appread.mjs'; // round 4, E3: what is read of the app, by code
+import { createOpener } from './openapp.mjs'; // round 4, E3 (guarantee 2): the app is opened to be read, and said
 import { dayWords } from './when.mjs';
 
-const ROUTES = [['GET', /^\/health$/], ['GET', /^\/tasks(\?[\w=&]*)?$/], ['GET', /^\/tasks\/[^/?#]+$/], ['POST', /^\/tasks$/], ['PATCH', /^\/tasks\/[^/?#]+$/]];
+// Round 4, E3: the reads of what is kept in the app (its projects and its tags) are GETs; there is still no DELETE.
+const ROUTES = [['GET', /^\/health$/], ['GET', /^\/tasks(\?[\w=&]*)?$/], ['GET', /^\/tasks\/[^/?#]+$/], ['GET', /^\/projects$/], ['GET', /^\/tags$/], ['POST', /^\/tasks$/], ['PATCH', /^\/tasks\/[^/?#]+$/]];
 const TOKEN = /^[A-Za-z0-9]{32}$/;
 // The extra sentences a change's result can carry (round 2, item 7, his answer 3: onecall.mjs words a line for each).
 export const STOPPED_BEFORE = 'Super Productivity stopped answering before this reached it: it is saved here and goes over at the next sync.';
@@ -258,7 +262,7 @@ export function createClient({ home = os.homedir(), port = SP.port, tokenFile = 
  *   commit(id)  (a reminder becomes a to-do of kind commitment)
  * ask: the question bubble. now: the clock. port, tokenFile: only tests set these.
  */
-export function createCalendar({ home = os.homedir(), todos, ask = async () => null, log = () => {}, now = () => Date.now(), port, tokenFile, book = null } = {}) { // book({ todo, title }): they said yes to the offer of a block
+export function createCalendar({ home = os.homedir(), todos, ask = async () => null, log = () => {}, now = () => Date.now(), port, tokenFile, book = null, standDown = () => false, company = () => false } = {}) { // round 4, E3: nothing is opened while stood down or in company // book({ todo, title }): they said yes to the offer of a block
   const client = createClient({ home, port, tokenFile });
   const yesTo = byButton(ask); // its bubbles are answered by which button it was (a spoken answer arrives the same way)
   // Feature 22: what is kept of a question when its answer window runs out with no answer (answers.mjs, flow.mjs):
@@ -1392,8 +1396,51 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
   };
   const wrap = (tools) => tools.map((t) => (t.name === 'list_commitments' ? listTool : kinded(t))).map((t) => (TODO_TOOLS.has(t.name) ? { ...t, execute: async (...a) => { await sync('tool'); return t.execute(...a); } } : t)); // what the sync had to say is the app's to show, not part of the result
 
+
+  // ---- round 4, E3 (the owner, 2026-12-13): the reads of Super Productivity itself, by code, on every route
+  // The app is opened when it is closed and the answer needs it (guarantee 2, settings/apps.json), said in the reply.
+  const openApp = createOpener({
+    apps: () => { try { return settings().openApps ?? []; } catch { return []; } },
+    run: async (cmd, args) => new Promise((done) => { try { execFile(cmd, args, (err) => done({ err: !!err, stderr: '' })); } catch { done({ err: true, stderr: '' }); } }),
+    standDown: () => !!standDown(), company: () => !!company(), log,
+  });
+  /** Super Productivity, open or opened: { ok, line } — line is what he is told, before the answer. */
+  async function appThere(request = 0) {
+    if ((await reach()).ok) return { ok: true, line: '' };
+    const r = await openApp(SP.app, { reach: async () => (await reach()).ok, wait: (ms) => new Promise((d) => setTimeout(d, ms)), why: 'read', request });
+    return { ok: !!r.answered, line: r.line };
+  }
+  /** The app's own lists, read now: its tasks, its projects and its tags. Nothing of a task but the fields in
+   *  appread.mjs is kept; its notes, attachments and sub-task tree are dropped as the answer is parsed. */
+  async function appLists() {
+    const [tasks, projects, tags] = await Promise.all([
+      call('GET', '/tasks?includeDone=true', undefined, 'give me its task list'),
+      call('GET', '/projects', undefined, 'give me its projects'),
+      call('GET', '/tags', undefined, 'give me its tags'),
+    ]);
+    const list = (r) => (Array.isArray(r.body.data) ? r.body.data : []);
+    return { tasks: list(tasks), projects: list(projects), tags: list(tags) };
+  }
+  /** One read, by code. what: inbox, matrix, projects, project, tags, boards. → { text, say } */
+  async function readApp(what, name = '', request = 0) {
+    if (what === 'boards') return { text: BOARDS_NOT_GIVEN, say: BOARDS_NOT_GIVEN }; // no route gives them: said plainly
+    const up = await appThere(request);
+    if (!up.ok) throw new Down(up.line || `Super Productivity isn't answering, so I can't read its ${what}.`);
+    const { tasks, projects, tags } = await appLists();
+    const made = projectsOf(projects, tasks);
+    const data = { inbox: inboxOf(tasks, projects), matrix: matrixOf(tasks, tags), projects: made, project: name ? projectNamed(made, name) : null, tags: tagsOf(tags, tasks), name };
+    const line = appLine(what, data);
+    return { text: [up.line, line].filter(Boolean).join(' '), say: [up.line, line].filter(Boolean).join(' ') };
+  }
+
   const tools = [
     ...blockTools,
+    {
+      name: 'read_app',
+      description: 'Read what is kept in Super Productivity itself, by the app, not by looking at the screen: what is "inbox" (the tasks in its inbox), "matrix" (its Eisenhower matrix as it is sorted there), "projects" (the projects and how many open tasks each has), "project" with name (one project and its tasks), "tags" (the tags and how many open tasks carry each), or "boards" (its API gives none, and the result says so). Say what the result says and nothing more; never take a screenshot to answer this.',
+      parameters: z.object({ what: z.enum([...APP_READS]), name: z.string().optional() }),
+      execute: async ({ what, name }, ctx) => { const r = await readApp(what, name ?? '', ctx?.turn ?? 0); keepSaid(ctx, r.say); return r.text; },
+    },
     ...matrixTools,
     {
       name: 'sync_todos',

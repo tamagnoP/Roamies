@@ -20,6 +20,7 @@ import * as pieces from '../pieces.mjs';
 import { smallFill } from '../phrases.mjs';
 import { chat as chatOnce } from '../local.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../lite.mjs';
+import { appLine, inboxOf, matrixOf, projectNamed, projectsOf, tagsOf } from '../appread.mjs'; // round 4, E3: the reads of the app, worded by the real code
 import { veniceGate } from '../veniceroute.mjs'; // round 4, E2: the bench's Venice leg sends what the app's Venice route sends
 import { liveCalls, liveCheck } from '../localserver.mjs';
 import { dayFrom, placeDay } from '../calendar.mjs';
@@ -71,6 +72,24 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
   const name = 'Office';
   const facts = { open: 14, today: 3, week: 6, overdue: 1, none: 4, plan: [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }] };
   const DUE = { k3f9: { ms: at(25, 0), dayOnly: true }, p2x7: { ms: at(27, 0), dayOnly: true } };
+  // Round 4, E3: the app's own world for the reads (inbox, matrix, projects, tags), made up like the rest of the sets.
+  const APP_TASKS = [
+    { id: 'sp1', title: 'Ring the lab about the freezer', projectId: 'INBOX_PROJECT', tagIds: [] },
+    { id: 'sp2', title: 'Budget review', projectId: 'thesis', tagIds: ['EM_URGENT', 'EM_IMPORTANT'] },
+    { id: 'sp3', title: 'Thesis chapter 2', projectId: 'thesis', tagIds: ['EM_IMPORTANT'] },
+    { id: 'sp4', title: 'Grant report draft', projectId: 'thesis', tagIds: ['EM_URGENT'] },
+    { id: 'sp5', title: 'Read the new paper', projectId: 'reading', tagIds: [] },
+  ];
+  const APP_PROJECTS = [
+    { id: 'INBOX_PROJECT', title: 'Inbox', taskIds: ['sp1'], backlogTaskIds: [] },
+    { id: 'thesis', title: 'Thesis', taskIds: ['sp2', 'sp3', 'sp4'], backlogTaskIds: [] },
+    { id: 'reading', title: 'Reading', taskIds: ['sp5'], backlogTaskIds: [] },
+  ];
+  const APP_TAGS = [{ id: 'TODAY', title: 'Today', taskIds: ['sp2'] }, { id: 'EM_URGENT', title: 'Urgent', taskIds: ['sp2', 'sp4'] }, { id: 'EM_IMPORTANT', title: 'Important', taskIds: ['sp2', 'sp3'] }];
+  const appRead = (a) => {
+    const made = projectsOf(APP_PROJECTS, APP_TASKS);
+    return appLine(a.what, { inbox: inboxOf(APP_TASKS, APP_PROJECTS), matrix: matrixOf(APP_TASKS, APP_TAGS), projects: made, project: a.name ? projectNamed(made, a.name) : null, tags: tagsOf(APP_TAGS, APP_TASKS), name: a.name ?? '' });
+  };
   const RESULTS = { // the stand-ins of local/run.mjs, unchanged
     remember_commitment: (a) => `Saved as c1${a.due ? `, due ${a.due}` : ''}.`,
     update_commitment: (a) => `${a.id} is now ${a.status ?? 'open'}${a.due ? `, due ${a.due}` : ''}.`,
@@ -85,6 +104,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
     open: (a) => `Opened ${a.target}.`,
     read_file: (a) => `~/Projects/thesis/${a.path} (96 bytes):\n\nThe segment step splits each image into cells and writes one mask per image.\n\n[End of the file.]`,
     find_files: (a) => `~/Projects/thesis/src/${a.name}`,
+    read_app: (a) => appRead(a), // round 4, E3: the app read by code, with the sets' own made-up app
   };
   /** The free starts on a day, as the calendar gives them for pieces.mjs: around today's two blocks, 09:00 to 18:00. */
   const free = (dayMs, minutes, n) => {

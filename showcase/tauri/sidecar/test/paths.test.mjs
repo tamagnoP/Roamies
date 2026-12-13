@@ -16,13 +16,13 @@ const TMP = fs.realpathSync(os.tmpdir());
 const fresh = (n) => fs.realpathSync(fs.mkdtempSync(path.join(TMP, `paths-${n}-`)));
 delete process.env.ROAMIES_ROOT;
 
-// ---- the 8 files hold every setting once (answer 3)
+// ---- the 9 files hold every setting once (answer 3; round 4, E3 added apps.json)
 {
   const all = Object.values(SETTINGS_FILES).flat(), defaults = Object.keys(settingsDefaults('/Users/x'));
-  assert.equal(Object.keys(SETTINGS_FILES).length, 8);
+  assert.equal(Object.keys(SETTINGS_FILES).length, 9);
   assert.deepEqual([...all].sort(), [...defaults].sort(), 'every setting in one file, and nothing that isn\'t a setting');
   assert.equal(new Set(all).size, all.length, 'none in two files');
-  assert.deepEqual(Object.keys(SETTINGS_FILES), ['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring'], 'the names as planned');
+  assert.deepEqual(Object.keys(SETTINGS_FILES), ['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring', 'apps'], 'the names as planned');
   assert.deepEqual([...SETTINGS_KEYS], Object.keys(SETTINGS_FILES), 'Mission Control knows the same files (it imports nothing)');
   assert.deepEqual(Object.keys(FILE_ABOUT), Object.keys(SETTINGS_FILES));
   assert.equal(fileKeyOf('venice.use'), 'models', 'Venice\'s settings are in models.json (the owner, 2026-12-08)');
@@ -167,7 +167,7 @@ delete process.env.ROAMIES_ROOT;
 // ---- the owner, 2026-12-08: a settings file is said as "your models settings file"; the bubble and Mission Control
 // show the path
 {
-  const said = { 'voice-and-persona': 'your voice and persona settings file', listening: 'your listening settings file', day: 'your day settings file', privacy: 'your privacy settings file', pi: 'your pi settings file', models: 'your models settings file', limits: 'your limits settings file', measuring: 'your measuring settings file' };
+  const said = { 'voice-and-persona': 'your voice and persona settings file', listening: 'your listening settings file', day: 'your day settings file', privacy: 'your privacy settings file', pi: 'your pi settings file', models: 'your models settings file', limits: 'your limits settings file', measuring: 'your measuring settings file', apps: 'your apps settings file' };
   for (const k of Object.keys(SETTINGS_FILES)) assert.equal(spokenFiles(`It is in settings/${k}.json.`), `It is in ${said[k]}.`, k);
   assert.equal(spokenFiles('Your settings file has a wrong value, in ~/Roamies/settings/pi.json: allowActions belongs in settings/privacy.json, so the one here isn\'t used.'), 'Your settings file has a wrong value, in your pi settings file: allowActions belongs in your privacy settings file, so the one here isn\'t used.');
   assert.equal(spokenFiles('In /var/folders/x/T/home/Roamies/settings/models.json, line 3.'), 'In your models settings file, line 3.', 'any root');

@@ -162,6 +162,15 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   const mx = fake([{ content: 'I can sort them for you.' }]), ran = [];
   const outM = await liteRequest({ chat: mx.chat, run: async (n, a) => { ran.push(n); return { ok: true, text: 'Urgent and important: 2\nImportant, not urgent: 1\nUrgent, not important: 0\nNeither urgent nor important: 3\nEvery to-do is sorted.\nTitles: list_commitments with quadrant, when they ask.' }; }, name: 'Office', model: 'm', said: 'How do my to-dos sort in the matrix?', state: state1 });
   assert.deepEqual([outM.by, outM.reply, mx.bodies.length, ran], ['code', 'In the matrix: 2 urgent and important, 1 important but not urgent, 0 urgent but not important, 3 neither, and 0 not sorted yet.', 0, ['show_matrix']]);
+  // Round 4, E3 (the owner, 2026-12-13): what is kept in Super Productivity, read by code on every route — the tool
+  // is read_app, its line is code's own, and no model is asked.
+  const ap = fake([{ content: 'I can look that up.' }]), apRan = [];
+  const outA = await liteRequest({ chat: ap.chat, run: async (n, a) => { apRan.push([n, a]); return { ok: true, text: '2 in your inbox: Ring the lab, Order the slides.' }; }, name: 'Office', model: 'm', said: 'What is in my inbox?', state: state1 });
+  assert.deepEqual([outA.by, outA.reply, ap.bodies.length], ['code', '2 in your inbox: Ring the lab, Order the slides.', 0]);
+  assert.deepEqual(apRan, [['read_app', { what: 'inbox' }]]);
+  const ap2 = fake([{ content: 'x' }]), apRan2 = [];
+  const outA2 = await liteRequest({ chat: ap2.chat, run: async (n, a) => { apRan2.push([n, a]); return { ok: true, text: 'Thesis: 3 open, Grant report draft, Thesis chapter 2, Budget review.' }; }, name: 'Office', model: 'm', said: 'What tasks are in my thesis project?', state: state1 });
+  assert.deepEqual([outA2.by, apRan2, ap2.bodies.length], ['code', [['read_app', { what: 'project', name: 'thesis' }]], 0]);
   assert.equal(matrixReply('There are no open to-dos to sort.'), 'There are no open to-dos to sort.');
   assert.equal(matrixReply('Urgent and important: 1\nImportant, not urgent: 0\nUrgent, not important: 0\nNeither urgent nor important: 0\nNot sorted yet: 5\nTitles: list_commitments with quadrant, when they ask.\nThe sync with Super Productivity is late.'), 'In the matrix: 1 urgent and important, 0 important but not urgent, 0 urgent but not important, 0 neither, and 5 not sorted yet.');
   assert.equal(dayReply('Friday 28 November:\n09:00 to 10:00 (60 min): Lab meeting [m1]\nThe sync with Super Productivity is late.'), 'Friday 28 November: 09:00 to 10:00, Lab meeting. The sync with Super Productivity is late.');

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion,
   ACTION_OF, DECIDED, NOTHING_CHANGED, ONE_AT_A_TIME, PLACES, asksNewTodo, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle, newBlockTitle,
-  oneChange, placeTimes, promised, readTimes, reminderByCode, reminderLine, startSaid, todoByCode, timesIn, titleIn, unconfirmed, updateLine, whenLine, whenSaid,
+  oneChange, placeTimes, promised, readPlaces, readTimes, reminderByCode, reminderLine, startSaid, todoByCode, timesIn, titleIn, unconfirmed, updateLine, whenLine, whenSaid,
   appClaims, asksLocalChange, claimedNow, partIn,
 } from '../checks.mjs';
 
@@ -225,7 +225,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 {
   const OPEN = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
   const D = (s) => { const d = decideAction(s, { items: OPEN, now: NOW }); return d ? `${d.action}${d.status ? `:${d.status}` : ''}${d.title ? `@${d.title.id}` : ''}` : null; };
-  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'change', 'note', 'open', 'read', 'matrix', 'show']);
+  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'change', 'note', 'open', 'read', 'matrix', 'app', 'show']); // round 4, E3: 'app' reads what is kept in Super Productivity
   // the owner, 2026-12-05: the matrix asked in so many words, by code; sorting into it, or the matrix with more, is not
   for (const [said, want] of [['How do my to-dos sort in the matrix?', 'matrix'], ['show me the matrix', 'matrix'], ['What does my Eisenhower matrix look like?', 'matrix'], ['how many to-dos in each quadrant', 'matrix'], ['how are my tasks sorted in the matrix', 'matrix'],
     ['show my list and the matrix', null], ['sort my to-dos into the matrix', null], ['put Budget review in the matrix', null]]) assert.equal(D(said), want, said);
@@ -503,4 +503,49 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.equal(D('Give me a nudge.'), null, 'no time and no text: the model\'s');
   assert.equal(D('That was a nudge in the right direction.'), null, 'the word alone is not a request');
 }
+// Round 4, E3 (BROKEN 6): "this afternoon", "this morning", "this evening" after a time are part of it, as "in the
+// afternoon" always was: the move is placed instead of refused.
+{
+  const NOW3 = new Date(2026, 10, 25, 14, 5).getTime();
+  assert.equal(startSaid('4 this afternoon', { dayStart: 540, dayEnd: 1080 }), '16:00');
+  assert.equal(startSaid('9 this morning', { dayStart: 540, dayEnd: 1080 }), '09:00');
+  assert.equal(startSaid('8 this evening', { dayStart: 540, dayEnd: 1080 }), '20:00');
+  const p = readPlaces('move', 'Move the budget review to 4 this afternoon.', { now: NOW3, title: 'Budget review' });
+  assert.ok(!p.ask, `"this afternoon" is placed: ${p.ask ?? ''}`);
+  assert.equal(p.places.start, '16:00');
+}
+
+// Round 4, E3 (the owner, 2026-12-13): what is kept in Super Productivity, asked for in his words, is read by code on
+// every route: the inbox, the matrix, the projects and their tasks, the tags, and the boards (which its API has none of).
+{
+  const O3 = { items: ITEMS, now: NOW };
+  const app = (said) => { const d = decideAction(said, O3); return d && d.action === 'app' ? { what: d.what, name: d.name ?? '' } : null; };
+  assert.deepEqual(app('What is in my inbox?'), { what: 'inbox', name: '' });
+  assert.deepEqual(app('Anything in the inbox?'), { what: 'inbox', name: '' });
+  assert.deepEqual(app('What is in my Super Productivity inbox?'), { what: 'inbox', name: '' });
+  assert.deepEqual(app('Which projects do I have in Super Productivity?'), { what: 'projects', name: '' });
+  assert.deepEqual(app('What tasks are in my thesis project?'), { what: 'project', name: 'thesis' });
+  assert.deepEqual(app('What tags do I use in Super Productivity?'), { what: 'tags', name: '' });
+  assert.deepEqual(app('What is on my kanban board?'), { what: 'boards', name: '' });
+  assert.deepEqual(app('Show me my boards in Super Productivity.'), { what: 'boards', name: '' });
+  // the matrix stays its own action, and is read from the app (BROKEN 25: never from a screenshot)
+  assert.equal(decideAction('Show me the matrix.', O3)?.action, 'matrix');
+  // not a read of the app: his project folder, a note, a to-do
+  assert.equal(app('Read me the thesis project file.'), null);
+  assert.equal(app('Add a to-do: order the reagents.'), null);
+  assert.equal(app('Show me my to-dos.'), null);
+}
+
+// Round 4, E3 (BROKEN 17 and 29): "when am I free", "am I busy", "have I got anything" on a day are a day looked up,
+// by code, on every route — the same as "what's on Thursday?".
+{
+  const day = (said) => { const d = decideAction(said, { items: ITEMS, now: NOW }); return d?.action === 'show' ? 'show_day' : null; };
+  assert.equal(day('When am I free tomorrow?'), 'show_day');
+  assert.equal(day('When am I free on Thursday?'), 'show_day');
+  assert.equal(day('Am I busy on Monday?'), 'show_day');
+  assert.equal(day('Have I got anything on Friday?'), 'show_day');
+  assert.equal(day('When am I free?'), null, 'no day: the model\'s');
+  assert.equal(day('Am I free to talk?'), null);
+}
+
 console.log('checks tests passed');

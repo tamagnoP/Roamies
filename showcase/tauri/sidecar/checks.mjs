@@ -44,8 +44,9 @@ export function lengthSaid(text) {
 const HOUR_NAMES = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const FULL_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const MONTH_WORDS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+// Round 4, E3: 'this' is clock vocabulary too, so "4 this afternoon" is read as one time, as "4 in the afternoon" is.
 const DAY_VOCAB = new Set(['today', 'tonight', 'tomorrow', 'next', 'the', 'of', 'day', 'after', 'st', 'nd', 'rd', 'th', ...FULL_DAYS, ...MONTH_WORDS]);
-const CLOCK_VOCAB = new Set(['half', 'past', 'quarter', 'to', 'am', 'pm', 'o', 'clock', 'oclock', 'noon', 'midday', 'in', 'the', 'morning', 'afternoon', 'evening', 'at', 'night', 'oh', 'fifteen', 'twenty', 'thirty', 'forty', ...HOUR_NAMES]);
+const CLOCK_VOCAB = new Set(['half', 'past', 'quarter', 'to', 'am', 'pm', 'o', 'clock', 'oclock', 'noon', 'midday', 'in', 'the', 'this', 'morning', 'afternoon', 'evening', 'at', 'night', 'oh', 'fifteen', 'twenty', 'thirty', 'forty', ...HOUR_NAMES]);
 const isNum = (w) => /^\d{1,2}(?::\d{2})?$/.test(w);
 const isDayWord = (w) => DAY_VOCAB.has(w) || /^\d{1,2}(?:st|nd|rd|th)?$/.test(w);
 // A bare number ("2", "four") is a time only after one of these: "figure 3" is not a time.
@@ -503,6 +504,10 @@ const SHOW_FRAMES = [
   String.raw`what(?:'s| is|s) (?:on|happening)(?: (?:my|the) calendar)?(?: (?:on|for))? (?<slot>.+?)`,
   String.raw`what (?:have i|'ve i|i've|do i have|have i got|i have)(?: got)?(?: on| going on)?(?: (?:on|for))? (?<slot>.+?)`,
   String.raw`show me(?: (?:my|the) calendar| my day| what's on)?(?: (?:on|for))? (?<slot>.+?)`,
+  // Round 4, E3 (BROKEN 17 and 29): the same day, asked the other way round. A day must still be named.
+  String.raw`when am i free(?: (?:on|for))? (?<slot>.+?)`,
+  String.raw`am i (?:busy|free)(?: (?:on|for))? (?<slot>.+?)`,
+  String.raw`(?:have i got|do i have) anything(?: (?:on|for))? (?<slot>.+?)`,
 ].map(frame);
 // The owner, 2026-12-05: how the to-dos sort in the Eisenhower matrix, asked in so many words (the whole sentence):
 // answered by code from show_matrix, the count in each of the five boxes, no model and no offer.
@@ -575,6 +580,30 @@ export function partIn(said, items = []) {
  *  "Book" and "move" (round 2, item 6) only for an open to-do named by its whole title, with his times and small words
  *  and nothing else; "move" only when that to-do is on the calendar ("push the deadline" is a due time). show is a
  *  read: it never asks. */
+
+// Round 4, E3 (the owner, 2026-12-13): what is kept in Super Productivity, asked for in his own words. Code reads it
+// from the app on every route; nothing is ever answered from a screenshot. A project is named only when his sentence
+// says "project", so his project folders (pi's) are never meant.
+const APP_ASKS = /\b(?:what|whats|which|show|read|tell|list|how many|anything|is there|have i got|do i have|give)\b/;
+const APP_FRAMES = [
+  { what: 'inbox', re: /\binbox\b/ },
+  { what: 'boards', re: /\b(?:kanban|board|boards)\b/ },
+  { what: 'tags', re: /\btags?\b/ },
+  { what: 'projects', re: /\bprojects\b/ },
+  { what: 'project', re: /\b(?:in|on|of|for) (?:my|the) ([\p{L}\p{N}'’-]+(?: [\p{L}\p{N}'’-]+)?) project\b/u, named: true },
+];
+/** His sentence asks for something kept in Super Productivity. → { what, name } or null. */
+export function appAsked(t) {
+  if (!APP_ASKS.test(t)) return null;
+  if (/\b(?:file|files|folder|note|notes)\b/.test(t)) return null; // his files and his vault are not the app
+  for (const f of APP_FRAMES) {
+    const m = f.re.exec(t);
+    if (!m) continue;
+    if (f.named && !/\b(?:task|tasks|to ?dos?|left|open|due|in it)\b/.test(t) && !/super productivity/.test(t)) return null;
+    return { what: f.what, name: f.named ? m[1] : '' };
+  }
+  return null;
+}
 export const DECIDED = [
   { action: 'remind', tool: 'remember_commitment', words: '"remind me …" (the whole sentence)', test: (t) => !!fit(REMIND_FRAME, t) },
   { action: 'todo', tool: 'remember_commitment', words: '"add a to-do / new task / to-do: <text>", "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => ONE_REQUEST(fit(ADD_FRAME, t)) || (!named(c) && ONE_REQUEST(listTodo(t, c))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes
@@ -594,6 +623,7 @@ export const DECIDED = [
   { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one to three words', test: (t) => !!fit(OPEN_FRAME, t) },
   { action: 'read', tool: 'read_file', words: '"read <file name>": the whole sentence, a name with an extension ("segment.py", "segment dot py") or "the <name> file" (feature 14)', test: (t, c) => !!fileAsked(c.said, c.name) },
   { action: 'matrix', tool: 'show_matrix', words: '"how do my to-dos sort in the matrix", "show me the matrix", "what does my matrix look like", "how many to-dos in each quadrant" (the whole sentence; the owner, 2026-12-05)', test: (t) => MATRIX_FRAMES.some((f) => f.test(t)) },
+  { action: 'app', tool: 'read_app', words: '"what is in my inbox", "which projects do I have", "what tasks are in my thesis project", "what tags do I use", "what is on my kanban board" (the whole sentence; round 4, E3)', test: (t) => !!appAsked(t) },
   { action: 'show', tool: 'show_day', words: '"what\'s on <day>", "what have I got on <day>", "show me <day>" (the whole sentence, a day and nothing else)', test: (t, c) => { const d = fit(SHOW_FRAMES, t); return !!d && isDay(d, c); } },
 ];
 /** The words of a slot as he said them (his capitals), or the slot. */
@@ -642,7 +672,7 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
     return { ...as, title: it, ...more, changed: true };
   }
   if (r.action === 'change') return { action: 'change', tool: null, title: null, ...more };
-  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}) };
+  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}) };
 }
 const POLITE = /^(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|and)\s+)*$/;
 const BEFORE_TIME = new Set(['at', 'on', 'by', 'this', 'for', 'around', 'about', 'due']);

@@ -11,6 +11,7 @@ import { chat } from '../../local.mjs';
 import { WRITE_TOOLS } from '../../checks.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../../lite.mjs';
 import { liveCalls, liveCheck } from '../../localserver.mjs';
+import { appLine, inboxOf, matrixOf, projectNamed, projectsOf, tagsOf } from '../../appread.mjs'; // round 4, E3
 import { ASK, SETS } from './sets.mjs';
 
 const port = Number(process.argv[2] || 8099);
@@ -21,6 +22,24 @@ const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
 const facts = { open: 14, today: 3, week: 6, overdue: 1, none: 4, plan: [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }] };
 const TODOS = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
 const DUE = { k3f9: { ms: at(25, 0), dayOnly: true }, p2x7: { ms: at(27, 0), dayOnly: true } };
+// Round 4, E3: the app's own world for the reads (inbox, matrix, projects, tags), made up like the rest of the sets.
+const APP_TASKS = [
+  { id: 'sp1', title: 'Ring the lab about the freezer', projectId: 'INBOX_PROJECT', tagIds: [] },
+  { id: 'sp2', title: 'Budget review', projectId: 'thesis', tagIds: ['EM_URGENT', 'EM_IMPORTANT'] },
+  { id: 'sp3', title: 'Thesis chapter 2', projectId: 'thesis', tagIds: ['EM_IMPORTANT'] },
+  { id: 'sp4', title: 'Grant report draft', projectId: 'thesis', tagIds: ['EM_URGENT'] },
+  { id: 'sp5', title: 'Read the new paper', projectId: 'reading', tagIds: [] },
+];
+const APP_PROJECTS = [
+  { id: 'INBOX_PROJECT', title: 'Inbox', taskIds: ['sp1'], backlogTaskIds: [] },
+  { id: 'thesis', title: 'Thesis', taskIds: ['sp2', 'sp3', 'sp4'], backlogTaskIds: [] },
+  { id: 'reading', title: 'Reading', taskIds: ['sp5'], backlogTaskIds: [] },
+];
+const APP_TAGS = [{ id: 'TODAY', title: 'Today', taskIds: ['sp2'] }, { id: 'EM_URGENT', title: 'Urgent', taskIds: ['sp2', 'sp4'] }, { id: 'EM_IMPORTANT', title: 'Important', taskIds: ['sp2', 'sp3'] }];
+const appRead = (a) => {
+  const made = projectsOf(APP_PROJECTS, APP_TASKS);
+  return appLine(a.what, { inbox: inboxOf(APP_TASKS, APP_PROJECTS), matrix: matrixOf(APP_TASKS, APP_TAGS), projects: made, project: a.name ? projectNamed(made, a.name) : null, tags: tagsOf(APP_TAGS, APP_TASKS), name: a.name ?? '' });
+};
 const RESULTS = {
   remember_commitment: (a) => `Saved as c1${a.due ? `, due ${a.due}` : ''}.`,
   update_commitment: (a) => `${a.id} is now ${a.status ?? 'open'}${a.due ? `, due ${a.due}` : ''}.`,

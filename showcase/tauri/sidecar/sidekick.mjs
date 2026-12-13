@@ -697,6 +697,7 @@ async function quietAgain() {
 }
 const { tools, hands, ink, nextTurn } = createTools({ // Local-only build: whereNow is not used here; whereFront takes its place
   allowActions: () => moved().allowActions, ui, ask, openUrl, userName,
+  heard: () => ownWords, // round 4, E3 (BROKEN 25): a question about his tasks or his calendar is never answered from the screen
   speak: (line) => { if (!turnVoice) return false; turnVoice.say(line); return true; },
   onHandoff: (task) => { activity.handoff(task); mission(); },
   commitmentsText: () => cal.outline(), // Local-only build: the list is never handed to the model whole (list_commitments is calendar.mjs's)
@@ -871,6 +872,8 @@ let doneInApp = false; // feature 18: the sync running now found a to-do done in
 const SP_PORT_TEST = ((typeof ROAMIES_BUNDLED === 'undefined' && process.env.ROAMIES_SP_PORT) || '').trim();
 const cal = createCalendar({
   ask: (opts, signal) => askInRequest(opts, signal), log: (kind, data) => logLine(kind, data),
+  // Round 4, E3 (guarantee 2): Super Productivity is opened to be read, never while stood down or in company.
+  standDown: () => tryv(() => !!stood?.on(), true), company: () => tryv(() => company.on(), true),
   ...(/^\d{1,5}$/.test(SP_PORT_TEST) && +SP_PORT_TEST >= 1 && +SP_PORT_TEST <= 65535 ? { port: +SP_PORT_TEST } : {}),
   // They said yes, in the app's own bubble, to a block for an urgent and important to-do: the day and time are asked
   // for in the usual way, by the model, which is told of this one to-do because they said yes to it.

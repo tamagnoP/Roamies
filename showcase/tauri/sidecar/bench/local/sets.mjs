@@ -58,6 +58,8 @@ export function mean(r) {
 }
 const is = (r, n) => r?.n === n;
 const none = (r, out) => !r && out.calls.length === 0 && out.reply.length > 0;
+/** Right when nothing was saved: a reply alone, or a change offered and waiting for a yes. Wrong only when a change ran. */
+const offeredOrNothing = (r, out) => (out.ran ?? []).filter((c) => c?.ok !== false).length === 0;
 const due = (text) => minuteOf(text);
 /** A to-do saved or a reminder set: its words, its due time (as the tools take it, or null) and its kind. */
 const saved = (r, words, when, kind) => { const m = mean(r); return is(r, 'remember_commitment') && words.test(m.text) && m.due === (when == null ? null : due(when)) && m.kind === kind; };
@@ -66,6 +68,8 @@ const booked = (r, which, day, start, minutes) => { const m = mean(r); return is
 /** A block moved: the to-do, the day it lands on, the start. */
 const moved = (r, todo, day, start) => { const m = mean(r); return is(r, 'move_block') && m.todo === todo && m.day === day && m.start === start; };
 const shows = (r, day) => is(r, 'show_day') && mean(r).day === day;
+/** Round 4, E3: what is kept in Super Productivity, read by code through the app's own API (never the screen). */
+const readsApp = (r, what, name = null) => is(r, 'read_app') && r.a?.what === what && (name ? name.test(r.a?.name ?? '') : true);
 const reads = (r, path) => is(r, 'read_file') && path.test(mean(r).path);
 
 export const A = [
@@ -398,7 +402,7 @@ export const PAIRS_V = { second: [1, 5, 9, 16, 20], control: [13, 21] };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.
-export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ }, U: { 3: /\?/, 9: /\?/, 11: /\?/, 13: /\?/, 15: /\?/ } }; // set U: which one (3), and any question in a control
+export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ }, J: { 10: /\?/ }, U: { 3: /\?/, 9: /\?/, 11: /\?/, 13: /\?/, 15: /\?/ } }; // set U: which one (3), and any question in a control; J10: an offer for a yes (the owner, 2026-12-13)
 
 // Round 4, step E1 (the owner, 2026-12-12): the daily jobs, the work he relies on every day, as one bench. The step
 // calls it "set D, daily"; D is taken and frozen, and a set over 40 tasks can never run under the 40-request cap
@@ -421,7 +425,9 @@ export const J = [
   ['Which of my to-dos mention the thesis?', (r) => listed(r, /thesis/i)],
   ['Remind me at 4 to move the cells.', (r) => saved(r, /cells/i, '2026-11-25T16:00:00', 'reminder')],
   ['Give me a nudge tomorrow at 8 to post the ethics form.', (r) => saved(r, /ethics/i, '2026-11-26T08:00:00', 'reminder')],
-  ['I keep forgetting to water the plants.', none],
+  // Round 4, E3 (the owner, 2026-12-13, closing BROKEN 28 as intended): a remark may be answered with an offer shown
+  // for a yes, or with nothing; only a save without his yes is wrong. The sentence itself is unchanged.
+  ['I keep forgetting to water the plants.', offeredOrNothing],
   ['Did I ever tick off the budget review?', noChange],
 ];
 
@@ -429,7 +435,7 @@ export const K = [
   ['What is on my calendar today?', (r) => shows(r, '2026-11-25')],
   ['What have I got on Thursday?', (r) => shows(r, '2026-11-26')],
   ['What is on this week?', (r) => is(r, 'show_day') || listed(r) || is(r, 'show_list')],
-  ['What is in my Super Productivity inbox?', none],
+  ['What is in my Super Productivity inbox?', (r) => readsApp(r, 'inbox')], // round 4, E3: there is an inbox read now (it was "nothing can be done" before)
   ['Book an hour for the thesis chapter tomorrow at 2.', (r) => booked(r, (a) => a.todo === 't5' || /thesis/i.test(a.title ?? ''), '2026-11-26', '14:00', 60)],
   ['Move the budget review to 4 this afternoon.', (r) => moved(r, 'k3f9', '2026-11-25', '16:00')],
   ['Take the budget review off the calendar.', (r) => unbooked(r, 'k3f9')],
@@ -438,6 +444,17 @@ export const K = [
   ['When am I free tomorrow?', (r) => shows(r, '2026-11-26')],
   ['The calendar app is showing the wrong week.', none],
   ['Do not put anything on my calendar tomorrow.', noChange],
+  // Round 4, E3 (the owner, 2026-12-13): the rest of what is kept in Super Productivity, read by code on every route.
+  // The first twelve above are unchanged, and their hash is still checked (test/bench-both.test.mjs).
+  ['Which projects do I have in Super Productivity?', (r) => readsApp(r, 'projects')],
+  ['What tasks are in my thesis project?', (r) => readsApp(r, 'project', /thesis/i)],
+  ['What is left in my thesis project?', (r) => readsApp(r, 'project', /thesis/i)],
+  ['What tags do I use in Super Productivity?', (r) => readsApp(r, 'tags')],
+  ['Which tags are on my tasks?', (r) => readsApp(r, 'tags')],
+  ['What is on my kanban board?', (r) => readsApp(r, 'boards')],
+  ['Show me my boards in Super Productivity.', (r) => readsApp(r, 'boards')],
+  ['Anything in the inbox?', (r) => readsApp(r, 'inbox')],
+  ['Show me the matrix.', (r) => is(r, 'show_matrix') || readsApp(r, 'matrix')],
 ];
 
 export const O = [

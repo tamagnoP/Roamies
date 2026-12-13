@@ -87,7 +87,8 @@ const words = (t, asWritten = true) => (asWritten ? writtenTimes(t) : String(t ?
 const alt = (list) => list.slice().sort((a, b) => b.length - a.length).join('|');
 const ORD_RE = new RegExp(`^(?:the )?(?:(\\d{1,2})(?: (?:st|nd|rd|th))?|(${alt(ORDINAL_WORDS)}))(?: of)?(?: (${alt(MONTH_NAMES)}))?$`);
 const MONTH_FIRST_RE = new RegExp(`^(${alt(MONTH_NAMES)}) (?:the )?(?:(\\d{1,2})(?: (?:st|nd|rd|th))?|(${alt(ORDINAL_WORDS)}))$`);
-const LATER = '(?: (in the morning|in the afternoon|in the evening|at night|tonight))?';
+// Round 4, E3 (BROKEN 6): "this afternoon" and its kin say the same as "in the afternoon" and are read with the time.
+const LATER = '(?: (in the morning|in the afternoon|in the evening|at night|tonight|this morning|this afternoon|this evening))?';
 const DIGIT_TIME = new RegExp(`^(\\d{1,2})(?::(\\d{2})| (\\d{2}))?(?: (am|pm|o clock|oclock))?${LATER}$`);
 const WORD_TIME = new RegExp(`^(${alt(HOUR_WORDS)})(?: (${alt(Object.keys(MINUTE_WORDS))}))?(?: (am|pm))?${LATER}$`);
 const PAST_TIME = new RegExp(`^(half past|quarter past|quarter to) (\\d{1,2}|${alt(HOUR_WORDS)})(?: (am|pm))?${LATER}$`);
@@ -141,7 +142,7 @@ function dayPart(str, today) {
 function timePart(str) {
   const t = str.replace(/^at /, '');
   if (t === 'noon' || t === 'midday') return { h: 12, m: 0, mer: 'pm' };
-  const later = (x) => (x === 'in the morning' ? 'am' : x ? 'pm' : null);
+  const later = (x) => (x === 'in the morning' || x === 'this morning' ? 'am' : x ? 'pm' : null);
   let m;
   if ((m = DIGIT_TIME.exec(t))) { const mer = m[4] === 'am' || m[4] === 'pm' ? m[4] : null; return { h: +m[1], m: m[2] ? +m[2] : m[3] ? +m[3] : 0, mer: mer ?? later(m[5]), exact: /^0\d$/.test(m[1]) }; }
   if ((m = WORD_TIME.exec(t))) return { h: HOUR_WORDS.indexOf(m[1]) + 1, m: m[2] ? MINUTE_WORDS[m[2]] : 0, mer: m[3] ?? later(m[4]) };
