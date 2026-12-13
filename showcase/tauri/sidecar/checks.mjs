@@ -138,7 +138,7 @@ export function bareAnswer(text, n) {
 /** The times, days and lengths in what he said (readTimes without the stray words). */
 export const timesIn = (said, opts) => readTimes(said, opts).times;
 /** "Remind me" makes a reminder; anything else a to-do. */
-export const kindFor = (said) => (/\bremind me\b/.test(normal(said)) ? 'reminder' : 'commitment');
+export const kindFor = (said) => (/\bremind me\b|\b(?:give me a (?:nudge|shout)|nudge me)\b/.test(normal(said)) ? 'reminder' : 'commitment'); // E2: his other wording for a reminder
 
 // ---- the reply check ----
 // What a sentence claims, and the tools whose result in that request confirms it.

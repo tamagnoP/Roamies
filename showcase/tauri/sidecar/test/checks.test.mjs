@@ -497,6 +497,9 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.equal(nudge.text, 'post the ethics form');
   assert.equal(nudge.due.ms, at(26, 8));
   assert.equal(reminderByCode('Nudge me at 4 to move the cells.', { items, now: NOW }).text, 'move the cells');
+  assert.equal(kindFor('Give me a nudge tomorrow at 8 to post the ethics form.'), 'reminder', 'saved as a reminder, not a to-do');
+  assert.equal(kindFor('Nudge me at 4 to move the cells.'), 'reminder');
+  assert.equal(kindFor('Add a to-do: order the reagents.'), 'commitment');
   assert.equal(D('Give me a nudge.'), null, 'no time and no text: the model\'s');
   assert.equal(D('That was a nudge in the right direction.'), null, 'the word alone is not a request');
 }
