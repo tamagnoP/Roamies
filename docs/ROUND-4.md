@@ -125,7 +125,7 @@ The owner, 2026-12-12: everything that is not working properly is collected in o
 
 ### E1. The daily jobs, one set, measured on all three routes (bench and report; no fixes)
 
-Status: open
+Status: done (2026-12-12, `4dcedc4` the list and the sets, the report below). Report: [reports/round-4/E1.md](reports/round-4/E1.md). The jobs are in [DAILY-JOBS.md](DAILY-JOBS.md); the daily bench is sets J, K and O (set D is taken and frozen, and a set over 40 tasks cannot run under the 40-request cap). Three runs on each route: the local model 27 of 36 jobs work, Opus 5.5 29 of 36, every task the same in all three runs; the must-not partners 6 of 6 on both. Venice is his to run (`bench/venice-daily.sh`). [BROKEN.md](BROKEN.md) started with 23 entries.
 
 1. **Write the list of daily jobs first,** from the app as it is, and commit it before measuring. At least these:
    - **To-dos and reminders:** add one; add one with a day and time; tick one off; drop one; change when it is due; show the list; show one by name (also when its title doesn't hold the words "to do"); a reminder that comes at its time.
