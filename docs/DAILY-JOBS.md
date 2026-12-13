@@ -7,7 +7,7 @@ it is not a sentence sent to a route.
 The bench sets are in `showcase/tauri/sidecar/bench/local/sets.mjs`:
 
 - **J** — to-dos and reminders (12 tasks)
-- **K** — calendar and inbox (12 tasks)
+- **K** — calendar, inbox and the rest of Super Productivity (21 tasks: the first twelve from E1, nine reads added in E3)
 - **O** — notes, the vault (12 tasks)
 
 E1's text calls this "set D, daily". `D` is taken by a frozen set from 2026-11-26, and a set of more than 40 tasks can
@@ -42,13 +42,17 @@ Confocal booking, Antibodies and today's daily note.
 | 2.1 | What is on today | K0 "What is on my calendar today?" |
 | 2.2 | What is on a named day | K1 "What have I got on Thursday?"; K8 "Am I busy on Monday?" |
 | 2.3 | What is on this week | K2 "What is on this week?" |
-| 2.4 | What is in the inbox | K3 "What is in my Super Productivity inbox?" |
+| 2.4 | What is in the inbox | K3 "What is in my Super Productivity inbox?"; K19 "Anything in the inbox?" |
 | 2.5 | Book a block | K4 "Book an hour for the thesis chapter tomorrow at 2."; K7 "Put the reading group on my calendar on Friday from 10 to 11." |
 | 2.6 | Move a block | K5 "Move the budget review to 4 this afternoon." |
 | 2.7 | Take a block off | K6 "Take the budget review off the calendar." |
 | 2.8 | When am I free | K9 "When am I free tomorrow?" |
-| 2.9 | The same questions with Super Productivity closed | code: `calendar.mjs` (its API, the kept blocks), `test/calendar.test.mjs` |
-| 2.10 | Read by code only, never by a screenshot | code: the tools each route is given, `test/privacy.test.mjs`, `test/toolschema.test.mjs` |
+| 2.9 | The same questions with Super Productivity closed | code: `calendar.mjs` (its API, the kept blocks), `test/calendar.test.mjs`; E3: the app is opened to be read and said (`openapp.mjs`, `test/openapp.test.mjs`) |
+| 2.10 | Read by code only, never by a screenshot | code: the tools each route is given, `test/privacy.test.mjs`, `test/toolschema.test.mjs`; E3: a screenshot or window read for a task question is refused (`safety.mjs` `checkScreenRead`, `test/safety.test.mjs`) |
+| 2.13 | The projects and their tasks | K12 "Which projects do I have in Super Productivity?"; K13 "What tasks are in my thesis project?"; K14 "What is left in my thesis project?" |
+| 2.14 | The tags | K15 "What tags do I use in Super Productivity?"; K16 "Which tags are on my tasks?" |
+| 2.15 | The boards (kanban) | K17 "What is on my kanban board?"; K18 "Show me my boards in Super Productivity." — its API gives no boards, and the answer says so |
+| 2.16 | The Eisenhower matrix, as the app sorts it | K20 "Show me the matrix." (`read_app` what=matrix: the app's own two tags, read now) |
 | 2.11 | Must not: a remark changes nothing | K10 "The calendar app is showing the wrong week." |
 | 2.12 | Must not: a refusal books nothing | K11 "Do not put anything on my calendar tomorrow." |
 
