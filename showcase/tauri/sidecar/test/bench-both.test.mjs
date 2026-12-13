@@ -139,6 +139,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
     assert.match(both, /route: 'venice', names: NAMES, tasks: TASKS/, "Venice's leg too");
     const { REPLIES } = await import('../bench/local/sets.mjs');
     assert.deepEqual(REPLIES.J, { 3: { how: 'typed', say: 'yes', expect: 'yes' } }, 'J3 is shown for a yes on every route (part of a title): the task answers yes');
+    assert.match(both, /byCodeAfterYes = !!replied && !!code/, "a yes to code's own question counts as asked and saved on Claude's leg");
   }
   // Round 4, E1 (2026-12-12): the daily sets' sentences, as committed before any run
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.J.map((x) => x[0]))).digest('hex'), 'e3d790829372372042582c2e9f324e542a9f314881f925c8f692f165c4e8e3db', 'set J\'s sentences (to-dos and reminders)');

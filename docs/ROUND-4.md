@@ -145,7 +145,7 @@ Stop: chat reviews first.
 
 ### E2. To-dos and reminders, flawless on every route
 
-Status: open. Needs E1 reviewed.
+Status: done (2026-12-13, `4fee6eb`). Report: [reports/round-4/E2.md](reports/round-4/E2.md). Set J reads "works" 12 of 12 on the local model and on Opus 5.5, three runs out of three (before: 9 and 7). Code fixes: "am" is a time word only after a number, "put … on my list" is a to-do code makes itself, "give me a nudge" is a reminder. Nothing worse: local 175 → 179 over 195 tasks, Claude 173 = 173 over 183; `test:all` green three times. Venice is his (`bench/venice-daily.sh J`).
 
 Fix every failure E1 found in this group, tests first, all three routes, merged under the usual rule. Set D's rows for this group must read "works" on all three, three runs out of three.
 

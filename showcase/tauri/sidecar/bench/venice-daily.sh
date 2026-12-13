@@ -2,7 +2,8 @@
 # Round 4, step E1: the daily jobs (sets J, K and O) on Venice's route, three runs, as the local model and Claude's
 # route ran them. The owner runs it in Terminal, with the lid open:
 #
-#   bash showcase/tauri/sidecar/bench/venice-daily.sh
+#   bash showcase/tauri/sidecar/bench/venice-daily.sh          the three daily sets, J, K and O
+#   bash showcase/tauri/sidecar/bench/venice-daily.sh J        one of them (E2 asks for J, to-dos and reminders)
 #
 # One run is one set, under the 40-request cap, three times over: nine runs, at most 360 requests, far fewer in
 # practice because code answers many tasks. The key is read from the Keychain through the installed app's helper
@@ -10,13 +11,14 @@
 # POST /api/v1/chat/completions to api.venice.ai. Nothing of his is read or written: the sets' own made-up to-dos,
 # notes and clock, and the stand-in tools.
 set -u
+SETS_WANTED="${*:-J K O}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${OUT:-$HOME/Documents/roamies-reports/e1-venice/$(date +%Y%m%d-%H%M)}"
 mkdir -p "$OUT"
 echo "the daily sets J, K and O on venice, three runs; outputs in $OUT"
 caffeinate -s -i -w $$ &
 for i in 1 2 3; do
-  for S in J K O; do
+  for S in $SETS_WANTED; do
     L="$OUT/run$i-$S.log"
     (cd "$HERE" && ROUTE=venice MODEL=qwen-4-35b-a3b THINK=low MAX=40 SETS=$S OUT="$OUT/run$i" node bench/both.mjs > "$L" 2>&1)
     echo "run $i $S: exit $?"

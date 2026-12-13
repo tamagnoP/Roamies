@@ -107,14 +107,14 @@ try {
   assert.equal(anthropic.bodies.length, 1, '"never mind" went to no model');
   assert.deepEqual(said(from), [], 'nothing said');
 
-  from = await typed('add milk to the list');
+  from = await typed('tell me how the lab looked yesterday'); // round 4, E2: "add milk to the list" is code's own to-do now, with no model asked
   await waitFor((t) => done(t, 2), 20_000, 'a reply with no question');
   await log.settled();
   assert.deepEqual(keeps(from), [], 'no question: nothing kept, nothing to release');
   from = await typed('what should I book today');
   await waitFor((t) => done(t, 3), 20_000, 'asked again');
   await waitFor(() => keeps(from).length === 1, 3000, 'kept again');
-  from = await typed('add bread to the list');
+  from = await typed('tell me how the lab looks today');
   await waitFor((t) => done(t, 4), 20_000, 'something else');
   assert.deepEqual(keeps(from), [false], 'asking something else releases it');
   assert.equal(anthropic.bodies.length, 4, 'and goes to the model');
