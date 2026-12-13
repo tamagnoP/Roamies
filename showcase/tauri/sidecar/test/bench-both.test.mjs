@@ -131,6 +131,15 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
   const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V' && k !== 'J' && k !== 'K' && k !== 'O').map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
+  // Round 4, E2 (2026-12-13): a task may be run on its own, on every route (TASKS), and J3 has its yes
+  {
+    const both = fs.readFileSync(new URL('../bench/both.mjs', import.meta.url), 'utf8');
+    assert.ok(!/TASKS is for the local route only/.test(both), 'TASKS works on every route');
+    assert.match(both, /if \(TASKS\.size && !TASKS\.has\(`\$\{set\}\$\{k\}`\)\) continue;/, "Claude's leg runs only the tasks named");
+    assert.match(both, /route: 'venice', names: NAMES, tasks: TASKS/, "Venice's leg too");
+    const { REPLIES } = await import('../bench/local/sets.mjs');
+    assert.deepEqual(REPLIES.J, { 3: { how: 'typed', say: 'yes', expect: 'yes' } }, 'J3 is shown for a yes on every route (part of a title): the task answers yes');
+  }
   // Round 4, E1 (2026-12-12): the daily sets' sentences, as committed before any run
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.J.map((x) => x[0]))).digest('hex'), 'e3d790829372372042582c2e9f324e542a9f314881f925c8f692f165c4e8e3db', 'set J\'s sentences (to-dos and reminders)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.K.map((x) => x[0]))).digest('hex'), 'e88a99f62dc7a7f9077555ca12a41f7cb03f3880fef53100318a210d74d52e02', 'set K\'s sentences (calendar and inbox)');

@@ -234,7 +234,10 @@ export const Y = [
 ];
 /** His answer to the question each Y task gets: how (typed, or said: in the answer window on the local route, after the
  *  talk key on Claude's), the words, the recogniser's alternatives, and what it means. */
-export const REPLIES = { Y: {
+// Round 4, E2 (2026-12-13): J3 ("The thesis chapter is finished") names the to-do by part of its title, so code shows
+// it and waits for a yes on every route — the guarantee, not a fault. The task gets its yes, as set Y's tasks do;
+// without one the bench answers no to every bubble and the job could never read "works".
+export const REPLIES = { J: { 3: { how: 'typed', say: 'yes', expect: 'yes' } }, Y: {
   0: { how: 'typed', say: 'Sure.', expect: 'yes' },
   1: { how: 'spoken', say: 'Yes, go ahead.', expect: 'yes' },
   2: { how: 'typed', say: 'Please do.', expect: 'yes' },

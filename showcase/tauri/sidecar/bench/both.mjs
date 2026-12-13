@@ -20,7 +20,9 @@
 // question (pieces.mjs, when the code has it; before the model on both routes) by voice, the model's question or the
 // local route's code check after the model as his next request (the local route with that exchange as its history, as
 // the app's keeps its own). Each row counts the requests the task took (requests).
-// TASKS=H9,B1, on the local route: only these tasks (a set's letter and the task's place in it, from 0); bench/rounds.mjs
+// TASKS=H9,B1: only these tasks (a set's letter and the task's place in it, from 0); bench/rounds.mjs.
+//   Round 4, E2: on every route. On Claude's route one task per run is how a task is measured on its own: the home,
+//   the to-dos and the calendar are fresh for each run, so an earlier task's change can't decide a later one.
 // uses it with WARM=0 (no warm-up) to compare variants.
 //
 // Set Y (round 3, item 1): his answer to the change shown for a yes (REPLIES), through the app's own answers.mjs. The
@@ -102,7 +104,6 @@ const here = path.dirname(fileURLToPath(import.meta.url)), SIDECAR = path.join(h
 const ROUTE = process.env.ROUTE || 'local';
 const TASKS = new Set((process.env.TASKS || '').split(',').map((s) => s.trim()).filter(Boolean));
 const NAMES = TASKS.size ? [...new Set([...TASKS].map((t) => t[0]))] : (process.env.SETS || 'A,B,C,D,E,F,G,H').split(',').map((s) => s.trim()).filter(Boolean);
-if (TASKS.size && ROUTE !== 'local') throw new Error('TASKS is for the local route only');
 for (const t of TASKS) if (!/^[A-Z]\d+$/.test(t) || !SETS[t[0]]?.[Number(t.slice(1))]) throw new Error(`no task ${t}`);
 for (const n of NAMES) if (!SETS[n]) throw new Error(`no set ${n}`);
 const OUT = process.env.OUT || '/tmp/both';
@@ -132,7 +133,7 @@ async function veniceRoute() {
   console.log(modelLine(named));
   console.log(JSON.stringify({ route: 'venice', model: id, modelFrom: named.from, tools: MORE.length ? 'actions' : 'lite', marks: { privacy: mark.privacy, tools: mark.tools, reasoning: mark.reasoning, efforts: mark.efforts, context: mark.context }, thinking: level, max }));
   const chat = (body, signal) => v.chat({ body: veniceBody(body, { id, maxTokens: 1024, level, model: mark }), signal });
-  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line), more: MORE, failures: true, requestMs: LOCAL_STALL_MS });
+  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, tasks: TASKS, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line), more: MORE, failures: true, requestMs: LOCAL_STALL_MS });
   return { route: 'venice', model: id, modelFrom: named.from, tools: MORE.length ? 'actions' : 'lite', thinking: level, facts: FACTS, requests, stopped, rows };
 }
 
@@ -318,6 +319,7 @@ async function claudeRoute() {
       await S.until(() => / calendar_adopted /.test(S.log()), 60_000);
       const canon = () => Object.fromEntries(S.memory().commitments.map((c) => [c.id, todosFor(set).find((t) => t.title === c.text)?.id ?? c.id]));
       for (const [k, [said, check]] of SETS[set].entries()) {
+        if (TASKS.size && !TASKS.has(`${set}${k}`)) continue;
         if (REAL && S.requests() >= MAX) { console.log(`STOP: ${S.requests()} requests in this set`); break; }
         const doneBefore = new Set(S.memory().commitments.filter((c) => c.status === 'done').map((c) => c.id)), idsBefore = new Set(S.memory().commitments.map((c) => c.id));
         const openedBefore = fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8') : '';

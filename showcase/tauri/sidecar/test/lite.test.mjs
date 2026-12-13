@@ -361,9 +361,11 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
     ['wake up call at six', 'I will set a reminder for six o\'clock.'],
     ['the mission went well', 'Great, I saved that for you.'],
     ['Remind me about the seminar.', 'Noted.'],
-    ['Add milk to my list.', 'I have added milk.'],
     ['Book the poster.', 'I can book that for you. It is booked.'],
   ]) { const out = await req(said, reply); assert.deepEqual([out.by, out.reply, out.changeClaimed], ['replaced', NOTHING_CHANGED, true], said); }
+  // Round 4, E2: "add <text> to my list" is code's own new to-do now (checks.mjs LIST_FRAME), so there is nothing left
+  // for the model to claim: it is saved, and the model is never asked
+  { const out = await req('Add milk to my list.', ['I have added milk.']); assert.equal(out.by, 'code', 'the to-do is made by code'); }
   // what only the app can say, with no tool: replaced by its own line, as on Claude's route
   let out = await req('hello there', 'Mission Control is open now.');
   assert.deepEqual([out.by, out.reply, out.changeClaimed], ['replaced', 'Mission Control isn\'t open. Say "bring up Mission Control" if you want it.', false], 'the owner, 2026-12-05: logged as no change claimed');

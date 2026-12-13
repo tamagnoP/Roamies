@@ -57,8 +57,14 @@ const ALWAYS_TIME = new Set([...FULL_DAYS, ...MONTH_WORDS.filter((m) => m !== 'm
 const UNIT_WORDS = new Set(['minute', 'minutes', 'min', 'mins', 'hour', 'hours', 'hr', 'hrs', 'day', 'days']);
 const COUNT_WORDS = new Set(['a', 'an', 'half', 'couple', 'few', 'several', ...Object.keys(LEN_NUM)]);
 const isCount = (x) => /^\d+(?:[.:]\d+)?$/.test(x) || COUNT_WORDS.has(x) || HOUR_NAMES.includes(x);
+// Round 4, E2 (2026-12-13): "am" and "pm" say something about time only after a number ("9 am", "half past 9 pm").
+// The verb carries no time at all: "I am done with it", "I am not doing it", "Am I busy on Monday?" were refused on
+// every route before this, by code and before any model (BROKEN 5 and 10).
+const AM_PM = new Set(['am', 'pm']);
+const afterClock = (prev) => /^\d{1,2}(?::\d{2})?$/.test(prev) || HOUR_NAMES.includes(prev) || ['oclock', "o'clock", 'noon', 'midday', 'midnight'].includes(prev);
 function strayAt(w, j) {
   const x = w[j], prev = w[j - 1] ?? '', next = w[j + 1] ?? '';
+  if (AM_PM.has(x)) return afterClock(prev);
   if (ALWAYS_TIME.has(x)) return true;
   if (x === 'may' && (isCount(prev) || isCount(next))) return true;
   if (UNIT_WORDS.has(x)) return isCount(prev) || isCount(w[j - 2] ?? '');
@@ -106,7 +112,7 @@ const NOT_BARE_BEFORE = new Set(['the', 'that', 'this', 'those', 'these', 'which
 export function bareNumber(said, { title = '', now = Date.now(), dayStart = 540, dayEnd = 1080 } = {}) {
   const t = title ? normal(title) : '', text = t && ` ${normal(said)} `.includes(` ${t} `) ? ` ${normal(said)} `.replace(` ${t} `, ' it ').trim() : said;
   const r = readTimes(text, { now, dayStart, dayEnd });
-  if (r.times.length || r.stray.length || r.words.some((x) => UNIT_WORDS.has(x) || ALWAYS_TIME.has(x) || ['am', 'pm', 'oclock', 'o\'clock'].includes(x))) return null;
+  if (r.times.length || r.stray.length || r.words.some((x, i) => UNIT_WORDS.has(x) || (AM_PM.has(x) ? afterClock(r.words[i - 1] ?? '') : ALWAYS_TIME.has(x)) || ['oclock', 'o\'clock'].includes(x))) return null;
   const at = r.words.map((x, i) => ((/^\d{1,2}$/.test(x) || (HOUR_NAMES.includes(x) && x !== 'one')) && !NOT_BARE_BEFORE.has(r.words[i - 1] ?? '') ? i : -1)).filter((i) => i >= 0);
   if (at.length !== 1) return null;
   const x = r.words[at[0]], n = /^\d+$/.test(x) ? +x : HOUR_NAMES.indexOf(x) + 1;
@@ -447,7 +453,14 @@ const POLITE_LEAD = String.raw`(?:(?:please|can you|could you|would you|will you
 const POLITE_TAIL = String.raw`(?:\s+(?:please|thanks|thank you|cheers))*`;
 const frame = (body) => new RegExp(`^${POLITE_LEAD}(?:${body})${POLITE_TAIL}$`, 'u');
 const ADD_FRAME = frame(String.raw`(?:(?:add|new|make|create|put down)(?: a| an| another)? (?:to ?do|todo|task)|to ?do|todo|task)(?: (?:called|for|to|that says|saying))? (?<slot>.+?)`);
-const REMIND_FRAME = frame(String.raw`remind me (?<slot>.+?)`);
+// Round 4, E2: his other wording for a reminder, seen in the daily bench ("give me a nudge at 4 to …", "nudge me …"):
+// the same frame, the same tool, so code makes it itself (BROKEN 9).
+const REMIND_FRAME = [String.raw`remind me (?<slot>.+?)`, String.raw`(?:give me a (?:nudge|shout)|nudge me) (?<slot>.+?)`].map(frame);
+// Round 4, E2 (2026-12-13): "put <text> on my list", "add <text> to my to-do list" (BROKEN 8). The same words A2a
+// keeps code's changes away from (ON_LIST): here they make the new to-do, code's own, never a change to an open one.
+const LIST_FRAME = frame(String.raw`(?:put|add|stick|pop|chuck|throw|pencil) (?<slot>.+?) (?:on|onto|in|into|to) (?:my|the) (?:to ?do |todo |task )?(?:list|lists|to ?dos|todos|tasks)(?<tail>\s+(?:for|by|on|due)\s+.+?)?`);
+/** The text of "put <text> on my list", with nothing after the list but a day he named ("for Thursday"). */
+const listTodo = (t, o) => { const m = LIST_FRAME.exec(t); if (!m) return null; const tail = (m.groups.tail ?? '').trim().replace(/^(?:for|by|on|due)\s+/, ''); return !tail || isDay(tail, o) ? m.groups.slot.trim() : null; };
 const MARK_FRAMES = [
   String.raw`mark (?<slot>.+?) (?:as )?(?:done|finished|complete|completed)`,
   String.raw`(?:tick|check|cross) off (?<slot>.+?)(?: (?:as )?(?:done|finished|complete|completed))?`,
@@ -564,7 +577,7 @@ export function partIn(said, items = []) {
  *  read: it never asks. */
 export const DECIDED = [
   { action: 'remind', tool: 'remember_commitment', words: '"remind me …" (the whole sentence)', test: (t) => !!fit(REMIND_FRAME, t) },
-  { action: 'todo', tool: 'remember_commitment', words: '"add a to-do / new task / to-do: <text>" (the whole sentence, one request)', test: (t) => ONE_REQUEST(fit(ADD_FRAME, t)) },
+  { action: 'todo', tool: 'remember_commitment', words: '"add a to-do / new task / to-do: <text>", "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => ONE_REQUEST(fit(ADD_FRAME, t)) || (!named(c) && ONE_REQUEST(listTodo(t, c))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes
   { action: 'due', tool: 'update_commitment', words: '"is due", "is now due", "due on", "due by", "deadline", "by <day or time>", with an open to-do\'s title in his sentence (or two words of it or more, shown for a yes) and no "remind me" or "add a to-do"',
     test: (t, c) => !!named(c) && (!!c.title || onlyTitleAndTimes(t, namedWords(c), DUE_WORDS, c)) && !/\bremind me\b/.test(t) && !fit(ADD_FRAME, t) && (/\b(?:is|are) (?:now )?due\b|\bdue (?:on|by)\b|\bdeadline\b/.test(t) || c.times.some((x) => x.before === 'by' && x.kind !== 'length')) },
   { action: 'mark', tool: 'update_commitment', status: 'done', words: '"mark <title> (as) done", "tick off <title>", "I\'m done with <title>", "<title> is done", "I\'ve finished <title>" (the whole title, or two words of it or more, shown for a yes)',
@@ -643,7 +656,7 @@ export function reminderByCode(said, { items = [], now = Date.now(), dayStart = 
   if (!p.places?.due || p.places.due.dayOnly) return null;
   const words = withoutTimes(said, { now, dayStart, dayEnd });
   if (words == null) return null;
-  const m = /^(.*?)\bremind me\s+to\s+(.+)$/i.exec(words.replace(/(?:[\s,]+(?:please|thanks|thank you|cheers))+$/i, ''));
+  const m = /^(.*?)\b(?:remind me|give me a (?:nudge|shout)|nudge me)\s+to\s+(.+)$/i.exec(words.replace(/(?:[\s,]+(?:please|thanks|thank you|cheers))+$/i, '')); // E2: his other wording for a reminder
   if (!m || !POLITE.test(nameAside(normal(m[1]) ? `${normal(m[1])} ` : '', name))) return null;
   const text = m[2].replace(/[\s,]+$/, '').trim();
   if (!text || readTimes(text, { now, dayStart, dayEnd }).times.length) return null;
@@ -661,7 +674,10 @@ export function todoByCode(said, { items = [], now = Date.now(), dayStart = 540,
   if (p.ask) return { ask: p.ask };
   const words = withoutTimes(said, { now, dayStart, dayEnd });
   if (words == null) return null;
-  const m = /^(.*?)\b(?:(?:add|new|make|create|put down)(?: a| an| another)? (?:to[- ]?do|todo|task)|to[- ]?do|todo|task)(?:\s+(?:called|for|to|that says|saying))?\s*[:,-]?\s+(.+)$/i.exec(words.replace(/(?:[\s,]+(?:please|thanks|thank you|cheers))+$/i, ''));
+  const plain = words.replace(/(?:[\s,]+(?:please|thanks|thank you|cheers))+$/i, '');
+  // Round 4, E2: "put <text> on my list" and the like (LIST_FRAME): the text is what stands between the verb and the list
+  const onList = /^(.*?)\b(?:put|add|stick|pop|chuck|throw|pencil)\s+(.+?)\s+(?:on|onto|in|into|to)\s+(?:my|the)\s+(?:to[- ]?do\s|todo\s|task\s)?(?:list|lists|to[- ]?dos|todos|tasks)\s*[.!]?$/i.exec(plain);
+  const m = onList ?? /^(.*?)\b(?:(?:add|new|make|create|put down)(?: a| an| another)? (?:to[- ]?do|todo|task)|to[- ]?do|todo|task)(?:\s+(?:called|for|to|that says|saying))?\s*[:,-]?\s+(.+)$/i.exec(plain);
   if (!m || !POLITE.test(nameAside(normal(m[1]) ? `${normal(m[1])} ` : '', name))) return null;
   const text = m[2].replace(/^[\s:,-]+|[\s,;:-]+$/g, '').trim();
   if (!text || readTimes(text, { now, dayStart, dayEnd }).times.length || /\b(?:and then|then|also|after that)\b/i.test(text)) return null;

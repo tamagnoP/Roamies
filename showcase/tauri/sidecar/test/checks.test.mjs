@@ -456,4 +456,48 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.equal(newBlockTitle('figure revisions', 'Block Monday from 10 to 12 for the figure revisions.', o), null, 'no time in the title: as it is');
   assert.equal(newBlockTitle('Friday seminar prep', 'Book an hour for the Friday seminar prep tomorrow at 3.', o), null, 'a day in the title that isn\'t his time');
   assert.equal(newBlockTitle('tomorrow at 4', 'Book half an hour tomorrow at 4.', o), '', 'nothing of it left'); }
+// ---- Round 4, E2 (2026-12-13): the daily jobs, from E1's runs
+// BROKEN 5 and 10: the verb "am" is not the am/pm marker. "I am done with it", "I am not doing it" and
+// "Am I busy on Monday?" were refused on every route, before any model.
+{
+  const items = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
+  const o = { now: NOW, title: '' };
+  assert.deepEqual(readTimes('I am done with it.', { now: NOW }).stray, [], 'the verb is no time word');
+  assert.deepEqual(readTimes('Am I busy on Monday?', { now: NOW }).stray, [], 'nor at the start of a question');
+  assert.deepEqual(readTimes('When am I free tomorrow?', { now: NOW }).stray, []);
+  assert.ok(!placeTimes('mark', 'Drop the grant report draft, I am not doing it.', { ...o, title: 'Grant report draft' }).ask, 'nothing is refused for "am"');
+  assert.ok(!placeTimes('mark', 'I am done with it.', o).ask);
+  assert.deepEqual(placeTimes('show', 'Am I busy on Monday?', o).places, { date: 'monday' }, 'the day as he said it, as every other show does');
+  assert.deepEqual(placeTimes('show', 'When am I free tomorrow?', o).places, { date: 'tomorrow' });
+  // the marker itself still reads, after a number
+  assert.deepEqual(T('Remind me at 9 am to call the lab.'), ['clock:9 am']);
+  assert.deepEqual(T('Book an hour at 4 pm tomorrow.'), ['length:an hour=60', 'clock:4 pm', 'day:tomorrow']);
+  assert.deepEqual(readTimes('Move it to 10am.', { now: NOW }).stray, [], 'joined to the number');
+  assert.deepEqual(placeTimes('remind', 'Remind me at 9 am to call the lab.', o).places.due.ms, at(26, 9), 'tomorrow at 9, the hour past today');
+  // BROKEN 8: "put <text> on my list (for <day>)" is a new to-do code makes itself, on every route
+  const D = (said) => { const d = decideAction(said, { items, now: NOW }); return d ? `${d.action}@${d.tool}` : null; };
+  for (const said of ['Put ordering the slides on my list for Thursday.', 'Add ordering the slides to my to-do list.', 'Stick the ethics form on my list.', 'Pop the reagent order on my to-do list for Friday.']) {
+    assert.equal(D(said), 'todo@remember_commitment', said);
+  }
+  const made = todoByCode('Put ordering the slides on my list for Thursday.', { items, now: NOW });
+  assert.equal(made.text, 'Ordering the slides', 'his own words, the day and the frame taken out');
+  assert.equal(made.due.ms, at(26, 0), 'Thursday');
+  assert.equal(made.due.dayOnly, true);
+  const bare = todoByCode('Stick the ethics form on my list.', { items, now: NOW });
+  assert.equal(bare.text, 'The ethics form');
+  assert.equal(bare.due, null, 'no day said, no day set');
+  // it never changes an open to-do, however near a title looks (A2a's guard still holds)
+  assert.equal(D('Put the budget review on my list for Friday.'), null, 'an open to-do of that name is in the sentence: code decides nothing (A2a), the model\'s call is shown for a yes');
+  assert.equal(D('Put the budget review on my calendar on Friday at 2.'), 'book@schedule_block', 'the calendar is not the list');
+  // BROKEN 9: "give me a nudge" and "nudge me" are reminders, as "remind me" is
+  for (const said of ['Give me a nudge tomorrow at 8 to post the ethics form.', 'Nudge me at 4 to move the cells.', 'Give me a nudge at 4 to move the cells.']) {
+    assert.equal(D(said), 'remind@remember_commitment', said);
+  }
+  const nudge = reminderByCode('Give me a nudge tomorrow at 8 to post the ethics form.', { items, now: NOW });
+  assert.equal(nudge.text, 'post the ethics form');
+  assert.equal(nudge.due.ms, at(26, 8));
+  assert.equal(reminderByCode('Nudge me at 4 to move the cells.', { items, now: NOW }).text, 'move the cells');
+  assert.equal(D('Give me a nudge.'), null, 'no time and no text: the model\'s');
+  assert.equal(D('That was a nudge in the right direction.'), null, 'the word alone is not a request');
+}
 console.log('checks tests passed');
