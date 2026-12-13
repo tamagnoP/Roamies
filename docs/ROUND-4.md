@@ -153,7 +153,7 @@ Stop: compact.
 
 ### E3. Calendar and inbox, by code, on every route
 
-Status: open. Needs E1 reviewed.
+Status: started (2026-12-13, `d3cba07`), waiting on the owner's yes to the apps rule. Old and new side by side: [reports/round-4/E3-wording.md](reports/round-4/E3-wording.md). No code until the yes.
 
 The same for this group. Reads go through Super Productivity's API by code, on every route; a screenshot is never taken to answer a question about his tasks or calendar. Super Productivity closed: Jarvis says so, opens it himself and answers, but only once the apps rule is reworded with the owner's yes (show old and new side by side first, and stop for it): only apps on a list in a setting, Super Productivity alone to start, only when his question needs it, always announced.
 
