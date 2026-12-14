@@ -175,6 +175,10 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
       case 'write_note': { const args = { title: String(a.title ?? ''), content: String(a.content ?? ''), ...(a.append === true ? { append: true } : {}), ...(cleanKind(a.kind) ? { kind: cleanKind(a.kind) } : {}), ...(cleanAbout(a.about) ? { about: cleanAbout(a.about) } : {}), ...(cleanTags(a.tags) ? { tags: cleanTags(a.tags) } : {}) }; return commit(name, args, args.title, async () => changed(await run(name, args, signal))); }
       case 'search_notes': return run(name, { query: String(a.query ?? '') }, signal);
       case 'read_note': return run(name, { title: String(a.title ?? '') }, signal);
+      // Round 4, E4: edit_note shows the change itself and keeps the previous version, so it is run as it is;
+      // link_note adds a line to a note and its to-do's page, so it is shown for a yes like the other changes.
+      case 'edit_note': return run(name, { title: String(a.title ?? ''), ...(Array.isArray(a.changes) ? { changes: a.changes.map((c) => ({ find: String(c?.find ?? ''), replace: String(c?.replace ?? '') })) } : {}), ...(typeof a.text === 'string' ? { text: a.text } : {}) }, signal);
+      case 'link_note': { const args = { title: String(a.title ?? ''), task: String(a.task ?? '') }; return commit(name, args, args.title, async () => changed(await run(name, args, signal))); }
       case 'read_daily': try { return { ok: true, text: String(await readDaily() ?? '') || 'Today\'s daily note is empty.' }; } catch (e) { return fail(e); }
       case 'open': { const args = { target: String(a.app ?? '') }; return commit(name, args, args.target, async () => changed(await run(name, args, signal))); }
       default: return { ok: false, text: `No tool ${name}.` };
