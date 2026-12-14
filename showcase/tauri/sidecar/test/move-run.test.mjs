@@ -152,8 +152,8 @@ try {
   for (const [from, to] of same) assert.equal(after[to], beforeMove[from], `${from} → ${to}, the same bytes`);
   const moved = Object.keys(beforeMove).filter((p) => /^(Documents\/roamies-(pi|vault)|\.gg\/sidekick)(\/|\.|-|$)/.test(p) && beforeMove[p] !== 'd' && !/\.DS_Store$|settings(\.default)?\.json$/.test(p));
   assert.equal(moved.filter((p) => !Object.values(after).includes(beforeMove[p])).length, 0, 'every file of his is somewhere in ~/Roamies, the same bytes');
-  // the settings: the 8 files, each setting's value as his file had it, the old places given their new one
-  assert.deepEqual(fs.readdirSync(path.join(home, 'Roamies', 'settings')).sort(), ['day.json', 'limits.json', 'measuring.json', 'models.json', 'pi.json', 'privacy.json', 'voice-and-persona.json'].concat(['listening.json']).sort());
+  // the settings: the 9 files (round 4, E3 added apps.json), each setting's value as his file had it, the old places given their new one
+  assert.deepEqual(fs.readdirSync(path.join(home, 'Roamies', 'settings')).sort(), ['day.json', 'limits.json', 'measuring.json', 'models.json', 'pi.json', 'privacy.json', 'voice-and-persona.json'].concat(['listening.json', 'apps.json']).sort());
   const now = readSettings(home), want = { ...oldSettings, project: '~/Roamies/pi/workspace', projects: ['~/Roamies/pi/workspace', '~/Projects/thesis'], vault: '~/Roamies/vault', readOnly: ['~/Roamies/vault/Daily'] };
   assert.deepEqual(now, want, 'each setting with its value; only the places changed');
   for (const f of fs.readdirSync(path.join(home, 'Roamies', 'settings'))) assert.equal(fs.statSync(path.join(home, 'Roamies', 'settings', f)).mode & 0o777, 0o600);

@@ -153,7 +153,7 @@ Stop: compact.
 
 ### E3. Calendar and inbox, by code, on every route
 
-Status: started (2026-12-13, `2006b29`); the apps rule has his yes (wording in `CLAUDE.md` guarantee 2; the side by side is [reports/round-4/E3-wording.md](reports/round-4/E3-wording.md)). Building.
+Status: done (2026-12-13, `97f8cb2`). Report: [reports/round-4/E3.md](reports/round-4/E3.md); the apps rule's wording, with his yes, is [reports/round-4/E3-wording.md](reports/round-4/E3-wording.md). Set K (21 tasks now) reads 21 of 21 on the local model and 20 of 21 on Opus 5.5, three runs out of three; nothing worse (local 179 → 189 of 204, Claude 171 → 173 of 183). `read_app` reads the inbox, the matrix, the projects, the tags and says plainly that its API gives no boards; a screenshot for a task question is refused; Super Productivity is opened to be read and said (`settings/apps.json`). Venice is his (`bench/venice-daily.sh K`). The changes there, each with its grade, are at the end of the report, for his decision.
 
 The same for this group. Reads go through Super Productivity's API by code, on every route; a screenshot is never taken to answer a question about his tasks or calendar. Super Productivity closed: Jarvis says so, opens it himself and answers, but only once the apps rule is reworded with the owner's yes (show old and new side by side first, and stop for it): only apps on a list in a setting, Super Productivity alone to start, only when his question needs it, always announced.
 
