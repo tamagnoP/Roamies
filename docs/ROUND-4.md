@@ -169,7 +169,8 @@ Stop: owner's yes for the wording (given 2026-12-13), then compact.
 
 ### E4. Notes in the vault, on every route
 
-Status: open. Needs E1 reviewed, and A2a merged.
+Status: started (2026-12-14, `69a3933`): the header's form is proposed and waits for the chat's review.
+Form: [reports/round-4/E4-header.md](reports/round-4/E4-header.md). No code written.
 
 The same for this group: taking, adding to, reading, searching and changing a note work on all three routes, under guarantee 2 and the notes rule of A2a (read for Claude or Venice only when his words ask).
 
