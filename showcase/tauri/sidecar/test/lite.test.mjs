@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { NOTHING_CHANGED, ONE_AT_A_TIME, createRequestCheck } from '../checks.mjs';
-import { LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, actionCall, createLiteRunner, dayReply, liteBody, matrixReply, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
+import { LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, actionCall, createLiteRunner, dayReply, liteBody, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -158,10 +158,11 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   const out4 = await liteRequest({ chat: g2.chat, run: async () => ({ ok: true, text: 'Thursday 27 November:\n09:00 to 10:00 (60 min): Lab meeting [m1]\n10:30 to 11:00: taken by a task of their own in Super Productivity' }), name: 'Office', model: 'm', said: 'What\'s on Thursday?', state: state1 });
   assert.deepEqual([out4.by, out4.reply, g2.bodies.length, out4.calls], ['code', 'Thursday 27 November: 09:00 to 10:00, Lab meeting; 10:30 to 11:00, taken by a task of their own in Super Productivity.', 0, [{ name: 'show_day', args: {}, ok: true, by: 'code' }]]);
   assert.equal(dayReply('Nothing is on the calendar Friday 28 November.'), 'Nothing is on the calendar Friday 28 November.');
-  // the owner, 2026-12-05: the matrix asked in so many words: show_matrix by code, the five boxes counted, no model, no offer
+  // the owner, 2026-12-14: one source for the matrix — the tags in Super Productivity. The matrix asked in so many
+  // words is read_app what=matrix, by code, its line code's own; show_matrix is retired.
   const mx = fake([{ content: 'I can sort them for you.' }]), ran = [];
-  const outM = await liteRequest({ chat: mx.chat, run: async (n, a) => { ran.push(n); return { ok: true, text: 'Urgent and important: 2\nImportant, not urgent: 1\nUrgent, not important: 0\nNeither urgent nor important: 3\nEvery to-do is sorted.\nTitles: list_commitments with quadrant, when they ask.' }; }, name: 'Office', model: 'm', said: 'How do my to-dos sort in the matrix?', state: state1 });
-  assert.deepEqual([outM.by, outM.reply, mx.bodies.length, ran], ['code', 'In the matrix: 2 urgent and important, 1 important but not urgent, 0 urgent but not important, 3 neither, and 0 not sorted yet.', 0, ['show_matrix']]);
+  const outM = await liteRequest({ chat: mx.chat, run: async (n, a) => { ran.push([n, a]); return { ok: true, text: 'In Super Productivity — Urgent and important: 2; important, not urgent: 1; urgent, not important: 0; neither: 3.' }; }, name: 'Office', model: 'm', said: 'How do my to-dos sort in the matrix?', state: state1 });
+  assert.deepEqual([outM.by, outM.reply, mx.bodies.length, ran], ['code', 'In Super Productivity — Urgent and important: 2; important, not urgent: 1; urgent, not important: 0; neither: 3.', 0, [['read_app', { what: 'matrix' }]]]);
   // Round 4, E3 (the owner, 2026-12-13): what is kept in Super Productivity, read by code on every route — the tool
   // is read_app, its line is code's own, and no model is asked.
   const ap = fake([{ content: 'I can look that up.' }]), apRan = [];
@@ -171,8 +172,6 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   const ap2 = fake([{ content: 'x' }]), apRan2 = [];
   const outA2 = await liteRequest({ chat: ap2.chat, run: async (n, a) => { apRan2.push([n, a]); return { ok: true, text: 'Thesis: 3 open, Grant report draft, Thesis chapter 2, Budget review.' }; }, name: 'Office', model: 'm', said: 'What tasks are in my thesis project?', state: state1 });
   assert.deepEqual([outA2.by, apRan2, ap2.bodies.length], ['code', [['read_app', { what: 'project', name: 'thesis' }]], 0]);
-  assert.equal(matrixReply('There are no open to-dos to sort.'), 'There are no open to-dos to sort.');
-  assert.equal(matrixReply('Urgent and important: 1\nImportant, not urgent: 0\nUrgent, not important: 0\nNeither urgent nor important: 0\nNot sorted yet: 5\nTitles: list_commitments with quadrant, when they ask.\nThe sync with Super Productivity is late.'), 'In the matrix: 1 urgent and important, 0 important but not urgent, 0 urgent but not important, 0 neither, and 5 not sorted yet.');
   assert.equal(dayReply('Friday 28 November:\n09:00 to 10:00 (60 min): Lab meeting [m1]\nThe sync with Super Productivity is late.'), 'Friday 28 November: 09:00 to 10:00, Lab meeting. The sync with Super Productivity is late.');
   // an empty answer after a read the model chose: the result itself, without its ids
   const h = fake([{ calls: [['show_day', {}]] }, { content: '' }]);

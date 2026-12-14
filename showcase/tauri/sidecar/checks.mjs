@@ -510,7 +510,8 @@ const SHOW_FRAMES = [
   String.raw`(?:have i got|do i have) anything(?: (?:on|for))? (?<slot>.+?)`,
 ].map(frame);
 // The owner, 2026-12-05: how the to-dos sort in the Eisenhower matrix, asked in so many words (the whole sentence):
-// answered by code from show_matrix, the count in each of the five boxes, no model and no offer.
+// answered by code. Round 4, E3 (the owner, 2026-12-14): from one source, the tags in Super Productivity, read now
+// (read_app what=matrix); show_matrix, which counted Roamies' mirror, is retired.
 const MATRIX_THING = String.raw`(?:the |my )?(?:eisenhower )?matrix`;
 const MATRIX_FRAMES = [
   String.raw`how (?:do|are|would|will|did) (?:my|the|all my) (?:to dos|todos|to do list|tasks|list|open to dos) (?:sort|sorted|fall|fit|look|break down|split|spread)(?: out| up)? (?:in|into|across|on|over) ${MATRIX_THING}`,
@@ -584,8 +585,10 @@ export function partIn(said, items = []) {
 // Round 4, E3 (the owner, 2026-12-13): what is kept in Super Productivity, asked for in his own words. Code reads it
 // from the app on every route; nothing is ever answered from a screenshot. A project is named only when his sentence
 // says "project", so his project folders (pi's) are never meant.
-const APP_ASKS = /\b(?:what|whats|which|show|read|tell|list|how many|anything|is there|have i got|do i have|give)\b/;
+const APP_ASKS = /\b(?:what|whats|which|show|read|tell|list|how many|how (?:do|are|is|does|did|will|would)|hows|anything|is there|have i got|do i have|give)\b/;
 const APP_FRAMES = [
+  // round 4, E3 (the owner, 2026-12-14): the matrix is one of the app's reads now, from its own two tags
+  { what: 'matrix', re: new RegExp(MATRIX_FRAMES.map((f) => f.source).join('|'), 'i') },
   { what: 'inbox', re: /\binbox\b/ },
   { what: 'boards', re: /\b(?:kanban|board|boards)\b/ },
   { what: 'tags', re: /\btags?\b/ },
@@ -622,7 +625,6 @@ export const DECIDED = [
   { action: 'note', tool: 'write_note', words: '"note down / make a note / jot down <text>" (the whole sentence, one request)', test: (t) => ONE_REQUEST(fit(NOTE_FRAME, t)) },
   { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one to three words', test: (t) => !!fit(OPEN_FRAME, t) },
   { action: 'read', tool: 'read_file', words: '"read <file name>": the whole sentence, a name with an extension ("segment.py", "segment dot py") or "the <name> file" (feature 14)', test: (t, c) => !!fileAsked(c.said, c.name) },
-  { action: 'matrix', tool: 'show_matrix', words: '"how do my to-dos sort in the matrix", "show me the matrix", "what does my matrix look like", "how many to-dos in each quadrant" (the whole sentence; the owner, 2026-12-05)', test: (t) => MATRIX_FRAMES.some((f) => f.test(t)) },
   { action: 'app', tool: 'read_app', words: '"what is in my inbox", "which projects do I have", "what tasks are in my thesis project", "what tags do I use", "what is on my kanban board" (the whole sentence; round 4, E3)', test: (t) => !!appAsked(t) },
   { action: 'show', tool: 'show_day', words: '"what\'s on <day>", "what have I got on <day>", "show me <day>" (the whole sentence, a day and nothing else)', test: (t, c) => { const d = fit(SHOW_FRAMES, t); return !!d && isDay(d, c); } },
 ];

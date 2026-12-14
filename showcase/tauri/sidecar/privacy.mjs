@@ -58,7 +58,7 @@ export function privateCount(todos, notes) {
 // Feature 23 (2026-11-26): after a Claude reply that was given a list or a count of the to-dos while private ones were
 // left out, the app adds one line of its own; Claude is never asked to say it. Given: one of these tools ran in that
 // request, or the reply itself counts to-dos or reminders (it had the outline, whose numbers leave private ones out).
-export const TODO_LIST_TOOLS = new Set(['list_commitments', 'show_day', 'plan_day', 'show_matrix']);
+export const TODO_LIST_TOOLS = new Set(['list_commitments', 'show_day', 'plan_day', 'read_app']);
 const COUNTED = /\b(?:\d+|no|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a few|several)\s+(?:[a-z]+\s+){0,2}(?:to-?dos?|reminders?)\b/i;
 /** Whether a Claude request gave a list or a count of the to-dos: tools (the names it called), reply (its text). */
 export const listedTodos = (tools = [], reply = '') => tools.some((t) => TODO_LIST_TOOLS.has(t)) || COUNTED.test(String(reply ?? ''));

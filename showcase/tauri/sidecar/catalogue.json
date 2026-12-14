@@ -418,19 +418,6 @@
       "short": null
     },
     {
-      "name": "show_matrix",
-      "kind": "tool",
-      "does": "Shows the to-dos by urgent and important.",
-      "needs": [
-        "nothing"
-      ],
-      "meaning": null,
-      "byCode": "alone",
-      "group": null,
-      "full": "How many open to-dos are in each Eisenhower quadrant, and how many are unsorted; no titles. Say the numbers briefly; the details are there if they ask (list_commitments with quadrant).",
-      "short": null
-    },
-    {
       "name": "read_app",
       "kind": "tool",
       "does": "Reads what is kept in Super Productivity.",

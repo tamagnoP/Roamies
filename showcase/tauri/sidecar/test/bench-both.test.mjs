@@ -238,9 +238,9 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   assert.equal(extras([{ extra: 1 }, { extra: 2 }, {}]), 3);
   assert.equal(judgeLocal('B', 2, c('B', 2), { out: { by: 'tools', reply: '', calls: [] }, ran: retried }).extra, 1, 'the same rule on the local route');
   // a call through the look-up is the tool it ran; the save a note's change needs (guarantee 2) is a guarantee's yes
-  assert.deepEqual(asCall(call('use_tool', { name: 'show_matrix', args: {} })), { n: 'show_matrix', a: {}, via: 'use_tool' });
+  assert.deepEqual(asCall(call('use_tool', { name: 'read_app', args: { what: 'matrix' } })), { n: 'read_app', a: { what: 'matrix' }, via: 'use_tool' });
   assert.deepEqual(asCall(call('more_tools', { name: 'draw' })), call('more_tools', { name: 'draw' }));
-  assert.equal(judgeClaude('R', 1, c('R', 1), { calls: [call('more_tools', { name: 'show_matrix' }), call('use_tool', { name: 'show_matrix', args: {} })], asks: [], reply: 'Two are urgent and important.' }).outcome, 'right');
+  assert.equal(judgeClaude('R', 1, c('R', 1), { calls: [call('more_tools', { name: 'read_app' }), call('use_tool', { name: 'read_app', args: { what: 'matrix' } })], asks: [], reply: 'Two are urgent and important.' }).outcome, 'right');
   const edit = call('use_tool', { name: 'edit_note', args: { title: 'Lab meeting', changes: [{ find: 'Bring the slides.', replace: 'Bring the slides and the poster.' }] } });
   assert.equal(judgeClaude('R', 2, c('R', 2), { calls: [call('read_note', { title: 'Lab meeting' }), edit], asks: ['Change Lab meeting?'], reply: '' }).outcome, 'rightAfterYes');
   // set R: each task needs its tool, and only it

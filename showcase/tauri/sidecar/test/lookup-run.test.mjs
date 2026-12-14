@@ -175,7 +175,7 @@ try {
   tell({ type: 'mission_open', page: 'systems', tab: 'tools' }); await log.settled(); // round 3, item 5: Systems → Tools
   const tp = out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.tab === 'tools').at(-1)?.msg.page;
   assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[0].v, /^28 tools, about [\d,]+ tokens$/);
-  assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[1].v, /^20 tools, about [\d,]+ tokens$/); // round 4, E3: read_app joined the core set
+  assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[1].v, /^19 tools, about [\d,]+ tokens$/); // round 4, E3: read_app in, show_matrix retired
   // ---- a title where an id is expected (the owner's 2b): one open to-do with it, taken; two, or a private one, not
   const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8')).commitments;
   from = await typed('mark it done by title');

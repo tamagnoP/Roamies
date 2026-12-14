@@ -4,7 +4,7 @@
 // use_tool runs the same tool object a direct call would run (gateTools, the safety checks, the masking, the one-call
 // ending all wrap it already) after the same argument check (its zod schema). The sidecar shows, logs and counts the
 // call under the inner tool's name (innerCall), so the claims check, onecall.mjs and the catalogue's counts see
-// show_matrix, never use_tool. The split is made once per conversation, so the tool list never changes during one.
+// set_priority, never use_tool. The split is made once per conversation, so the tool list never changes during one.
 import { ZodError, prettifyError, z } from 'zod';
 import { fullOf } from './describe.mjs';
 import { stripNulls } from './lean.mjs';

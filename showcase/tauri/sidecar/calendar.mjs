@@ -1260,19 +1260,6 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
         return settle(pre, `Sorted ${proposals.length} to-do${proposals.length === 1 ? '' : 's'}.`);
       },
     },
-    {
-      name: 'show_matrix',
-      description: 'The Eisenhower matrix of their open to-dos, in numbers: how many are in each of the four quadrants, and how many are not sorted yet. It names no to-do. Say the numbers briefly; the details are there if they ask: the to-dos of one quadrant come from list_commitments with quadrant, when they ask for them.',
-      parameters: z.object({}),
-      execute: async () => {
-        const pre = await mirrored();
-        const all = await sortable();
-        if (!all.length) return ['There are no open to-dos to sort.', pre].filter(Boolean).join('\n');
-        const parts = QUADRANTS.map(([name, u, i]) => `${name}: ${all.filter((x) => x.sorted && x.urgent === u && x.important === i).length}`);
-        const unsorted = all.filter((x) => !x.sorted).length;
-        return [...parts, unsorted ? `Not sorted yet: ${unsorted}` : 'Every to-do is sorted.', 'Titles: list_commitments with quadrant, when they ask.', pre].filter(Boolean).join('\n');
-      },
-    },
   ];
 
   // ---- what the model is given of the to-do list (2026-11-19): an outline with each request, never the list.

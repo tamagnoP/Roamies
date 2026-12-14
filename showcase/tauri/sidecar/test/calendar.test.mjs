@@ -660,14 +660,12 @@ assert.deepEqual([linkOf(m2).local.urgent, linkOf(m2).local.important], [true, f
 app.tasks.get(linkOf(m2).task).tagIds = []; await cal.sync('timer');
 assert.deepEqual([linkOf(m2).local.urgent, linkOf(m2).local.important], [false, false]);
 
-// ---- the matrix read back: four quadrants, and what isn't sorted yet
+// ---- round 4, E3 (the owner, 2026-12-14): one source for the matrix — the tags in Super Productivity, read by
+// read_app. show_matrix is retired: no tool of that name is given to any route.
 await T('set_priority').execute({ todo: m5.id, urgent: true });
-out = await T('show_matrix').execute({});
-// (2026-11-19: show_matrix gives numbers and names no to-do; a quadrant's to-dos come from list_commitments)
-const rows = out.split('\n');
-assert.equal(rows.length, 6);
-assert.match(out, /^Urgent and important: 1\nImportant, not urgent: 1\nUrgent, not important: 1\nNeither urgent nor important: \d+\nNot sorted yet: \d+\nTitles: list_commitments with quadrant, when they ask\.$/);
-assert.ok(!/Matrix:|Answer Ana|\[c\d+\]/.test(out), 'no title and no id');
+assert.equal(T('show_matrix'), undefined, 'show_matrix is retired');
+out = await T('read_app').execute({ what: 'matrix' });
+assert.match(out, /^In Super Productivity — Urgent and important: \d+; important, not urgent: \d+; urgent, not important: \d+; neither: \d+\.$/);
 const Q4 = async (quadrant) => (await tool('list_commitments').execute({ quadrant })).split('\n');
 assert.deepEqual(await Q4('urgent_important'), ['1 open to-do urgent and important:', (await Q4('urgent_important'))[1]]); assert.match((await Q4('urgent_important'))[1], new RegExp(`^- ${mail.id}: Answer Ana today .*\\(on the calendar `), '(made so in the app, earlier)');
 assert.match((await Q4('important'))[1], new RegExp(`^- ${m1.id}: Matrix: grant report.* \\(on the calendar `));
@@ -713,8 +711,7 @@ assert.deepEqual(booked, [{ todo: m3.id, title: 'Matrix: reply to editor' }]); a
 assert.deepEqual(logged.filter((l) => l.kind === 'calendar_offer').map((l) => l.data), [{ yes: false }, { yes: true }], 'the log has the answer, never a title');
 // it no longer stands once the to-do has a block, isn't urgent and important any more, or is done: nothing is asked
 askedFull.length = 0; assert.equal(await cal.askOffer({ todo: m1.id }), null, 'one that has a block'); assert.equal(await cal.askOffer({ todo: 'nope' }), null); assert.equal(askedFull.length, 0);
-out = await T('show_matrix').execute({});
-assert.deepEqual(cal.takeHeld().offers, [], 'not offered a second time'); assert.equal(out.split('\n')[0], 'Urgent and important: 2'); assert.ok((await Q4('urgent_important')).some((l) => l.includes('Matrix: reply to editor'))); assert.match(await tool('list_commitments').execute({ quadrant: 'unsorted', words: 'matrix' }), /^No open to-do is /, 'none of them is unsorted now');
+assert.deepEqual(cal.takeHeld().offers, [], 'not offered a second time'); assert.ok((await Q4('urgent_important')).some((l) => l.includes('Matrix: reply to editor'))); assert.match(await tool('list_commitments').execute({ quadrant: 'unsorted', words: 'matrix' }), /^No open to-do is /, 'none of them is unsorted now');
 await cal.sync('timer'); await T('set_priority').execute({ todo: m3.id, urgent: false }); assert.deepEqual(await cal.resume.offer(qo), { done: true }, 'no longer urgent and important: the kept question is cleared without a word'); out = await T('set_priority').execute({ todo: m3.id, urgent: true });
 assert.equal(out, '"Matrix: reply to editor": urgent and important.', 'nor when it becomes urgent and important again');
 out = await T('set_priority').execute({ todo: m1.id, urgent: true });
@@ -1186,7 +1183,7 @@ assert.deepEqual(tagsOf(m4), ['EM_IMPORTANT']);
 
 // ---- over everything so far: the only tags Roamies ever adds are the two matrix tags
 for (const w of writes().filter((q) => q.body && 'tagIds' in q.body)) assert.ok(w.body.tagIds.every((id) => ['EM_URGENT', 'EM_IMPORTANT', 'PERSONAL', 'KANBAN_IN_PROGRESS'].includes(id)), JSON.stringify(w.body));
-for (const n of ['set_priority', 'sort_tasks', 'show_matrix']) assert.ok(codeReference().tools.allowedWhilePiWorks.includes(n), n);
+for (const n of ['set_priority', 'sort_tasks', 'read_app']) assert.ok(codeReference().tools.allowedWhilePiWorks.includes(n), n);
 
 // ---- 14b. a sync that fails says what failed, in plain words, with the app's own reason
 {

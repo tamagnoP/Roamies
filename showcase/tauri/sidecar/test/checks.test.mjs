@@ -225,9 +225,9 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 {
   const OPEN = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
   const D = (s) => { const d = decideAction(s, { items: OPEN, now: NOW }); return d ? `${d.action}${d.status ? `:${d.status}` : ''}${d.title ? `@${d.title.id}` : ''}` : null; };
-  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'change', 'note', 'open', 'read', 'matrix', 'app', 'show']); // round 4, E3: 'app' reads what is kept in Super Productivity
+  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'change', 'note', 'open', 'read', 'app', 'show']); // round 4, E3, with his yes of 2026-12-14: 'app' reads what is kept in Super Productivity, the matrix among it; show_matrix is retired
   // the owner, 2026-12-05: the matrix asked in so many words, by code; sorting into it, or the matrix with more, is not
-  for (const [said, want] of [['How do my to-dos sort in the matrix?', 'matrix'], ['show me the matrix', 'matrix'], ['What does my Eisenhower matrix look like?', 'matrix'], ['how many to-dos in each quadrant', 'matrix'], ['how are my tasks sorted in the matrix', 'matrix'],
+  for (const [said, want] of [['How do my to-dos sort in the matrix?', 'app'], ['show me the matrix', 'app'], ['What does my Eisenhower matrix look like?', 'app'], ['how many to-dos in each quadrant', 'app'], ['how are my tasks sorted in the matrix', 'app'],
     ['show my list and the matrix', null], ['sort my to-dos into the matrix', null], ['put Budget review in the matrix', null]]) assert.equal(D(said), want, said);
   for (const [said, want] of [
     // remind: the sentence starts with "remind me" (polite words aside)
@@ -528,8 +528,12 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.deepEqual(app('What tags do I use in Super Productivity?'), { what: 'tags', name: '' });
   assert.deepEqual(app('What is on my kanban board?'), { what: 'boards', name: '' });
   assert.deepEqual(app('Show me my boards in Super Productivity.'), { what: 'boards', name: '' });
-  // the matrix stays its own action, and is read from the app (BROKEN 25: never from a screenshot)
-  assert.equal(decideAction('Show me the matrix.', O3)?.action, 'matrix');
+  // the owner, 2026-12-14: one source for the matrix — the tags in Super Productivity, read now, so every matrix
+  // question is a read of the app (show_matrix, over Roamies' mirror, is retired)
+  assert.deepEqual(app('Show me the matrix.'), { what: 'matrix', name: '' });
+  assert.deepEqual(app('How do my to-dos sort in the matrix?'), { what: 'matrix', name: '' });
+  assert.deepEqual(app('how many to-dos in each quadrant'), { what: 'matrix', name: '' });
+  assert.equal(app('sort my to-dos into the matrix'), null, 'sorting into it is not a read');
   // not a read of the app: his project folder, a note, a to-do
   assert.equal(app('Read me the thesis project file.'), null);
   assert.equal(app('Add a to-do: order the reagents.'), null);

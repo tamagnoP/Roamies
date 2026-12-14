@@ -35,7 +35,7 @@ assert.deepEqual(leanSchema(z.object({ n: z.number().int(), s: z.string().max(5)
 
 // Our own tools' descriptions (the shorter words, SHORT, until round 2, item 3; now the catalogue's full forms): the rules
 // code doesn't enforce are still in them.
-const NAMES = ['forget_fact', 'remember_commitment', 'update_commitment', 'list_commitments', 'write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'schedule_block', 'move_block', 'unschedule_block', 'show_day', 'plan_day', 'set_priority', 'sort_tasks', 'show_matrix', 'sync_todos', 'show_pending', 'item_dealt_with', 'ask_pi', 'stop_pi', 'switch_project'];
+const NAMES = ['forget_fact', 'remember_commitment', 'update_commitment', 'list_commitments', 'write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'schedule_block', 'move_block', 'unschedule_block', 'show_day', 'plan_day', 'set_priority', 'sort_tasks', 'sync_todos', 'show_pending', 'item_dealt_with', 'ask_pi', 'stop_pi', 'switch_project'];
 const S = Object.fromEntries(NAMES.map((n) => [n, fullOf(n, { u: 'Test', titlesShown: 10 })]));
 for (const n of NAMES) assert.ok(typeof S[n] === 'string', `${n}: in the catalogue`);
 for (const [n, d] of Object.entries(S)) assert.ok(d.length < 1500, `${n} stays short`);
@@ -51,8 +51,6 @@ for (const [n, must] of [
 ]) for (const m of must) assert.ok(S[n].includes(m), `${n} keeps "${m}"`);
 // The owner, 2026-11-29: the to-do list's outline no longer has the model offer the details (it worked against the persona's rule on questions).
 assert.ok(S.list_commitments.includes('say it first when they ask what is open; the details are there if they ask.') && !S.list_commitments.includes('offer details'));
-// The owner, 2026-11-30 (Q5): show_matrix too, in its description and its short form.
-assert.ok(S.show_matrix.includes('the details are there if they ask') && !/offer (the )?details/.test(S.show_matrix));
 // Applied by name: the files that define the tools don't change.
 for (const f of ['tools.mjs', 'calendar.mjs', 'notes.mjs', 'flow.mjs', 'handover.mjs', 'pi.mjs']) assert.ok(!fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('lean.mjs'), `${f} doesn't use lean.mjs`);
 console.log('lean tests passed');

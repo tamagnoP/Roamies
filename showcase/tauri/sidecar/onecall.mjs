@@ -67,15 +67,6 @@ export const LINES = {
     const m = /^"(.+)": (urgent and important|important, not urgent|urgent, not important|neither urgent nor important)\.$/.exec(r);
     return m && one(r) ? `${q(m[1])} is ${m[2]}.` : null;
   },
-  show_matrix: (a, r) => {
-    if (r === 'There are no open to-dos to sort.') return 'There are no open to-dos to sort.';
-    const lines = String(r).split('\n'), names = ['Urgent and important', 'Important, not urgent', 'Urgent, not important', 'Neither urgent nor important'];
-    if (lines.length !== 6 || lines[5] !== 'Titles: list_commitments with quadrant, when they ask.') return null;
-    const n = names.map((name, i) => { const m = new RegExp(`^${name}: (\\d+)$`).exec(lines[i]); return m ? +m[1] : null; });
-    const u = /^Not sorted yet: (\d+)$/.exec(lines[4]);
-    if (n.includes(null) || (!u && lines[4] !== 'Every to-do is sorted.')) return null;
-    return `${n[0]} urgent and important, ${n[1]} important but not urgent, ${n[2]} urgent but not important, ${n[3]} neither. ${u ? `${u[1]} not sorted yet.` : 'Every to-do is sorted.'}`;
-  },
   show_pending: (a, r) => {
     if (r === 'No question is waiting for an answer.') return 'Nothing is waiting for your answer.';
     const [head, ...rest] = String(r).split('\n'), m = /^(\d+) questions? (?:is|are) waiting for an answer, oldest first:$/.exec(head);

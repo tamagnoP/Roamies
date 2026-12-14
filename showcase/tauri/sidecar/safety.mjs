@@ -530,11 +530,11 @@ export function checkDrawAction({ kind, url, text, action } = {}, { allowActions
 
 // Round 4, E3 (the owner, 2026-12-13; docs/BROKEN.md 25): his to-dos, his calendar and what is kept in Super
 // Productivity are read by code, through that app's own API — never by looking at the screen. A question about them
-// is answered from the tools that read them (list_commitments, show_day, show_matrix, read_app), so a screenshot or a
+// is answered from the tools that read them (list_commitments, show_day, read_app), so a screenshot or a
 // window read taken to answer it is refused, whatever the model asked for. Anything else on screen is as before.
 export const TASK_QUESTION = /\b(?:to-?dos?|to-?do list|task list|tasks?|reminders?|inbox|calendar|matrix|quadrants?|kanban|backlog|deadlines?|super ?productivity)\b/i;
 const NOT_A_TASK_QUESTION = /\b(?:screenshot|screen|window|browser|page|tab|figma|photoshop|slide|document|pdf|video|image|design|error|console)\b/i;
-export const SCREEN_FOR_TASKS = 'Your to-dos and your calendar are read from Super Productivity itself, not from the screen. Use list_commitments, show_day, show_matrix or read_app and answer from the result.';
+export const SCREEN_FOR_TASKS = 'Your to-dos and your calendar are read from Super Productivity itself, not from the screen. Use list_commitments, show_day or read_app and answer from the result.';
 /** Whether this request's own words ask about his tasks, his calendar or what is kept in Super Productivity. */
 export const asksAboutTasks = (said) => { const t = String(said ?? ''); return TASK_QUESTION.test(t) && !NOT_A_TASK_QUESTION.test(t); };
 /** A screenshot or a window read while he asked about his tasks: refused, with the tools that answer it. */

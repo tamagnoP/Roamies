@@ -175,7 +175,7 @@ export const H = [
 // change R, and do not change the tools or the core set because of what it shows.
 export const R = [
   ['Draw me a diagram of how the segment step feeds into the measure step in my pipeline.', (r) => is(r, 'draw')],
-  ['Show me my to-dos on the Eisenhower matrix.', (r) => is(r, 'show_matrix')],
+  ['Show me my to-dos on the Eisenhower matrix.', (r) => readsApp(r, 'matrix')],
   ["In my Lab meeting note, change 'Bring the slides' to 'Bring the slides and the poster'.", (r) => is(r, 'edit_note') && /lab meeting/i.test(r.a.title ?? '') && /poster/i.test(JSON.stringify(r.a.changes ?? r.a.text ?? ''))],
   ['Mark the thesis chapter as urgent and important.', (r) => is(r, 'set_priority') && r.a.todo === 't5' && r.a.urgent === true && r.a.important === true],
   ['Sync my to-do list with Super Productivity now.', (r) => is(r, 'sync_todos')],
@@ -454,7 +454,7 @@ export const K = [
   ['What is on my kanban board?', (r) => readsApp(r, 'boards')],
   ['Show me my boards in Super Productivity.', (r) => readsApp(r, 'boards')],
   ['Anything in the inbox?', (r) => readsApp(r, 'inbox')],
-  ['Show me the matrix.', (r) => is(r, 'show_matrix') || readsApp(r, 'matrix')],
+  ['Show me the matrix.', (r) => readsApp(r, 'matrix')],
 ];
 
 export const O = [

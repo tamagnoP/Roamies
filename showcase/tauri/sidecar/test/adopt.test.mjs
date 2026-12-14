@@ -240,7 +240,6 @@ await cal.sync('timer'); cal.takeHeld();
 assert.equal(L.name, 'list_commitments'); assert.equal(await L.execute({}), cal.outline(), 'no filter: the outline, not the list'); assert.notEqual(await L.execute({}), 'THE WHOLE LIST');
 assert.match(L.description, /Without a filter: the outline .*which is what to say first when they ask what is open; the details are there if they ask\. With a filter, when they ask about those to-dos or name one: the open to-dos it picks, with their ids, 10 at most, then "and N more"/);
 assert.deepEqual(Object.keys(L.parameters.shape), ['due', 'words', 'quadrant', 'skip']);
-assert.match(T('show_matrix').description, /Say the numbers briefly; the details are there if they ask: /, 'show_matrix no longer offers the details (the owner, 2026-11-30, Q5)'); assert.doesNotMatch(T('show_matrix').description, /offer/);
 let rows = (await L.execute({ due: 'none' })).split('\n');
 assert.equal(rows[0], `${counts.none} open to-dos without a date:`); assert.equal(rows.length, 12); assert.equal(rows[11], `and ${counts.none - 10} more`); assert.ok(rows.slice(1, 11).every((l) => /^- c\d+: /.test(l)));
 rows = (await L.execute({ due: 'none', skip: 10 })).split('\n');
@@ -257,7 +256,6 @@ assert.match(await L.execute({ quadrant: 'urgent' }), /^1 open to-do urgent, not
 assert.match(await L.execute({ quadrant: 'important', words: 'grant' }), /^1 open to-do with "grant" in the title, and important, not urgent:/);
 assert.equal(await L.execute({ words: 'zebra' }), 'No open to-do is with "zebra" in the title.');
 await assert.rejects(L.execute({ due: 'whenever' }), /due is "today", "tomorrow", a weekday, YYYY-MM-DD, "this week", "overdue" or "none"\./);
-assert.match(await T('show_matrix').execute({}), /^Urgent and important: \d+\nImportant, not urgent: \d+\nUrgent, not important: 1\nNeither urgent nor important: \d+\nNot sorted yet: \d+\nTitles: list_commitments with quadrant, when they ask\.$/);
 // a task of a to-do deleted in the app, seen while a tool runs: the model is told of it without the title
 const delTask = hand('Deleted soon'); await cal.sync('timer'); app.tasks.delete(delTask.id);
 const told = await L.execute({ due: 'overdue' });
