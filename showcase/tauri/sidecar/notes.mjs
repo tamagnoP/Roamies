@@ -14,8 +14,9 @@
 // and the day. notes_for finds the notes from both sides (the page's links, and the notes that link to the page),
 // so links added by hand count too. Which page is which to-do's is kept in state.json ("taskPages"). Two to-dos with
 // one title get "Title (2)"; a new title adds a line, since nothing is renamed in the vault.
+import { HEADER_BYTES, cleanAbout, cleanKind, cleanTags, firstLine, headerMatch, headerText, linksIn, splitHeader, withLinks } from './header.mjs'; // round 4, E4: the header on every note
 import { privateFile } from './privacy.mjs'; // feature 23: the private mark on notes
-import { FILLER_WORDS, only, unfilled } from './answers.mjs'; // feature 14: the words that save a note's edit
+import { FILLER_WORDS, firstButton, only, unfilled } from './answers.mjs'; // feature 14: the words that save a note's edit
 import { namedIn } from './files.mjs'; // feature 14: a note named in his words
 import fs from 'node:fs';
 import os from 'node:os';
@@ -30,6 +31,7 @@ import { dayWords } from './when.mjs'; // the owner, 2026-12-02: one wording for
 // title only.
 export const NOTE_TOOLS = ['write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'edit_note', 'undo_note_edit']; // the last two: feature 14
 export const TASKS_FOLDER = 'Tasks'; // feature 18: where the task pages are
+export const PROJECTS_FOLDER = 'Projects'; // round 4, E4: a page per project, made the first time a note needs one
 export const KEEP_PAGES = 500; // the to-do → page entries kept in state.json, the newest
 // Feature 14: a note's edit. The folder, in Roamies' own, where the previous version of each edited note is kept
 // (never deleted); the words that save an edit, said alone with the filler words (FILLER_WORDS) and the persona's name
@@ -191,11 +193,27 @@ export function createTaskPages({ home = os.homedir(), userName = 'the user', to
     const n = pageOf(id), text = n ? vault.read(rel(n)) ?? '' : '', daily = `${settings().dailyFolder}/`;
     return [...text.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)].map((m) => m[1].trim()).filter((t) => t && !t.startsWith(daily) && !t.startsWith(`${TASKS_FOLDER}/`)).map((t) => t.split('/').pop());
   }
-  /** A line on the page, once. */
-  function line(page, text) {
-    if ((vault.read(rel(page)) ?? '').split('\n').includes(text)) return false;
-    vault.append(rel(page), `${text}\n`);
+  /** A line in a page of the vault, once. */
+  function lineIn(place, text) {
+    if ((vault.read(place) ?? '').split('\n').includes(text)) return false;
+    vault.append(place, `${text}\n`);
     return true;
+  }
+  const line = (page, text) => lineIn(rel(page), text);
+  /** Round 4, E4: the page of a project in Super Productivity, made the first time a note needs one. It holds the
+   *  project's name, when the page was made, and a line for each note Roamies writes about the project, with the
+   *  to-do that note was for. The project itself stays in the app; this is only the vault's side of it. */
+  const projectRel = (name) => `${PROJECTS_FOLDER}/${name}.md`;
+  function projectPage(title) {
+    const name = noteName(title);
+    if (!name) return null;
+    if (vault.read(projectRel(name)) === null) vault.create(projectRel(name), `---\nproject: ${name}\ncreated: ${stamp(new Date(now()))}\n---\n\n# ${name}\n\nRoamies adds a line here for each note it writes about this project, and for each to-do of the project a note is linked to; links added by hand count too. The project itself lives in Super Productivity; this page is only the vault's side of it.\n\n`);
+    return name;
+  }
+  /** A note's line on a project's page, once. */
+  function projectNote(name, title, todoId) {
+    const t = todoId ? todo(todoId) : null;
+    return lineIn(projectRel(name), `- ${dayLink()}: note [[${title}]]${t ? ` for ${link(todoId, t.text)}` : ''}`);
   }
   /** Links a note to the to-do: a line on its page (made if needed). → { page, made, already }. */
   function add(id, title) {
@@ -224,7 +242,7 @@ export function createTaskPages({ home = os.homedir(), userName = 'the user', to
     if (changed) save(m);
     return changed;
   }
-  return { todo, pageOf, link, dayLink, make, listed, add, day, renames, rel };
+  return { todo, pageOf, link, dayLink, make, listed, add, day, renames, rel, projectPage, projectNote, projectRel };
 }
 
 // Feature 23: privateNow(): a private request is running (what is written carries the private mark); onPrivate(title):
@@ -232,14 +250,17 @@ export function createTaskPages({ home = os.homedir(), userName = 'the user', to
 // Feature 14: heard() → his words in this request ('' when the app made it); ask(opts) → the bubble (answers.mjs);
 // counted(kind, chars) → the ledger's count of a note's text sent; onEdited(title) → the daily note's Log line;
 // persona() → the persona's name (said around "save").
-export function createNotes({ home = os.homedir(), userName = 'the user', log = () => {}, now = () => Date.now(), onNote = () => {}, todos = () => [], privateNow = () => false, onPrivate = () => {}, heard = () => '', ask = async () => null, counted = () => {}, onEdited = () => {}, persona = () => '' } = {}) {
+export function createNotes({ home = os.homedir(), userName = 'the user', log = () => {}, now = () => Date.now(), onNote = () => {}, todos = () => [], privateNow = () => false, onPrivate = () => {}, heard = () => '', ask = async () => null, counted = () => {}, onEdited = () => {}, persona = () => '', source = () => null, projectFor = () => null, mayOffer = () => true } = {}) {
+  // Round 4, E4: source() -> 'voice' or 'typed', how the request came in; projectFor(todoId) -> the project the
+  // to-do is in, in Super Productivity, or null (a note is never held up for it); mayOffer() -> whether the app may
+  // ask an unasked question now (the one offer to link a free note to a related one).
   // onNote(title, task): a note was made or added to, for a to-do or not (feature 18: its line in the daily note's Log).
   const told = (title, task = null) => { try { onNote(title, task); } catch (e) { console.error('daily note', e); } };
   const box = createVault({ home, userName });
   const vault = () => box.root();
   const pages = createTaskPages({ home, userName, todos, now });
   /** Feature 18: a task page or a daily note: kept by the app, not one of the notes. */
-  const kept = (n) => { const top = n.rel.split(path.sep)[0]; return n.rel.includes(path.sep) && (top === TASKS_FOLDER || top === loadSettings(home).dailyFolder); };
+  const kept = (n) => { const top = n.rel.split(path.sep)[0]; return n.rel.includes(path.sep) && (top === TASKS_FOLDER || top === PROJECTS_FOLDER || top === loadSettings(home).dailyFolder); };
   /** The to-do a note is about must be one (checked before anything is written). */
   function checkTask(task) {
     if (task == null || task === '') return null;
@@ -287,6 +308,17 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
   }
 
   const text = (n) => { try { return n.titleOnly ? '' : fs.readFileSync(n.file, 'utf8'); } catch { return ''; } };
+  /** Round 4, E4: a note's header, read on its own: the first HEADER_BYTES of the file, never its whole text. */
+  function headerOf(n) {
+    if (n.header) return n.header;
+    let head = '';
+    try {
+      const fd = fs.openSync(n.file, 'r'), b = Buffer.alloc(Math.min(HEADER_BYTES, Math.max(1, n.size)));
+      try { head = b.subarray(0, fs.readSync(fd, b, 0, b.length, 0)).toString('utf8'); } finally { fs.closeSync(fd); }
+    } catch { head = ''; }
+    n.header = splitHeader(head).fields;
+    return n.header;
+  }
   // Feature 14: a note's text going to a model, counted for the ledger (the local route's calls count their own).
   const noteText = (ctx, chars) => { if (chars > 0) { try { (ctx?.count ?? counted)('note', chars); } catch { /* never stops a read */ } } };
   // Feature 23: for Claude's calls, a line from a private exchange (the daily note's PRIVATE_LINE) is not there.
@@ -310,13 +342,54 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     } catch { return []; }
   }
 
+  // ---- round 4, E4 (the owner, 2026-12-14)
+  /** How the request came in, for the header: 'voice', 'typed', or nothing. */
+  const cleanSource = () => { let v = null; try { v = source(); } catch { v = null; } return v === 'voice' || v === 'typed' ? v : null; };
+  /** The project a to-do is in, in Super Productivity, and its page in the vault (made the first time one is
+   *  needed): its name, or null. The app not answering never holds up a note. */
+  async function projectName(todoId) {
+    let title = null;
+    try { title = await projectFor(todoId); } catch { title = null; }
+    if (!title) return null;
+    try { return pages.projectPage(title); } catch (e) { if (e instanceof VaultRefused) return null; throw e; }
+  }
+  /** The one offer, after a free note is saved: the note most like it by shared tags (a note for a to-do and an
+   *  append are never offered one). It is asked once, and links only on his yes; nothing is guessed. A private note
+   *  is only ever offered a private one, and one that isn't, one that isn't. */
+  async function offerLink(title, { tags = [], priv = false } = {}) {
+    try {
+      if (!tags.length) return false;
+      let may = false;
+      try { may = mayOffer() !== false; } catch { may = false; }
+      if (!may) return false;
+      const here = `${title}.md`;
+      let best = null;
+      for (const n of all(vault())) {
+        if (kept(n) || n.rel === here || privateFile(n.file) !== priv) continue;
+        const f = headerOf(n), shared = (f.tags ?? []).filter((t) => tags.includes(t)).length;
+        if (!shared) continue;
+        if (!best || shared > best.shared || (shared === best.shared && n.mtime > best.n.mtime)) best = { n, shared };
+      }
+      if (!best) return false;
+      const question = `Link it to "${best.n.title}"?`;
+      let yes = false; // answered by which button it was (a spoken yes or no arrives the same way, answers.mjs)
+      try { yes = firstButton(await ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true }), ['Yes', 'No']); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+      log('note_link_offer', { yes: !!yes });
+      if (!yes) return false;
+      box.append(here, `\nRelated: [[${best.n.title}]]\n`);
+      const was = box.read(here);
+      if (was != null) box.replace(here, was, withLinks(was));
+      return true;
+    } catch (e) { if (e instanceof VaultRefused) return false; console.error('note link offer', e); return false; }
+  }
+
   const tools = [
     {
       name: 'write_note',
-      description: `Save a note in ${userName}'s Obsidian vault as a Markdown file, only when they ask to note, write down or save an idea. title is the note's name (a few plain words, no folders). content is Markdown in ${userName}'s own words and meaning: tidy it, don't pad it or add ideas of your own. Link to related notes with [[Their Title]], using titles search_notes found (or a new title worth a note of its own). A new title makes a new note. append true adds to the end of an existing note under the date; without it an existing note is never touched. task: the id of the to-do or reminder the note is about (from today's plan or list_commitments), only when ${userName} says it is about it; the note is then linked to its page in the vault. A note is changed only with edit_note, and never deleted.`,
-      parameters: z.object({ title: z.string(), content: z.string(), append: z.boolean().optional(), task: z.string().optional() }),
+      description: `Save a note in ${userName}'s Obsidian vault as a Markdown file, only when they ask to note, write down or save an idea. title is the note's name (a few plain words, no folders). content is Markdown in ${userName}'s own words and meaning: tidy it, don't pad it or add ideas of your own. Link to related notes with [[Their Title]], using titles search_notes found (or a new title worth a note of its own). A new title makes a new note. append true adds to the end of an existing note under the date; without it an existing note is never touched. task: the id of the to-do or reminder the note is about (from today's plan or list_commitments), only when ${userName} says it is about it; the note is then linked to its page in the vault. A note is changed only with edit_note, and never deleted. With it, three fields for the note's header: kind, one of note, meeting, idea, reading, log, decision, experiment; about, one line of at most 120 characters saying what the note is about, in their words and with nothing added; tags, at most five of one or two plain words each. They let a later search tell from the header alone whether a note is the one wanted. Leave out any you can't give from what they said.`,
+      parameters: z.object({ title: z.string(), content: z.string(), append: z.boolean().optional(), task: z.string().optional(), kind: z.string().optional(), about: z.string().optional(), tags: z.array(z.string()).optional() }),
       executionMode: 'sequential',
-      execute: async ({ title, content, append, task }, ctx) => {
+      execute: async ({ title, content, append, task, kind, about, tags }, ctx) => {
         const name = noteName(title);
         if (!name) throw new Error('The note needs a title: a few plain words.');
         const body = String(content ?? '').trim();
@@ -336,6 +409,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
             if (e instanceof VaultRefused) throw new Error(`"${there.title}" is a link to somewhere else, or in a folder that is, so I left it alone.`);
             throw e;
           }
+          try { const rel_ = path.relative(dir, there.file).split(path.sep).join('/'), was = box.read(rel_); if (was != null) box.replace(rel_, was, withLinks(was)); } catch { /* the note is written; its links wait for the next one */ } // round 4, E4: an append refreshes links only
           log('note_append', { chars: body.length });
           told(there.title, todoId);
           if (todoId) { linked(todoId, there.title); return `Added to the note "${there.title}", linked to its to-do's page.`; }
@@ -344,11 +418,24 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         const page = todoId ? pages.make(todoId) : null;
         // Never writes over a file that appeared meanwhile.
         const priv = privateNow();
-        if (!box.create(`${name}.md`, `---\ncreated: ${when}\n${priv ? 'private: true\n' : ''}${page ? `task: "[[${TASKS_FOLDER}/${page}]]"\nday: "${pages.dayLink().replace(/\|[^\]]*\]\]$/, ']]')}"\n` : ''}---\n\n${body}\n`)) throw new Error(`Something called "${name}.md" is already in the vault and isn't a note I can add to. Pick another title.`);
+        // Round 4, E4: the header. kind, about and tags are the model's, each checked here (a field that doesn't
+        // hold is dropped, never the note); about falls back to the note's first line, so a note code took by
+        // itself has one too. The rest is code's: the date, the to-do, its project, the day, the links and how the
+        // request came in.
+        const project = todoId ? await projectName(todoId) : null;
+        const header = headerText({
+          kind: cleanKind(kind), created: when, about: cleanAbout(about) ?? firstLine(body), tags: cleanTags(tags),
+          task: page ? `[[${TASKS_FOLDER}/${page}]]` : null, project: project ? `[[${PROJECTS_FOLDER}/${project}]]` : null,
+          day: page ? pages.dayLink().replace(/\|[^\]]*\]\]$/, ']]') : null, links: linksIn(body),
+          private: priv, source: cleanSource(),
+        });
+        if (!box.create(`${name}.md`, `${header}\n${body}\n`)) throw new Error(`Something called "${name}.md" is already in the vault and isn't a note I can add to. Pick another title.`);
         log('note_new', { chars: body.length, ...(priv ? { private: true } : {}) });
         if (priv) onPrivate(name);
         told(name, todoId);
+        if (project) { try { pages.projectNote(project, name, todoId); } catch (e) { if (!(e instanceof VaultRefused)) throw e; } }
         if (todoId) { linked(todoId, name); return `Saved the note "${name}" in the vault, linked to its to-do's page.`; }
+        await offerLink(name, { tags: cleanTags(tags) ?? [], priv });
         return `Saved the note "${name}" in the vault.`;
       },
     },
@@ -363,22 +450,35 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         const day = (ms) => new Date(ms).toISOString().slice(0, 10);
         const terms = [...new Set(String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean))].slice(0, 8);
         if (!terms.length) return `${notes.length} note${notes.length === 1 ? '' : 's'}. Most recently changed:\n${notes.sort((a, b) => b.mtime - a.mtime).slice(0, 20).map((n) => `- ${n.title} (${day(n.mtime)})`).join('\n')}${unseen}`;
+        // Round 4, E4 (the owner, 2026-12-14): the headers and the titles first, by code and on the Mac. A note
+        // whose header answers every word is never opened at all; any other note is searched by its text here, as
+        // before, so no note today's search finds is lost. Either way the model gets the lines of notesShown notes
+        // at most, where eight went before.
+        const lines = (n, hit) => splitHeader(seen(text(n), ctx)).body.split('\n').filter((l) => l.trim() && !/^---\s*$/.test(l) && hit.some((t) => l.toLowerCase().includes(t))).slice(0, 3).map((l) => `  ${clip(l.trim(), 200)}`);
         const scored = [];
+        let opened = 0;
         for (const n of notes) {
-          const body = seen(text(n), ctx), title = n.title.toLowerCase(), lower = body.toLowerCase();
-          const hit = terms.filter((t) => title.includes(t) || lower.includes(t));
+          const head = headerMatch(headerOf(n), n.title, terms), title = n.title.toLowerCase();
+          if (head.length === terms.length) { scored.push({ n, score: 1000 + head.length * 100, all: true, hit: head, by: 'header' }); continue; }
+          opened++;
+          const body = seen(text(n), ctx), lower = body.toLowerCase();
+          const hit = [...new Set([...head, ...terms.filter((t) => title.includes(t) || lower.includes(t))])];
           if (!hit.length) continue;
           let score = hit.length * 100;
           for (const t of hit) { if (title.includes(t)) score += 20; score += Math.min(10, lower.split(t).length - 1); }
-          const lines = body.split('\n').filter((l) => l.trim() && !/^---\s*$/.test(l) && hit.some((t) => l.toLowerCase().includes(t))).slice(0, 3).map((l) => `  ${clip(l.trim(), 200)}`);
-          scored.push({ n, score, all: hit.length === terms.length, lines });
+          scored.push({ n, score, all: hit.length === terms.length, hit, by: head.length ? 'header' : 'body' });
         }
         // Notes with every word come first; if none has them all, ones with any.
         const full = scored.filter((s) => s.all), pool = (full.length ? full : scored).sort((a, b) => b.score - a.score || b.n.mtime - a.n.mtime);
         if (!pool.length) return `No note mentions "${query}".${unseen}`;
+        const most = limitsFor(home).notesShown;
+        // A note its header answered is still never opened: what it is about is already in the header, and that one
+        // line is what goes with its title.
+        const shown = pool.slice(0, most).map((s) => ({ ...s, lines: s.by === 'header' && s.all ? [headerOf(s.n).about].filter(Boolean).map((a) => `  ${clip(a, 200)}`) : lines(s.n, s.hit) }));
         const head = full.length ? '' : `No note has all of those words; these have some:\n`;
-        noteText(ctx, pool.slice(0, 8).reduce((a, x) => a + x.lines.join('\n').length, 0)); // feature 14: the lines quoted
-        return `${head}${pool.slice(0, 8).map((s) => `- ${s.n.title}${path.dirname(s.n.rel) === '.' ? '' : ` (in ${path.dirname(s.n.rel)})`} (${day(s.n.mtime)})${s.lines.length ? `\n${s.lines.join('\n')}` : ''}`).join('\n')}${pool.length > 8 ? `\n…and ${pool.length - 8} more.` : ''}${unseen}`;
+        noteText(ctx, shown.reduce((a, x) => a + x.lines.join('\n').length, 0)); // feature 14: the lines quoted
+        log('note_search', { notes: notes.length, opened, shown: shown.length, chars: shown.reduce((a, x) => a + x.lines.join('\n').length, 0) });
+        return `${head}${shown.map((s) => `- ${s.n.title}${path.dirname(s.n.rel) === '.' ? '' : ` (in ${path.dirname(s.n.rel)})`} (${day(s.n.mtime)})${s.lines.length ? `\n${s.lines.join('\n')}` : ''}`).join('\n')}${pool.length > most ? `\n…and ${pool.length - most} more.` : ''}${unseen}`;
       },
     },
     {

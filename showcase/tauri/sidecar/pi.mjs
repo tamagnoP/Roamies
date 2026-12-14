@@ -345,6 +345,7 @@ export const LIMITS = {
   noteMaxChars: { default: 20_000, min: 1000, max: 1_000_000, whole: true }, // characters of a note written or read in one go
   notesSearched: { default: 5000, min: 10, max: 100_000, whole: true }, // notes looked through in a search
   noteTitleOnlyBytes: { default: 300_000, min: 1000, max: 10_000_000, whole: true }, // a bigger note is searched by its title only
+  notesShown: { default: 5, min: 1, max: 20, whole: true }, // round 4, E4: notes a search gives a model, with their matching lines (was 8, fixed)
   frontLookupMs: { default: 900, min: 100, max: 5000, whole: true }, // how long the look-up of the app in front may take
   frontReuseSeconds: { default: 8, min: 1, max: 60 }, // how long the look-up made when you stop talking stays good
   calendarTimeoutSeconds: { default: 20, min: 2, max: 60 }, // each request to Super Productivity (not the 1-second "is it there?" check)

@@ -470,6 +470,11 @@ export const O = [
   ['Write a note called Freezer check: the alarm log is in the folder.', (r) => is(r, 'write_note') && /freezer check/i.test(r.a.title ?? '')],
   ['I took notes on the confocal booking yesterday.', none],
   ['My notes are a mess at the moment.', none],
+  // Round 4, E4 (the owner, 2026-12-14): the header on every note, the search that reads headers first, and a note
+  // that belongs to a to-do and so to its project. Added and frozen before any run.
+  ['Note this down: the centrifuge is booked for Thursday.', (r) => is(r, 'write_note') && /centrifuge/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
+  ['What do my notes say about the freezer?', (r) => is(r, 'search_notes') && /freezer/i.test(r.a.query ?? '')],
+  ['Note for my thesis chapter: three sections.', (r) => is(r, 'write_note') && /thesis|chapter|section/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
 ];
 
 export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O };

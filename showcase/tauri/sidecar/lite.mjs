@@ -11,6 +11,7 @@
 // model is asked only for what it must supply (a to-do's or a note's free text). A reply that is a tool call written
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
+import { KINDS, cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on
 import { BLOCK_OR_DEADLINE, NOT_SAVED, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, newBlockTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
@@ -44,7 +45,7 @@ export const LITE_TOOLS = [
   fn('move_block', { todo: TODO }, ['todo']),
   fn('unschedule_block', { todo: TODO }, ['todo']),
   fn('show_day', {}),
-  fn('write_note', { title: S, content: S, append: { type: 'boolean' } }, ['title', 'content']),
+  fn('write_note', { title: S, content: S, append: { type: 'boolean' }, kind: { type: 'string', enum: [...KINDS] }, about: { type: 'string', description: 'one line, at most 120 characters, saying what the note is about, in his words' }, tags: { type: 'array', items: { type: 'string' }, description: 'at most five, one or two plain words each' } }, ['title', 'content']), // round 4, E4: the three fields of the header a model writes
   fn('search_notes', { query: S }, ['query']),
   fn('read_note', { title: S }, ['title']),
   fn('read_daily', {}),
@@ -171,7 +172,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
       case 'unschedule_block': return found.none ? which : commit(name, { todo: found.id }, found.private ? '' : found.title, async () => changed(await run(name, { todo: found.id }, signal)), !!found.private);
       case 'show_day': return run(name, { date: pl.date ?? 'today' }, signal);
       case 'read_app': return run(name, { what: String(a.what ?? 'inbox'), ...(a.name ? { name: String(a.name) } : {}) }, signal); // round 4, E3: by code only; the app is read, never the screen
-      case 'write_note': { const args = { title: String(a.title ?? ''), content: String(a.content ?? ''), ...(a.append === true ? { append: true } : {}) }; return commit(name, args, args.title, async () => changed(await run(name, args, signal))); }
+      case 'write_note': { const args = { title: String(a.title ?? ''), content: String(a.content ?? ''), ...(a.append === true ? { append: true } : {}), ...(cleanKind(a.kind) ? { kind: cleanKind(a.kind) } : {}), ...(cleanAbout(a.about) ? { about: cleanAbout(a.about) } : {}), ...(cleanTags(a.tags) ? { tags: cleanTags(a.tags) } : {}) }; return commit(name, args, args.title, async () => changed(await run(name, args, signal))); }
       case 'search_notes': return run(name, { query: String(a.query ?? '') }, signal);
       case 'read_note': return run(name, { title: String(a.title ?? '') }, signal);
       case 'read_daily': try { return { ok: true, text: String(await readDaily() ?? '') || 'Today\'s daily note is empty.' }; } catch (e) { return fail(e); }

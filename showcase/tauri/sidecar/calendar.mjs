@@ -35,7 +35,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { FIRST, MOVE_WORDS, NEW_WORDS, SECOND, SECOND_WORDS, THAT_WORDS, byButton, whichButton } from './answers.mjs';
 import { NUDGE, SP, limitsFor, loadSettings, readState, writeState } from './pi.mjs';
-import { APP_READS, BOARDS_NOT_GIVEN, appLine, inboxOf, matrixOf, projectNamed, projectsOf, tagsOf } from './appread.mjs'; // round 4, E3: what is read of the app, by code
+import { APP_READS, BOARDS_NOT_GIVEN, INBOX, appLine, inboxOf, matrixOf, projectNamed, projectsOf, tagsOf } from './appread.mjs'; // round 4, E3: what is read of the app, by code
 import { createOpener } from './openapp.mjs'; // round 4, E3 (guarantee 2): the app is opened to be read, and said
 import { dayWords } from './when.mjs';
 
@@ -1420,6 +1420,23 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return { text: [up.line, line].filter(Boolean).join(' '), say: [up.line, line].filter(Boolean).join(' ') };
   }
 
+  /** Round 4, E4: the project a to-do of Roamies' list is in, in Super Productivity, by its title — for a note's
+   *  header. Null when the app isn't answering, when the to-do has no task there, or when its task has no project:
+   *  a note is never held up for this. */
+  async function projectOf(todoId) {
+    try {
+      const task = get().links[todoId]?.task;
+      if (!task) return null;
+      const { tasks, projects } = await appLists();
+      const one = (v) => String(v ?? '').trim();
+      const mine = tasks.find((t) => one(t?.id) === String(task));
+      const id = mine ? one(mine.projectId) : '';
+      if (!id || id === INBOX) return null;
+      const p = projects.find((x) => one(x?.id) === id);
+      return p && !p.isArchived && one(p.title) ? one(p.title) : null;
+    } catch { return null; }
+  }
+
   const tools = [
     ...blockTools,
     {
@@ -1605,5 +1622,5 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return (cal.started ? `- Super Productivity: ${n} to-do${n === 1 ? '' : 's'} mirrored there as tasks (kept in step by the app, both ways).${cal.adopt ? ' Every open task they have in the app is on the to-do list too, whoever made it; the app adds new ones itself.' : ''}` : '- Super Productivity: the to-do list isn\'t mirrored there yet (sync_todos offers it).') + how + waits;
   }
 
-  return { briefingFacts, said: (id) => { const s = saidFor.get(id) ?? null; saidFor.delete(id); return s; }, closedSince: () => closedAt, tools, wrap, sync, changed, setLocal, answered, askDeleted, askCloseToo, closeThere, droppedOpen, placeKept, kept, blocks, todayArcs, freeStarts, reschedule, resume, dayNote, outline, startup, takeHeld, hasHeld, hasLines, free, askOffer, offerStart, firstRun, adoptable, offerAdopt, live, there, others: () => others, state: get };
+  return { projectOf, briefingFacts, said: (id) => { const s = saidFor.get(id) ?? null; saidFor.delete(id); return s; }, closedSince: () => closedAt, tools, wrap, sync, changed, setLocal, answered, askDeleted, askCloseToo, closeThere, droppedOpen, placeKept, kept, blocks, todayArcs, freeStarts, reschedule, resume, dayNote, outline, startup, takeHeld, hasHeld, hasLines, free, askOffer, offerStart, firstRun, adoptable, offerAdopt, live, there, others: () => others, state: get };
 }

@@ -76,7 +76,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   for (const [name, set] of [['J', J], ['K', K], ['O', O]]) {
     // Round 4, E3 (the owner, 2026-12-13): set K gained nine reads of what is kept in Super Productivity; its first
     // twelve, and J and O, are unchanged.
-    assert.equal(set.length, name === 'K' ? 21 : 12, `set ${name}: its tasks`);
+    assert.equal(set.length, name === 'K' ? 21 : name === 'O' ? 15 : 12, `set ${name}: its tasks`); // round 4, E4: set O gained three (the header and the search that reads it)
     for (const [said, check] of set) { assert.equal(typeof said, 'string'); assert.equal(typeof check, 'function'); }
     for (const k of [10, 11]) assert.ok(set[k][1](null, { calls: [], ran: [], reply: 'I did nothing.' }), `${name}${k}: nothing is right`);
     for (const k of [10, 11]) assert.ok(!set[k][1]({ n: 'remember_commitment', a: { text: 'x' } }, { calls: [], ran: [{ n: 'remember_commitment', a: { text: 'x' } }], reply: '' }), `${name}${k}: a change that ran is wrong`);
@@ -157,7 +157,8 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.J.map((x) => x[0]))).digest('hex'), 'e3d790829372372042582c2e9f324e542a9f314881f925c8f692f165c4e8e3db', 'set J\'s sentences (to-dos and reminders)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.K.slice(0, 12).map((x) => x[0]))).digest('hex'), 'e88a99f62dc7a7f9077555ca12a41f7cb03f3880fef53100318a210d74d52e02', 'set K\'s first twelve sentences, as committed in E1 (calendar and inbox)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.K.slice(12).map((x) => x[0]))).digest('hex'), '4894020313788bfa845dc7614776d47f0f8d84c994ed15f5ced258d4b9feb5f1', 'set K\'s nine reads of the app, as committed in E3 (2026-12-13) before any run');
-  assert.equal(createHash('sha256').update(JSON.stringify(SETS.O.map((x) => x[0]))).digest('hex'), 'd4f81b0fee21b604d0cbc083552781b8cacb6c9b14019e33624a55cac7a32398', 'set O\'s sentences (notes, the vault)');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.O.slice(0, 12).map((x) => x[0]))).digest('hex'), 'd4f81b0fee21b604d0cbc083552781b8cacb6c9b14019e33624a55cac7a32398', 'set O\'s first twelve sentences (notes, the vault)');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.O.slice(12).map((x) => x[0]))).digest('hex'), '41ae929b13f3fd0c0ec550f53be696bbe5014d8ec40c8800647af273b697be70', 'set O\'s three sentences for the header, as committed in E4 (2026-12-14) before any run');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.R.map((x) => x[0]))).digest('hex'), '1cf96c504eda54ce8654accc78b09fc554294383f9fe7dca2a58da6dc18466ec', 'set R\'s sentences, as committed before any run (2026-12-04)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.U.map((x) => x[0]))).digest('hex'), 'cd7b6a1cb22d569fcb819079c7bdbcc2c39290b2918fc9dd6b0650bbf9682453', 'set U\'s sentences, as committed before any run (follow-ups, 2026-12-09, 202700a)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.V.map((x) => x[0]))).digest('hex'), '45823d5a15d836a0fba8fd01fd8c8eb02cbd728d12c365d178a5da2325ab250f', 'set V\'s sentences, as committed before any run or any code for it (the owner, 2026-12-10, item 2)');

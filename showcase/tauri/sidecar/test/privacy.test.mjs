@@ -50,7 +50,7 @@ const tool = (n) => notes.tools.find((t) => t.name === n);
 await tool('write_note').execute({ title: 'Seminar', content: 'Bring the HDMI adapter.' });
 privNow = true;
 assert.equal(await tool('write_note').execute({ title: 'Clinic', content: 'Ask about the results.' }, { seePrivate: true }), 'Saved the note "Clinic" in the vault.');
-assert.match(fs.readFileSync(path.join(vault, 'Clinic.md'), 'utf8'), /^---\ncreated: [^\n]+\nprivate: true\n---\n/); assert.deepEqual(made, ['Clinic']);
+assert.match(fs.readFileSync(path.join(vault, 'Clinic.md'), 'utf8'), /^---\ncreated: [^\n]+\nabout: [^\n]+\nprivate: true\n---\n/); assert.deepEqual(made, ['Clinic']);
 await assert.rejects(tool('write_note').execute({ title: 'Seminar', content: 'private words', append: true }, { seePrivate: true }), /isn't private: in private mode, save this as a new note/, 'private text never goes into a note Claude can read');
 privNow = false;
 // Claude's calls (no seePrivate): left out, with a count, or refused

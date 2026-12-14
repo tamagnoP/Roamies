@@ -24,7 +24,7 @@ assert.equal(await tool('search_notes').execute({ query: 'anything' }), 'The vau
 
 // A new note: front matter with the date, the text as given, nothing outside the vault.
 assert.equal(await tool('write_note').execute({ title: 'Cellpose thresholds', content: 'Try flow threshold 0.6 on the dense images. See [[Random forest features]].' }), 'Saved the note "Cellpose thresholds" in the vault.');
-assert.equal(read('Cellpose thresholds.md'), '---\ncreated: 2026-11-11 09:05\n---\n\nTry flow threshold 0.6 on the dense images. See [[Random forest features]].\n');
+assert.equal(read('Cellpose thresholds.md'), '---\ncreated: 2026-11-11 09:05\nabout: Try flow threshold 0.6 on the dense images. See [[Random forest features]].\nlinks: ["[[Random forest features]]"]\n---\n\nTry flow threshold 0.6 on the dense images. See [[Random forest features]].\n'); // round 4, E4: the header (about from the first line when no model gave one)
 await tool('write_note').execute({ title: '../../escape', content: 'still inside' });
 assert.ok(fs.existsSync(path.join(vault, 'escape.md')) && !fs.existsSync(path.join(home, 'escape.md')) && !fs.existsSync(path.join(home, 'Documents', 'escape.md')));
 
@@ -125,7 +125,7 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   assert.ok(!fs.existsSync(path.join(vault, 'Slide ideas.md')) && !fs.existsSync(path.join(vault, 'Tasks')), 'checked before anything is written');
   // A new note for a to-do: the page is made, with the title and due time; the note links the page and the day.
   assert.equal(await t3('write_note').execute({ title: 'Slide ideas', content: 'Open with the result.', task: 'c1' }), 'Saved the note "Slide ideas" in the vault, linked to its to-do\'s page.');
-  assert.equal(read('Slide ideas.md'), '---\ncreated: 2026-11-12 14:30\ntask: "[[Tasks/Send slides]]"\nday: "[[Daily/2026-11-12]]"\n---\n\nOpen with the result.\n');
+  assert.equal(read('Slide ideas.md'), '---\ncreated: 2026-11-12 14:30\nabout: Open with the result.\ntask: "[[Tasks/Send slides]]"\nday: "[[Daily/2026-11-12]]"\n---\n\nOpen with the result.\n');
   assert.equal(read('Tasks/Send slides.md'), `---\ntodo: c1\ncreated: 2026-11-12 14:30\n---\n\n# Send slides\n\nDue 2026-11-13 17:00. Roamies adds a line here for each note linked to this to-do and for each day it was planned, worked on or finished; links added by hand count too.\n\n- ${day12}: note [[Slide ideas]]\n`);
   assert.deepEqual(pagesState(), { c1: { name: 'Send slides', title: 'Send slides' } });
   assert.deepEqual(told3, [['Slide ideas', 'c1']], 'the daily note\'s Log files the note under its to-do');

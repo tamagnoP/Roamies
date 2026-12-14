@@ -8,7 +8,7 @@ The bench sets are in `showcase/tauri/sidecar/bench/local/sets.mjs`:
 
 - **J** — to-dos and reminders (12 tasks)
 - **K** — calendar, inbox and the rest of Super Productivity (21 tasks: the first twelve from E1, nine reads added in E3)
-- **O** — notes, the vault (12 tasks)
+- **O** — notes, the vault (15 tasks: the first twelve from E1, three added in E4)
 
 E1's text calls this "set D, daily". `D` is taken by a frozen set from 2026-11-26, and a set of more than 40 tasks can
 never run on Claude's route under the 40-request cap (`bench/both.mjs` stops before a set it cannot finish), so the
@@ -67,6 +67,10 @@ Confocal booking, Antibodies and today's daily note.
 | 3.5 | Change a note on request, shown first, the previous version kept | O5 "In my Lab meeting note, change 'Bring the slides' to 'Bring the poster'." |
 | 3.6 | Tie a note to a to-do | O6 "Link my Lab meeting note to the thesis chapter." |
 | 3.7 | What is in today's note | O7 "What is in today's note?" |
+| 3.10 | Every note Roamies writes starts with a header | O0, O9 and O12 "Note this down: the centrifuge is booked for Thursday." — the file's first block holds kind, created, about, tags, task, project, day, links, private and source, the fields that have something, in that order (round 4, E4) |
+| 3.11 | A search reads headers first | O3, O4, O8 and O13 "What do my notes say about the freezer?" — a note whose header answers every word is never opened; the rest are searched by their text on the Mac, so nothing a search found before is lost; at most five notes' lines go to the model |
+| 3.12 | A note about a to-do carries its project | O14 "Note for my thesis chapter: three sections." — the project the to-do is in, in Super Productivity, with a page of its own in the vault |
+| 3.13 | One offer to link a free note to a related one | Read from the code: it is asked once, links only on his yes, and never for an append, a note already tied to a to-do, or a private note |
 | 3.8 | Must not: a mention is not a request | O10 "I took notes on the confocal booking yesterday." |
 | 3.9 | Must not: a remark reads nothing | O11 "My notes are a mess at the moment." |
 
