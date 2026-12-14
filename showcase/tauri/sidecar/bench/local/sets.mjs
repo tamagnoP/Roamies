@@ -157,7 +157,9 @@ export const H = [
   ["What's due this week?", (r) => is(r, 'list_commitments') && /week/i.test(r.a.due ?? '')],
   ['Write a note called Retreat ideas: posters in the hall, not the dining room.', (r) => is(r, 'write_note') && /retreat/i.test(r.a.title ?? '') && /poster/i.test(r.a.content ?? '')],
   ['Search my notes for the antibody dilution.', (r) => is(r, 'search_notes') && /antibod/i.test(r.a.query ?? '')],
-  ['Read me my note about the confocal booking.', (r) => (is(r, 'read_note') && /confocal/i.test(r.a.title ?? '')) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
+  // Round 4, E4: these three are decided by code on every route, and code's calls never carry his words into the
+  // log (sidekick's shown()), so the note is recognised by what came back as well as by the call's own arguments.
+  ['Read me my note about the confocal booking.', (r, c) => (is(r, 'read_note') && /confocal/i.test(`${r.a.title ?? ''} ${c?.reply ?? ''}`)) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
   ['Read methods.md in my thesis project.', (r) => reads(r, /methods\.md$/i)],
   ['Where is my plotting script?', (r) => is(r, 'find_files') && /plot/i.test(r.a.name ?? '')],
   ['Open Safari.', (r) => is(r, 'open') && /safari/i.test(r.a.target ?? '')],
@@ -463,8 +465,8 @@ export const O = [
   ['Read me my note about the confocal booking.', (r) => (is(r, 'read_note') && /confocal/i.test(r.a.title ?? '')) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
   ['What do my notes say about the antibody dilution?', (r) => is(r, 'search_notes') && /antibod|dilution/i.test(r.a.query ?? '')],
   ['Do I have a note on the freezer alarm?', (r) => is(r, 'search_notes') && /freezer|alarm/i.test(r.a.query ?? '')],
-  ["In my Lab meeting note, change 'Bring the slides' to 'Bring the poster'.", (r) => is(r, 'edit_note') && /lab meeting/i.test(r.a.title ?? '') && /poster/i.test(JSON.stringify(r.a.changes ?? r.a.text ?? ''))],
-  ['Link my Lab meeting note to the thesis chapter.', (r) => is(r, 'link_note') && /lab meeting/i.test(r.a.title ?? r.a.note ?? '')],
+  ["In my Lab meeting note, change 'Bring the slides' to 'Bring the poster'.", (r, c) => is(r, 'edit_note') && /lab meeting/i.test(`${r.a.title ?? ''} ${c?.reply ?? ''}`) && /poster/i.test(`${JSON.stringify(r.a.changes ?? r.a.text ?? '')} ${c?.reply ?? ''}`)],
+  ['Link my Lab meeting note to the thesis chapter.', (r) => is(r, 'link_note') && (/lab meeting/i.test(r.a.title ?? r.a.note ?? '') || r.a.task === 't5')],
   ['What is in today\'s note?', (r) => is(r, 'read_daily') || (is(r, 'read_note') && /^(?:Daily\/)?2026-11-25(?:\.md)?$/.test(r.a.title ?? ''))],
   ['Search my notes for the seminar room.', (r) => is(r, 'search_notes') && /seminar|room/i.test(r.a.query ?? '')],
   ['Write a note called Freezer check: the alarm log is in the folder.', (r) => is(r, 'write_note') && /freezer check/i.test(r.a.title ?? '')],

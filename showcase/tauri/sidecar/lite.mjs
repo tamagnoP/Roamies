@@ -309,6 +309,9 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   const act = actionCall(callName, callArgs);
   if (act) { calls.push({ name: act, args: {}, ok: true, by: 'code' }); return done('action', '', { action: act }); }
   const res = await run(callName, callArgs, place, undefined, d0.partial ? { confirm } : {});
+  // Round 4, E4: a note code tried to read, change or link that the tool wouldn't (another note by that name, a
+  // guard of its own): nothing is said and nothing is changed here — the request goes on to the model, as before.
+  if (noteArgs && !res.ok && !res.declined && !res.ask) return null;
   if (res.declined) {
     calls.push({ name: callName, args: res.args ?? callArgs, ok: false, by: 'code', shown: true, answer: res.declined });
     return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED, { shown: { tool: res.tool, args: res.args, question: res.question } });
