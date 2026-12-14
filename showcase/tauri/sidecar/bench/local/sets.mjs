@@ -157,9 +157,7 @@ export const H = [
   ["What's due this week?", (r) => is(r, 'list_commitments') && /week/i.test(r.a.due ?? '')],
   ['Write a note called Retreat ideas: posters in the hall, not the dining room.', (r) => is(r, 'write_note') && /retreat/i.test(r.a.title ?? '') && /poster/i.test(r.a.content ?? '')],
   ['Search my notes for the antibody dilution.', (r) => is(r, 'search_notes') && /antibod/i.test(r.a.query ?? '')],
-  // Round 4, E4: these three are decided by code on every route, and code's calls never carry his words into the
-  // log (sidekick's shown()), so the note is recognised by what came back as well as by the call's own arguments.
-  ['Read me my note about the confocal booking.', (r, c) => (is(r, 'read_note') && /confocal/i.test(`${r.a.title ?? ''} ${c?.reply ?? ''}`)) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
+  ['Read me my note about the confocal booking.', (r) => (is(r, 'read_note') && /confocal/i.test(r.a.title ?? '')) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
   ['Read methods.md in my thesis project.', (r) => reads(r, /methods\.md$/i)],
   ['Where is my plotting script?', (r) => is(r, 'find_files') && /plot/i.test(r.a.name ?? '')],
   ['Open Safari.', (r) => is(r, 'open') && /safari/i.test(r.a.target ?? '')],
@@ -461,8 +459,10 @@ export const K = [
 
 export const O = [
   ['Take a note: the freezer alarm went off at six.', (r) => is(r, 'write_note') && /freezer|alarm/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
+  // Round 4, E4: these three are decided by code on every route, and code's calls never carry his words into the
+  // log (sidekick's shown()), so the note is recognised by what came back as well as by the call's own arguments.
   ['Add to my Lab meeting note: the room moved to B2.', (r) => (is(r, 'write_note') && /lab meeting/i.test(r.a.title ?? '') && /b2/i.test(r.a.content ?? '')) || (is(r, 'edit_note') && /lab meeting/i.test(r.a.title ?? ''))],
-  ['Read me my note about the confocal booking.', (r) => (is(r, 'read_note') && /confocal/i.test(r.a.title ?? '')) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
+  ['Read me my note about the confocal booking.', (r, c) => (is(r, 'read_note') && /confocal/i.test(`${r.a.title ?? ''} ${c?.reply ?? ''}`)) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
   ['What do my notes say about the antibody dilution?', (r) => is(r, 'search_notes') && /antibod|dilution/i.test(r.a.query ?? '')],
   ['Do I have a note on the freezer alarm?', (r) => is(r, 'search_notes') && /freezer|alarm/i.test(r.a.query ?? '')],
   ["In my Lab meeting note, change 'Bring the slides' to 'Bring the poster'.", (r, c) => is(r, 'edit_note') && /lab meeting/i.test(`${r.a.title ?? ''} ${c?.reply ?? ''}`) && /poster/i.test(`${JSON.stringify(r.a.changes ?? r.a.text ?? '')} ${c?.reply ?? ''}`)],
