@@ -208,7 +208,7 @@
         "note"
       ],
       "meaning": null,
-      "byCode": "model",
+      "byCode": "alone",
       "group": "notes",
       "full": "Read one note by its title, as search_notes gave it.",
       "short": "Read one note by its title."
@@ -222,7 +222,7 @@
         "todo"
       ],
       "meaning": null,
-      "byCode": "model",
+      "byCode": "alone",
       "group": null,
       "full": "Link a note already in the vault to a to-do, when they ask (a line on the to-do's page and one at the end of the note). title: the note's exact title. task: the to-do's id.",
       "short": null
@@ -249,7 +249,7 @@
         "text"
       ],
       "meaning": null,
-      "byCode": "model",
+      "byCode": "alone",
       "group": null,
       "full": "Change a note in {{u}}'s vault, only when they ask you to change a note they name in this message. title: the note's title. changes: each an exact piece of the note's text (find, as read_note gave it, occurring once) and what replaces it. text: the whole new text instead, only when they ask for a rewrite. The app shows them the change and saves it only when they say save; it keeps the previous version. Daily notes and task pages can't be changed; no note is ever deleted.",
       "short": null

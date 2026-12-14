@@ -231,7 +231,7 @@ export const WRITTEN_CALL = 'I couldn\'t do that here. Nothing was changed.';
 export const WRITTEN_CALL_AFTER = 'I couldn\'t do the rest of that here; nothing more was changed.';
 /** The actions code decided that need nothing from the model: done by code alone (show is a read and never asks).
  *  Round 2, item 6: a block booked for an open to-do and a block moved, too. */
-export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app']; // round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route
+export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app', 'readnote', 'editnote', 'linknote']; // round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route
 
 /** What a call runs when code decided the action (checks.mjs's DECIDED): code's tool, with the to-do whose whole
  *  title is in his sentence (a change to a to-do is decided only then), the app as he named it, and the model's text
@@ -295,10 +295,13 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   // The owner, 2026-12-04: which to-do, for part of a title more than one has; the block or the deadline, for a to-do
   // with both (asked with buttons before this on the app's paths; here, a line).
   if (d0?.which || (d0?.action === 'change' && d0.both)) { calls.push({ name: d0.tool ?? 'move_block', args: {}, ok: false, by: 'code', asked: true }); return done('ask', d0.which ? 'Which to-do do you mean? Nothing was changed.' : `${BLOCK_OR_DEADLINE} Nothing was changed.`); }
-  if (!(d0 && BY_CODE_ALONE.includes(d0.action) && (['show', 'open', 'app'].includes(d0.action) ? true : !!d0.title))) return null;
+  if (!(d0 && BY_CODE_ALONE.includes(d0.action) && (['show', 'open', 'app', 'readnote', 'editnote'].includes(d0.action) ? true : !!d0.title))) return null;
   // Part of a title: shown first for a yes, always (the owner, 2026-12-04); with no way to ask, not code's.
   if (d0.partial && !confirm) return null;
-  const callName = d0.tool, callArgs = d0.action === 'show' ? {} : d0.action === 'app' ? { what: d0.what, ...(d0.name ? { name: d0.name } : {}) } : decidedCall(d0, callName, {});
+  // Round 4, E4: the three note actions code decides from his words — the title he used, and for a change his own
+  // quoted words (the app still shows it before anything is saved).
+  const noteArgs = d0.action === 'readnote' ? { title: d0.note } : d0.action === 'editnote' ? { title: d0.note, changes: [{ find: d0.find, replace: d0.replace }] } : d0.action === 'linknote' ? { title: d0.note, task: d0.title?.id ?? '' } : null;
+  const callName = d0.tool, callArgs = noteArgs ?? (d0.action === 'show' ? {} : d0.action === 'app' ? { what: d0.what, ...(d0.name ? { name: d0.name } : {}) } : decidedCall(d0, callName, {}));
   const act = actionCall(callName, callArgs);
   if (act) { calls.push({ name: act, args: {}, ok: true, by: 'code' }); return done('action', '', { action: act }); }
   const res = await run(callName, callArgs, place, undefined, d0.partial ? { confirm } : {});
@@ -310,7 +313,9 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   if (res.ask) return done('ask', res.ask);
   if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${String(res.text || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));
   if (d0.action === 'show') return done('code', dayReply(res.text) || 'Nothing is on the calendar that day.');
-  if (d0.action === 'app') return done('code', String(res.text ?? '').trim() || 'I couldn\'t read that from Super Productivity.'); // its line is code's own (appread.mjs)
+  if (d0.action === 'app') return done('code', String(res.text ?? '').trim() || 'I couldn\'t read that from Super Productivity.');
+  if (d0.action === 'readnote') return done('code', String(res.text ?? '').trim() || 'That note is empty.'); // round 4, E4: the note as it is, in his own words
+  if (d0.action === 'editnote' || d0.action === 'linknote') return done('code', String(res.text ?? '').trim() || 'Done.'); // its line is code's own (appread.mjs)
   c.result(callName, res);
   return done('code', c.lines.join(' ') || 'Done.');
 }

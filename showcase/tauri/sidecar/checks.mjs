@@ -607,6 +607,36 @@ export function appAsked(t) {
   }
   return null;
 }
+// Round 4, E4 (the owner, 2026-12-14): his sentence names a note of his vault and what to do with it — read it,
+// change a piece of it he quotes, or link it to a to-do. Decided here, so the three work on every route; the words
+// are his own, and nothing is guessed when a frame doesn't fit.
+const READ_NOTE_FRAMES = [
+  /\b(?:read|read me|read out|show me|open|bring up)\s+(?:me\s+)?(?:my|the)\s+note\s+(?:about|on|called|titled|named|for)\s+(.+?)\s*$/,
+  /\b(?:read|read me|read out|show me|open|bring up)\s+(?:me\s+)?(?:my|the)\s+(.+?)\s+note\s*$/,
+  /\bwhat(?:'s| is| does| do)?\s+(?:in\s+)?(?:my|the)\s+(.+?)\s+note(?:\s+say)?\s*$/,
+];
+const EDIT_NOTE_FRAME = /\bin\s+(?:my|the)\s+(.+?)\s+note[,:]?\s+(?:please\s+)?(?:change|replace)\s+['"‘“](.+?)['"’”]\s+(?:to|with)\s+['"‘“](.+?)['"’”]\s*[.!?]?\s*$/i;
+const LINK_NOTE_FRAME = /\blink\s+(?:my|the)\s+(.+?)\s+note\s+to\s+(?:my|the)\s+(.+?)\s*$/;
+const NOTE_WORD = /\bnote\b/;
+/** What his sentence asks of one note: { what: 'readnote' | 'editnote' | 'linknote', note, find?, replace? }, or
+ *  null. said: his sentence as he wrote it (the quotes of an edit are his own). */
+export function noteAsked(said) {
+  const raw = String(said ?? '').trim().replace(/[.!?]+$/, '');
+  const t = normal(said);
+  if (!NOTE_WORD.test(t) || /\bnotes\b/.test(t)) return null;
+  const e = EDIT_NOTE_FRAME.exec(String(said ?? '').trim());
+  if (e) return { what: 'editnote', note: e[1].trim(), find: e[2].trim(), replace: e[3].trim() };
+  const l = LINK_NOTE_FRAME.exec(t);
+  if (l) return { what: 'linknote', note: hisWords(raw, l[1].trim()) };
+  for (const f of READ_NOTE_FRAMES) {
+    const m = f.exec(t);
+    if (!m) continue;
+    const note = m[1].replace(/^(?:the|my|a|an)\s+/, '').trim();
+    if (!note || /\b(?:to ?do|todo|task|calendar|day|list)\b/.test(note)) return null;
+    return { what: 'readnote', note: hisWords(raw, note) };
+  }
+  return null;
+}
 export const DECIDED = [
   { action: 'remind', tool: 'remember_commitment', words: '"remind me …" (the whole sentence)', test: (t) => !!fit(REMIND_FRAME, t) },
   { action: 'todo', tool: 'remember_commitment', words: '"add a to-do / new task / to-do: <text>", "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => ONE_REQUEST(fit(ADD_FRAME, t)) || (!named(c) && ONE_REQUEST(listTodo(t, c))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes
@@ -623,6 +653,9 @@ export const DECIDED = [
   { action: 'change', tool: null, words: '"change / update <title> to <time>", his times and small words only: a move when the to-do has only a block, a due time when it has only that, asked when it has both (the owner, 2026-12-04)',
     test: (t, c) => !!named(c) && CHANGE_START.test(t) && /\bto\b/.test(t) && !NOT_PLACED.test(t) && onlyTitleAndTimes(t, namedWords(c), CHANGE_WORDS, c) },
   { action: 'note', tool: 'write_note', words: '"note down / make a note / jot down <text>" (the whole sentence, one request)', test: (t) => ONE_REQUEST(fit(NOTE_FRAME, t)) },
+  { action: 'readnote', tool: 'read_note', words: '"read me my note about <title>", "read my <title> note", "what does my <title> note say" (round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'readnote' },
+  { action: 'editnote', tool: 'edit_note', words: '"in my <title> note, change \'<text>\' to \'<text>\'" — his own quoted words, shown before anything is saved (round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'editnote' },
+  { action: 'linknote', tool: 'link_note', words: '"link my <title> note to <the to-do>" (the to-do\'s whole title, or two words of it or more, shown for a yes; round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'linknote' },
   { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one to three words', test: (t) => !!fit(OPEN_FRAME, t) },
   { action: 'read', tool: 'read_file', words: '"read <file name>": the whole sentence, a name with an extension ("segment.py", "segment dot py") or "the <name> file" (feature 14)', test: (t, c) => !!fileAsked(c.said, c.name) },
   { action: 'app', tool: 'read_app', words: '"what is in my inbox", "which projects do I have", "what tasks are in my thesis project", "what tags do I use", "what is on my kanban board" (the whole sentence; round 4, E3)', test: (t) => !!appAsked(t) },
@@ -650,6 +683,8 @@ export const asksNewTodo = (said) => ON_LIST.test(normal(said));
 /** The actions that change a to-do or its calendar block; "open", "show", "matrix", "read" and the two that make a new
  *  to-do or note are not among them. */
 const CHANGE_ACTIONS = new Set(['due', 'mark', 'unbook', 'book', 'move', 'change']);
+/** Round 4, E4: the actions about one note of his vault (its title and his quoted words come from noteAsked). */
+const NOTE_ACTIONS = new Set(['readnote', 'editnote', 'linknote']);
 /** The action code decides from his words. items: the open to-dos [{ id, title }]. → { action, tool, status, title }
  *  (title: the one open to-do named in his sentence, or null), or null when no row matches or more than one does. */
 export function decideAction(said, { items = [], now = Date.now(), dayStart = 540, dayEnd = 1080, name = '', blocked = () => false, hasDue = () => false } = {}) {
@@ -662,7 +697,7 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
 
   // Part of a title (the owner, 2026-12-04): for a block booked, moved, changed or taken off, a due time and done (his
   // answer 4 on item 7); the one to-do with those words (partial: shown for a yes), or which of them (which).
-  const BY_PART = ['book', 'move', 'change', 'due', 'mark', 'unbook'];
+  const BY_PART = ['book', 'move', 'change', 'due', 'mark', 'unbook', 'linknote']; // round 4, E4: a note is linked to the to-do his words name, whole or in part
   const byPart = !title && BY_PART.includes(r.action) ? part : null;
   if (!title && !byPart && BY_PART.includes(r.action)) return null;
   const it = title ?? byPart?.item ?? null;
@@ -674,7 +709,7 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
     return { ...as, title: it, ...more, changed: true };
   }
   if (r.action === 'change') return { action: 'change', tool: null, title: null, ...more };
-  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}) };
+  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}), ...(NOTE_ACTIONS.has(r.action) ? noteAsked(said) : {}) };
 }
 const POLITE = /^(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|and)\s+)*$/;
 const BEFORE_TIME = new Set(['at', 'on', 'by', 'this', 'for', 'around', 'about', 'due']);

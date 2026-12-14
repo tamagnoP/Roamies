@@ -225,7 +225,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 {
   const OPEN = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
   const D = (s) => { const d = decideAction(s, { items: OPEN, now: NOW }); return d ? `${d.action}${d.status ? `:${d.status}` : ''}${d.title ? `@${d.title.id}` : ''}` : null; };
-  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'change', 'note', 'open', 'read', 'app', 'show']); // round 4, E3, with his yes of 2026-12-14: 'app' reads what is kept in Super Productivity, the matrix among it; show_matrix is retired
+  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'change', 'note', 'readnote', 'editnote', 'linknote', 'open', 'read', 'app', 'show']); // round 4, E4: a note of his vault read, changed where he quotes it, or linked to a to-do; round 4, E3, with his yes of 2026-12-14: 'app' reads what is kept in Super Productivity, the matrix among it; show_matrix is retired
   // the owner, 2026-12-05: the matrix asked in so many words, by code; sorting into it, or the matrix with more, is not
   for (const [said, want] of [['How do my to-dos sort in the matrix?', 'app'], ['show me the matrix', 'app'], ['What does my Eisenhower matrix look like?', 'app'], ['how many to-dos in each quadrant', 'app'], ['how are my tasks sorted in the matrix', 'app'],
     ['show my list and the matrix', null], ['sort my to-dos into the matrix', null], ['put Budget review in the matrix', null]]) assert.equal(D(said), want, said);
@@ -553,3 +553,19 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 }
 
 console.log('checks tests passed');
+
+// ---- Round 4, E4 (the owner, 2026-12-14): the three note actions, decided by code so they work on every route
+{
+  const { noteAsked } = await import('../checks.mjs');
+  assert.deepEqual(noteAsked('Read me my note about the confocal booking.'), { what: 'readnote', note: 'confocal booking' });
+  assert.deepEqual(noteAsked('What does my Lab meeting note say?'), { what: 'readnote', note: 'Lab meeting' });
+  assert.deepEqual(noteAsked("In my Lab meeting note, change 'Bring the slides' to 'Bring the poster'."), { what: 'editnote', note: 'Lab meeting', find: 'Bring the slides', replace: 'Bring the poster' });
+  assert.deepEqual(noteAsked('Link my Lab meeting note to the thesis chapter.'), { what: 'linknote', note: 'Lab meeting' });
+  // Nothing is decided for a search, a remark, or a sentence about anything but one note of his.
+  for (const said of ['Search my notes for the seminar room.', 'What do my notes say about the antibody dilution?', 'My notes are a mess at the moment.', 'I took notes on the confocal booking yesterday.', 'Show me my to-dos.', 'Read me the Budget review note I never wrote', 'Change my note', 'Link my note']) {
+    const r = noteAsked(said);
+    assert.ok(r === null || r.what === 'readnote', `${said}: ${JSON.stringify(r)}`);
+  }
+  assert.equal(noteAsked('In my Lab meeting note, change the first line to something better.'), null, 'a change only where he quotes both pieces');
+  assert.equal(noteAsked('Read me my to-do list.'), null);
+}
