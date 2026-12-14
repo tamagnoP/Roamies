@@ -101,6 +101,8 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
     write_note: (a) => `Saved the note "${a.title}".`,
     search_notes: () => 'Found 1 note: "Confocal booking".',
     read_note: () => 'Lab meeting: bring the slides.',
+    edit_note: (a) => `Saved the change to "${a.title}"; its previous version is kept.`, // round 4, E4
+    link_note: (a) => `Linked the note "${a.title}" to the to-do's page.`,
     open: (a) => `Opened ${a.target}.`,
     read_file: (a) => `~/Projects/thesis/${a.path} (96 bytes):\n\nThe segment step splits each image into cells and writes one mask per image.\n\n[End of the file.]`,
     find_files: (a) => `~/Projects/thesis/src/${a.name}`,
