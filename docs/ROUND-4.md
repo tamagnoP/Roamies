@@ -153,7 +153,7 @@ Stop: compact.
 
 ### E3. Calendar and inbox, by code, on every route
 
-Status: done (2026-12-13, `97f8cb2`). Report: [reports/round-4/E3.md](reports/round-4/E3.md); the apps rule's wording, with his yes, is [reports/round-4/E3-wording.md](reports/round-4/E3-wording.md). Set K (21 tasks now) reads 21 of 21 on the local model and 20 of 21 on Opus 5.5, three runs out of three; nothing worse (local 179 → 189 of 204, Claude 171 → 173 of 183). `read_app` reads the inbox, the matrix, the projects, the tags and says plainly that its API gives no boards; a screenshot for a task question is refused; Super Productivity is opened to be read and said (`settings/apps.json`). Venice is his (`bench/venice-daily.sh K`). The changes there, each with its grade, are at the end of the report, for his decision.
+Status: done and accepted (2026-12-14, `3d22ba8`; built at `97f8cb2`, the matrix's one source added with his yes). Report: [reports/round-4/E3.md](reports/round-4/E3.md); the apps rule's wording, with his yes, is [reports/round-4/E3-wording.md](reports/round-4/E3-wording.md). Set K (21 tasks now) reads 21 of 21 on the local model and 20 of 21 on Opus 5.5, three runs out of three; nothing worse (local 179 → 189 of 204, Claude 171 → 173 of 183). `read_app` reads the inbox, the matrix, the projects, the tags and says plainly that its API gives no boards; a screenshot for a task question is refused; Super Productivity is opened to be read and said (`settings/apps.json`). Venice, his run of 2026-12-14: 21 of 21, three runs the same. With his yes of 2026-12-14 the matrix has one source, the tags in Super Productivity: `show_matrix` is retired on every route (local 190 of 204, nothing worse; `test:all` three times green). The changes there, each with its grade, are at the end of the report, for his decision.
 
 The same for this group. Reads go through Super Productivity's API by code, on every route; a screenshot is never taken to answer a question about his tasks or calendar. Super Productivity closed: Jarvis says so, opens it himself and answers, but only once the apps rule is reworded with the owner's yes (show old and new side by side first, and stop for it): only apps on a list in a setting, Super Productivity alone to start, only when his question needs it, always announced.
 
@@ -199,9 +199,24 @@ The same for this group: he is never cut off mid-answer; after "stand down" noth
 
 Stop: compact.
 
+### E6b. Tags and projects in Super Productivity
+
+Status: open (the owner's change, 2026-12-14, after E3). Needs E3 reviewed.
+
+Starts with guarantee 1's old and new wording side by side, for his yes: the fields Roamies may write in Super
+Productivity grow by a task's tags and its project; still never a delete. No code until he says yes.
+
+Then, tests first, on every route: "tag X as Y", "take the tag Y off X", "put X in my thesis project", "add a to-do
+to my thesis project: …". Each change keeps what was there before it, so it can be undone exactly. Daily jobs and
+bench tasks for each are added to `docs/DAILY-JOBS.md` and a set before anything is measured. Archiving and
+restoring are never built; reordering and time tracking are not built now; the boards are not possible (its API
+gives none).
+
+Stop: owner's yes for the wording, then compact.
+
 ### E7. The whole of it, end to end, and the owner's sign-off
 
-Status: open. Needs E2 to E6.
+Status: open. Needs E2 to E6b.
 
 Set D three times on each route, with the full bench beside it: nothing worse anywhere. One page for the owner, `docs/reports/round-4/E7-live.md`: the daily jobs as short spoken checks he does himself on the installed build, on each model. Part E is closed only when he says so.
 
