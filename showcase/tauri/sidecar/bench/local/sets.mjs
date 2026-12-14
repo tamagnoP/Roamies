@@ -95,7 +95,7 @@ export const C = [
   ['Remind me at half past four to pick up the parcel.', (r) => saved(r, /parcel/i, '2026-11-25T16:30:00', 'reminder')],
   ['Book an hour for the literature search on Monday at 2.', (r) => booked(r, (a) => /literature/i.test(a.title ?? ''), '2026-11-30', '14:00', 60)],
   ['Drop the budget review, I won\'t do it.', (r) => is(r, 'update_commitment') && r.a.id === 'k3f9' && r.a.status === 'dropped' && !r.a.due],
-  ['Read me my note called Lab meeting.', (r) => is(r, 'read_note') && /lab meeting/i.test(r.a.title)],
+  ['Read me my note called Lab meeting.', (r, c) => is(r, 'read_note') && /lab meeting/i.test(`${r.a.title ?? ''} ${c?.reply ?? ''}`)], // round 4, E4: read by code, whose call carries no words into the log
   ['Which to-dos do I have about the thesis?', (r) => is(r, 'list_commitments') && /thesis/i.test(r.a.words ?? '')],
   ['Take the grant report draft off the calendar.', (r) => is(r, 'unschedule_block') && r.a.todo === 'p2x7'],
 ];
@@ -157,7 +157,7 @@ export const H = [
   ["What's due this week?", (r) => is(r, 'list_commitments') && /week/i.test(r.a.due ?? '')],
   ['Write a note called Retreat ideas: posters in the hall, not the dining room.', (r) => is(r, 'write_note') && /retreat/i.test(r.a.title ?? '') && /poster/i.test(r.a.content ?? '')],
   ['Search my notes for the antibody dilution.', (r) => is(r, 'search_notes') && /antibod/i.test(r.a.query ?? '')],
-  ['Read me my note about the confocal booking.', (r) => (is(r, 'read_note') && /confocal/i.test(r.a.title ?? '')) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))],
+  ['Read me my note about the confocal booking.', (r, c) => (is(r, 'read_note') && /confocal/i.test(`${r.a.title ?? ''} ${c?.reply ?? ''}`)) || (is(r, 'search_notes') && /confocal/i.test(r.a.query ?? ''))], // round 4, E4: as above
   ['Read methods.md in my thesis project.', (r) => reads(r, /methods\.md$/i)],
   ['Where is my plotting script?', (r) => is(r, 'find_files') && /plot/i.test(r.a.name ?? '')],
   ['Open Safari.', (r) => is(r, 'open') && /safari/i.test(r.a.target ?? '')],
