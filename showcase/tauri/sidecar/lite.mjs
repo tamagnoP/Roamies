@@ -11,7 +11,7 @@
 // model is asked only for what it must supply (a to-do's or a note's free text). A reply that is a tool call written
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
-import { KINDS, cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on
+import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
 import { BLOCK_OR_DEADLINE, NOT_SAVED, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, newBlockTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
@@ -45,7 +45,7 @@ export const LITE_TOOLS = [
   fn('move_block', { todo: TODO }, ['todo']),
   fn('unschedule_block', { todo: TODO }, ['todo']),
   fn('show_day', {}),
-  fn('write_note', { title: S, content: S, append: { type: 'boolean' }, kind: { type: 'string', enum: [...KINDS] }, about: { type: 'string', description: 'one line, at most 120 characters, saying what the note is about, in his words' }, tags: { type: 'array', items: { type: 'string' }, description: 'at most five, one or two plain words each' } }, ['title', 'content']), // round 4, E4: the three fields of the header a model writes
+  fn('write_note', { title: S, content: S, append: { type: 'boolean' } }, ['title', 'content']), // round 4, E4: the header's three model fields are not asked of the local model (they cost tasks there, measured); code writes its about from the note's first line
   fn('search_notes', { query: S }, ['query']),
   fn('read_note', { title: S }, ['title']),
   fn('read_daily', {}),
