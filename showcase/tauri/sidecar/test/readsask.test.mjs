@@ -34,6 +34,27 @@ for (const [said, kind] of [
   ['Look at my project files.', 'files'],
 ]) assert.equal(readAsk(said, kind), 'yes', said);
 
+// ---- 2a. the day's note by the day's name (the owner, 2026-12-15, after E4's Venice run: O7 read nothing because
+// "today's note" was not one of the day's words, though "my daily note" was).
+for (const said of [
+  "What is in today's note?",
+  "What's in today's note?",
+  'What is in the note for today?',
+  "Read me today's note.",
+  "Read today's daily note.",
+  "Look in today's note for the dilution.",
+  "Does today's note mention the freezer?",
+  "What's in the note for today?",
+  "Check today's note.",
+]) assert.equal(readAsk(said, 'daily'), 'yes', said);
+// and the same words in a sentence that only mentions the note read nothing
+for (const said of [
+  "I'll finish today's note later.",
+  "Today's note can wait.",
+  "I wrote today's note on the train.",
+  'The note for today is already long.',
+]) assert.equal(readAsk(said, 'daily'), 'no', said);
+
 // ---- 2b. his own wordings (the owner, 2026-12-12, after A2a's review): asking whether a note exists is asking to look
 for (const said of [
   'Do I have any note with the dilution in it?',

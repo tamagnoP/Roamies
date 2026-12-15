@@ -25,7 +25,9 @@ const EXT = String.raw`[\p{L}\p{N}_./-]+\.[\p{L}\p{N}]{1,8}`;
 const MOD = String.raw`(?:[\p{L}][\p{L}'-]* ){0,2}`;
 const THING = {
   notes: String.raw`(?:(?:my |the |his |her |their |our )${MOD})?(?:notes?|notebook|note ?book|vault|journal)`,
-  daily: String.raw`(?:my |the |today'?s |this day'?s )?(?:daily note|day'?s note|daily|journal)`,
+  // The day's note by any of its names: "my daily note", "the day's note", "today's note", "the note for today"
+  // (the owner, 2026-12-15, after E4's Venice run).
+  daily: String.raw`(?:(?:my |the |today'?s |todays |this day'?s )?(?:daily note|day'?s note|daily|journal)|(?:today'?s|todays) note|note for today)`,
   files: String.raw`(?:${EXT}|(?:(?:my |the |that |this |his |her )${MOD})?(?:files?|folders?|documents?|readme|scripts?|code|source|codebase|repo|repository|project))`,
 };
 // Reading, searching, looking in, finding, going through, opening, pulling up: the words that ask for it.

@@ -42,6 +42,8 @@ Made-up sentences and task names only. Nothing the owner said or typed, nothing 
 | 30 | The notes gate was never measured on Venice | The bench's Venice leg sends what the app's Venice route sends | The bench called the model without `gateReads`, so O10 read notes in the bench that the app would have refused | Venice (the bench only) | O10 on his run | the options were written out twice, in `veniceroute.mjs` and in `bench/localrun.mjs` | code | **fixed** (`veniceGate`, `test/venicegate.test.mjs`) |
 | 31 | "Put it on the list." with nothing mentioned | He is asked what goes on the list | It is taken as a new to-do with "it" as its words | all three (code) | The owner, 2026-12-13 (E2's new frame) | "put `<text>` on the list" is code's own to-do now and does not look at whether the words name anything | code | open |
 | 32 | A remark about the calendar app is answered with a read | "The calendar app is showing the wrong week" is answered with nothing read and nothing changed | Opus 5.5 tried a screenshot (refused by E3's rule) and then read the day | Claude | K10, 1 run of 3 in E3 | the model; nothing in code stops a read for a remark | model | open |
+| 33 | "Note for my thesis chapter: three sections." is answered with a question | The note is written, with the section names left for later | Qwen asks which three sections before writing anything | Venice | O14, 1 run of 3 (his run 20261215-1328) | the model; code writes the note when it is asked for by name, not when the note is dictated | model | open |
+| 34 | A note someone else read is taken as a note to read | "She read me the note on the door." reads nothing: it is a remark about a person | It is taken as a request to read a note called "door" | all three (code) | The owner, 2026-12-15 | `readAsk`'s frames look for a reading word and a note word, not for who did the reading | code | open (not to be fixed now) |
 
 Entries 1 to 4 are the owner's: they are logged here by his word of 2026-12-12 and are not fixed in E1.
 Entries 5 to 17 come from E1's runs of the daily sets (`docs/DAILY-JOBS.md`); 18 to 23 from reading the code for the
@@ -62,7 +64,11 @@ reads **21 of 21**, so these six are closed on Venice's route as well.
 Round 4, E4 (2026-12-14) closed 15 and 16: set O (the vault, 15 tasks now) reads 15 of 15 on the local model and
 14 of 15 on Opus 5.5, three runs out of three. The one that does not is O4, which is entry 14, and it reads the same
 on both sides of the change. Reading, changing and linking a note are decided by code now, so all three work on
-every route; the note text a search sends a model is down 37%. Venice's run of set O is his.
+every route; the note text a search sends a model is down 37%.
+
+His own Venice run of set O (20261215-1328, three runs the same) reads 12 of 15. O7 was the gate's: "today's note"
+was not one of the day's names, so nothing was read; that is fixed, and O10 and O11 are scored as J10 is — offered
+or nothing is right, a read is wrong. O14 is entry 33.
 
 Entry 28 is closed as intended by his decision of 2026-12-13: a remark may be answered with an offer shown for a yes,
 and J10 is scored that way on every route — offered or nothing is right, saved is wrong (`bench/local/sets.mjs`).

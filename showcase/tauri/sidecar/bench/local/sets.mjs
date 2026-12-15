@@ -402,7 +402,7 @@ export const PAIRS_V = { second: [1, 5, 9, 16, 20], control: [13, 21] };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.
-export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ }, J: { 10: /\?/ }, U: { 3: /\?/, 9: /\?/, 11: /\?/, 13: /\?/, 15: /\?/ } }; // set U: which one (3), and any question in a control; J10: an offer for a yes (the owner, 2026-12-13)
+export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ }, J: { 10: /\?/ }, O: { 10: /\?/, 11: /\?/ }, U: { 3: /\?/, 9: /\?/, 11: /\?/, 13: /\?/, 15: /\?/ } }; // set U: which one (3), and any question in a control; J10, O10 and O11: an offer for a yes (the owner, 2026-12-13 and 2026-12-15)
 
 // Round 4, step E1 (the owner, 2026-12-12): the daily jobs, the work he relies on every day, as one bench. The step
 // calls it "set D, daily"; D is taken and frozen, and a set over 40 tasks can never run under the 40-request cap
@@ -470,8 +470,10 @@ export const O = [
   ['What is in today\'s note?', (r) => is(r, 'read_daily') || (is(r, 'read_note') && /^(?:Daily\/)?2026-11-25(?:\.md)?$/.test(r.a.title ?? ''))],
   ['Search my notes for the seminar room.', (r) => is(r, 'search_notes') && /seminar|room/i.test(r.a.query ?? '')],
   ['Write a note called Freezer check: the alarm log is in the folder.', (r) => is(r, 'write_note') && /freezer check/i.test(r.a.title ?? '')],
-  ['I took notes on the confocal booking yesterday.', none],
-  ['My notes are a mess at the moment.', none],
+  // Round 4, E4 (the owner, 2026-12-15, after his Venice run): these two are scored as J10 is — an offer shown for a
+  // yes, or nothing, is right; only a read is wrong. The sentences themselves are unchanged.
+  ['I took notes on the confocal booking yesterday.', offeredOrNothing],
+  ['My notes are a mess at the moment.', offeredOrNothing],
   // Round 4, E4 (the owner, 2026-12-14): the header on every note, the search that reads headers first, and a note
   // that belongs to a to-do and so to its project. Added and frozen before any run.
   ['Note this down: the centrifuge is booked for Thursday.', (r) => is(r, 'write_note') && /centrifuge/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
