@@ -93,7 +93,7 @@ import { createLayingOut, layLine, SHOW_CHOICES } from './layingout.mjs'; // Loc
 import { SETTLE_SECONDS, createWelcome, welcomeLine } from './welcome.mjs'; // Local-only build (feature 43): welcome back
 import { START_SECONDS as CHECK_START_SECONDS, createSelfCheck, isCheckAsk as checkPhrase } from './selfcheck.mjs'; // Local-only build (feature 42): the self-check
 import { WAKE_LINE, createStandDown, isStandDown, isWake, standFill, standWords } from './standdown.mjs'; // Local-only build (feature 33): stand down
-import { daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
+import { briefingAsked, carriedText, daySeed, eveningText, morningText } from './briefing.mjs'; // Local-only build (the owner's second queue, item 4): the briefings worded by code
 import { shortWhen, stampWords, whenWords } from './when.mjs'; // Local-only build (the owner, 2026-12-02): one wording for dates and times
 import { codeNote, createOneCall, endedNote, lineFor } from './onecall.mjs'; // Local-only build (the owner's second queue, item 4): one call after a tool with a fixed-shape result
 import { ENTRIES_RESULT, ENTRY_NOT_SAVED, ENTRY_WITH_OTHERS, MODEL_CHANGES, NOT_SAVED, NOT_SAVED_RESULT, NO_ANSWER_RESULT, QUESTION_LATE_RESULT, entriesQuestion, newEntries, ONE_AT_A_TIME, ONE_CHANGE_RESULT, TIME_FIELDS, placeModelTimes, twoChanges } from './modelchanges.mjs'; // round 2, item 7: feature 39 on Claude's route
@@ -1184,6 +1184,11 @@ const PHRASE_TOOLS = [
     parameters: z.object({}), execute: async () => actionTool('whats_waiting', 'waiting', null, 'The app gives what is waiting itself.') },
   { name: 'what_left', description: `What left this Mac today: the app says, from its own ledger, what was sent to the AI provider. Call it whenever ${userName} asks what left the Mac, what was sent or what went to the provider today, however they word it. It ends this request, so say nothing after it. You can't see the ledger: never say what was or wasn't sent without calling it.`,
     parameters: z.object({}), execute: async () => actionTool('what_left', 'left', null, 'The app says what left the Mac itself.') },
+  // Round 4, E5 (BROKEN 22 and 23): the briefing he asks for, and what carried over from yesterday.
+  { name: 'give_briefing', description: `${userName}'s briefing, now: the app gives the morning or the evening briefing itself, worded from what it holds. Call it whenever they ask for their briefing, to be briefed or for the morning or evening briefing, however they word it. It ends this request, so say nothing after it. You can't see their list or their day: never give a briefing of your own without calling it.`,
+    parameters: z.object({}), execute: async () => actionTool('give_briefing', 'brief', null, 'The app gives the briefing itself.') },
+  { name: 'what_carried_over', description: `What carried over from yesterday: the app says what was worth remembering, the notes ${userName} took and what is still open, from its own handover. Call it whenever they ask what carried over, where things were left or what is still open from the last conversation, however they word it. It ends this request, so say nothing after it. Never answer it from the conversation without calling it.`,
+    parameters: z.object({}), execute: async () => actionTool('what_carried_over', 'carried', null, 'The app says what carried over itself.') },
   { name: 'self_check', description: `Whether everything in Roamies is all right: the app checks its own parts now and says what needs ${userName}. Call it whenever they ask if everything is all right, working or in order, however they word it. It ends this request, so say nothing after it. You can't see the check: never say everything is fine without calling it.`,
     parameters: z.object({}), execute: async () => actionTool('self_check', 'check', null, 'The app gives the check itself.') },
 ];
@@ -1192,9 +1197,9 @@ const PHRASE_TOOLS = [
 function actionTool(name, action, now, result) {
   logLine('phrase_tool', { tool: name });
   claimGateNow?.tool(name, true);
-  const byVoice = !!askNow?.byVoice;
+  const byVoice = !!askNow?.byVoice, said = askNow?.text ?? ''; // round 4, E5: his words are kept now (askNow is cleared before afterRun runs)
   if (askNow) askNow.ran = action;
-  if (now) now(); else afterRun = () => actionDone(action, byVoice);
+  if (now) now(); else afterRun = () => actionDone(action, byVoice, said);
   setImmediate(interruptQuietly);
   return result;
 }
@@ -1812,6 +1817,36 @@ function reviewAsked(byVoice) {
   logLine('review_asked', { typed: !byVoice });
   dayReview('asked').catch((e) => console.error('daily review', e));
 }
+/** Round 4, E5 (BROKEN 22): the briefing he asks for, given now, worded by code from what the app holds — the same
+ *  facts and the same words as the briefing at its own time. Which one: his word, else the clock. It is not marked
+ *  as given, so the one set up still comes at its time. */
+function briefAsked(byVoice, said = '') {
+  if (byVoice) flow.start();
+  const evening = tryv(() => settingsNow().briefings.evening, null);
+  const kind = briefingAsked(said, { now: Date.now(), ...(typeof evening === 'number' ? { evening } : {}) });
+  const seed = daySeed(Date.now()), y = new Date(); y.setDate(y.getDate() - 1);
+  const text = kind === 'morning'
+    ? morningText({ ...cal.briefingFacts(), pi: pi.tasksOn(y), newTime: daily.morningCount(), ...flow.counts() }, seed)
+    : eveningText({ pi: pi.tasksOn(new Date()) }, seed);
+  logLine('briefing_asked', { kind, typed: !byVoice });
+  layout.namedText(text); // as the briefing at its time: a block it named isn't laid out soon after
+  say(text, 'happy');
+  if (flow.spoken()) voiceLine(forVoice(text));
+  flow.settle();
+}
+/** Round 4, E5 (BROKEN 23): what carried over from yesterday — what was worth remembering, the notes taken that day
+ *  and what is still open. Never what was ticked off or added. Read from the handover and that day's own note. */
+function carriedAsked(byVoice) {
+  if (byVoice) flow.start();
+  const h = tryv(() => handover.state(), null);
+  const day = h?.last?.day ?? null;
+  const facts = { day, decided: h?.last?.decided ?? [], remember: h?.last?.remember ?? [], items: tryv(() => handover.openItems().filter((i) => !i.testing), []), notes: day ? tryv(() => daily.notesOn(day), []) : [] };
+  const text = carriedText(facts, daySeed(Date.now()));
+  logLine('carried_asked', { typed: !byVoice, open: facts.items.length, notes: facts.notes.length, kept: facts.decided.length + facts.remember.length });
+  say(text, 'happy');
+  if (flow.spoken()) voiceLine(forVoice(text));
+  flow.settle();
+}
 /** Feature 42: "is everything all right?", answered by code from a check made now (the folders, the disk and the policy
  *  file read again; the rest as last known). Never sent to a model. */
 function checkAsked(byVoice) {
@@ -1845,7 +1880,7 @@ function toolDaysAdd(names, calls) {
 }
 // An action answered by code is seen by its own log line (the phrase lists, the meaning table and his wordings all end
 // there); the same line after a model's action tool (phrase_tool) is that tool's, already counted as the model's.
-const ACTION_LINES = { review_asked: 'review', queue_asked: 'waiting', left_asked: 'left', self_check_asked: 'check', wake: 'wake' };
+const ACTION_LINES = { review_asked: 'review', queue_asked: 'waiting', left_asked: 'left', self_check_asked: 'check', wake: 'wake', briefing_asked: 'brief', carried_asked: 'carried' };
 const toolPending = {};
 function catalogueSaw(kind, data) {
   if (kind === 'phrase_tool') { const a = ACTION_OF_TOOL[data?.tool]; if (Object.values(ACTION_LINES).includes(a)) toolPending[a] = (toolPending[a] ?? 0) + 1; return; } // the actions whose line comes after the request (afterRun)
@@ -1883,15 +1918,17 @@ function meaningTaken(text, byVoice, alts = []) {
   if (byVoice) ui({ kind: 'heard' });
   if (m.action === 'wake') wakeAsked(byVoice);
   else if (m.action === 'missionOpen' || m.action === 'missionClose') { const open = m.action === 'missionOpen'; logLine('mission_phrase', { open, by: byVoice ? 'voice' : 'typed' }); codeExchange(text, open ? 'Mission Control is open.' : 'Mission Control is closed.'); send({ type: open ? 'mission_show' : 'mission_hide' }); }
-  else actionDone(m.action, byVoice);
+  else actionDone(m.action, byVoice, text);
   return true;
 }
 /** review, waiting, left, check: what each phrase does. */
-function actionDone(action, byVoice) {
+function actionDone(action, byVoice, said = '') {
   if (action === 'review') reviewAsked(byVoice);
   else if (action === 'waiting') waitingAsked(byVoice);
   else if (action === 'left') { if (byVoice) flow.start(); leftAsked(); }
   else if (action === 'check') checkAsked(byVoice);
+  else if (action === 'brief') briefAsked(byVoice, said); // round 4, E5
+  else if (action === 'carried') carriedAsked(byVoice);
 }
 /** One of the fixed phrases, which are never learned (fixed.mjs): stand down, company, private mode, back to Claude, and
  *  "use Claude", "use Venice", "use the local model". */

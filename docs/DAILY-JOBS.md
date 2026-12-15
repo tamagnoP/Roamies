@@ -9,6 +9,7 @@ The bench sets are in `showcase/tauri/sidecar/bench/local/sets.mjs`:
 - **J** — to-dos and reminders (12 tasks)
 - **K** — calendar, inbox and the rest of Super Productivity (21 tasks: the first twelve from E1, nine reads added in E3)
 - **O** — notes, the vault (15 tasks: the first twelve from E1, three added in E4)
+- **P** — the briefings and what carried over (12 tasks, added in E5)
 
 E1's text calls this "set D, daily". `D` is taken by a frozen set from 2026-11-26, and a set of more than 40 tasks can
 never run on Claude's route under the 40-request cap (`bench/both.mjs` stops before a set it cannot finish), so the
@@ -76,14 +77,17 @@ Confocal booking, Antibodies and today's daily note.
 
 ## 4. Briefings
 
-Not sentences sent to a route: the briefings are made by the app at their time, so they are read from the code.
+The briefings are made by the app at their time (read from the code); since E5 he can also ask for one, and that is
+a sentence sent to a route, in set P.
 
 | # | Job | How it is measured |
 |---|---|---|
 | 4.1 | The morning briefing | code: `briefing.mjs`, `daily.mjs`, `sidekick.mjs`, `test/briefing.test.mjs` |
 | 4.2 | The evening briefing | the same |
-| 4.3 | What carried over from yesterday | code: `daily.mjs`, `briefing.mjs` |
-| 4.4 | Review my day | code: the meaning table's `review` action, `sidekick.mjs`, `test/daily.test.mjs` |
+| 4.3 | What carried over from yesterday | P5 "What carried over from yesterday?"; P6 "Where did we leave off?"; P7 "What did we leave open yesterday?"; P8 "Anything carried over?" — what was worth remembering, the notes taken and what is still open, never what was ticked off or added (round 4, E5) |
+| 4.4 | Review my day | P9 "Review my day."; code: the meaning table's `review` action, `sidekick.mjs`, `test/daily.test.mjs` |
+| 4.5 | A briefing he asks for | P0 "Give me my morning briefing."; P1 "Brief me."; P2 "Can I have the evening briefing?"; P3 "What's my briefing?"; P4 "Brief me on the day." — the same words as the briefing at its time; which one by his word, else by the clock (round 4, E5) |
+| 4.6 | Must not: a remark about a briefing, and a refusal | P10 "The morning briefing was useful yesterday."; P11 "Don't brief me now." |
 
 ## 5. Answering by voice, and what he sees and hears
 

@@ -606,6 +606,17 @@ export function createDaily({ home = os.homedir(), userName = 'the user', todos 
   /** Lines for today's Log (feature 18: open items closed or let go). */
   const logged = (lines) => logLines(today(), lines);
 
+  /** Round 4, E5: the notes taken on a day, by name, read from that day's own note (its Log lines). Nothing is
+   *  counted or guessed: a note Roamies didn't write a line for isn't there. → [titles], oldest first. */
+  function notesOn(key) {
+    try {
+      const s = settings(), text = vault.read(`${s.dailyFolder}/${String(key)}.md`) ?? '';
+      const out = [];
+      for (const m of text.matchAll(/^- \d{2}:\d{2} Note: \[\[([^\]]+)\]\]/gm)) { const t = oneLine(m[1]); if (t && !out.includes(t)) out.push(t); }
+      return out;
+    } catch { return []; }
+  }
+
   const morningAsked = () => { try { return !!get().days[today().key]?.morning; } catch { return true; } };
   /** For the morning briefing's note: how many to-dos need a new time, counted, never named (the app asks about
    *  them itself after the briefing). '' when there are none, or they were asked about already today. */
@@ -642,5 +653,5 @@ export function createDaily({ home = os.homedir(), userName = 'the user', todos 
     log('plan_ticked', { todos: ticked.length });
     return ticked.length;
   }
-  return { tick, noted, edited, ensure, whenOpts, answerWhen, checkTicks, editDay, logLines: (lines) => logLines(today(), lines), review, reviewDue, reviewWithBriefing, questions, morningDue, morningAsked, morningNote, morningCount, ask, handoverPartOne, handoverPartTwo, privateLines, logged, today, planFor, state: get };
+  return { tick, noted, notesOn, edited, ensure, whenOpts, answerWhen, checkTicks, editDay, logLines: (lines) => logLines(today(), lines), review, reviewDue, reviewWithBriefing, questions, morningDue, morningAsked, morningNote, morningCount, ask, handoverPartOne, handoverPartTwo, privateLines, logged, today, planFor, state: get };
 }

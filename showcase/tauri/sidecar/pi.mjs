@@ -64,7 +64,7 @@ const PATHS = { state: 'state.json', shapes: 'shapes.json', workspace: 'workspac
 // Tools taken out of Roamies: files and commands are pi's job.
 export const REMOVED = new Set(['read_file', 'list_files', 'search_files', 'write_file', 'edit_file', 'run_command', 'fetch_url']);
 // What still works while pi is busy.
-const DURING = new Set(['stop_pi', 'remember_commitment', 'update_commitment', 'forget_fact', 'list_commitments', 'show_list', 'write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'item_dealt_with', 'show_pending', 'edit_note', 'undo_note_edit', 'sync_todos', 'schedule_block', 'move_block', 'unschedule_block', 'show_day', 'plan_day', 'set_priority', 'sort_tasks', 'read_app', 'close_mission_control', 'review_day', 'whats_waiting', 'what_left', 'self_check', 'stand_down', 'open_mission_control']);
+const DURING = new Set(['stop_pi', 'remember_commitment', 'update_commitment', 'forget_fact', 'list_commitments', 'show_list', 'write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'item_dealt_with', 'show_pending', 'edit_note', 'undo_note_edit', 'sync_todos', 'schedule_block', 'move_block', 'unschedule_block', 'show_day', 'plan_day', 'set_priority', 'sort_tasks', 'read_app', 'close_mission_control', 'review_day', 'whats_waiting', 'what_left', 'self_check', 'give_briefing', 'what_carried_over', 'stand_down', 'open_mission_control']);
 
 // Super Productivity (calendar.mjs): the to-do list is mirrored there through that app's local REST API. Where it
 // The nudge for a to-do that has come due is worded by code (nudgeLine in calendar.mjs), never by the model: how many
@@ -471,7 +471,7 @@ const CORE_WHY = (v) => {
   return null;
 };
 export const TOOLS = {
-  core: { default: ['take_screenshot', 'read_window', 'open', 'show_day', 'list_commitments', 'remember_commitment', 'update_commitment', 'schedule_block', 'unschedule_block', 'move_block', 'show_list', 'write_note', 'search_notes', 'read_note', 'read_file', 'find_files', 'ask_pi', 'stop_pi', 'open_mission_control', 'close_mission_control', 'stand_down', 'review_day', 'whats_waiting', 'what_left', 'self_check', 'web_search'],
+  core: { default: ['take_screenshot', 'read_window', 'open', 'show_day', 'list_commitments', 'remember_commitment', 'update_commitment', 'schedule_block', 'unschedule_block', 'move_block', 'show_list', 'write_note', 'search_notes', 'read_note', 'read_file', 'find_files', 'ask_pi', 'stop_pi', 'open_mission_control', 'close_mission_control', 'stand_down', 'review_day', 'whats_waiting', 'what_left', 'self_check', 'give_briefing', 'what_carried_over', 'web_search'],
     ok: (v) => !CORE_WHY(v), why: CORE_WHY },
 };
 /** The owner's second queue, item 5 (39a): "understanding". on: the harmless actions are matched by meaning

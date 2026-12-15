@@ -51,9 +51,9 @@ assert.deepEqual(innerCall(USE, { name: 'set_priority', args: { id: 'k3f9', urge
 assert.deepEqual(innerCall(USE, { name: 'open', args: {} }, rare), { name: USE, args: { name: 'open', args: {} } }, 'not a rare tool: as called');
 assert.deepEqual(innerCall('open', { target: 'Safari' }, rare), { name: 'open', args: { target: 'Safari' } });
 
-// the setting: its default, the plan's 26; a name that isn't a tool's: the notice and the default
+// the setting: its default (round 4, E5: 28 with the briefing and what carried over); a name that isn't a tool's: the notice and the default
 const core = TOOLS.core.default;
-assert.equal(core.length, 26);
+assert.equal(core.length, 28);
 assert.ok(!core.includes('draw') && !core.includes('act_in_app'), 'draw is rare (the owner, 2026-12-01)');
 const tools2 = new Set(ROWS.filter((r) => r.kind === 'tool' || r.kind === 'server').map((r) => r.name));
 assert.ok(core.every((n) => tools2.has(n) && !LOOKUP_TOOLS.includes(n)));

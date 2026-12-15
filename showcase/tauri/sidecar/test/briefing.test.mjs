@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BRIEFING_WORDS, EVENING, MORNING, daySeed, eveningText, morningText } from '../briefing.mjs';
+import { BRIEFING_WORDS, CARRIED, EVENING, MORNING, briefingAsked, carriedText, daySeed, eveningText, morningText } from '../briefing.mjs';
 import { PROTECTING, SHOULD, loadSettings, settingsDefaults } from '../pi.mjs';
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
@@ -36,6 +36,35 @@ for (const k of ['hello', 'none']) assert.ok(EVENING[k].length >= 3, `evening ${
 assert.match(eveningText({ pi: [{ status: 'done' }, { status: 'stopped' }, { status: 'unfinished' }] }, seed), /Pi was asked for 3 things today: 1 finished, 1 stopped and 1 not finished\./);
 assert.ok(EVENING.none.includes(eveningText({ pi: [] }, seed).replace(/^[^.]*\. /, '')), 'nothing for pi');
 assert.notEqual(eveningText({ pi: [] }, seed), eveningText({ pi: [] }, seed + 1));
+
+// ---- round 4, E5 (BROKEN 22 and 23): a briefing he asks for, and what carried over from yesterday.
+// Which briefing he means: his own word first, then the clock (the evening's own time, from the settings).
+assert.equal(briefingAsked('give me my morning briefing', { now: at(20), morning: 7 * 60, evening: 18 * 60 }), 'morning', 'his word before the clock');
+assert.equal(briefingAsked('what about my evening briefing', { now: at(8), morning: 7 * 60, evening: 18 * 60 }), 'evening');
+assert.equal(briefingAsked('brief me', { now: at(9), morning: 7 * 60, evening: 18 * 60 }), 'morning', 'before the evening\'s time: the morning\'s');
+assert.equal(briefingAsked('brief me', { now: at(19), morning: 7 * 60, evening: 18 * 60 }), 'evening');
+assert.equal(briefingAsked('brief me', { now: at(5), morning: 7 * 60, evening: 18 * 60 }), 'morning', 'before the morning\'s time: still the morning\'s');
+
+// What carried over: the notes captured and what is still open, never the to-dos ticked off or added (BROKEN 23).
+const carried = { day: '2026-11-30', decided: ['The poster goes to the printer on Friday'], remember: ['The reviewer wants the controls in the main figure'], items: [{ id: 'oi-1', text: 'Ask Marta for the antibody lot number', day: '2026-11-28' }, { id: 'oi-2', text: 'Send the ethics form', day: '2026-11-30' }], notes: ['Lab meeting', 'Confocal booking'] };
+const c = carriedText(carried, seed);
+assert.match(c, /Monday 30 November/, 'the day it came from');
+assert.match(c, /The poster goes to the printer on Friday/);
+assert.match(c, /The reviewer wants the controls in the main figure/);
+assert.match(c, /Ask Marta for the antibody lot number/); assert.match(c, /since Saturday 28 November/);
+assert.match(c, /Send the ethics form/);
+assert.match(c, /"Lab meeting" and "Confocal booking"/, 'the notes captured, by name');
+assert.doesNotMatch(c, /ticked|added|made|dropped|\bdone\b/, 'never the bookkeeping');
+assert.doesNotMatch(c, /oi-1|oi-2/, 'the ids are the handover message\'s, not his');
+assert.doesNotMatch(c, /!/, 'the persona\'s manner');
+assert.equal(carriedText({ day: '2026-11-30', decided: [], remember: [], items: [], notes: [] }, seed), CARRIED.nothing[seed % CARRIED.nothing.length]);
+for (const k of ['hello', 'nothing', 'open', 'none']) assert.ok(CARRIED[k].length >= 3, `carried ${k}: a few wordings`);
+assert.notEqual(carriedText(carried, seed), carriedText(carried, seed + 1), 'a few wordings, turning over by the day');
+// at most five open items are named, the rest counted
+const many5 = carriedText({ ...carried, items: Array.from({ length: 8 }, (_, i) => ({ id: `oi-${i}`, text: `Item ${i}`, day: '2026-11-28' })) }, seed);
+assert.match(many5, /"Item 4"[^.]*and 3 more/, 'five named, the rest counted');
+// nothing of a day's work is invented: with no notes captured, the line says so and nothing else
+assert.match(carriedText({ ...carried, notes: [], decided: [], remember: [] }, seed), /Nothing was written down as worth remembering/);
 
 // ---- the setting: "plain" by default, "worded" for the model's wording; it protects what leaves the Mac
 assert.deepEqual(BRIEFING_WORDS, ['plain', 'worded']);

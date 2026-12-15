@@ -587,6 +587,32 @@
       "short": null
     },
     {
+      "name": "give_briefing",
+      "kind": "tool",
+      "does": "Gives the morning or the evening briefing now, worded by code.",
+      "needs": [
+        "nothing"
+      ],
+      "meaning": "brief",
+      "byCode": "alone",
+      "group": null,
+      "full": "{{u}}'s briefing, now: the app gives the morning or the evening briefing itself, worded from what it holds. Call it whenever they ask for their briefing, to be briefed or for the morning or evening briefing, however they word it. It ends this request, so say nothing after it. You can't see their list or their day: never give a briefing of your own without calling it.",
+      "short": null
+    },
+    {
+      "name": "what_carried_over",
+      "kind": "tool",
+      "does": "Says what carried over from yesterday: what was worth remembering, the notes taken and what is still open.",
+      "needs": [
+        "nothing"
+      ],
+      "meaning": "carried",
+      "byCode": "alone",
+      "group": null,
+      "full": "What carried over from yesterday: the app says what was worth remembering, the notes {{u}} took and what is still open, from its own handover. Call it whenever they ask what carried over, where things were left or what is still open from the last conversation, however they word it. It ends this request, so say nothing after it. Never answer it from the conversation without calling it.",
+      "short": null
+    },
+    {
       "name": "self_check",
       "kind": "tool",
       "does": "Gives the self-check, worded by code.",

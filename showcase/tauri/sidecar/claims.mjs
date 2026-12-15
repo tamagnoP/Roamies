@@ -16,6 +16,8 @@ export const CONFIRMS = Object.freeze({
   waiting: new Set(['whats_waiting']),
   left: new Set(['what_left']),
   check: new Set(['self_check']),
+  brief: new Set(['give_briefing']), // round 4, E5
+  carried: new Set(['what_carried_over']),
 });
 /** The line that takes the place of a claim nothing in the request backed, one per kind. */
 export const CLAIM_LINES = Object.freeze({

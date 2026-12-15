@@ -26,7 +26,7 @@ export const ACTION_NAMES = Object.freeze(Object.keys(ACTIONS));
 export const NEVER_NEAR = Object.freeze(TABLE.neverNear.map(split));
 export const VERB_CLASSES = Object.freeze(Object.fromEntries(Object.entries(TABLE.verbClasses).map(([k, v]) => [k, Object.freeze([...v])])));
 /** The tool the model has for each action (wake has none: any request already ends stand down). */
-export const TOOL_OF = Object.freeze({ missionOpen: 'open_mission_control', missionClose: 'close_mission_control', review: 'review_day', waiting: 'whats_waiting', left: 'what_left', check: 'self_check' });
+export const TOOL_OF = Object.freeze({ missionOpen: 'open_mission_control', missionClose: 'close_mission_control', review: 'review_day', waiting: 'whats_waiting', left: 'what_left', check: 'self_check', brief: 'give_briefing', carried: 'what_carried_over' }); // round 4, E5: the briefing he asks for and what carried over
 export const ACTION_OF_TOOL = Object.freeze(Object.fromEntries(Object.entries(TOOL_OF).map(([a, t]) => [t, a])));
 /** Whether an app named for the open tool is Mission Control: in Roamies it is always Roamies' own window, never macOS's
  *  (the owner, 2026-12-03, turn 3). "Mission Control", "Mission Control.app", "the Mission Control app", "macOS's

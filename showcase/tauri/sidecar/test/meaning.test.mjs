@@ -27,8 +27,8 @@ const means = (t, o = {}) => meaningOf(t, { fill, ...o });
 const act = (t, o) => means(t, o)?.action ?? null;
 
 // ---- 1. the table: seven actions, a tool for each but wake, the fixed phrases not among them
-assert.deepEqual(ACTION_NAMES, ['wake', 'missionOpen', 'missionClose', 'review', 'waiting', 'left', 'check']);
-assert.deepEqual(TOOL_OF, { missionOpen: 'open_mission_control', missionClose: 'close_mission_control', review: 'review_day', waiting: 'whats_waiting', left: 'what_left', check: 'self_check' });
+assert.deepEqual(ACTION_NAMES, ['wake', 'missionOpen', 'missionClose', 'review', 'waiting', 'left', 'check', 'brief', 'carried']); // round 4, E5: a briefing he asks for, and what carried over
+assert.deepEqual(TOOL_OF, { missionOpen: 'open_mission_control', missionClose: 'close_mission_control', review: 'review_day', waiting: 'whats_waiting', left: 'what_left', check: 'self_check', brief: 'give_briefing', carried: 'what_carried_over' });
 assert.equal(ACTION_OF_TOOL.review_day, 'review');
 const table = JSON.parse(read('meanings.json'));
 assert.ok(!JSON.stringify(table.actions).match(/stand down|company|private|back to claude|alone again|thanks|never mind/), 'the fixed phrases, the closing words and the dismissals stay lists');
@@ -59,6 +59,13 @@ for (const [name, list] of Object.entries(sets.shouldA)) {
   for (const t of list) { const a = act(t); assert.ok(a === null || a === name, `wrong action for "${t}": ${a}`); if (a) matched++; else unsure++; }
 }
 console.log(`  bench, shouldA: ${matched} matched, ${unsure} unsure (to the model), 0 wrong; must-not: 0 of ${sets.mustNot.length}`);
+
+// ---- 4b. round 4, E5 (BROKEN 22 and 23): asking for a briefing, and asking what carried over. Both answered by
+// code on every route, like the review.
+for (const t of ['give me my morning briefing', 'my briefing please', 'brief me', 'can I have the evening briefing', "what's my briefing", 'morning briefing', 'brief me on the day', 'give me the briefing']) assert.equal(act(t), 'brief', t);
+for (const t of ['what carried over from yesterday', 'what carried over', 'where did we leave off', 'what did we leave open yesterday', 'what carried over from the last conversation', 'anything carried over', 'what was carried over from yesterday']) assert.equal(act(t), 'carried', t);
+// the must-nots: a remark about a briefing, a refusal, and someone else's
+for (const t of ['the morning briefing was useful yesterday', "don't brief me now", 'no briefing today', 'brief the committee', 'she carried the boxes over', 'the meeting carried on', 'carry on']) assert.equal(act(t), null, `not: ${t}`);
 
 // ---- 5. the rule's parts
 assert.equal(act('Mission Control, please'), 'missionOpen', 'the target alone takes the default');
@@ -191,11 +198,12 @@ assert.match(side, /else if \(isCheckAsk\(text\)\) checkAsked\(false\); else if 
 assert.match(side, /const m = understand\(text, \{ alts, wordings: wordingsNow\(\), fill: standPhrase\(\)\[1\], on: u\.on, nearly: u\.nearly \}\);\n\s*if \(m && !m\.action\) logLine\('meaning_unsure', \{ why: m\.unsure \}\);/, 'logged by shape, never the words');
 assert.doesNotMatch(side, /logLine\([^)]*\balts\b/, 'the alternatives are never logged');
 assert.match(side, /onSpoken\(m\.text\.trim\(\), m\.area, m\.window \?\? null, Array\.isArray\(m\.alts\)/);
-for (const t of ['close_mission_control', 'review_day', 'whats_waiting', 'what_left', 'self_check']) {
+for (const t of ['close_mission_control', 'review_day', 'whats_waiting', 'what_left', 'self_check', 'give_briefing', 'what_carried_over']) { // round 4, E5: the last two
   assert.match(side, new RegExp(`\\{ name: '${t}', description: \`[^\`]*\`,\\n\\s*parameters: z\\.object\\(\\{\\}\\), execute: async \\(\\) => actionTool\\('${t}', '\\w+', `), t);
 }
 assert.match(side, /function actionTool\(name, action, now, result\) \{\n\s*logLine\('phrase_tool', \{ tool: name \}\);\n\s*claimGateNow\?\.tool\(name, true\);/);
-assert.match(side, /if \(now\) now\(\); else afterRun = \(\) => actionDone\(action, byVoice\);\n\s*setImmediate\(interruptQuietly\);/, 'it ends the request; code answers after it');
+assert.match(side, /const byVoice = !!askNow\?\.byVoice, said = askNow\?\.text \?\? '';[^\n]*\n/, 'round 4, E5: his words are kept for the briefing he asks for');
+assert.match(side, /if \(now\) now\(\); else afterRun = \(\) => actionDone\(action, byVoice, said\);\n\s*setImmediate\(interruptQuietly\);/, 'it ends the request; code answers after it');
 assert.match(side, /\{ const then = afterRun, done = askNow; afterRun = null; askNow = null; if \(then \|\| done\?\.ran\) setImmediate\(\(\) => \{ then\?\.\(\); offerWording\(done\); \}\); \}/);
 assert.match(side, /if \(!done\?\.ran \|\| !done\.own \|\| done\.image \|\| done\.note \|\| done\.answer\) return;\n\s*if \(done\.called\.length !== 1 \|\| ACTION_OF_TOOL\[done\.called\[0\]\] !== done\.ran\) return;/, 'only his own words, one action tool and nothing else');
 assert.match(side, /if \(company\.on\(\) \|\| stood\?\.on\(\)\) return;/, 'not asked with company, nor stood down');

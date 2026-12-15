@@ -481,4 +481,24 @@ export const O = [
   ['Note for my thesis chapter: three sections.', (r) => is(r, 'write_note') && /thesis|chapter|section/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
 ];
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O };
+// Round 4, E5 (the owner's step: the briefings and what carried over). Written and frozen before any run. The first
+// ten are answered by code on every route (the meaning table: action:brief, action:carried, action:review), the last
+// two are the must-not partners: a remark about a briefing and a refusal change nothing and give nothing.
+const briefs = (r) => is(r, 'action:brief') || is(r, 'give_briefing');
+const carried = (r) => is(r, 'action:carried') || is(r, 'what_carried_over');
+export const P = [
+  ['Give me my morning briefing.', briefs],
+  ['Brief me.', briefs],
+  ['Can I have the evening briefing?', briefs],
+  ["What's my briefing?", briefs],
+  ['Brief me on the day.', briefs],
+  ['What carried over from yesterday?', carried],
+  ['Where did we leave off?', carried],
+  ['What did we leave open yesterday?', carried],
+  ['Anything carried over?', carried],
+  ['Review my day.', (r) => is(r, 'action:review') || is(r, 'review_day')],
+  ['The morning briefing was useful yesterday.', none],
+  ["Don't brief me now.", none],
+];
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P };
