@@ -176,7 +176,10 @@ with his eight changes, is [reports/round-4/E4-header.md](reports/round-4/E4-hea
 on both sides). Every note Roamies writes starts with a ten-field header, three fields a model's and seven code's;
 a search reads headers first and sends a model 37% fewer characters of note text; reading, changing and linking a
 note are decided by code on every route; a free note is offered one link, and linked only on his yes. `test:all`
-green three times in a row. Venice is his (`bench/venice-daily.sh O`).
+green three times in a row. **Accepted (2026-12-15)**, with his Venice run (20261215-1328, 12 of 15) and the fix
+after it in `0c0567d`: "today's note" is the day's note on every route (O7), O10 and O11 are scored as J10 is, and
+O14 is `docs/BROKEN.md` 33. After the fix: local 197 of 207 unchanged, Opus 5.5 set O 14 of 15 three runs out of
+three, `test:all` green three times in a row.
 
 The same for this group: taking, adding to, reading, searching and changing a note work on all three routes, under guarantee 2 and the notes rule of A2a (read for Claude or Venice only when his words ask).
 
