@@ -169,8 +169,14 @@ Stop: owner's yes for the wording (given 2026-12-13), then compact.
 
 ### E4. Notes in the vault, on every route
 
-Status: started (2026-12-14, `69a3933`): the header's form is proposed and waits for the chat's review.
-Form: [reports/round-4/E4-header.md](reports/round-4/E4-header.md). No code written.
+Status: done (2026-12-14, `6737646`). Report: [reports/round-4/E4.md](reports/round-4/E4.md); the header's form,
+with his eight changes, is [reports/round-4/E4-header.md](reports/round-4/E4-header.md). Set O (15 tasks now) reads
+15 of 15 on the local model and 14 of 15 on Opus 5.5, three runs out of three; nothing worse (local 193 → 197 of
+207; on Claude's route the two that changed were the bench not seeing a title code never logs, and U9 is a coin-flip
+on both sides). Every note Roamies writes starts with a ten-field header, three fields a model's and seven code's;
+a search reads headers first and sends a model 37% fewer characters of note text; reading, changing and linking a
+note are decided by code on every route; a free note is offered one link, and linked only on his yes. `test:all`
+green three times in a row. Venice is his (`bench/venice-daily.sh O`).
 
 The same for this group: taking, adding to, reading, searching and changing a note work on all three routes, under guarantee 2 and the notes rule of A2a (read for Claude or Venice only when his words ask).
 
