@@ -195,7 +195,12 @@ Stop: chat reviews first, after the form is proposed and again after the build.
 
 ### E5. The briefings and what carried over
 
-Status: open. Needs E1 reviewed.
+Status: done (2026-12-15, `36ac908`). Report: [reports/round-4/E5.md](reports/round-4/E5.md). Set P (12 tasks, frozen
+before any run) reads 12 of 12 on the local model and on Opus 5.5, three runs out of three (before: 3 and 3);
+nothing worse (local 200 → 209 of 219, Claude 194 = 194 of 207). `docs/BROKEN.md` 22 and 23 are closed: a briefing he
+asks for is given by code on every route, worded exactly as the one at its time, and what carried over is what was
+worth remembering, the notes he took and what is still open — never what was ticked off or added. Ten of the twelve
+tasks need no model request. `test:all` green three times in a row. Venice is his (`bench/venice-daily.sh P`).
 
 The same for this group. "What carried over from yesterday" gives the important notes captured and what is still open, not a list of what was ticked or added.
 

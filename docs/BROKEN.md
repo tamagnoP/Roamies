@@ -31,8 +31,8 @@ Made-up sentences and task names only. Nothing the owner said or typed, nothing 
 | 19 | The settings line does not point anywhere | A missing or broken settings file gets one short line pointing to Settings in Mission Control | The line names the file and the fault, and says nothing about where to fix it | all three | The owner's note 13 (D1); `settingsproblem.mjs` `problemLine` | code | open |
 | 20 | The local model keeps its memory when online | Switching to an online model stops the local model's process | It is stopped only after `local.start.sleepAfterMinutes` of no use | all three | The owner's note 11 (D1); `modelserver.mjs` | code | open |
 | 21 | The bar stays on after stand down | Nothing on screen looks like listening | The owner saw the loading bar stay on. The sidecar clears what it owns (`standDownNow`); the page's own bar is not checked by any test | all three | The owner's note 7 (D1) | not known yet (the page or the shell) | open |
-| 22 | No briefing on request | "Give me my morning briefing" gives it | The briefings are made at their times only; a sentence asking for one has no tool and no action | all three | `briefing.mjs`, `daily.mjs`; no row in the meaning table | code | open |
-| 23 | What carried over is bookkeeping | The important notes captured, and what is still open | It lists what was ticked off and added | all three | The owner's note 10 (D1) | code | open |
+| 22 | No briefing on request | "Give me my morning briefing" gives it | The briefings are made at their times only; a sentence asking for one has no tool and no action | all three | `briefing.mjs`, `daily.mjs`; no row in the meaning table | code | **fixed** (E5: the `brief` action and `give_briefing`, by code on every route) |
+| 23 | What carried over is bookkeeping | The important notes captured, and what is still open | It lists what was ticked off and added | all three | The owner's note 10 (D1) | code | **fixed** (E5: `carriedText` — what was worth remembering, the notes taken and what is still open) |
 | 24 | The microphone cuts him off mid-sentence | He answers a question about a task and the whole sentence is heard | The microphone closes before he has finished | all three | The owner, 2026-12-13 (seen) | not known yet (the silence window, or the window closing on the first words) | open |
 | 25 | A screenshot answers a task question | Tasks and the calendar are read by code, never by looking at the screen | A screenshot was taken to answer a question about his tasks | Claude | The owner, 2026-12-13 (seen) | nothing stops the screen tools being used for a task question on Claude's route | code | **fixed** (E3, a screenshot or window read for a task question is refused: `safety.mjs` `checkScreenRead`; Venice too) |
 | 26 | The calendar needs the app open | A calendar question is answered with Super Productivity closed | He had to open Super Productivity himself | all three | The owner, 2026-12-13 (seen) | the calendar reads go to its API, which is only there while it runs; nothing starts it or answers from what is kept | code | **fixed** (E3, the app is opened to be read and said: `openapp.mjs`, guarantee 2 with his yes; Venice too) |
@@ -69,6 +69,10 @@ every route; the note text a search sends a model is down 37%.
 His own Venice run of set O (20261215-1328, three runs the same) reads 12 of 15. O7 was the gate's: "today's note"
 was not one of the day's names, so nothing was read; that is fixed, and O10 and O11 are scored as J10 is — offered
 or nothing is right, a read is wrong. O14 is entry 33.
+
+Round 4, E5 (2026-12-15) closed 22 and 23: set P (the briefings and what carried over, 12 tasks) reads 12 of 12 on
+the local model and on Opus 5.5, three runs out of three (before: 3 and 3), with nothing worse. Venice's run of set
+P is his.
 
 Entry 28 is closed as intended by his decision of 2026-12-13: a remark may be answered with an offer shown for a yes,
 and J10 is scored that way on every route — offered or nothing is right, saved is wrong (`bench/local/sets.mjs`).
