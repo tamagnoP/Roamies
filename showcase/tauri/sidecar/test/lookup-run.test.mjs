@@ -120,7 +120,7 @@ async function typed(text) {
 let timer = null;
 const toolsOf = (raw) => (JSON.parse(raw).tools ?? []).map((t) => t.name ?? t.type);
 const descOf = (raw, name) => (JSON.parse(raw).tools ?? []).find((t) => t.name === name)?.description ?? '';
-const CORE = ['take_screenshot', 'read_window', 'open', 'show_day', 'list_commitments', 'remember_commitment', 'update_commitment', 'schedule_block', 'unschedule_block', 'move_block', 'show_list', 'write_note', 'search_notes', 'read_note', 'read_file', 'find_files', 'ask_pi', 'stop_pi', 'open_mission_control', 'close_mission_control', 'stand_down', 'review_day', 'whats_waiting', 'what_left', 'self_check'];
+const CORE = ['take_screenshot', 'read_window', 'open', 'show_day', 'list_commitments', 'remember_commitment', 'update_commitment', 'schedule_block', 'unschedule_block', 'move_block', 'show_list', 'write_note', 'search_notes', 'read_note', 'read_file', 'find_files', 'ask_pi', 'stop_pi', 'open_mission_control', 'close_mission_control', 'stand_down', 'review_day', 'whats_waiting', 'what_left', 'self_check', 'give_briefing', 'what_carried_over']; // round 4, E5: the last two
 try {
   await started(log, tell); beat(); timer = setInterval(beat, 1000);
   await log.settled();
@@ -174,8 +174,8 @@ try {
   // what was sent, on the Tools page
   tell({ type: 'mission_open', page: 'systems', tab: 'tools' }); await log.settled(); // round 3, item 5: Systems → Tools
   const tp = out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.tab === 'tools').at(-1)?.msg.page;
-  assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[0].v, /^28 tools, about [\d,]+ tokens$/);
-  assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[1].v, /^21 tools, about [\d,]+ tokens$/); // round 4, E5: give_briefing and what_carried_over
+  assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[0].v, /^30 tools, about [\d,]+ tokens$/); // round 4, E5: two more
+  assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[1].v, /^19 tools, about [\d,]+ tokens$/); // through the look-up: the core set stays as it was
   // ---- a title where an id is expected (the owner's 2b): one open to-do with it, taken; two, or a private one, not
   const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8')).commitments;
   from = await typed('mark it done by title');
