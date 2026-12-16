@@ -45,7 +45,7 @@ const good = fs.readFileSync(file, 'utf8'), goodPi = fs.readFileSync(piFile, 'ut
 const comma = good.replace('"Messages"\n', '"Messages",\n');
 assert.notEqual(comma, good);
 const commaAt = (() => { const lines = comma.split('\n'), i = lines.findIndex((l) => l.includes('"Messages",')); return { line: i + 2, column: lines[i + 1].indexOf(']') + 1 }; })();
-const LINE = `Your settings file isn't valid JSON: line ${commaAt.line}, column ${commaAt.column}, in ~/Roamies/settings/privacy.json. There's a stray comma just before it. I won't act on requests until it's fixed.`;
+const LINE = `Your settings file isn't valid JSON: line ${commaAt.line}, column ${commaAt.column}, in ~/Roamies/settings/privacy.json. There's a stray comma just before it. I won't act on requests until it's fixed. Mission Control → Settings → Files shows all of it.`; // round 4, E6 (BROKEN 19)
 fs.writeFileSync(file, comma);
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
 const dueAt = clock.now() + 40_000; // on the fixed clock, which goes on at its normal pace; every time here is the clock's
@@ -91,14 +91,14 @@ try {
   tell({ type: 'ui_ready' });
   await waitFor(() => said(from).includes(LINE), 4000, 'the start-up line');
   await activity.has(/ settings_notice \{"chars":\d+,"refused":true\}/);
-  if (SPEAKS) await waitFor((t) => spokenSince(t, logFrom) >= 1, 4000, 'the start-up line said');
+  if (SPEAKS) await waitFor((t) => spokenSince(t, logFrom) >= 1, 8000, 'the start-up line said'); // round 4, E6: the line is longer (it says where it is fixed), so it plays longer
 
   // a typed request: the line within 2 s, and nothing else
   logFrom = (await activity.settled()).length;
   let r = await typed('What is on my list today?');
   await waitFor(() => said(r.from).includes(LINE), 2000, 'the line for a typed request');
   const typedMs = page(r.from).find((m) => m.kind === 'say' && m.text === LINE).at - r.t0;
-  if (SPEAKS) await waitFor((t) => spokenSince(t, logFrom) >= 1, 4000, 'said too, whatever the replies setting');
+  if (SPEAKS) await waitFor((t) => spokenSince(t, logFrom) >= 1, 12_000, 'said too, whatever the replies setting'); // round 4, E6: behind the start-up line, which is longer now
   assert.match((await activity.settled()).slice(logFrom), / settings_refused \{"by":"typed","kind":"json"\}/);
 
   // a spoken request: the listening pill goes ("heard"), the line within 2 s
@@ -128,7 +128,7 @@ try {
   from = out.length;
   const t1 = clock.now();
   fs.writeFileSync(file, good); fs.writeFileSync(piFile, goodPi.replace('"sandbox": true', '"sandbox": "no"'));
-  const SANDBOX = 'Your settings file has a wrong value, in ~/Roamies/settings/pi.json: sandbox should be true or false. I won\'t act on requests until it\'s fixed.';
+  const SANDBOX = 'Your settings file has a wrong value, in ~/Roamies/settings/pi.json: sandbox should be true or false. I won\'t act on requests until it\'s fixed. Mission Control → Settings → Files shows all of it.'; // round 4, E6 (BROKEN 19)
   await waitFor(() => said(from).includes(SANDBOX), 5000, 'the line after the save');
   const watchMs = page(from).find((m) => m.kind === 'say' && m.text === SANDBOX).at - t1;
   await activity.settled();

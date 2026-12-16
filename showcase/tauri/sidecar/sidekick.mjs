@@ -64,7 +64,7 @@ import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, 
 import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
 import { modelLabel, modelOf } from './localserver.mjs'; // round 3, item 3, step 2: a local model written out in full
 import { GEMMA, RATE_TASKS, heldLine, rate, rateAsk, rateKey, ratedLine, ratingsFrom, withRating } from './rating.mjs'; // round 3, item 3, step 2: rating a local model
-import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
+import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, changeAloud, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, named, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
 import { SP, TOOLS as TOOLS_SETTING, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
@@ -648,7 +648,7 @@ function useModel(want, said = '') {
   const entry = pickFor(want, c.models, c.entry);
   if (!entry) { logLine('model_refused', { by: 'phrase', why: 'unlisted' }); aloud(want === 'local' ? 'The local model isn\'t among the models in settings/models.json (models.choices), so nothing changed.' : want === 'venice' ? 'No Venice model is among the models in settings/models.json (models.choices), so nothing changed.' : 'No Claude model is among the models in settings/models.json (models.choices), so nothing changed.', 'concerned'); return; }
   const line = chooseModel(entry, 'phrase');
-  if (line) { codeExchange(said, line); aloud(line, 'happy'); } // follow-ups, item 2: in the history of the route chosen now
+  if (line) { codeExchange(said, line); modelChanged(line); } // follow-ups, item 2: in the history of the route chosen now
 }
 /** Anthropic's credential for `model`. Refused when it carries an address other than Anthropic's API or a server on
  *  this Mac (addressAllowed), so a hand-edited auth.json can't send the conversation anywhere else. */
@@ -747,6 +747,17 @@ async function questionSaid(text) {
 }
 /** In an exchange started by voice, what is shown is also said. */
 const aloud = (text, mood) => { say(text, mood); if (flow.spoken()) voiceLine(forVoice(text)); };
+// Round 4, E6 (BROKEN 18): a change of the model answering, shown and said aloud once, wherever it was made (a
+// phrase, the menu, Mission Control, or a choice the settings no longer list). models.mjs decides whether it is said.
+let lastModelLine = '';
+function modelChanged(line, mood = 'happy') {
+  const r = changeAloud(line, { exchange: flow.spoken(), speakNotices: noticesOn(), last: lastModelLine });
+  if (!r.line) return;
+  say(r.line, mood);
+  if (r.say) voiceLine(forVoice(r.line));
+  lastModelLine = r.line;
+  logLine('model_said', { aloud: r.say });
+}
 const pi = createPi({
   userName, ask, hold: (seconds, why) => watchdog.hold(seconds, why), // Local-only build (the watchdog): git that blocks the loop is announced first
   // Feature 22: the Send bubble and the folder question are said, get an answer window, and are kept when unanswered.
@@ -3490,7 +3501,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   const local = settingsNow().local, priv = privateThis || privateMode(), mine = localChosen(), ven = veniceChosen();
   const route = ownAsk ? routeFor({ privateMode: privateMode(), privateThis, offline: offlineNow(), local, chosen: mine ? 'local' : ven ? 'venice' : 'claude' }) : priv || mine || ven || (offlineNow() && local.address && local.whenOffline) ? 'skip' : 'claude'; // round 3, item 3, step 4: an instruction of the app's isn't sent to Venice either
   if (thinkPhrase) { thinkPhrase = false; const c = choiceOr(); if ((route === 'claude' || route === 'venice') && c) thinkOnce = phraseLevel(c.models, everydayLevel()); logLine('think_phrase', { route, level: route === 'claude' || route === 'venice' ? thinkOnce : null }); }
-  if (fellNote && ownAsk) { const f = fellNote; fellNote = ''; say(f, 'concerned'); if (byVoice || flow.spoken()) voiceLine(forVoice(f)); } // round 3, item 3, step 1: a choice the settings files no longer list
+  if (fellNote && ownAsk) { const f = fellNote; fellNote = ''; modelChanged(f, 'concerned'); } // round 3, item 3, step 1: a choice the settings files no longer list
   if (route === 'none' && !priv) { logLine('local_unsent', { why: 'chosen' }); aloud('The local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'none') { logLine('private_unsent', {}); aloud('Private: the local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'skip' && briefing) return localBriefing(briefing, byVoice); // answer 9: worded by the local model
@@ -4254,7 +4265,7 @@ async function missionAct(m) {
   else if (a === 'show_private') { missionPrivate = [...tryv(() => openCommitments().filter((c) => c.private).map((c) => c.text), []), ...tryv(() => privateNotes(), [])].slice(0, 50); }
   else if (a === 'hide_private') missionPrivate = null;
   else if (a === 'open' && OPENABLE.includes(id)) missionOpenFile(id);
-  else if (a === 'model_choose') { const line = chooseModel(id, 'mission'); if (line) { say(line, 'happy'); voiceLine(line); } } // round 3, item 3, step 1: the chooser, state.json only
+  else if (a === 'model_choose') { const line = chooseModel(id, 'mission'); if (line) modelChanged(line); } // round 3, item 3, step 1: the chooser, state.json only
   else if (a === 'thinking_set') { const line = chooseThinking(id, 'mission'); if (line) { say(line, 'happy'); voiceLine(line); } }
   mission();
 }
@@ -4456,8 +4467,8 @@ async function onMenu(id) {
   else if (id.startsWith('model:')) { // the menu before round 3, item 3: a model of a provider, as the gate allows it
     const [, p, ...rest] = id.split(':'), model = rest.join(':');
     if (!gate.allowsModel(p, model, getModelsForProvider)) return refuseOther('menu', 'model');
-    const line = chooseModel(model, 'menu'); if (line) say(line, 'happy');
-  } else if (id.startsWith('choose:')) { const line = chooseModel(id.slice(7), 'menu'); if (line) say(line, 'happy'); } // round 3, item 3, step 1
+    const line = chooseModel(model, 'menu'); if (line) modelChanged(line);
+  } else if (id.startsWith('choose:')) { const line = chooseModel(id.slice(7), 'menu'); if (line) modelChanged(line); } // round 3, item 3, step 1
   else if (id.startsWith('thinking:')) { const line = chooseThinking(id.slice(9), 'menu'); if (line) say(line, 'happy'); } else if (id.startsWith('login:')) oauthLogin(id.slice(6), 'menu');
   else if (id.startsWith('key:')) apiKeyLogin(id.slice(4), undefined, 'menu');
   else if (id === 'venice_key') veniceKeyBox(undefined, 'menu').catch((e) => failed('venice key', e)); // round 3, item 3, step 4

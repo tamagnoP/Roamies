@@ -23,6 +23,9 @@
 //   1. the voice helper has the window's length and stops listening at that time itself (voice/main.swift);
 //   2. the timer here sends the cancel at the same time;
 //   3. a phrase marked with a window that is over (or isn't this one) is discarded.
+// Round 4, E6 (BROKEN 24): he is never cut off mid-answer. While the helper says words are coming (a partial with
+// this window's id, "speaking"), stops 1 and 2 wait for the phrase to end, at most WINDOW.finishSeconds past the
+// window's end; then the microphone closes whatever is being said.
 // A phrase that was finished inside the window may be judged up to WINDOW.graceSeconds after its end, while the
 // recogniser finishes its words; the microphone is already closed by then.
 //
@@ -316,6 +319,12 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
    *  judged for a moment; then the window is over. */
   function expire(w) {
     if (win !== w || w.expired) return;
+    // Round 4, E6: he is still speaking, and the wait has time left: let him finish the sentence.
+    if (w.speaking && now() < w.until + WINDOW.finishSeconds * 1000) {
+      if (!w.waited) { w.waited = true; log('window_waits', { seconds: WINDOW.finishSeconds }); }
+      w.timer = timers.set(() => expire(w), Math.max(100, w.until + WINDOW.finishSeconds * 1000 - now()));
+      return;
+    }
     w.expired = true;
     cancel();
     if (w.processing) w.timer = timers.set(() => finish(w), WINDOW.graceSeconds * 1000);
@@ -436,7 +445,8 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     }
     const w = win;
     if (!w || w.id !== window) return;
-    if (state === 'processing') w.processing = true;
+    if (state === 'speaking') { w.speaking = true; return; } // round 4, E6: words are coming (a partial), so the window waits
+    if (state === 'processing') { w.processing = true; w.speaking = false; }
     else if (state === 'idle') {
       w.processing = false;
       if (w.expired) return finish(w);

@@ -84,7 +84,10 @@ export function placeOf(text, offset) {
   return { line, column };
 }
 
-export const REFUSE = "I won't act on requests until it's fixed.";
+// Round 4, E6 (BROKEN 19): the line says where it is fixed, in the one place that shows all of it. The same words
+// in the line shown and the line said, always last, never twice.
+export const WHERE = 'Mission Control → Settings → Files shows all of it.';
+export const REFUSE = `I won't act on requests until it's fixed. ${WHERE}`;
 export const READABLE_AGAIN = 'Your settings can be read again.';
 
 /** The error loadSettings throws for each of these. problem: { kind: 'read' | 'json' | 'object' | 'value', file (as

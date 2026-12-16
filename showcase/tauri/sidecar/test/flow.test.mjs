@@ -315,6 +315,50 @@ const pendingNow = () => readState(dir).pending ?? [];
   await reset();
 }
 
+// Round 4, E6 (BROKEN 24): he is never cut off mid-answer. While the voice helper says words are coming ("speaking",
+// a partial with the window's id), the window's end does not close the microphone: it waits for the phrase to end,
+// at most WINDOW.finishSeconds past the end. Nothing said: it closes on time, as before.
+{
+  await exchange();
+  const p = settled(answers.ask({ placeholder: 'Q?', choices: ['Yes', 'No'], pending: { kind: 'test', brief: 'Q?', data: {} } }));
+  await tick(); await played();
+  const id = flow.window().id;
+  await advance(9000);
+  flow.voice('speaking', id); // he has begun answering
+  await advance(1000 + 2000); // past the window's end, still speaking
+  assert.deepEqual(mic.cancels, [], 'the microphone is not closed while he is still speaking');
+  assert.notEqual(flow.window(), null, 'the window waits for the phrase');
+  assert.ok(logs.some(([k]) => k === 'window_waits'), 'logged, by shape only');
+  flow.voice('processing', id);
+  assert.equal(spoken('Yes, go ahead.', id), 'heard');
+  assert.equal((await p).value, 'yes', 'the whole sentence is his answer');
+  assert.equal(flow.window(), null);
+  await reset();
+}
+{ // the waiting has an end: still nothing finished WINDOW.finishSeconds after the window's end, and it closes
+  await exchange();
+  const p = settled(answers.ask({ placeholder: 'Q?', choices: ['Yes', 'No'] }));
+  await tick(); await played();
+  const id = flow.window().id;
+  await advance(9500); flow.voice('speaking', id);
+  await advance(500 + WINDOW.finishSeconds * 1000 - 1); assert.notEqual(flow.window(), null); assert.deepEqual(mic.cancels, []);
+  await advance(1);
+  assert.equal(mic.cancels.length, 1, 'closed at the cap');
+  assert.equal(flow.window(), null);
+  assert.ok((await p).error instanceof Unanswered);
+  await reset();
+}
+{ // the helper's own rule, which closes the microphone first: the same wait, in the voice helper and the shell
+  const swift = fs.readFileSync(new URL('../../src-tauri/voice/main.swift', import.meta.url), 'utf8');
+  assert.match(swift, /static let overrun = /, 'the helper lets a phrase finish past the window\'s end');
+  assert.match(swift, /enum WindowEnd \{ case keep, send, close \}/);
+  assert.match(swift, /static func ending\(now: Double, end: Double\?, lastVoice: Double, hasWords: Bool\) -> WindowEnd/);
+  assert.match(swift, /case \.send: end\("answer window over, sending what was said"\); finish\(\); return/, 'words already heard are sent, never thrown away');
+  assert.match(swift, /emit\(windowed\(\["type": "partial", "text": text\]\)\)/, 'a partial carries its window, so the sidecar knows words are coming');
+  const shell = fs.readFileSync(new URL('../../src-tauri/src/voice.rs', import.meta.url), 'utf8');
+  assert.match(shell, /"type": "voice_state", "state": "speaking", "window": msg\.get\("window"\)/, 'the shell passes it on, never the words');
+}
+
 { // whatever is heard in a question's window is kept from the model by the window itself, not by the bubble: even if
   // no bubble claims the words, they are dropped
   await exchange();
@@ -900,7 +944,7 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
   const shell = fs.readFileSync(new URL('../../src-tauri/src/voice.rs', import.meta.url), 'utf8');
   assert.match(shell, /"type": "voice_state", "state": msg\.get\("state"\), "window": msg\.get\("window"\)/); assert.match(shell, /"via": msg\.get\("via"\), "window": msg\.get\("window"\)/);
   const helper = fs.readFileSync(new URL('../../src-tauri/voice/main.swift', import.meta.url), 'utf8');
-  assert.match(helper, /if AnswerWindow\.over\(now: now, end: windowEnd\) \{ end\("answer window over"\); cancel\(\); return \}/, 'the helper closes the microphone at the window\'s end itself');
+  assert.match(helper, /case \.close: end\("answer window over"\); cancel\(\); return/, 'the helper closes the microphone at the window\'s end itself (round 4, E6: unless he is still speaking)');
   assert.ok(!/AVAudioFile|\.write\(to:|createFile/.test(helper), 'the helper writes no audio to disk');
   assert.match(helper, /SpeechTranscriber\(locale: locale, preset: Self\.preset\)/); assert.match(helper, /var p = SpeechTranscriber\.Preset\.progressiveTranscription\n\s*p\.reportingOptions\.insert\(\.alternativeTranscriptions\)/, 'on the Mac, as before, with the alternatives (the owner\'s second queue, item 5)'); assert.match(helper, /let probe = SpeechTranscriber\(locale: resolved, preset: \.progressiveTranscription\)\n\s*if let req = try await AssetInventory\.assetInstallationRequest\(supporting: \[probe\]\)/, 'the one install request is as it was'); assert.match(helper, /altsReady = await AssetInventory\.status\(forModules: \[SpeechTranscriber\(locale: resolved, preset: withAlternatives\)\]\) == \.installed/, 'the alternatives only when their model is already there: nothing downloaded for them'); assert.match(helper, /static var preset: SpeechTranscriber\.Preset \{ altsReady \? withAlternatives : \.progressiveTranscription \}/); assert.match(helper, /if rec\.supportsOnDeviceRecognition \{ req\.requiresOnDeviceRecognition = true \}/);
 }

@@ -95,10 +95,10 @@ a sentence sent to a route, in set P.
 |---|---|---|
 | 5.1 | A yes | code and bench: `answers.mjs`, set Y |
 | 5.2 | A no | the same |
-| 5.3 | A whole sentence as an answer, not cut off | code: `record.mjs`, `hearing.mjs`, `speech.mjs`, `test/hearing.test.mjs` |
-| 5.4 | "Stand down", and the screen after it | code: `phrases.mjs`, `standdown.test.mjs`, `flow.mjs` |
-| 5.5 | Said aloud when the model changes | code: `company.mjs`, `speaker.mjs`, `sidekick.mjs` |
-| 5.6 | The line when a settings file is missing at first start | code: `settingsproblem.mjs`, `test/settingsproblem.test.mjs` |
+| 5.3 | A whole sentence as an answer, not cut off | code: `flow.mjs` (the window waits while he speaks, `WINDOW.finishSeconds`), `voice/main.swift` (`AnswerWindow.ending`), `src/voice.rs`; `test/flow.test.mjs` (round 4, E6) |
+| 5.4 | "Stand down", and the screen after it | code: `phrases.mjs`, `standdown.test.mjs`, `flow.mjs`, `roamies/host.js`; `test/stand-page.test.mjs` (the listening ring, its level, the answer window and anything held all go — round 4, E6) |
+| 5.5 | Said aloud when the model changes | code: `models.mjs` `changeAloud`, `sidekick.mjs` `modelChanged`; `test/models.test.mjs` (round 4, E6) |
+| 5.6 | The line when a settings file is missing at first start | code: `settingsproblem.mjs` (it ends with where it is fixed), `test/settingsproblem.test.mjs` |
 
 ## How a row is judged
 

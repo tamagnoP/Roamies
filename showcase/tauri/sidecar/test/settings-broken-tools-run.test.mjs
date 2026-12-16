@@ -28,7 +28,7 @@ import { placesIn, readSettings, runPlaces, settingsFileOf, writeSettings } from
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock();
 const GIT = '/usr/bin/git';
-const REFUSE = 'I won\'t act on requests until it\'s fixed.';
+const REFUSE = 'I won\'t act on requests until it\'s fixed. Mission Control → Settings → Files shows all of it.'; // round 4, E6 (BROKEN 19): where it is fixed
 const isLine = (t) => typeof t === 'string' && t.startsWith('Your settings file isn\'t valid JSON') && t.endsWith(REFUSE);
 
 // The stand-in pi: it reads, says so in ~/pi-reading, waits for ~/pi-go from the test, writes, then replies.

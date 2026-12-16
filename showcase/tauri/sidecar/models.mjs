@@ -23,6 +23,15 @@ export const EFFORT_LEVELS = Object.freeze(['low', 'medium', 'high']);
 export const LOCAL_CHOICE = 'local';
 export const MAX_CHOICES = 20;
 export const anthropicIds = () => getModelsForProvider('anthropic').filter((m) => m.provider === 'anthropic').map((m) => m.id);
+/** Round 4, E6 (BROKEN 18): a change of the model answering is shown always and said aloud once — in a spoken
+ *  exchange whatever the settings, and outside one while "speakNotices" is on (what the app did on his behalf is
+ *  said as well as shown). The same line twice in a row is said once. → { say, line } (line: trimmed). */
+export function changeAloud(line, { exchange = false, speakNotices = true, last = '' } = {}) {
+  const t = String(line ?? '').trim();
+  if (!t || t === String(last ?? '').trim()) return { say: false, line: t };
+  return { say: exchange === true || speakNotices === true, line: t };
+}
+
 export const isClaude = (entry) => typeof entry === 'string' && anthropicIds().includes(entry);
 
 const CHOICES_WHY = (v) => {

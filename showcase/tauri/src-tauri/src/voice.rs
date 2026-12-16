@@ -354,6 +354,11 @@ fn handle_voice(app: &AppHandle, msg: Value) {
         }
         Some("partial") => {
             to_overlays(app, &ui);
+            // Round 4, E6 (BROKEN 24): words are coming in an answer window, so the sidecar's own timer waits for
+            // the phrase to end instead of closing the microphone under him. The words themselves never go with it.
+            if msg.get("window").is_some() {
+                to_sidecar(app, &json!({ "type": "voice_state", "state": "speaking", "window": msg.get("window") }));
+            }
             stand_heard(app, msg.get("text").and_then(Value::as_str).unwrap_or(""));
         }
         Some("level") => to_overlays(app, &ui),

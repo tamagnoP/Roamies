@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { MODELS, THINK_PHRASES, anthropicIds, chosen, crossCheck, effortOf, nameOf, phraseLevel, pickFor, thinkAsk, underCeiling, useAsk } from '../models.mjs';
+import { MODELS, THINK_PHRASES, anthropicIds, changeAloud, chosen, crossCheck, effortOf, nameOf, phraseLevel, pickFor, thinkAsk, underCeiling, useAsk } from '../models.mjs';
 import { SWITCH_CHOSEN, createAnnouncer, routeFor } from '../route.mjs';
 import { ledgerLine } from '../ledger.mjs';
 import { STAND_RESERVED, loadSettings, settingsDefaults } from '../pi.mjs';
@@ -105,5 +105,26 @@ assert.equal('thinking' in ledgerLine({ kind: 'request', thinking: 'secret words
     assert.match(tryWith({ default: S, choices: [H] }), /models\.default should be one of models\.choices/);
     assert.deepEqual(tryWith({ choices: [S, H], default: S, thinking: 'off' }), { choices: [S, H], default: S, thinking: 'off', thinkingCeiling: 'high', thinkingEffort: 'medium' });
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
+}
+// Round 4, E6 (BROKEN 18): a change of model is said aloud, once. Shown always; said in a spoken exchange, and
+// outside one while "speakNotices" is on (what the app did on his behalf is said as well as shown).
+{
+  const L = 'Switched to Claude Haiku 5.5 at Anthropic.';
+  assert.deepEqual(changeAloud(L, { exchange: true, speakNotices: false }), { say: true, line: L }, 'a spoken exchange: always');
+  assert.deepEqual(changeAloud(L, { exchange: false, speakNotices: true }), { say: true, line: L }, 'typed, with the notices rule on');
+  assert.deepEqual(changeAloud(L, { exchange: false, speakNotices: false }), { say: false, line: L }, 'typed, with it off: shown only');
+  assert.deepEqual(changeAloud(L, { exchange: true, last: L }), { say: false, line: L }, 'the same change is not said twice');
+  assert.deepEqual(changeAloud('', { exchange: true }), { say: false, line: '' }, 'no line, nothing said');
+  assert.deepEqual(changeAloud('  Claude is answering again.  ', { exchange: true, last: 'Claude is answering again.' }), { say: false, line: 'Claude is answering again.' }, 'the same words, spaces aside');
+  const other = 'The model at 127.0.0.1:1234 on this Mac is answering, as you chose.';
+  assert.equal(changeAloud(other, { exchange: false, speakNotices: true, last: L }).say, true, 'a different change is said');
+}
+// and the wiring: every place the model changes goes through the one line that shows and says it
+{
+  const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
+  assert.match(side, /function modelChanged\(line, mood = 'happy'\) \{/, 'one place says a change of model');
+  assert.match(side, /changeAloud\(line, \{ exchange: flow\.spoken\(\), speakNotices: noticesOn\(\), last: lastModelLine \}\)/, 'the decision is models.mjs\'s');
+  for (const re of [/a === 'model_choose'[^\n]*modelChanged\(line\)/, /chooseModel\(model, 'menu'\); if \(line\) modelChanged\(line\)/, /chooseModel\(id\.slice\(7\), 'menu'\); if \(line\) modelChanged\(line\)/, /fellNote = ''; modelChanged\(f, 'concerned'\)/, /codeExchange\(said, line\); modelChanged\(line\)/]) assert.match(side, re, String(re));
+  assert.doesNotMatch(side, /chooseModel\([^\n]*\); if \(line\) \{ say\(line/, 'no chooser says a change of model its own way');
 }
 console.log('the models chosen and how much they think (round 3, item 3, step 1): passed');

@@ -352,6 +352,19 @@ final class AutoGain {
 // past that end. What was heard in a window is marked with its id, so the sidecar can tell it from a key press.
 enum AnswerWindow {
     static let longest = 60.0
+    // Round 4, E6 (BROKEN 24): he is never cut off mid-answer. A window whose time is up while he is still speaking
+    // waits for the phrase to end (the usual pause rule), at most `overrun` seconds past the end; words already
+    // heard are sent, never thrown away.
+    static let overrun = 12.0
+    static let stillTalking = 1.0 // nothing heard for this long: he has stopped
+    enum WindowEnd { case keep, send, close }
+    /// What to do at (or past) the window's end. lastVoice: when a voice was last heard; hasWords: the recogniser
+    /// has something. keep: go on listening; send: finish and send what was said; close: nothing was said.
+    static func ending(now: Double, end: Double?, lastVoice: Double, hasWords: Bool) -> WindowEnd {
+        guard let end, now >= end else { return .keep }
+        if now < end + overrun && (hasWords || now - lastVoice < stillTalking) { return .keep }
+        return hasWords ? .send : .close
+    }
     /// The seconds the sidecar gave: a positive number, at most `longest`. Anything else: no window.
     static func seconds(_ v: Any?) -> Double? {
         guard let s = (v as? NSNumber)?.doubleValue, s.isFinite, s > 0 else { return nil }
@@ -492,7 +505,11 @@ final class Voice {
             if now - listenAt > Self.maxSession { end("max length"); finish() }
         case .handsFree:
             // Local-only build: the answer window has run out: the microphone closes now.
-            if AnswerWindow.over(now: now, end: windowEnd) { end("answer window over"); cancel(); return }
+            switch AnswerWindow.ending(now: now, end: windowEnd, lastVoice: max(heardAt, voiceAt), hasWords: !best.isEmpty) {
+            case .keep: break // not over, or he is still speaking: the pause rule below ends the phrase
+            case .send: end("answer window over, sending what was said"); finish(); return
+            case .close: end("answer window over"); cancel(); return
+            }
             // Pressing again switches to push-to-talk; letting go then sends.
             if chord && !prevChord && !blocked {
                 phase = .holding; releasedAt = nil
@@ -547,7 +564,7 @@ final class Voice {
         var listening: [String: Any] = ["type": "state", "state": "listening", "mode": mode, "wave": true]
         if windowId != nil && windowAgain { listening["again"] = true } // the same window, reopened after a phrase: no second chime
         emit(windowed(listening))
-        if !best.isEmpty { emit(["type": "partial", "text": best]) }
+        if !best.isEmpty { emit(windowed(["type": "partial", "text": best])) }
     }
 
     private func finish() {
@@ -745,7 +762,7 @@ final class Voice {
         guard text != best else { return }
         best = text
         heardAt = uptime()
-        if phase != .armed && phase != .idle { emit(["type": "partial", "text": text]) }
+        if phase != .armed && phase != .idle { emit(windowed(["type": "partial", "text": text])) } // round 4, E6: with its answer window, so the sidecar knows words are coming
     }
 
     private func onError(_ error: Error) {

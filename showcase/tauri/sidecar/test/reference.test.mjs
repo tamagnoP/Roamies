@@ -45,9 +45,9 @@ const peek = () => { const n = read.length; const out = {}; for (const k of Obje
 wrote.length = 0; read.length = 0;
 
 const { LIMITS, codeReference, createPi, limitsFor, loadSettings, sandboxProfile, settingsDefaults, TOOL_FOLDERS, NEVER_LOOK, PROTECTING, SHOULD, protects } = await import('../pi.mjs');
-const { isSettingsProblem } = await import('../settingsproblem.mjs');
+const { isSettingsProblem, WHERE } = await import('../settingsproblem.mjs');
 const { MOVED } = await import('../switches.mjs');
-const LINE = (names) => `Your settings file has ${names.length === 1 ? 'a wrong value' : 'wrong values'}, in ~/Roamies/settings/${fileKeyOf(names[0])}.json: ${names.map((n) => `${n} ${SHOULD[n]}`).join('; ')}. I won't act on requests until it's fixed.`;
+const LINE = (names) => `Your settings file has ${names.length === 1 ? 'a wrong value' : 'wrong values'}, in ~/Roamies/settings/${fileKeyOf(names[0])}.json: ${names.map((n) => `${n} ${SHOULD[n]}`).join('; ')}. I won't act on requests until it's fixed. ${WHERE}`; // round 4, E6: where it is fixed
 const refused = (names, what) => { assert.throws(() => loadSettings(home), (e) => isSettingsProblem(e) && e.problem.kind === 'value' && e.message === LINE(names) && !e.spoken.includes('settings/'), what); assert.equal(settingsNotice(home), LINE(names), what); };
 const { heldNotice, settingsNotice, settingsReference, startupSettings, writeReference } = await import('../reference.mjs');
 const { createNotes } = await import('../notes.mjs');
@@ -206,7 +206,7 @@ for (const [key, bad] of [['python', 'python3'], ['model', 'e9b'], ['port', 80],
 // more than three: three named, then how many more; and the list in the reference
 put({ ...made, sandbox: 'x', files: 'x', findDrives: 'x', masking: 'x', findAnywhere: 'x' });
 assert.throws(() => loadSettings(home), (e) => /; and 1 more\. I won't act/.test(e.message), 'the first file in order with wrong values: privacy.json, with four');
-assert.match(settingsNotice(home), /^Your settings file has wrong values, in ~\/Roamies\/settings\/privacy\.json: \w+ should be true or false; \w+ should be true or false; \w+ should be true or false; and 1 more\. I won't act on requests until it's fixed\.$/);
+assert.match(settingsNotice(home), /^Your settings file has wrong values, in ~\/Roamies\/settings\/privacy\.json: \w+ should be true or false; \w+ should be true or false; \w+ should be true or false; and 1 more\. I won't act on requests until it's fixed\. Mission Control → Settings → Files shows all of it\.$/);
 assert.ok(codeReference().refusedWhenWrong.settings.slice(0, PROTECTING.length).every((n, i) => n === PROTECTING[i]));
 for (const name of PROTECTING) assert.ok(SHOULD[name], `${name} has its words`);
 for (const n of ['mask', 'masking', 'neverLook', 'sandbox', 'readOnly', 'toolFoldersOff', 'findLeaveOut', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'autoSendReadOnly', 'local', 'standDown']) assert.ok(PROTECTING.includes(n), `the owner's list: ${n}`);

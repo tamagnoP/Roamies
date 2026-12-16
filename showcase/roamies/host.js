@@ -508,6 +508,14 @@
     if (ask) { ask.id = null; finishAsk(null); }
     hearing = false; waveTurn = false; heardText = false; responding = false; deferred = null;
     endTalk(); listen?.close(); listen = null; heard?.close(); heard = null;
+    // Round 4, E6 (BROKEN 21): nothing is left looking like listening. The orb's listening ring and its level go,
+    // the answer window the sidecar asked for is forgotten (its ring would drain on after the microphone closed),
+    // and anything held while the page moved screens is dropped instead of being played out after this.
+    orb()?.setHearing?.(false);
+    orb()?.setLevel?.(0);
+    answerWin = null;
+    if (held) { clearTimeout(held.t); held = null; }
+    Roamie.askBar?.close?.();
     for (const j of [current, ...jobs]) if (j && j.result === undefined) { j.result = false; j.h?.done(true); }
     jobs.length = 0;
     Roamie.panel?.close();

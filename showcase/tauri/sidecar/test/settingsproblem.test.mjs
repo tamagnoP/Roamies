@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { READABLE_AGAIN, REFUSE, SettingsProblem, isSettingsProblem, jsonError, placeOf, problemLine } from '../settingsproblem.mjs';
+import { READABLE_AGAIN, REFUSE, SettingsProblem, WHERE, isSettingsProblem, jsonError, placeOf, problemLine } from '../settingsproblem.mjs';
 import { loadSettings, settingsDefaults, settingsProblem } from '../pi.mjs';
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
@@ -47,6 +47,15 @@ assert.ok(broken > 400, `many mutations break it (${broken})`);
 // ---- the line
 {
   const file = '~/Roamies/settings/privacy.json';
+  // Round 4, E6 (BROKEN 19): every line points at the one place it is fixed, and says it last.
+  assert.equal(REFUSE.endsWith(WHERE), true, 'the refusal ends with where to fix it');
+  for (const p of [{ kind: 'read', file, why: 'permission denied' }, { kind: 'object', file }, { kind: 'json', file, line: 2, column: 1 }, { kind: 'value', file, wrong: [{ name: 'files', what: 'should be true or false' }] }]) {
+    const l = problemLine(p);
+    for (const t of [l.shown, l.spoken]) { assert.ok(t.endsWith(WHERE), `points to Settings: ${t}`); assert.equal(t.split(WHERE).length, 2, 'said once'); }
+    assert.equal(l.text.includes(WHERE), false, 'the line without the refusal points nowhere: it is shown beside the page itself');
+  }
+  assert.equal(problemLine({ kind: 'unmoved', line: 'Move ~/Roamies first.' }).shown, 'Move ~/Roamies first.', 'before the move, the line stands as it is');
+
   const json = problemLine({ kind: 'json', file, line: 110, column: 3, comma: true });
   assert.equal(json.shown, `Your settings file isn't valid JSON: line 110, column 3, in ${file}. There's a stray comma just before it. ${REFUSE}`);
   assert.equal(json.spoken, `Your settings file isn't valid JSON: line 110, column 3. There's a stray comma just before it. ${REFUSE}`);

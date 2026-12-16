@@ -54,4 +54,39 @@ function drawn(p) {
   assert.equal(q.R.stood(), true); assert.equal(q.creature.state, 'stood', 'a new page has the stood-down look');
 }
 
+// Round 4, E6 (BROKEN 21): after stand down nothing on screen looks like listening. The listening ring and its
+// level go, the answer window the sidecar asked for is forgotten, and anything held while the page moved screens is
+// dropped instead of being played out afterwards.
+{
+  const p = await started();
+  const orb = p.R.tiles[0].creature;
+  p.host({ kind: 'answer_window', id: 7, seconds: 20, total: 20 });
+  p.host({ kind: 'voice', type: 'state', state: 'listening', mode: 'handsfree', window: 7 }); await p.tick(1);
+  assert.equal(orb.state, 'listen', 'listening');
+  assert.ok(orb.window && orb.window.total > 0, 'the ring drains with the window');
+  p.host({ kind: 'voice', type: 'level', v: 0.8 }); await p.tick(0.5);
+  p.host({ kind: 'stand', on: true, clear: true }); await p.tick(3);
+  assert.equal(orb.state, 'stood');
+  assert.equal(orb.window, null, 'the draining ring is forgotten');
+  p.host({ kind: 'stand', on: false }); await p.tick(3);
+  assert.equal(orb.state, 'rest', 'at rest when it ends, not listening');
+  assert.equal(p.R.rested(), true, 'nothing on screen');
+
+  // the window is gone too: listening again without one is a full ring, never the old window's
+  p.host({ kind: 'voice', type: 'state', state: 'listening', mode: 'handsfree', window: 7 }); await p.tick(1);
+  assert.equal(orb.window, null, 'the old answer window is not used again');
+}
+{
+  // messages held while the page moved screens: stand down drops them, so nothing opens after it
+  const p = await started();
+  p.win.__roamieMoved();
+  p.host({ kind: 'say', text: 'A reply.' });
+  p.host({ kind: 'voice', type: 'state', state: 'listening', mode: 'handsfree' });
+  p.host({ kind: 'stand', on: true, clear: true }); await p.tick(3);
+  assert.equal(p.agent.bubble, null, 'no bubble');
+  await p.tick(2); // past the 300 ms the move holds messages for
+  assert.equal(p.agent.bubble, null, 'nothing held is played out after it');
+  assert.equal(p.R.tiles[0].creature.state, 'stood');
+}
+
 console.log('stand down, the page: passed');
