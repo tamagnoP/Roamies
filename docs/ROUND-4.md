@@ -179,7 +179,8 @@ note are decided by code on every route; a free note is offered one link, and li
 green three times in a row. **Accepted (2026-12-15)**, with his Venice run (20261215-1328, 12 of 15) and the fix
 after it in `0c0567d`: "today's note" is the day's note on every route (O7), O10 and O11 are scored as J10 is, and
 O14 is `docs/BROKEN.md` 33. After the fix: local 197 of 207 unchanged, Opus 5.5 set O 14 of 15 three runs out of
-three, `test:all` green three times in a row.
+three, `test:all` green three times in a row. His own Venice run after the fix (2026-12-16, three runs the same):
+set O 14 of 15, the one miss O14; all three routes agree.
 
 The same for this group: taking, adding to, reading, searching and changing a note work on all three routes, under guarantee 2 and the notes rule of A2a (read for Claude or Venice only when his words ask).
 
@@ -200,7 +201,8 @@ before any run) reads 12 of 12 on the local model and on Opus 5.5, three runs ou
 nothing worse (local 200 → 209 of 219, Claude 194 = 194 of 207). `docs/BROKEN.md` 22 and 23 are closed: a briefing he
 asks for is given by code on every route, worded exactly as the one at its time, and what carried over is what was
 worth remembering, the notes he took and what is still open — never what was ticked off or added. Ten of the twelve
-tasks need no model request. `test:all` green three times in a row. Venice is his (`bench/venice-daily.sh P`).
+tasks need no model request. `test:all` green three times in a row. His own Venice run (2026-12-16, three runs the same): set P **12 of 12**.
+Accepted (2026-12-16).
 
 The same for this group. "What carried over from yesterday" gives the important notes captured and what is still open, not a list of what was ticked or added.
 

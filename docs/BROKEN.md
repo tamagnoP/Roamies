@@ -68,11 +68,12 @@ every route; the note text a search sends a model is down 37%.
 
 His own Venice run of set O (20261215-1328, three runs the same) reads 12 of 15. O7 was the gate's: "today's note"
 was not one of the day's names, so nothing was read; that is fixed, and O10 and O11 are scored as J10 is — offered
-or nothing is right, a read is wrong. O14 is entry 33.
+or nothing is right, a read is wrong. O14 is entry 33. After the fix, his Venice run of 2026-12-16 (three runs the
+same) reads **14 of 15**, the one miss O14.
 
 Round 4, E5 (2026-12-15) closed 22 and 23: set P (the briefings and what carried over, 12 tasks) reads 12 of 12 on
-the local model and on Opus 5.5, three runs out of three (before: 3 and 3), with nothing worse. Venice's run of set
-P is his.
+the local model and on Opus 5.5, three runs out of three (before: 3 and 3), with nothing worse. His own Venice run
+of 2026-12-16 (three runs the same) reads **12 of 12** as well, so all three routes agree.
 
 Entry 28 is closed as intended by his decision of 2026-12-13: a remark may be answered with an offer shown for a yes,
 and J10 is scored that way on every route — offered or nothing is right, saved is wrong (`bench/local/sets.mjs`).
