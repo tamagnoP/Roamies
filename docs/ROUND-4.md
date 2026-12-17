@@ -210,7 +210,14 @@ Stop: compact.
 
 ### E6. Answering by voice, and what he sees and hears
 
-Status: open. Needs E1 reviewed.
+Status: done (2026-12-16, `ca40806`). Report: [reports/round-4/E6.md](reports/round-4/E6.md). `docs/BROKEN.md` 24,
+21, 18 and 19 are closed: an answer window waits for his sentence to end (at most `WINDOW.finishSeconds`, in the
+voice helper, the shell and the sidecar), stand down clears the orb's listening ring, its level, the answer
+window's draining ring, the ask bar and anything held while the page moved screens, a change of the model
+answering is shown and said aloud once wherever it was made (`changeAloud`, `modelChanged`), and every settings
+refusal ends with "Mission Control → Settings → Files shows all of it." Measured: the local bench unchanged task
+for task (209 of 219), Opus 5.5 two tasks better (208 of 219), nothing worse; `test:all` green three times in a
+row.
 
 The same for this group: he is never cut off mid-answer; after "stand down" nothing on screen looks like listening; a change of model is said aloud once; a missing settings file gets one short line that points to Settings in Mission Control.
 
