@@ -228,7 +228,8 @@ Stop: compact.
 
 ### E6b. Tags and projects in Super Productivity
 
-Status: open (the owner's change, 2026-12-14, after E3). Needs E3 reviewed.
+Status: open, waiting on his yes for the wording (2026-12-17: the two wordings are side by side in
+[reports/round-4/E6b-wording.md](reports/round-4/E6b-wording.md); no code yet).
 
 Starts with guarantee 1's old and new wording side by side, for his yes: the fields Roamies may write in Super
 Productivity grow by a task's tags and its project; still never a delete. No code until he says yes.
