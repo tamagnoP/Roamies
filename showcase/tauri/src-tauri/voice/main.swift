@@ -356,7 +356,7 @@ enum AnswerWindow {
     // waits for the phrase to end (the usual pause rule), at most the sidecar's "finish" seconds past the end
     // (limits.answerFinishSeconds); words already heard are sent, never thrown away.
     static let overrun = 12.0 // the wait when the sidecar names none
-    static let longestOverrun = 60.0
+    static let longestOverrun = 30.0
     static let stillTalking = 1.0 // nothing heard for this long: he has stopped
     enum WindowEnd { case keep, send, close }
     /// What to do at (or past) the window's end. lastVoice: when a voice was last heard; hasWords: the recogniser

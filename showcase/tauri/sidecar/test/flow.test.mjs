@@ -111,10 +111,10 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.deepEqual([LIMITS.answerWindowSeconds.min, LIMITS.answerWindowSeconds.max], [3, 30]);
   // the owner, 2026-12-17: how long a window waits while he is still speaking is a setting like any other limit
   assert.equal(d.limits.answerFinishSeconds, 12);
-  assert.deepEqual([LIMITS.answerFinishSeconds.min, LIMITS.answerFinishSeconds.max], [1, 60]);
-  assert.deepEqual(ref.limitRanges.answerFinishSeconds, { min: 1, max: 60 });
+  assert.deepEqual([LIMITS.answerFinishSeconds.min, LIMITS.answerFinishSeconds.max], [1, 30]); // the owner, 2026-12-17: 1 to 30
+  assert.deepEqual(ref.limitRanges.answerFinishSeconds, { min: 1, max: 30 });
   assert.equal(ref.answerWindow.waitsWhileSpeakingSeconds, 'limits.answerFinishSeconds');
-  for (const bad of [0, 61, '12', null]) { writeSettings({ limits: { answerFinishSeconds: bad } }); const s = loadSettings(home); assert.equal(s.limits.answerFinishSeconds, 12); assert.ok(s.invalid.some((i) => i.name === 'limits.answerFinishSeconds')); }
+  for (const bad of [0, 31, '12', null]) { writeSettings({ limits: { answerFinishSeconds: bad } }); const s = loadSettings(home); assert.equal(s.limits.answerFinishSeconds, 12); assert.ok(s.invalid.some((i) => i.name === 'limits.answerFinishSeconds')); }
   writeSettings({ limits: { answerFinishSeconds: 4 } }); assert.equal(loadSettings(home).limits.answerFinishSeconds, 4);
   writeSettings();
   assert.ok(d.limits.spokenQuestionChars > 0 && d.limits.heardLineChars > 0);
@@ -390,6 +390,7 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.match(swift, /static let overrun = 12\.0 \/\/ the wait when the sidecar names none/, 'the helper lets a phrase finish past the window\'s end');
   assert.match(swift, /enum WindowEnd \{ case keep, send, close \}/);
   assert.match(swift, /static func ending\(now: Double, end: Double\?, lastVoice: Double, hasWords: Bool, overrun: Double\) -> WindowEnd/);
+  assert.match(swift, /static let longestOverrun = 30\.0/, 'the helper clamps to the same 30 seconds');
   assert.match(swift, /static func finishSeconds\(_ v: Any\?\) -> Double \{/, 'the wait comes from the sidecar (limits.answerFinishSeconds), clamped here too');
   assert.match(swift, /func listenNow\(seconds: Double\? = nil, window: Int\? = nil, again: Bool = false, finish: Double = AnswerWindow\.overrun\)/);
   const rust = fs.readFileSync(new URL('../../src-tauri/src/main.rs', import.meta.url), 'utf8');

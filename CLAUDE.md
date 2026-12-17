@@ -104,7 +104,9 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    containing `~/Roamies`.
 8. **The microphone opens by itself only in an answer window** (`flow.mjs`): after the overlay has reported that
    Roamies has finished speaking, for `limits.answerWindowSeconds`, closed by the voice helper's own stop, the
-   sidecar's timer, and the discarding of late phrases. Nothing heard in a question's answer window reaches the model
+   sidecar's timer, and the discarding of late phrases. When he is still speaking as that time runs out, the window
+   stays open until his phrase ends, at most `limits.answerFinishSeconds` longer, and it closes at once on stand
+   down. Nothing heard in a question's answer window reaches the model
    unless it is an answer; it is logged by shape only. (After the model's own question, what is said is the answer.)
 9. **With words on the masking list, none of them goes to the provider** (Claude's route, its side calls, the claude
    program): each is swapped by code for its stand-in before sending, and swapped back before anything is shown,

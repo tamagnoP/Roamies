@@ -210,9 +210,10 @@ Stop: compact.
 
 ### E6. Answering by voice, and what he sees and hears
 
-Status: accepted (2026-12-17, `10d0509`), with two things put right: guarantee 8's wording waits for the owner's yes, and
-the wait past a window's end is now a setting (`limits.answerFinishSeconds`, default 12), read by the sidecar and
-passed to the voice helper. Report: [reports/round-4/E6.md](reports/round-4/E6.md). `docs/BROKEN.md` 24,
+Status: accepted (2026-12-17, `10d0509`), with two things put right: guarantee 8's new wording is in `CLAUDE.md` with his yes of
+2026-12-17 ([reports/round-4/E6-wording.md](reports/round-4/E6-wording.md)), and the wait past a window's end is
+now a setting (`limits.answerFinishSeconds`, default 12, 1 to 30), read by the sidecar and passed to the voice
+helper. Report: [reports/round-4/E6.md](reports/round-4/E6.md). `docs/BROKEN.md` 24,
 21, 18 and 19 are closed: an answer window waits for his sentence to end (at most `limits.answerFinishSeconds`, in the
 voice helper, the shell and the sidecar), stand down clears the orb's listening ring, its level, the answer
 window's draining ring, the ask bar and anything held while the page moved screens, a change of the model
