@@ -985,11 +985,12 @@ fn activate_window(app: &AppHandle, label: &str) {
 
 // ---------- overlays ----------
 
-/// Local-only build: the sidecar's "listen" as the voice helper takes it. An answer window's seconds, id and
-/// "again" (a reopening) go through as they are; without seconds it is the plain hands-free listen.
+/// Local-only build: the sidecar's "listen" as the voice helper takes it. An answer window's seconds, id,
+/// "again" (a reopening) and "finish" (limits.answerFinishSeconds: how long a phrase may run past the window's
+/// end) go through as they are; without seconds it is the plain hands-free listen.
 fn listen_cmd(msg: &Value) -> Value {
     let mut cmd = json!({ "cmd": "listen" });
-    for k in ["seconds", "window", "again"] {
+    for k in ["seconds", "window", "again", "finish"] {
         if let Some(v) = msg.get(k).filter(|v| !v.is_null()) {
             cmd[k] = v.clone();
         }
@@ -1774,6 +1775,8 @@ mod tests {
         // Local-only build: an answer window's seconds and id reach the voice helper; a plain listen stays plain.
         assert_eq!(listen_cmd(&json!({ "type": "listen" })), json!({ "cmd": "listen" }));
         assert_eq!(listen_cmd(&json!({ "type": "listen", "seconds": 10, "window": 3, "again": true })), json!({ "cmd": "listen", "seconds": 10, "window": 3, "again": true }));
+        assert_eq!(listen_cmd(&json!({ "type": "listen", "seconds": 10, "window": 3, "again": false, "finish": 12 })), json!({ "cmd": "listen", "seconds": 10, "window": 3, "again": false, "finish": 12 }));
+        assert_eq!(listen_cmd(&json!({ "type": "listen", "seconds": 10, "finish": null })), json!({ "cmd": "listen", "seconds": 10 }));
         assert_eq!(listen_cmd(&json!({ "type": "listen", "seconds": null })), json!({ "cmd": "listen" }));
         assert!(shows_answer(&json!({ "kind": "ask", "id": "a1" })));
         assert!(!shows_answer(&json!({ "kind": "agent", "e": { "type": "start" } })));

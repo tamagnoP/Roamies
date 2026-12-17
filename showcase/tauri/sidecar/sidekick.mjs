@@ -1087,7 +1087,7 @@ const flow = createFlow({
   speak: (text, kind) => (kind === 'question' ? questionSaid(text) : lineDone(text, kind)), // kind 'question' from flow.question (feature 44); round 3, item 2: whether it was said in full
   // closing: the reply to "thanks" carries the form of address whatever the clock says
   announce: (text, { closing = false } = {}) => { addressClock.allow(closing); try { say(text, 'happy'); return lineDone(forVoice(text)); } finally { addressClock.allow(false); } },
-  listen: ({ seconds, window, again }) => { if (VOICE_OK && moved().talkKeys && voiceReady() && !onboarding && !stood?.on()) { kokoro.wake('answer window'); send({ type: 'listen', seconds, window, again }); ui({ kind: 'answer_window', id: window, seconds, total: windowLength(seconds) }); } }, // feature 24: the natural voice wakes for the answer; feature 21: the orb's ring drains with the time left
+  listen: ({ seconds, window, again, finish }) => { if (VOICE_OK && moved().talkKeys && voiceReady() && !onboarding && !stood?.on()) { kokoro.wake('answer window'); send({ type: 'listen', seconds, window, again, finish }); ui({ kind: 'answer_window', id: window, seconds, total: windowLength(seconds) }); } }, // feature 24: the natural voice wakes for the answer; feature 21: the orb's ring drains with the time left
   cancel: () => send({ type: 'listen_cancel' }),
   bubbles: () => [pi, answers],
   idle: () => calQuiet() && !pi.bubble() && !answers.open(),

@@ -109,6 +109,14 @@ const pendingNow = () => readState(dir).pending ?? [];
   const d = settingsDefaults(home), ref = codeReference();
   assert.deepEqual([d.limits.answerWindowSeconds, d.limits.exchangeEndSeconds, d.limits.pendingKeepHours, d.autoListenQuestions, d.closingReply], [10, 20, 24, false, 'Any time.']); // queue item 5: off by default
   assert.deepEqual([LIMITS.answerWindowSeconds.min, LIMITS.answerWindowSeconds.max], [3, 30]);
+  // the owner, 2026-12-17: how long a window waits while he is still speaking is a setting like any other limit
+  assert.equal(d.limits.answerFinishSeconds, 12);
+  assert.deepEqual([LIMITS.answerFinishSeconds.min, LIMITS.answerFinishSeconds.max], [1, 60]);
+  assert.deepEqual(ref.limitRanges.answerFinishSeconds, { min: 1, max: 60 });
+  assert.equal(ref.answerWindow.waitsWhileSpeakingSeconds, 'limits.answerFinishSeconds');
+  for (const bad of [0, 61, '12', null]) { writeSettings({ limits: { answerFinishSeconds: bad } }); const s = loadSettings(home); assert.equal(s.limits.answerFinishSeconds, 12); assert.ok(s.invalid.some((i) => i.name === 'limits.answerFinishSeconds')); }
+  writeSettings({ limits: { answerFinishSeconds: 4 } }); assert.equal(loadSettings(home).limits.answerFinishSeconds, 4);
+  writeSettings();
   assert.ok(d.limits.spokenQuestionChars > 0 && d.limits.heardLineChars > 0);
   assert.deepEqual(ref.fillerWords, ['and', 'um', 'uh', 'now', 'so', 'well', 'just', 'please', 'then', 'sir', 'jarvis', 'roamies']); assert.deepEqual(ref.fillerWords, FILLER_WORDS);
   assert.deepEqual(ref.closingPhrases, ['thanks', 'thank you', 'thanks mate', "that's all"]); assert.deepEqual(ref.closingPhrases, CLOSING_PHRASES);
@@ -215,7 +223,7 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.deepEqual(mic.listens, [], 'still speaking, as far as the overlay has said: the microphone stays closed, however long it takes');
   assert.equal(flow.window(), null);
   await played();
-  assert.equal(mic.listens.length, 1); assert.deepEqual({ ...mic.listens[0], at: 0 }, { seconds: 10, window: flow.window().id, again: false, at: 0 });
+  assert.equal(mic.listens.length, 1); assert.deepEqual({ ...mic.listens[0], at: 0 }, { seconds: 10, window: flow.window().id, again: false, finish: 12, at: 0 });
   assert.deepEqual(mic.windows, [[true, 'open']], 'and from now on nothing is played (sidekick.mjs holds speech)');
   // only answers count: anything else is dropped, logged by its shape, and the window stays open
   await advance(2000);
@@ -317,7 +325,7 @@ const pendingNow = () => readState(dir).pending ?? [];
 
 // Round 4, E6 (BROKEN 24): he is never cut off mid-answer. While the voice helper says words are coming ("speaking",
 // a partial with the window's id), the window's end does not close the microphone: it waits for the phrase to end,
-// at most WINDOW.finishSeconds past the end. Nothing said: it closes on time, as before.
+// at most limits.answerFinishSeconds past the end. Nothing said: it closes on time, as before.
 {
   await exchange();
   const p = settled(answers.ask({ placeholder: 'Q?', choices: ['Yes', 'No'], pending: { kind: 'test', brief: 'Q?', data: {} } }));
@@ -335,24 +343,57 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.equal(flow.window(), null);
   await reset();
 }
-{ // the waiting has an end: still nothing finished WINDOW.finishSeconds after the window's end, and it closes
+{ // the waiting has an end: still nothing finished limits.answerFinishSeconds after the window's end, and it closes
   await exchange();
   const p = settled(answers.ask({ placeholder: 'Q?', choices: ['Yes', 'No'] }));
   await tick(); await played();
   const id = flow.window().id;
+  assert.equal(mic.listens[0].finish, 12, 'the helper is told the same wait, so its own stop matches');
   await advance(9500); flow.voice('speaking', id);
-  await advance(500 + WINDOW.finishSeconds * 1000 - 1); assert.notEqual(flow.window(), null); assert.deepEqual(mic.cancels, []);
+  await advance(500 + 12_000 - 1); assert.notEqual(flow.window(), null); assert.deepEqual(mic.cancels, []);
   await advance(1);
   assert.equal(mic.cancels.length, 1, 'closed at the cap');
   assert.equal(flow.window(), null);
   assert.ok((await p).error instanceof Unanswered);
   await reset();
 }
+{ // stand down closes the window at once, even while it is waiting for his phrase to end
+  await exchange();
+  const p = settled(answers.ask({ placeholder: 'Q?', choices: ['Yes', 'No'] }));
+  await tick(); await played();
+  const id = flow.window().id;
+  await advance(9500); flow.voice('speaking', id);
+  await advance(1000); assert.notEqual(flow.window(), null, 'waiting for the phrase');
+  flow.standDown();
+  assert.equal(flow.window(), null, 'stand down closes it at once');
+  assert.equal(mic.cancels.length, 1, 'and the microphone with it');
+  assert.ok((await p).error instanceof Unanswered);
+  await reset();
+}
+{ // the setting is the wait: 4 seconds, and the helper is told 4
+  writeSettings({ limits: { answerFinishSeconds: 4 } });
+  await exchange();
+  const p = settled(answers.ask({ placeholder: 'Q?', choices: ['Yes', 'No'] }));
+  await tick(); await played();
+  const id = flow.window().id;
+  assert.equal(mic.listens[0].finish, 4);
+  await advance(9500); flow.voice('speaking', id);
+  await advance(500 + 4000 - 1); assert.notEqual(flow.window(), null, 'it waits the seconds in the settings');
+  assert.ok(logs.some(([k, d]) => k === 'window_waits' && d.seconds === 4), 'logged with the setting\'s seconds');
+  await advance(1); assert.equal(flow.window(), null, 'and no longer');
+  assert.equal(mic.cancels.length, 1);
+  assert.ok((await p).error instanceof Unanswered);
+  writeSettings(); await reset();
+}
 { // the helper's own rule, which closes the microphone first: the same wait, in the voice helper and the shell
   const swift = fs.readFileSync(new URL('../../src-tauri/voice/main.swift', import.meta.url), 'utf8');
-  assert.match(swift, /static let overrun = /, 'the helper lets a phrase finish past the window\'s end');
+  assert.match(swift, /static let overrun = 12\.0 \/\/ the wait when the sidecar names none/, 'the helper lets a phrase finish past the window\'s end');
   assert.match(swift, /enum WindowEnd \{ case keep, send, close \}/);
-  assert.match(swift, /static func ending\(now: Double, end: Double\?, lastVoice: Double, hasWords: Bool\) -> WindowEnd/);
+  assert.match(swift, /static func ending\(now: Double, end: Double\?, lastVoice: Double, hasWords: Bool, overrun: Double\) -> WindowEnd/);
+  assert.match(swift, /static func finishSeconds\(_ v: Any\?\) -> Double \{/, 'the wait comes from the sidecar (limits.answerFinishSeconds), clamped here too');
+  assert.match(swift, /func listenNow\(seconds: Double\? = nil, window: Int\? = nil, again: Bool = false, finish: Double = AnswerWindow\.overrun\)/);
+  const rust = fs.readFileSync(new URL('../../src-tauri/src/main.rs', import.meta.url), 'utf8');
+  assert.match(rust, /for k in \["seconds", "window", "again", "finish"\]/, 'the shell passes the wait on to the helper');
   assert.match(swift, /case \.send: end\("answer window over, sending what was said"\); finish\(\); return/, 'words already heard are sent, never thrown away');
   assert.match(swift, /emit\(windowed\(\["type": "partial", "text": text\]\)\)/, 'a partial carries its window, so the sidecar knows words are coming');
   const shell = fs.readFileSync(new URL('../../src-tauri/src/voice.rs', import.meta.url), 'utf8');

@@ -253,7 +253,7 @@ const images = (ops) => ops.filter((o) => o.op === 'image').length;
   p.host({ kind: 'voice', type: 'state', state: 'idle', window: 8 }); await p.tick(3);
   assert.equal(p.creature.state, 'rest'); assert.equal(p.creature.window, null, 'the window is forgotten when listening ends');
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
-  assert.match(side, /send\(\{ type: 'listen', seconds, window, again \}\); ui\(\{ kind: 'answer_window', id: window, seconds, total: windowLength\(seconds\) \}\);/, 'the sidecar tells the page each answer window it asks the microphone for');
+  assert.match(side, /send\(\{ type: 'listen', seconds, window, again, finish \}\); ui\(\{ kind: 'answer_window', id: window, seconds, total: windowLength\(seconds\) \}\);/, 'the sidecar tells the page each answer window it asks the microphone for');
   assert.match(side, /function windowLength\(seconds\) \{ try \{ return Math\.max\(seconds, settingsNow\(\)\.limits\.answerWindowSeconds\); \} catch \{ return seconds; \} \}/);
 }
 

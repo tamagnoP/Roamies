@@ -210,8 +210,10 @@ Stop: compact.
 
 ### E6. Answering by voice, and what he sees and hears
 
-Status: done (2026-12-16, `ca40806`). Report: [reports/round-4/E6.md](reports/round-4/E6.md). `docs/BROKEN.md` 24,
-21, 18 and 19 are closed: an answer window waits for his sentence to end (at most `WINDOW.finishSeconds`, in the
+Status: accepted (2026-12-17), with two things put right: guarantee 8's wording waits for the owner's yes, and
+the wait past a window's end is now a setting (`limits.answerFinishSeconds`, default 12), read by the sidecar and
+passed to the voice helper. Report: [reports/round-4/E6.md](reports/round-4/E6.md). `docs/BROKEN.md` 24,
+21, 18 and 19 are closed: an answer window waits for his sentence to end (at most `limits.answerFinishSeconds`, in the
 voice helper, the shell and the sidecar), stand down clears the orb's listening ring, its level, the answer
 window's draining ring, the ask bar and anything held while the page moved screens, a change of the model
 answering is shown and said aloud once wherever it was made (`changeAloud`, `modelChanged`), and every settings
@@ -238,9 +240,24 @@ gives none).
 
 Stop: owner's yes for the wording, then compact.
 
+### E6c. What is still open in docs/BROKEN.md
+
+Status: open (the owner's change, 2026-12-17, after E6b). Needs E6b.
+
+Tests first, on all three routes (Claude, the local model, Venice). Fixed in this order:
+
+- **27** — pi asked for on the local or Venice route: one fixed line saying pi is on Claude's route and how to switch.
+- **20** — the local model's process is stopped when he switches to an online model, and started again when it is
+  needed; the line for "keep this private" says what that then costs in seconds.
+- **31**, **34**, **3**, **4**.
+
+Entries **1**, **2**, **14**, **32** and **33** stay open and are named to the owner in E7 with the reason.
+
+Stop: compact.
+
 ### E7. The whole of it, end to end, and the owner's sign-off
 
-Status: open. Needs E2 to E6b.
+Status: open. Needs E2 to E6c.
 
 Set D three times on each route, with the full bench beside it: nothing worse anywhere. One page for the owner, `docs/reports/round-4/E7-live.md`: the daily jobs as short spoken checks he does himself on the installed build, on each model. Part E is closed only when he says so.
 

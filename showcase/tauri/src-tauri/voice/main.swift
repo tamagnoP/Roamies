@@ -353,17 +353,24 @@ final class AutoGain {
 enum AnswerWindow {
     static let longest = 60.0
     // Round 4, E6 (BROKEN 24): he is never cut off mid-answer. A window whose time is up while he is still speaking
-    // waits for the phrase to end (the usual pause rule), at most `overrun` seconds past the end; words already
-    // heard are sent, never thrown away.
-    static let overrun = 12.0
+    // waits for the phrase to end (the usual pause rule), at most the sidecar's "finish" seconds past the end
+    // (limits.answerFinishSeconds); words already heard are sent, never thrown away.
+    static let overrun = 12.0 // the wait when the sidecar names none
+    static let longestOverrun = 60.0
     static let stillTalking = 1.0 // nothing heard for this long: he has stopped
     enum WindowEnd { case keep, send, close }
     /// What to do at (or past) the window's end. lastVoice: when a voice was last heard; hasWords: the recogniser
     /// has something. keep: go on listening; send: finish and send what was said; close: nothing was said.
-    static func ending(now: Double, end: Double?, lastVoice: Double, hasWords: Bool) -> WindowEnd {
+    static func ending(now: Double, end: Double?, lastVoice: Double, hasWords: Bool, overrun: Double) -> WindowEnd {
         guard let end, now >= end else { return .keep }
         if now < end + overrun && (hasWords || now - lastVoice < stillTalking) { return .keep }
         return hasWords ? .send : .close
+    }
+    /// The wait the sidecar gave (limits.answerFinishSeconds): a positive number, at most longestOverrun.
+    /// Anything else: the helper's own default, so a window never waits forever and never cuts him off at zero.
+    static func finishSeconds(_ v: Any?) -> Double {
+        guard let s = (v as? NSNumber)?.doubleValue, s.isFinite, s > 0 else { return overrun }
+        return min(s, longestOverrun)
     }
     /// The seconds the sidecar gave: a positive number, at most `longest`. Anything else: no window.
     static func seconds(_ v: Any?) -> Double? {
@@ -380,7 +387,7 @@ final class Voice {
     enum Phase { case idle, armed, holding, handsFree, finishing }
 
     // Local-only build: the answer window this session belongs to, if any (see AnswerWindow).
-    private var windowEnd: Double?, windowId: Int?, windowAgain = false
+    private var windowEnd: Double?, windowId: Int?, windowAgain = false, windowOverrun = AnswerWindow.overrun
     private func windowed(_ m: [String: Any]) -> [String: Any] {
         guard let id = windowId else { return m }
         var out = m; out["window"] = id
@@ -505,7 +512,7 @@ final class Voice {
             if now - listenAt > Self.maxSession { end("max length"); finish() }
         case .handsFree:
             // Local-only build: the answer window has run out: the microphone closes now.
-            switch AnswerWindow.ending(now: now, end: windowEnd, lastVoice: max(heardAt, voiceAt), hasWords: !best.isEmpty) {
+            switch AnswerWindow.ending(now: now, end: windowEnd, lastVoice: max(heardAt, voiceAt), hasWords: !best.isEmpty, overrun: windowOverrun) {
             case .keep: break // not over, or he is still speaking: the pause rule below ends the phrase
             case .send: end("answer window over, sending what was said"); finish(); return
             case .close: end("answer window over"); cancel(); return
@@ -648,10 +655,10 @@ final class Voice {
     /// Start listening hands-free without a key press (after an area snap). Ends on a pause or a tap.
     /// Local-only build: with seconds, it is an answer window: it ends at that time whatever is said, and what is
     /// heard carries the window's id.
-    func listenNow(seconds: Double? = nil, window: Int? = nil, again: Bool = false) {
+    func listenNow(seconds: Double? = nil, window: Int? = nil, again: Bool = false, finish: Double = AnswerWindow.overrun) {
         guard phase == .idle else { return }
         arm(uptime())
-        if let seconds { windowEnd = uptime() + seconds; windowId = window ?? 0; windowAgain = again }
+        if let seconds { windowEnd = uptime() + seconds; windowId = window ?? 0; windowAgain = again; windowOverrun = finish }
         phase = .handsFree
         blocked = true // the snap shortcut's keys may still be held: don't read them as a tap
         showListening("handsfree", uptime())
@@ -838,6 +845,14 @@ if args.contains("--test-window") {
     check("seconds: a number is taken", AnswerWindow.seconds(NSNumber(value: 10)) == 10 && AnswerWindow.seconds(NSNumber(value: 2.5)) == 2.5)
     check("seconds: capped", AnswerWindow.seconds(NSNumber(value: 900)) == AnswerWindow.longest)
     check("seconds: nothing, zero, negative, text or not a number is no window", AnswerWindow.seconds(nil) == nil && AnswerWindow.seconds(NSNumber(value: 0)) == nil && AnswerWindow.seconds(NSNumber(value: -3)) == nil && AnswerWindow.seconds("10") == nil && AnswerWindow.seconds(NSNumber(value: Double.nan)) == nil)
+    // Round 4, E6: the wait past the window's end is the sidecar's (limits.answerFinishSeconds), clamped here too.
+    check("finish: the sidecar's seconds", AnswerWindow.finishSeconds(NSNumber(value: 4)) == 4)
+    check("finish: capped", AnswerWindow.finishSeconds(NSNumber(value: 900)) == AnswerWindow.longestOverrun)
+    check("finish: nothing, zero, negative, text or not a number falls back", AnswerWindow.finishSeconds(nil) == AnswerWindow.overrun && AnswerWindow.finishSeconds(NSNumber(value: 0)) == AnswerWindow.overrun && AnswerWindow.finishSeconds(NSNumber(value: -1)) == AnswerWindow.overrun && AnswerWindow.finishSeconds("12") == AnswerWindow.overrun && AnswerWindow.finishSeconds(NSNumber(value: Double.nan)) == AnswerWindow.overrun)
+    check("still speaking at the end: it waits", AnswerWindow.ending(now: 110.5, end: 110, lastVoice: 110.3, hasWords: false, overrun: 4) == .keep)
+    check("the wait is the sidecar's: past it, what was said is sent", AnswerWindow.ending(now: 114.5, end: 110, lastVoice: 114.4, hasWords: true, overrun: 4) == .send)
+    check("the wait is the sidecar's: past it with nothing said, it closes", AnswerWindow.ending(now: 114.5, end: 110, lastVoice: 112, hasWords: false, overrun: 4) == .close)
+    check("inside the wait with words still coming: it waits", AnswerWindow.ending(now: 113, end: 110, lastVoice: 112.9, hasWords: true, overrun: 4) == .keep)
     exit(bad == 0 ? 0 : 1)
 }
 // --test-snap checks which drawn paths count as a circled area; exits 1 on a failure.
@@ -928,7 +943,8 @@ Thread.detachNewThread {
         case "listen":
             // Local-only build: "seconds" makes it an answer window (AnswerWindow); "window" is its id, "again" a reopening.
             let seconds = AnswerWindow.seconds(msg["seconds"]), window = (msg["window"] as? NSNumber)?.intValue, again = msg["again"] as? Bool == true
-            DispatchQueue.main.async { voice.listenNow(seconds: seconds, window: window, again: again) }
+            let finish = AnswerWindow.finishSeconds(msg["finish"]) // limits.answerFinishSeconds
+            DispatchQueue.main.async { voice.listenNow(seconds: seconds, window: window, again: again, finish: finish) }
         // The sidekick is answering (it appears where the cursor is): the listening pill can go.
         case "handoff": DispatchQueue.main.async { voice.wave.hide() }
         // The sidekick following the cursor in its cursor form, drawn here (buddy.swift) until the page takes it back.

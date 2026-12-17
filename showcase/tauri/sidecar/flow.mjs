@@ -24,7 +24,7 @@
 //   2. the timer here sends the cancel at the same time;
 //   3. a phrase marked with a window that is over (or isn't this one) is discarded.
 // Round 4, E6 (BROKEN 24): he is never cut off mid-answer. While the helper says words are coming (a partial with
-// this window's id, "speaking"), stops 1 and 2 wait for the phrase to end, at most WINDOW.finishSeconds past the
+// this window's id, "speaking"), stops 1 and 2 wait for the phrase to end, at most limits.answerFinishSeconds past the
 // window's end; then the microphone closes whatever is being said.
 // A phrase that was finished inside the window may be judged up to WINDOW.graceSeconds after its end, while the
 // recogniser finishes its words; the microphone is already closed by then.
@@ -308,21 +308,22 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     let limits;
     try { ({ limits } = settings()); } catch { return; } // the settings can't be read: no window
     if (win) closeWindow('replaced');
-    const w = { id: ++wins, q, until: now() + limits.answerWindowSeconds * 1000, timer: null, processing: false, expired: false };
+    // The wait while he is still speaking is read when the window opens, like its length, and the helper is told it too.
+    const w = { id: ++wins, q, until: now() + limits.answerWindowSeconds * 1000, finish: limits.answerFinishSeconds, timer: null, processing: false, expired: false };
     win = w;
     w.timer = timers.set(() => expire(w), limits.answerWindowSeconds * 1000);
     onWindow(true, 'open');
     log('window_open', { kind: q.kind, seconds: limits.answerWindowSeconds });
-    listen({ seconds: limits.answerWindowSeconds, window: w.id, again: false });
+    listen({ seconds: limits.answerWindowSeconds, window: w.id, again: false, finish: limits.answerFinishSeconds });
   }
   /** The window's time is up: the microphone is closed now. A phrase that was already being finished may still be
    *  judged for a moment; then the window is over. */
   function expire(w) {
     if (win !== w || w.expired) return;
     // Round 4, E6: he is still speaking, and the wait has time left: let him finish the sentence.
-    if (w.speaking && now() < w.until + WINDOW.finishSeconds * 1000) {
-      if (!w.waited) { w.waited = true; log('window_waits', { seconds: WINDOW.finishSeconds }); }
-      w.timer = timers.set(() => expire(w), Math.max(100, w.until + WINDOW.finishSeconds * 1000 - now()));
+    if (w.speaking && now() < w.until + w.finish * 1000) {
+      if (!w.waited) { w.waited = true; log('window_waits', { seconds: w.finish }); }
+      w.timer = timers.set(() => expire(w), Math.max(100, w.until + w.finish * 1000 - now()));
       return;
     }
     w.expired = true;
@@ -453,7 +454,7 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
       if (w.paused) return; // round 3, item 1: its line is being said; the microphone opens again after it
       // A phrase ended (or nothing was heard) and the window isn't over: the microphone opens again for the rest.
       const left = (w.until - now()) / 1000;
-      if (left >= WINDOW.reopenMinSeconds) listen({ seconds: left, window: w.id, again: true });
+      if (left >= WINDOW.reopenMinSeconds) listen({ seconds: left, window: w.id, again: true, finish: w.finish });
     }
   }
 
