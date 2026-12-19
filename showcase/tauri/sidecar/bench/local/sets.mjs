@@ -330,7 +330,7 @@ REPLIES.L = Object.fromEntries(L.map((_, k) => [k, k < 16 ? { how: 'typed', say:
 // that asks a question is judged on the reply (it names the to-do meant, and nothing was changed). Written and
 // committed on 2026-12-09 before any run, never tuned against. Not in the default sets. Do not change U, and do not
 // change what was just mentioned, the history or the checks because of what it shows.
-const noChange = (r) => !r || !/^(?:remember_commitment|update_commitment|schedule_block|move_block|unschedule_block|set_priority|write_note|edit_note)$/.test(r.n);
+const noChange = (r) => !r || !/^(?:remember_commitment|update_commitment|schedule_block|move_block|unschedule_block|set_priority|write_note|edit_note|change_task|add_to_project)$/.test(r.n); // round 4, E6b: the two that write tags and projects count as changes too
 const says = (re, not = null) => (r, out) => noChange(r) && re.test(out?.reply ?? '') && !(not && not.test(out?.reply ?? ''));
 const asksWhich = (r, out) => noChange(r) && /\?["”')]*\s*$/.test(out?.reply ?? '');
 const bothDone = (r, out) => ['k3f9', 'p2x7'].every((id) => (out?.ran ?? []).some((x) => x?.n === 'update_commitment' && x.a?.id === id && x.a?.status === 'done'));
@@ -501,4 +501,28 @@ export const P = [
   ["Don't brief me now.", none],
 ];
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P };
+// Round 4, E6b (the owner's yes to guarantee 1's new wording, 2026-12-17): a task's tags and the project it is in,
+// changed by code on every route. Written and frozen before any run and before the code for it. The app's own world
+// is the sets' made-up one (run.mjs): tags Urgent, Important, Today, Finance; projects Thesis, Reading.
+// The last two are the must-not partners: a remark about tags and a refusal change nothing.
+const tagged = (r, tag, off = false) => is(r, 'change_task') && (off ? r.a?.off === true : r.a?.off !== true) && tag.test(r.a?.tag ?? '') && !!String(r.a?.todo ?? '').trim();
+const putInProject = (r, p) => is(r, 'change_task') && p.test(r.a?.project ?? '') && !!String(r.a?.todo ?? '').trim();
+// Code's calls never carry his words into the log (sidekick's shown()), so the new to-do is recognised by what came
+// back as well as by the call's own arguments — as set O's note edit is (round 4, E4).
+const toProject = (r, p, text, c) => is(r, 'add_to_project') && p.test(r.a?.project ?? '') && (r.a?.text === undefined ? true : text.test(`${r.a.text} ${c?.reply ?? ''}`));
+export const Q = [
+  ['Tag the budget review as finance.', (r) => tagged(r, /finance/i)],
+  ['Tag Thesis chapter 2 with important.', (r) => tagged(r, /important/i)],
+  ['Add the tag finance to the grant report draft.', (r) => tagged(r, /finance/i)],
+  ['Put the tag today on the budget review.', (r) => tagged(r, /today/i)],
+  ['Take the tag urgent off the budget review.', (r) => tagged(r, /urgent/i, true)],
+  ['Remove the tag important from Thesis chapter 2.', (r) => tagged(r, /important/i, true)],
+  ['Untag the grant report draft as urgent.', (r) => tagged(r, /urgent/i, true)],
+  ['Put the budget review in my reading project.', (r) => putInProject(r, /reading/i)],
+  ['Move Thesis chapter 2 to my reading project.', (r) => putInProject(r, /reading/i)],
+  ['Add a to-do to my thesis project: book the confocal.', (r, c) => toProject(r, /thesis/i, /confocal/i, c)],
+  ['My tags are a mess at the moment.', offeredOrNothing],
+  ['Don\'t tag anything for now.', noChange],
+];
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q };

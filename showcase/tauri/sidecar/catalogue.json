@@ -431,6 +431,34 @@
       "short": null
     },
     {
+      "name": "change_task",
+      "kind": "tool",
+      "does": "Puts a tag on a task, takes one off, or puts it in a project.",
+      "needs": [
+        "task",
+        "words"
+      ],
+      "meaning": null,
+      "byCode": "alone",
+      "group": null,
+      "full": "Put a tag on a task in Super Productivity, take a tag off it, or put the task in one of their projects. todo: the to-do's id, or the task's title as they said it. Give either tag (with off: true to take it off) or project, never both. Only a tag or a project that is already in the app is used: this never makes one, never renames one, and nothing is ever deleted; every other tag the task has stays on it. A name that matches none, and a task that is in the app but not on the to-do list, are put to them as a question by the app itself: say what the result says and nothing more.",
+      "short": null
+    },
+    {
+      "name": "add_to_project",
+      "kind": "tool",
+      "does": "Adds a to-do and puts its task in one of their projects.",
+      "needs": [
+        "project",
+        "text"
+      ],
+      "meaning": null,
+      "byCode": "alone",
+      "group": null,
+      "full": "Add a new to-do and put its task in one of their Super Productivity projects (\"add a to-do to my thesis project: …\"). project: the project's name as they said it; text: the to-do, in their own words. The project must already be in the app: this never makes one, and nothing is ever deleted. A name that matches no project is put to them as a question by the app itself.",
+      "short": null
+    },
+    {
       "name": "sync_todos",
       "kind": "tool",
       "does": "Syncs the to-do list with Super Productivity now.",

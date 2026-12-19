@@ -11,7 +11,7 @@ import { chat } from '../../local.mjs';
 import { WRITE_TOOLS } from '../../checks.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../../lite.mjs';
 import { liveCalls, liveCheck } from '../../localserver.mjs';
-import { appLine, inboxOf, matrixOf, projectNamed, projectsOf, tagsOf } from '../../appread.mjs'; // round 4, E3
+import { appLine, exactName, inboxOf, matrixOf, noSuchName, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from '../../appread.mjs'; // round 4, E3; E6b: the tags and projects written by code
 import { ASK, SETS } from './sets.mjs';
 
 const port = Number(process.argv[2] || 8099);
@@ -35,7 +35,7 @@ const APP_PROJECTS = [
   { id: 'thesis', title: 'Thesis', taskIds: ['sp2', 'sp3', 'sp4'], backlogTaskIds: [] },
   { id: 'reading', title: 'Reading', taskIds: ['sp5'], backlogTaskIds: [] },
 ];
-const APP_TAGS = [{ id: 'TODAY', title: 'Today', taskIds: ['sp2'] }, { id: 'EM_URGENT', title: 'Urgent', taskIds: ['sp2', 'sp4'] }, { id: 'EM_IMPORTANT', title: 'Important', taskIds: ['sp2', 'sp3'] }];
+const APP_TAGS = [{ id: 'TODAY', title: 'Today', taskIds: ['sp2'] }, { id: 'EM_URGENT', title: 'Urgent', taskIds: ['sp2', 'sp4'] }, { id: 'EM_IMPORTANT', title: 'Important', taskIds: ['sp2', 'sp3'] }, { id: 'FINANCE', title: 'Finance', taskIds: [] }];
 const appRead = (a) => {
   const made = projectsOf(APP_PROJECTS, APP_TASKS);
   return appLine(a.what, { inbox: inboxOf(APP_TASKS, APP_PROJECTS), matrix: matrixOf(APP_TASKS, APP_TAGS), projects: made, project: a.name ? projectNamed(made, a.name) : null, tags: tagsOf(APP_TAGS, APP_TASKS), name: a.name ?? '' });
@@ -57,6 +57,23 @@ const RESULTS = {
   read_file: (a) => `~/Projects/thesis/${a.path} (96 bytes):\n\nThe segment step splits each image into cells and writes one mask per image.\n\n[End of the file.]`, // feature 14
   find_files: (a) => `~/Projects/thesis/src/${a.name}`, // feature 14
   read_app: (a) => appRead(a), // round 4, E3: the app read by code, with the sets' own made-up app
+  // Round 4, E6b: the tags and the project of a task, written by code. The stand-in words the line the real tool
+  // words (appread.mjs), including what the task had before the change; nothing is saved.
+  change_task: (a) => {
+    const task = APP_TASKS.find((t) => t.title.toLowerCase().replace(/^the /, '') === String(a.todo ?? '').toLowerCase().replace(/^the /, '')) ?? APP_TASKS[1];
+    const before = task.tagIds.map((id) => APP_TAGS.find((t) => t.id === id)?.title).filter(Boolean);
+    if (a.project != null) {
+      const names = APP_PROJECTS.filter((p) => p.id !== 'INBOX_PROJECT').map((p) => p.title);
+      const use = exactName(a.project, names);
+      if (!use) return noSuchName('project', a.project, names).line;
+      return projectedLine({ title: task.title, project: use, before: APP_PROJECTS.find((p) => p.id === task.projectId)?.title ?? '' });
+    }
+    const names = APP_TAGS.map((t) => t.title);
+    const use = exactName(a.tag, names);
+    if (!use) return noSuchName('tag', a.tag, names).line;
+    return taggedLine({ title: task.title, tag: use, off: a.off === true, before });
+  },
+  add_to_project: (a) => `Added "${a.text}" to ${a.project}. It is on my to-do list too.`,
 };
 const seen = [];
 const tool = (n) => (RESULTS[n] ? { execute: async (a) => { seen.push({ n, a }); return RESULTS[n](a); } } : null);

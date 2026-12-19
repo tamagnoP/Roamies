@@ -175,7 +175,7 @@ try {
   tell({ type: 'mission_open', page: 'systems', tab: 'tools' }); await log.settled(); // round 3, item 5: Systems → Tools
   const tp = out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.tab === 'tools').at(-1)?.msg.page;
   assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[0].v, /^30 tools, about [\d,]+ tokens$/); // round 4, E5: two more
-  assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[1].v, /^19 tools, about [\d,]+ tokens$/); // through the look-up: the core set stays as it was
+  assert.match(tp.columns.flat().find((b) => b.title === 'What is sent').rows[1].v, /^21 tools, about [\d,]+ tokens$/); // through the look-up: the core set stays as it was (round 4, E6b: change_task and add_to_project are two more rare ones)
   // ---- a title where an id is expected (the owner's 2b): one open to-do with it, taken; two, or a private one, not
   const mem = () => JSON.parse(fs.readFileSync(memFile, 'utf8')).commitments;
   from = await typed('mark it done by title');

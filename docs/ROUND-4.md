@@ -228,8 +228,16 @@ Stop: compact.
 
 ### E6b. Tags and projects in Super Productivity
 
-Status: open, waiting on his yes for the wording (2026-12-17: the two wordings are side by side in
-[reports/round-4/E6b-wording.md](reports/round-4/E6b-wording.md); no code yet).
+Status: built (2026-12-18), waiting on his Venice run. Guarantee 1's new wording has his yes of 2026-12-17 **with
+his addition** ("and only with a tag or a project that is already in the app: it creates neither") and is in
+`CLAUDE.md`; the two wordings stay side by side in [reports/round-4/E6b-wording.md](reports/round-4/E6b-wording.md).
+Report: [reports/round-4/E6b.md](reports/round-4/E6b.md). Set Q (12 tasks, frozen by hash before any run and before
+the code) reads 12 of 12 on the local model and on Opus 5.5, three runs out of three; nothing worse (local: no task
+changed; Claude: J, K and O as before). `docs/DAILY-JOBS.md` 2.17 to 2.21. His four conditions are all in the code:
+a name that matches none is said with the nearest one or two as a question and nothing is written without his yes;
+a task in the app that is not on the list is offered first; the line names what the task had before; a private
+to-do's tags and project never reach Claude or Venice. `test:all` green three times in a row.
+Venice: `bash showcase/tauri/sidecar/bench/venice-daily.sh Q`.
 
 Starts with guarantee 1's old and new wording side by side, for his yes: the fields Roamies may write in Super
 Productivity grow by a task's tags and its project; still never a delete. No code until he says yes.

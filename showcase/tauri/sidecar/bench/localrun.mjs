@@ -20,7 +20,7 @@ import * as pieces from '../pieces.mjs';
 import { smallFill } from '../phrases.mjs';
 import { chat as chatOnce } from '../local.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../lite.mjs';
-import { appLine, inboxOf, matrixOf, projectNamed, projectsOf, tagsOf } from '../appread.mjs'; // round 4, E3: the reads of the app, worded by the real code
+import { appLine, exactName, inboxOf, matrixOf, noSuchName, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from '../appread.mjs'; // round 4, E3: the reads of the app, worded by the real code; E6b: its tags and projects
 import { veniceGate } from '../veniceroute.mjs'; // round 4, E2: the bench's Venice leg sends what the app's Venice route sends
 import { liveCalls, liveCheck } from '../localserver.mjs';
 import { dayFrom, placeDay } from '../calendar.mjs';
@@ -85,7 +85,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
     { id: 'thesis', title: 'Thesis', taskIds: ['sp2', 'sp3', 'sp4'], backlogTaskIds: [] },
     { id: 'reading', title: 'Reading', taskIds: ['sp5'], backlogTaskIds: [] },
   ];
-  const APP_TAGS = [{ id: 'TODAY', title: 'Today', taskIds: ['sp2'] }, { id: 'EM_URGENT', title: 'Urgent', taskIds: ['sp2', 'sp4'] }, { id: 'EM_IMPORTANT', title: 'Important', taskIds: ['sp2', 'sp3'] }];
+  const APP_TAGS = [{ id: 'TODAY', title: 'Today', taskIds: ['sp2'] }, { id: 'EM_URGENT', title: 'Urgent', taskIds: ['sp2', 'sp4'] }, { id: 'EM_IMPORTANT', title: 'Important', taskIds: ['sp2', 'sp3'] }, { id: 'FINANCE', title: 'Finance', taskIds: [] }]; // round 4, E6b: a tag of his own, for the tag tasks of set Q
   const appRead = (a) => {
     const made = projectsOf(APP_PROJECTS, APP_TASKS);
     return appLine(a.what, { inbox: inboxOf(APP_TASKS, APP_PROJECTS), matrix: matrixOf(APP_TASKS, APP_TAGS), projects: made, project: a.name ? projectNamed(made, a.name) : null, tags: tagsOf(APP_TAGS, APP_TASKS), name: a.name ?? '' });
@@ -107,6 +107,20 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
     read_file: (a) => `~/Projects/thesis/${a.path} (96 bytes):\n\nThe segment step splits each image into cells and writes one mask per image.\n\n[End of the file.]`,
     find_files: (a) => `~/Projects/thesis/src/${a.name}`,
     read_app: (a) => appRead(a), // round 4, E3: the app read by code, with the sets' own made-up app
+    // Round 4, E6b: the tags and the project of a task, written by code; the line names what the task had before.
+    change_task: (a) => {
+      const task = APP_TASKS.find((t) => t.title.toLowerCase().replace(/^the /, '') === String(a.todo ?? '').toLowerCase().replace(/^the /, '')) ?? APP_TASKS[1];
+      const before = task.tagIds.map((id) => APP_TAGS.find((t) => t.id === id)?.title).filter(Boolean);
+      if (a.project != null) {
+        const names = APP_PROJECTS.filter((p) => p.id !== 'INBOX_PROJECT').map((p) => p.title);
+        const use = exactName(a.project, names);
+        return use ? projectedLine({ title: task.title, project: use, before: APP_PROJECTS.find((p) => p.id === task.projectId)?.title ?? '' }) : noSuchName('project', a.project, names).line;
+      }
+      const names = APP_TAGS.map((t) => t.title);
+      const use = exactName(a.tag, names);
+      return use ? taggedLine({ title: task.title, tag: use, off: a.off === true, before }) : noSuchName('tag', a.tag, names).line;
+    },
+    add_to_project: (a) => `Added "${a.text}" to ${a.project}. It is on my to-do list too.`,
   };
   /** The free starts on a day, as the calendar gives them for pieces.mjs: around today's two blocks, 09:00 to 18:00. */
   const free = (dayMs, minutes, n) => {

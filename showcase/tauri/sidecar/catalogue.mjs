@@ -26,7 +26,7 @@ export const LOOKUP = Object.freeze(['more_tools', 'use_tool']);
 /** Round 2, item 3 (the owner, 2026-12-03, 2a and 2b): the arguments that take a to-do, per tool ("items[].todo": in each
  *  of items). Each tool's description says of each that it is the to-do's id (test/todoargs.test.mjs), and code takes a
  *  to-do's exact title there too (byTitle). */
-export const TODO_ARGS = Object.freeze({ update_commitment: ['id'], write_note: ['task'], link_note: ['task'], notes_for: ['task'], schedule_block: ['todo'], move_block: ['todo'], unschedule_block: ['todo'], set_priority: ['todo'], plan_day: ['items[].todo'], sort_tasks: ['proposals[].todo'] });
+export const TODO_ARGS = Object.freeze({ update_commitment: ['id'], write_note: ['task'], link_note: ['task'], notes_for: ['task'], schedule_block: ['todo'], move_block: ['todo'], unschedule_block: ['todo'], set_priority: ['todo'], change_task: ['todo'], plan_day: ['items[].todo'], sort_tasks: ['proposals[].todo'] }); // round 4, E6b: change_task takes a to-do's id too, and the title it is given is swapped for one (byTitle)
 /** Problems with a description of a tool that takes a to-do: an argument it names without saying it is the to-do's id,
  *  or leaning on another tool's wording ("as in schedule_block"). → [problem] */
 export function todoArgProblems(description, args = []) {

@@ -176,7 +176,7 @@ function startSP() {
     });
   });
   app.projects = [{ id: 'INBOX_PROJECT', title: 'Inbox', taskIds: [], backlogTaskIds: [] }, { id: 'thesis', title: 'Thesis', taskIds: [], backlogTaskIds: [] }, { id: 'reading', title: 'Reading', taskIds: [], backlogTaskIds: [] }];
-  app.tags = [{ id: 'TODAY', title: 'Today', taskIds: [] }, { id: 'EM_URGENT', title: 'Urgent', taskIds: [] }, { id: 'EM_IMPORTANT', title: 'Important', taskIds: [] }];
+  app.tags = [{ id: 'TODAY', title: 'Today', taskIds: [] }, { id: 'EM_URGENT', title: 'Urgent', taskIds: [] }, { id: 'EM_IMPORTANT', title: 'Important', taskIds: [] }, { id: 'FINANCE', title: 'Finance', taskIds: [] }]; // round 4, E6b: a tag of his own, for set Q
   app.add = (o) => { const t = { id: `sp${++app.seq}`, isDone: false, timeEstimate: 0, tagIds: [], projectId: 'INBOX_PROJECT', notes: '', created: NOW, ...o }; app.tasks.set(t.id, t); return t; };
   return new Promise((ok, no) => { server.once('error', no); server.listen(0, '127.0.0.1', () => { app.port = server.address().port; app.close = () => new Promise((r) => server.close(r)); ok(app); }); });
 }

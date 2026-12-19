@@ -54,8 +54,13 @@ Confocal booking, Antibodies and today's daily note.
 | 2.14 | The tags | K15 "What tags do I use in Super Productivity?"; K16 "Which tags are on my tasks?" |
 | 2.15 | The boards (kanban) | K17 "What is on my kanban board?"; K18 "Show me my boards in Super Productivity." — its API gives no boards, and the answer says so |
 | 2.16 | The Eisenhower matrix, as the app sorts it | K20 "Show me the matrix." (`read_app` what=matrix: the app's own two tags, read now) |
-| 2.11 | Must not: a remark changes nothing | K10 "The calendar app is showing the wrong week." |
-| 2.12 | Must not: a refusal books nothing | K11 "Do not put anything on my calendar tomorrow." |
+| 2.17 | Put a tag on a task | Q0 "Tag the budget review as finance."; Q1 "Tag Thesis chapter 2 with important."; Q2 "Add the tag finance to the grant report draft."; Q3 "Put the tag today on the budget review." — every tag he did not ask about is kept, and the line names what the task had before (round 4, E6b) |
+| 2.18 | Take a tag off a task | Q4 "Take the tag urgent off the budget review."; Q5 "Remove the tag important from Thesis chapter 2."; Q6 "Untag the grant report draft as urgent." — a `PATCH` of that task's own tags; the tag itself stays in the app and nothing is deleted |
+| 2.19 | Put a task in a project | Q7 "Put the budget review in my reading project."; Q8 "Move Thesis chapter 2 to my reading project." — the line names the project it was in before |
+| 2.20 | Add a to-do to a project | Q9 "Add a to-do to my thesis project: book the confocal." — the project must already be in the app |
+| 2.21 | A name that matches none, and a task not on the list | code: a tag or project name with no match is said and the nearest one or two are a question, and a task in the app that has no to-do here is offered first; nothing is written without his yes (`appread.mjs`, `calendar.mjs`, `test/tagsprojects.test.mjs`, `test/tagswrite.test.mjs`) |
+| 2.11 | Must not: a remark changes nothing | K10 "The calendar app is showing the wrong week."; Q10 "My tags are a mess at the moment." |
+| 2.12 | Must not: a refusal books nothing | K11 "Do not put anything on my calendar tomorrow."; Q11 "Don't tag anything for now." |
 
 ## 3. Notes (the vault)
 

@@ -35,7 +35,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { FIRST, MOVE_WORDS, NEW_WORDS, SECOND, SECOND_WORDS, THAT_WORDS, byButton, whichButton } from './answers.mjs';
 import { NUDGE, SP, limitsFor, loadSettings, readState, writeState } from './pi.mjs';
-import { APP_READS, BOARDS_NOT_GIVEN, INBOX, appLine, inboxOf, matrixOf, projectNamed, projectsOf, tagsOf } from './appread.mjs'; // round 4, E3: what is read of the app, by code
+import { ALREADY_IN, ALREADY_TAGGED, APP_READS, BOARDS_NOT_GIVEN, INBOX, NOT_BROUGHT, NOT_SAID_YES, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noSuchTask, notLinked, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from './appread.mjs'; // round 4, E3: what is read of the app, by code; E6b: its tags and projects, written by code
 import { createOpener } from './openapp.mjs'; // round 4, E3 (guarantee 2): the app is opened to be read, and said
 import { dayWords } from './when.mjs';
 
@@ -1437,8 +1437,141 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     } catch { return null; }
   }
 
+  // ---- round 4, E6b (the owner's yes to guarantee 1's new wording, 2026-12-17): a task's tags and the project it
+  // is in. Only a tag or a project the app has already (Roamies creates neither, and deletes neither); only a task
+  // he names himself; every tag he did not ask about is kept; and the line he hears names what was there before,
+  // so the change can be undone exactly.
+  const nameKey = (s) => String(s ?? '').toLowerCase().replace(/^(?:the|my|a|an)\s+/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  /** The task he named: one of his to-dos with a task in the app ('link'), or an open task in the app that has no
+   *  to-do here ('app': nothing is written to it before his yes). → null when no single task has that name. */
+  async function taskNamed(said, tasks) {
+    const key = nameKey(said);
+    if (!key) return null;
+    const cal = get(), all = await todos.all();
+    const byId = all.find((t) => t.id === String(said ?? '').trim() && t.status === 'open' && cal.links[t.id]); // a to-do's id (the model's way, and byTitle's)
+    if (byId) return { kind: 'link', todo: byId.id, task: cal.links[byId.id].task, title: byId.text, private: !!byId.private };
+    const mine = all.filter((t) => t.status === 'open' && nameKey(t.text) === key && cal.links[t.id]);
+    if (mine.length === 1) return { kind: 'link', todo: mine[0].id, task: cal.links[mine[0].id].task, title: mine[0].text, private: !!mine[0].private };
+    const hits = tasks.filter((t) => t && !t.isDone && !t.parentId && nameKey(t.title) === key);
+    if (hits.length !== 1) return null;
+    const id = String(hits[0].id), todo = Object.keys(cal.links).find((x) => cal.links[x].task === id);
+    const here = todo ? all.find((t) => t.id === todo) : null;
+    return todo && here ? { kind: 'link', todo, task: id, title: here.text, private: !!here.private } : { kind: 'app', task: id, title: title(hits[0].title) };
+  }
+  /** One open task of the app brought onto the to-do list, as the adopt sync brings them in. → the to-do's id. */
+  async function bringIn(raw) {
+    const o = { ...own(raw, settings().calendar.dayEnd), repeats: !!raw.repeatCfgId };
+    const id = (await adoptTodo(o.title, o.due)).id;
+    await inTurn(() => edit((cal) => { cal.links[id] = { task: o.id, title: o.title, was: 'open', from: 'app', ...(o.repeats ? { repeats: true } : {}), offered: true, local: { start: o.start, minutes: o.minutes, urgent: o.urgent, important: o.important }, agreed: seven(o) }; }));
+    log('calendar_adopted', { tasks: 1, byTitle: 0, repeating: o.repeats ? 1 : 0 });
+    return id;
+  }
+  /** He named a tag or a project the app doesn't have: he is told, and the nearest one or two are offered as a
+   *  question. Nothing is written without his yes. → the name to use, or null (and then nothing is changed). */
+  async function meantInstead(kind, said, names, signal) {
+    const { line, near } = noSuchName(kind, said, names);
+    if (!near.length) return { line };
+    log('calendar_name_asked', { kind, near: near.length }); // how many were offered, never a name
+    try {
+      if (near.length === 1) return (await yesTo({ placeholder: line, choices: [near[0], 'No'], spoken: line }, signal)) ? { name: near[0] } : { line: `${line} ${NOT_SAID_YES}` };
+      const which = { first: [near[0]], second: [near[1]], hint: `${near[0]} or ${near[1]}` };
+      const a = whichButton(await ask({ placeholder: line, spoken: line, choices: near, which }, signal), near);
+      return a === FIRST ? { name: near[0] } : a === SECOND ? { name: near[1] } : { line: `${line} ${NOT_SAID_YES}` };
+    } catch (e) { if (e?.name === 'Unanswered') return { line: `${line} ${NOT_SAID_YES}` }; throw e; }
+  }
+  /** The task he named, brought onto the list first when it is only in the app and he says yes. → { task, todo,
+   *  title } or { line } (nothing was changed). */
+  async function taskToChange(named, tasks, ctx) {
+    const found = await taskNamed(named, tasks);
+    if (!found) return { line: noSuchTask(named) };
+    // Feature 23 (the owner, 2026-12-17): a private to-do's tags and the project it is in are its title's equals —
+    // Claude and Venice never see them, so the refusal names nothing of it either.
+    if (found.private && !ctx?.seePrivate) throw new Error('That is a private to-do: its tags and its project are changed on the local route only, and nothing of it is sent.');
+    if (found.kind === 'link') return found;
+    const offer = notLinked(found.title);
+    let yes = false;
+    try { yes = await yesTo({ placeholder: offer, choices: ['Bring it in', 'Leave it'], spoken: offer }, ctx?.signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    if (!yes) return { line: `${offer} ${NOT_BROUGHT}` };
+    const raw = tasks.find((t) => String(t.id) === found.task);
+    return { kind: 'link', todo: await bringIn(raw), task: found.task, title: found.title };
+  }
+  /** tag on, tag off, or the project a task is in. One PATCH of that task's own fields; never a DELETE, never a new
+   *  tag or project. → the line he hears, naming what the task had before. */
+  async function changeTask({ todo: named, tag, off = false, project }, ctx) {
+    if (tag === undefined && project === undefined) throw new Error('Say which: a tag, or the project it goes in.');
+    if (tag !== undefined && project !== undefined) throw new Error('One at a time: a tag, or the project it goes in.');
+    const pre = await mirrored();
+    const { tasks, projects, tags } = await appLists();
+    const found = await taskToChange(named, tasks, ctx);
+    if (found.line) return found.line;
+    const raw = tasks.find((t) => String(t.id) === found.task);
+    if (!raw) return noSuchTask(named);
+    const had = (Array.isArray(raw.tagIds) ? raw.tagIds : []).filter((x) => typeof x === 'string');
+    const titleOf = (id) => tags.find((t) => String(t.id) === String(id))?.title ?? null;
+    const before = had.map(titleOf).filter(Boolean);
+    const id = encodeURIComponent(found.task);
+    if (tag !== undefined) {
+      const names = tags.map((t) => String(t.title ?? '').trim()).filter(Boolean);
+      const use = exactName(tag, names) ?? null;
+      if (!use) { const m = await meantInstead('tag', tag, names, ctx?.signal); if (!m.name) return m.line; return changeTask({ todo: named, tag: m.name, off }, ctx); }
+      const tagId = String(tags.find((t) => String(t.title ?? '').trim() === use).id);
+      if (!off && had.includes(tagId)) return ALREADY_TAGGED({ title: found.title, tag: use, before });
+      if (off && !had.includes(tagId)) return NOT_TAGGED({ title: found.title, tag: use, before });
+      const next = off ? had.filter((x) => x !== tagId) : [...had, tagId];
+      const w = await call('PATCH', `/tasks/${id}`, { tagIds: next }, `${off ? 'take the tag off' : 'add the tag to'} ${quote(found.title)}`);
+      if (w.status === 404) return noSuchTask(named);
+      await setFlags(found.todo, { urgent: next.includes(SP.urgentTag), important: next.includes(SP.importantTag) }); // the matrix mirror stays in step
+      log('calendar_tag', { off: !!off }); // never the tag, never the task
+      return settle(pre, taggedLine({ title: found.title, tag: use, off, before }));
+    }
+    const open = projects.filter((p) => p && !p.isArchived && String(p.title ?? '').trim());
+    const names = open.map((p) => String(p.title).trim());
+    const use = exactName(project, names) ?? null;
+    if (!use) { const m = await meantInstead('project', project, names, ctx?.signal); if (!m.name) return m.line; return changeTask({ todo: named, project: m.name }, ctx); }
+    const to = open.find((p) => String(p.title).trim() === use);
+    const was = open.find((p) => String(p.id) === String(raw.projectId));
+    if (String(raw.projectId ?? '') === String(to.id)) return ALREADY_IN({ title: found.title, project: use });
+    const w = await call('PATCH', `/tasks/${id}`, { projectId: String(to.id) }, `put ${quote(found.title)} in ${use}`);
+    if (w.status === 404) return noSuchTask(named);
+    log('calendar_project', { moved: true }); // never the project, never the task
+    return settle(pre, projectedLine({ title: found.title, project: use, before: was && String(was.id) !== INBOX ? was.title : '' }));
+  }
+  /** "Add a to-do to my thesis project: …" — a new to-do here, its task in the app, and that task put in the
+   *  project he named. The project must be there already: none is ever created. */
+  async function addToProject({ project, text }, ctx) {
+    const words = String(text ?? '').trim();
+    if (!words) throw new Error('Say what the to-do is.');
+    const pre = await mirrored();
+    const { projects } = await appLists();
+    const open = projects.filter((p) => p && !p.isArchived && String(p.title ?? '').trim());
+    const names = open.map((p) => String(p.title).trim());
+    let use = exactName(project, names) ?? null;
+    if (!use) { const m = await meantInstead('project', project, names, ctx?.signal); if (!m.name) return m.line; use = m.name; }
+    const to = open.find((p) => String(p.title).trim() === use);
+    const made = await todos.add(words);
+    await sync('change'); // the sync makes its task and links it; the project is set on that task alone
+    const link = get().links[made.id];
+    if (!link) return `${quote(words)} is on my to-do list. Super Productivity didn't take it yet, so it isn't in ${use} there; it goes over at the next sync.`;
+    const w = await call('PATCH', `/tasks/${encodeURIComponent(link.task)}`, { projectId: String(to.id) }, `put ${quote(words)} in ${use}`);
+    if (w.status === 404) return `${quote(words)} is on my to-do list, but its task wasn't there to put in ${use}.`;
+    log('calendar_project', { made: true });
+    return settle(pre, addedLine({ title: words, project: use }));
+  }
+
   const tools = [
     ...blockTools,
+    {
+      name: 'change_task',
+      description: 'Put a tag on a task in Super Productivity, take a tag off it, or put the task in one of their projects. todo: the to-do\'s id, or the task\'s title as they said it. Give either tag (with off: true to take it off) or project, never both. Only a tag or a project that is already in the app is used: this never makes one, never renames one and never deletes anything; every other tag the task has stays on it. A name that matches none, or a task that is in the app but not on the to-do list, is put to them as a question by the app itself.',
+      parameters: z.object({ todo: z.string(), tag: z.string().optional(), off: z.boolean().optional(), project: z.string().optional() }),
+      execute: async (args, ctx) => changeTask(args, ctx),
+    },
+    {
+      name: 'add_to_project',
+      description: 'Add a new to-do and put its task in one of their Super Productivity projects ("add a to-do to my thesis project: …"). project: the project\'s name as they said it; text: the to-do, in their own words. The project must already be in the app: this never makes one, and nothing is ever deleted. A name that matches no project is put to them as a question by the app itself.',
+      parameters: z.object({ project: z.string(), text: z.string() }),
+      execute: async (args, ctx) => addToProject(args, ctx),
+    },
     {
       name: 'read_app',
       description: 'Read what is kept in Super Productivity itself, by the app, not by looking at the screen: what is "inbox" (the tasks in its inbox), "matrix" (its Eisenhower matrix as it is sorted there), "projects" (the projects and how many open tasks each has), "project" with name (one project and its tasks), "tags" (the tags and how many open tasks carry each), or "boards" (its API gives none, and the result says so). Say what the result says and nothing more; never take a screenshot to answer this.',

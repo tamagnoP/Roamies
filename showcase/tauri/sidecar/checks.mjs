@@ -598,6 +598,7 @@ const APP_FRAMES = [
 /** His sentence asks for something kept in Super Productivity. → { what, name } or null. */
 export function appAsked(t) {
   if (!APP_ASKS.test(t)) return null;
+  if (/^(?:please\s+)?(?:don't|do not|dont|never)\b/.test(t)) return null; // round 4, E6b: a refusal asks for nothing, not even a read
   if (/\b(?:file|files|folder|note|notes)\b/.test(t)) return null; // his files and his vault are not the app
   for (const f of APP_FRAMES) {
     const m = f.re.exec(t);
@@ -637,9 +638,55 @@ export function noteAsked(said) {
   }
   return null;
 }
+// Round 4, E6b (the owner's yes to guarantee 1's new wording, 2026-12-17): a task's tags and the project it is in,
+// changed by code on every route, for a task he names in his own words. A tag or a project that is already in the
+// app only: Roamies creates neither and deletes neither, and every tag he did not ask about is kept (appread.mjs).
+const TAG_ON_FRAMES = [
+  /^(?:please\s+)?tag\s+(?:my\s+|the\s+)?(.+?)\s+(?:as|with)\s+(.+?)$/,
+  /^(?:please\s+)?(?:add|put)\s+(?:the\s+|a\s+)?tag\s+(.+?)\s+(?:to|on)\s+(?:my\s+|the\s+)?(.+?)$/,
+];
+const TAG_OFF_FRAMES = [
+  /^(?:please\s+)?(?:take|get)\s+(?:the\s+)?tag\s+(.+?)\s+(?:off|off of)\s+(?:my\s+|the\s+)?(.+?)$/,
+  /^(?:please\s+)?remove\s+(?:the\s+)?tag\s+(.+?)\s+from\s+(?:my\s+|the\s+)?(.+?)$/,
+  /^(?:please\s+)?untag\s+(?:my\s+|the\s+)?(.+?)\s+(?:as|from)\s+(.+?)$/,
+];
+const IN_PROJECT_FRAME = /^(?:please\s+)?(?:put|move|file)\s+(?:my\s+|the\s+)?(.+?)\s+(?:in|into|in to|to|under)\s+(?:my|the)\s+(.+?)\s+project$/;
+/** "Add a to-do to my thesis project: finish the figures" — his own words after the colon (or "saying", "called"). */
+export const TO_PROJECT_FRAME = /\b(?:add|put|make|create|new)\s+(?:a\s+|an\s+|another\s+)?(?:to[- ]?do|todo|task)\s+(?:to|in|into|under)\s+(?:my|the)\s+(.+?)\s+project\s*[:,-]?\s*(?:called|saying|that says)?\s*[:,-]?\s+(.+?)\s*[.!]?$/i;
+const tidy = (s) => String(s ?? '').replace(/^[\s:,-]+|[\s,;:.!?-]+$/g, '').replace(/^(?:the|my|a|an)\s+/, '').trim();
+const sane = (s) => !!s && s.length <= 120 && !/\b(?:and then|also|after that)\b/.test(s);
+/** What his sentence asks of a task's tags or its project: { what: 'tagon' | 'tagoff' | 'inproject' |
+ *  'projecttodo', tag?, project?, todo?, text? }, in his own words and capitals, or null. */
+export function taskAsked(said) {
+  const raw = String(said ?? '').trim();
+  const t = normal(said).replace(/[\s.!?]+$/, '');
+  const made = TO_PROJECT_FRAME.exec(raw);
+  if (made && sane(tidy(made[1])) && sane(tidy(made[2]))) return { what: 'projecttodo', project: tidy(made[1]), text: tidy(made[2]).replace(/^./, (c) => c.toUpperCase()) };
+  for (const f of TAG_ON_FRAMES) {
+    const m = f.exec(t);
+    if (!m) continue;
+    const [todo, tag] = f === TAG_ON_FRAMES[0] ? [tidy(m[1]), tidy(m[2])] : [tidy(m[2]), tidy(m[1])];
+    if (!sane(todo) || !sane(tag)) continue;
+    return { what: 'tagon', todo: hisWords(raw, todo), tag: hisWords(raw, tag) };
+  }
+  for (const f of TAG_OFF_FRAMES) {
+    const m = f.exec(t);
+    if (!m) continue;
+    const [tag, todo] = f === TAG_OFF_FRAMES[2] ? [tidy(m[2]), tidy(m[1])] : [tidy(m[1]), tidy(m[2])];
+    if (!sane(todo) || !sane(tag)) continue;
+    return { what: 'tagoff', todo: hisWords(raw, todo), tag: hisWords(raw, tag) };
+  }
+  const p = IN_PROJECT_FRAME.exec(t);
+  if (p && sane(tidy(p[1])) && sane(tidy(p[2]))) return { what: 'inproject', todo: hisWords(raw, tidy(p[1])), project: hisWords(raw, tidy(p[2])) };
+  return null;
+}
+/** "Mark <title> as done" and the like are not a tag: the done words decide those (DECIDED's mark row). */
+const DONE_AS = /\b(?:done|finished|complete|completed|dealt with|sorted)\b/;
+const asksTag = (t, said, what) => { const a = taskAsked(said); return a?.what === what && !(what === 'tagon' && DONE_AS.test(normal(a.tag))); };
+
 export const DECIDED = [
   { action: 'remind', tool: 'remember_commitment', words: '"remind me …" (the whole sentence)', test: (t) => !!fit(REMIND_FRAME, t) },
-  { action: 'todo', tool: 'remember_commitment', words: '"add a to-do / new task / to-do: <text>", "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => ONE_REQUEST(fit(ADD_FRAME, t)) || (!named(c) && ONE_REQUEST(listTodo(t, c))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes
+  { action: 'todo', tool: 'remember_commitment', words: '"add a to-do / new task / to-do: <text>", "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => !TO_PROJECT_FRAME.test(String(c.said ?? '')) && (ONE_REQUEST(fit(ADD_FRAME, t)) || (!named(c) && ONE_REQUEST(listTodo(t, c)))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes; round 4, E6b: a to-do for a project is that row's
   { action: 'due', tool: 'update_commitment', words: '"is due", "is now due", "due on", "due by", "deadline", "by <day or time>", with an open to-do\'s title in his sentence (or two words of it or more, shown for a yes) and no "remind me" or "add a to-do"',
     test: (t, c) => !!named(c) && (!!c.title || onlyTitleAndTimes(t, namedWords(c), DUE_WORDS, c)) && !/\bremind me\b/.test(t) && !fit(ADD_FRAME, t) && (/\b(?:is|are) (?:now )?due\b|\bdue (?:on|by)\b|\bdeadline\b/.test(t) || c.times.some((x) => x.before === 'by' && x.kind !== 'length')) },
   { action: 'mark', tool: 'update_commitment', status: 'done', words: '"mark <title> (as) done", "tick off <title>", "I\'m done with <title>", "<title> is done", "I\'ve finished <title>" (the whole title, or two words of it or more, shown for a yes)',
@@ -659,6 +706,11 @@ export const DECIDED = [
   { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one to three words', test: (t) => !!fit(OPEN_FRAME, t) },
   { action: 'read', tool: 'read_file', words: '"read <file name>": the whole sentence, a name with an extension ("segment.py", "segment dot py") or "the <name> file" (feature 14)', test: (t, c) => !!fileAsked(c.said, c.name) },
   { action: 'app', tool: 'read_app', words: '"what is in my inbox", "which projects do I have", "what tasks are in my thesis project", "what tags do I use", "what is on my kanban board" (the whole sentence; round 4, E3)', test: (t) => !!appAsked(t) },
+  // Round 4, E6b: the tags and the project of a task in Super Productivity, for a task he names himself.
+  { action: 'tagon', tool: 'change_task', words: '"tag <task> as <tag>", "tag <task> with <tag>", "add the tag <tag> to <task>" (the whole sentence; the tag must already be in the app)', test: (t, c) => asksTag(t, c.said, 'tagon') },
+  { action: 'tagoff', tool: 'change_task', words: '"take the tag <tag> off <task>", "remove the tag <tag> from <task>", "untag <task> as <tag>" (the tag stays in the app; only this task loses it)', test: (t, c) => asksTag(t, c.said, 'tagoff') },
+  { action: 'inproject', tool: 'change_task', words: '"put <task> in my <name> project", "move <task> to my <name> project" (the project must already be in the app: Roamies makes none)', test: (t, c) => asksTag(t, c.said, 'inproject') },
+  { action: 'projecttodo', tool: 'add_to_project', words: '"add a to-do to my <name> project: <text>" (the project must already be in the app)', test: (t, c) => asksTag(t, c.said, 'projecttodo') },
   { action: 'show', tool: 'show_day', words: '"what\'s on <day>", "what have I got on <day>", "show me <day>" (the whole sentence, a day and nothing else)', test: (t, c) => { const d = fit(SHOW_FRAMES, t); return !!d && isDay(d, c); } },
 ];
 /** The words of a slot as he said them (his capitals), or the slot. */
@@ -685,6 +737,8 @@ export const asksNewTodo = (said) => ON_LIST.test(normal(said));
 const CHANGE_ACTIONS = new Set(['due', 'mark', 'unbook', 'book', 'move', 'change']);
 /** Round 4, E4: the actions about one note of his vault (its title and his quoted words come from noteAsked). */
 const NOTE_ACTIONS = new Set(['readnote', 'editnote', 'linknote']);
+/** Round 4, E6b: the actions about a task's tags or its project (taskAsked gives their words). */
+export const TASK_ACTIONS = new Set(['tagon', 'tagoff', 'inproject', 'projecttodo']);
 /** The action code decides from his words. items: the open to-dos [{ id, title }]. → { action, tool, status, title }
  *  (title: the one open to-do named in his sentence, or null), or null when no row matches or more than one does. */
 export function decideAction(said, { items = [], now = Date.now(), dayStart = 540, dayEnd = 1080, name = '', blocked = () => false, hasDue = () => false } = {}) {
@@ -709,7 +763,7 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
     return { ...as, title: it, ...more, changed: true };
   }
   if (r.action === 'change') return { action: 'change', tool: null, title: null, ...more };
-  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}), ...(NOTE_ACTIONS.has(r.action) ? noteAsked(said) : {}) };
+  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}), ...(NOTE_ACTIONS.has(r.action) ? noteAsked(said) : {}), ...(TASK_ACTIONS.has(r.action) ? taskAsked(said) : {}) };
 }
 const POLITE = /^(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|and)\s+)*$/;
 const BEFORE_TIME = new Set(['at', 'on', 'by', 'this', 'for', 'around', 'about', 'due']);

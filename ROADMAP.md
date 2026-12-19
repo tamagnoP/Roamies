@@ -3606,6 +3606,17 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   lists the changes a model chooses that are not shown for a yes, per route. The two builds are on `a1-answers`.
   `a1-answers` (`734b599`) merged into `round-2`: Gemma 148 and 148 of 159, every reply the same; Opus 5.5 154 and 154
   of 165 against `e81de0a`, none changed; `test:all` three times in a row on `734b599`. Venice not run.
+- **2026-12-17, guarantee 1's new wording: his yes, with one addition** (round 4, E6b;
+  `docs/reports/round-4/E6b-wording.md`). A task's tags and the project it is in may now be read and written, for a
+  task he names in a request he typed or spoke, keeping every tag he did not ask about — **and only with a tag or a
+  project that is already in the app: Roamies creates neither**. Still no `DELETE` anywhere: a tag taken off a task is
+  a `PATCH` of that task's own list, and the tag itself stays in the app. His four conditions on the build, all in
+  the code: a name that matches none is said as that with the nearest one or two as a question ("Did you mean …?")
+  and nothing is written without his yes; a task that is in Super Productivity but not on the to-do list is said as
+  that and offered, and nothing is written to it before his yes; the line he hears names what was there before
+  ("Tagged \"Budget review\" as urgent. It had: finance."); a private to-do's tags and project never reach Claude or
+  Venice, as its title never does. `change_task` and `add_to_project` (`calendar.mjs`), the words in `checks.mjs`
+  (`taskAsked`), the matching and the lines in `appread.mjs`; set Q and `docs/DAILY-JOBS.md` 2.17 to 2.21.
 
 ## 6. Still to test
 

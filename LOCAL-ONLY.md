@@ -2953,8 +2953,9 @@ ways like a to-do of its own.
   offered again at the next start.
 - After the yes, a task you add in the app is on Roamies' list at the next sync, without a bubble and without a
   line. The log records how many, never a title.
-- Read from a task: its title, start, length, whether it is done, its deadline, and the two matrix tags. Never its
-  notes, attachments, other tags, project or sub-tasks. A sub-task is not adopted; its parent is. A sub-task with a
+- Read from a task: its title, start, length, whether it is done, its deadline, its tags and the project it is in
+  (round 4, E6b, with his yes of 2026-12-17; before that, the two matrix tags alone). Never its
+  notes, attachments or sub-tasks. A sub-task is not adopted; its parent is. A sub-task with a
   time still counts as taken time.
 - Done and archived tasks are not adopted. A task opened again in the app comes back: to its old to-do if that is
   still on the list, else as a new one.
@@ -3209,8 +3210,15 @@ something that needs it. The log records only that a run failed, because the rea
   from them is written anywhere. From a task that has no to-do (a sub-task, one taken off the list, any task before
   your yes), four things are kept, in memory only, to see clashes: title, start, length, done.
 - A title is sent marked "as written", so the app doesn't read `@`, `#` or `+` in it as its short syntax.
-- Only the two matrix tags (`EM_URGENT`, `EM_IMPORTANT`) are ever added to or taken from a task. Its other tags are
-  read just before and sent back as they were.
+- Tags and the project: the two matrix tags (`EM_URGENT`, `EM_IMPORTANT`) are kept in step by the sync, and since
+  round 4, E6b a tag or the project of a task **you name yourself** is changed too ("tag the budget review as
+  finance", "put it in my thesis project"). Its other tags are read just before and sent back as they were, so
+  every tag you did not ask about is kept. Only a tag or a project the app has already is used: Roamies makes
+  neither, renames neither, and deletes nothing — taking a tag off a task is a `PATCH` of that task's own list, and
+  the tag stays in the app. A name that matches none is put back to you with the nearest one or two ("Did you mean
+  …?"), and a task that is in the app but not on your list is offered first; nothing is written before your yes.
+  The line afterwards names what the task had before ("Tagged "Budget review" as urgent. It had: finance."). A
+  private to-do's tags and project are its title's equals: the local model only.
 - Before each create, the intent is written to `state.json`, and cleared when the pair is saved. If Roamies stops in
   between, it says so once at the next start: the title, and that a stray task may be in the app.
 
