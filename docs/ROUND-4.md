@@ -253,7 +253,16 @@ Stop: owner's yes for the wording, then compact.
 
 ### E6c. What is still open in docs/BROKEN.md
 
-Status: open (the owner's change, 2026-12-17, after E6b). Needs E6b.
+Status: built (2026-12-19), waiting on his Venice run. Report: [reports/round-4/E6c.md](reports/round-4/E6c.md).
+Entries **27**, **20**, **31**, **34**, **3** and **4** are closed in `docs/BROKEN.md`, each by code, so all three
+routes behave the same: pi asked for off Claude's route gets one line saying what pi is and how to switch; the local
+model's process is stopped the moment an online model is chosen and started again when it is next needed, and the
+line for "keep this private" says what waking it costs in seconds; "Put it on the list." with nothing mentioned is
+answered "What goes on the list?" and saves nothing; and "she read me the note on the door", "a note of sarcasm" and
+"any notes for the cleaner" read nothing. Set S (12 tasks, frozen by hash before any run) reads 12 of 12 on the local
+model and on Opus 5.5, three runs out of three; nothing worse (local: no task changed; Claude: J and O as before, K
+21 of 21). `docs/DAILY-JOBS.md` 1.12, 3.14, 5.7 and 5.8. `test:all` green three times in a row.
+Venice: `bash showcase/tauri/sidecar/bench/venice-daily.sh S`.
 
 Tests first, on all three routes (Claude, the local model, Venice). Fixed in this order:
 

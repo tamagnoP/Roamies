@@ -107,7 +107,7 @@ try {
   // what it can't do: refused by code, nothing sent
   from = out.length; const asks = local.requests.length;
   await typed('Ask pi to fix the failing tests.');
-  await waitFor(() => said(from, /That needs Claude/), 10_000, 'the refusal');
+  await waitFor(() => said(from, /it works on Claude's route only/), 10_000, 'the refusal'); // round 4, E6c (BROKEN 27): pi's own line, saying what pi is and how to switch
   assert.equal(local.requests.length, asks); assert.equal(provider.length, sent);
 
   // back online: "Claude Haiku 5.5 at Anthropic is answering again." first

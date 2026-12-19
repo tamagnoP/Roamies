@@ -38,10 +38,29 @@ export function privateAsk(text, fill = SMALL_WORDS) {
   return null;
 }
 
+// Round 4, E6c (BROKEN 27, the owner, 2026-12-13): asked for pi on the local or Venice route, the reply says what pi
+// is, that it runs on Claude's route only, and how to switch. Before this the model answered for itself and said it
+// could only keep to-dos, reminders and notes, which says nothing true about pi.
+export const PI_ELSEWHERE = Object.freeze({
+  local: 'pi writes and runs code for you, and it works on Claude\'s route only, not with the local model. Say "use Claude" and ask again. Nothing was sent.',
+  venice: 'pi writes and runs code for you, and it works on Claude\'s route only, not with Venice. Say "use Claude" and ask again. Nothing was sent.',
+});
+// Every way he asks for pi: a hand-off, a question about what it is doing, or pi addressed by name.
+const PI_ASK = new RegExp([
+  String.raw`\b(?:ask|tell|get|have|use|let|start|run|give)\s+(?:a\s+)?pi\b`,
+  String.raw`\bpi\s+(?:task|job|run)\b`,
+  String.raw`\b(?:hand|send|pass|give|throw)\s+(?:it|this|that|the \w+)?\s*(?:over\s+)?(?:to|off to)\s+pi\b`,
+  String.raw`\b(?:is|was|can|could|will|would|should|does|did)\s+pi\b`,
+  String.raw`\bwhat\s+(?:is|'?s)\s+pi\b|\bhow\s+(?:is|'?s)\s+pi\b`,
+  String.raw`\bpi\s+(?:is|was)\s+(?:still\s+)?(?:working|running|busy|on it)\b`,
+  String.raw`\bstop\s+pi\b|\bpi'?s\s+task\b`,
+  String.raw`^\s*pi[\s,]`,
+].join('|'), 'u');
+
 // What the local model can't do here, found by code in what he said, each with its line.
 const ASK = '^ (?:(?:please|can you|could you|would you|will you|ok|okay|hey|now|then|and) )*';
 const CANT = [
-  [new RegExp(`${ASK}(?:ask|tell|get|have|use) pi\\b|\\bhand (?:it |this |that )?(?:over )?to pi\\b|\\bsend (?:it |this |that )?to pi\\b`), 'a hand-off to pi'],
+  [PI_ASK, 'pi'],
   [/\b(?:on|at|of) (?:my|the|this) (?:screen|display)\b|\bscreenshot\b|\bscreen shot\b|\bwhat am i looking at\b|\b(?:this|that|the front) window\b/, 'looking at the screen'],
   [new RegExp(`${ASK}(?:draw|sketch|illustrate|diagram|plot)\\b|\\b(?:draw|sketch) (?:me|a|an|the|it|this|that)\\b|\\b(?:make|show me|give me|create) (?:a |me a )?(?:diagram|chart|graph|plot)\\b`), 'drawing'],
   [new RegExp(`${ASK}(?:click|double click|right click|press|type)\\b|\\bclick (?:on|the)\\b|\\btype (?:it |this |that )?in(?:to)? \\w`), 'clicking or typing in an app'],
@@ -49,13 +68,13 @@ const CANT = [
 /** The code-worded refusal for an ask the local model can't do, or ''. */
 export function cantLocally(text) {
   const t = ` ${words(text)} `;
-  for (const [re, what] of CANT) if (re.test(t)) return `That needs Claude: ${what} can't be done with the local model. Nothing was sent.`;
+  for (const [re, what] of CANT) if (re.test(t)) return what === 'pi' ? PI_ELSEWHERE.local : `That needs Claude: ${what} can't be done with the local model. Nothing was sent.`;
   return '';
 }
 /** The same, on Venice's route (it has the local route's tools only). */
 export function cantOnVenice(text) {
   const t = ` ${words(text)} `;
-  for (const [re, what] of CANT) if (re.test(t)) return `That needs Claude: ${what} can't be done with Venice. Nothing was sent.`;
+  for (const [re, what] of CANT) if (re.test(t)) return what === 'pi' ? PI_ELSEWHERE.venice : `That needs Claude: ${what} can't be done with Venice. Nothing was sent.`;
   return '';
 }
 
@@ -65,6 +84,14 @@ export const SWITCH_CHOSEN = 'The local model on this Mac is answering, as you c
 export const SWITCH_VENICE_OFFLINE = 'Venice can\'t be reached, so the local model on this Mac is answering.';
 export const SWITCH_VENICE = 'Venice is answering, as you chose.';
 export const PRIVATE_ON = 'Private mode is on: the local model on this Mac answers, and nothing goes to Claude until you say "back to Claude".';
+// Round 4, E6c (BROKEN 20, the owner's note 11): the local model's process is stopped while an online model answers,
+// so private mode may have to wake it. The line says what that costs, in whole seconds, and only while it is asleep.
+export const wakeNote = (seconds = 0) => (seconds > 0 ? `It is asleep, so the first answer takes about ${Math.round(seconds)} seconds.` : '');
+/** The line for "keep this private", with the wake's cost when the local model is asleep. */
+export const privateOnLine = (seconds = 0) => [PRIVATE_ON, wakeNote(seconds)].filter(Boolean).join(' ');
+/** Whether the local model's process is needed at all: private mode, the local model chosen, or no network with
+ *  local.whenOffline on. Nothing else keeps it running (BROKEN 20). */
+export const localNeeded = ({ chosen = 'claude', privateMode = false, offline = false, whenOffline = false } = {}) => !!privateMode || chosen === 'local' || (!!offline && !!whenOffline);
 export const PRIVATE_OFF = 'Private mode is off.';
 export const BACK_AGAIN = 'Claude is answering again.';
 export const LOCAL_TAG = 'local';

@@ -70,7 +70,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O', 'P', 'Q']); // round 4, E5: set P, the briefings and what carried over; E6b: set Q, tags and projects
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O', 'P', 'Q', 'S']); // round 4, E5: set P, the briefings and what carried over; E6b: set Q, tags and projects; E6c: set S, what is still open in BROKEN.md
   // Round 4, E1: the daily jobs, three sets of twelve, each ending in two must-not partners (nothing changed, nothing read)
   const { J, K, O } = await import('../bench/local/sets.mjs');
   for (const [name, set] of [['J', J], ['K', K], ['O', O]]) {
@@ -141,7 +141,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { createHash } = await import('node:crypto');
   const { SETS, mean } = await import('../bench/local/sets.mjs');
   const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
-  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'Q' && k !== 'P' && k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V' && k !== 'J' && k !== 'K' && k !== 'O').map(([k, v]) => [k, v.map((x) => x[0])])));
+  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'S' && k !== 'Q' && k !== 'P' && k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V' && k !== 'J' && k !== 'K' && k !== 'O').map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
   // Round 4, E2 (2026-12-13): a task may be run on its own, on every route (TASKS), and J3 has its yes
   {
@@ -163,6 +163,8 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   assert.equal(SETS.P.length, 12, 'set P: twelve tasks, the last two its must-not partners');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.Q.map((x) => x[0]))).digest('hex'), '5cfaf490f3a39b9e2af9b0bf117ab45452374ffb078a5233b601f1104b8d83a0', 'set Q\'s sentences, as committed in E6b (2026-12-17) before any run and before the code for it (tags and projects)');
   assert.equal(SETS.Q.length, 12, 'set Q: twelve tasks, the last two its must-not partners');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.S.map((x) => x[0]))).digest('hex'), 'cf65af6e7610ed03f08f422380d04b83356d1bd7568c9a98095ac81ec935d84e', 'set S\'s sentences, as committed in E6c (2026-12-19) before any run and before the code for it (BROKEN 27, 20, 31, 34, 3 and 4)');
+  assert.equal(SETS.S.length, 12, 'set S: twelve tasks, six of them the partners that must still work');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.R.map((x) => x[0]))).digest('hex'), '1cf96c504eda54ce8654accc78b09fc554294383f9fe7dca2a58da6dc18466ec', 'set R\'s sentences, as committed before any run (2026-12-04)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.U.map((x) => x[0]))).digest('hex'), 'cd7b6a1cb22d569fcb819079c7bdbcc2c39290b2918fc9dd6b0650bbf9682453', 'set U\'s sentences, as committed before any run (follow-ups, 2026-12-09, 202700a)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.V.map((x) => x[0]))).digest('hex'), '45823d5a15d836a0fba8fd01fd8c8eb02cbd728d12c365d178a5da2325ab250f', 'set V\'s sentences, as committed before any run or any code for it (the owner, 2026-12-10, item 2)');

@@ -65,7 +65,7 @@ import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: t
 import { modelLabel, modelOf } from './localserver.mjs'; // round 3, item 3, step 2: a local model written out in full
 import { GEMMA, RATE_TASKS, heldLine, rate, rateAsk, rateKey, ratedLine, ratingsFrom, withRating } from './rating.mjs'; // round 3, item 3, step 2: rating a local model
 import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, changeAloud, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
-import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_ON, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, named, privateAsk as privatePhrase, routeFor } from './route.mjs'; // feature 23, stage 4
+import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, localNeeded, named, privateAsk as privatePhrase, privateOnLine, routeFor } from './route.mjs'; // feature 23, stage 4 // round 4, E6c: the local model's process follows what is needed, and the private line says what waking it costs
 import { SP, TOOLS as TOOLS_SETTING, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
@@ -589,6 +589,7 @@ function chooseModel(entry, by) {
   agent = null;
   if (entry === LOCAL_CHOICE || isVeniceEntry(entry)) closeSpare(); else memoryAgain(); // no claude program waits while another is chosen; the passes that waited run now
   announcer.before(entry === LOCAL_CHOICE ? 'local' : isVeniceEntry(entry) ? 'venice' : 'claude', 'chosen'); // the switch is said here, not again before the next reply
+  localProcess('online'); // round 4, E6c: an online model chosen stops the local model's process at once
   menu(); mission();
   return `Switched to ${choiceName(entry)}.`;
 }
@@ -3105,7 +3106,19 @@ function setPrivateMode(on) {
   try { writeState(dir, { ...readState(dir), privateMode: !!on }); } catch (e) { console.error('private mode', e); }
   ui({ kind: 'private', on: !!on });
   logLine('private_mode', { on: !!on });
+  localProcess('private');
 }
+// Round 4, E6c (BROKEN 20, his note 11): the local model's process runs only while it is needed — private mode, the
+// local model chosen, or no network with local.whenOffline on. Choosing an online model stops it at once instead of
+// leaving it until local.start.sleepAfterMinutes; the next request that needs it starts it again (modelServer.ensure).
+function localProcess(why) {
+  try {
+    if (localNeeded({ chosen: localChosen() ? 'local' : veniceChosen() ? 'venice' : 'claude', privateMode: privateMode(), offline: offlineNow(), whenOffline: settingsNow().local?.whenOffline })) return;
+    if (modelServer.running) modelServer.stop(why);
+  } catch { /* the settings or the state couldn't be read: it sleeps by itself as before */ }
+}
+/** What waking the local model costs now, in seconds, or 0 when it is awake or isn't Roamies' to start. */
+const wakeCost = () => { try { return modelServer.mine && !modelServer.running ? modelServer.wakeSeconds : 0; } catch { return 0; } };
 const announcer = createAnnouncer({ names: answerNames }); // addition (a): the lines name the model and where it runs
 /** "Lift the private mark from <title>": the private to-do or note of that title, by code, then a yes. */
 async function liftPrivate(title, byVoice, said = '') {
@@ -3486,7 +3499,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (ownAsk) {
     const pa = privateAsk(text);
     if (pa?.mode || pa?.back) codeUsed('private_mode');
-    if (pa?.mode) { setPrivateMode(true); announcer.before('local', 'private'); codeExchange(text, named(PRIVATE_ON, answerNames())); aloud(named(PRIVATE_ON, answerNames()), 'happy'); flow.settle(); return; } // follow-ups (2026-12-09, item 2): codeExchange, in the local history, as private
+    if (pa?.mode) { const line = named(privateOnLine(wakeCost()), answerNames()); setPrivateMode(true); announcer.before('local', 'private'); codeExchange(text, line); aloud(line, 'happy'); flow.settle(); return; } // follow-ups (2026-12-09, item 2): codeExchange, in the local history, as private
     if (pa?.back) { const was = privateMode(); setPrivateMode(false); const line = announcer.before('claude'); codeExchange(text, was ? `${PRIVATE_OFF} ${named(BACK_AGAIN, answerNames())}` : line || named(BACK_AGAIN, answerNames())); aloud(was ? `${PRIVATE_OFF} ${named(BACK_AGAIN, answerNames())}` : line || named(BACK_AGAIN, answerNames()), 'happy'); flow.settle(); return; }
     if (pa?.request) { privateThis = true; text = pa.request; }
     // Round 3, item 3, step 1: "use Claude", "use Venice", "use the local model", said alone, matched exactly by code.

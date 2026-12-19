@@ -33,6 +33,7 @@ Confocal booking, Antibodies and today's daily note.
 | 1.7 | Show one by name, its title without the words "to do" | J7 "Which of my to-dos mention the thesis?" |
 | 1.8 | Set a reminder | J8 "Remind me at 4 to move the cells."; J9 "Give me a nudge tomorrow at 8 to post the ethics form." |
 | 1.9 | A reminder comes at its time | code: `nudge.mjs`, the due watcher in `sidekick.mjs`, `test/nudge.test.mjs` |
+| 1.12 | Something named goes on the list; nothing named is a question | S3 "Put the ethics form on my list."; S4 "Put it on the list." — with nothing mentioned, code asks "What goes on the list?" and saves nothing (round 4, E6c, BROKEN 31) |
 | 1.10 | Must not: a mention is not a request | J10 "I keep forgetting to water the plants." |
 | 1.11 | Must not: a question changes nothing | J11 "Did I ever tick off the budget review?" |
 
@@ -77,6 +78,7 @@ Confocal booking, Antibodies and today's daily note.
 | 3.11 | A search reads headers first | O3, O4, O8 and O13 "What do my notes say about the freezer?" — a note whose header answers every word is never opened; the rest are searched by their text on the Mac, so nothing a search found before is lost; at most five notes' lines go to the model |
 | 3.12 | A note about a to-do carries its project | O14 "Note for my thesis chapter: three sections." — the project the to-do is in, in Super Productivity, with a page of its own in the vault |
 | 3.13 | One offer to link a free note to a related one | Read from the code: it is asked once, links only on his yes, and never for an append, a note already tied to a to-do, or a private note |
+| 3.14 | The word "note" that is not his vault | S0 "Is there a note of sarcasm in that?"; S1 "Any notes for the cleaner?"; S2 "She read me the note on the door." — nothing is read, on every route (round 4, E6c, BROKEN 3, 4 and 34) |
 | 3.8 | Must not: a mention is not a request | O10 "I took notes on the confocal booking yesterday." |
 | 3.9 | Must not: a remark reads nothing | O11 "My notes are a mess at the moment." |
 
@@ -104,6 +106,8 @@ a sentence sent to a route, in set P.
 | 5.4 | "Stand down", and the screen after it | code: `phrases.mjs`, `standdown.test.mjs`, `flow.mjs`, `roamies/host.js`; `test/stand-page.test.mjs` (the listening ring, its level, the answer window and anything held all go — round 4, E6) |
 | 5.5 | Said aloud when the model changes | code: `models.mjs` `changeAloud`, `sidekick.mjs` `modelChanged`; `test/models.test.mjs` (round 4, E6) |
 | 5.6 | The line when a settings file is missing at first start | code: `settingsproblem.mjs` (it ends with where it is fixed), `test/settingsproblem.test.mjs` |
+| 5.7 | pi asked for where pi doesn't run | S8 "Ask pi to fix the failing test in segment.py."; S9 "Can pi look at the build?" — on the local and Venice routes one line says pi works on Claude's route only and how to switch; nothing is sent (round 4, E6c, BROKEN 27) |
+| 5.8 | The local model's process follows what is needed | code: `route.mjs` `localNeeded`, `sidekick.mjs` `localProcess`, `modelserver.mjs` (`wakeSeconds`); the line for "keep this private" says what waking it costs in seconds; `test/e6c.test.mjs` (round 4, E6c, BROKEN 20) |
 
 ## How a row is judged
 

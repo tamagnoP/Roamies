@@ -22,6 +22,7 @@
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
 import { CHANGE_KINDS, CLAIM_LINES, asksChange, asksEarlier, claimOf, namesEarlier, saysNow, statesHowThingsAre } from './claims.mjs';
+import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
 export const normal = (t) => String(t ?? '').toLowerCase().replace(/[’‘`]/g, '\'').replace(/(\d):(\d)/g, '$1\u0000$2').replace(/[^\p{L}\p{N}'\u0000]+/gu, ' ').replace(/\u0000/g, ':').replace(/\s+/g, ' ').trim();
@@ -625,6 +626,7 @@ export function noteAsked(said) {
   const raw = String(said ?? '').trim().replace(/[.!?]+$/, '');
   const t = normal(said);
   if (!NOTE_WORD.test(t) || /\bnotes\b/.test(t)) return null;
+  if (notARead(said, 'notes')) return null; // round 4, E6c: someone else read it, or the word is a tone (BROKEN 3 and 34)
   const e = EDIT_NOTE_FRAME.exec(String(said ?? '').trim());
   if (e) return { what: 'editnote', note: e[1].trim(), find: e[2].trim(), replace: e[3].trim() };
   const l = LINK_NOTE_FRAME.exec(t);
@@ -732,6 +734,10 @@ export function titleIn(said, items = []) {
 const ON_LIST = new RegExp(String.raw`\b(?:put|add|stick|pop|chuck|throw|get|pencil)\s+(?:(?:it|that|this|them|these|those)|(?:[\p{L}\p{N}'’-]+\s+){1,6}?)(?:on|onto|in|into|to)\s+(?:my|the)\s+(?:to ?do |todo |task )?(?:list|lists|to ?dos|todos|tasks)\b`, 'u');
 /** His sentence asks for something to go on the to-do list. Code's own near-match then changes nothing. */
 export const asksNewTodo = (said) => ON_LIST.test(normal(said));
+// Round 4, E6c (BROKEN 31): the words of a to-do that name nothing at all.
+const BARE_WORD = /^(?:it|that|this|them|these|those|one|something|stuff|the thing)$/;
+/** The question code asks when his sentence asks for something to go on the list but names nothing. */
+export const NOTHING_NAMED = 'What goes on the list?';
 /** The actions that change a to-do or its calendar block; "open", "show", "matrix", "read" and the two that make a new
  *  to-do or note are not among them. */
 const CHANGE_ACTIONS = new Set(['due', 'mark', 'unbook', 'book', 'move', 'change']);
@@ -802,6 +808,10 @@ export function todoByCode(said, { items = [], now = Date.now(), dayStart = 540,
   if (!m || !POLITE.test(nameAside(normal(m[1]) ? `${normal(m[1])} ` : '', name))) return null;
   const text = m[2].replace(/^[\s:,-]+|[\s,;:-]+$/g, '').trim();
   if (!text || readTimes(text, { now, dayStart, dayEnd }).times.length || /\b(?:and then|then|also|after that)\b/i.test(text)) return null;
+  // Round 4, E6c (BROKEN 31, the owner, 2026-12-13): "Put it on the list." with nothing mentioned says nothing about
+  // what goes on it. Code asks instead of saving a to-do called "it". (A to-do just mentioned is put in its place
+  // before this, by mentioned.mjs, so a bare word here really is nothing.)
+  if (BARE_WORD.test(normal(text))) return { ask: NOTHING_NAMED };
   return { text: text.charAt(0).toUpperCase() + text.slice(1), due: p.places?.due ?? null };
 }
 /** His sentence, in his own words and capitals, without the words of the times code read and the word before each

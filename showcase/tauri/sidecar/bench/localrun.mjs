@@ -22,6 +22,7 @@ import { chat as chatOnce } from '../local.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../lite.mjs';
 import { appLine, exactName, inboxOf, matrixOf, noSuchName, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from '../appread.mjs'; // round 4, E3: the reads of the app, worded by the real code; E6b: its tags and projects
 import { veniceGate } from '../veniceroute.mjs'; // round 4, E2: the bench's Venice leg sends what the app's Venice route sends
+import { cantLocally, cantOnVenice } from '../route.mjs'; // round 4, E6c: the code-worded refusal the app gives before the model (BROKEN 27)
 import { liveCalls, liveCheck } from '../localserver.mjs';
 import { dayFrom, placeDay } from '../calendar.mjs';
 import { matchFacts } from '../store.mjs';
@@ -182,6 +183,19 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
         const row = { route, set, k, said, outcome: judge(set, k, check, { r, code: true }), by: `meaning:${m.by}`, r, ms: Math.round(performance.now() - t0), firstMs: 0, prompt: 0, cached: 0, steps: 0 };
         if (PAIRS[set]) prev = { said, reply: '', history: false, touched: [], mentioned: [] }; // answered before the route: in no history
         rows.push(row); log(JSON.stringify(row)); continue;
+      }
+      // Round 4, E6c (BROKEN 27): what the route can't do is refused by code before the model, as the app does
+      // (sidekick.mjs cantLocally / cantOnVenice). Without this the bench asked the model something the app never
+      // sends, as BROKEN 30 found for the notes gate.
+      {
+        const cant = route === 'venice' ? cantOnVenice(said) : cantLocally(said);
+        if (cant) {
+          const out = { by: 'code', reply: cant, calls: [], usage: [] };
+          const { r, outcome, extra } = judgeLocal(set, k, check, { out, ran: [], shownCall: null });
+          const row = { route, set, k, said, outcome, extra, by: 'cant', firstMs: 0, ms: Math.round(performance.now() - t0), r, ran: [], reply: cant, prompt: 0, cached: 0, steps: 0, requests: 0 };
+          if (PAIRS[set]) prev = { said, reply: cant, history: false, touched: [], mentioned: [] };
+          rows.push(row); log(JSON.stringify(row)); continue;
+        }
       }
       // Set U, the second of a pair: the app's code before the route, in its order (sidekick.mjs): the done words, then
       // "Which one?" for a move, an unbooking or a due day, with "it" by its levels (a check-in and a block under way give

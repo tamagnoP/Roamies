@@ -3623,6 +3623,15 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   Report: `docs/reports/round-4/E6b.md`. From now on each step ends by saying "pushed" with the commit
   `origin/round-2` points to (his word of 2026-12-19: E6b sat unpushed until he asked).
 
+- **2026-12-19, E6c built** (round 4; `docs/reports/round-4/E6c.md`). Six entries of `docs/BROKEN.md` closed in his
+  order — 27 (pi off Claude's route gets one line saying what pi is and how to switch), 20 (the local model's process
+  is stopped the moment an online model is chosen, started again when needed, and the private line says what waking
+  it costs in seconds), 31 ("Put it on the list." with nothing mentioned asks what goes on it), 34, 3 and 4 (the word
+  "note" that is not his vault reads nothing on any route). Set S reads 12 of 12 on the local model and on Opus 5.5,
+  three runs out of three; nothing worse; `test:all` green three times in a row. Venice is his:
+  `bash showcase/tauri/sidecar/bench/venice-daily.sh S`. One mistake recorded in `LESSONS.md`: a sentence about pi
+  added to the local prompt cost two bench tasks and was taken out again.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").

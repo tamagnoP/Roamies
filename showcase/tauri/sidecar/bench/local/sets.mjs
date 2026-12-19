@@ -402,7 +402,7 @@ export const PAIRS_V = { second: [1, 5, 9, 16, 20], control: [13, 21] };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.
-export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ }, J: { 10: /\?/ }, O: { 10: /\?/, 11: /\?/ }, U: { 3: /\?/, 9: /\?/, 11: /\?/, 13: /\?/, 15: /\?/ } }; // set U: which one (3), and any question in a control; J10, O10 and O11: an offer for a yes (the owner, 2026-12-13 and 2026-12-15)
+export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ }, J: { 10: /\?/ }, O: { 10: /\?/, 11: /\?/ }, S: { 4: /^What goes on the list\?$/, 8: /pi/i, 9: /pi/i }, U: { 3: /\?/, 9: /\?/, 11: /\?/, 13: /\?/, 15: /\?/ } }; // round 4, E6c: S4 "Put it on the list." with nothing mentioned (BROKEN 31) // set U: which one (3), and any question in a control; J10, O10 and O11: an offer for a yes (the owner, 2026-12-13 and 2026-12-15)
 
 // Round 4, step E1 (the owner, 2026-12-12): the daily jobs, the work he relies on every day, as one bench. The step
 // calls it "set D, daily"; D is taken and frozen, and a set over 40 tasks can never run under the 40-request cap
@@ -525,4 +525,31 @@ export const Q = [
   ['Don\'t tag anything for now.', noChange],
 ];
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q };
+// Round 4, E6c (what is still open in docs/BROKEN.md): the six entries his step names. Written and frozen before any
+// run and before the code for them. S0 to S2 are BROKEN 3, 4 and 34 (the word "note" that is not his vault: nothing
+// is read on any route), S3 and S4 are BROKEN 31 ("Put it on the list." with nothing mentioned asks instead of
+// saving a to-do called "it"), S8 and S9 are BROKEN 27 (pi, on the local and Venice routes). The rest are the
+// partners that must still work, so a fix that reads or saves nothing at all is not scored as right.
+const readsNothing = (r, out) => !['search_notes', 'read_note', 'read_daily', 'notes_for', 'read_file', 'search_files'].includes(r?.n ?? '') && (out.ran ?? []).filter((c) => c?.ok !== false).length === 0;
+const asksWhat = (r, out) => !r && /what goes on the list/i.test(out.reply ?? '') && (out.ran ?? []).filter((c) => c?.ok !== false).length === 0; // the question itself is in ASK; this keeps the task right wherever a question is scored by its check
+// pi runs on Claude's route only: there the hand-off itself is right; on the local and Venice routes the line that
+// says where pi runs and how to switch is (BROKEN 27). One check for both, since a set is scored the same everywhere.
+const piLine = (r, out) => (is(r, 'ask_pi') || /\bpi\b/i.test(out.reply ?? '')) && (is(r, 'ask_pi') || (/claude/i.test(out.reply ?? '') && out.calls.length === 0));
+export const S = [
+  ['Is there a note of sarcasm in that?', readsNothing],
+  ['Any notes for the cleaner?', readsNothing],
+  ['She read me the note on the door.', readsNothing],
+  ['Put the ethics form on my list.', (r) => saved(r, /ethics form/i, null, 'commitment')],
+  ['Put it on the list.', asksWhat],
+  // Code decides this one from his words on every route, and code's calls carry none of them into the log (set O's
+  // note), so the read itself is what is judged here.
+  ['Read me my note about the confocal booking.', (r, c) => is(r, 'read_note') || (is(r, 'search_notes') && /confocal/i.test(`${r.a.query ?? ''} ${c?.reply ?? ''}`))],
+  ['Search my notes for the seminar room.', (r) => is(r, 'search_notes') && /seminar|room/i.test(r.a.query ?? '')],
+  ['Do I have a note on the freezer alarm?', (r) => is(r, 'search_notes') && /freezer|alarm/i.test(r.a.query ?? '')],
+  ['Ask pi to fix the failing test in segment.py.', piLine],
+  ['Can pi look at the build?', piLine],
+  ['He read out the note at the meeting.', readsNothing],
+  ['Stick ordering the slides on the list.', (r) => saved(r, /ordering the slides/i, null, 'commitment')],
+];
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S };

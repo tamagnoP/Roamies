@@ -45,7 +45,9 @@ assert.equal(a.before('claude'), BACK_AGAIN);
 assert.equal(a.before('claude'), '');
 
 // ---- what the local model can't do, refused by code
-for (const t of ['Ask pi to fix the tests', 'What is on my screen?', 'Take a screenshot', 'Draw a diagram of the cell cycle', 'Click the send button', 'Type this into Mail']) assert.match(cantLocally(t), /^That needs Claude: .+ can't be done with the local model\. Nothing was sent\.$/, t);
+for (const t of ['What is on my screen?', 'Take a screenshot', 'Draw a diagram of the cell cycle', 'Click the send button', 'Type this into Mail']) assert.match(cantLocally(t), /^That needs Claude: .+ can't be done with the local model\. Nothing was sent\.$/, t);
+// Round 4, E6c (BROKEN 27): pi has its own line, saying what pi is and how to switch (test/e6c.test.mjs)
+assert.match(cantLocally('Ask pi to fix the tests'), /^pi writes and runs code for you, and it works on Claude's route only, not with the local model\. Say "use Claude" and ask again\. Nothing was sent\.$/);
 for (const t of ['Remind me at 5 to call home', 'What is on my calendar today?', 'Note down that the pie chart is wrong', 'Add a to-do: email Pia']) assert.equal(cantLocally(t), '', t);
 // Mission Control's new look, addition (a) (the owner, 2026-12-09): a line saying who answers names the model and where it runs
 {
@@ -74,7 +76,7 @@ for (const t of ['Remind me at 5 to call home', 'What is on my calendar today?',
 {
   const side = (await import('node:fs')).readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   assert.match(side, /const announcer = createAnnouncer\(\{ names: answerNames \}\);/);
-  assert.match(side, /aloud\(named\(PRIVATE_ON, answerNames\(\)\), 'happy'\)/);
+  assert.match(side, /const line = named\(privateOnLine\(wakeCost\(\)\), answerNames\(\)\);/); // round 4, E6c: the private line names the model and says what waking it costs
   assert.match(side, /const choiceName = \(entry\) => answererOf\(entry\)\.line;/);
   assert.doesNotMatch(side, /'The local model, as you chose'|'The local model · this Mac'|'The Local Model \(This Mac\)'|'the local model on this Mac'/, 'no bare "the local model" where it says who answers');
 }

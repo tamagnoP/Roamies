@@ -496,3 +496,14 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   home.** What its API gives is read from the app's own code (its bundle, which is public) or from a copy of the app
   started with its own empty data directory. If a running app is truly needed, he is asked first and told which
   requests would be sent.
+
+## A line added to the local prompt, measured only afterwards (round 4, E6c, 2026-12-19)
+
+- **What went wrong:** the fix for BROKEN 27 (pi off Claude's route) added one sentence about pi to `liteSystem`'s
+  prompt as well as the code refusal. The local bench then lost two tasks that have nothing to do with pi (J6 "Show
+  me my to-dos.", K2 "What is on this week?"), which came back as questions instead of answers.
+- **Why:** the prompt is the same bytes for every request, so one more sentence shifts what the small model does
+  everywhere; and the sentence was never needed, because code refuses the request before the model is asked at all.
+- **Do differently:** when code already answers or refuses a kind of request, don't tell the model about it too. Any
+  change to `liteSystem` is measured over the whole local bench before it is kept, and a prompt change alone is
+  never part of a fix that code already makes.

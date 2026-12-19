@@ -87,7 +87,7 @@ export function serverProfile({ home, tmp, python, port, models }) {
 
 /** settings() → loadSettings's; onNotice(line): a start-up problem, said once; log(kind, data). */
 export function createModelServer({ settings, home = os.homedir(), spawnImpl = spawn, sandboxExec = SANDBOX_EXEC, onNotice = () => {}, log = () => {}, now = () => Date.now(), tmpRoot = os.tmpdir(), probeImpl = probe, busyImpl = portBusy, startSeconds = null, every = (fn, ms) => { const t = setInterval(fn, ms); t.unref?.(); return t; } } = {}) {
-  let child = null, tmp = null, starting = null, lastUse = 0, told = '', starts = 0;
+  let child = null, tmp = null, starting = null, lastUse = 0, told = '', starts = 0, wakeMs = 0; // wakeMs: how long the last start took (round 4, E6c: what private mode costs when it is asleep)
   const mine = () => { const s = settings().local; const a = localAddress(s.address); return s.start.python && a === `http://127.0.0.1:${s.start.port}/v1` ? s : null; };
   function stop(why = 'stopped') {
     const c = child; child = null; starting = null;
@@ -128,7 +128,7 @@ export function createModelServer({ settings, home = os.homedir(), spawnImpl = s
       // (The server lists no model until it has loaded one: an empty list is not ready.)
       while (now() - t0 < limit * 1000) {
         if (child !== c) { log('model_server_failed', { why: 'stopped while starting' }); return NO_START; }
-        if ((await probeImpl(localAddress(s.address), { ms: 1000 }))?.length) { log('model_server_ready', { ms: now() - t0 }); return ''; }
+        if ((await probeImpl(localAddress(s.address), { ms: 1000 }))?.length) { wakeMs = now() - t0; log('model_server_ready', { ms: wakeMs }); return ''; }
         await new Promise((r) => setTimeout(r, 1000));
       }
       stop('slow');
@@ -143,5 +143,5 @@ export function createModelServer({ settings, home = os.homedir(), spawnImpl = s
     if (!child || starting || !s) return;
     if (s.start.sleepAfterMinutes > 0 && now() - lastUse > s.start.sleepAfterMinutes * 60_000) stop('idle');
   }, 60_000);
-  return { ensure, stop, touch: () => { lastUse = now(); }, get pid() { return child?.pid ?? null; }, get running() { return !!child; }, get starts() { return starts; }, get state() { return starting ? 'starting' : child ? 'ready' : 'asleep'; } }; // state: for the watchdog's heartbeat (the owner, 2026-12-03)
+  return { ensure, stop, touch: () => { lastUse = now(); }, get pid() { return child?.pid ?? null; }, get running() { return !!child; }, get starts() { return starts; }, get mine() { return !!mine(); }, get wakeSeconds() { const s = mine(); return wakeMs ? wakeMs / 1000 : s ? s.start.waitSeconds : 0; }, get state() { return starting ? 'starting' : child ? 'ready' : 'asleep'; } }; // state: for the watchdog's heartbeat (the owner, 2026-12-03)
 }

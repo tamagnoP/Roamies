@@ -5,6 +5,7 @@
 #   bash showcase/tauri/sidecar/bench/venice-daily.sh          the three daily sets, J, K and O
 #   bash showcase/tauri/sidecar/bench/venice-daily.sh J        one of them (E2 asks for J, to-dos and reminders)
 #   bash showcase/tauri/sidecar/bench/venice-daily.sh Q        round 4, E6b: tags and projects in Super Productivity
+#   bash showcase/tauri/sidecar/bench/venice-daily.sh S        round 4, E6c: what is still open in docs/BROKEN.md
 #
 # One run is one set, under the 40-request cap, three times over: nine runs, at most 360 requests, far fewer in
 # practice because code answers many tasks. The key is read from the Keychain through the installed app's helper

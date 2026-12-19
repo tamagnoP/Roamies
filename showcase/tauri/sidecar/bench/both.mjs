@@ -379,8 +379,18 @@ async function claudeRoute() {
         const calls0 = [...new Map(both.map((c) => [JSON.stringify(c), c])).values()].map((c) => ({ ...c, a: mapId(c.a) }));
         // round 2, item 7: a change Claude chose ran with code's times (model_change, in order, by tool): judged as it ran
         const changed = log.split('\n').filter((l) => l.includes(' model_change ')).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
+        // Round 4, E6c: a read the gate refused (readsask.mjs, logged as read_gate) read nothing, so the bench counts
+        // it as no read at all — as the app does. Without this a refused search_notes was scored as a search.
+        const refused = log.split('\n').filter((l) => l.includes(' read_gate ')).map((l) => JSON.parse(l.slice(l.indexOf('{')))).filter((x) => x.how !== 'yes');
+        const left = new Map();
+        const calls1 = calls0.filter((c) => {
+          const n = refused.filter((x) => x.tool === c.n).length;
+          if (!n) return true;
+          const k = (left.get(c.n) ?? 0) + 1; left.set(c.n, k);
+          return k > n;
+        });
         const taken = new Map();
-        const calls = calls0.map((c) => {
+        const calls = calls1.map((c) => {
           if (!TIME_FIELDS[c.n]) return c;
           const k = taken.get(c.n) ?? 0, m = changed.filter((x) => x.tool === c.n)[k];
           taken.set(c.n, k + 1);

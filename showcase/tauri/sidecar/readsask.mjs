@@ -67,6 +67,26 @@ const thingRe = (kind) => new RegExp(String.raw`\b${THING[kind]}\b`, 'u');
 // A mention that is never a request, whatever else the sentence holds: "note that …", "noted", "I took notes".
 const MENTION_ONLY = /\b(?:note|noting) that\b|\b(?:took|take|taking|make|made|making|write|wrote|writing|keep|kept) (?:a |some |my |the )?notes?\b|\bnoted\b/u;
 
+// Round 4, E6c (BROKEN 3, 4 and 34): three sentences where the word "note" is not his vault at all. They are not a
+// question of intention, so no question is asked: nothing is read, on every route (checks.mjs noteAsked and
+// lite.mjs use this too, not the gate above, which is Claude's and Venice's alone).
+const NOT_VAULT = [
+  // A tone, not a note: "a note of sarcasm", "a note of panic in her voice" (BROKEN 3, the owner, 2026-12-12).
+  /\b(?:a|the|some|any|that|this|no) (?:slight |faint |real |certain |sharp |little )?note of \p{L}+/u,
+  // Notes left for someone, not his vault: "any notes for the cleaner" (BROKEN 4). A looking word in the sentence
+  // ("search my notes for …") keeps it a search: this frame wants "notes for <someone>" and nothing else.
+  new RegExp(String.raw`^(?:are |is )?(?:there )?any notes? for (?:the|a|my|our|his|her|their) [\p{L}'-]+\s*\??$`, 'u'),
+  // Someone else did the reading: "She read me the note on the door." (BROKEN 34, the owner, 2026-12-15).
+  /\b(?:she|he|they|we|someone|somebody|everyone|my [\p{L}'-]+|his [\p{L}'-]+|her [\p{L}'-]+|their [\p{L}'-]+) (?:read|reads|was reading|were reading|read out|read me)\b/u,
+];
+/** Round 4, E6c: his words hold the word but ask for no read of his vault, whatever else is in the sentence.
+ *  Code's own, no model, the same on all three routes. kind: 'notes' | 'daily' | 'files'. */
+export function notARead(said, kind = 'notes') {
+  if (kind === 'files') return false;
+  const t = flat(said).replace(/[.!]+$/, '');
+  return NOT_VAULT.some((re) => re.test(t));
+}
+
 /**
  * Whether his words ask for his notes, the day's note or a file to be read.
  * said: his own words in this request (never a model's). kind: 'notes' | 'daily' | 'files'.
@@ -75,6 +95,7 @@ const MENTION_ONLY = /\b(?:note|noting) that\b|\b(?:took|take|taking|make|made|m
 export function readAsk(said, kind) {
   const t = flat(said);
   if (!t || !THING[kind]) return 'no';
+  if (notARead(said, kind)) return 'no'; // round 4, E6c: the word is not his vault (BROKEN 3, 4 and 34)
   if (!thingRe(kind).test(t)) return kind === 'notes' && ASK_WRITE.test(t) ? 'ask' : 'no';
   if (DENIED.test(t)) return 'no';
   if (yesFrames(kind).some((re) => re.test(t))) return 'yes';

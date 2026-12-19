@@ -20,7 +20,7 @@ import { isMissionControl } from './meaning.mjs';
 import { argsOf, fitAll, fitShape, READS, shapeOf } from './shapes.mjs'; // round 3, item 6
 import { withName } from './mentioned.mjs'; // the follow-ups' second review, answer b
 import { fieldAnswer } from './fieldanswers.mjs'; // the owner, 2026-12-10, item 2
-import { READ_KIND, READ_NOT_NOW, READ_QUESTION, READ_REFUSED, readAsk } from './readsask.mjs'; // round 4, A2a: a note, the day's note or a file is read only when his words ask for it
+import { READ_KIND, READ_NOT_NOW, READ_QUESTION, READ_REFUSED, notARead, readAsk } from './readsask.mjs'; // round 4, A2a: a note, the day's note or a file is read only when his words ask for it
 
 export const LITE_MAX_TOKENS = 200;
 
@@ -486,7 +486,10 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
       } : ask0;
       // Round 4, A2a: a note's text, the day's note or a file is read only when his own words ask for it; with the
       // words there and the intention unclear, one fixed question first (readsask.mjs). Venice's route only.
-      const readKind = gateReads?.includes?.(READ_KIND[callName]) ? READ_KIND[callName] : null;
+      // Round 4, E6c (BROKEN 3, 4 and 34): a sentence where the word is not his vault at all reads nothing on every
+      // route, gate or no gate.
+      const kindOf = READ_KIND[callName] ?? null;
+      const readKind = gateReads?.includes?.(kindOf) ? kindOf : (kindOf && kindOf !== 'files' && notARead(said, kindOf) ? kindOf : null);
       if (readKind) {
         const want = readAsk(said, readKind);
         let allowed = want === 'yes';
