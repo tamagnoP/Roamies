@@ -3632,6 +3632,17 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   `bash showcase/tauri/sidecar/bench/venice-daily.sh S`. One mistake recorded in `LESSONS.md`: a sentence about pi
   added to the local prompt cost two bench tasks and was taken out again.
 
+- **2026-12-19, E6c accepted; E6d planned** (round 4; `docs/reports/round-4/E6d-plan.md`). E6c accepted; one new
+  entry he added to `docs/BROKEN.md`, 35 ("He left a note on my desk about the seminar." reads his notes on Claude's
+  and Venice's routes), not to be fixed now. E6d is his new step, between E6c and E7: pi on every route with exactly
+  Claude's permissions, planned only. The hand-off is made by code from his own words on all three routes, with no
+  tool and no prompt line for the local model; guarantees 3 and 7 are untouched; every hand-off code makes waits for
+  Send, and the read-only countdown stays with model-made hand-offs on Claude's route. In private mode pi would run
+  on the local model named in `settings/pi.json`, started with an agent directory of Roamies' own (pi's `--agent-dir`
+  and `--model`, from pi's own help), sandboxed to that one loopback address with every provider key out of its
+  environment. Guarantee 12's "not covered" sentence would change; old and new are in the plan, and nothing is built
+  until he says yes.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").

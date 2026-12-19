@@ -253,7 +253,11 @@ Stop: owner's yes for the wording, then compact.
 
 ### E6c. What is still open in docs/BROKEN.md
 
-Status: built (2026-12-19), waiting on his Venice run. Report: [reports/round-4/E6c.md](reports/round-4/E6c.md).
+Status: accepted (2026-12-19). Report: [reports/round-4/E6c.md](reports/round-4/E6c.md).
+His Venice run of set S is still his to make: `bash showcase/tauri/sidecar/bench/venice-daily.sh S`.
+One new entry he added that is not to be fixed now: **35**, "He left a note on my desk about the seminar." reads his
+notes on Claude's and Venice's routes.
+Earlier status line, kept: built 2026-12-19,
 Entries **27**, **20**, **31**, **34**, **3** and **4** are closed in `docs/BROKEN.md`, each by code, so all three
 routes behave the same: pi asked for off Claude's route gets one line saying what pi is and how to switch; the local
 model's process is stopped the moment an online model is chosen and started again when it is next needed, and the
@@ -275,9 +279,41 @@ Entries **1**, **2**, **14**, **32** and **33** stay open and are named to the o
 
 Stop: compact.
 
+### E6d. pi on every route, with the same permissions (plan first)
+
+Status: planned (2026-12-19), waiting on his word. Plan: [reports/round-4/E6d-plan.md](reports/round-4/E6d-plan.md).
+No code written. Three things need his answer: code's hand-off going first on Claude's route too; guarantee 12's
+"not covered" sentence, whose old and new wording are side by side in the plan; and that a private-mode run, using
+an agent directory of Roamies' own, has none of his pi extensions or saved keys.
+
+He wants to ask pi on the local and Venice routes too, with exactly the permissions Claude's route has. **Plan only,
+no code.** The plan answers five things:
+
+1. **The hand-off made by code.** A fixed wording ("ask pi to …", "have pi …", "hand this to pi: …") found by code
+   on every route, his own words becoming the task. No tool and no sentence added to the local model's prompt. Say
+   what Claude's route keeps of what it has today.
+2. **Guarantees 3 and 7 word for word on every route**: the exact prompt, folder and mode in the bubble; Send or his
+   yes under the five conditions; never after a double clap; pi only in its workspace; pi and its processes stop when
+   pi stops. Say whether any guarantee's wording is touched; if one is, show old and new side by side.
+3. **A hand-off made by code always waits for his Send**; say whether the read-only countdown can apply off Claude's
+   route and by what rule.
+4. **Private mode.** pi is to work in private mode, on a local model, and he is to be told so. Planned this way
+   unless pi cannot do it: Jarvis does not read or rewrite pi's own settings — for a hand-off in private mode he
+   starts pi with a local model named for that one run (pi's command line or environment, whichever pi offers, found
+   out from pi's own help, not from its folder), and nothing is switched back afterwards; which local model is his
+   setting in `settings/pi.json`, its address and its name, and empty means pi is refused in private mode in one line
+   that says why; the bubble names the model pi will run on and it is said aloud ("In private mode, pi will use the
+   local model <name>."); in private mode pi's run can reach only the loopback address of that model, and the plan
+   says how that is enforced and tested; outside private mode pi runs as its own settings say, as today, on every
+   route. If pi offers no way to name a model for one run, stop and say what it does offer.
+5. **The must-not sentences** ("pi is about 3.14", "the raspberry pi arrived", "I asked pi yesterday") and the bench
+   tasks that would be added.
+
+Stop: chat reviews first.
+
 ### E7. The whole of it, end to end, and the owner's sign-off
 
-Status: open. Needs E2 to E6c.
+Status: open. Needs E2 to E6d.
 
 Set D three times on each route, with the full bench beside it: nothing worse anywhere. One page for the owner, `docs/reports/round-4/E7-live.md`: the daily jobs as short spoken checks he does himself on the installed build, on each model. Part E is closed only when he says so.
 
