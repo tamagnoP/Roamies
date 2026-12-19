@@ -28,7 +28,7 @@ run; `docs/DAILY-JOBS.md` rows 1.12, 3.14, 5.7 and 5.8.
 |---|---|---|
 | Local (Gemma 4 E4B) | **12 of 12** | 3 of 3 |
 | Claude (Opus 5.5, real) | **12 of 12** | 3 of 3 (8 requests a run) |
-| Venice | his own run: `bash showcase/tauri/sidecar/bench/venice-daily.sh S` | — |
+| Venice (his own run, 20261219-1510) | **12 of 12** | 3 of 3, all the same |
 
 Nothing worse, local model, every set before and after (`bench/compare.mjs`):
 

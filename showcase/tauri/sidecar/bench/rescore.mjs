@@ -14,7 +14,7 @@ export function rescore(run) {
     let outcome = x.outcome, extra = x.extra ?? 0;
     if (x.route === 'claude') {
       if (x.by !== 'model') { if (x.r) outcome = judge(x.set, x.k, check, { r: x.r, code: true }); else kept.push(`${x.set}${x.k}`); }
-      else ({ outcome, extra } = judgeClaude(x.set, x.k, check, { calls: x.calls, asks: x.asks ?? [], reply: x.reply ?? '' }));
+      else ({ outcome, extra } = judgeClaude(x.set, x.k, check, { calls: x.calls, asks: x.asks ?? [], reply: x.reply ?? '', text: ['U', 'V', 'O', 'C', 'H', 'T'].includes(x.set) ? x.reply ?? '' : null }));
     } else if (String(x.by).startsWith('meaning:')) {
       if (x.r) outcome = judge(x.set, x.k, check, { r: x.r, code: true }); else kept.push(`${x.set}${x.k}`);
     } else if ((x.shown && !x.shownCall) || (x.by === 'action' && !x.r)) kept.push(`${x.set}${x.k}`);

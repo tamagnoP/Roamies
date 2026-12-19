@@ -104,10 +104,19 @@ try {
   await typed('Thanks for that, and one more thing: say hi.');
   await waitFor(() => said(from, /welcome/), 20_000, 'the second local reply');
   assert.doesNotMatch(said(from, /welcome/).text, /can't be reached/); assert.equal(said(from, /welcome/).tag, 'local');
-  // what it can't do: refused by code, nothing sent
+  // round 4, E6d: an ask for pi is the hand-off itself here, made by code from his own words: the Send bubble, with
+  // the prompt word for word and the mode code decided, and nothing sent to any model until he says send.
   from = out.length; const asks = local.requests.length;
   await typed('Ask pi to fix the failing tests.');
-  await waitFor(() => said(from, /it works on Claude's route only/), 10_000, 'the refusal'); // round 4, E6c (BROKEN 27): pi's own line, saying what pi is and how to switch
+  await waitFor(() => page(from).some((m) => m.kind === 'ask' && /^Send to pi\?/.test(m.placeholder ?? '')), 10_000, 'the Send bubble');
+  {
+    const bubble = page(from).find((m) => m.kind === 'ask' && /^Send to pi\?/.test(m.placeholder ?? ''));
+    assert.match(bubble.placeholder, /CAN EDIT files and run commands/, 'the mode code decided');
+    assert.match(bubble.placeholder, /Fix the failing tests\./, 'his own words, as the prompt');
+    assert.equal(local.requests.length, asks); assert.equal(provider.length, sent);
+    tell({ type: 'answer', id: bubble.id, text: "Don't send" });
+    await waitFor(() => said(from, /Nothing went to pi/), 10_000, 'nothing went to pi');
+  }
   assert.equal(local.requests.length, asks); assert.equal(provider.length, sent);
 
   // back online: "Claude Haiku 5.5 at Anthropic is answering again." first

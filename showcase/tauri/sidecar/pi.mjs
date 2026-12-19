@@ -235,7 +235,7 @@ const inside = (p, dir) => p === dir || p.startsWith(dir.endsWith(path.sep) ? di
 /** The sandbox profile for a hand-off in `project`: { profile, reads, docker }. reads is how many of the owner's
  *  folders pi can read (the project, the other "projects" and "readOnly"); docker is whether this project is in "docker".
  *  In the profile a later rule wins over an earlier one, so the order is the policy: the blocked paths come last. */
-export function sandboxProfile({ home, project, settings, tmpdir = os.tmpdir(), volumes = VOLUMES }) {
+export function sandboxProfile({ home, project, settings, tmpdir = os.tmpdir(), volumes = VOLUMES, privatePort = 0 }) {
   const q = (p) => { if (/[\0\n\r]/.test(p)) throw new Error(`a folder name with a line break in it (${JSON.stringify(p)})`); return `"${p.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`; };
   const rule = ([kind, p]) => `(${kind} ${q(p)})`;
   const sub = (list) => list.map((p) => rule(['subpath', p])).join(' ');
@@ -280,6 +280,13 @@ export function sandboxProfile({ home, project, settings, tmpdir = os.tmpdir(), 
   const lines = [
     '(version 1)',
     '(allow default)', // the network, processes and everything outside the rules below are left as they are
+    // Round 4, E6d: in private mode pi's run reaches one address and no other. The kernel refuses the rest, so this
+    // is not a promise about pi's own settings but a limit on the process (guarantee 12).
+    ...(privatePort ? [';; private mode: no connection but the local model on this Mac',
+      '(deny network*)',
+      `(allow network-outbound (remote ip "localhost:${Number(privatePort)}"))`,
+      '(allow network-outbound (remote unix-socket))',
+      '(allow network-bind (local ip "localhost:*"))'] : []),
     ';; writing: nowhere, but temporary folders, what pi must write of its own, and the project',
     '(deny file-write* (subpath "/"))',
     `(allow file-write* ${sub([...WRITE_ALWAYS, ...temp])})`,
@@ -300,7 +307,47 @@ export function sandboxProfile({ home, project, settings, tmpdir = os.tmpdir(), 
     ';; blocked whatever is listed above',
     `(deny file-read* file-write* ${BLOCKED(h, ownBlocked(home)).map(rule).join(' ')})`,
   ];
-  return { profile: `${lines.join('\n')}\n`, reads: listed.length, docker };
+  return { profile: `${lines.join('\n')}\n`, reads: listed.length, docker, private: !!privatePort };
+}
+
+// ---- private mode (round 4, E6d, the owner, 2026-12-19)
+// pi works in private mode too, on the local model he names in settings/pi.json. Roamies never reads or rewrites
+// pi's own settings: it starts that one run with an agent directory of its own, holding nothing but the model list
+// it writes itself, and passes his skills, extensions and prompt templates by path (pi loads them for the run; the
+// paths are passed, never opened). Nothing is switched back afterwards, because nothing of pi's was switched.
+export const PRIVATE_NO_MODEL = 'In private mode pi only runs on a local model, and none is set. Put its address and name under "private" in ~/Roamies/settings/pi.json. Nothing was sent.';
+export const PRIVATE_OFF_ADDRESS = 'In private mode pi only runs on a local model on this Mac: "private" in ~/Roamies/settings/pi.json needs an address like http://127.0.0.1:8080/v1. Nothing was sent.';
+export const PRIVATE_NO_SANDBOX = 'In private mode pi runs sandboxed or not at all, and the sandbox is off ("sandbox" in ~/Roamies/settings/pi.json). Nothing was sent.';
+export const PRIVATE_NO_COMMAND = 'In private mode pi is started without your shell, so it needs its full path: put it as "pi" in ~/Roamies/settings/pi.json (from `which pi` in Terminal). Nothing was sent.';
+/** Said aloud and shown in the Send bubble: the model, by name, never its address. */
+export const privateModelLine = (name) => `In private mode, pi will use the local model ${name}.`;
+const PRIVATE_PROVIDER = 'roamies-local';
+// Everything else is left out of pi's environment in private mode, so no key, token or address of a provider is in
+// reach even if pi were somehow asked for another model.
+const KEEP_ENV = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'USER', 'LOGNAME', 'SHELL'];
+const RESOURCES = [['--skill', 'skills'], ['--extension', 'extensions'], ['--prompt-template', 'prompts']];
+/** His own pi folder, from pi's own rule: PI_CODING_AGENT_DIR, or ~/.pi/agent. Nothing in it is opened or changed. */
+export const piAgentDir = (env = process.env, home = os.homedir()) => String(env.PI_CODING_AGENT_DIR ?? '').trim() || path.join(home, PI_HOME, 'agent');
+/** What pi is given for one private run: the agent directory of Roamies' own, the model named for that run, his
+ *  resources by path, and the environment, built from an allowlist. → { why } when pi is refused in private mode. */
+export function privateRun({ home, settings, env = process.env, exists = (p) => { try { return fs.existsSync(p); } catch { return false; } } }) {
+  const p = settings?.private ?? {};
+  const name = String(p.name ?? '').trim(), address = String(p.address ?? '').trim();
+  if (!address && !name) return { why: PRIVATE_NO_MODEL };
+  const base = localAddress(address);
+  if (!base) return { why: PRIVATE_OFF_ADDRESS };
+  if (!name) return { why: PRIVATE_NO_MODEL };
+  if (settings?.sandbox === false) return { why: PRIVATE_NO_SANDBOX };
+  const port = Number(/:(\d+)/.exec(base)[1]);
+  const agentDir = path.join(placesOf(home).pi, 'private');
+  const models = { providers: { [PRIVATE_PROVIDER]: { name: 'The local model on this Mac', api: 'openai-completions', baseUrl: base, apiKey: 'local', models: [{ id: name, name }] } } };
+  const his = piAgentDir(env, home);
+  const resources = RESOURCES.flatMap(([flag, d]) => (exists(path.join(his, d)) ? [flag, path.join(his, d)] : []));
+  const args = ['--agent-dir', agentDir, '--model', `${PRIVATE_PROVIDER}/${name}`, '--offline', ...resources];
+  const out = {};
+  for (const k of KEEP_ENV) if (env[k] !== undefined) out[k] = env[k];
+  out.PI_OFFLINE = '1';
+  return { agentDir, name, address: base, port, args, env: out, models, resources };
 }
 
 /** Why a profile can't be applied on this Mac, or '' when it can: sandbox-exec is run once with it, on /usr/bin/true. */
@@ -571,7 +618,7 @@ const limitDefaults = () => Object.fromEntries(Object.entries(LIMITS).map(([k, v
 const limitOk = (name, v) => typeof v === 'number' && Number.isFinite(v) && ((v === 0 && LIMITS[name].off === true) || (v >= LIMITS[name].min && v <= LIMITS[name].max)) && (!LIMITS[name].whole || Number.isInteger(v)); // off: 0 is allowed too (watchdogSeconds)
 // pi's own folder is a subfolder, so the settings file isn't in the folder pi is started in. "projects" is empty
 // because the current project is always on the list, whatever it holds.
-const DEFAULTS = (dir) => ({ project: `${dir}/pi/${PATHS.workspace}`, projects: [], pi: 'pi', maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, editYesByVoice: false, progressSeconds: 90, piUpdates: UPDATE_MODES[0], briefingWords: BRIEFING_WORDS[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: `${dir}/vault`, dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: false, allowActions: false, muteWhileTalking: true, talkKeys: true, shortcuts: partDefaults(SHORTCUTS), closingReply: 'Any time.', ownerName: '', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, openApps: ['Super Productivity'], voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), company: partDefaults(COMPANY), claude: partDefaults(CLAUDE), models: partDefaults(MODELS), venice: partDefaults(VENICE), selfCheck: partDefaults(SELF_CHECK), layingOut: partDefaults(LAYING_OUT), welcomeBack: partDefaults(WELCOME_BACK), understanding: partDefaults(UNDERSTANDING), tools: partDefaults(TOOLS), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
+const DEFAULTS = (dir) => ({ project: `${dir}/pi/${PATHS.workspace}`, projects: [], pi: 'pi', private: { address: '', name: '' }, maxMinutes: 60, keepLogsDays: 30, autoSendReadOnly: 5, editYesByVoice: false, progressSeconds: 90, piUpdates: UPDATE_MODES[0], briefingWords: BRIEFING_WORDS[0], piUpdatesOwnWork: true, piWatch: { installs: [], network: [], pushes: [] }, routines: {}, briefings: {}, voice: 'Daniel', vault: `${dir}/vault`, dailyFolder: 'Daily', neverLook: [...NEVER_LOOK], sandbox: true, readOnly: [], calendar: calendarDefaults(), toolFolders: [], toolFoldersOff: [], docker: [], home: HOME_CORNERS[0], autoListenQuestions: false, allowActions: false, muteWhileTalking: true, talkKeys: true, shortcuts: partDefaults(SHORTCUTS), closingReply: 'Any time.', ownerName: '', speakNotices: true, files: true, fileContents: FILE_CONTENTS[0], findAnywhere: true, findDrives: true, findLeaveOut: [], masking: true, mask: Object.fromEntries(MASK_GROUPS.map((g) => [g, []])), measurePageRebuild: false, measureRequests: false, openApps: ['Super Productivity'], voiceEngine: VOICE_ENGINES[0], kokoro: partDefaults(KOKORO), orb: partDefaults(ORB), missionControl: partDefaults(MISSION_CONTROL), company: partDefaults(COMPANY), claude: partDefaults(CLAUDE), models: partDefaults(MODELS), venice: partDefaults(VENICE), selfCheck: partDefaults(SELF_CHECK), layingOut: partDefaults(LAYING_OUT), welcomeBack: partDefaults(WELCOME_BACK), understanding: partDefaults(UNDERSTANDING), tools: partDefaults(TOOLS), persona: partDefaults(PERSONA), standDown: partDefaults(STAND_DOWN), speaking: partDefaults(SPEAKING), local: partDefaults(LOCAL), limits: limitDefaults() });
 /** The owner, 2026-11-28: the settings that protect something. A wrong value in one of these (or in a part of one) is
  *  treated like a file that can't be read: requests are refused until it is fixed (SettingsProblem). A wrong value in
  *  any other setting gets a notice and that setting's default, as before. "limits" itself, when it isn't an object,
@@ -626,6 +673,14 @@ const CLEAN = {
     return [Object.fromEntries(kept), kept.length === Object.keys(v).length];
   },
   pi: when(full),
+  // Round 4, E6d: the local model pi runs on in private mode. Empty (or wrong) means pi is refused there, in one line.
+  private: (v, d) => {
+    if (!isObj(v)) return [d, false];
+    const extra = Object.keys(v).filter((k) => !['address', 'name'].includes(k));
+    const address = isStr(v.address) ? v.address.trim() : null, name = isStr(v.name) ? v.name.trim() : null;
+    const ok = !extra.length && address !== null && name !== null && (address === '' || !!localAddress(address));
+    return [ok ? { address, name } : d, ok];
+  },
   maxMinutes: number((n) => n > 0),
   keepLogsDays: number((n) => n >= 0),
   autoSendReadOnly: number((n) => n >= 0),
@@ -902,7 +957,7 @@ export function loadSettings(home) {
   // each settings file's state; fileOf(name) the file a setting is in, as a full path.
   const fileOf = (name) => path.join(P.settings, `${fileKeyOf(name) ?? 'voice-and-persona'}.json`);
   const old = oldThere(home);
-  return { dir, root: P.root, piDir: P.pi, workspace: P.workspace, settingsDir: P.settings, file: P.settings, fileOf, fileStates: files, absent, lacking: [...missing, ...absent.flatMap((k) => SETTINGS_FILES[k])], fileNotices, misplaced, oldNotice: old.length ? bothLine(home) : '', raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), editYesByVoice: set.editYesByVoice, progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, briefingWords: set.briefingWords, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), ownerName: set.ownerName, speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, openApps: (Array.isArray(set.openApps) ? set.openApps : []).map((x) => String(x ?? '').trim()).filter(Boolean), voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, company: parts.company, claude: parts.claude, models: parts.models, venice: parts.venice, selfCheck: parts.selfCheck, layingOut: parts.layingOut, welcomeBack: parts.welcomeBack, understanding: parts.understanding, tools: parts.tools, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local, allowActions: set.allowActions, muteWhileTalking: set.muteWhileTalking, talkKeys: set.talkKeys, shortcuts: parts.shortcuts };
+  return { dir, root: P.root, piDir: P.pi, workspace: P.workspace, settingsDir: P.settings, file: P.settings, fileOf, fileStates: files, absent, lacking: [...missing, ...absent.flatMap((k) => SETTINGS_FILES[k])], fileNotices, misplaced, oldNotice: old.length ? bothLine(home) : '', raw, missing, invalid, limits, calendar, home: homeSpot, project, fileProject, projects, sandbox: set.sandbox, readOnly: folders(set.readOnly), toolFolders, docker: folders(set.docker), vault, dailyFolder: set.dailyFolder, neverLook, routines, briefings, autoSendReadOnly: Number(set.autoSendReadOnly), editYesByVoice: set.editYesByVoice, progressSeconds: Number(set.progressSeconds), piUpdates: set.piUpdates, briefingWords: set.briefingWords, piUpdatesOwnWork: set.piUpdatesOwnWork, piWatch: set.piWatch, keepLogsDays: Number(set.keepLogsDays), voice: set.voice.trim(), pi: set.pi.trim(), private: { address: String(set.private?.address ?? '').trim(), name: String(set.private?.name ?? '').trim() }, maxMinutes: Number(set.maxMinutes), autoListenQuestions: set.autoListenQuestions, closingReply: set.closingReply.trim(), ownerName: set.ownerName, speakNotices: set.speakNotices, files: set.files, fileContents: set.fileContents, findAnywhere: set.findAnywhere, findDrives: set.findDrives, findLeaveOut: folders(set.findLeaveOut), masking: set.masking, mask: set.mask, measurePageRebuild: set.measurePageRebuild, measureRequests: set.measureRequests, openApps: (Array.isArray(set.openApps) ? set.openApps : []).map((x) => String(x ?? '').trim()).filter(Boolean), voiceEngine: set.voiceEngine, kokoro: parts.kokoro, orb: parts.orb, missionControl: parts.missionControl, company: parts.company, claude: parts.claude, models: parts.models, venice: parts.venice, selfCheck: parts.selfCheck, layingOut: parts.layingOut, welcomeBack: parts.welcomeBack, understanding: parts.understanding, tools: parts.tools, persona: parts.persona, standDown: parts.standDown, speaking: parts.speaking, local: parts.local, allowActions: set.allowActions, muteWhileTalking: set.muteWhileTalking, talkKeys: set.talkKeys, shortcuts: parts.shortcuts };
 }
 
 /** The owner, 2026-11-28: why the settings can't be used now (a SettingsProblem: its message is the line shown, its
@@ -1087,6 +1142,10 @@ export async function tellResult(r, { voiceOn, summarise, show, speak, played, p
 
 /** The Send bubble's line while the local model is chosen (the owner, 2026-12-07). */
 export const PI_OWN_PROVIDER = "pi uses its own provider, which Roamies doesn't set.";
+/** The Send bubble's first line: what pi is being asked to do, where, and the notes. One wording for the app and for
+ *  the bench (round 4, E6d), so what is measured is the line he really sees. */
+export const bubbleHead = ({ auto = 0, mode = 'read', where = '', followUp = false, notes = [] } = {}) =>
+  `${auto ? `Asking pi in ${auto} s` : 'Send to pi?'}  ${mode === 'edit' ? 'CAN EDIT files and run commands' : 'Read only'} · in ${where}${followUp ? ' · continues the last pi task' : ''}${notes.map((n) => `\n${n}`).join('')}`;
 const tryLocal = (f) => { try { return f() === true; } catch { return false; } };
 
 export function createPi({ home = os.homedir(), userName = 'the user', hold = () => {}, say = () => {}, tell = () => {}, onDone = null, update = null, taskWords = () => '', ask, askYesNo = null, question = null, retext = () => {}, log = () => {}, onChange = () => {}, company = () => false, micFree = () => false, localChosen = () => false, spawnImpl = spawn, shell = process.env.SHELL || '/bin/zsh', sandboxExec = SANDBOX_EXEC, volumes = VOLUMES, now = () => Date.now(), leftoversTmp = os.tmpdir(), leftoversSpawnSync = spawnSync } = {}) {
@@ -1106,10 +1165,9 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
   // voice the microphone then opens by itself for the answer. If that window runs out with no answer the bubble
   // closes, nothing is sent, the hand-off is kept as a pending question and approve rejects with Unanswered.
   // kept: the pending question this is, when it is being asked again (it keeps its age).
-  async function approve({ prompt, mode, project, followUp, dir, notes = [], auto = 0, limits = limitDefaults(), kept = null, task = '', sandboxed = null, yesByVoice = false, listed = 0 }, signal) {
+  async function approve({ prompt, mode, project, followUp, dir, notes = [], auto = 0, limits = limitDefaults(), kept = null, task = '', sandboxed = null, yesByVoice = false, listed = 0, privateLine = '' }, signal) {
     const where = tilde(project, home);
-    // auto: a read-only task is sent after this many seconds unless it's stopped. One that can edit always waits for Send.
-    const head = `${auto ? `Asking pi in ${auto} s` : 'Send to pi?'}  ${mode === 'edit' ? 'CAN EDIT files and run commands' : 'Read only'} · in ${where}${followUp ? ' · continues the last pi task' : ''}${notes.map((n) => `\n${n}`).join('')}`;
+    const head = bubbleHead({ auto, mode, where, followUp, notes });
     let body = prompt;
     const pendingFile = placesOf(home).pending;
     if (prompt.length > limits.approvalBubbleChars) {
@@ -1122,11 +1180,12 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     const brief = briefly(prompt, limits.spokenQuestionChars);
     const editYes = mode === 'edit' && !!yesByVoice;
     const masked = editYes && listed ? ` It holds ${listed} word${listed === 1 ? '' : 's'} from your masking list, and pi gets ${listed === 1 ? 'it' : 'them'} as ${listed === 1 ? 'it is' : 'they are'}.` : '';
-    const line = auto ? `Asking pi: ${brief}` : `For pi, ${mode === 'edit' ? 'with editing allowed' : 'read only'}${followUp ? ', continuing the last task' : ''}${editYes ? `, in ${path.basename(project)}` : ''}. ${brief}${masked} ${editYes ? HANDOFF_ASK : 'Say send to send it.'}`;
+    // Round 4, E6d: in private mode the spoken question names the local model pi will run on, as the bubble does.
+    const line = auto ? `Asking pi: ${brief}` : `For pi, ${mode === 'edit' ? 'with editing allowed' : 'read only'}${followUp ? ', continuing the last task' : ''}${editYes ? `, in ${path.basename(project)}` : ''}. ${brief}${masked}${privateLine ? ` ${privateLine}` : ''} ${editYes ? HANDOFF_ASK : 'Say send to send it.'}`;
     let noAnswer = () => {}, answered = false;
     const unanswered = new Promise((_, reject) => { noAnswer = () => reject(new Unanswered('nothing went to pi')); });
     unanswered.catch(() => {});
-    const keep = { ...(kept ? { id: kept.id, at: kept.at } : {}), kind: 'handoff', brief: `For pi, ${mode === 'edit' ? 'with editing allowed' : 'read only'}: ${briefly(prompt, limits.heardLineChars)}`, data: { prompt, mode, followUp: !!followUp, project, ...(task ? { task } : {}) } };
+    const keep = { ...(kept ? { id: kept.id, at: kept.at } : {}), kind: 'handoff', brief: `For pi, ${mode === 'edit' ? 'with editing allowed' : 'read only'}: ${briefly(prompt, limits.heardLineChars)}`, data: { prompt, mode, followUp: !!followUp, project, ...(task ? { task } : {}), ...(privateLine ? { privateMode: true } : {}) } };
     const closing = new AbortController();
     const signals = signal ? AbortSignal.any([signal, closing.signal]) : closing.signal;
     let by = 'click', window = null, shownFirst = false, askedAt = now(), companyAsked = false, toldSend = false, toldUnclear = false;
@@ -1201,7 +1260,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     }
   }
 
-  function start({ prompt, mode, project, followUp, settings, by, snap = null, box = null, leftovers = true, task = '' }) {
+  function start({ prompt, mode, project, followUp, settings, by, snap = null, box = null, leftovers = true, task = '', priv = null }) {
     const id = ++seq, t0 = now();
     // Feature 24: a hand-off that can edit gets the extension that records its commands (leftovers.mjs). macOS only.
     const lf = mode === 'edit' && leftovers && process.platform === 'darwin' ? prepareLeftovers({ tmpdir: leftoversTmp, spawnSyncImpl: leftoversSpawnSync, log }) : null;
@@ -1220,13 +1279,19 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     const session = followUp ? sessions.get(project) : null;
     // "--" ends pi's options; a leading @ would attach a file, so it's kept off the front.
     const text = prompt.startsWith('@') ? ` ${prompt}` : prompt;
-    const args = ['--mode', 'json', ...(mode === 'read' ? ['--tools', READ_TOOLS] : []), ...(lf ? ['-e', lf.extension] : []), ...(session ? ['--session', session] : []), '--', text];
+    // Round 4, E6d: a private run is given the agent directory of Roamies' own, the local model for that one run and
+    // his own resources by path (privateRun). Roamies' own extension, the read-only tool list and the session are
+    // unchanged, and so is everything after "--".
+    if (priv) { try { fs.mkdirSync(priv.agentDir, { recursive: true }); fs.writeFileSync(path.join(priv.agentDir, 'models.json'), `${JSON.stringify(priv.models, null, 2)}\n`); } catch (e) { log('pi_private_failed', { why: e.message }); } }
+    const args = [...(priv ? priv.args : []), '--mode', 'json', ...(mode === 'read' ? ['--tools', READ_TOOLS] : []), ...(lf ? ['-e', lf.extension] : []), ...(session ? ['--session', session] : []), '--', text];
     write({ type: 'roamies_handoff', at: new Date(t0).toISOString(), project, mode, follow_up: !!session, approved_by: by, snapshot: snap?.ref ?? null, undo: snap?.ref ? `git -C "${project}" restore --source=${snap.ref} --worktree -- .` : null, prompt, command: [settings.pi, ...args.slice(0, -1), '<prompt>'], sandbox: box ? 'on' : settings.sandbox ? 'not applied' : 'off', docker: box ? box.docker : undefined });
-    const env = { ...process.env };
+    const env = priv ? { ...priv.env } : { ...process.env };
     if (path.isAbsolute(settings.pi)) env.PATH = `${path.dirname(settings.pi)}${path.delimiter}${env.PATH ?? ''}`; // node sits beside it
     // A login shell, so pi and node are found the way they are in Terminal. The prompt travels as an argument, never as shell text.
     // Under the sandbox it's sandbox-exec that starts the shell, so the shell's start-up, pi and all they run are confined.
-    const line = [shell, '-lc', 'exec "$0" "$@"', settings.pi, ...args];
+    // Round 4, E6d: a private run has no login shell, because its start-up files could put a provider's key back into
+    // the environment the allowlist just emptied. pi is started directly, by the full path the settings give.
+    const line = priv ? [settings.pi, ...args] : [shell, '-lc', 'exec "$0" "$@"', settings.pi, ...args];
     const [cmd, ...cmdArgs] = box ? [sandboxExec, '-p', lf ? `${box.profile}${lf.rules().join('\n')}\n` : box.profile, ...line] : line;
     // Local-only build (feature 24): pi is started as the leader of a process group of its own, so everything it
     // starts can be ended with it. The command and the sandbox are unchanged.
@@ -1359,7 +1424,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
   /** One hand-off: its checks, the Send bubble, and pi started on a yes. → { ok, mode, project }. kept: the pending
    *  question this is, when it is asked again: then there is no countdown, whatever its mode, so a hand-off is never
    *  sent because it was pending. Throws Unanswered when the answer window ran out (it is kept, or kept again). */
-  async function handoff({ text, mode, followUp, task = '' }, signal, { kept = null } = {}) {
+  async function handoff({ text, mode, followUp, task = '', privateMode = false, byCode = false }, signal, { kept = null } = {}) {
         if (!text) throw new Error('The prompt is empty.');
         const settings = loadSettings(home);
         if (text.length > settings.limits.promptChars) throw new Error(`The prompt is over ${settings.limits.promptChars} characters. Make it shorter: name the files instead of pasting them.`);
@@ -1367,6 +1432,14 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         if (problem) throw new Error(`${problem} Tell ${userName} to fix "project" in ${tilde(settings.fileOf('project'), home)}.`);
         const cont = !!followUp && sessions.has(settings.project);
         const m = mode === 'edit' ? 'edit' : 'read';
+        // Round 4, E6d: in private mode pi runs on the local model he named, or not at all. Refused before anything
+        // is shown, started or written.
+        let priv = null;
+        if (privateMode) {
+          priv = privateRun({ home, settings });
+          if (priv.why) { log('pi_private_refused', { why: priv.why.slice(0, 40) }); throw new Error(priv.why); }
+          if (!path.isAbsolute(settings.pi)) { log('pi_private_refused', { why: 'command' }); throw new Error(PRIVATE_NO_COMMAND); }
+        }
         // Things the Send bubble points out: settings changed by something other than Roamies, an unusual pi command,
         // and (for edits) whether there's a snapshot to go back to.
         const notes = [];
@@ -1386,7 +1459,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         if (!settings.sandbox) notes.push('⚠ Sandbox is off: pi is not confined.');
         else {
           let why;
-          try { box = sandboxProfile({ home, project: settings.project, settings, volumes }); why = sandboxProblem(box.profile, sandboxExec); } catch (e) { why = e.message; }
+          try { box = sandboxProfile({ home, project: settings.project, settings, volumes, privatePort: priv ? priv.port : 0 }); why = sandboxProblem(box.profile, sandboxExec); } catch (e) { why = e.message; }
           if (why) { box = null; unconfined = true; notes.push(`⚠ The sandbox could not be applied (${why}). If you send, pi runs unconfined.`); }
           else {
             notes.push(`Sandboxed: pi can read ${box.reads} folder${box.reads === 1 ? '' : 's'} and write only in this project.`);
@@ -1399,10 +1472,17 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         if (listed) notes.push(`⚠ pi isn't masked: ${listed} word${listed === 1 ? '' : 's'} on your masking list ${listed === 1 ? 'is' : 'are'} in this prompt.`);
         // Round 3, item 3 (the owner's answer, 2026-12-07): while the local model is chosen nothing of Roamies' goes to
         // Anthropic, but pi talks to the provider in its own settings, so the bubble says so.
-        if (tryLocal(localChosen)) notes.push(PI_OWN_PROVIDER);
-        const { ok, by } = await approve({ prompt: text, mode: m, project: settings.project, followUp: cont, dir: settings.dir, notes, auto: !kept && m === 'read' && !unconfined && !listed ? settings.autoSendReadOnly : 0, limits: settings.limits, kept, task, sandboxed: settings.sandbox ? !!box : false, yesByVoice: settings.editYesByVoice === true, listed }, signal);
+        if (!priv && tryLocal(localChosen)) notes.push(PI_OWN_PROVIDER);
+        // Round 4, E6d: in private mode the run is confined to the local model's own address, so it is only sent
+        // sandboxed; and the bubble and the spoken question name the model.
+        if (priv && unconfined) { log('pi_private_refused', { why: 'sandbox' }); throw new Error(PRIVATE_NO_SANDBOX); }
+        const privateLine = priv ? privateModelLine(priv.name) : '';
+        if (priv) notes.push(privateLine, 'No extensions or saved keys of pi\'s own in private mode: your skills, extensions and prompt templates are loaded by path.');
+        // A hand-off code made from his own words never counts down, whatever its mode: his Send decides (guarantee 3).
+        const auto = !kept && !byCode && m === 'read' && !unconfined && !listed ? settings.autoSendReadOnly : 0;
+        const { ok, by } = await approve({ prompt: text, mode: m, project: settings.project, followUp: cont, dir: settings.dir, notes, auto, limits: settings.limits, kept, task, sandboxed: settings.sandbox ? !!box : false, yesByVoice: settings.editYesByVoice === true, listed, privateLine }, signal);
         if (!ok) { log('pi_declined', { mode: m }); return { ok: false, mode: m, project: settings.project }; }
-        start({ prompt: text, mode: m, project: settings.project, followUp: cont, settings, by, snap, box, task });
+        start({ prompt: text, mode: m, project: settings.project, followUp: cont, settings, by, snap, box, task, priv });
         return { ok: true, mode: m, project: settings.project };
   }
   /** A pending hand-off (flow.mjs). Looked at first, without asking: it is lost when its prompt can't be read or pi
@@ -1416,7 +1496,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     if (typeof d.prompt !== 'string' || !d.prompt.trim()) return { dropped: 'A task for pi was waiting for your answer, but I can no longer read it, so it was not sent.' };
     if (settings.project !== d.project || projectProblem(settings.project, home)) return { dropped: 'A task for pi was waiting for your answer, but pi now works in another folder, so it was not sent.' };
     return { ask: async () => {
-      const r = await handoff({ text: d.prompt.trim(), mode: d.mode, followUp: d.followUp, task: typeof d.task === 'string' ? d.task : '' }, undefined, { kept: q });
+      const r = await handoff({ text: d.prompt.trim(), mode: d.mode, followUp: d.followUp, task: typeof d.task === 'string' ? d.task : '', privateMode: d.privateMode === true }, undefined, { kept: q });
       if (r.ok) tell('Sent to pi.', 'Sent to pi.');
       return {};
     } };
@@ -1556,6 +1636,9 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
 
   return {
     tools, live, stop, stopAll, killNow, tasksOn, briefing,
+    /** Round 4, E6d: the hand-off code makes from his own words (piframe.mjs), on every route. Same checks, same
+     *  Send bubble, same guarantees as the tool's: this is the tool's own path, called by code. */
+    handoff: (o, signal) => handoff({ ...o, byCode: true }, signal),
     busy: () => !!job,
     /** Feature 41: the closing summary that was said, kept for the live state ("what did pi decide?"). */
     told(text) { if (last) last.told = String(text ?? ''); },

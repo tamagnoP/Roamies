@@ -3643,6 +3643,16 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   environment. Guarantee 12's "not covered" sentence would change; old and new are in the plan, and nothing is built
   until he says yes.
 
+- **2026-12-19, E6d built: pi on every route, with the same permissions** (round 4; `docs/reports/round-4/E6d.md`).
+  The hand-off is made by code from his own words (`piframe.mjs`), the same on Claude's route, the local one and
+  Venice's; no tool and no prompt line for the local model. A frame that names nothing asks "What exactly should I
+  ask pi?" off Claude's route and goes to the model on it. Every hand-off code makes waits for Send. In private mode
+  pi runs on the local model named under `private` in `settings/pi.json`, started for that one run with an agent
+  directory of Roamies' own and his own skills, extensions and prompt templates passed by path (pi's `--agent-dir`,
+  `--skill`, `--extension`, `--prompt-template`), sandboxed to that one loopback address, without a login shell and
+  with every provider key out of its environment; pi's own folder is never read or written. Guarantee 12 reworded
+  as he approved it; guarantee 3 tightened. Set T: 12 of 12 on the local route and on Claude's, three runs each.
+
 ## 6. Still to test
 
 - [ ] Feature 44 in `next`: the checks in `TESTS.md` ("Company").

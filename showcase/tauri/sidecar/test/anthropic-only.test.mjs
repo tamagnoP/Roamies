@@ -61,7 +61,9 @@ const EXCEPT = {
   // pi's watch: commands that reach the network or publish (a model download, an upload, a model pulled or pushed).
   'tauri/sidecar/piwatch.mjs': [/'hf, huggingface-cli: download, upload, login', 'ollama pull, push'/g, /'hf, huggingface-cli upload'/g, /\['hf', 'huggingface-cli'\]/g, /prog === 'ollama'/g],
   // pi's sandbox: the model cache it may use, and the access tokens in it that pi may never read.
-  'tauri/sidecar/pi.mjs': [/'~\/\.cache\/huggingface', /g, /\['literal', `\$\{h\}\/\.cache\/huggingface\/token`\], \['subpath', `\$\{h\}\/\.cache\/huggingface\/stored_tokens`\]/g],
+  // Round 4, E6d: pi's own word for a compatible endpoint, in the model list Roamies writes for a private run. It
+  // names no provider Roamies talks to: the run reaches one loopback address and nothing else (the sandbox).
+  'tauri/sidecar/pi.mjs': [/api: 'openai-completions'/g, /'~\/\.cache\/huggingface', /g, /\['literal', `\$\{h\}\/\.cache\/huggingface\/token`\], \['subpath', `\$\{h\}\/\.cache\/huggingface\/stored_tokens`\]/g],
   // The local model's files and the natural voice's model, read from the model cache on this Mac (never downloaded).
   'tauri/sidecar/localserver.mjs': [/path\.join\(home, '\.cache', 'huggingface', 'hub', /g],
   'tauri/sidecar/kokorovoice.mjs': [/path\.join\(home, '\.cache', 'huggingface', 'hub'\)/g],

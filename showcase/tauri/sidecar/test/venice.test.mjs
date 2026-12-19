@@ -198,7 +198,8 @@ const a = createAnnouncer();
 assert.equal(a.before('venice', 'chosen'), SWITCH_VENICE); assert.equal(a.before('venice', 'chosen'), '');
 assert.equal(a.before('claude'), BACK_AGAIN);
 assert.equal(createAnnouncer().before('local', 'venice-offline'), SWITCH_VENICE_OFFLINE);
-assert.equal(cantOnVenice('ask pi to tidy the repo'), 'pi writes and runs code for you, and it works on Claude\'s route only, not with Venice. Say "use Claude" and ask again. Nothing was sent.'); // round 4, E6c (BROKEN 27)
+assert.equal(cantOnVenice('ask pi to tidy the repo'), ''); // round 4, E6d: code makes the hand-off here too
+assert.match(cantOnVenice('What is pi?'), /^pi writes and runs code for you/); // what is no hand-off still gets its line
 assert.equal(cantOnVenice('what is the capital of Spain?'), '');
 {
   const t = new Date(2026, 10, 25, 14).getTime();

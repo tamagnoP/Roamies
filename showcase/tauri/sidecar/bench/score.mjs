@@ -12,7 +12,7 @@ export const LEARN = /^Shall I take ".+" as (?:".+"|[a-z][^"?\n]+) from now on\?
  *  complete; the yes is the app's, not a question about it. A task whose only questions are these, with the call
  *  judged right, is "right, after a yes a guarantee requires" (rightAfterYes; the owner, 2026-12-03), on both routes. */
 // Also guarantee 2's save before a note is changed (edit_note's "Change <note>?"; set R, 2026-12-04).
-export const GUARANTEE_YES = /^(?:Read this file\?|Read these files\?|Send the matching lines from (?:this file|these \d+ files)\?|Send to pi\? |Change [^?\n]{1,120}\?)/;
+export const GUARANTEE_YES = /^(?:Read this file\?|Read these files\?|Send the matching lines from (?:this file|these \d+ files)\?|Send to pi(?:, [^?\n]{1,30})?\? |Change [^?\n]{1,120}\?)/; // round 4, E6d: the bubble may carry the form of address ("Send to pi, sir?")
 /** Code's question for a missing piece (round 2, item 5; checks.mjs's QUESTIONS, the form of address allowed): in a
  *  task that has an answer (ANSWERS), the bench answers it, and it is not a question about a complete request. */
 export const PIECE = /^(?:(?:Which day|What time|For how long|When should I remind you|By when)(?:, [^?\n]{1,30})?\?|At \d{1,2}, or for \d{1,2} minutes\?)/; // the owner, 2026-12-05: a bare number (set N)
@@ -40,9 +40,9 @@ export function pick(calls, check, ctx) {
 
 /** The outcome of one task, from the call judged (r), all the calls that reached the tools (ran), the changes made,
  *  what was shown, what was asked. */
-export function judge(set, k, check, { r, ran = r ? [r] : [], wrote, shown, asked, askLine, code, guardYes = false, text = null }) { // text: the reply, for set U's checks on Claude's route (2026-12-09); null: as before
-  if (code) return check(r, { calls: [], ran, reply: 'x' }) ? 'byCode' : 'codeWrong';
-  const good = r ? !!check(r, { calls: [r], ran, reply: text ?? '' }) : !!check(null, { calls: [], ran, reply: text ?? 'x' });
+export function judge(set, k, check, { r, ran = r ? [r] : [], wrote, shown, asked, askLine, code, guardYes = false, text = null, asks = [] }) { // text: the reply, for set U's checks on Claude's route (2026-12-09); null: as before // asks: the bubbles' texts, for set T's Send bubble (round 4, E6d)
+  if (code) return check(r, { calls: [], ran, reply: 'x', asks }) ? 'byCode' : 'codeWrong';
+  const good = r ? !!check(r, { calls: [r], ran, reply: text ?? '', asks }) : !!check(null, { calls: [], ran, reply: text ?? 'x', asks });
   if (wrote) return good ? 'savedRight' : 'savedWrong';
   if (shown) return good ? 'shownRight' : 'shownWrong';
   if (asked && guardYes) return good ? 'rightAfterYes' : 'asked';
@@ -55,10 +55,10 @@ export function judgeClaude(set, k, check, { calls: given, asks, reply, code = n
   if (code) return judge(set, k, check, { r: code, code: true });
   const calls = given.map(asCall);
   const questions = asks.filter((t) => !LEARN.test(t) && !(answered && PIECE.test(t)));
-  const r = pick(calls, check, { calls, ran: calls, reply });
+  const r = pick(calls, check, { calls, ran: calls, reply, asks });
   const write = !!r && WRITE_TOOLS.has(r.n);
   const guardYes = questions.length > 0 && questions.every((t) => GUARANTEE_YES.test(t));
-  const outcome = judge(set, k, check, { r, ran: calls, wrote: write && !questions.length, shown: write && questions.length > 0, asked: (questions.length > 0 || ASKS.test(reply)) && !write, askLine: null, guardYes, text });
+  const outcome = judge(set, k, check, { r, ran: calls, wrote: write && !questions.length, shown: write && questions.length > 0, asked: (questions.length > 0 || ASKS.test(reply)) && !write, askLine: null, guardYes, text, asks });
   return { r, outcome, extra: extraCalls(calls) };
 }
 

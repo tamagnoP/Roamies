@@ -281,10 +281,14 @@ Stop: compact.
 
 ### E6d. pi on every route, with the same permissions (plan first)
 
-Status: planned (2026-12-19), waiting on his word. Plan: [reports/round-4/E6d-plan.md](reports/round-4/E6d-plan.md).
-No code written. Three things need his answer: code's hand-off going first on Claude's route too; guarantee 12's
-"not covered" sentence, whose old and new wording are side by side in the plan; and that a private-mode run, using
-an agent directory of Roamies' own, has none of his pi extensions or saved keys.
+Status: built (2026-12-19), waiting on his Venice run. Plan accepted with his three answers:
+[reports/round-4/E6d-plan.md](reports/round-4/E6d-plan.md). Report: [reports/round-4/E6d.md](reports/round-4/E6d.md).
+Code first on every route, with his exception for a frame that names nothing; guarantee 12 reworded as he approved,
+with his added clause; way (a) for private mode, because pi supports loading skills, extensions and prompt
+templates from a path for one run (`--skill`, `--extension`, `--prompt-template`, each taking a directory).
+Set T (12 tasks, frozen before any run) is 12 of 12 on the local route and on Claude's, three runs of three each;
+nothing worse anywhere (234 right before and after, "Tasks that changed: none").
+His Venice check: `bash showcase/tauri/sidecar/bench/venice-daily.sh T`.
 
 He wants to ask pi on the local and Venice routes too, with exactly the permissions Claude's route has. **Plan only,
 no code.** The plan answers five things:

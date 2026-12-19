@@ -83,18 +83,12 @@ for (const [said, words] of [
 }
 
 // ---- 27: pi, asked for on the local or Venice route (the owner, 2026-12-13)
-// The line says plainly that pi is on Claude's route, and how to switch. It never says Jarvis can only keep to-dos.
+// It never says Jarvis can only keep to-dos. Round 4, E6d: a hand-off is no longer refused anywhere (code makes it
+// on every route, piframe.mjs, test/e6d.test.mjs); what is about pi but is no hand-off still gets this line.
 for (const said of [
-  'Ask pi to fix the failing test in segment.py.',
-  'Can pi look at the build?',
-  'Get pi to clean up the imports.',
-  'Have pi run the tests.',
-  'Hand this to pi.',
-  'Give it to pi.',
-  'pi, fix the segmentation script.',
-  'Start a pi task for the figures.',
   'What is pi doing?',
   'Is pi still working?',
+  'What is pi?',
 ]) {
   const l = cantLocally(said), v = cantOnVenice(said);
   assert.ok(l && v, `${said} → a line on both routes`);
@@ -103,9 +97,7 @@ for (const said of [
 }
 for (const line of Object.values(PI_ELSEWHERE)) {
   assert.match(line, /\bpi\b/);
-  assert.match(line, /Claude/, 'it says where pi runs');
-  assert.match(line, /use Claude/, 'and how to switch');
-  assert.match(line, /Nothing was sent\.$/);
+  assert.match(line, /ask pi to/, 'and how to hand it something (E6d)');
   assert.doesNotMatch(line, /to-dos, reminders and notes/, 'never the old "I can only" line');
 }
 // Not pi: an ordinary sentence with those words in it changes nothing.

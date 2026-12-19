@@ -88,7 +88,8 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    and its record). Questions nobody answered are kept in `state/state.json` under `pending`, never in the vault. It
    never writes a file in `~/Roamies/settings`, and never reads `reference`.
 3. **A hand-off that can edit is sent only after the owner says send, or yes to its spoken question.** Read-only
-   hand-offs may send themselves after the `autoSendReadOnly` countdown. The exact prompt, folder and mode are always
+   hand-offs a model asked for may send themselves after the `autoSendReadOnly` countdown; one code made from his own
+   words (round 4, E6d, `piframe.mjs`) never does, whatever its mode, on any route. The exact prompt, folder and mode are always
    shown first. Heard hands-free (in an answer window), "send" or "send it" sends one that can edit; a yes from the yes
    family sends it only when the bubble was on screen before its question was said, the question was said in full
    (not cut, and not company's neutral line), the yes was heard inside that window from the words themselves (not the
@@ -163,7 +164,10 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    from `registry.npmjs.org` at a Claude sign-in, when it isn't on the Mac yet, allowed only while that download
    runs, after the owner's yes to a bubble naming the host (`netguard.allowDownload`); it is checked against gg-core's
    pinned SHA-512 and gets a ledger line. **Not covered, and said so:** the claude program and pi, which are separate programs
-   with their own connections (pi talks to the provider in its own settings; for the claude program, its machine-wide
+   with their own connections (pi talks to the provider in its own settings — except in private mode, where Roamies
+   starts pi for that one run with the local model named in `settings/pi.json` and a sandbox that allows it no
+   outbound connection but that model's loopback address, and with every provider key taken out of its environment,
+   and refuses pi in private mode when no such model is set or the sandbox is off; for the claude program, its machine-wide
    policy file, `/Library/Application Support/ClaudeCode/managed-settings.json`, from which Roamies reads only four
    values, `env.ANTHROPIC_BASE_URL` and the switches `env.CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and
    `CLAUDE_CODE_USE_FOUNDRY`, only at the self-check, to warn if one is set, and keeps and logs nothing else of that
@@ -181,7 +185,8 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | --- | --- |
 | `showcase/tauri/sidecar/` | The Node.js sidecar: the agent, its tools and prompts. Most work happens here. |
 | `showcase/tauri/sidecar/sidekick.mjs` | Main sidecar file: prompts, turn handling, menu, voice wiring. Upstream's, with marked edits. |
-| `showcase/tauri/sidecar/pi.mjs` | Ours. Hand-off to pi, Send approval, background job, records, settings loader, `gateTools`. |
+| `showcase/tauri/sidecar/pi.mjs` | Ours. Hand-off to pi, Send approval, background job, records, settings loader, `gateTools`. Round 4, E6d: `privateRun`, the private-mode run (Roamies' own agent directory, the local model for that one run, his resources by path, the allowlisted environment) and the sandbox's `privatePort`. |
+| `showcase/tauri/sidecar/piframe.mjs` | Ours (round 4, E6d). The ask for pi, found by code in his own words, on every route: the frames, the task word for word, the mode's verb list, and the question when the frame names nothing. No tool, and no line in the local model's prompt. |
 | `showcase/tauri/sidecar/leftovers.mjs` | Ours. The extension pi is given for a hand-off that can edit, its record, and ending the process groups it records when pi stops. |
 | `showcase/tauri/sidecar/notes.mjs` | Ours. The Obsidian vault tools, the vault's one writer (`createVault`), the task pages (`createTaskPages`), and feature 14's note edits (`edit_note`, `undo_note_edit`, the previous versions). |
 | `showcase/tauri/sidecar/files.mjs` | Ours. Feature 14: Roamies' own file reading (`read_file`, `list_files`, `find_files`, `search_files`): where, when, the contents rule, all in code; nothing written, no program started. |

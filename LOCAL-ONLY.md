@@ -26,13 +26,26 @@ or named an app) is a rule in its instructions, which the model follows but the 
 
 ## Handing a task to pi
 
-1. You ask Roamies for something that needs a file ("ask pi to explain segment.py").
+1. You ask Roamies for something that needs a file ("ask pi to explain segment.py"). The words "ask pi to …", "have
+   pi …", "get pi to …", "hand this to pi: …", "can pi …" and "pi, …" are read by code, so the hand-off is the same
+   on Claude's route, the local one and Venice's, and what you said after the frame is the task, word for word
+   (round 4, E6d). When the frame names nothing ("ask pi to do that"), nothing is handed off: on Claude's route the
+   request goes to the model as before, and on the other two Roamies asks "What exactly should I ask pi?" and takes
+   your next sentence as the task.
 2. A bubble shows exactly what will be sent, the folder, and the mode, with **Send** and **Don't send**. With spoken
    replies on, it is said too, briefly: what it is and the prompt's first sentence ("For pi, with editing allowed.
    Rename the helper in util.py. The rest is on screen. Say send to send it."). The whole prompt is in the bubble.
-3. A task that can edit is sent only when you click Send, press Y, or say "send". A read-only task goes by itself
-   after a few seconds (`autoSendReadOnly`), so you only act to stop it: click Don't send, or say "no". Starting to
-   talk stops the countdown for good: from then on it is sent only by "send" or a click.
+3. A task that can edit is sent only when you click Send, press Y, or say "send". A read-only task the model asked
+   for goes by itself after a few seconds (`autoSendReadOnly`), so you only act to stop it: click Don't send, or say "no". Starting to
+   talk stops the countdown for good: from then on it is sent only by "send" or a click. A hand-off code made from
+   your own words never counts down, whatever its mode: it waits for Send.
+
+   In private mode pi runs on the local model named under `private` in `pi.json` (`{ "address":
+   "http://127.0.0.1:8080/v1", "name": "gemma-4-e4b" }`), started for that one run with an agent directory of
+   Roamies' own and your own skills, extensions and prompt templates passed by path; your `~/.pi` is never read or
+   changed. The bubble names the model and it is said aloud. The run is sandboxed to that one address and its
+   environment holds no provider key. With nothing under `private`, an address that isn't on 127.0.0.1, or the
+   sandbox off, pi is refused in private mode in one line.
    What you say while the bubble is open is for the bubble. It is sent only when what you said is nothing but send
    words: one alone, repeated or combined ("yes, send it", "ok go ahead"), with "please" if you like. It is declined
    only when what you said is nothing but don't-send words ("no", "don't send it", "cancel", "stop", "never mind"),
@@ -257,7 +270,7 @@ isn't there means its settings take their defaults (copy one from `~/Roamies/ref
 | `listening.json` | talkKeys, shortcuts, autoListenQuestions, muteWhileTalking, standDown, company |
 | `day.json` | calendar, routines, briefings, briefingWords, vault, dailyFolder, layingOut, welcomeBack, selfCheck |
 | `privacy.json` | masking, mask, neverLook, files, fileContents, findAnywhere, findDrives, findLeaveOut, allowActions, understanding, missionControl |
-| `pi.json` | project, projects, pi, maxMinutes, keepLogsDays, autoSendReadOnly, editYesByVoice, progressSeconds, piUpdates, piUpdatesOwnWork, piWatch, sandbox, readOnly, toolFolders, toolFoldersOff, docker |
+| `pi.json` | project, projects, pi, private, maxMinutes, keepLogsDays, autoSendReadOnly, editYesByVoice, progressSeconds, piUpdates, piUpdatesOwnWork, piWatch, sandbox, readOnly, toolFolders, toolFoldersOff, docker |
 | `models.json` | models, claude, local, tools, venice |
 | `limits.json` | limits |
 | `measuring.json` | measurePageRebuild, measureRequests |

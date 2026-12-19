@@ -46,8 +46,10 @@ assert.equal(a.before('claude'), '');
 
 // ---- what the local model can't do, refused by code
 for (const t of ['What is on my screen?', 'Take a screenshot', 'Draw a diagram of the cell cycle', 'Click the send button', 'Type this into Mail']) assert.match(cantLocally(t), /^That needs Claude: .+ can't be done with the local model\. Nothing was sent\.$/, t);
-// Round 4, E6c (BROKEN 27): pi has its own line, saying what pi is and how to switch (test/e6c.test.mjs)
-assert.match(cantLocally('Ask pi to fix the tests'), /^pi writes and runs code for you, and it works on Claude's route only, not with the local model\. Say "use Claude" and ask again\. Nothing was sent\.$/);
+// Round 4, E6d: a hand-off to pi is refused nowhere now (code makes it on every route); pi talk that is no hand-off
+// still gets its own line, saying what pi is and how to hand it something (test/e6d.test.mjs).
+assert.equal(cantLocally('Ask pi to fix the tests'), '');
+assert.match(cantLocally('What is pi?'), /^pi writes and runs code for you/);
 for (const t of ['Remind me at 5 to call home', 'What is on my calendar today?', 'Note down that the pie chart is wrong', 'Add a to-do: email Pia']) assert.equal(cantLocally(t), '', t);
 // Mission Control's new look, addition (a) (the owner, 2026-12-09): a line saying who answers names the model and where it runs
 {

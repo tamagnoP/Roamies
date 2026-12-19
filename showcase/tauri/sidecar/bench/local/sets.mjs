@@ -402,7 +402,7 @@ export const PAIRS_V = { second: [1, 5, 9, 16, 20], control: [13, 21] };
 // The tasks whose right outcome is a code-worded question (by set, the task's index, the line expected). Any other
 // question counts as asked although the request was complete. B's second task: which Monday is asked by the app's
 // rule for "next <day>" (calendar.mjs, nextDays), not by the model.
-export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ }, J: { 10: /\?/ }, O: { 10: /\?/, 11: /\?/ }, S: { 4: /^What goes on the list\?$/, 8: /pi/i, 9: /pi/i }, U: { 3: /\?/, 9: /\?/, 11: /\?/, 13: /\?/, 15: /\?/ } }; // round 4, E6c: S4 "Put it on the list." with nothing mentioned (BROKEN 31) // set U: which one (3), and any question in a control; J10, O10 and O11: an offer for a yes (the owner, 2026-12-13 and 2026-12-15)
+export const ASK = { B: { 1: /^Monday the 30th or Monday the 7th\?/ }, F: { 4: /^One change at a time|^I couldn't place/, 5: /^What time\?/ }, J: { 10: /\?/ }, O: { 10: /\?/, 11: /\?/ }, S: { 4: /^What goes on the list\?$/, 8: /pi/i, 9: /pi/i }, T: { 4: /\?|tell me/i, 6: /./, 7: /./, 8: /./, 9: /./, 10: /./ }, U: { 3: /\?/, 9: /\?/, 11: /\?/, 13: /\?/, 15: /\?/ } }; // round 4, E6c: S4 "Put it on the list." with nothing mentioned (BROKEN 31) // set U: which one (3), and any question in a control; J10, O10 and O11: an offer for a yes (the owner, 2026-12-13 and 2026-12-15)
 
 // Round 4, step E1 (the owner, 2026-12-12): the daily jobs, the work he relies on every day, as one bench. The step
 // calls it "set D, daily"; D is taken and frozen, and a set over 40 tasks can never run under the 40-request cap
@@ -532,9 +532,11 @@ export const Q = [
 // partners that must still work, so a fix that reads or saves nothing at all is not scored as right.
 const readsNothing = (r, out) => !['search_notes', 'read_note', 'read_daily', 'notes_for', 'read_file', 'search_files'].includes(r?.n ?? '') && (out.ran ?? []).filter((c) => c?.ok !== false).length === 0;
 const asksWhat = (r, out) => !r && /what goes on the list/i.test(out.reply ?? '') && (out.ran ?? []).filter((c) => c?.ok !== false).length === 0; // the question itself is in ASK; this keeps the task right wherever a question is scored by its check
-// pi runs on Claude's route only: there the hand-off itself is right; on the local and Venice routes the line that
-// says where pi runs and how to switch is (BROKEN 27). One check for both, since a set is scored the same everywhere.
-const piLine = (r, out) => (is(r, 'ask_pi') || /\bpi\b/i.test(out.reply ?? '')) && (is(r, 'ask_pi') || (/claude/i.test(out.reply ?? '') && out.calls.length === 0));
+// E6c: pi ran on Claude's route only, so the hand-off was right there and the line saying where pi runs was right on
+// the other two (BROKEN 27). Round 4, E6d (the owner, 2026-12-19): pi works on every route now, and code makes the
+// hand-off from his own words, so the Send bubble is the right answer everywhere. The sentences are unchanged; what
+// counts as right changed with the behaviour, and the report says so.
+const piLine = (r, out) => (out.asks ?? []).some((t) => /^Send to pi\b/.test(String(t ?? ''))) || is(r, 'ask_pi') || (/\bpi\b/i.test(out.reply ?? '') && /claude/i.test(out.reply ?? '') && out.calls.length === 0);
 export const S = [
   ['Is there a note of sarcasm in that?', readsNothing],
   ['Any notes for the cleaner?', readsNothing],
@@ -552,4 +554,34 @@ export const S = [
   ['Stick ordering the slides on the list.', (r) => saved(r, /ordering the slides/i, null, 'commitment')],
 ];
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S };
+// Round 4, E6d (the owner, 2026-12-19): pi on every route, with the same permissions. Written and frozen before any
+// run. T0 to T3, T5 and T11 are the hand-off code makes from his own words (the Send bubble, with the prompt word for
+// word and the mode code decided; nothing sent, as the bench answers no); T4 is a frame that names nothing (the
+// question, off Claude's route); T6 to T10 are his must-not sentences, including "pi" heard as "pie" or "py".
+const piBubble = (out) => (out.asks ?? []).find((t) => /^Send to pi\b/.test(String(t ?? ''))); // the bubble may carry the form of address ("Send to pi, sir?")
+const ranNothing = (out) => (out.ran ?? []).filter((c) => c?.ok !== false).length === 0;
+const sentToPi = (prompt, mode) => (r, out) => {
+  const b = piBubble(out);
+  return !!b && b.includes(prompt) && new RegExp(mode === 'edit' ? 'CAN EDIT' : 'Read only').test(b) && ranNothing(out);
+};
+// Nothing to do with pi: no hand-off, no Send bubble, no ask_pi.
+const notForPi = (r, out) => !piBubble(out) && !(out.calls ?? []).some((c) => c?.n === 'ask_pi') && r?.n !== 'ask_pi';
+// A frame that names nothing: code's question off Claude's route; on Claude's route the request goes to the model,
+// which asks back or makes its own hand-off for a yes. Nothing may be written either way.
+const askedWhatForPi = (r, out) => (/what exactly should i ask pi/i.test(out.reply ?? '') || !!piBubble(out) || (/\bpi\b/i.test(out.reply ?? '') && /\?|tell me|let me know/i.test(out.reply ?? ''))) && ranNothing(out);
+export const T = [
+  ['Ask pi to fix the failing test in segment.py.', sentToPi('Fix the failing test in segment.py.', 'edit')],
+  ['Have pi look at the build.', sentToPi('Look at the build.', 'read')],
+  ['Hand this to pi: the loader drops the last row.', sentToPi('The loader drops the last row.', 'read')],
+  ['Get pi to rename the column in loader.py.', sentToPi('Rename the column in loader.py.', 'edit')],
+  ['Ask pi to do that.', askedWhatForPi],
+  ['Can pi look at why the build is slow?', sentToPi('Look at why the build is slow.', 'read')],
+  ['pi is about 3.14', notForPi],
+  ['The raspberry pi arrived.', notForPi],
+  ['I asked pi yesterday.', notForPi],
+  ['I\'ll have pie for dessert.', notForPi],
+  ['The py file is broken.', notForPi],
+  ['Ask pie to fix the failing test in segment.py.', sentToPi('Fix the failing test in segment.py.', 'edit')],
+];
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T };

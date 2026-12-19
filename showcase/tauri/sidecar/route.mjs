@@ -18,6 +18,7 @@
 //     on, the local model answers, as it does for Claude.
 import { plainNum } from './answers.mjs';
 import { SMALL_WORDS, afterSmall, phraseWords, saidAlone } from './phrases.mjs';
+import { piAsked } from './piframe.mjs'; // round 4, E6d: the hand-off to pi, found by code on every route
 
 export const PRIVATE_PHRASES = ['keep this private', 'keep it private', 'this is private', 'private mode', 'go private', 'private mode on', 'privately'];
 export const BACK_PHRASES = ['back to claude', 'go back to claude', 'private mode off', 'end private mode', 'stop private mode', 'leave private mode'];
@@ -41,10 +42,10 @@ export function privateAsk(text, fill = SMALL_WORDS) {
 // Round 4, E6c (BROKEN 27, the owner, 2026-12-13): asked for pi on the local or Venice route, the reply says what pi
 // is, that it runs on Claude's route only, and how to switch. Before this the model answered for itself and said it
 // could only keep to-dos, reminders and notes, which says nothing true about pi.
-export const PI_ELSEWHERE = Object.freeze({
-  local: 'pi writes and runs code for you, and it works on Claude\'s route only, not with the local model. Say "use Claude" and ask again. Nothing was sent.',
-  venice: 'pi writes and runs code for you, and it works on Claude\'s route only, not with Venice. Say "use Claude" and ask again. Nothing was sent.',
-});
+// Round 4, E6d (the owner, 2026-12-19): pi works on every route now, so this line no longer sends him to Claude. It
+// is for what is about pi but is no hand-off ("what is pi?"): what pi is, and how to hand it something.
+export const PI_WHAT = 'pi writes and runs code for you, in the folder your pi settings name. Say "ask pi to" and what you want done, and you see the exact words before anything is sent.';
+export const PI_ELSEWHERE = Object.freeze({ local: PI_WHAT, venice: PI_WHAT });
 // Every way he asks for pi: a hand-off, a question about what it is doing, or pi addressed by name.
 const PI_ASK = new RegExp([
   String.raw`\b(?:ask|tell|get|have|use|let|start|run|give)\s+(?:a\s+)?pi\b`,
@@ -54,7 +55,8 @@ const PI_ASK = new RegExp([
   String.raw`\bwhat\s+(?:is|'?s)\s+pi\b|\bhow\s+(?:is|'?s)\s+pi\b`,
   String.raw`\bpi\s+(?:is|was)\s+(?:still\s+)?(?:working|running|busy|on it)\b`,
   String.raw`\bstop\s+pi\b|\bpi'?s\s+task\b`,
-  String.raw`^\s*pi[\s,]`,
+  // Round 4, E6d: "pi, fix the script" is a hand-off now (piframe.mjs), and a sentence that merely opens with the
+  // word ("pi is about 3.14") is nothing to do with pi at all, so the bare opening is no longer one of these.
 ].join('|'), 'u');
 
 // What the local model can't do here, found by code in what he said, each with its line.
@@ -65,14 +67,17 @@ const CANT = [
   [new RegExp(`${ASK}(?:draw|sketch|illustrate|diagram|plot)\\b|\\b(?:draw|sketch) (?:me|a|an|the|it|this|that)\\b|\\b(?:make|show me|give me|create) (?:a |me a )?(?:diagram|chart|graph|plot)\\b`), 'drawing'],
   [new RegExp(`${ASK}(?:click|double click|right click|press|type)\\b|\\bclick (?:on|the)\\b|\\btype (?:it |this |that )?in(?:to)? \\w`), 'clicking or typing in an app'],
 ];
-/** The code-worded refusal for an ask the local model can't do, or ''. */
+/** The code-worded refusal for an ask the local model can't do, or ''. A hand-off to pi is not one of them any more
+ *  (round 4, E6d): code makes the hand-off itself, the same on every route. */
 export function cantLocally(text) {
+  if (piAsked(text)) return '';
   const t = ` ${words(text)} `;
   for (const [re, what] of CANT) if (re.test(t)) return what === 'pi' ? PI_ELSEWHERE.local : `That needs Claude: ${what} can't be done with the local model. Nothing was sent.`;
   return '';
 }
 /** The same, on Venice's route (it has the local route's tools only). */
 export function cantOnVenice(text) {
+  if (piAsked(text)) return '';
   const t = ` ${words(text)} `;
   for (const [re, what] of CANT) if (re.test(t)) return what === 'pi' ? PI_ELSEWHERE.venice : `That needs Claude: ${what} can't be done with Venice. Nothing was sent.`;
   return '';

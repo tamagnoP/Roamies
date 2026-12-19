@@ -26,7 +26,7 @@ export const SETTINGS_FILES = {
   listening: ['talkKeys', 'shortcuts', 'autoListenQuestions', 'muteWhileTalking', 'standDown', 'company'],
   day: ['calendar', 'routines', 'briefings', 'briefingWords', 'vault', 'dailyFolder', 'layingOut', 'welcomeBack', 'selfCheck'],
   privacy: ['masking', 'mask', 'neverLook', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'findLeaveOut', 'allowActions', 'understanding', 'missionControl'],
-  pi: ['project', 'projects', 'pi', 'maxMinutes', 'keepLogsDays', 'autoSendReadOnly', 'editYesByVoice', 'progressSeconds', 'piUpdates', 'piUpdatesOwnWork', 'piWatch', 'sandbox', 'readOnly', 'toolFolders', 'toolFoldersOff', 'docker'],
+  pi: ['project', 'projects', 'pi', 'private', 'maxMinutes', 'keepLogsDays', 'autoSendReadOnly', 'editYesByVoice', 'progressSeconds', 'piUpdates', 'piUpdatesOwnWork', 'piWatch', 'sandbox', 'readOnly', 'toolFolders', 'toolFoldersOff', 'docker'],
   models: ['models', 'claude', 'local', 'tools', 'venice'],
   limits: ['limits'],
   measuring: ['measurePageRebuild', 'measureRequests'],

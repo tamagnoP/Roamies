@@ -65,6 +65,7 @@ import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: t
 import { modelLabel, modelOf } from './localserver.mjs'; // round 3, item 3, step 2: a local model written out in full
 import { GEMMA, RATE_TASKS, heldLine, rate, rateAsk, rateKey, ratedLine, ratingsFrom, withRating } from './rating.mjs'; // round 3, item 3, step 2: rating a local model
 import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, changeAloud, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
+import { editAsked, piAsked } from './piframe.mjs'; // round 4, E6d: the ask for pi, found by code on every route
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, localNeeded, named, privateAsk as privatePhrase, privateOnLine, routeFor } from './route.mjs'; // feature 23, stage 4 // round 4, E6c: the local model's process follows what is needed, and the private line says what waking it costs
 import { SP, TOOLS as TOOLS_SETTING, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
@@ -2400,6 +2401,26 @@ async function askWhich(w, target, byVoice, said = '') {
 // Follow-ups (the owner, 2026-12-09, item 2): an exchange code answered before the route goes into the history of the
 // route answering now, as his words and code's own line (the local route while private mode is on or the local model is
 // chosen; Venice's, private titles replaced, while a Venice model is chosen). Claude keeps its note (codeNote).
+// Round 4, E6d: code asked what to ask pi ("What exactly should I ask pi?"); his next request, within this time, is
+// the task itself. Nothing is sent meanwhile, and nothing is kept beyond it.
+let piWaiting = 0;
+const PI_ANSWER_MS = 5 * 60_000;
+/** The hand-off code makes from his own words, on any route: pi's own checks, bubble and guarantees (pi.mjs). */
+async function piByCode({ prompt, mode }, said, byVoice, priv, route) {
+  logLine('pi_by_code', { mode, route, private: !!priv, chars: prompt.length });
+  if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
+  try {
+    const r = await pi.handoff({ text: prompt, mode, privateMode: !!priv, task: prompt });
+    if (r?.ok) { const line = `Sent to pi, ${r.mode === 'edit' ? 'with editing allowed' : 'read only'}.`; codeExchange(said, line); aloud(line, 'happy'); return; }
+    const line = 'Nothing went to pi.';
+    codeExchange(said, line); aloud(line, 'happy');
+  } catch (e) {
+    if (e?.name === 'Unanswered') return; // the bubble is kept and asked again (guarantee 3)
+    const line = String(e?.message ?? 'pi could not be asked.');
+    logLine('pi_by_code_refused', { chars: line.length });
+    codeExchange(said, line); aloud(line, 'concerned');
+  }
+}
 function codeExchange(said, line) {
   try {
     if (!String(said ?? '').trim() || !String(line ?? '').trim()) return;
@@ -3519,6 +3540,29 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   if (route === 'none') { logLine('private_unsent', {}); aloud('Private: the local model is off (local.address), so nothing was sent anywhere.', 'concerned'); flow.settle(); return; }
   if (route === 'skip' && briefing) return localBriefing(briefing, byVoice); // answer 9: worded by the local model
   if (route === 'skip') { logLine('local_system_skipped', { kind }); return; } // an instruction for Claude while it isn't used: not sent
+  // Round 4, E6d (the owner, 2026-12-19): an ask for pi, found by code in his own words (piframe.mjs), the same on
+  // all three routes. The hand-off is the tool's own: the same Send bubble, the same guarantees, and no countdown.
+  // A frame that names nothing is no hand-off: on Claude's route the request goes to the model as before; on the
+  // other two code asks what to ask pi, and his next request is the task.
+  if (ownAsk && !briefing && kind === 'request' && !image && ['local', 'venice', 'claude'].includes(route)) {
+    const found = piAsked(text);
+    const waited = piWaiting && Date.now() - piWaiting < PI_ANSWER_MS && !found ? text : '';
+    if (found?.prompt || waited) {
+      piWaiting = 0;
+      const p = found?.prompt ? found : { prompt: waited.trim(), mode: editAsked(waited) ? 'edit' : 'read' };
+      codeUsed('pi_by_code');
+      await piByCode(p, text, byVoice, priv, route);
+      flow.settle();
+      return;
+    }
+    if (found?.ask && route !== 'claude') {
+      piWaiting = Date.now();
+      logLine('pi_by_code', { asked: true, route });
+      codeExchange(text, found.ask); aloud(found.ask, 'happy'); flow.settle();
+      return;
+    }
+    if (found?.ask) piWaiting = 0; // Claude's route: the request goes to the model, as it does today
+  }
   appWords = ownAsk && !briefing && kind === 'request' && !String(text).startsWith('(') ? text : ''; // guarantee 2 (the owner, 2026-12-10): installed apps' names only for his own request
   const named1 = ownAsk ? takeNameNote(text) : null, namedLine = named1 && !briefing && kind === 'request' ? named1.line : null, namedOne = namedLine ? named1.one : null; // the follow-ups' review, item 1
   if (route === 'local') { watchdog.route(reqNow, 'local'); return localPrompt(text, byVoice, priv ? 'private' : mine && !offlineNow() ? 'chosen' : ven ? 'venice-offline' : 'offline', priv, namedLine, namedOne); }
