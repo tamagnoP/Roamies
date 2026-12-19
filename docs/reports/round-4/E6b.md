@@ -59,7 +59,7 @@ before anything was measured.
 |---|---|---|
 | Local (Gemma 4 E4B) | **12 of 12** | 3 of 3 |
 | Claude (Opus 5.5, real) | **12 of 12** | 3 of 3 (2 requests a run: ten tasks need no model) |
-| Venice | his own run: `bash showcase/tauri/sidecar/bench/venice-daily.sh Q` | — |
+| Venice (his own run, 20261219-1023) | **12 of 12** | 3 of 3 (three requests a run) |
 
 Nothing worse, local model, every set before and after (`bench/compare.mjs`):
 
@@ -74,6 +74,8 @@ change, `bench/compare.mjs`: "tasks that changed: none"), K **20 of 21** (the mi
 **14 of 15** (the miss is 33).
 
 `npm run test:all` green three times in a row.
+
+All three routes read 12 of 12, three runs out of three. He accepted the step on 2026-12-19.
 
 Bench outputs: `~/Documents/roamies-reports/e6b-local/`, `~/Documents/roamies-reports/e6b-claude/`.
 

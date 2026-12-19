@@ -338,6 +338,8 @@ The way of working from 2026-12-03 (the owner's decision; rounds replace the tes
   report, in `~/Documents/roamies-reports`, with the real clock time in its name. Stop and ask earlier only when
   something in the plan doesn't hold, or a guarantee would change.
 - **One commit per coherent change**, with a plain message saying what changed. Push the feature's branch.
+- **Every step ends pushed** (the owner, 2026-12-19). A step is not finished until its branch is on GitHub: push it,
+  then say "pushed" with the commit `origin/<branch>` points to as the last line of the reply.
 - **Into `next`:** when the feature is finished, `test:all` has passed, and the owner has said its review is
   accepted, merge its branch into `next` (a fast-forward when it can be) and push `next`.
 - **Into `local-only`:** nothing, until the owner says a round's live test has passed. Then `next` is

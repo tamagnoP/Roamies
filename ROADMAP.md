@@ -3617,6 +3617,11 @@ Decided by the owner on 2026-11-21, after the differences between the checklist 
   ("Tagged \"Budget review\" as urgent. It had: finance."); a private to-do's tags and project never reach Claude or
   Venice, as its title never does. `change_task` and `add_to_project` (`calendar.mjs`), the words in `checks.mjs`
   (`taskAsked`), the matching and the lines in `appread.mjs`; set Q and `docs/DAILY-JOBS.md` 2.17 to 2.21.
+- **2026-12-19, E6b accepted** (`750e2f6`, on `origin/round-2`). Set Q reads 12 of 12 on all three routes, three runs
+  out of three: the local model, Opus 5.5 (two requests a run — ten of the twelve need no model) and his own Venice
+  run 20261219-1023 (three requests a run). Nothing worse anywhere; `test:all` green three times in a row.
+  Report: `docs/reports/round-4/E6b.md`. From now on each step ends by saying "pushed" with the commit
+  `origin/round-2` points to (his word of 2026-12-19: E6b sat unpushed until he asked).
 
 ## 6. Still to test
 
