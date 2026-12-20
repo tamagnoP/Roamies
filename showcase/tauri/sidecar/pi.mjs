@@ -32,6 +32,7 @@ import { QUEUE_ORDER, WAITING_PHRASES, WHY } from './quiet.mjs'; // feature 31: 
 import { CHECK_AGAIN_TIMES, DONE_WORDS as CHECK_DONE_WORDS, NOT_YET_WORDS, SKIP_BEFORE_START_MINUTES, STILL_WORDS } from './checkin.mjs'; // feature 25: shown in the reference files
 import { samePair, writeChords } from './platform.mjs'; // queue item 5: the shortcuts in settings/listening.json
 import { MOVED, STRICT } from './switches.mjs';
+import { isRunnableName } from './safety.mjs'; // MINI-1, M2: a runnable name is never an app name
 import { SHOW_CHOICES as LAYING_CHOICES, SKIP_WHY as LAYING_SKIPS } from './layingout.mjs'; // feature 45: shown in the reference files
 import { FORGET_WORDS, KEEP_DAYS as FACT_KEEP_DAYS, LIST_AGAIN_DAYS, STALE_DAYS, STATE_WORDS, TEST_WORDS, WHY as FACT_WHY } from './facts.mjs'; // the owner's second queue, item 3: shown in the reference files
 import { RETURN_IDLE_SECONDS, SETTLE_SECONDS, SKIP_WHY as WELCOME_SKIPS } from './welcome.mjs'; // feature 43: shown in the reference files
@@ -1870,10 +1871,11 @@ export function codeReference() {
 /** Where the reference files is. */
 export const referenceFile = (home) => placesOf(home).reference;
 
-// What the open tool may be given: an app's name. Not a link, a web address, or a file or folder path.
+// What the open tool may be given: an app's name. Not a link, a web address, a file or folder path, or a name ending
+// in a runnable extension.
 export const isAppName = (target) => {
   const t = String(target ?? '').trim();
-  if (!t || /^[~/.\\]/.test(t) || /^[a-z]:[\\/]/i.test(t) || /^[a-z][a-z0-9+.-]*:/i.test(t)) return false;
+  if (!t || isRunnableName(t) || /^[~/.\\]/.test(t) || /^[a-z]:[\\/]/i.test(t) || /^[a-z][a-z0-9+.-]*:/i.test(t)) return false;
   if (/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$/i.test(t) && !/\.app$/i.test(t)) return false; // example.com
   return !/[/\\]/.test(t);
 };

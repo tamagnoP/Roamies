@@ -1,6 +1,6 @@
 // The safety rules: what runs on its own, what needs a yes, what never runs. Run: npm test
 import assert from 'node:assert/strict';
-import { ASK, BLOCK, SAFE, checkDrawAction, checkLink, checkOpen, checkRead, checkReveal, checkUrl, checkWrite, classifyCommand, isPrivateAddress, isYes, splitCommand } from '../safety.mjs';
+import { ASK, BLOCK, SAFE, checkDrawAction, checkLink, checkOpen, checkRead, checkReveal, checkUrl, checkWrite, classifyCommand, isPrivateAddress, isRunnableName, isYes, splitCommand } from '../safety.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
@@ -90,6 +90,22 @@ cases('open', (t) => checkOpen(t, HOME), [
 ]);
 
 assert.equal(checkOpen('~/tools/runme', HOME, { executable: true }).level, BLOCK, 'executable files without an extension');
+// MINI-1, M2 (BROKEN M3): the original's longer list of runnable kinds, on paths; and a name ending in one is never an
+// app name, on every platform (open by name: "My Script.bat" would reach PowerShell's Start-Process on Windows)
+for (const ext of ['msi', 'msix', 'appx', 'appxbundle', 'vbs', 'vbe', 'wsf', 'wsh', 'hta', 'scr', 'cpl', 'lnk', 'reg', 'msc', 'pif', 'jse', 'psm1', 'fileloc', 'webloc', 'inetloc']) {
+  assert.equal(checkOpen(`~/Downloads/x.${ext}`, HOME).level, BLOCK, `.${ext} on a path`);
+  assert.equal(checkOpen(`Setup File.${ext}`, HOME).level, BLOCK, `.${ext} as a name`);
+  assert.ok(isRunnableName(`Setup File.${ext}`), `.${ext} is runnable`);
+}
+for (const t of ['My Script.bat', 'Setup File.msi', 'run.ps1', 'Installer.pkg', 'Thing.dmg', 'Tool.AppImage', 'launch.desktop', 'FOO.EXE', 'a.command', 'Helper.jar', 'my script.sh ']) {
+  assert.equal(checkOpen(t, HOME).level, BLOCK, `${t} as a name`);
+  assert.ok(isRunnableName(t), t);
+}
+for (const t of ['Safari', 'Notes.app', 'Notes.APP', 'Final Cut Pro', 'Visual Studio Code', 'draw.io', 'Paint.NET', 'Files']) {
+  assert.equal(checkOpen(t, HOME).level, SAFE, `${t} as a name`);
+  assert.ok(!isRunnableName(t), t);
+}
+assert.equal(checkOpen('/Applications/Safari.app', HOME).level, SAFE, 'an app where apps live still opens');
 assert.equal(checkOpen('~/Documents', HOME).level, SAFE, 'folders open');
 
 cases('link', checkLink, [

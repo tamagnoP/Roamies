@@ -431,7 +431,10 @@ export function classifyCommand(cmd, home, { exists } = {}) {
 
 // ---------- opening things and fetching pages ----------
 
-const RUNNABLE = /\.(app|command|sh|bash|zsh|tool|terminal|scpt|scptd|applescript|workflow|action|pkg|mpkg|dmg|jar|py|rb|pl|js|mjs|exe|bat|cmd|ps1|shortcut|mobileconfig|kext|plugin|prefPane|saver|desktop|appimage|deb|rpm|run|flatpakref|flatpak|snap)\/?$/i;
+const RUNNABLE = /\.(app|command|sh|bash|zsh|tool|terminal|scpt|scptd|applescript|workflow|action|pkg|mpkg|dmg|jar|py|rb|pl|js|mjs|exe|bat|cmd|ps1|shortcut|mobileconfig|kext|plugin|prefPane|saver|desktop|appimage|deb|rpm|run|flatpakref|flatpak|snap|msi|msix|appx|appxbundle|vbs|vbe|wsf|wsh|hta|scr|cpl|lnk|reg|msc|pif|jse|psm1|fileloc|webloc|inetloc)\/?$/i;
+/** MINI-1, M2: a name ending in a runnable extension is never an app name, on every platform. An app by its bundle
+ *  name ("Notes.app") is one. */
+export const isRunnableName = (name) => { const t = String(name ?? '').trim(); return RUNNABLE.test(t) && !/\.app$/i.test(t); };
 // Where installed apps live: opening one there just starts it. Linux lists them as .desktop files.
 const APP_DIRS = ['/Applications/', '/System/Applications/', '/System/Library/CoreServices/', '/usr/share/applications/', '/usr/local/share/applications/', '/var/lib/flatpak/exports/share/applications/', '/var/lib/snapd/desktop/applications/'];
 
@@ -455,6 +458,7 @@ export function checkOpen(target, home, { executable = false } = {}) {
     return verdict(SAFE);
   }
   if (/[/\\]|\.\./.test(t)) return verdict(BLOCK, `"${t}" isn't an app name.`);
+  if (isRunnableName(t)) return verdict(BLOCK, `"${t}" is a script, installer or shortcut that would run, not an app name, so I won't open it.`);
   return verdict(SAFE);
 }
 

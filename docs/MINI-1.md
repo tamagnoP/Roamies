@@ -62,7 +62,7 @@ Stop: chat reviews first.
 
 ### M2. The safety fixes
 
-Status: open, third in the owner's order of 2026-12-20: a name ending in a runnable extension is never an app name (`isAppName` and `RUNNABLE`, the original's longer list), on every platform, nothing Windows-only (Windows goes in round 5, which closes BROKEN M3); and the test for two yes/no questions at once, built only if it fails.
+Status: waiting (2026-12-20), report `docs/reports/mini/M2.md`. A name ending in a runnable extension is never an app name, on every platform (the original's longer list): done. The test for two yes/no questions at once fails on our code (BROKEN M8); the fix waits for the owner's choice of order. Was: open, third in the owner's order of 2026-12-20: a name ending in a runnable extension is never an app name (`isAppName` and `RUNNABLE`, the original's longer list), on every platform, nothing Windows-only (Windows goes in round 5, which closes BROKEN M3); and the test for two yes/no questions at once, built only if it fails.
 
 Build what M1 found for group 1, each fix with a test that fails on our code as it is and passes after. Where the original closed a hole we do not have, say so and build nothing. No guarantee is loosened; if one has to be reworded to stay true, stop first.
 
