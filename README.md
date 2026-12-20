@@ -3,10 +3,6 @@
 </p>
 
 <p align="center">
-  <img src="docs/art/hero.gif" alt="Roamies: JARVIS, a glowing globe of LED dots, ripples as it says &quot;At your service.&quot; beside a mouse cursor, while Roamie, Anime Girl, Sarah and Adrian wave and hop on either side">
-</p>
-
-<p align="center">
   <strong>A little buddy that lives on your screen and keeps you on track.</strong>
 </p>
 
@@ -49,18 +45,10 @@ voice, keeps track of what you said you'd do and nudges you when it's due.
 
 ## JARVIS shows you how
 
-<p align="center">
-  <img src="docs/art/jarvis-shows-you-how.gif" alt="Asked &quot;How do I export this as an MP4?&quot;, JARVIS turns into its reticle cursor, rings the Format menu, then MP4, then the Export button in a video editor, waiting for each click while a caption reads each step">
-</p>
-
 Ask how to do something in any app. JARVIS turns into its cursor, rings the exact button on your real screen,
 says the step out loud and waits for your click before showing the next one.
 
 ## JARVIS explains anything
-
-<p align="center">
-  <img src="docs/art/jarvis-explains.gif" alt="Asked how black holes work while reading Wikipedia, JARVIS draws an answer card tied to the page, a turning 3D black hole with its glowing disk, underlines the key sentence and adds a discovery timeline">
-</p>
 
 Ask about whatever you're looking at. JARVIS sketches the answer right beside it while it talks: cards, graphs,
 timelines, photos, molecules and turning 3D models, all in its own glowing ink. Ask it to change any part, or
