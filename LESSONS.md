@@ -539,3 +539,16 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   check itself fails.
 - **Made impossible (his word, 2026-12-20):** a lesson was not enough. Every Venice entry point now refuses to start
   without his Terminal, before the key is read (`bench/owneronly.mjs`, `test/owneronly.test.mjs`).
+
+## No commit carries the owner's real address (round 5, T2, 2026-12-20)
+
+- **What went wrong:** git's global `user.email` on this Mac was the owner's private address, so every commit made
+  here carried it: 631 of his commits on `round-2`, pushed to a public repository. No step ever looked at the address
+  a commit would carry.
+- **Why:** git's own setting was taken as given. Hiding the address on GitHub's side covers only commits made on the
+  website, not commits made on this Mac.
+- **Do differently:** before the first commit of a session, check that `git config user.email` in the repository is
+  his GitHub no-reply address (`…@users.noreply.github.com`), that no repository, worktree or environment setting
+  overrides it, and that `git var GIT_AUTHOR_IDENT` and `GIT_COMMITTER_IDENT` both give it. If not, stop and tell
+  him; commit nothing. Never print the address itself. The commits already pushed are rewritten for the clean main
+  branch only, in T5, as a plan he says yes to first, and the original author's commits keep his address.

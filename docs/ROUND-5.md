@@ -95,6 +95,7 @@ Status: open. Needs T4 merged.
 2. The merged branches, listed, and removed from the owner's fork only after his yes to the list. Never a branch of the original project.
 3. Short current documents: what Ladoa does today; what is decided; how to install; how to work on it. The long history (`LOCAL-ONLY.md`, `ROADMAP.md`, the round reports) moved to an archive folder, nothing deleted.
 4. `CLAUDE.md` keeps every guarantee word for word.
+5. The one clean main branch is built so that none of the owner's commits carries his real address; the original author's commits keep his. Shown to the owner as a plan first.
 
 Stop: owner's yes for the lists, then chat reviews first.
 
