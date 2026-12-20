@@ -13,7 +13,8 @@
 # hour. 15 runs a side, so at most 1,200 requests in all; far fewer in practice, as code answers many tasks.
 # The key is read from the Keychain through the installed app's helper (secret-get venice), never printed or written;
 # the list of models is read once per run, then only POST /api/v1/chat/completions to api.venice.ai. Each commit is
-# taken into a temporary folder, removed at the end. At the end: bench/compare.mjs, task by task.
+# taken into a temporary folder, removed at the end. At the end: bench/compare.mjs, task by task. A before commit
+# that lacks a file the after commit's bench imports is said, and nothing is run (bench/needs.mjs).
 set -u
 REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
 BEFORE=${1:-}; AFTER=${2:-}
@@ -29,6 +30,20 @@ for pair in "$TB:$B" "$TA:$A"; do
   ln -s "$REPO/showcase/tauri/sidecar/node_modules" "${pair%%:*}/showcase/tauri/sidecar/node_modules"
 done
 rm -rf "$TB/showcase/tauri/sidecar/bench" && cp -R "$TA/showcase/tauri/sidecar/bench" "$TB/showcase/tauri/sidecar/bench" || exit 1
+# The owner, 2026-12-20: a before commit older than a file the after commit's bench imports would fail every run on
+# its side. Say which files and stop before anything is run. The before commit is the one of the last Venice run on
+# these sets. The check is this script's own (needs.mjs beside it), so it doesn't depend on the after commit having
+# it; and a check that could not run stops the script too, never taken as "nothing missing".
+LACK=$(node "$(cd "$(dirname "$0")" && pwd)/needs.mjs" "$TB/showcase/tauri/sidecar" 2>/dev/null); NEEDS=$?
+if [ $NEEDS -ne 0 ] && { [ $NEEDS -ne 3 ] || [ -z "$LACK" ]; }; then
+  echo "The check of the before commit's files could not run (bench/needs.mjs, exit $NEEDS). Nothing was run."
+  exit 2
+fi
+if [ $NEEDS -eq 3 ]; then
+  echo "before: $B has no $(echo $LACK | sed 's/ /, /g'), which $A's bench imports, so every run on that side would fail."
+  echo "Give as the before commit the one of the last Venice run on these sets. Nothing was run."
+  exit 2
+fi
 mkdir -p "$OUT/before" "$OUT/after"
 echo "before: $B, after: $A (both with $A's bench); model qwen-4-35b-a3b, named by MODEL; outputs in $OUT"
 echo "set R: not run (Venice is not given its tools)"

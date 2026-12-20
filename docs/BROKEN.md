@@ -104,3 +104,7 @@ taken as a hand-off), both open and not to be fixed now, by his word.
 Round 4, E7 (2026-12-20) added no entry. The daily sets J, K, O, P, Q, S and T, three runs on each route: 96 of 96 on
 the local model, 94 of 96 on Opus 5.5 (K10 is entry 32, O4 is entry 14). Eight entries stay open and are named to him
 in `docs/reports/round-4/E7.md` with the reason: **1**, **2**, **14**, **32**, **33**, **35**, **36**, **37**.
+His Venice run of the daily sets the same day (20261220-1457, three runs) reads **95 of 96**; the one miss is O14,
+entry 33, right in 1 run of 3. On his full Venice bench, L2 and Y1 went from right to wrong against 17 December:
+the request sent is the same byte for byte on both commits and the same answer gives the same outcome on both, so it
+is the model varying, not an entry here.
