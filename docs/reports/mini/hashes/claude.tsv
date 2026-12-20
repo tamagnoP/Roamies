@@ -1,0 +1,3 @@
+file	bytes	sha256	note
+claude-agent-sdk-darwin-arm64-0.3.318.tgz	145803517	sha512-AWoXeDXzAMD3RaA21lWuHvCrKd8xmbTTmKjovninn4j07jheoVSMzFbCFjpp4kk5TdhT36JtWPkAxvjNMbcO8w== (SRI)	the tarball in ~/.npm, equal to gg-core 5.95.0 manifest pin and to the lockfile
+claude (2.1.318)	319598464	677a2ea7bf576cedd20e191d973914ed8a41796f53a63b1923381ddc4d5b5e7d	from that tarball, copied to ~/Documents/roamies-bench/claude-code/2.1.318/claude
