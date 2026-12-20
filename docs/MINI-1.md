@@ -43,7 +43,7 @@ All rules in `CLAUDE.md` and `LESSONS.md` hold. The ones most often at stake her
 
 ### M1. What the original changed, read against our code (plan only)
 
-Status: open. Needs the mini's set-up report accepted.
+Status: done 2026-12-20 (`e490528`), report `docs/reports/mini/M1.md`. Chat reviews first.
 
 Read the original's commits since 2026-11-11 (183 of them at 2026-12-13, version 0.1.63). For each of the six groups below, say: what the original changed and why; whether our code still has the same fault or lacks the same thing (name the file and lines); what the fix would be here, on all three routes; which of our files it would touch; and whether a guarantee is in its path.
 
