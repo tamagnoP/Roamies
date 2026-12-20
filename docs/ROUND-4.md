@@ -327,7 +327,9 @@ runs each: local 96 of 96, Opus 5.5 94 of 96 (K10 = BROKEN 32, O4 = BROKEN 14). 
 three runs, no task changed; Claude 208 of 219 as in E6, no task changed, Q, S, T 36 of 36. Venice, his runs of
 2026-12-20: daily sets 95 of 96 (O14 = BROKEN 33, 1 of 3); full bench 152 of 159 against 154 on 17 December, L2 and
 Y1 the model varying (same request on both commits). The baseline `3b22935` I gave was wrong (right: `cc7c9ec`);
-`venice-all.sh` now stops when the before commit lacks a file the bench imports. Eight entries of `docs/BROKEN.md` stay open,
+`venice-all.sh` now stops when the before commit lacks a file the bench imports. 84 counted Venice requests (and
+1 to about 10 in set L) were made with his key without his asking; since then every Venice entry point refuses to
+start without his Terminal. Comparing the stored folders is enough (his word). Eight entries of `docs/BROKEN.md` stay open,
 named in the report with the reason.
 
 Set D three times on each route, with the full bench beside it: nothing worse anywhere. One page for the owner, `docs/reports/round-4/E7-live.md`: the daily jobs as short spoken checks he does himself on the installed build, on each model. Part E is closed only when he says so.

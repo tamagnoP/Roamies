@@ -54,9 +54,9 @@ try {
   git('add', '-A'); git('commit', '-q', '-m', 'before');
   const before = git('rev-parse', '--short', 'HEAD');
   put(side, 'appread.mjs', 'export const read = 1;\n');
-  put(side, 'bench/both.mjs', "import { read } from '../appread.mjs';\nconsole.log('TOTAL venice: {} of 0; model qwen-4-35b-a3b, named by MODEL  → none');\n");
+  put(side, 'bench/both.mjs', "import { onlyTheOwner } from './owneronly.mjs';\nimport { read } from '../appread.mjs';\nconsole.log('TOTAL venice: {} of 0; model qwen-4-35b-a3b, named by MODEL  → none');\n");
   put(side, 'bench/compare.mjs', "console.log('Tasks that changed: none');\n");
-  for (const f of ['venice-all.sh', 'needs.mjs']) fs.copyFileSync(path.join(SIDECAR, 'bench', f), path.join(side, 'bench', f));
+  for (const f of ['venice-all.sh', 'needs.mjs', 'owneronly.mjs']) fs.copyFileSync(path.join(SIDECAR, 'bench', f), path.join(side, 'bench', f));
   git('add', '-A'); git('commit', '-q', '-m', 'after');
   const after = git('rev-parse', '--short', 'HEAD');
 
@@ -90,7 +90,7 @@ try {
     assert.ok(!fs.existsSync(path.join(out3, 'before')), 'no run folders');
 
     // the check is the script's own (beside it), not the after commit's: an after commit with no needs.mjs is checked too
-    put(side, 'bench/both.mjs', "import { read } from '../appread.mjs';\nimport { more } from '../newer.mjs';\n");
+    put(side, 'bench/both.mjs', "import { onlyTheOwner } from './owneronly.mjs';\nimport { read } from '../appread.mjs';\nimport { more } from '../newer.mjs';\n");
     put(side, 'newer.mjs', 'export const more = 1;\n');
     git('rm', '-q', '--cached', 'showcase/tauri/sidecar/bench/needs.mjs'); git('add', '-A'); git('commit', '-q', '-m', 'after, no needs.mjs');
     const later = git('rev-parse', '--short', 'HEAD');
@@ -98,6 +98,18 @@ try {
     assert.equal(r4.code, 2, r4.out);
     assert.ok(r4.out.includes(`before: ${after} has no newer.mjs, which ${later}'s bench imports`), r4.out);
     assert.equal(requests, 0, 'nothing is asked of Venice');
+    git('reset', '-q', '--hard', after); put(side, 'bench/needs.mjs', keep);
+
+    // an after commit whose bench is older than the owner's guard (bench/owneronly.mjs): said, and nothing is run
+    put(side, 'bench/both.mjs', "import { read } from '../appread.mjs';\n");
+    git('add', '-A'); git('commit', '-q', '-m', 'after, no guard');
+    const old = git('rev-parse', '--short', 'HEAD');
+    const out5 = path.join(dir, 'out5');
+    const r5 = await run(after, old, out5);
+    assert.equal(r5.code, 2, r5.out);
+    assert.ok(r5.out.includes(`after: ${old}'s bench is older than the owner's guard (bench/owneronly.mjs)`) && /Nothing was run\./.test(r5.out), r5.out);
+    assert.equal(requests, 0, 'nothing is asked of Venice');
+    assert.ok(!fs.existsSync(path.join(out5, 'before')), 'no run folders');
     git('reset', '-q', '--hard', after); put(side, 'bench/needs.mjs', keep);
 
     // the same commit on both sides has every file: the runs go ahead

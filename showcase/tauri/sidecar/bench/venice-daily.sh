@@ -14,6 +14,13 @@
 # POST /api/v1/chat/completions to api.venice.ai. Nothing of his is read or written: the sets' own made-up to-dos,
 # notes and clock, and the stand-in tools.
 set -u
+# The owner, 2026-12-20: Venice runs are his, and his key is used only when he starts a run. Without his Terminal (standard
+# input and output both a terminal) this stops before anything is read; a stand-in address on loopback (VENICE_BASE) is
+# the only way around it, for tests (bench/owneronly.mjs, test/owneronly.test.mjs).
+if ! [[ "${VENICE_BASE:-}" =~ ^http://127\.0\.0\.1:[0-9]{2,5}$ ]] && ! { [ -t 0 ] && [ -t 1 ]; }; then
+  echo "Venice runs are the owner's: only he starts them, from his own Terminal. Nothing was read from the Keychain or sent." >&2
+  exit 2
+fi
 SETS_WANTED="${*:-J K O}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${OUT:-$HOME/Documents/roamies-reports/e1-venice/$(date +%Y%m%d-%H%M)}"
@@ -23,7 +30,8 @@ caffeinate -s -i -w $$ &
 for i in 1 2 3; do
   for S in $SETS_WANTED; do
     L="$OUT/run$i-$S.log"
-    (cd "$HERE" && ROUTE=venice MODEL=qwen-4-35b-a3b THINK=low MAX=40 SETS=$S OUT="$OUT/run$i" node bench/both.mjs > "$L" 2>&1)
+    : > "$L"
+    (cd "$HERE" && ROUTE=venice MODEL=qwen-4-35b-a3b THINK=low MAX=40 SETS=$S OUT="$OUT/run$i" LOG="$L" node bench/both.mjs 2>>"$L")
     echo "run $i $S: exit $?"
     grep -hE '^(SET|TOTAL|STOP)|Error' "$L" | cut -c1-300 | sed 's/^/  /'
     if grep -q '^STOP at' "$L"; then echo "Stopped: a request failed on the key. Nothing more is run."; exit 2; fi

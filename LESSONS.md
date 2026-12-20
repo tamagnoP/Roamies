@@ -537,3 +537,5 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Do differently:** a script that can reach Venice or Claude is only ever tried here with `VENICE_BASE` on a dead or
   stand-in loopback port and `HANDS` at a path that doesn't exist. Every check that guards a run stops the run when the
   check itself fails.
+- **Made impossible (his word, 2026-12-20):** a lesson was not enough. Every Venice entry point now refuses to start
+  without his Terminal, before the key is read (`bench/owneronly.mjs`, `test/owneronly.test.mjs`).

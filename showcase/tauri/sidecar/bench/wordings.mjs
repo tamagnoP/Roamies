@@ -17,6 +17,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const { onlyTheOwner, standIn } = await import('./owneronly.mjs');
+if (process.env.ROUTE === 'venice') onlyTheOwner(); // the owner, 2026-12-20: before anything is read (bench/owneronly.mjs)
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { understand } = await import('../meaning.mjs');
 const { smallFill } = await import('../phrases.mjs');
@@ -79,7 +81,7 @@ if (VENICE) {
   const keychain = createKeychain({ hands: process.env.HANDS || '/Applications/Roamies.app/Contents/MacOS/roamies-hands' });
   if (keychain.kind !== 'keychain') throw new Error('The Venice key is read from the macOS Keychain only.');
   let st = {};
-  const v = createVenice({ settings: () => ({ venice: { use: true, maxTokens: 1024 } }), key: () => keychain.get('venice'), readState: () => st, writeState: (x) => { st = x; },
+  const v = createVenice({ settings: () => ({ venice: { use: true, maxTokens: 1024 } }), key: () => keychain.get('venice'), readState: () => st, writeState: (x) => { st = x; }, base: standIn() ? process.env.VENICE_BASE : undefined,
     fetchImpl: (u, init) => { if (requests >= max) throw new Error(`the cap of ${max} requests`); requests++; return fetch(u, init); } });
   const why = await v.check(id);
   if (why) throw new Error(why);
