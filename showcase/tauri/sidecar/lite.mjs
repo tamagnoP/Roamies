@@ -20,6 +20,7 @@ import { isMissionControl } from './meaning.mjs';
 import { argsOf, fitAll, fitShape, READS, shapeOf } from './shapes.mjs'; // round 3, item 6
 import { withName } from './mentioned.mjs'; // the follow-ups' second review, answer b
 import { fieldAnswer } from './fieldanswers.mjs'; // the owner, 2026-12-10, item 2
+import { withoutThinking } from './think.mjs'; // MINI-1, M3
 import { READ_KIND, READ_NOT_NOW, READ_QUESTION, READ_REFUSED, notARead, readAsk } from './readsask.mjs'; // round 4, A2a: a note, the day's note or a file is read only when his words ask for it
 
 export const LITE_MAX_TOKENS = 200;
@@ -445,7 +446,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     const r = await chat(step === 0 && !seeded ? liteBody(model, [system], { transient_context: newest, ...withMore }) : liteBody(model, messages, withMore));
     out.usage.push(r.usage ?? null); out.noStreamRetries += r.noStreamRetries ?? 0;
     if (out.firstMs == null) out.firstMs = r.firstMs ?? null;
-    if (!r.toolCalls?.length) { out.reply = String(r.content ?? '').trim(); break; }
+    if (!r.toolCalls?.length) { out.reply = withoutThinking(r.content).trim(); break; } // MINI-1, M3: never its thinking
     if (step === maxSteps) return done('steps', 'That needed more steps than I can take here. Nothing more was changed.');
     // Mission Control (turn 3): open naming it ends the request; no other call of the turn runs and nothing goes back to
     // the model. Code opens Roamies' own window once the request has ended, never macOS's, with no yes (it only shows).

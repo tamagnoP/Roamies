@@ -12,6 +12,7 @@
 import { chat as chatOnce, localAddress, probe } from './local.mjs';
 import { stallWatch } from './agentstream.mjs';
 import { LOCAL_STALL_LINE, LOCAL_STALL_MS } from './watchdog.mjs';
+import { withoutThinking } from './think.mjs'; // MINI-1, M3
 import { createLiteRunner, liteRequest, liteState } from './lite.mjs';
 import { liveCalls, liveCheck, modelLabel } from './localserver.mjs';
 import { dayFrom } from './calendar.mjs';
@@ -122,7 +123,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     const address = localAddress(settings().local.address);
     const res = await chatOnce({ address, signal, fetchImpl, stream: false, body: { model: r.model, temperature: 0, max_tokens: maxTokens, enable_thinking: false, messages: [{ role: 'system', content: system }, { role: 'user', content: text }] } });
     record({ kind, where: 'mac', provider: 'local', model: label(r.model), private: priv, tokens: { new: (res.usage?.prompt_tokens ?? 0) - (res.usage?.prompt_tokens_details?.cached_tokens ?? 0), cacheRead: res.usage?.prompt_tokens_details?.cached_tokens ?? 0, out: res.usage?.completion_tokens ?? 0 } });
-    const out = String(res.content ?? '').trim();
+    const out = withoutThinking(res.content).trim(); // MINI-1, M3: never its thinking
     if (!out) throw new Error('the local model gave no answer');
     return out;
   }
