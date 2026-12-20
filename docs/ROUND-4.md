@@ -321,7 +321,10 @@ Stop: chat reviews first.
 
 ### E7. The whole of it, end to end, and the owner's sign-off
 
-Status: waiting on his yes (2026-12-20, measured at `3b9c328`). Report: [reports/round-4/E7.md](reports/round-4/E7.md);
+Status: **signed off** (2026-12-20): E7 and **Part E, the daily basics, signed off by the owner**, with the eight
+entries 1, 2, 14, 32, 33, 35, 36, 37 of `docs/BROKEN.md` left open; his spoken checks come after, and what they turn up
+comes as entries for `docs/BROKEN.md`. The parked steps stay parked (his word). The Venice guard accepted (`cd297bc`).
+Earlier status line, kept: waiting on his yes (2026-12-20, measured at `3b9c328`). Report: [reports/round-4/E7.md](reports/round-4/E7.md);
 the live checks: [reports/round-4/E7-live.md](reports/round-4/E7-live.md). The daily sets J, K, O, P, Q, S, T, three
 runs each: local 96 of 96, Opus 5.5 94 of 96 (K10 = BROKEN 32, O4 = BROKEN 14). Full bench: local 246 of 261 in all
 three runs, no task changed; Claude 208 of 219 as in E6, no task changed, Q, S, T 36 of 36. Venice, his runs of
