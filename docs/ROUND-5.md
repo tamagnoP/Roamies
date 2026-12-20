@@ -56,7 +56,7 @@ Stop: owner's yes, after the chat has read it.
 
 ### T2. The strip-down
 
-Status: done (2026-12-20): groups 1 to 4 accepted (`548dbf6`, `989aba8`, `560f8a9`, `99459b9`); group 5 by his choice (`ff9d03e`); guarantees 1 and 2 as accepted (`09cbb02`); BROKEN 40 fixed (`c7144c1`). Report: [reports/round-5/T2.md](reports/round-5/T2.md).
+Status: accepted (2026-12-20): groups 1 to 4 accepted (`548dbf6`, `989aba8`, `560f8a9`, `99459b9`); group 5 by his choice (`ff9d03e`); guarantees 1 and 2 as accepted (`09cbb02`); BROKEN 40 fixed (`c7144c1`). Report: [reports/round-5/T2.md](reports/round-5/T2.md).
 
 Remove what T1's "goes" column holds and the owner accepted, in groups, one commit a group: Windows; the original's pictures, characters, sounds and setup pages (with the new icon and mark in place first, shown to the owner before it goes in); the unused providers and sign-ins; the unused showcase pages; code no path reaches. Linux is not touched. Guarantee 12's list of who may be reached only gets shorter; if its sentence must change to stay true, show old and new first.
 
@@ -66,7 +66,7 @@ Stop: chat reviews first.
 
 ### T3. The name: Ladoa
 
-Status: open. Needs T2 merged.
+Status: proposal written (2026-12-20): the page of guarantee and rule sentences and the list of lines said or shown, for his yes; nothing renamed. The rename waits for the mini's fixes merged into `round-2`. Report: [reports/round-5/T3.md](reports/round-5/T3.md).
 
 1. First, for his yes, one page: every guarantee and rule in `CLAUDE.md` whose wording changes, old and new side by side. Only the name changes; nothing else in any sentence.
 2. Then the rename as T1's third list has it: the app's name and titles, the bundle identifier, the helpers, the Keychain service, the root folder's name (`~/Ladoa`), the documents and the bench. The persona's name and his settings' values are not touched.
