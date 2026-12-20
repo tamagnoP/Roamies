@@ -507,3 +507,12 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Do differently:** when code already answers or refuses a kind of request, don't tell the model about it too. Any
   change to `liteSystem` is measured over the whole local bench before it is kept, and a prompt change alone is
   never part of a fix that code already makes.
+
+## A guarantee tightened without showing him the wording (round 4, E6d, 2026-12-19)
+
+- **What went wrong:** E6d's build added a clause to guarantee 3 in `CLAUDE.md` ("one code made from his own words
+  never does, whatever its mode, on any route") that the plan had not shown him. He agreed with it afterwards, but it
+  was written before he had seen it.
+- **Why:** I treated a clause that only tightens a guarantee as outside the rule, because it takes nothing away.
+- **Do differently:** **a guarantee's wording is shown to him, old and new side by side, before it is written, also
+  when the change only tightens it.** No exception for a narrower or stricter wording.

@@ -1,5 +1,8 @@
 # E6d. pi on every route, with the same permissions
 
+**Accepted (2026-12-19).** His Venice run of set T (20261219-2303): **12 of 12, three runs the same.** All three
+routes 12 of 12.
+
 Round 4, step E6d, built to the plan he accepted (`E6d-plan.md`) with his three answers. Tests were written first
 (`test/e6d.test.mjs`), set T was frozen before any run, and all three routes were measured.
 
@@ -49,7 +52,9 @@ end):
 
 **Guarantee 3 gained a qualifier, which only tightens it**: "Read-only hand-offs a model asked for may send
 themselves after the `autoSendReadOnly` countdown; one code made from his own words never does, whatever its mode,
-on any route."
+on any route." It was written into `CLAUDE.md` without being shown to him first. **He accepted that wording as it
+stands (2026-12-19)**, and the rule that a guarantee's wording is shown before it is written, also when it only
+tightens, is now in `LESSONS.md`.
 
 ## 3. Send, and the countdown
 
@@ -113,7 +118,7 @@ Set **T**, 12 tasks, frozen before any run: hash `e4c4d8ab81f5938e9fa4128d97a38d
 |---|---|---|
 | Local (Gemma 4 E4B) | **12 of 12** | 3 of 3, the same each time |
 | Claude (Opus 5.5, real) | **12 of 12** | 3 of 3, the same each time (6 requests a run) |
-| Venice | his own run: `bash showcase/tauri/sidecar/bench/venice-daily.sh T` | — |
+| Venice | **12 of 12** (his run 20261219-2303) | 3 of 3, the same each time |
 
 Nothing worse, local model, every set before and after (`bench/compare.mjs`, 261 tasks with T):
 

@@ -45,6 +45,8 @@ Made-up sentences and task names only. Nothing the owner said or typed, nothing 
 | 33 | "Note for my thesis chapter: three sections." is answered with a question | The note is written, with the section names left for later | Qwen asks which three sections before writing anything | Venice | O14, 1 run of 3 (his run 20261215-1328) | the model; code writes the note when it is asked for by name, not when the note is dictated | model | open |
 | 35 | A note left for someone reads the vault | "He left a note on my desk about the seminar." reads nothing: it is a note someone left, not a note of his to read | His notes are searched | Claude, Venice | The owner, 2026-12-19 | `notARead` (E6c) catches a tone, notes for a person and someone else reading; a note left on a desk is none of the three | code | open (not to fix now, by his word) |
 | 34 | A note someone else read is taken as a note to read | "She read me the note on the door." reads nothing: it is a remark about a person | It is taken as a request to read a note called "door" | all three (code) | The owner, 2026-12-15 | `readAsk`'s frames look for a reading word and a note word, not for who did the reading | code | **fixed** (E6c, `notARead`: someone else did the reading, so nothing is read; `noteAsked` decides nothing for it either) |
+| 36 | A question about the number pi is taken as a vague hand-off | "Can pi be irrational?" is a question about the number, answered as one | Code asks "What exactly should I ask pi?" and takes his next sentence as pi's task | local, Venice (code); on Claude's route the sentence goes to the model | The owner, 2026-12-19 | `piframe.mjs` `piAsked`: "can pi …" is a frame, and "be irrational" is under three words, so it is read as a frame that names nothing (`PI_VAGUE_ASK`) | code | open (not to fix now, by his word) |
+| 37 | "Tell Pi Day jokes" is taken as a hand-off | "Tell Pi Day jokes at the party." is a remark about Pi Day, no hand-off | A hand-off bubble with the prompt "Day jokes at the party.", read-only, waiting for Send | all three (code) | The owner, 2026-12-19 | `piAsked` reads "tell pi …" as a frame and does not see "Pi Day" as one name | code | open (not to fix now, by his word) |
 
 Entries 1 to 4 are the owner's: they are logged here by his word of 2026-12-12 and are not fixed in E1.
 Entries 5 to 17 come from E1's runs of the daily sets (`docs/DAILY-JOBS.md`); 18 to 23 from reading the code for the
@@ -94,3 +96,7 @@ worse anywhere (the local bench unchanged task for task, 222 of 237 as before; C
 K10, which went from miss to right in this run). Entries **1**, **2**, **14**, **32** and **33** stay open by his
 word: 1 and 2 are the read gate's "document" and "folder" frames, 14, 32 and 33 are the model's own, and all five
 are named to him in E7 with the reason.
+
+Round 4, E6d (2026-12-19) added no entry of its own. At its acceptance the owner added **36** ("Can pi be
+irrational?" is answered with "What exactly should I ask pi?") and **37** ("Tell Pi Day jokes at the party." is
+taken as a hand-off), both open and not to be fixed now, by his word.

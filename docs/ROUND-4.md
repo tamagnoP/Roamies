@@ -281,7 +281,11 @@ Stop: compact.
 
 ### E6d. pi on every route, with the same permissions (plan first)
 
-Status: built (2026-12-19), waiting on his Venice run. Plan accepted with his three answers:
+Status: **accepted** (2026-12-19; built at `32096ec`). His Venice run of set T (20261219-2303): **12 of 12, three
+runs the same**; all three routes 12 of 12. Guarantee 3's added clause is in `CLAUDE.md` with his yes as it stands.
+Two new entries he added, not to be fixed now: **36** ("Can pi be irrational?" gets "What exactly should I ask
+pi?") and **37** ("Tell Pi Day jokes at the party." is taken as a hand-off).
+Earlier status line, kept: built (2026-12-19), waiting on his Venice run. Plan accepted with his three answers:
 [reports/round-4/E6d-plan.md](reports/round-4/E6d-plan.md). Report: [reports/round-4/E6d.md](reports/round-4/E6d.md).
 Code first on every route, with his exception for a frame that names nothing; guarantee 12 reworded as he approved,
 with his added clause; way (a) for private mode, because pi supports loading skills, extensions and prompt
