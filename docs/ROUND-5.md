@@ -76,7 +76,7 @@ Stop: owner's yes for the page, then chat reviews first.
 
 ### T4. The compact install
 
-Status: open. Needs T3 merged.
+Status: plan written (2026-12-20), documents only, for the chat's review: what the setup creates, the sign-in and the claude program in the root, the Python environment, the uninstall and the list of places; his decisions are Q1 to Q18. Nothing built; the build needs T3 merged. Report: [reports/round-5/T4.md](reports/round-5/T4.md).
 
 1. **One package and one setup step.** The built app plus a setup script. The script makes the root folder from nothing and asks before every download.
 2. **What a clean install creates:** the settings files with their defaults; a vault for notes, ready to open in Obsidian; the memory, in its own folder apart from the notes; the conversations, the records and the state; pi's workspace. Propose first, for the chat's review: the vault's layout from the start (the day's notes, projects, task pages, free notes); how the part that is his, and never written to, is kept apart from the part Ladoa writes; and whether one or two ready-made Obsidian views (Bases) are placed in the vault. Every note written from then on has the header of round 4.
