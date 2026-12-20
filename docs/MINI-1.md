@@ -43,7 +43,7 @@ All rules in `CLAUDE.md` and `LESSONS.md` hold. The ones most often at stake her
 
 ### M1. What the original changed, read against our code (plan only)
 
-Status: done 2026-12-20 (`e490528`), report `docs/reports/mini/M1.md`. Chat reviews first.
+Status: done 2026-12-20 (`e490528`), report `docs/reports/mini/M1.md`. Accepted by the owner, 2026-12-20.
 
 Read the original's commits since 2026-11-11 (183 of them at 2026-12-13, version 0.1.63). For each of the six groups below, say: what the original changed and why; whether our code still has the same fault or lacks the same thing (name the file and lines); what the fix would be here, on all three routes; which of our files it would touch; and whether a guarantee is in its path.
 
@@ -62,7 +62,7 @@ Stop: chat reviews first.
 
 ### M2. The safety fixes
 
-Status: open. Needs M1 reviewed.
+Status: open, third in the owner's order of 2026-12-20: a name ending in a runnable extension is never an app name (`isAppName` and `RUNNABLE`, the original's longer list), on every platform, nothing Windows-only (Windows goes in round 5, which closes BROKEN M3); and the test for two yes/no questions at once, built only if it fails.
 
 Build what M1 found for group 1, each fix with a test that fails on our code as it is and passes after. Where the original closed a hole we do not have, say so and build nothing. No guarantee is loosened; if one has to be reworded to stay true, stop first.
 
@@ -70,7 +70,7 @@ Stop: chat reviews first.
 
 ### M3. Thinking is never read aloud
 
-Status: open. Needs M1 reviewed.
+Status: open, second in the owner's order of 2026-12-20: one filter for Gemma's channel form, `<think>`, `<thinking>` and `<thought>`, split tags included, before the voice and the bubble on every route.
 
 On every route, and for every voice. Tests with replies that carry thinking in the forms the three routes can produce.
 
@@ -78,7 +78,7 @@ Stop: compact.
 
 ### M4. The microphone across restarts, and listening that starts by itself
 
-Status: open. Needs M1 reviewed.
+Status: first part done 2026-12-20 (`bfcc7e7`): a take that ends before its tail closes the mic (BROKEN M2). The rest waits until the Air has renamed the app (his word, 2026-12-20): the Windows click check (BROKEN M4) and the built-in mic fallback (BROKEN M5).
 
 The voice helper and the shell. The Air changed both in round 4 (step E6: the answer window waits for his phrase to end); bring `round-2` in first if the owner says so, and keep guarantee 8 word for word. What can only be confirmed by ear goes on a short list for the owner.
 
@@ -86,7 +86,7 @@ Stop: chat reviews first.
 
 ### M5. Tool calls that arrive malformed
 
-Status: open. Needs M1 reviewed.
+Status: waits until the Air has renamed the app (his word, 2026-12-20).
 
 Caught, named in one line, and stopped after a set number of tries (a limit in a settings file). Nothing is done on a guess at what the call meant.
 
@@ -94,7 +94,7 @@ Stop: compact.
 
 ### M6. Leaner prompts and lower use at rest (measure, then propose)
 
-Status: open. Needs M1 reviewed.
+Status: waits until the Air has renamed the app (his word, 2026-12-20). The original's sizes stay unmeasured (no download of its package); use at rest is measured on the Air later, since the app is not started on this Mac.
 
 Measure first: the prompt of each route in tokens, and the app at rest in megabytes, as M1 reported. Propose what to cut and what each cut would save. **Build nothing that changes a prompt in this step:** the Air's parked steps change the prompts too, and the owner decides which Mac does it.
 
@@ -102,7 +102,7 @@ Stop: owner's yes.
 
 ### M7. Good and Wrong ratings for replies (plan only)
 
-Status: open. Needs M1 reviewed.
+Status: waits until the Air has renamed the app (his word, 2026-12-20).
 
 A plan: how he rates a reply (a phrase, a click), what is kept, where, and what Jarvis does with it, next to what exists already (learned wordings, sentence shapes). Nothing is learned from a rating without his yes; the fixed phrases are never changed by one.
 
