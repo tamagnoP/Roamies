@@ -12,7 +12,8 @@ These are the reasons the fork exists. A change that weakens one needs the owner
 1. **Nothing leaves the Mac except the conversation with the AI provider on that list that is answering (guarantee
    12), and, while `venice.use` is true, Venice's list of models, read with the key to check that the chosen model is
    private.** No update checks, telemetry, web
-   fetches, card image lookups or cloud voices. Do not add a network call, a new dependency, or a download. The one
+   fetches, card image lookups or cloud voices, and Roamies never downloads or installs a new version of itself: the
+   owner installs each build. Do not add a network call, a new dependency, or a download. The one
    download Roamies makes, the claude program's at the first Claude sign-in, waits for the owner's yes (guarantee 12).
    One exception, which stays on the Mac: requests to Super Productivity's local REST API on the loopback address
    (`127.0.0.1:3876`), made only by `calendar.mjs`, only the requests listed in `SP.requests` (never `DELETE`), with
@@ -75,7 +76,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    recorded groups still there and dropped, never logged, kept or sent; the watcher beside a hand-off runs the same
    `ps` in its fixed script. Only recorded groups are ended, and none whose number now belongs to a process started
    at another time. For the undo snapshot before a hand-off that can edit, and to compare the project with it when pi
-   stops (feature 41), it starts git by its full path, `/usr/bin/git` (on Windows, `git` from the PATH), with fixed
+   stops (feature 41), it starts git by its full path, `/usr/bin/git`, with fixed
    arguments, never through a shell, in the project folder only: only the snapshot's name, its time and git's own
    object ids vary, file names go in on stdin, and the comparison writes no branch, ref, index or working file, only
    git's own objects, through a temporary index removed after.
