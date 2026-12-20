@@ -70,7 +70,7 @@ Stop: chat reviews first.
 
 ### M3. Thinking is never read aloud
 
-Status: done 2026-12-20 (`76c12ee`): one filter (`think.mjs`) for Gemma's channel form, `<think>`, `<thinking>` and `<thought>`, split tags included, where a model's text enters the app: Claude's route (`agentstream.mjs`, the reply and the side calls), the local and Venice routes (`lite.mjs` `liteRequest`) and the local side calls (`localroute.mjs` `oneShot`). Thinking is dropped, not shown. Tested in `test/think.test.mjs`.
+Status: done 2026-12-20 (`76c12ee`): one filter (`think.mjs`) for Gemma's channel form, `<think>`, `<thinking>` and `<thought>`, split tags included, where a model's text enters the app: Claude's route (`agentstream.mjs`, the reply and the side calls), the local and Venice routes (`lite.mjs` `liteRequest`) and the local side calls (`localroute.mjs` `oneShot`). Thinking is dropped, not shown. Tested in `test/think.test.mjs`. Review fixes 2026-12-20: of Gemma's channels only `thought` (the one name in the pinned template) is thinking, an answer in any other channel is kept without its markers; nested blocks drop whole. Local bench 245 of 261, task for task and reply for reply as before. BROKEN M6 and M7 recorded.
 
 On every route, and for every voice. Tests with replies that carry thinking in the forms the three routes can produce.
 

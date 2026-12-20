@@ -12,7 +12,7 @@ import { settingsDefaults } from '../pi.mjs';
 import { ThinkFilter, withoutThinking } from '../think.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
 
-const FORMS = [['<|channel>', '<channel|>'], ['<think>', '</think>'], ['<thinking>', '</thinking>'], ['<thought>', '</thought>']];
+const FORMS = [['<|channel>thought\n', '<channel|>'], ['<think>', '</think>'], ['<thinking>', '</thinking>'], ['<thought>', '</thought>']];
 const streamed = (chunks) => { const f = new ThinkFilter(); return chunks.map((c) => f.push(c)).join('') + f.flush(); };
 
 // ---- each form, whole
@@ -24,6 +24,34 @@ for (const [open, close] of FORMS) {
 // Gemma 4 as its chat template writes it (the pinned snapshot's chat_template.jinja)
 assert.equal(withoutThinking('<|channel>thought\nHe asked about his next block.\n<channel|>Your next block is at three.'), 'Your next block is at three.');
 assert.equal(withoutThinking('<THINK>x</Think>ok'), 'ok', 'any case');
+
+// ---- Gemma's channels: the pinned template names one, `thought`. Only that one is thinking; an answer in any other
+// channel is kept, without its markers (the opening tag, the name line, the closing tag)
+assert.equal(withoutThinking('<|channel>final\nThe answer.<channel|>'), 'The answer.', 'a final channel');
+assert.equal(streamed([...'<|channel>final\nThe answer.<channel|>']), 'The answer.', 'a final channel, one character at a time');
+assert.equal(withoutThinking('<|channel>thought\nPlan.\n<channel|><|channel>final\nIt is two.<channel|>'), 'It is two.', 'thought, then final');
+assert.equal(withoutThinking('<|channel>answer\nYes.<channel|> Bye.'), 'Yes. Bye.', 'any other name');
+assert.equal(withoutThinking('<|channel>final\nYes.'), 'Yes.', 'a final channel left open');
+assert.equal(withoutThinking('<|channel>thought<channel|>Hi.'), 'Hi.', 'a thought channel with nothing in it');
+assert.equal(withoutThinking('<|channel>thought'), '', 'a thought name cut at the end');
+assert.equal(withoutThinking('<|channel>thought<chan'), '', 'a thought name and half a closing tag at the end');
+for (const s of ['<|channel>final\nThe answer.<channel|>', '<|channel>thought\nx<channel|>Yes.']) {
+  const want = withoutThinking(s);
+  for (let i = 0; i <= s.length; i++) assert.equal(streamed([s.slice(0, i), s.slice(i)]), want, `${JSON.stringify(s)} cut at ${i}`);
+}
+{
+  const f = new ThinkFilter();
+  assert.equal(f.push('<|channel>thou'), '', 'no part of a name goes out');
+  assert.equal(f.push('ght\nsecret<channel|>Hi.'), 'Hi.');
+}
+
+// ---- nested blocks: nothing inside an outer block comes through
+assert.equal(withoutThinking('<think>a <thinking>b</thinking> c</think>Answer.'), 'Answer.', 'nested');
+assert.equal(streamed([...'<think>a <thinking>b</thinking> c</think>Answer.']), 'Answer.', 'nested, one character at a time');
+assert.equal(withoutThinking('<think>a <think>b <thought>c</thought> d</think> e</think>Answer.'), 'Answer.', 'three deep');
+assert.equal(withoutThinking('<thinking>a <|channel>final\nb<channel|> c</thinking>Answer.'), 'Answer.', 'a final channel inside thinking');
+assert.equal(withoutThinking('<|channel>final\nA <think>x</think>B<channel|>'), 'A B', 'thinking inside a final channel');
+assert.equal(withoutThinking('<think>a <thinking>b</thinking> c'), '', 'an outer block left open');
 assert.equal(withoutThinking('<think>a</thinking>b'), 'b', 'any closing form ends the block');
 
 // ---- split tags: every place a reply can be cut in two, and one character at a time
