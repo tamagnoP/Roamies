@@ -36,7 +36,7 @@ There is no linter configured yet.
 Releases: push a `v*` tag (or run `.github/workflows/release.yml` by hand). It builds a signed, notarized
 macOS DMG (Apple silicon and Intel), an unsigned Windows installer and the Linux beta (AppImage, .deb, .rpm, built on
 Ubuntu 24.04 because ONNX Runtime needs glibc 2.38) into a draft GitHub release. The Linux leg may fail without
-stopping the release; `latest.json` lists Linux only when its AppImage is there.
+stopping the release.
 
 ## Rules
 
@@ -44,10 +44,8 @@ stopping the release; `latest.json` lists Linux only when its AppImage is there.
   (tested in `test/safety.test.mjs`); the hands helpers also refuse to type or click in the apps in `HANDS_OFF`
   (by bundle id in `hands/main.swift`, by program name in `hands-win/src/logic.rs`).
   Add a test case with every rule change.
-- In-app updates read `latest.json` from the newest published release, signed with the key in the
-  `TAURI_SIGNING_PRIVATE_KEY` secret. Keep `plugins.updater.pubkey` in `tauri.conf.json` matching it.
-  When GitHub's release links fail, the updater falls back to the copy on the `updates` branch, which
-  `.github/workflows/update-feed.yml` writes whenever a release is published; downloads go through the API.
+- The app has no updater: it never checks for, fetches or installs a new version of itself; the owner installs each
+  build himself (round 5, T2; `test/no-updater.test.mjs`). Releases make no update bundle and no `latest.json`.
 
 - CI lives in `.github/workflows/ci.yml` and must stay green.
 - Never commit with `--no-verify`.

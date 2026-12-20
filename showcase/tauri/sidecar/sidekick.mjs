@@ -209,7 +209,6 @@ const say = (text, mood) => sayAsIs(sir(text), mood);
 const sayOut = say;
 
 const VERSION = process.env.ROAMIES_VERSION || '0.0.0';
-const UPDATE_REPO = 'KenKaiii/Roamies';
 const HOME = os.homedir();
 // Round 3, item 4: every place is paths.mjs's (~/Roamies; ROAMIES_ROOT in tests and benches). Sign-in stays in ~/.gg.
 const PLACES = placesOf(HOME);
@@ -3963,45 +3962,6 @@ function onLoginStatus(m) {
 }
 function setLogin(on) { login.asked = true; send({ type: 'login_item', on }); }
 
-// The app checks the signed feed and installs (Rust: update()); this side decides what to say and offers the menu item.
-// page: this copy can't replace itself (Linux, installed from a .deb or .rpm), so "install" opens the download page.
-const update = { available: null, told: null, manual: false, installing: false, checking: false, result: null, page: false, done: null };
-// Local-only build: the app never contacts GitHub. Nothing is ever sent to the updater on the Rust side.
-function checkUpdates() {}
-function installUpdate() {}
-function onUpdateStatus(m) {
-  logLine('update_status', { state: String(m.state ?? ''), ...(m.version ? { version: String(m.version) } : {}), manual: !!update.manual });
-  const manual = update.manual;
-  update.checking = false;
-  update.result = m.state === 'none' ? { ok: true, at: Date.now() } : m.state === 'error' ? { ok: false, error: String(m.error ?? 'unknown error').slice(0, 120) } : null;
-  mission();
-  if (m.state === 'none') {
-    update.available = null; update.manual = false;
-    if (manual) say(`You're up to date (${VERSION}).`, 'happy');
-  } else if (m.state === 'available') {
-    update.available = m.version; update.page = !!m.page; update.manual = false; menu();
-    // Say it once per version; the menu item stays until it's installed.
-    if (manual || update.told !== m.version) {
-      update.told = m.version;
-      if (update.page) say(`Roamies ${m.version} is out. Pick Get Roamies ${m.version} in my ${TRAY} icon's menu for the download page.`, 'happy');
-      else say(`Roamies ${m.version} is ready. ${LINUX ? `Open my ${TRAY} icon's menu` : `Click my ${TRAY} icon`} and pick Install and Restart. I'll be right back.`, 'happy');
-    }
-  } else if (m.state === 'page') {
-    update.installing = false; menu();
-    say(`I opened the download page for Roamies ${m.version}. Install it the way you installed me.`, 'happy');
-  } else if (m.state === 'downloading') {
-    say(`Downloading Roamies ${m.version}…`, 'determined');
-  } else if (m.state === 'installed') {
-    update.done = m.version; update.installing = false; mission();
-    say(`Installed ${m.version}. Restarting!`, 'happy');
-  } else if (m.state === 'error') {
-    update.installing = false; update.manual = false; menu();
-    const why = String(m.error ?? 'unknown error').slice(0, 120);
-    if (manual || update.available) say(`The update didn't work: ${why}. You can always grab it from github.com/${UPDATE_REPO}/releases.`, 'concerned');
-    else console.error('update check', why);
-  }
-}
-
 // ---------- the list on screen ----------
 // Today / Later, drawn by the overlay next to Sidekick. seconds: how long it stays up (0 = just update it if it's open).
 // flash: the item that just changed, so the overlay can animate it.
@@ -4058,7 +4018,7 @@ async function saveDiagnostics() {
       busy, sidecarUpMinutes: Math.round(process.uptime() / 6) / 10,
       voice: { on: VOICE_OK && moved().talkKeys, needsModel: NEEDS_MODEL, model: { status: voiceModel.status, error: voiceModel.error ?? undefined }, hotkeys: HOTKEYS_OK, keys: keys() },
       replies: config.replies, canSpeak: speech.on, hands: hasHands(process.platform, process.env.ROAMIES_HANDS), handsPath: process.env.ROAMIES_HANDS ? 'set' : 'none',
-      update: { available: update.available, result: update.result }, onboarded: config.onboarded, orbSize: orbSize(),
+      onboarded: config.onboarded, orbSize: orbSize(),
     };
     const sections = [
       ['System', system], ['Roamies', app], ['Screens, tray, Mission Control, helpers and permissions (from the app)', shellOut],
@@ -4149,7 +4109,6 @@ function menu() {
     { sep: true },
     { id: 'logs', label: 'Show Logs' },
     { id: 'diagnostics', label: 'Save Diagnostics…', enabled: !diagnosing },
-    ...(update.available ? [{ sep: true }, { id: 'install_update', label: update.page ? `Get Roamies ${update.available}…` : update.installing ? `Installing ${update.available}…` : `Install Update ${update.available} and Restart`, enabled: !update.installing }] : []),
     { sep: true },
     { id: 'quit', label: 'Quit Roamies' },
   ];
@@ -4535,8 +4494,6 @@ async function onMenu(id) {
   else if (id === 'replies') setReplies(config.replies === 'voice' ? 'text' : 'voice'); // the menu's Spoken Replies switch
   else if (id === 'sound') { config.sound = !config.sound; saveConfig(); voiceConfig(); menu(); } // the voice helper's own cues (the page has no sounds since feature 21)
   else if (REFUSED_MENU.includes(id)) logLine('switch_refused', { id }); // Local-only build (queue item 5): set in the settings files only
-  else if (id === 'update') checkUpdates(true);
-  else if (id === 'install_update') installUpdate();
   else if (id === 'login') setLogin(!login.on);
   else if (id === 'logs') fs.mkdir(LOG_DIR, { recursive: true, mode: 0o700 }).then(() => openUrl(LOG_DIR)).catch(() => {});
   else if (id === 'diagnostics') saveDiagnostics();
@@ -4813,7 +4770,6 @@ function shellMessage(m) {
   else if (m.type === 'quiz_done') onQuizDone(String(m.part), Array.isArray(m.picks) ? m.picks.slice(0, 12).map((v) => (Number.isInteger(v) ? v : -1)) : []);
   else if (m.type === 'ink_cleared') { ink.cleared(); if (found) { found.ctl.abort(); found = null; } } // feature 40: Esc took the card of found files too
   else if (m.type === 'user_click' && Number.isFinite(m.x) && Number.isFinite(m.y)) ink.userClick({ x: m.x, y: m.y, role: String(m.role ?? ''), app: String(m.app ?? ''), acts: m.acts === true });
-  else if (m.type === 'update_status') onUpdateStatus(m);
   // Wayland: the guide copies one of the commands to bind (only those, never other text).
   else if (m.type === 'copy_bind' && Object.hasOwn(BIND, String(m.which))) shellCall({ type: 'clipboard', text: BIND[m.which] }).then((r) => send({ type: 'onboard', msg: { kind: 'copied', which: String(m.which), ok: !!r?.ok } }));
   // The shell's answers to what tools asked of it (Linux screenshots and copying).

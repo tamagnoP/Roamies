@@ -144,7 +144,7 @@ far less than on macOS and Windows. Bug reports with your distro, desktop and se
 
 **What works:** the Roamie on screen, the panel, typed and spoken questions (speech runs on your computer), spoken
 replies, memory and reminders, whole-screen screenshots and pointing at things on them, cards and diagrams, files and
-commands, Open at Login, and in-app updates for the AppImage (a `.deb` or `.rpm` copy opens the download page instead).
+commands and Open at Login. The app never updates itself: a new version is installed by hand.
 
 **Not yet:** reading or working other apps, Ask About an Area, circling while talking, and the Cursor size on Wayland.
 

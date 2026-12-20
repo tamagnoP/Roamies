@@ -3245,7 +3245,7 @@ The logs record what kind of change a sync made (which fields), never a title.
 
 | Area | Upstream | This build |
 | --- | --- | --- |
-| Update checks | GitHub, 20 s after launch and every 6 hours | Never |
+| Update checks | GitHub, 20 s after launch and every 6 hours | Never; since round 5, T2 the updater is gone from the shell, the sidecar and the release workflow |
 | Photo and source cards | Wikipedia thumbnails, picture URLs, site favicons | No lookups (map cards use outlines shipped in the app) |
 | Spoken replies | Fish Audio (cloud), with your key | Kokoro, running on the Mac with no network; the Mac's own voice through `/usr/bin/say` as the fallback |
 | Personality | Set by the look ("warm, funny, a little cheeky") | The `persona` setting: a manner only |
@@ -3914,7 +3914,9 @@ request fails with a network error before any reply; and in private mode. A slow
 - Deleted (2026-11-28): `sidecar/fish.mjs`, `msgpack.mjs`, `secrets.mjs`, `beats/`, and the helper's keychain commands.
   The keychain commands came back on 2026-12-07 for Venice's key alone (round 3, item 3, step 3; see "Venice's key in
   the Keychain").
-- `showcase/tauri/src-tauri/tauri.conf.json`: no updater endpoints or artifacts.
+- `showcase/tauri/src-tauri/tauri.conf.json`: no updater (round 5, T2: the plugin, its settings and its key are removed;
+  `Cargo.toml`, `main.rs`, `linux.rs`, `sidekick.mjs`, `release.yml` with it, `update-feed.yml` deleted;
+  `test/no-updater.test.mjs`).
 - `showcase/tauri/sidecar/test/pi.test.mjs`, `test/leftovers.test.mjs`, `test/pi-extension.test.mjs`, `test/notes.test.mjs`, `test/guard.test.mjs`, `test/localvoice.test.mjs`,
   `test/settings.test.mjs`, `test/sandbox.test.mjs`, `test/home.test.mjs`, `test/home-page.test.mjs`,
   `test/looks-rest.test.mjs`, `test/page.mjs`, `test/rebuild.test.mjs`, `test/rebuild-run.test.mjs`, `test/live.test.mjs`, `test/reference.test.mjs`, `test/calendar.test.mjs`, `test/adopt.test.mjs`, `test/flow.test.mjs`, `test/kokorovoice.test.mjs`, `test/persona.test.mjs`, `test/standdown.test.mjs`, `test/stand-page.test.mjs`, `test/standdown-run.test.mjs`, `test/stand-phrases.json` (new),
@@ -4046,3 +4048,5 @@ as "sir". It is a manner only.
 ## Updating
 
 Nothing updates by itself. To move to a newer upstream version, get a patch made for that version and rebuild.
+The app has no code that could fetch or install a new version of itself (round 5, T2); the owner installs each build
+himself.
