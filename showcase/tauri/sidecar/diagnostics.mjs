@@ -109,6 +109,9 @@ export async function reportDir(home = os.homedir()) {
   return d;
 }
 
+/** What the model is told about the diagnostics file (BROKEN 41): the place is reportDir's, written with ~. */
+export const diagnosticsAbout = (home = os.homedir()) => `When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in ~${placesOf(home).reports.slice(home.length)} with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken.`;
+
 export const reportName = (now = new Date()) => `roamies-diagnostics-${now.toISOString().slice(0, 19).replace(/[T:]/g, '-')}.log`;
 
 /** Shows the saved file in Finder, Explorer or the file manager. */
