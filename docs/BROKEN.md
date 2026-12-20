@@ -116,5 +116,5 @@ Round 5, T1 (2026-12-20) added **38**: the uninstall and privacy pages are the o
 a plan-only step; T5 rewrites the documents.
 
 Round 5, T2 (2026-12-20) added **39** (the README describes the original) and **40** (the shell's Mission Control colour
-test fails, since 2026-12-09). On Claude's route J4 missed in a whole-set run before and after T2 alike; run one task per
+test failed, since 2026-12-09; fixed in T2). On Claude's route J4 missed in a whole-set run before and after T2 alike; run one task per
 run, as accepted, it is right 3 of 3, so it is the model in a long conversation and not an entry.

@@ -56,7 +56,7 @@ Stop: owner's yes, after the chat has read it.
 
 ### T2. The strip-down
 
-Status: in progress (2026-12-20): groups 1 to 4 removed and measured (`548dbf6`, `989aba8`, `560f8a9`, `99459b9`); group 5 (icon, mark, DMG picture) and two guarantee sentences wait on his word. Report: [reports/round-5/T2.md](reports/round-5/T2.md).
+Status: done (2026-12-20): groups 1 to 4 accepted (`548dbf6`, `989aba8`, `560f8a9`, `99459b9`); group 5 by his choice (`ff9d03e`); guarantees 1 and 2 as accepted (`09cbb02`); BROKEN 40 fixed (`c7144c1`). Report: [reports/round-5/T2.md](reports/round-5/T2.md).
 
 Remove what T1's "goes" column holds and the owner accepted, in groups, one commit a group: Windows; the original's pictures, characters, sounds and setup pages (with the new icon and mark in place first, shown to the owner before it goes in); the unused providers and sign-ins; the unused showcase pages; code no path reaches. Linux is not touched. Guarantee 12's list of who may be reached only gets shorter; if its sentence must change to stay true, show old and new first.
 
