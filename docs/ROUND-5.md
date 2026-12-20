@@ -41,7 +41,7 @@ All rules in `CLAUDE.md` and `LESSONS.md` hold. The ones most at stake in this r
 
 ### T1. The inventory (plan only)
 
-Status: open
+Status: done (2026-12-20, at `2e9e025`), waiting on his yes. Report: [reports/round-5/T1.md](reports/round-5/T1.md).
 
 Nothing is changed in this step. Four lists, for the owner's yes:
 

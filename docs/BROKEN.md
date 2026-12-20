@@ -47,6 +47,7 @@ Made-up sentences and task names only. Nothing the owner said or typed, nothing 
 | 34 | A note someone else read is taken as a note to read | "She read me the note on the door." reads nothing: it is a remark about a person | It is taken as a request to read a note called "door" | all three (code) | The owner, 2026-12-15 | `readAsk`'s frames look for a reading word and a note word, not for who did the reading | code | **fixed** (E6c, `notARead`: someone else did the reading, so nothing is read; `noteAsked` decides nothing for it either) |
 | 36 | A question about the number pi is taken as a vague hand-off | "Can pi be irrational?" is a question about the number, answered as one | Code asks "What exactly should I ask pi?" and takes his next sentence as pi's task | local, Venice (code); on Claude's route the sentence goes to the model | The owner, 2026-12-19 | `piframe.mjs` `piAsked`: "can pi …" is a frame, and "be irrational" is under three words, so it is read as a frame that names nothing (`PI_VAGUE_ASK`) | code | open (not to fix now, by his word) |
 | 37 | "Tell Pi Day jokes" is taken as a hand-off | "Tell Pi Day jokes at the party." is a remark about Pi Day, no hand-off | A hand-off bubble with the prompt "Day jokes at the party.", read-only, waiting for Send | all three (code) | The owner, 2026-12-19 | `piAsked` reads "tell pi …" as a frame and does not see "Pi Day" as one name | code | open (not to fix now, by his word) |
+| 38 | The uninstall and privacy pages are the original's | `README.md`'s Uninstall and `PRIVACY.md` say what this build leaves on a Mac and whom to ask | They tell him to delete a Fish Audio key this build never stores, leave out the Venice key, `~/.gg/claude-code` and the WebKit folders, link the original's releases for download, and give the original author's address for privacy questions | none (documents) | Round 5, T1's inventory | The original's texts were never brought up to date for this build | documents | open |
 
 Entries 1 to 4 are the owner's: they are logged here by his word of 2026-12-12 and are not fixed in E1.
 Entries 5 to 17 come from E1's runs of the daily sets (`docs/DAILY-JOBS.md`); 18 to 23 from reading the code for the
@@ -108,3 +109,6 @@ His Venice run of the daily sets the same day (20261220-1457, three runs) reads 
 entry 33, right in 1 run of 3. On his full Venice bench, L2 and Y1 went from right to wrong against 17 December:
 the request sent is the same byte for byte on both commits and the same answer gives the same outcome on both, so it
 is the model varying, not an entry here.
+
+Round 5, T1 (2026-12-20) added **38**: the uninstall and privacy pages are the original's. Nothing was fixed in T1,
+a plan-only step; T5 rewrites the documents.
