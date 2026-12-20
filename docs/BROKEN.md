@@ -100,3 +100,7 @@ are named to him in E7 with the reason.
 Round 4, E6d (2026-12-19) added no entry of its own. At its acceptance the owner added **36** ("Can pi be
 irrational?" is answered with "What exactly should I ask pi?") and **37** ("Tell Pi Day jokes at the party." is
 taken as a hand-off), both open and not to be fixed now, by his word.
+
+Round 4, E7 (2026-12-20) added no entry. The daily sets J, K, O, P, Q, S and T, three runs on each route: 96 of 96 on
+the local model, 94 of 96 on Opus 5.5 (K10 is entry 32, O4 is entry 14). Eight entries stay open and are named to him
+in `docs/reports/round-4/E7.md` with the reason: **1**, **2**, **14**, **32**, **33**, **35**, **36**, **37**.
