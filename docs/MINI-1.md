@@ -70,7 +70,7 @@ Stop: chat reviews first.
 
 ### M3. Thinking is never read aloud
 
-Status: open, second in the owner's order of 2026-12-20: one filter for Gemma's channel form, `<think>`, `<thinking>` and `<thought>`, split tags included, before the voice and the bubble on every route.
+Status: done 2026-12-20 (`76c12ee`): one filter (`think.mjs`) for Gemma's channel form, `<think>`, `<thinking>` and `<thought>`, split tags included, where a model's text enters the app: Claude's route (`agentstream.mjs`, the reply and the side calls), the local and Venice routes (`lite.mjs` `liteRequest`) and the local side calls (`localroute.mjs` `oneShot`). Thinking is dropped, not shown. Tested in `test/think.test.mjs`.
 
 On every route, and for every voice. Tests with replies that carry thinking in the forms the three routes can produce.
 
