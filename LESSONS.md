@@ -516,3 +516,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Why:** I treated a clause that only tightens a guarantee as outside the rule, because it takes nothing away.
 - **Do differently:** **a guarantee's wording is shown to him, old and new side by side, before it is written, also
   when the change only tightens it.** No exception for a narrower or stricter wording.
+
+## The installed app's helper probed on the Mac mini (Mac mini set-up, 2026-12-20)
+
+- **What went wrong:** to show that the installed app's `roamies-hands` had no `secret-get`, I ran it with
+  `secret-get not-a-name`. It has the command: it answered `{"ok":true,"found":false}`, so it asked his login keychain
+  for an entry. Nothing real was read, but the installed app is the original project's, not ours, and it was run.
+- **Why:** I thought a made-up name made the check harmless, and assumed the helper would refuse before any lookup,
+  as ours does.
+- **Do differently:** **the installed app on this Mac and its helpers are never run or probed, also for a check that
+  reads nothing real.** What it has is read from our own code or from a copy built from this repository.

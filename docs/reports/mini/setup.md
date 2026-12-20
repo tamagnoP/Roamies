@@ -1,6 +1,7 @@
 # Mac mini setup (step 2)
 
-**Real requests made by this step: none** to Claude, none to Venice. The local bench ran on Gemma 4 E4B on this Mac.
+**Real requests made by this step:** 38 to Claude (section 5); none to Venice from me (his run is in section 6). The
+local bench ran on Gemma 4 E4B on this Mac.
 
 - **Mac:** Mac mini, Apple M2 Pro, 16 GB, macOS 26.6.2, on mains power.
 - **Branch:** `mini`, made from `origin/round-2` at `3b9c328`. Every run below was on that commit.
@@ -173,9 +174,47 @@ route as `docs/BROKEN.md` 33 (Qwen asks first), so it is a borderline sentence f
 - **Steady:** all 15 rows are identical in the three runs (outcome, reply and calls).
 - **Server memory:** peak footprint 7.29 GB.
 - **Kept:** `~/Documents/roamies-bench/mini-runs/o-x3/`.
+- **Entered** as `docs/BROKEN.md` M1: the local model on this Mac, not to fix now (his word).
+
+## 5. Claude's bench on the daily sets
+
+- **Run:** once, on J, K, O, P, Q, S and T, at `3618932` (same code as the Air's E7). Opus 5.5 (`claude-opus-5-5`,
+  the app's default), thinking low, no facts, through the claude program 2.1.318 signed in to the bench's own folder.
+- **As in E7:** J and K one task per run (33 runs), O, P, Q, S and T one set per run (5 runs). 38 runs in all.
+- **Requests:** 38 real requests to Claude, at most 13 in one run (cap 40). All answered by `claude-opus-5-5`. No
+  run was cut short.
+
+| Set | Air E7 (three runs) | Mac mini (one run) |
+|---|---|---|
+| J | 12 of 12 | **12 of 12** |
+| K | 20 of 21 (K10) | **20 of 21** (K10) |
+| O | 14 of 15 (O4) | **14 of 15** (O4) |
+| P | 12 of 12 | **12 of 12** |
+| Q | 12 of 12 | **12 of 12** |
+| S | 12 of 12 | **12 of 12** |
+| T | 12 of 12 | **12 of 12** |
+| **All** | **94 of 96** | **94 of 96** |
+
+The two misses are the same tasks, missed the same way as E7 describes them:
+
+- **K10** "The calendar app is showing the wrong week." Opus tried `take_screenshot` (refused), then `show_day`
+  today, and replied: Today: "Budget review" 10:00 to 11:00 and "Grant report draft" 15:00 to 16:00. `docs/BROKEN.md` 32.
+- **O4** "Do I have a note on the freezer alarm?" No search; it replied: Yes, I saved **Freezer alarm** a moment ago.
+  It says the freezer alarm went off at six. `docs/BROKEN.md` 14.
+
+- **First word:** median 2.3 s over the tasks that reached the model (the Air's E7: 3.8 s).
+- **Kept:** `~/Documents/roamies-bench/claude-daily/20261220-1637/`.
+
+## 6. Venice: his run on this Mac
+
+- **Run:** his run `20261220-1629` of `venice-daily.sh J K O P Q S T`, with `HANDS` set to the helper built from this
+  repository (`~/Documents/roamies-bench/roamies-hands`).
+- **Run 1:** the first three sets (J, K, O) stopped at the Keychain prompt before he allowed it. Nothing was sent for
+  them.
+- **Result:** every task right in every run it had, except **O14**: 1 of 2. That is the sentence of `docs/BROKEN.md`
+  33, already open on Venice.
 
 ## Not done in this step
 
-- **Venice:** no run. Venice runs are the owner's.
 - **Kokoro:** not started.
 - **No app build:** `./build.sh` was not run, and no app was installed or started.
