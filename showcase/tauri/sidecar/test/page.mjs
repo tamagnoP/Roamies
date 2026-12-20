@@ -64,7 +64,7 @@ export function page({ w = 1440, h = 900, safe = { top: 33, left: 0, bottom: 80,
   for (const f of ['core.js', 'measure.js', 'glass.js', 'home.js', 'agent.js', 'agent-tools.js', 'orb.js']) run(f);
   win.Roamie.setSafe(safe);
   win.Roamie.bootDesktop(canvas);
-  if (ink) for (const f of ['ink3d.js', 'world.js', 'ink.js', 'pen.js']) run(f); // the drawings and cards (feature 40's card of found files)
+  if (ink) for (const f of ['ink3d.js', 'world.js', 'ink.js']) run(f); // the drawings and cards (feature 40's card of found files)
   run('host.js');
   const R = win.Roamie, creature = R.tiles.find((t) => t.creature.agent).creature;
   /** Lets `sec` seconds pass at 60 frames a second. Returns how many frames the page asked for and ran. */

@@ -20,7 +20,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { SETTINGS_FILES, fileKeyOf, newPathOf, placesOf } from './paths.mjs';
 
-const TAR = process.platform === 'win32' ? 'tar' : '/usr/bin/tar';
+const TAR = '/usr/bin/tar';
 const PS = '/bin/ps';
 const TAR_MS = 60 * 60_000; // an archive of a large vault: up to an hour
 const JUNK = new Set(['.DS_Store']);

@@ -1,7 +1,6 @@
 // Menu-bar-only shell for the roamies. One transparent, always-on-top, click-through webview per
 // monitor; a Node sidecar (gg-agent) is the brain and owns the tray menu, settings and logins.
-// No Dock icon (LSUIElement + Accessory policy) and no taskbar entries on Windows/Linux.
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// No Dock icon (LSUIElement + Accessory policy) and no taskbar entry on Linux.
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -48,20 +47,10 @@ struct Roster(Mutex<Vec<String>>);
 struct Voice(Mutex<Option<Child>>, AtomicUsize, Mutex<Option<PipeWriter>>);
 /// Talk chord passed to the voice helper, e.g. ["control", "option"].
 struct TalkChord(Mutex<Vec<String>>);
-/// Windows: the downloaded speech model's folder (the sidecar owns the download and says where it is).
+/// Linux: the downloaded speech model's folder (the sidecar owns the download and says where it is).
 struct VoiceModel(Mutex<Option<String>>);
 /// macOS: the "drag me into the list" panel the hands helper shows under System Settings.
 struct PermGuide(Mutex<Option<Child>>);
-
-/// Windows: helpers are console programs, so without this each one opens a console window.
-fn hide_console(cmd: &mut Command) -> &mut Command {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    cmd
-}
 
 
 /// The voice helper is drawing the cursor-form sidekick (buddy.swift), so the page needs far fewer cursor updates.
@@ -373,20 +362,11 @@ fn left_button_down() -> bool {
     // kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft
     unsafe { CGEventSourceButtonState(0, 0) }
 }
-#[cfg(target_os = "windows")]
-fn left_button_down() -> bool {
-    #[link(name = "user32")]
-    extern "system" {
-        fn GetAsyncKeyState(key: i32) -> i16;
-    }
-    // VK_LBUTTON; the high bit is set while it's held.
-    unsafe { (GetAsyncKeyState(0x01) as u16 & 0x8000) != 0 }
-}
 #[cfg(target_os = "linux")]
 fn left_button_down() -> bool {
     linux::left_button_down()
 }
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn left_button_down() -> bool {
     false
 }
@@ -417,28 +397,6 @@ fn other_input_down() -> bool {
     // Virtual key codes 54 to 63 are the modifiers (Command, Shift, Caps Lock, Option, Control, their right twins, Fn).
     unsafe { (0..5).any(|b| CGEventSourceButtonState(0, b)) || (0..128u16).any(|k| !(54..=63).contains(&k) && CGEventSourceKeyState(0, k)) }
 }
-#[cfg(target_os = "windows")]
-fn vk_down(vk: i32) -> bool {
-    #[link(name = "user32")]
-    extern "system" {
-        fn GetAsyncKeyState(key: i32) -> i16;
-    }
-    unsafe { (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 }
-}
-#[cfg(target_os = "windows")]
-fn mods_down() -> u8 {
-    // VK_CONTROL, VK_LMENU (left Alt), VK_SHIFT, VK_LWIN, VK_RWIN. VK_RMENU (right Alt) is AltGr on many layouts,
-    // reported as Ctrl+Alt: never the pair's Alt, and held it spoils a tap (as in voice-win's keys.rs).
-    [(0x11, tap::CONTROL), (0xA4, tap::OPTION), (0x10, tap::SHIFT), (0x5B, tap::COMMAND), (0x5C, tap::COMMAND), (0xA5, tap::OTHER_MOD)]
-        .iter()
-        .filter(|(vk, _)| vk_down(*vk))
-        .fold(0, |m, (_, bit)| m | bit)
-}
-/// Mouse buttons (0x01 to 0x06) and every key but the modifiers.
-#[cfg(target_os = "windows")]
-fn other_input_down() -> bool {
-    (0x01..=0xFE).filter(|vk| !matches!(vk, 0x10..=0x12 | 0x5B | 0x5C | 0xA0..=0xA5)).any(vk_down)
-}
 #[cfg(target_os = "linux")]
 fn mods_down() -> u8 {
     linux::keys_state(false).0
@@ -447,28 +405,15 @@ fn mods_down() -> u8 {
 fn other_input_down() -> bool {
     linux::keys_state(true).1
 }
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn mods_down() -> u8 {
     0
 }
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn other_input_down() -> bool {
     false
 }
 
-/// Windows: leaves an overlay out of every capture, so Roamies never shows up in its own screenshots, area snaps
-/// or the pictures it reads text from.
-#[cfg(target_os = "windows")]
-fn exclude_from_capture(w: &WebviewWindow) {
-    #[link(name = "user32")]
-    extern "system" {
-        fn SetWindowDisplayAffinity(hwnd: isize, affinity: u32) -> i32;
-    }
-    // WDA_EXCLUDEFROMCAPTURE (Windows 10 2004 and later).
-    if let Ok(h) = w.hwnd() {
-        unsafe { SetWindowDisplayAffinity(h.0 as isize, 0x11) };
-    }
-}
 
 /// Cursor entered or left something clickable: flip click-through.
 #[tauri::command]
@@ -580,7 +525,7 @@ fn set_typing(app: AppHandle, window: WebviewWindow, on: bool) {
 /// Runs the voice helper in a one-shot permission mode and returns what it printed.
 fn helper_perms(args: &[&str]) -> Value {
     let Some(bin) = voice_binary() else { return json!({ "type": "perms", "unsupported": true }) };
-    let out = hide_console(sidecar::clean_env(&mut Command::new(bin))).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output();
+    let out = sidecar::clean_env(&mut Command::new(bin)).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output();
     out.ok()
         .and_then(|o| String::from_utf8(o.stdout).ok())
         .and_then(|t| t.lines().rev().find_map(|l| serde_json::from_str::<Value>(l).ok()))
@@ -611,8 +556,8 @@ fn diagnostics(app: &AppHandle) -> Value {
     if cfg!(target_os = "macos") {
         perms["accessibility"] = json!(accessibility(false));
     }
-    // Windows and Linux: every microphone, the default one and the format it records in (voice-win --devices).
-    let mics = if cfg!(any(windows, target_os = "linux")) { helper_perms(&["--devices"]) } else { Value::Null };
+    // Linux: every microphone, the default one and the format it records in (voice-win --devices).
+    let mics = if cfg!(target_os = "linux") { helper_perms(&["--devices"]) } else { Value::Null };
     json!({
         "type": "diagnostics",
         "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
@@ -659,9 +604,8 @@ fn perm_reading() -> Value {
 
 #[tauri::command]
 async fn perm_status() -> Value {
-    // Windows: only the microphone privacy switch, read by the voice helper. Linux has no switch: the helper says
-    // whether there's a microphone at all.
-    if cfg!(windows) || cfg!(target_os = "linux") {
+    // Linux has no privacy switch: the helper says whether there's a microphone at all.
+    if cfg!(target_os = "linux") {
         return tauri::async_runtime::spawn_blocking(|| helper_perms(&["--perms"])).await.unwrap_or(Value::Null);
     }
     if !cfg!(target_os = "macos") {
@@ -700,11 +644,6 @@ async fn perm_request(kind: String) -> Value {
 #[tauri::command]
 fn open_settings(pane: String) {
     const PANES: [&str; 6] = ["Privacy_Microphone", "Privacy_SpeechRecognition", "Privacy_ScreenCapture", "Privacy_FilesAndFolders", "Privacy_AllFiles", "Privacy_Accessibility"];
-    if cfg!(windows) && pane == "privacy-microphone" {
-        // explorer hands ms-settings: links to the Settings app.
-        let _ = hide_console(&mut Command::new("explorer")).arg("ms-settings:privacy-microphone").spawn();
-        return;
-    }
     if !cfg!(target_os = "macos") || !PANES.contains(&pane.as_str()) {
         return;
     }
@@ -1028,14 +967,14 @@ fn shows_answer(msg: &Value) -> bool {
     }
 }
 
-/// The cursor in global points (macOS) or physical pixels (Windows): the units monitor_from_point takes.
+/// The cursor in global points (macOS) or physical pixels (Linux): the units monitor_from_point takes.
 fn cursor_global(app: &AppHandle) -> Option<(f64, f64)> {
     let cur = app.cursor_position().ok()?;
     let s = app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor());
     Some(cursor_from_raw(cur.x, cur.y, s))
 }
 
-/// macOS reports the cursor in points times the main screen's scale; Windows in physical pixels as is.
+/// macOS reports the cursor in points times the main screen's scale; Linux in physical pixels as is.
 fn cursor_from_raw(x: f64, y: f64, primary_scale: f64) -> (f64, f64) {
     if cfg!(target_os = "macos") {
         (x / primary_scale, y / primary_scale)
@@ -1077,7 +1016,7 @@ fn move_sidekick_to(app: &AppHandle, x: f64, y: f64) {
             return;
         }
     }
-    // Logical on macOS (one points space across screens); physical on Windows, where a logical size
+    // Logical on macOS (one points space across screens); physical on Linux, where a logical size
     // would be converted with the old screen's scale.
     #[cfg(target_os = "macos")]
     {
@@ -1176,8 +1115,6 @@ fn make_overlays(app: &AppHandle, on: Option<tauri::PhysicalPosition<i32>>, meas
         w.set_ignore_cursor_events(true)?;
         #[cfg(target_os = "macos")]
         full_frame_rate(&w);
-        #[cfg(target_os = "windows")]
-        exclude_from_capture(&w);
     }
     Ok(())
 }
@@ -1315,7 +1252,7 @@ fn pump_cursor(app: AppHandle) {
             }
             let (Ok(pos), Ok(scale)) = (w.inner_position(), w.scale_factor()) else { continue };
             // In the overlay's CSS px. macOS: global points minus the window's origin in points (screens
-            // can have different scales). Windows: physical pixels, scaled by this window's screen.
+            // can have different scales). Linux: physical pixels, scaled by this window's screen.
             #[cfg(target_os = "macos")]
             let (x, y) = {
                 let o = pos.to_logical::<f64>(scale);
@@ -1385,7 +1322,7 @@ fn fallback_menu(app: &AppHandle, status: &str) {
 /// A bundled helper next to the app binary (Contents/MacOS on macOS).
 fn helper_binary(name: &str) -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    let p = exe.parent()?.join(if cfg!(windows) { format!("{name}.exe") } else { name.to_string() });
+    let p = exe.parent()?.join(name);
     p.is_file().then_some(p)
 }
 
@@ -1430,29 +1367,12 @@ fn login_item(app: &AppHandle, set: Option<bool>) {
             }
         }
     };
-    #[cfg(windows)]
-    let (supported, on, approval) = {
-        // The per-user Run key: what Task Manager's Startup apps lists and can switch off.
-        const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-        use std::os::windows::process::CommandExt;
-        let reg = |args: &[&str]| Command::new("reg").args(args).creation_flags(0x0800_0000).stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
-        if !installed {
-            (false, false, false)
-        } else {
-            match set {
-                Some(true) => { let v = format!("\"{}\"", exe.display()); reg(&["add", KEY, "/v", "Roamies", "/t", "REG_SZ", "/d", &v, "/f"]); }
-                Some(false) => { reg(&["delete", KEY, "/v", "Roamies", "/f"]); }
-                None => {}
-            }
-            (true, reg(&["query", KEY, "/v", "Roamies"]), false)
-        }
-    };
     #[cfg(target_os = "linux")]
     let (supported, on, approval) = {
         let (supported, on) = linux::login_item(set, installed);
         (supported, on, false)
     };
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let (supported, on, approval) = { let _ = (set, installed); (false, false, false) };
     to_sidecar(app, &json!({ "type": "login_item_status", "supported": supported, "on": on, "approval": approval }));
 }

@@ -12,7 +12,7 @@
 //     conversations/           Claude's conversations
 //     records/                 activity/, ledger.jsonl, usage.jsonl, sidecar.log, voice.log, guide.log, stuck/, move.log
 //     pi/                      records/, pending.txt, workspace/
-//     voice-models/            Parakeet (Linux and Windows)
+//     voice-models/            Parakeet (Linux)
 //     reports/                 diagnostics reports
 import fs from 'node:fs';
 import os from 'node:os';

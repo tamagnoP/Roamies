@@ -36,7 +36,7 @@ import { createLiveBlocks, stripLive } from './live.mjs';
 import { foldInput, foldPrompt, memoryInput, memoryPrompt, oneShot, parseBrain, transcript } from './brain.mjs';
 import { EMOTES, EchoFilter, ReplyStream } from './reply.mjs';
 import { downloadModel, isReady, modelDir, sizeLabel, totalBytes } from './voicemodel.mjs';
-import { createTools, expand, fitImage, frontLine, handsWithInput, imageBlock, run as runHelper, winOpen } from './tools.mjs'; // Local-only build: frontLine and run, for whereFront
+import { createTools, expand, fitImage, frontLine, handsWithInput, imageBlock, run as runHelper } from './tools.mjs'; // Local-only build: frontLine and run, for whereFront
 import { describeMarks } from './marks.mjs';
 import { LIMITS as DRAW_LIMITS, faviconFor } from './draw.mjs';
 import { stripNote } from './intro.mjs'; // feature 21: the guide's chat, tour and showcase went; what notes the model may add is still taken out
@@ -247,10 +247,7 @@ async function claudeDownload(cb, signal) {
 const anthropicModels = () => getModelsForProvider(PROVIDER).filter((m) => m.provider === PROVIDER);
 
 // ---------- config ----------
-// On Windows, Ctrl+Alt is AltGr on many keyboards (Ctrl+Alt+S types "ś" in Polish), so it uses Ctrl+Shift.
-const DEFAULT_KEYS = process.platform === 'win32'
-  ? { talk: ['control', 'option'], summon: 'Control+Shift+KeyS', snap: 'Control+Shift+KeyA', list: 'Control+Shift+KeyL' }
-  : { talk: ['control', 'option'], summon: 'Control+Alt+KeyS', snap: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' };
+const DEFAULT_KEYS = { talk: ['control', 'option'], summon: 'Control+Alt+KeyS', snap: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' };
 // Local-only build (queue item 5, the owner, 2026-11-29): allowActions, voice (Talk Keys), muteWhileTalking, autoListen
 // and keys moved to the settings files (switches.mjs). "moved" keeps what the menu had, once, for the stricter-of rule.
 const DEFAULTS = {
@@ -272,7 +269,7 @@ const lookName = () => personaNow().name || 'Roamies';
 const voiceNow = () => macVoice(HOME);
 const orbSize = () => { try { return loadSettings(HOME).orb.size; } catch { return settingsDefaults(HOME).orb.size; } };
 const VOICE_OK = hasVoice(process.platform);
-// Windows and Linux have no on-device speech API apps can use, so voice there runs Parakeet on the PC. Its model
+// Linux has no on-device speech API apps can use, so voice there runs Parakeet on the PC. Its model
 // is downloaded once: from the setup guide, or the first time voice is used.
 const NEEDS_MODEL = needsVoiceModel(process.platform);
 const MODEL_DIR = modelDir();
@@ -458,14 +455,14 @@ const MAC = process.platform === 'darwin';
 const macVersion = (() => { if (!MAC) return ''; try { return execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8', timeout: 2000 }).trim(); } catch { return ''; } })();
 // Linux: the distro's own name ("Ubuntu 26.04 LTS"), so the model names the right package manager.
 const distro = (() => { if (!LINUX) return ''; try { return (/^PRETTY_NAME="?([^"\n]*)"?$/m.exec(readFileSync('/etc/os-release', 'utf8'))?.[1] ?? '').slice(0, 60); } catch { return ''; } })();
-const PLATFORM = platformLine(process.platform, { macVersion, arch: os.arch(), release: os.release(), session: SESSION, desktop: process.env.XDG_CURRENT_DESKTOP ?? '', distro });
+const PLATFORM = platformLine(process.platform, { macVersion, arch: os.arch(), session: SESSION, desktop: process.env.XDG_CURRENT_DESKTOP ?? '', distro });
 // Reading and working other apps, Ask About an Area, and circling while talking (see platform.mjs).
 const HANDS_OK = hasHands(process.platform, process.env.ROAMIES_HANDS);
-const SNAP_OK = canSnap(process.platform, process.env.ROAMIES_HANDS);
+const SNAP_OK = canSnap(process.platform);
 const CIRCLE_OK = canCircle(process.platform);
-// A shortcut as people on this computer say it: "Control+Option+S" on a Mac, "Ctrl+Alt+S" on Windows.
+// A shortcut as people on this computer say it: "Control+Option+S" on a Mac, "Ctrl+Alt+S" on Linux.
 const keyWords = (accel) => (accel == null ? 'no shortcut' : accel).replace(/Key|Digit/g, '').split('+') // Local-only build (queue item 5): null when the settings files leave none free
-  .map((p) => (MAC ? { Alt: 'Option' }[p] ?? p : { Control: 'Ctrl', Command: LINUX ? 'Super' : 'Win' }[p] ?? p)).join('+');
+  .map((p) => (MAC ? { Alt: 'Option' }[p] ?? p : { Control: 'Ctrl', Command: 'Super' }[p] ?? p)).join('+');
 const TRAY = MAC ? 'menu bar' : 'system tray';
 // Feature 21, part b (the owner, 2026-11-28 12:06): the panel is gone. The switches are in the icon's menu (right
 // click), sign-in is in the setup guide, and Mission Control (left click) shows the switches' values, read-only.
@@ -2088,8 +2085,8 @@ Your voice carries feeling: start a sentence with a cue in square brackets when 
 Before anything slow (reading a file, looking at the screen, acting in an app, running a command), first say one short beat of 2 to 6 words that shows you heard them ("On it, checking Paris."), then call the tool in the same reply, so they're never left in silence. No beat when you answer straight away; never describe your steps; don't repeat the beat after the tool, go straight to the answer. In longer work, one short line before each new stage, not before every call.
 `;
 // Local-only build (feature 21a): who is speaking, and how, comes from the persona (persona.mjs), not from the look.
-const stablePrompt = () => `${opening(personaNow(), userName)} You live in Roamies, a desktop app by Ken Kai (Mac, Windows and Linux) that puts little companions on your screen; this is Roamies ${VERSION}. ${nameRule(personaNow())}
-About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : LINUX ? 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not' : 'it lives in the system tray at the bottom right of the taskbar (no taskbar button); Windows may tuck the icon behind the ^ arrow next to the clock, and dragging it onto the taskbar keeps it in view'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac: Now (what is going on and what needs ${userName}), then Day, Systems, Privacy and Settings, each with its tabs. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings/pi.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings/models.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings/voice-and-persona.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings/listening.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
+const stablePrompt = () => `${opening(personaNow(), userName)} You live in Roamies, a desktop app by Ken Kai (Mac and Linux) that puts little companions on your screen; this is Roamies ${VERSION}. ${nameRule(personaNow())}
+About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac: Now (what is going on and what needs ${userName}), then Day, Systems, Privacy and Settings, each with its tabs. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings/pi.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings/models.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings/voice-and-persona.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings/listening.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics…, the update item when one is out, and Quit Roamies. Updates are signature-checked${LINUX ? '; they install by themselves when Roamies runs as an AppImage; installed from a .deb or .rpm, the update item opens the download page instead' : ''}. When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in Downloads with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken. Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
 ${replyStyle()}Your body does the acting: to act out a feeling, start your reply with one tag, which is never shown: ${EMOTES.map((e) => `[${e}]`).join(' ')}. hype marks a real win, remind goes with a reminder, wave is hello or goodbye; upset and motivate are not used. Most replies need no tag.
 Lead with the answer: the fact, number, pick or result they asked for, then only the context that makes it useful, then stop. A count or total gathered over several pages, files or results: note each one's count in a few words as you go ("Page 1: two."), add those up, and check the total you lead with against the items you then name. No opener about checking, looking or searching ("Let me see…", "I found…").
 After using a tool, never repeat what you already said; only add what's new.
@@ -3920,7 +3917,6 @@ async function apiKeyLoginRun(id, given, via) {
 }
 
 function openUrl(url) {
-  if (process.platform === 'win32') return void winOpen(url);
   const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   execFile(cmd, args, () => {});
 }
@@ -4000,7 +3996,7 @@ async function saveDiagnostics() {
   diagnosing = true; menu();
   say('Putting together a diagnostics file…', 'determined');
   try {
-    // Microphones as the system lists them (Windows' come from the voice helper, in the shell's section).
+    // Microphones as the system lists them.
     const audio = MAC ? run('system_profiler', ['SPAudioDataType'], 15000)
       : LINUX ? Promise.all([run('pactl', ['info']), run('pactl', ['list', 'short', 'sources']), run('arecord', ['-l'])]).then((a) => a.join('\n\n'))
         : Promise.resolve('');
@@ -4382,15 +4378,11 @@ function onVoice(m) {
   else if (m.type === 'voice_error') {
     if (m.code === 'nothing_heard' && snap) { snap.waitingVoice = false; return; }
     if (m.code === 'model_missing') startVoiceDownload();
-    else if (m.code === 'permission' && !MAC) {
-      aloud('Windows is blocking the microphone. In the Privacy settings I just opened, turn on microphone access and "Let desktop apps access your microphone".', 'concerned');
-      openUrl('ms-settings:privacy-microphone');
-    } else if (m.code === 'permission') {
+    else if (m.code === 'permission') {
       const what = m.what === 'speech' ? 'speech recognition' : 'the microphone';
       aloud(`I need access to ${what} to hear you. Turn on Roamies in the Privacy settings I just opened.`, 'concerned');
       openUrl(`x-apple.systempreferences:com.apple.preference.security?${PRIVACY[m.what] ?? 'Privacy'}`);
     } else if (m.code === 'no_input') {
-      if (m.reason === 'blocked' && process.platform === 'win32') openUrl('ms-settings:privacy-microphone');
       aloud(micTrouble(process.platform, m.reason, m.message), 'concerned');
     }
     else if (m.code === 'nothing_heard') aloud(m.spoke ? "I heard you but couldn't make out the words. Try again a little closer to the mic?" : `I didn't hear anything. ${talkHowLong()}.`, 'concerned');

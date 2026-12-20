@@ -602,7 +602,7 @@ export const LOCAL = {
  *  keys from the pairs offered (writeChords), not the same pair; show, askAboutArea and list: at least one of
  *  Control, Alt or Command plus one key, as the shell takes them ("Control+Alt+KeyS"), none the same as another or
  *  as standDown.shortcut. A part settings/listening.json lacks is the one set before in the setup guide (switches.mjs). */
-const DEFAULT_SHORTCUTS = process.platform === 'win32' ? { show: 'Control+Shift+KeyS', askAboutArea: 'Control+Shift+KeyA', list: 'Control+Shift+KeyL' } : { show: 'Control+Alt+KeyS', askAboutArea: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' };
+const DEFAULT_SHORTCUTS = { show: 'Control+Alt+KeyS', askAboutArea: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' };
 const PAIR_WHY = (v) => (Array.isArray(v) && writeChords(process.platform).some((c) => samePair(c, v)) ? '' : `it should be one of the pairs ${writeChords(process.platform).map((c) => JSON.stringify(c)).join(', ')}`);
 export const ACCEL_OK = (v) => typeof v === 'string' && v.length <= 60 && /^((Control|Alt|Shift|Command)\+)+[A-Za-z0-9]+$/.test(v) && /(Control|Alt|Command)\+/.test(v);
 const ACCEL_WHY = (v) => (ACCEL_OK(v) ? '' : 'it should be at least one of Control, Alt or Command, then one key, like "Control+Alt+KeyS"');
@@ -1005,7 +1005,7 @@ export function projectProblem(dir, home) {
  *  index or any file: the tracked files as they are, plus new files up to 2 MB each that .gitignore doesn't exclude.
  *  { ref } on success, { why } when there's none (not a git repository, git missing, or it failed). */
 // Local-only build (feature 41, guarantee 2): git is started by its full path, with fixed arguments, never through a shell.
-export const GIT = process.platform === 'win32' ? 'git' : '/usr/bin/git';
+export const GIT = '/usr/bin/git';
 // Local-only build (the watchdog, the owner, 2026-12-03): git runs synchronously, so the loop is blocked; the most
 // git commands each of the two makes, times limits.gitTimeoutSeconds, is announced to the shell first (hold).
 export const SNAPSHOT_GIT_CALLS = 12, COMPARE_GIT_CALLS = 8;
@@ -1123,7 +1123,7 @@ export const WATCH_SCRIPT = [
   'exit 0',
 ].join('\n');
 export function watchParent(groupPid, spawnImpl = spawn, dir = '') {
-  if (!groupPid || process.platform === 'win32') return { stop() {} };
+  if (!groupPid) return { stop() {} };
   let w = null;
   try { w = spawnImpl('/bin/sh', ['-c', WATCH_SCRIPT, 'sh', String(process.pid), String(groupPid), dir], { stdio: 'ignore', detached: true, env: { PATH: '/usr/bin:/bin' } }); w.unref?.(); w.on?.('error', () => {}); } catch { /* no watcher: the exit handler still ends the group */ }
   return { stop() { try { if (w?.pid) process.kill(-w.pid, 'SIGKILL'); } catch { /* gone */ } } };

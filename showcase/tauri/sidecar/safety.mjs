@@ -71,8 +71,7 @@ function realOf(abs, depth = 0) {
   return abs;
 }
 // The same path and where it really leads: every rule is checked against both.
-// Windows puts a drive on a /-path (/tmp → D:/tmp) and may change letter case: that's the same path, not a link.
-const samePath = (a, b) => { const k = (p) => (process.platform === 'win32' ? p.replace(/^[a-z]:(?=\/)/i, '').toLowerCase() : p); return k(a) === k(b); };
+const samePath = (a, b) => a === b;
 const bothOf = (abs) => { const r = realOf(abs); return samePath(r, abs) ? [abs] : [abs, r]; };
 
 // Buttons that delete, pay, send or sign out: Sidekick needs the user's yes before clicking one,

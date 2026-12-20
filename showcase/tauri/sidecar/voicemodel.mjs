@@ -1,4 +1,4 @@
-// The speech model for voice on Windows and Linux: NVIDIA Parakeet TDT 0.6B v3, int8 ONNX export (CC-BY-4.0,
+// The speech model for voice on Linux: NVIDIA Parakeet TDT 0.6B v3, int8 ONNX export (CC-BY-4.0,
 // huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx), pinned to one commit and checked by SHA-256.
 // Downloaded once into the user's local app data; interrupted downloads resume where they stopped.
 import { createHash } from 'node:crypto';
@@ -23,7 +23,7 @@ export const totalBytes = (model = MODEL) => model.files.reduce((n, f) => n + f.
 export const sizeLabel = (model = MODEL) => `${Math.round(totalBytes(model) / 1e6)} MB`;
 
 export function modelDir(model = MODEL) {
-  return path.join(placesOf(os.homedir()).voiceModels, model.id); // round 3, item 4: ~/Roamies/voice-models, on Windows too
+  return path.join(placesOf(os.homedir()).voiceModels, model.id); // round 3, item 4: ~/Roamies/voice-models
 }
 
 const READY = 'ready.json';

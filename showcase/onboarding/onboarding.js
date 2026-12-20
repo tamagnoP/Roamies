@@ -118,17 +118,16 @@
   const isLinux = () => state?.platform === 'linux';
   // Wayland: no app may hold shortcuts, so these are the commands to bind in the desktop's settings (else null).
   const bind = () => state?.bind ?? null;
-  const thisPC = () => (isLinux() ? 'this computer' : 'this PC');
-  // Ask About an Area and circling while talking: macOS and Windows (the sidecar says which this computer has).
+  const thisPC = () => 'this computer';
+  // Ask About an Area and circling while talking: macOS (the sidecar says which this computer has).
   const canSnap = () => state?.snap ?? isMac();
   const canCircle = () => state?.circle ?? isMac();
   const at = (name) => STEPS[cur]?.name === name;
 
-  // Keycaps for shortcuts: Apple's symbols and order on a Mac, the key names on Windows and Linux.
+  // Keycaps for shortcuts: Apple's symbols and order on a Mac, the key names on Linux.
   const MAC_MOD = { control: '⌃', option: '⌥', shift: '⇧', command: '⌘' };
-  const PC_MOD = { control: 'Ctrl', option: 'Alt', shift: 'Shift', command: 'Win' };
-  const LINUX_MOD = { ...PC_MOD, command: 'Super' };
-  const MOD = new Proxy({}, { get: (_, k) => (isMac() ? MAC_MOD : isLinux() ? LINUX_MOD : PC_MOD)[k] });
+  const LINUX_MOD = { control: 'Ctrl', option: 'Alt', shift: 'Shift', command: 'Super' };
+  const MOD = new Proxy({}, { get: (_, k) => (isMac() ? MAC_MOD : LINUX_MOD)[k] });
   const ORDER = ['control', 'option', 'shift', 'command'];
   const ACC_MOD = { Control: 'control', Alt: 'option', Shift: 'shift', Command: 'command' };
   const keyLabel = (code) => code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Arrow/, '') .replace('Backquote', '`').replace('Minus', '-').replace('Equal', '=').replace('BracketLeft', '[').replace('BracketRight', ']').replace('Backslash', '\\').replace('Semicolon', ';').replace('Quote', "'").replace('Comma', ',').replace('Period', '.').replace('Slash', '/');
@@ -146,7 +145,7 @@
     // Screen Recording only turns green after one test screenshot works: idle → checking → ok | failed.
     shot: 'idle',
     rows() {
-      // Windows: nothing to grant, but voice needs its speech model (downloaded once) and an unblocked mic.
+      // Linux: nothing to grant, but voice needs its speech model (downloaded once) and an unblocked mic.
       if (!isMac()) {
         const vm = state?.voiceModel;
         if (!state?.voice || !vm) return [];
@@ -578,7 +577,7 @@
         el('button', { className: 'link', type: 'button', textContent: 'Copy', ariaLabel: `Copy the command for ${title.toLowerCase()}`, onclick: () => send({ type: 'copy_bind', which: k }) }),
         el('code', { className: 'bind-cmd', id: `bind-${k}`, textContent: b[k], hidden: true }))));
     },
-    // Windows and Linux can only try talking once the speech model is downloaded.
+    // Linux can only try talking once the speech model is downloaded.
     tryLabel() {
       const k = state?.keys, vm = state?.voiceModel; if (!k) return;
       const tl = $('try-label');
@@ -674,13 +673,12 @@
       // and where it runs, and how to change it (worded by the sidecar: guideAnswering).
       const ans = state?.answering;
       if (ans?.line) recap.append(el('dt', { className: 'recap-word', textContent: 'Answering now' }), el('dd', { className: 'recap-answer' }, el('span', { textContent: ans.line }), ' ', el('span', { textContent: ans.change ?? '' })));
-      // Windows keeps tray icons at the bottom right, and new ones start hidden behind the ^ arrow.
       const mac = isMac();
       const linux = isLinux();
-      $('h-4').textContent = mac ? 'Find me up here' : linux ? 'Find me in the tray' : 'Find me down here';
-      $('find-where').textContent = mac ? 'I live in your menu bar. Click ' : linux ? 'I live in the system tray. Click ' : 'I live in the system tray, at the bottom right of your taskbar. Click ';
+      $('h-4').textContent = mac ? 'Find me up here' : 'Find me in the tray';
+      $('find-where').textContent = mac ? 'I live in your menu bar. Click ' : 'I live in the system tray. Click ';
       // Linux: GNOME shows no tray without an extension, and opening Roamies again works anywhere.
-      $('find-tip').innerHTML = linux ? "No tray on your desktop? On GNOME, add the <b>AppIndicator</b> extension. Or just open Roamies again from your apps: that opens Mission Control." : "Don't see me? Click the <b>^</b> arrow next to the clock. To keep me in view, drag my icon onto the taskbar.";
+      $('find-tip').innerHTML = linux ? "No tray on your desktop? On GNOME, add the <b>AppIndicator</b> extension. Or just open Roamies again from your apps: that opens Mission Control." : '';
       $('find-tip').hidden = mac;
       $('find-bar').classList.toggle('taskbar', !mac);
       poseFn = POSE.point(1.25, mac ? -1.45 : 1.2);
@@ -692,7 +690,7 @@
   // ---------------------------------------------------------------- flow
   const ALL = [
     { name: 'welcome', enter: 'drop', next: "Let's go", onEnter: () => { $('h-0').textContent = `Hi, I'm ${state?.name || 'Jarvis'}.`; setTimeout(() => { if (at('welcome')) quip('Hi there!'); }, 650); } },
-    // Windows: the voice download is optional, so it can be skipped.
+    // Linux: the voice download is optional, so it can be skipped.
     { name: 'perms', enter: 'materialize', next: 'Continue', onEnter: perms.enter, onLeave: perms.leave, ready: () => perms.done(), get skip() { return !isMac(); } },
     { name: 'ai', enter: 'crt', next: 'Continue', onEnter: ai.enter, onLeave: ai.leave, ready: () => !!state?.connected, skip: true },
     { name: 'voice', enter: 'materialize', next: 'Continue', onEnter: replies.enter, onLeave: replies.leave, ready: () => replies.ready(), skip: true },
@@ -808,8 +806,8 @@
     const q = new URLSearchParams(location.search);
     // ?speech=1 previews an older Mac that also needs Speech recognition; ?granted=1 a Mac that already allowed everything.
     const old = q.get('speech') === '1', pre = q.get('granted') === '1' ? 'granted' : 'unknown';
-    const win = q.get('platform') === 'win32' || q.get('platform') === 'linux';
-    // ?platform=win32 previews Windows (&blocked=1: microphone switched off in Privacy settings; &model=downloading|ready|error).
+    const win = q.get('platform') === 'linux';
+    // ?platform=linux previews Linux (&model=downloading|ready|error).
     // ?platform=linux&session=wayland previews a Wayland desktop (commands to bind instead of shortcuts).
     const sys = win ? { type: 'perms', mic: q.get('blocked') === '1' ? 'denied' : 'granted', input: true } : { type: 'perms', mic: pre, speech: old ? pre : 'granted', speechNeeded: old, screen: pre, accessibility: pre };
     const st = {
@@ -817,7 +815,7 @@
       kind: 'state', platform: q.get('platform') || 'darwin', step: +(q.get('step') || 0), sound: true, name: 'Jarvis', voice: true, actions: false, login: true, filesAsked: q.get('filesAsked') === '1',
       replies: q.get('replies') === 'voice' ? 'voice' : 'text', canSpeak: q.get('speak') !== '0' && !win,
       bind: q.get('session') === 'wayland' ? Object.fromEntries(['summon', 'talk', 'ask', 'list', 'panel'].map((k) => [k, `'/home/sam/Apps/Roamies 0.1.33.AppImage' --${k}`])) : null,
-      keys: q.get('platform') === 'win32' ? { talk: ['control', 'option'], write: ['control', 'shift'], summon: 'Control+Shift+KeyS', snap: 'Control+Shift+KeyA' } : { talk: ['control', 'option'], write: win ? ['control', 'shift'] : ['option', 'command'], summon: 'Control+Alt+KeyS', snap: 'Control+Alt+KeyA' }, connected: null,
+      keys: { talk: ['control', 'option'], write: win ? ['control', 'shift'] : ['option', 'command'], summon: 'Control+Alt+KeyS', snap: 'Control+Alt+KeyA' }, connected: null,
       voiceModel: win ? { status: q.get('model') || 'missing', done: q.get('model') === 'downloading' ? 281601575 : 0, total: 670479942, error: q.get('model') === 'error' ? 'Download failed. Check your internet.' : null, size: '670 MB' } : null,
       // Feature 21: Anthropic only, as the sidecar offers (&keys=1: its key already saved).
       oauth: [{ id: 'anthropic', name: 'Claude', company: 'Anthropic', connected: false }],

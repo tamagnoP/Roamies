@@ -1,4 +1,4 @@
-// Voice helper (macOS: Apple speech; Windows: Parakeet on the PC) and the global shortcuts.
+// Voice helper (macOS: Apple speech; Linux: Parakeet on the PC) and the global shortcuts.
 
 use super::*;
 use std::cell::RefCell;
@@ -61,7 +61,7 @@ pub(crate) fn start_voice(app: &AppHandle) {
     if let Some(wav) = std::env::var_os("ROAMIES_TEST_AUDIO") {
         cmd.arg("--test-audio").arg(wav);
     }
-    let mut child = match hide_console(&mut cmd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(log_stdio(LOG_VOICE)).spawn() {
+    let mut child = match cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(log_stdio(LOG_VOICE)).spawn() {
         Ok(c) => c,
         Err(e) => {
             eprintln!("voice helper failed to start: {e}");
@@ -324,11 +324,6 @@ fn handle_voice(app: &AppHandle, msg: Value) {
     }
     if msg.get("type").and_then(Value::as_str) == Some("ready") {
         app.state::<Voice>().1.store(0, Ordering::Relaxed);
-        return;
-    }
-    // Windows: the pen trail while circling something (voice-win/src/ink.rs); the overlays draw it, also during setup.
-    if msg.get("type").and_then(Value::as_str) == Some("ink") {
-        to_overlays(app, &ui);
         return;
     }
     // While the setup guide is open, talking is just the "try it" test: it never reaches the agent.

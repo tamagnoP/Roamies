@@ -73,7 +73,6 @@ pub(crate) fn clean_env(cmd: &mut Command) -> &mut Command {
 /// The sidecar's command: Node, the script, what the shell sets, and clean_env's variables taken out.
 fn sidecar_command(node: &std::path::Path, script: &std::path::Path, version: &str, hands: &str) -> Command {
     let mut cmd = Command::new(node);
-    hide_console(&mut cmd);
     // ROAMIES_SHELL: the sidecar starts only when the shell runs it, or in a throwaway home (startgate.mjs; the owner, 2026-12-08).
     cmd.arg(script).env("ROAMIES_VERSION", version).env("ROAMIES_HANDS", hands).env("ROAMIES_SHELL", "1");
     // Linux: "x11" or "wayland", for what the sidecar offers and how it words things (platform.mjs).
@@ -94,9 +93,9 @@ fn find_node() -> Option<PathBuf> {
         return Some(p);
     }
     // GUI apps don't get the shell's PATH on macOS, so check the usual installs too.
-    let exe = if cfg!(windows) { "node.exe" } else { "node" };
+    let exe = "node";
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
-    for d in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "C:\\Program Files\\nodejs"] {
+    for d in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
         dirs.push(PathBuf::from(d));
     }
     dirs.into_iter().map(|d| d.join(exe)).find(|p| p.is_file())

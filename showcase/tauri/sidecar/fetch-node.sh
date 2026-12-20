@@ -1,5 +1,5 @@
 #!/bin/bash
-# Puts a Node.js runtime at src-tauri/binaries/node-<target triple>[.exe] so the app ships its own Node
+# Puts a Node.js runtime at src-tauri/binaries/node-<target triple> so the app ships its own Node
 # (users don't need Node installed). The download is checked against Node's published SHA-256 sums.
 # ./fetch-node.sh [target-triple]   (default: this machine's)
 set -euo pipefail
@@ -9,14 +9,12 @@ TRIPLE="${1:-$(rustc -vV | sed -n 's/^host: //p')}"
 case "$TRIPLE" in
   aarch64-apple-darwin) PKG="darwin-arm64"; EXT="tar.gz" ;;
   x86_64-apple-darwin) PKG="darwin-x64"; EXT="tar.gz" ;;
-  x86_64-pc-windows-msvc) PKG="win-x64"; EXT="zip" ;;
-  aarch64-pc-windows-msvc) PKG="win-arm64"; EXT="zip" ;;
   x86_64-unknown-linux-gnu) PKG="linux-x64"; EXT="tar.xz" ;;
   aarch64-unknown-linux-gnu) PKG="linux-arm64"; EXT="tar.xz" ;;
   *) echo "fetch-node: no Node build for $TRIPLE" >&2; exit 1 ;;
 esac
 BIN_DIR="../src-tauri/binaries"
-OUT="$BIN_DIR/node-$TRIPLE"; [[ "$PKG" == win-* ]] && OUT="$OUT.exe"
+OUT="$BIN_DIR/node-$TRIPLE"
 STAMP="$OUT.version"
 if [ -f "$OUT" ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$NODE_VERSION" ]; then exit 0; fi
 mkdir -p "$BIN_DIR"
@@ -29,13 +27,6 @@ curl -fsSL --retry 3 -o "$TMP/SHASUMS256.txt" "$BASE/SHASUMS256.txt"
 WANT="$(grep "  $NAME.$EXT\$" "$TMP/SHASUMS256.txt" | cut -d' ' -f1)"
 if command -v sha256sum >/dev/null; then GOT="$(sha256sum "$TMP/$NAME.$EXT" | cut -d' ' -f1)"; else GOT="$(shasum -a 256 "$TMP/$NAME.$EXT" | cut -d' ' -f1)"; fi
 [ -n "$WANT" ] && [ "$WANT" = "$GOT" ] || { echo "fetch-node: checksum mismatch for $NAME.$EXT" >&2; exit 1; }
-case "$EXT" in
-  zip)
-    if command -v unzip >/dev/null; then unzip -q "$TMP/$NAME.$EXT" "$NAME/node.exe" -d "$TMP"
-    else powershell -NoProfile -Command "Expand-Archive -LiteralPath '$(cygpath -w "$TMP/$NAME.$EXT" 2>/dev/null || echo "$TMP/$NAME.$EXT")' -DestinationPath '$(cygpath -w "$TMP" 2>/dev/null || echo "$TMP")'"; fi
-    cp "$TMP/$NAME/node.exe" "$OUT" ;;
-  *)
-    tar -xf "$TMP/$NAME.$EXT" -C "$TMP" "$NAME/bin/node"
-    cp "$TMP/$NAME/bin/node" "$OUT"; chmod 755 "$OUT" ;;
-esac
+tar -xf "$TMP/$NAME.$EXT" -C "$TMP" "$NAME/bin/node"
+cp "$TMP/$NAME/bin/node" "$OUT"; chmod 755 "$OUT"
 echo "$NODE_VERSION" > "$STAMP"

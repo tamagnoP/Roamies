@@ -4045,6 +4045,17 @@ as "sir". It is a manner only.
   with the form of address taken out ("One moment."), unless `addressEverySeconds` is 0.
 - Feature 21: the name is also the orb's, in menus, labels and the setup guide (one look, so no look's name).
 
+## Windows removed (round 5, T2)
+
+Windows is no longer built or tested; macOS is the platform built and tested, and Linux stays as it was, not
+supported yet. Gone: the Windows hands helper (`src-tauri/hands-win`), `tauri.windows.conf.json`, the Windows icons,
+the Windows code in the shell (`main.rs`, `sidecar.rs`, `voice.rs`) and the sidecar (PowerShell screenshots, opening
+and the clipboard, `cmd` for commands, the Windows shortcuts and microphone advice, the platform line for Windows),
+the page's Windows pen trail (`pen.js`), the setup guide's Windows texts, and the Windows legs of `build.sh`,
+`fetch-node.sh`, `ci.yml` and `release.yml`. The voice helper's crate (`voice-win`) keeps its Windows code, whole,
+because Linux builds it. `safety.mjs` keeps its refusals for Windows paths and commands: taking a refusal out only
+loosens the gate.
+
 ## Updating
 
 Nothing updates by itself. To move to a newer upstream version, get a patch made for that version and rebuild.

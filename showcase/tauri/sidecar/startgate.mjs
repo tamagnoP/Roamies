@@ -4,7 +4,7 @@
 //   - by the shell, which sets ROAMIES_SHELL=1 (sidecar.rs); or
 //   - in a throwaway home, as the tests and benches run it: HOME is another folder than this account's own home
 //     folder (os.userInfo(), which HOME doesn't change), and ROAMIES_ROOT, when set, is outside the account's home
-//     folder, or inside that throwaway HOME or the temporary folder (on Windows the temporary folder is inside it).
+//     folder, or inside that throwaway HOME or the temporary folder.
 // An import starts nothing: it fails with WHY_IMPORT. A run by hand in the real home starts nothing: it prints
 // WHY_HOME and exits. Either way nothing is read or written.
 import fs from 'node:fs';

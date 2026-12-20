@@ -2,16 +2,12 @@
 
 Roamies: a Tauri 2 desktop app (Rust shell in `showcase/tauri/src-tauri`), a Node sidecar that runs the
 agent (`showcase/tauri/sidecar`), shared browser JS in `showcase/roamies`, macOS Swift helpers built by
-`src-tauri/build.rs`, and two Windows helpers built by `build.sh` for Windows targets: voice
-(`src-tauri/voice-win`, Rust + Parakeet; `--transcribe <wav>` and `--test-audio <wav>` test speech without a
-Windows PC, see the top of its `main.rs`) and hands (`src-tauri/hands-win`, the twin of `hands/main.swift`: same
-commands and JSON, over Win32, UI Automation and Windows OCR, except `find` and `reveal` (feature 40) and `secret-get`, `secret-set` and `secret-delete` (Venice's key in the
-Keychain, round 3, item 3, step 3), which exist in the macOS helper only). Only hands-win's `logic.rs` builds off Windows, so
-`cargo test` there runs its checks anywhere; `roamies-hands --smoke` drives Notepad on a real Windows desktop (CI).
-From a Mac, `cargo xwin check --target x86_64-pc-windows-msvc` type-checks the Windows code with the real SDK.
+`src-tauri/build.rs`. macOS is the platform built and tested. Windows is no longer built (round 5, T2); the voice
+helper's crate keeps its Windows code, whole, because Linux builds the same crate.
 
-Linux (beta) uses the same voice helper (`voice-win` builds for Linux too: ALSA mic, talk keys over X11, and a
-`toggle` command for `roamies --talk` on Wayland) and no hands helper. Its shell code is `src-tauri/src/linux.rs`:
+Linux (beta, not supported yet) has a voice helper built by `build.sh` (`src-tauri/voice-win`, Rust + Parakeet: ALSA
+mic, talk keys over X11, and a `toggle` command for `roamies --talk` on Wayland; `--transcribe <wav>` and
+`--test-audio <wav>` test speech, see the top of its `main.rs`) and no hands helper. Its shell code is `src-tauri/src/linux.rs`:
 every window is an X11 window (`GDK_BACKEND=x11` on Wayland, through XWayland), the overlay lets clicks through by
 region (the page reports its click areas, `host.js` → `set_hit_rects`) instead of following the cursor, and
 screenshots, copying, Open at Login and AppImage-only updates live there. Debug aids: `ROAMIES_TRACE=1` prints the
@@ -34,15 +30,15 @@ cd .. && ./build.sh dev                 # web files + sidecar + debug `cargo bui
 There is no linter configured yet.
 
 Releases: push a `v*` tag (or run `.github/workflows/release.yml` by hand). It builds a signed, notarized
-macOS DMG (Apple silicon and Intel), an unsigned Windows installer and the Linux beta (AppImage, .deb, .rpm, built on
+macOS DMG (Apple silicon and Intel) and the Linux beta (AppImage, .deb, .rpm, built on
 Ubuntu 24.04 because ONNX Runtime needs glibc 2.38) into a draft GitHub release. The Linux leg may fail without
 stopping the release.
 
 ## Rules
 
 - Every tool that touches files, commands, URLs or other apps goes through `showcase/tauri/sidecar/safety.mjs`
-  (tested in `test/safety.test.mjs`); the hands helpers also refuse to type or click in the apps in `HANDS_OFF`
-  (by bundle id in `hands/main.swift`, by program name in `hands-win/src/logic.rs`).
+  (tested in `test/safety.test.mjs`); the hands helper also refuses to type or click in the apps in `HANDS_OFF`
+  (by bundle id in `hands/main.swift`).
   Add a test case with every rule change.
 - The app has no updater: it never checks for, fetches or installs a new version of itself; the owner installs each
   build himself (round 5, T2; `test/no-updater.test.mjs`). Releases make no update bundle and no `latest.json`.

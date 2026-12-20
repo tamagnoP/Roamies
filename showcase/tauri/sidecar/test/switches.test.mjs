@@ -32,9 +32,7 @@ for (const n of MOVED) for (const bad of ['true', 1, null, [], {}]) {
 }
 put(made); for (const n of MOVED) assert.equal(loadSettings(home)[n], made[n]);
 assert.deepEqual(Object.keys(made.shortcuts), Object.keys(SHORTCUT_KEYS));
-assert.deepEqual(made.shortcuts, process.platform === 'win32'
-  ? { talk: ['control', 'option'], typeToAsk: ['control', 'shift'], show: 'Control+Shift+KeyS', askAboutArea: 'Control+Shift+KeyA', list: 'Control+Shift+KeyL' }
-  : { talk: ['control', 'option'], typeToAsk: process.platform === 'darwin' ? ['option', 'command'] : ['control', 'shift'], show: 'Control+Alt+KeyS', askAboutArea: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' }, 'the defaults the setup guide had');
+assert.deepEqual(made.shortcuts, { talk: ['control', 'option'], typeToAsk: process.platform === 'darwin' ? ['option', 'command'] : ['control', 'shift'], show: 'Control+Alt+KeyS', askAboutArea: 'Control+Alt+KeyA', list: 'Control+Alt+KeyL' }, 'the defaults the setup guide had');
 { const ref = codeReference(); assert.deepEqual(ref.movedSwitches.settings, MOVED); assert.deepEqual(ref.movedSwitches.whenUnusable, STRICT); assert.match(ref.shortcutsRanges.rule, /none the same as standDown\.shortcut/); }
 
 // ---- 2. the shortcuts: a wrong one takes its default with a plain reason; two the same: the later one

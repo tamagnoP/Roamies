@@ -1,8 +1,8 @@
 # Release: tag a version (e.g. `git tag v0.1.0 && git push origin v0.1.0`) or run it by hand.
-# Builds a signed + notarized macOS DMG (Apple silicon and Intel), a Windows installer and the Linux beta (AppImage,
+# Builds a signed + notarized macOS DMG (Apple silicon and Intel) and the Linux beta, not supported yet (AppImage,
 # .deb and .rpm), then attaches them to a draft GitHub release for you to review and publish. The Linux leg is allowed
-# to fail: the release goes out for macOS and Windows either way, just without Linux files. CI (ci.yml) builds and tests on Linux,
-# macOS and Windows for every push and pull request, without signing.
+# to fail: the release goes out for macOS either way, just without Linux files. CI (ci.yml) builds and tests on macOS
+# and Linux, without signing.
 # The app never updates itself (round 5, T2): the owner installs each build himself, so no update bundle or feed is made.
 name: Release
 
@@ -30,9 +30,6 @@ jobs:
           - os: macos-latest
             target: x86_64-apple-darwin
             bundles: app,dmg
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            bundles: nsis
           # Ubuntu 24.04: ONNX Runtime's prebuilt library (the voice helper) needs glibc 2.38, so this is the oldest
           # base it links on, and the oldest distros it runs on (Ubuntu 24.04, Fedora 39, Debian 13).
           - os: ubuntu-24.04
@@ -72,7 +69,6 @@ jobs:
           workspaces: |
             showcase/tauri/src-tauri -> target
             showcase/tauri/src-tauri/voice-win -> target
-            showcase/tauri/src-tauri/hands-win -> target
           key: ${{ matrix.target }}
 
       - name: Install the Tauri CLI
@@ -106,34 +102,6 @@ jobs:
           ID=$(security find-identity -v -p codesigning "$KC" | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)
           [ -n "$ID" ] || { echo "No Developer ID Application identity in the certificate"; exit 1; }
           echo "APPLE_SIGNING_IDENTITY=$ID" >> "$GITHUB_ENV"
-
-      # The Windows installer needs NSIS, which the bundler downloads from GitHub release links; those can time out
-      # (504) for hours while the API still works. Fetch the same files through the API into the bundler's tools folder
-      # (it skips its own download when they're there, hash-checked). If this fails, the bundler still tries itself.
-      # Versions and hashes are tauri-bundler 2.10's (src/bundle/windows/nsis/mod.rs).
-      - name: Prefetch NSIS for the Windows installer
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $dir = Join-Path $env:LOCALAPPDATA 'tauri'; $tmp = Join-Path $env:RUNNER_TEMP 'nsis'
-          New-Item -ItemType Directory -Force $dir, $tmp | Out-Null
-          try {
-            gh release download nsis-3.13 -R tauri-apps/binary-releases -p nsis-3.13.zip -D $tmp --clobber
-            if ($LASTEXITCODE) { throw 'NSIS download failed' }
-            gh release download nsis_tauri_utils-v0.5.3 -R tauri-apps/nsis-tauri-utils -p nsis_tauri_utils.dll -D $tmp --clobber
-            if ($LASTEXITCODE) { throw 'nsis_tauri_utils download failed' }
-            if ((Get-FileHash (Join-Path $tmp 'nsis-3.13.zip') -Algorithm SHA1).Hash -ne 'DB14F8AF2EA346B786C6AE19343F61AAF5E09B8E') { throw 'NSIS hash mismatch' }
-            if ((Get-FileHash (Join-Path $tmp 'nsis_tauri_utils.dll') -Algorithm SHA1).Hash -ne '75197FEE3C6A814FE035788D1C34EAD39349B860') { throw 'nsis_tauri_utils hash mismatch' }
-            Remove-Item -Recurse -Force (Join-Path $dir 'NSIS'), (Join-Path $dir 'nsis-3.13') -ErrorAction SilentlyContinue
-            Expand-Archive (Join-Path $tmp 'nsis-3.13.zip') -DestinationPath $dir
-            Rename-Item (Join-Path $dir 'nsis-3.13') 'NSIS'
-            $add = Join-Path $dir 'NSIS/Plugins/x86-unicode/additional'
-            New-Item -ItemType Directory -Force $add | Out-Null
-            Copy-Item (Join-Path $tmp 'nsis_tauri_utils.dll') $add
-            Write-Host "NSIS ready in $dir"
-          } catch { Write-Host "Couldn't prefetch NSIS ($_); the bundler will download it itself." }
 
       # build.sh copies the web files, bundles the sidecar, then runs `cargo tauri build`. On macOS, Tauri
       # signs with APPLE_SIGNING_IDENTITY and notarizes with APPLE_ID/APPLE_PASSWORD/APPLE_TEAM_ID.
@@ -191,7 +159,7 @@ jobs:
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Roamies $TAG" --generate-notes || true
           shopt -s nullglob
           B=src-tauri/target/${{ matrix.target }}/release/bundle
-          files=($B/dmg/*.dmg $B/nsis/*-setup.exe $B/appimage/*.AppImage $B/deb/*.deb $B/rpm/*.rpm)
+          files=($B/dmg/*.dmg $B/appimage/*.AppImage $B/deb/*.deb $B/rpm/*.rpm)
           [ ${#files[@]} -gt 0 ] || { echo "No installers were built"; exit 1; }
           gh release upload "$TAG" "${files[@]}" --clobber
 

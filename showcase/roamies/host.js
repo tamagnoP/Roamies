@@ -17,7 +17,7 @@
   let safeWas = '';
   window.__roamieSafe = (s) => { Roamie.measure?.row('safe', +s?.top || 0, +s?.left || 0, +s?.bottom || 0, +s?.right || 0, +s?.ox || 0, +s?.oy || 0); Roamie.setSafe?.(s); const now = JSON.stringify(s ?? null); if (now !== safeWas) { safeWas = now; Roamie.wake?.(); } };
   // macOS: the voice helper can draw the cursor-form sidekick while it just follows the cursor (agent.js nativeStep,
-  // voice/buddy.swift). Not available (Windows, helper not running): the page keeps drawing it.
+  // voice/buddy.swift). Not available (helper not running, Linux): the page keeps drawing it.
   let buddyOff = /Mac/.test(navigator.platform) ? 0 : Infinity;
   const buddyGone = (ms) => { buddyOff = performance.now() + ms; Roamie.buddy.onEvent?.({ state: 'gone' }); };
   Roamie.buddy = {
@@ -363,8 +363,6 @@
   let answerWin = null; // the last answer window the sidecar asked for (feature 21)
   // ---------- voice (⌃⌥) ----------
   function onVoice(m) {
-    // Windows: the pen trail while the talk keys are held (pen.js).
-    if (m.type === 'ink') { Roamie.pen?.(m); return; }
     const a = getAgent();
     if (!a) return;
     if ((m.type === 'state' && m.state !== 'listening') || m.type === 'final') hearing = false;

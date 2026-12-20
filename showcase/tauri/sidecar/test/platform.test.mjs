@@ -3,13 +3,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from '../platform.mjs';
 
-const win = platformLine('win32', { arch: 'x64', release: '10.0.22631' });
-assert.match(win, /^Platform: Windows 11 on x64\./);
-assert.match(win, /Ctrl, not Cmd/, 'Windows keys, not Mac ones');
-assert.match(win, /Ctrl\+End and Ctrl\+Home/);
-assert.match(win, /cmd\.exe/, 'commands run in cmd, not a Unix shell');
-assert.ok(!/Cmd\+Down|BSD/.test(win), 'none of the Mac advice');
-assert.match(platformLine('win32', { release: '10.0.19045' }), /^Platform: Windows 10 /);
+// Round 5, T2: Windows is no longer built, so it is told nothing of its own and gets none of the features.
+assert.equal(platformLine('win32', { arch: 'x64' }), 'Platform: win32.');
+assert.ok(!hasVoice('win32') && !needsVoiceModel('win32') && !canSnap('win32') && !canCircle('win32'));
 const mac = platformLine('darwin', { macVersion: '15.1', arch: 'arm64' });
 assert.match(mac, /^Platform: macOS 15\.1 on Apple silicon\. Use Mac keys: Cmd, not Ctrl/);
 assert.equal(platformLine('freebsd'), 'Platform: freebsd.');
@@ -35,21 +31,20 @@ assert.equal(linuxSession({ XDG_SESSION_TYPE: 'x11', DISPLAY: ':0' }), 'x11');
 assert.equal(linuxSession({ ROAMIES_SESSION: 'nonsense' }), 'x11');
 
 // The pointer over other apps and global shortcuts: everywhere but Wayland.
-assert.ok(seesPointer('darwin') && seesPointer('win32') && seesPointer('linux', 'x11') && !seesPointer('linux', 'wayland') && !seesPointer('linux', ''));
-assert.ok(hasHotkeys('darwin') && hasHotkeys('win32') && hasHotkeys('linux', 'x11') && !hasHotkeys('linux', 'wayland'));
-// Voice: Linux has it, with the same downloaded model as Windows.
-assert.ok(hasVoice('darwin') && hasVoice('win32') && hasVoice('linux') && !hasVoice('freebsd'));
-assert.ok(!needsVoiceModel('darwin') && needsVoiceModel('win32') && needsVoiceModel('linux'));
+assert.ok(seesPointer('darwin') && seesPointer('linux', 'x11') && !seesPointer('linux', 'wayland') && !seesPointer('linux', ''));
+assert.ok(hasHotkeys('darwin') && hasHotkeys('linux', 'x11') && !hasHotkeys('linux', 'wayland'));
+// Voice: Linux has it, with a downloaded model.
+assert.ok(hasVoice('darwin') && hasVoice('linux') && !hasVoice('freebsd'));
+assert.ok(!needsVoiceModel('darwin') && needsVoiceModel('linux'));
 // No hands helper on Linux yet: nothing reads or works other apps, no area snap, no circling.
-assert.ok(!hasHands('linux', '') && !canSnap('linux', '') && !canCircle('linux'));
+assert.ok(!hasHands('linux', '') && !canSnap('linux') && !canCircle('linux'));
 
-// Ask About an Area needs the helper's area selection: macOS, and Windows with the helper there.
-assert.ok(canSnap('darwin', '') && canSnap('win32', 'C:\\Roamies\\roamies-hands.exe'));
-assert.ok(!canSnap('win32', '') && !canSnap('linux', '/x/roamies-hands'));
-assert.ok(hasHands('darwin', '') && hasHands('win32', 'x') && !hasHands('win32', ''));
-assert.ok(canCircle('darwin') && canCircle('win32') && !canCircle('linux'));
+// Ask About an Area needs the helper's area selection: macOS.
+assert.ok(canSnap('darwin') && !canSnap('linux'));
+assert.ok(hasHands('darwin', '') && hasHands('linux', 'x') && !hasHands('linux', ''));
+assert.ok(canCircle('darwin') && !canCircle('linux'));
 
-// With the helper there, its tools are offered on any system (Windows has one now).
+// With the helper there, its tools are offered on any system.
 const tools = new URL('../tools.mjs', import.meta.url).href;
 const names = execFileSync(process.execPath, ['--input-type=module', '-e', `
   const { createTools } = await import(${JSON.stringify(tools)});
@@ -59,35 +54,31 @@ const names = execFileSync(process.execPath, ['--input-type=module', '-e', `
 for (const n of ['list_windows', 'read_window', 'act_in_app']) assert.ok(names.includes(n), `${n} is offered with the helper`);
 // The microphone: each reason the voice helper gives gets its own advice, not "I can't find a microphone".
 assert.match(micTrouble('darwin'), /^I can't find a microphone\. Plug one in and try again\.$/, 'the Mac helper sends no reason');
-assert.match(micTrouble('win32', 'missing'), /input picked in Settings > System > Sound > Input/, 'a plugged-in mic that isn\'t the default');
-assert.match(micTrouble('linux', 'missing'), /input picked in your sound settings/);
-assert.match(micTrouble('win32', 'busy'), /exclusive control/);
-assert.ok(!/exclusive control/.test(micTrouble('linux', 'busy')), 'a Windows-only setting');
-assert.match(micTrouble('win32', 'blocked'), /Let desktop apps access your microphone/);
-assert.match(micTrouble('win32', 'blocked'), /antivirus or work settings/, 'when the switches are already on');
+assert.match(micTrouble('linux', 'missing'), /input picked in your sound settings/, 'a plugged-in mic that isn\'t the default');
+assert.ok(!/exclusive control/.test(micTrouble('linux', 'busy')));
+assert.match(micTrouble('linux', 'blocked'), /privacy and sound settings/);
 assert.ok(!/Windows/.test(micTrouble('linux', 'blocked')));
-assert.match(micTrouble('win32', 'lost'), /Bluetooth/);
-assert.match(micTrouble('win32', 'failed', 'unsupported sample format I48'), /\(unsupported sample format I48\)/);
-assert.ok(micTrouble('win32', 'failed', 'x'.repeat(500)).length < 300, 'the system\'s words are cut short');
-for (const r of ['busy', 'blocked', 'lost', 'failed']) assert.ok(!/can't find a microphone/.test(micTrouble('win32', r)), `${r} isn't reported as a missing mic`);
+assert.match(micTrouble('linux', 'lost'), /Bluetooth/);
+assert.match(micTrouble('linux', 'failed', 'unsupported sample format I48'), /\(unsupported sample format I48\)/);
+assert.ok(micTrouble('linux', 'failed', 'x'.repeat(500)).length < 300, 'the system\'s words are cut short');
+for (const r of ['busy', 'blocked', 'lost', 'failed']) assert.ok(!/can't find a microphone/.test(micTrouble('linux', r)), `${r} isn't reported as a missing mic`);
 
 // The type-to-ask shortcut: a tap of two modifier keys, never the pair that talks.
 const TALK = ['control', 'option'];
 assert.deepEqual(writeChord('darwin', TALK, undefined), ['option', 'command'], 'the Mac default, also for a config from before the shortcut');
-assert.deepEqual(writeChord('win32', TALK, undefined), ['control', 'shift'], 'the PC default');
-assert.deepEqual(writeChord('linux', TALK, undefined), ['control', 'shift']);
+assert.deepEqual(writeChord('linux', TALK, undefined), ['control', 'shift'], 'the PC default');
 assert.deepEqual(writeChord('darwin', TALK, ['shift', 'control']), ['control', 'shift'], 'a saved pair, in whichever order it was written');
 assert.deepEqual(writeChord('darwin', ['command', 'option'], undefined), ['control', 'command'], 'talk already has the default: the next one');
 assert.deepEqual(writeChord('darwin', TALK, ['option', 'control']), ['option', 'command'], 'saved the same as talk: never both on one pair');
-assert.deepEqual(writeChord('win32', ['control', 'shift'], ['control', 'shift']), ['control', 'option'], 'on a PC too, where there are only two');
+assert.deepEqual(writeChord('linux', ['control', 'shift'], ['control', 'shift']), ['control', 'option'], 'on a PC too, where there are only two');
 for (const bad of ['option+command', ['option'], ['option', 'option'], ['command', 'shift'], ['control', 'hyper'], 7, null, {}]) {
   assert.deepEqual(writeChord('darwin', TALK, bad), ['option', 'command'], `a bad saved value (${JSON.stringify(bad)}) falls back to the default`);
 }
-assert.deepEqual(writeChord('win32', TALK, ['option', 'command']), ['control', 'shift'], 'a Mac pair saved on a PC (no Win key there)');
-for (const p of ['darwin', 'win32', 'linux']) {
+assert.deepEqual(writeChord('linux', TALK, ['option', 'command']), ['control', 'shift'], 'a Mac pair saved on a PC (no Super key there)');
+for (const p of ['darwin', 'linux']) {
   for (const c of writeChords(p)) assert.ok(c.length === 2 && new Set(c).size === 2 && c.every((m) => ['control', 'option', 'shift', 'command'].includes(m)), `${p}: ${c} is two different modifiers`);
   for (const talk of writeChords(p)) assert.ok(!samePair(writeChord(p, talk, talk), talk), `${p}: never the talk pair (${talk})`);
 }
-assert.ok(!writeChords('win32').some((c) => c.includes('command')) && !writeChords('linux').some((c) => samePair(c, ['option', 'shift'])), 'no Win key and no Alt+Shift on a PC');
+assert.ok(!writeChords('linux').some((c) => c.includes('command')) && !writeChords('linux').some((c) => samePair(c, ['option', 'shift'])), 'no Super key and no Alt+Shift on a PC');
 assert.ok(samePair(['a', 'b'], ['b', 'a']) && !samePair(['a', 'b'], ['a', 'c']) && !samePair(['a', 'a'], ['a', 'b']) && !samePair(null, ['a', 'b']));
 console.log('platform tests: passed');

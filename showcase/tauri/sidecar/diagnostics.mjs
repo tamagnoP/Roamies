@@ -81,7 +81,7 @@ export function buildReport({ now = new Date(), version = '0.0.0', sections = []
 /** Runs a command and returns what it printed (or why it couldn't), never throwing. */
 export function run(cmd, args, timeout = 8000) {
   return new Promise((resolve) => {
-    execFile(cmd, args, { timeout, maxBuffer: 4 << 20, windowsHide: true }, (err, stdout, stderr) => {
+    execFile(cmd, args, { timeout, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
       const out = `${stdout ?? ''}${stderr ? `\n${stderr}` : ''}`.trim();
       resolve(err && !out ? `(couldn't run ${cmd}: ${err.code ?? err.message})` : out);
     });
@@ -114,6 +114,5 @@ export const reportName = (now = new Date()) => `roamies-diagnostics-${now.toISO
 /** Shows the saved file in Finder, Explorer or the file manager. */
 export function reveal(file) {
   if (process.platform === 'darwin') execFile('open', ['-R', file], () => {});
-  else if (process.platform === 'win32') execFile('explorer.exe', [`/select,"${file}"`], { windowsVerbatimArguments: true }, () => {});
   else execFile('xdg-open', [path.dirname(file)], () => {});
 }
