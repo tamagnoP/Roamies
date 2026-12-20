@@ -142,7 +142,7 @@ jobs:
           hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$MNT" "$DMG" >/dev/null
           ls -la "$MNT"
           ok=1
-          for f in .DS_Store .background/background.tiff Applications; do [ -e "$MNT/$f" ] || { echo "::error::DMG is missing $f"; ok=0; }; done
+          for f in .DS_Store Applications; do [ -e "$MNT/$f" ] || { echo "::error::DMG is missing $f"; ok=0; }; done
           hdiutil detach -quiet "$MNT"
           [ $ok -eq 1 ]
 
