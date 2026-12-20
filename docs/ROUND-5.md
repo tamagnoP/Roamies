@@ -66,7 +66,7 @@ Stop: chat reviews first.
 
 ### T3. The name: Ladoa
 
-Status: proposal written (2026-12-20): the page of guarantee and rule sentences and the list of lines said or shown, for his yes; nothing renamed. The rename waits for the mini's fixes merged into `round-2`. Report: [reports/round-5/T3.md](reports/round-5/T3.md).
+Status: proposal accepted (2026-12-20), his answers in the report; BROKEN 41 fixed before the rename (`c384234`); nothing renamed. The rename waits for the mini's fixes merged into `round-2`. Report: [reports/round-5/T3.md](reports/round-5/T3.md).
 
 1. First, for his yes, one page: every guarantee and rule in `CLAUDE.md` whose wording changes, old and new side by side. Only the name changes; nothing else in any sentence.
 2. Then the rename as T1's third list has it: the app's name and titles, the bundle identifier, the helpers, the Keychain service, the root folder's name (`~/Ladoa`), the documents and the bench. The persona's name and his settings' values are not touched.
