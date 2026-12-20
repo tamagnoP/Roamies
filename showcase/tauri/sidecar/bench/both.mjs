@@ -102,6 +102,13 @@ import { sameTitle } from '../donewords.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), SIDECAR = path.join(here, '..');
 const ROUTE = process.env.ROUTE || 'local';
+if (ROUTE === 'venice') onlyTheOwner(); // the owner, 2026-12-20: before anything is read or written (bench/owneronly.mjs)
+// LOG=<file>: the run's output goes there instead of to standard output, which stays the terminal (how the Venice scripts
+// keep a log of each run while the guard above still sees his Terminal).
+if (process.env.LOG) {
+  const fd = fs.openSync(process.env.LOG, 'a');
+  process.stdout.write = (chunk, enc, cb) => { fs.writeSync(fd, typeof chunk === 'string' ? chunk : Buffer.from(chunk)); (typeof enc === 'function' ? enc : cb)?.(); return true; };
+}
 const TASKS = new Set((process.env.TASKS || '').split(',').map((s) => s.trim()).filter(Boolean));
 const NAMES = TASKS.size ? [...new Set([...TASKS].map((t) => t[0]))] : (process.env.SETS || 'A,B,C,D,E,F,G,H').split(',').map((s) => s.trim()).filter(Boolean);
 for (const t of TASKS) if (!/^[A-Z]\d+$/.test(t) || !SETS[t[0]]?.[Number(t.slice(1))]) throw new Error(`no task ${t}`);
@@ -115,13 +122,14 @@ import { createKeychain } from '../keychain.mjs';
 import { VENICE_ORIGIN, createVenice, veniceBody } from '../venice.mjs';
 import { ACTION_TOOLS } from './venicetools.mjs';
 import { answeredBy, modelLine, namedModel } from './named.mjs';
+import { onlyTheOwner, standIn } from './owneronly.mjs';
 // TOOLS=actions: Venice's tools as proposed on 2026-12-08 (venicetools.mjs); unset: the local route's 14.
 const MORE = process.env.TOOLS === 'actions' ? ACTION_TOOLS : [];
 
 // ---------- a Venice model (round 3, item 3, step 4) ----------
 async function veniceRoute() {
   const named = namedModel('venice'), id = named.model, level = process.env.THINK || 'low', max = Number(process.env.MAX ?? 40);
-  const base = /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(process.env.VENICE_BASE ?? '') ? process.env.VENICE_BASE : VENICE_ORIGIN;
+  const base = standIn() ? process.env.VENICE_BASE : VENICE_ORIGIN;
   const keychain = createKeychain({ hands: process.env.HANDS || '/Applications/Roamies.app/Contents/MacOS/roamies-hands' });
   if (keychain.kind !== 'keychain') throw new Error('The Venice key is read from the macOS Keychain only.');
   let st = {}, requests = 0;

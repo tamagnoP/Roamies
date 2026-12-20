@@ -517,6 +517,29 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Do differently:** **a guarantee's wording is shown to him, old and new side by side, before it is written, also
   when the change only tightens it.** No exception for a narrower or stricter wording.
 
+## A Venice baseline picked without checking it (round 4, E7, 2026-12-20)
+
+- **What went wrong:** E7 gave him `venice-all.sh 3b22935 3b9c328`. `3b22935` was not the last Venice run on those
+  sets (that was `cc7c9ec`, 2026-12-17), and it is older than `appread.mjs`, so every "before" run failed.
+- **Why:** I took the last full Venice comparison named in a report (A2a) instead of looking up his latest run in
+  `~/Documents/roamies-reports/venice-bench/`, and never checked that the old commit has what today's bench imports.
+- **Do differently:** the before commit of a Venice command is the commit of his latest run on those sets, read from
+  the result folders, and `node bench/needs.mjs` is run on it with the after commit's bench before the command is
+  given to him.
+
+## Real Venice requests from a check of the script (round 4, E7, 2026-12-20)
+
+- **What went wrong:** to try `venice-all.sh`'s new check I ran the script itself on the real commits. The check ran
+  from the after commit's bench, which had no `needs.mjs` yet, failed, and its empty output read as "nothing missing";
+  the script went on and sent 84 requests and more to Venice (the bench's made-up sets) before I stopped it. His
+  Venice runs are his to make.
+- **Why:** the check failed open, and I ran a script that can reach Venice without first pointing it at a stand-in.
+- **Do differently:** a script that can reach Venice or Claude is only ever tried here with `VENICE_BASE` on a dead or
+  stand-in loopback port and `HANDS` at a path that doesn't exist. Every check that guards a run stops the run when the
+  check itself fails.
+- **Made impossible (his word, 2026-12-20):** a lesson was not enough. Every Venice entry point now refuses to start
+  without his Terminal, before the key is read (`bench/owneronly.mjs`, `test/owneronly.test.mjs`).
+
 ## The installed app's helper probed on the Mac mini (Mac mini set-up, 2026-12-20)
 
 - **What went wrong:** to show that the installed app's `roamies-hands` had no `secret-get`, I ran it with
