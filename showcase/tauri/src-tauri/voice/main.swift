@@ -383,6 +383,17 @@ enum AnswerWindow {
     static func tail(now: Double, end: Double?, usual: Double) -> Double { end.map { max(0, min(usual, $0 - now)) } ?? usual }
 }
 
+// BROKEN M2: a take lets go of everything when it ends, whichever way it ends. A final result or an error that comes
+// before the 0.3 s tail ends the take early and cancels the tail timer, and that timer was what stopped the audio, so
+// the mic stayed open and the sound muted. finalize() and cancel() both end a take through here.
+enum TakeRelease {
+    static func run(stopAudio: () -> Void, stopTimer: () -> Void, dropRecognizer: () -> Void) {
+        stopAudio()
+        stopTimer()
+        dropRecognizer()
+    }
+}
+
 final class Voice {
     enum Phase { case idle, armed, holding, handsFree, finishing }
 
@@ -600,9 +611,8 @@ final class Voice {
 
     private func finalize() {
         guard phase == .finishing else { return }
-        finishTimer?.invalidate(); finishTimer = nil
         let alts = rec?.alternatives() ?? [] // local-only build (the owner's second queue, item 5)
-        rec?.cancel(); rec = nil
+        TakeRelease.run(stopAudio: stopAudio, stopTimer: { finishTimer?.invalidate(); finishTimer = nil }, dropRecognizer: { rec?.cancel(); rec = nil })
         phase = .idle
         let win = windowId // local-only build: what this session heard is marked with its answer window
         windowEnd = nil; windowId = nil
@@ -639,9 +649,7 @@ final class Voice {
     }
 
     private func cancel() {
-        stopAudio()
-        rec?.cancel(); rec = nil
-        finishTimer?.invalidate(); finishTimer = nil
+        TakeRelease.run(stopAudio: stopAudio, stopTimer: { finishTimer?.invalidate(); finishTimer = nil }, dropRecognizer: { rec?.cancel(); rec = nil })
         phase = .idle
         reportEmpty = false
         ink.clear()
@@ -853,6 +861,28 @@ if args.contains("--test-window") {
     check("the wait is the sidecar's: past it, what was said is sent", AnswerWindow.ending(now: 114.5, end: 110, lastVoice: 114.4, hasWords: true, overrun: 4) == .send)
     check("the wait is the sidecar's: past it with nothing said, it closes", AnswerWindow.ending(now: 114.5, end: 110, lastVoice: 112, hasWords: false, overrun: 4) == .close)
     check("inside the wait with words still coming: it waits", AnswerWindow.ending(now: 113, end: 110, lastVoice: 112.9, hasWords: true, overrun: 4) == .keep)
+    exit(bad == 0 ? 0 : 1)
+}
+// --test-take: a take ends with the mic closed and the sound back, also when it ends before its tail (BROKEN M2);
+// exits 1 on a failure.
+if args.contains("--test-take") {
+    var bad = 0
+    func check(_ name: String, _ ok: Bool) { print("\(ok ? "ok" : "FAIL") \(name)"); if !ok { bad += 1 } }
+    final class Take {
+        var micOn = true, muted = true, tailSet = true, recognizer = true, stops = 0
+        func stopAudio() { if micOn { stops += 1 }; micOn = false; muted = false }
+        func tailFires() { guard tailSet else { return }; tailSet = false; stopAudio() }
+        func end() { TakeRelease.run(stopAudio: stopAudio, stopTimer: { tailSet = false }, dropRecognizer: { recognizer = false }) }
+    }
+    var t = Take(); t.end(); t.tailFires()
+    check("a final result or an error before the tail: the mic closes", !t.micOn)
+    check("a final result or an error before the tail: the sound comes back", !t.muted)
+    check("a final result or an error before the tail: the tail can't fire later", !t.tailSet)
+    check("a final result or an error before the tail: the recogniser is let go", !t.recognizer)
+    t = Take(); t.tailFires(); t.end()
+    check("the tail first, then the end: the mic closed, the sound back, stopped once", !t.micOn && !t.muted && t.stops == 1)
+    t = Take(); t.end(); t.end()
+    check("ended twice: stopped once", !t.micOn && t.stops == 1)
     exit(bad == 0 ? 0 : 1)
 }
 // --test-snap checks which drawn paths count as a circled area; exits 1 on a failure.
