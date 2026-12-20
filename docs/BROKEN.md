@@ -48,6 +48,8 @@ Made-up sentences and task names only. Nothing the owner said or typed, nothing 
 | 36 | A question about the number pi is taken as a vague hand-off | "Can pi be irrational?" is a question about the number, answered as one | Code asks "What exactly should I ask pi?" and takes his next sentence as pi's task | local, Venice (code); on Claude's route the sentence goes to the model | The owner, 2026-12-19 | `piframe.mjs` `piAsked`: "can pi …" is a frame, and "be irrational" is under three words, so it is read as a frame that names nothing (`PI_VAGUE_ASK`) | code | open (not to fix now, by his word) |
 | 37 | "Tell Pi Day jokes" is taken as a hand-off | "Tell Pi Day jokes at the party." is a remark about Pi Day, no hand-off | A hand-off bubble with the prompt "Day jokes at the party.", read-only, waiting for Send | all three (code) | The owner, 2026-12-19 | `piAsked` reads "tell pi …" as a frame and does not see "Pi Day" as one name | code | open (not to fix now, by his word) |
 | 38 | The uninstall and privacy pages are the original's | `README.md`'s Uninstall and `PRIVACY.md` say what this build leaves on a Mac and whom to ask | They tell him to delete a Fish Audio key this build never stores, leave out the Venice key, `~/.gg/claude-code` and the WebKit folders, link the original's releases for download, and give the original author's address for privacy questions | none (documents) | Round 5, T1's inventory | The original's texts were never brought up to date for this build | documents | open |
+| 39 | The README describes the original | `README.md` says what this build is and does | It names Windows, an app that updates itself, the Fish Audio key and the original's download links | none (documents) | Round 5, T2 | The original's text, partly brought up to date | documents | open (T5 rewrites it, with 38) |
+| 40 | Mission Control's title bar colour test fails | `cargo test`'s `the_title_bar_is_dark_like_the_page` passes: the window is drawn in the page's ground colour | It fails: the window is `#06090F`, the page's ground has been `#04080a` since `42ca813` (2026-12-09) | all (the shell) | Round 5, T2's `cargo test` | The page's colours changed and the window's colour and its test did not | code | open |
 
 Entries 1 to 4 are the owner's: they are logged here by his word of 2026-12-12 and are not fixed in E1.
 Entries 5 to 17 come from E1's runs of the daily sets (`docs/DAILY-JOBS.md`); 18 to 23 from reading the code for the
@@ -112,3 +114,7 @@ is the model varying, not an entry here.
 
 Round 5, T1 (2026-12-20) added **38**: the uninstall and privacy pages are the original's. Nothing was fixed in T1,
 a plan-only step; T5 rewrites the documents.
+
+Round 5, T2 (2026-12-20) added **39** (the README describes the original) and **40** (the shell's Mission Control colour
+test fails, since 2026-12-09). On Claude's route J4 missed in a whole-set run before and after T2 alike; run one task per
+run, as accepted, it is right 3 of 3, so it is the model in a long conversation and not an entry.
