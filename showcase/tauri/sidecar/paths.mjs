@@ -83,9 +83,8 @@ export function placesOf(home = os.homedir(), root = rootOf(home)) {
     voiceModels: at('voice-models'), reports: at('reports'),
   };
 }
-/** The settings file and its reference copy, by key. */
+/** The settings file, by key. */
 export const settingsFileOf = (key, home = os.homedir()) => path.join(placesOf(home).settings, `${key}.json`);
-export const referenceFileOf = (key, home = os.homedir()) => path.join(placesOf(home).reference, `${key}.json`);
 
 /** The folders directly in the root, as the sandbox blocks them: every one but pi's workspace and the vault, which
  *  pi reads as any folder of the owner's (when listed). [kind, path]. */

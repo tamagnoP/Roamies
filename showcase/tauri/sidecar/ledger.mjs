@@ -19,7 +19,6 @@ export const KINDS = ['request', 'briefing', 'piSummary', 'piUpdate', 'fold', 'm
 export const signInFailed = (err) => /not logged in|NotLoggedIn|\b401\b|unauthori|invalid api key|please run \/login|authentication[_ ]?(?:error|failed)|\bfailed to authenticate\b|\blogin (?:has )?(?:expired|reached its time limit)|\boauth token (?:has )?expired/i.test(String(err?.message ?? err ?? ''));
 // What Roamies can't see, said with every answer (LOCAL-ONLY.md says the same).
 export const UNSEEN = 'Not counted, because Roamies can\'t see them: what the claude program sends to Anthropic by itself without reporting it (it connects when it starts, and makes small checks such as counting tokens), and pi\'s own requests.';
-export const CAPTURE_TOOLS = new Set(['take_screenshot', 'see_photo']);
 export const WINDOW_TOOLS = new Set(['read_window']);
 export const LEFT_PHRASES = ['what left the mac today', 'what has left the mac today', 'what left this mac today', 'what has left this mac today', 'what left the mac', 'what has left the mac', 'what left my mac today', 'what did you send today', 'what was sent today', 'what went out today', 'what went to the provider today', 'what left today'];
 

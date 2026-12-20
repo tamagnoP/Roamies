@@ -1069,7 +1069,7 @@ fn make_overlays(app: &AppHandle, on: Option<tauri::PhysicalPosition<i32>>, meas
         let scale = mon.scale_factor();
         let pos = mon.position().to_logical::<f64>(scale);
         let size = mon.size().to_logical::<f64>(scale);
-        let init = format!("window.ROAMIE_ONLY=[{}];window.ROAMIE_AUTOSOUND=true;window.ROAMIE_UNIT=400;", mine.join(","));
+        let init = format!("window.ROAMIE_ONLY=[{}];window.ROAMIE_UNIT=400;", mine.join(","));
         // Linux: the page reports its click areas (host.js), and the window stops a pixel short of the screen:
         // window managers take an undecorated window of exactly the screen's size for a fullscreen app (GNOME
         // then hides its top bar).

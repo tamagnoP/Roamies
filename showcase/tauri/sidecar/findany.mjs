@@ -61,7 +61,6 @@ const PACKAGE = /\.(app|appex|bundle|framework|plugin|kext|xpc|photoslibrary|mus
 // Time Machine's folders: old copies of every file.
 const BACKUP = /^(Backups\.backupdb|.+\.(backup|previous|interrupted|inprogress))$/i;
 const SKIPPED = new Set(SKIPPED_FOLDERS);
-export const LEFT_OUT_REASONS = ['place', 'library', 'hidden', 'app', 'package', 'backup', 'skipped', 'blocked', 'own', 'vault', 'yours', 'secret'];
 
 const path = nodePath.posix; // Spotlight's paths are macOS paths, whatever runs the tests
 const inside = (p, dir) => !!dir && (p === dir || p.startsWith(dir.endsWith('/') ? dir : `${dir}/`));

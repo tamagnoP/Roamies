@@ -967,8 +967,6 @@ export function settingsProblem(home = os.homedir()) {
 }
 /** The folder state.json is in (~/Roamies/state), known without reading the settings. */
 export const stateFolder = (home = os.homedir()) => placesOf(home).state;
-/** The settings folder (~/Roamies/settings). */
-export const settingsPath = (home = os.homedir()) => placesOf(home).settings;
 
 /** Where the character rests on the desktop (the "home" setting): a corner, or { x, y }. Never throws. */
 export function homeFor(home = os.homedir()) {

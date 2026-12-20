@@ -21,7 +21,7 @@
 //      Claude's conversation (localroute.mjs, route.mjs).
 // The local route's tool calls carry { seePrivate: true }; anything without it is Claude's, and sees no private item.
 import fs from 'node:fs';
-import { only, plainNum, unfilled } from './answers.mjs';
+import { plainNum, unfilled } from './answers.mjs';
 
 export const PRIVATE_WORD = '[private]';
 /** The activity log's view of a tool call (the owner, 2026-11-26): each argument by its length only, never a title,
@@ -82,4 +82,3 @@ export const LIFT_NONE = 'No private to-do or note has that title. Nothing was c
 
 /** The note's text with its private mark lifted (`private: true` becomes `private: false` in the front matter). */
 export const unmarkNote = (text) => String(text).replace(/^(---\r?\n(?:[^\n]*\r?\n)*?)private:\s*true(\s*\r?\n)/, '$1private: false$2');
-export const PRIVATE_ONLY = only(['private'], plainNum);

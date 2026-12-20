@@ -20,7 +20,6 @@ export const READS = Object.freeze(new Set(['list_commitments', 'show_list', 'sh
 /** The one change among a request's calls (by name), when every other call is a read. → the name, or null. */
 export const oneChangeOf = (names) => { const ch = (names ?? []).filter((n) => !READS.has(n)); return ch.length === 1 ? ch[0] : null; };
 export const SHAPES = Object.freeze({ keep: 50, maxFixed: 12, maxText: 8, askAgainDays: 30, noes: 2 });
-export const SHAPE_MODES = Object.freeze(['ask', 'quiet', 'off']);
 
 // ---- [when]: a run of day, time and length words (the rule measured for the plan, unchanged) ----
 const NUMW = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty ninety'.split(' ');
