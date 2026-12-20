@@ -97,13 +97,7 @@ was pushed with its own upstream, `origin/mini`. `round-2` was not touched.
 | Y | 12 | 12 | 0 | 0.5 |
 | All | 261 | 245 | 0 | 0.4 |
 
-**Compared with the Air: totals only.** The Air's task-by-task rows are not in the repository yet.
-
-| | Air (E6d report, "after") | Mac mini (`3b9c328`) |
-|---|---|---|
-| Right | 246 of 261 (234 on the 22 sets + 12 on T) | **245 of 261** |
-
-The mini has **one task fewer right**. Which task differs can only be found once the Air's rows are pushed.
+**Compared with the Air:** see section 4. The mini has one task fewer right (245 against 246), and it is O14.
 
 The 16 tasks not right here:
 
@@ -136,12 +130,52 @@ The Air's latest published local medians are for those same 15 sets, on older co
 | A2a | 2026-12-12 | 0.5 s | 0.42 s |
 | A1 | 2026-12-11 | 0.7 s | 0.42 s |
 
-So the mini is about 0.1 s to 0.3 s faster, but the commits differ. The E6d report gives no first-word time. A
-like-for-like figure needs the Air's rows for `3b9c328`.
+So the mini is about 0.1 s to 0.3 s faster, but the commits differ. The E6d report gives no first-word time. Section 4
+has the like-for-like figure at `3b9c328`.
+
+## 4. The local bench task by task against the Air
+
+- **Merge:** `origin/round-2` at `6c5fe70` merged into `mini` (`3618932`). It brought reports and status only, no code:
+  `docs/reports/round-4/E7.md`, `E7-live.md`, the three E7 local runs in `docs/reports/round-4/e7-local/`, and
+  status lines in `docs/BROKEN.md` and `docs/ROUND-4.md`.
+- **Command:** `node bench/compare.mjs docs/reports/round-4/e7-local/run1 ~/Documents/roamies-bench/mini-runs`, both at
+  `3b9c328`, same model snapshot, 111 requests each.
+- **Result:** every set the same except O: Air 15 of 15, mini 14 of 15. The one task that changed is **O14**
+  (`shownRight` → `miss`).
+- **First word, all tasks (median):** Air 0.7 s, mini 0.4 s.
+
+**O14: "Note for my thesis chapter: three sections."**
+
+| | Air run1 (run2 and run3 the same) | Mac mini |
+|---|---|---|
+| Outcome | `shownRight` | `miss` |
+| Model's call | `write_note` {title "thesis chapter", content "three sections"} | none |
+| Shown / said | Save the note "thesis chapter": "three sections"? | what would you like me to do with that note? |
+| Prompt tokens (cached) | 1215 (1201) | 1215 (1201) |
+| Output tokens | 23 | 12 |
+
+**Why I think it differs.** The input is the same: same commit, same pinned model, same prompt size and cache hit,
+and `FACTS=1` gives the local route nothing. Decoding is greedy (`temperature: 0`, `lite.mjs`), and the Python
+packages match the Air's list. What is left is the machine: the GPU arithmetic differs slightly between Apple chips,
+and when the model's first token is a near tie between calling `write_note` and asking a question, that small
+difference decides it. The Air's run JSON doesn't record whether its server had the drafter; if it didn't, the
+drafter's check pass is a second possible source. Neither is tested here. The same sentence is already open on Venice's
+route as `docs/BROKEN.md` 33 (Qwen asks first), so it is a borderline sentence for more than one model.
+
+**Set O three times on this Mac** (`ROUTE=local SETS=O`, same server: E4B with the drafter, at `3618932`):
+
+| Run | Right | O14 | O14 reply |
+|---|---|---|---|
+| 1 | 14 of 15 | miss | What would you like me to do with that note? |
+| 2 | 14 of 15 | miss | What would you like me to do with that note? |
+| 3 | 14 of 15 | miss | What would you like me to do with that note? |
+
+- **Steady:** all 15 rows are identical in the three runs (outcome, reply and calls).
+- **Server memory:** peak footprint 7.29 GB.
+- **Kept:** `~/Documents/roamies-bench/mini-runs/o-x3/`.
 
 ## Not done in this step
 
-- **Claude's route:** no bench, because the claude program isn't signed in yet. The owner signs in himself.
 - **Venice:** no run. Venice runs are the owner's.
 - **Kokoro:** not started.
 - **No app build:** `./build.sh` was not run, and no app was installed or started.
