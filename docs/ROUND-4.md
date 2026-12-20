@@ -321,7 +321,12 @@ Stop: chat reviews first.
 
 ### E7. The whole of it, end to end, and the owner's sign-off
 
-Status: open. Needs E2 to E6d.
+Status: waiting on his yes (2026-12-20, measured at `3b9c328`). Report: [reports/round-4/E7.md](reports/round-4/E7.md);
+the live checks: [reports/round-4/E7-live.md](reports/round-4/E7-live.md). The daily sets J, K, O, P, Q, S, T, three
+runs each: local 96 of 96, Opus 5.5 94 of 96 (K10 = BROKEN 32, O4 = BROKEN 14). Full bench: local 246 of 261 in all
+three runs, no task changed; Claude 208 of 219 as in E6, no task changed, Q, S, T 36 of 36. Venice is his:
+`venice-daily.sh J K O P Q S T` and `venice-all.sh 3b22935 3b9c328`. Eight entries of `docs/BROKEN.md` stay open,
+named in the report with the reason.
 
 Set D three times on each route, with the full bench beside it: nothing worse anywhere. One page for the owner, `docs/reports/round-4/E7-live.md`: the daily jobs as short spoken checks he does himself on the installed build, on each model. Part E is closed only when he says so.
 
