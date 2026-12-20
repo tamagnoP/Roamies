@@ -47,7 +47,7 @@ pub(crate) fn show(app: &AppHandle) {
         .inner_size(W, H)
         .min_inner_size(900.0, 640.0)
         .resizable(true)
-        .background_color(tauri::window::Color(6, 9, 15, 255))
+        .background_color(ground())
         .content_protected(HIDE.load(Ordering::SeqCst))
         .visible(true)
         .focused(true)
@@ -77,6 +77,22 @@ pub(crate) fn show(app: &AppHandle) {
 /// macOS: Roamies lives in the menu bar (an accessory app), and a window minimised there is not brought back by
 /// tao's unminimize while the app isn't active. On the main thread, in this order: the app made active, the window
 /// taken out of the Dock if it is in it (deminiaturize), then made key and put in front of every other app's windows.
+/// The page's ground (`--ground` in mission.css), read when the shell is built, so the window's colour follows the
+/// page's (BROKEN 40: the page went to #04080a and the window stayed #06090F).
+fn ground() -> tauri::window::Color {
+    ground_of(include_str!("../../../mission/mission.css")).unwrap_or(tauri::window::Color(0, 0, 0, 255))
+}
+
+fn ground_of(css: &str) -> Option<tauri::window::Color> {
+    let at = css.find("--ground:")? + "--ground:".len();
+    let hex = css[at..].trim_start().strip_prefix('#')?.get(..6)?;
+    if !hex.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+    Some(tauri::window::Color(byte(0)?, byte(2)?, byte(4)?, 255))
+}
+
 fn bring_back(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     {
@@ -173,9 +189,14 @@ mod tests {
         let build = &src[src.find("let mut b = WebviewWindowBuilder").unwrap()..src.find("match b.build()").unwrap()];
         assert!(build.contains(".theme(Some(tauri::Theme::Dark))"), "the dark theme's title and buttons");
         assert!(build.contains("b.title_bar_style(tauri::TitleBarStyle::Transparent)"), "transparent over the window's colour");
-        assert!(build.contains(".background_color(tauri::window::Color(6, 9, 15, 255))"), "which is the page's ground, #06090F");
+        assert!(build.contains(".background_color(ground())"), "the window's colour is the page's ground");
         let css = include_str!("../../../mission/mission.css");
-        assert!(css.contains("--ground: #06090F"), "the page's ground is the window's colour");
+        let g = ground_of(css).expect("mission.css gives --ground as #rrggbb");
+        assert_eq!((ground().0, ground().1, ground().2, ground().3), (g.0, g.1, g.2, g.3), "read from the page's own file");
+        assert_eq!(ground_of("a { --ground: #04080a; }").map(|c| (c.0, c.1, c.2, c.3)), Some((4, 8, 10, 255)));
+        assert_eq!(ground_of("a { --ground:#FFBE55 }").map(|c| (c.0, c.1, c.2, c.3)), Some((255, 190, 85, 255)));
+        assert!(ground_of("a { --ground: var(--x); }").is_none() && ground_of("a { --ground: #04zz0a; }").is_none());
+        assert!(ground_of("a { --well: #061014; }").is_none());
     }
 
     #[test]
