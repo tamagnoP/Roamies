@@ -1032,7 +1032,7 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
   assert.deepEqual([reported.slice(3), cuts.slice(3)], [['m4', 'm5'], [true, false]], 'the next question, played to its end, is whole again');
   const host = fs.readFileSync(new URL('../../../roamies/host.js', import.meta.url), 'utf8');
   assert.match(host, /Roamie\.voiceOut\.onMark = \(mark, cut\) => send\(\{ type: 'speech_mark', mark, \.\.\.\(cut \? \{ cut: true \} : \{\}\) \}\)/);
-  assert.match(host, /else if \(m\.kind === 'ask_text'\) \{ if \(ask && !ask\.bar && ask\.choices\) ask\.h\.placeholder\?\.\(m\.text, m\.heard\); \}/);
+  assert.match(host, /else if \(m\.kind === 'ask_text'\) \{ if \(ask && !ask\.bar && ask\.choices\) \{ ask\.text = m\.text; ask\.h\.placeholder\?\.\(m\.text, m\.heard\); showMore\(\); \} \}/); // MINI-1, M2: and the line saying how many wait
   assert.match(host, /if \(ask\?\.choices\) return;/, 'a window opened, or reopened, over a bubble with buttons leaves it as it is'); assert.ok(!/sfx/.test(host), 'feature 21: no listening sound from the page')
   // a question between two things: the second button answers with what the sidecar gave (SECOND), and Y is not a yes there
   assert.match(host, /const second = choices && typeof m\.second === 'string' && m\.second \? m\.second : null;\n\s*const third = second && typeof m\.third === 'string' && m\.third \? m\.third : null;\n(?:\s*\/\/[^\n]*\n)*\s*const fourth = third && typeof m\.fourth === 'string' && m\.fourth \? m\.fourth : null;\n\s*const pick = \(i\) => \(i === 0 \? 'yes' : i === 1 && second \? second : i === 2 && third \? third : i === 3 && fourth \? fourth : null\);/, 'feature 25: a third button answers with what the sidecar gave it; the owner, 2026-11-29: a fourth too');

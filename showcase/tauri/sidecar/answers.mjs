@@ -30,6 +30,11 @@
 //   - Feature 18: a question whose answer is judged by the caller's own code (opts.parse: "When will you do it?",
 //     daily.mjs). What is said counts only when parse() takes it; its two buttons answer by position (opts.clicks).
 //     Feature 25: a check-in has three (checkin.mjs); the third answers with THIRD.
+//   - MINI-1, M2 (the owner, 2026-12-20): one question at a time, first come, first served. A question asked while
+//     another is open waits in line: it is shown and said only after the one before it is answered, and the bubble on
+//     screen says how many wait. A yes or a no, spoken, typed or clicked, only ever goes to the question on screen; a
+//     spoken one only once that question has been said, and not while something of his own (the typing bar, a box
+//     to paste into) has taken it off the screen. pi's Send bubble takes its turn in the same line (turn()).
 
 // A click is never judged by words. The overlay answers a bubble with buttons by which button it was: FIRST for the
 // first one (also the Y key), nothing for any other. Should a page ever hand back the button's label instead, the
@@ -192,12 +197,25 @@ export const heardShape = (text) => { const w = plain(text).split(' ').filter(Bo
  *   state(): null (no bubble), 'listening' (a bubble is open and they are talking) or 'idle' (open, waiting).
  *     After words that were not an answer, and after nothing was heard, it is 'idle' again: nothing is carried
  *     over from one thing said to the next.
+ *   turn(signal, kept): a place in the line for a question shown by someone else (pi's Send bubble): resolves to
+ *     release() when it is that one's turn, to a no-op when signal ends first, and to null at stand down (kept, its
+ *     pending question, is then kept).
+ *   cover(on): something of his own has taken the page's bubble (on), or given it back. While it has, no question
+ *     is shown and nothing spoken reaches one.
+ *   standDown(): the questions still waiting are closed unanswered and kept (keep()); → how many were kept.
  */
-export function createAnswers({ ask, log = () => {}, question = null, retext = () => {}, heardChars = () => 80, limit = () => 120 }) {
+export function createAnswers({ ask, log = () => {}, question = null, retext = () => {}, heardChars = () => 80, limit = () => 120, more = () => {}, keep = () => false }) {
   // question: flow.mjs's (says the question, opens the answer window, keeps it when unanswered). retext(text): the
-  // open bubble's text, changed on screen. Without them it is the bubble as it was before feature 22.
-  const waiting = []; // the bubbles that are open, the newest last
-  let talking = false;
+  // open bubble's text, changed on screen. Without them it is the bubble as it was before feature 22. more(n): how
+  // many questions wait behind the one on screen. keep(pending): flow.mjs's, for one closed at stand down unshown.
+  const line = []; // every question asked and not yet answered, the one on screen first
+  let talking = false, covered = 0;
+  const top = () => (line[0]?.up && !line[0].other ? line[0] : null); // this file's question on screen
+  let told = -1;
+  const count = () => { const n = Math.max(0, line.length - 1); if (n !== told) { told = n; more(n); } };
+  function next() { const h = line[0]; if (h && !h.up && !covered) { h.up = true; h.show(); } count(); } // none is shown while he has the page
+  function leave(x) { const i = line.indexOf(x); if (i < 0) return false; line.splice(i, 1); if (i === 0) next(); else count(); return true; }
+  function join(x) { line.push(x); if (line.length === 1) next(); else count(); }
   function askSpoken(opts, signal) {
     const closing = new AbortController();
     const inner = signal ? AbortSignal.any([signal, closing.signal]) : closing.signal;
@@ -207,10 +225,13 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
       let timer = null;
       const entry = {
         own: !!(which || parse), // a question with answers of its own, not a yes/no
+        up: false,
+        pending: pending ?? null,
+        // A spoken answer is taken once its question has been said (flow.mjs), or at once when it isn't said.
+        ready: () => entry.window?.ready?.() !== false,
         settle(answer, by) {
-          const i = waiting.indexOf(entry);
-          if (i < 0) return;
-          waiting.splice(i, 1); clearTimeout(timer);
+          if (!leave(entry)) return;
+          clearTimeout(timer);
           log('bubble_answer', { by, ...(parse ? { kind: answer?.kind ?? null } : { yes: answer === FIRST, ...(which ? { second: answer === SECOND } : {}) }) });
           resolve(answer);
           entry.window?.close(!signal?.aborted); // an answer clears every pending copy of the question (flow.mjs); a bubble taken down with its request is not one
@@ -218,9 +239,8 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
         },
         // The answer window ran out: the bubble closes, nothing is changed, and the caller is told so.
         unanswered() {
-          const i = waiting.indexOf(entry);
-          if (i < 0) return;
-          waiting.splice(i, 1); clearTimeout(timer);
+          if (!leave(entry)) return;
+          clearTimeout(timer);
           log('bubble_answer', { by: 'nobody' });
           reject(new Unanswered());
           closing.abort();
@@ -229,9 +249,8 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
         // or by its time running out (by 'time'): as when its answer window runs out, nothing is changed and a question
         // that is kept when unanswered is kept.
         closed(by) {
-          const i = waiting.indexOf(entry);
-          if (i < 0) return;
-          waiting.splice(i, 1); clearTimeout(timer);
+          if (!leave(entry)) return;
+          clearTimeout(timer);
           log('bubble_answer', { by });
           entry.window?.unanswered?.(by);
           const e = new Unanswered(); if (by === 'time') e.timedOut = true; if (by === 'dropped') e.dropped = true;
@@ -254,45 +273,75 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
           if (entry.window.again(which || parse ? UNCLEAR_OTHER : UNCLEAR_LINE)) log('answer_unclear', {});
         },
       };
-      waiting.push(entry);
-      if (limited) { const sec = Number(limit()); if (sec > 0) timer = setTimeout(() => entry.closed('time'), sec * 1000); }
-      entry.window = question?.({ brief: spoken ?? briefOf(opts.placeholder), pending: pending ?? null, always, onTimeout: () => entry.unanswered() }) ?? null;
-      // which: the overlay answers the second button with SECOND instead of nothing (host.js).
-      Promise.resolve(ask({ ...shown, ...(which || parse ? { second: SECOND } : {}), ...(parse && clicks.length > 2 ? { third: THIRD } : {}), ...(parse && clicks.length > 3 ? { fourth: FOURTH } : {}), placeholder: `${opts.placeholder}\n${which ? `Say ${which.hint}, or click.` : parse ? `Say ${hint}, or click.` : SPOKEN_HINT}` }, inner))
-        // The owner, 2026-12-02: a bubble its caller took down (its signal: a block that started, a request stopped) was
-        // closed, not answered by a click.
-        .then((a) => (signal?.aborted ? entry.settle(null, 'closed') : entry.settle(parse ? button(a) : which ? whichButton(a, opts.choices) : firstButton(a, opts.choices) ? FIRST : null, 'click')), () => entry.settle(null, signal?.aborted ? 'closed' : 'click'));
+      // Shown when its turn comes: then said, its time counted, and the bubble put on the page.
+      entry.show = () => {
+        if (limited) { const sec = Number(limit()); if (sec > 0) timer = setTimeout(() => entry.closed('time'), sec * 1000); }
+        entry.window = question?.({ brief: spoken ?? briefOf(opts.placeholder), pending: pending ?? null, always, onTimeout: () => entry.unanswered() }) ?? null;
+        // which: the overlay answers the second button with SECOND instead of nothing (host.js).
+        Promise.resolve(ask({ ...shown, ...(which || parse ? { second: SECOND } : {}), ...(parse && clicks.length > 2 ? { third: THIRD } : {}), ...(parse && clicks.length > 3 ? { fourth: FOURTH } : {}), placeholder: `${opts.placeholder}\n${which ? `Say ${which.hint}, or click.` : parse ? `Say ${hint}, or click.` : SPOKEN_HINT}`, inLine: true }, inner))
+          // The owner, 2026-12-02: a bubble its caller took down (its signal: a block that started, a request stopped) was
+          // closed, not answered by a click.
+          .then((a) => (signal?.aborted ? entry.settle(null, 'closed') : entry.settle(parse ? button(a) : which ? whichButton(a, opts.choices) : firstButton(a, opts.choices) ? FIRST : null, 'click')), () => entry.settle(null, signal?.aborted ? 'closed' : 'click'));
+      };
+      if (signal?.aborted) { resolve(null); return; }
+      // Taken down by its caller while it waited: closed, never shown.
+      signal?.addEventListener('abort', () => { if (!entry.up) entry.settle(null, 'closed'); }, { once: true });
+      join(entry);
     });
   }
+  // What is said or typed goes only to this file's question on screen; a spoken word only when nothing of his own
+  // covers it.
+  const heardBy = () => (covered > 0 ? null : top());
   return {
     ask: askSpoken,
-    open: () => waiting.length > 0,
-    state: () => (waiting.length ? (talking ? 'listening' : 'idle') : null),
-    listening() { talking = waiting.length > 0; return talking; },
+    open: () => line.some((x) => !x.other),
+    state: () => (heardBy() ? (talking ? 'listening' : 'idle') : null),
+    listening() { talking = !!heardBy(); return talking; },
     heard(text, { handsFree = false, alts = [] } = {}) {
       talking = false;
-      if (!waiting.length) return false;
-      const a = waiting.at(-1).judge(text, handsFree, alts);
-      if (a) { waiting.at(-1).settle(a[0], 'voice'); return true; }
+      const e = heardBy();
+      if (!e) return false;
+      const a = e.judge(text, handsFree, alts);
+      if (a && !e.ready()) { log('bubble_heard', { taken: false, early: true, ...heardShape(text) }); return true; } // its question is still being said
+      if (a) { e.settle(a[0], 'voice'); return true; }
       log('bubble_heard', { taken: false, ...heardShape(text), ...(handsFree ? { handsFree: true } : {}) });
-      if (handsFree && !waiting.at(-1).own && okayAlone(text)) log('okay_alone', {}); // a count, never the words
+      if (handsFree && !e.own && okayAlone(text)) log('okay_alone', {}); // a count, never the words
       // The owner, 2026-12-05: after a key press, words that aren't its answer close it, and go on as a new request.
-      if (!handsFree && String(text ?? '').trim()) { waiting.at(-1).closed('dropped'); return false; }
-      if (String(text ?? '').trim()) { const e = waiting.at(-1); e.refused(text); e.unclear(); }
+      if (!handsFree && String(text ?? '').trim()) { e.closed('dropped'); return false; }
+      if (String(text ?? '').trim()) { e.refused(text); e.unclear(); }
       return true;
     },
-    unheard() { talking = false; return waiting.length > 0; },
-    /** Round 2, item 5 (the owner, 2026-12-04): typed while a bubble is open: true when it answers the newest one (it
-     *  is settled); false otherwise, with nothing shown (the caller drops the question and the words go on). */
+    unheard() { talking = false; return !!heardBy(); },
+    /** Round 2, item 5 (the owner, 2026-12-04): typed while a bubble is open: true when it answers the one on screen
+     *  (it is settled); false otherwise, with nothing shown (the caller drops the question and the words go on). */
     taken(text) {
-      if (!waiting.length) return false;
-      const a = waiting.at(-1).judge(text, false);
+      const e = top();
+      if (!e) return false;
+      const a = e.judge(text, false);
       if (!a) return false;
-      waiting.at(-1).settle(a[0], 'typed');
+      e.settle(a[0], 'typed');
       return true;
     },
-    /** The owner, 2026-12-06: typed words that weren't its answer close the newest bubble at once (nothing is changed),
-     *  as words after a key press do; the caller sends them on as a new request. */
-    drop() { if (waiting.length) waiting.at(-1).closed('dropped'); },
+    /** The owner, 2026-12-06: typed words that weren't its answer close the bubble on screen at once (nothing is
+     *  changed), as words after a key press do; the caller sends them on as a new request. */
+    drop() { top()?.closed('dropped'); },
+    turn(signal, kept = null) {
+      return new Promise((resolve) => {
+        if (signal?.aborted) { resolve(() => {}); return; }
+        const t = { other: true, up: false, pending: kept, show: () => resolve(() => leave(t)), stood: () => resolve(null) };
+        signal?.addEventListener('abort', () => { if (!t.up && leave(t)) resolve(() => {}); }, { once: true });
+        join(t);
+      });
+    },
+    cover(on) { covered = Math.max(0, covered + (on ? 1 : -1)); if (!covered) next(); },
+    covered: () => covered > 0,
+    standDown() {
+      let n = 0;
+      for (const x of line.filter((y) => !y.up)) {
+        if (x.pending && keep(x.pending)) n++;
+        if (x.other) { leave(x); x.stood(); } else x.closed('stand');
+      }
+      return n;
+    },
   };
 }

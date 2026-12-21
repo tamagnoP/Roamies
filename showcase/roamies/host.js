@@ -84,6 +84,17 @@
   if (document.body) document.body.appendChild(field);
 
   let ask = null;
+  // MINI-1, M2 (the owner, 2026-12-20): a question is never answered by another one arriving. The one open is put
+  // aside, unanswered, and shown again when the newer one closes. more: how many questions wait in the sidecar.
+  const aside = [];
+  let more = 0;
+  const moreLine = () => (more === 1 ? 'One more question is waiting.' : more > 1 ? `${more} more questions are waiting.` : '');
+  const showMore = () => {
+    if (!ask?.choices) return;
+    const line = moreLine();
+    if (ask.h.waiting) ask.h.waiting(line);
+    else ask.h.placeholder?.(line ? `${ask.text}\n${line}` : ask.text);
+  };
   const bar = Roamie.askBar;
   const focusField = () => { typing(true); setTimeout(() => (ask?.bar ? bar.focus() : field.focus()), 30); ask?.h.focus(true); };
   // Enter sends and Esc closes, in the bubble's hidden input and in the field (where Shift+Enter adds a line).
@@ -100,14 +111,23 @@
     typing(false);
     h.close();
     if (id) send({ type: 'answer', id, text });
+    if (aside.length && !ask) openAsk({ ...aside.pop(), ack: false });
+  };
+  const putAside = () => {
+    const { h, label, m } = ask;
+    ask = null;
+    if (label != null) field.setAttribute('aria-label', label);
+    field.blur(); field.value = '';
+    h.close();
+    if (m?.id != null) aside.push(m);
   };
   const openAsk = (m) => {
     const a = getAgent();
     if (!a) return;
-    if (ask) finishAsk(null);
+    if (ask) putAside();
     if (m.bar && bar && !m.mask && !m.choices) {
       // What it's saying stays up while you type: only what's sent interrupts it.
-      ask = { id: m.id, bar: true, h: { close: () => bar.close(), focus() {} }, choices: null, sel: -1, label: null };
+      ask = { m, id: m.id, bar: true, h: { close: () => bar.close(), focus() {} }, choices: null, sel: -1, label: null };
       bar.open({
         placeholder: m.prompt || m.placeholder || '', label: field.getAttribute('aria-label'), cursor,
         onKey: (e) => askKey(e, bar.value, true), onPress: focusField, onLeft: () => finishAsk(null),
@@ -136,7 +156,8 @@
     const h = sendCard
       ? Roamie.sendCard.open(sendCard, { labels: choices, onChoose: (i) => finishAsk(pick(i)), timer, near: near() })
       : a.prompt({ placeholder: question, mask: m.mask, onPress: focusField, choices, onChoose: (i) => finishAsk(pick(i)) });
-    ask = { id: m.id, h, choices, sel: -1, label: null, pick, second };
+    ask = { m, id: m.id, h, choices, sel: -1, label: null, pick, second, text: question };
+    showMore();
     if (m.ack) requestAnimationFrame(() => send({ type: 'ask_shown', id: m.id })); // round 3, item 2: drawn, before its question is said
     if (choices) { ask.label = field.getAttribute('aria-label'); field.setAttribute('aria-label', second ? `${question} Press Tab to choose and Enter to confirm, or N for neither.` : `${question} Press Y to allow or N to decline.`); }
     focusField();
@@ -421,6 +442,7 @@
   window.__roamieMoved = () => {
     dropAutoListen();
     const a = getAgent();
+    for (const x of aside.splice(0)) send({ type: 'answer', id: x.id, text: null });
     if (ask) finishAsk(null);
     endTalk(); listen?.close(); listen = null;
     if (a?.visible) a.hide({ instant: true });
@@ -482,8 +504,9 @@
     if (m.kind === 'say') { if (!ask || ask.bar) getAgent().say(m.text, { mood: m.mood ?? null, tag: m.tag ?? null }); } // the field leaves the bubble free; feature 23: the local model's bubbles carry the tag "local"
     else if (m.kind === 'ask') openAsk(m);
     // Local-only build: the open question's text with its last line changed (Heard "…"). On screen only.
-    else if (m.kind === 'ask_text') { if (ask && !ask.bar && ask.choices) ask.h.placeholder?.(m.text, m.heard); }
-    else if (m.kind === 'cancel_ask') { if (ask?.id === m.id) { ask.id = null; finishAsk(null); } }
+    else if (m.kind === 'ask_text') { if (ask && !ask.bar && ask.choices) { ask.text = m.text; ask.h.placeholder?.(m.text, m.heard); showMore(); } }
+    else if (m.kind === 'ask_more') { more = Math.max(0, Number(m.n) || 0); showMore(); }
+    else if (m.kind === 'cancel_ask') { const i = aside.findIndex((x) => x.id === m.id); if (i >= 0) aside.splice(i, 1); if (ask?.id === m.id) { ask.id = null; finishAsk(null); } }
     else if (m.kind === 'agent') onAgent(m.e);
     else if (m.kind === 'voice') onVoice(m);
     else if (m.kind === 'list') Roamie.ink?.reminders(m);
@@ -503,6 +526,7 @@
     if (!stood || !m.clear) return;
     dropAutoListen();
     Roamie.voiceOut?.stop();
+    aside.length = 0; more = 0; // the questions waiting are closed with it (answers.mjs)
     if (ask) { ask.id = null; finishAsk(null); }
     hearing = false; waveTurn = false; heardText = false; responding = false; deferred = null;
     endTalk(); listen?.close(); listen = null; heard?.close(); heard = null;

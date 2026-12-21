@@ -320,6 +320,9 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
 { // the app tools are narrowed at the gate: apps by name only, the front app only, no links from drawings
   for (const t of ['Zotero', 'Inkscape', 'Visual Studio Code', 'Notes.app']) assert.ok(isAppName(t), t);
   for (const t of ['https://example.com', 'example.com', 'www.bbc.co.uk/news', 'mailto:a@b.c', '~/Documents', '/etc/hosts', './x', 'file:///etc/passwd', 'a/b', '', 'C:\\Users']) assert.ok(!isAppName(t), t);
+  // MINI-1, M2 (BROKEN M3): a name ending in a runnable extension is never an app name, on every platform
+  for (const t of ['My Script.bat', 'Setup File.msi', 'run.ps1', 'evil.hta', 'shortcut.lnk', 'x.reg', 'page.webloc', 'Installer.pkg', 'Tool.AppImage', 'launch.desktop', 'FOO.EXE']) assert.ok(!isAppName(t), t);
+  for (const t of ['Notes.APP', 'Final Cut Pro']) assert.ok(isAppName(t), t);
   const seen = [];
   const raw = [
     { name: 'open', execute: async (a) => { seen.push(['open', a]); return 'ok'; } },
@@ -331,6 +334,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   assert.deepEqual(seen.at(-1), ['open', { target: 'Zotero' }], 'the app argument (open a link in an app) is dropped');
   await assert.rejects(g('open').execute({ target: 'https://example.com' }), /only opens apps by name/);
   await assert.rejects(g('open').execute({ target: '~/Documents' }), /only opens apps by name/);
+  await assert.rejects(g('open').execute({ target: 'My Script.bat' }), /only opens apps by name/, 'a runnable name never reaches open');
   await g('act_in_app').execute({ target: 'Mail', steps: [{ do: 'key', key: 'return' }] });
   assert.deepEqual(seen.at(-1), ['act', 'front']);
   await assert.rejects(g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'open', url: 'https://example.com' }] }] }), /doesn't open links/);

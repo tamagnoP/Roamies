@@ -32,6 +32,7 @@ import { QUEUE_ORDER, WAITING_PHRASES, WHY } from './quiet.mjs'; // feature 31: 
 import { CHECK_AGAIN_TIMES, DONE_WORDS as CHECK_DONE_WORDS, NOT_YET_WORDS, SKIP_BEFORE_START_MINUTES, STILL_WORDS } from './checkin.mjs'; // feature 25: shown in the reference files
 import { samePair, writeChords } from './platform.mjs'; // queue item 5: the shortcuts in settings/listening.json
 import { MOVED, STRICT } from './switches.mjs';
+import { isRunnableName } from './safety.mjs'; // MINI-1, M2: a runnable name is never an app name
 import { SHOW_CHOICES as LAYING_CHOICES, SKIP_WHY as LAYING_SKIPS } from './layingout.mjs'; // feature 45: shown in the reference files
 import { FORGET_WORDS, KEEP_DAYS as FACT_KEEP_DAYS, LIST_AGAIN_DAYS, STALE_DAYS, STATE_WORDS, TEST_WORDS, WHY as FACT_WHY } from './facts.mjs'; // the owner's second queue, item 3: shown in the reference files
 import { RETURN_IDLE_SECONDS, SETTLE_SECONDS, SKIP_WHY as WELCOME_SKIPS } from './welcome.mjs'; // feature 43: shown in the reference files
@@ -1146,7 +1147,7 @@ export const bubbleHead = ({ auto = 0, mode = 'read', where = '', followUp = fal
   `${auto ? `Asking pi in ${auto} s` : 'Send to pi?'}  ${mode === 'edit' ? 'CAN EDIT files and run commands' : 'Read only'} · in ${where}${followUp ? ' · continues the last pi task' : ''}${notes.map((n) => `\n${n}`).join('')}`;
 const tryLocal = (f) => { try { return f() === true; } catch { return false; } };
 
-export function createPi({ home = os.homedir(), userName = 'the user', hold = () => {}, say = () => {}, tell = () => {}, onDone = null, update = null, taskWords = () => '', ask, askYesNo = null, question = null, retext = () => {}, log = () => {}, onChange = () => {}, company = () => false, micFree = () => false, localChosen = () => false, spawnImpl = spawn, shell = process.env.SHELL || '/bin/zsh', sandboxExec = SANDBOX_EXEC, volumes = VOLUMES, now = () => Date.now(), leftoversTmp = os.tmpdir(), leftoversSpawnSync = spawnSync } = {}) {
+export function createPi({ home = os.homedir(), userName = 'the user', hold = () => {}, say = () => {}, tell = () => {}, onDone = null, update = null, taskWords = () => '', ask, askYesNo = null, turn = null, hidden = () => false, question = null, retext = () => {}, log = () => {}, onChange = () => {}, company = () => false, micFree = () => false, localChosen = () => false, spawnImpl = spawn, shell = process.env.SHELL || '/bin/zsh', sandboxExec = SANDBOX_EXEC, volumes = VOLUMES, now = () => Date.now(), leftoversTmp = os.tmpdir(), leftoversSpawnSync = spawnSync } = {}) {
   let job = null; // the hand-off pi is working on
   const openLeftovers = new Set(); // feature 24: hand-off folders not yet removed (leftovers.mjs)
   let last = null; // the one before: { prompt, mode, project, status, reply, at }
@@ -1184,77 +1185,86 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     const unanswered = new Promise((_, reject) => { noAnswer = () => reject(new Unanswered('nothing went to pi')); });
     unanswered.catch(() => {});
     const keep = { ...(kept ? { id: kept.id, at: kept.at } : {}), kind: 'handoff', brief: `For pi, ${mode === 'edit' ? 'with editing allowed' : 'read only'}: ${briefly(prompt, limits.heardLineChars)}`, data: { prompt, mode, followUp: !!followUp, project, ...(task ? { task } : {}), ...(privateLine ? { privateMode: true } : {}) } };
-    const closing = new AbortController();
-    const signals = signal ? AbortSignal.any([signal, closing.signal]) : closing.signal;
-    let by = 'click', window = null, shownFirst = false, askedAt = now(), companyAsked = false, toldSend = false, toldUnclear = false;
-    // Round 3, item 2: why a yes from the yes family can't send this hand-off, or null when it can.
-    const yesBlocked = () => (!editYes ? 'off' : !shownFirst ? 'unshown' : companyAsked || company() ? 'company' : !window?.whole?.() ? 'cut' : !micFree(askedAt) ? 'mic' : null);
-    const once = (line_) => { try { return !!window?.again?.(line_); } catch { return false; } };
-    // What is said while the bubble is open: only send words send, only don't-send words decline, and anything else
-    // (or nothing heard) leaves the bubble as it was, ready for the next thing said or a click, any number of times.
-    const voiced = new Promise((resolve) => {
-      approval = {
-        // Feature 21, part b: Mission Control's card shows the same hand-off, and its Send and Don't send are clicks.
-        card: { prompt: body, mode, project: where, followUp: !!followUp, auto, sandboxed: sandboxed === null ? null : !!sandboxed },
-        decide: (ok) => { by = 'click'; resolve(ok === true); },
-        listening: false, closed: false, talked: false, // talked: they have said something, so the countdown is off for good
-        // handsFree: heard in the answer window, not after a key press. Then a hand-off that can edit goes only on
-        // "send" or "send it", or a yes under round 3, item 2's conditions; a read-only one on the send words or the yes
-        // family. After a key press: the send words, and filler words before or after them don't count.
-        answer: (text, { handsFree = false, alts = [] } = {}) => {
-          approval.listening = false;
-          if (String(text ?? '').trim()) approval.talked = true;
-          const words = handsFree ? text : unfilled(text);
-          let send = handsFree && mode === 'edit' ? isHandsFreeSend(text) : isSend(words), viaYes = false, blocked = null;
-          const family = handsFree ? spokenAnswer(text) : null;
-          if (!send && family === 'yes') {
-            if (mode !== 'edit') send = true;
-            else { blocked = yesBlocked(); log?.('handoff_yes', { taken: !blocked, why: blocked }); if (!blocked) { send = true; viaYes = true; } }
-          } else if (!send && handsFree && mode === 'edit' && family == null && spokenAnswer(text, { alts }) === 'yes') { blocked = 'alts'; log?.('handoff_yes', { taken: false, why: 'alts' }); }
-          const no = isDontSend(words) || family === 'no';
-          // The bubble itself is gone (it closed while they talked): there is nothing left to answer later.
-          if (!send && !no && !approval.closed) {
-            log?.('send_heard', { taken: false, ...heardShape(text), sendWord: plain(text).split(' ').includes('send'), ...(handsFree ? { handsFree: true } : {}) });
-            // Shown, not swallowed: the bubble's last line says what was heard, until the next phrase. Screen only.
-            if (String(text ?? '').trim()) {
-              const h = blocked ? `${heardLine(text, 'send or no', limits.heardLineChars).replace(/ Say send or no\.$/, '')} ${YES_WHY[blocked]}: say send, or click.` : heardLine(text, 'send or no', limits.heardLineChars);
-              retext(`${head}\n\n${body}\n${h}`, h);
-              // Round 3, item 2: said once in the window: why a yes didn't send, or that it wasn't an answer.
-              if (handsFree && blocked && !toldSend) { if (once(YES_SEND_LINE)) { toldSend = true; log?.('answer_unclear', { pi: true, why: blocked }); } }
-              else if (handsFree && !blocked && !toldUnclear && !toldSend && !isFillerOnly(text)) { if (once(UNCLEAR_LINE)) { toldUnclear = true; log?.('answer_unclear', { pi: true }); } }
-            }
-            return;
-          }
-          by = viaYes ? 'voice-yes' : 'voice'; resolve(send);
-        },
-      };
-    });
-    // Once the user has started talking, the answer is what they say: a bubble that closes meanwhile isn't a "no".
-    // A click is judged by which button it was, never by its label: the first sends, the other doesn't.
-    const buttons = [auto ? 'Send now' : 'Send', "Don't send"];
-    // Feature 21, part b: the same bubble in the artboard's layout (send-card.js): the parts as fields, the text as before.
-    const card = { canEdit: mode === 'edit', sandboxed: sandboxed === null ? null : !!sandboxed, where, prompt: body, followUp: !!followUp, notes: notes.map(String), auto };
-    // Round 3, item 2: the bubble first; with a yes by voice possible, its question is said once the overlay has reported
-    // it drawn (or after SHOWN_WAIT_MS without that report: said, but then a yes doesn't send).
-    let shown = () => {};
-    const drawn = new Promise((r) => { shown = () => { shownFirst = true; r(); }; });
-    const clicked = ask({ placeholder: `${head}\n\n${body}`, choices: buttons, send: card, ...(editYes ? { onShown: () => shown() } : {}) }, signals).then((a) => { if (a == null && approval?.listening) { approval.closed = true; return new Promise(() => {}); } return firstButton(a, buttons); });
-    if (editYes && question) { let t = null; await Promise.race([drawn, new Promise((r) => { t = setTimeout(r, SHOWN_WAIT_MS); })]); clearTimeout(t); }
-    askedAt = now(); companyAsked = editYes && !!company();
-    window = question ? question({ brief: line, always: true, pending: keep, onTimeout: () => noAnswer() }) : (tell(null, line), null);
-    // The countdown. Once the user starts talking it no longer counts: what they say decides.
-    let timer = null;
-    const timed = auto ? new Promise((resolve) => { timer = setTimeout(() => { if (approval?.talked) return; by = 'auto'; resolve(true); }, auto * 1000); }) : new Promise(() => {});
+    // MINI-1, M2 (the owner, 2026-12-20): first come, first served. The Send bubble is shown, and its question said,
+    // only after the question on screen is answered; until then it has no approval, so nothing said reaches it.
+    const release = turn ? await turn(signal, keep) : () => {};
+    if (release === null) { fs.rmSync(pendingFile, { force: true }); throw new Unanswered('nothing went to pi'); } // stand down: kept
+    if (signal?.aborted) { release(); fs.rmSync(pendingFile, { force: true }); return { ok: false, by: 'closed' }; }
     try {
-      const ok = await Promise.race([clicked, voiced, timed, unanswered]);
-      answered = !signal?.aborted; // a bubble taken down with its request is not an answer
-      return { ok, by };
+      const closing = new AbortController();
+      const signals = signal ? AbortSignal.any([signal, closing.signal]) : closing.signal;
+      let by = 'click', window = null, shownFirst = false, askedAt = now(), companyAsked = false, toldSend = false, toldUnclear = false;
+      // Round 3, item 2: why a yes from the yes family can't send this hand-off, or null when it can.
+      const yesBlocked = () => (!editYes ? 'off' : !shownFirst ? 'unshown' : companyAsked || company() ? 'company' : !window?.whole?.() ? 'cut' : !micFree(askedAt) ? 'mic' : null);
+      const once = (line_) => { try { return !!window?.again?.(line_); } catch { return false; } };
+      // What is said while the bubble is open: only send words send, only don't-send words decline, and anything else
+      // (or nothing heard) leaves the bubble as it was, ready for the next thing said or a click, any number of times.
+      const voiced = new Promise((resolve) => {
+        approval = {
+          // Feature 21, part b: Mission Control's card shows the same hand-off, and its Send and Don't send are clicks.
+          card: { prompt: body, mode, project: where, followUp: !!followUp, auto, sandboxed: sandboxed === null ? null : !!sandboxed },
+          decide: (ok) => { by = 'click'; resolve(ok === true); },
+          listening: false, closed: false, talked: false, // talked: they have said something, so the countdown is off for good
+          // handsFree: heard in the answer window, not after a key press. Then a hand-off that can edit goes only on
+          // "send" or "send it", or a yes under round 3, item 2's conditions; a read-only one on the send words or the yes
+          // family. After a key press: the send words, and filler words before or after them don't count.
+          answer: (text, { handsFree = false, alts = [] } = {}) => {
+            approval.listening = false;
+            if (String(text ?? '').trim()) approval.talked = true;
+            const words = handsFree ? text : unfilled(text);
+            let send = handsFree && mode === 'edit' ? isHandsFreeSend(text) : isSend(words), viaYes = false, blocked = null;
+            const family = handsFree ? spokenAnswer(text) : null;
+            if (!send && family === 'yes') {
+              if (mode !== 'edit') send = true;
+              else { blocked = yesBlocked(); log?.('handoff_yes', { taken: !blocked, why: blocked }); if (!blocked) { send = true; viaYes = true; } }
+            } else if (!send && handsFree && mode === 'edit' && family == null && spokenAnswer(text, { alts }) === 'yes') { blocked = 'alts'; log?.('handoff_yes', { taken: false, why: 'alts' }); }
+            const no = isDontSend(words) || family === 'no';
+            // The bubble itself is gone (it closed while they talked): there is nothing left to answer later.
+            if (!send && !no && !approval.closed) {
+              log?.('send_heard', { taken: false, ...heardShape(text), sendWord: plain(text).split(' ').includes('send'), ...(handsFree ? { handsFree: true } : {}) });
+              // Shown, not swallowed: the bubble's last line says what was heard, until the next phrase. Screen only.
+              if (String(text ?? '').trim()) {
+                const h = blocked ? `${heardLine(text, 'send or no', limits.heardLineChars).replace(/ Say send or no\.$/, '')} ${YES_WHY[blocked]}: say send, or click.` : heardLine(text, 'send or no', limits.heardLineChars);
+                retext(`${head}\n\n${body}\n${h}`, h);
+                // Round 3, item 2: said once in the window: why a yes didn't send, or that it wasn't an answer.
+                if (handsFree && blocked && !toldSend) { if (once(YES_SEND_LINE)) { toldSend = true; log?.('answer_unclear', { pi: true, why: blocked }); } }
+                else if (handsFree && !blocked && !toldUnclear && !toldSend && !isFillerOnly(text)) { if (once(UNCLEAR_LINE)) { toldUnclear = true; log?.('answer_unclear', { pi: true }); } }
+              }
+              return;
+            }
+            by = viaYes ? 'voice-yes' : 'voice'; resolve(send);
+          },
+        };
+      });
+      // Once the user has started talking, the answer is what they say: a bubble that closes meanwhile isn't a "no".
+      // A click is judged by which button it was, never by its label: the first sends, the other doesn't.
+      const buttons = [auto ? 'Send now' : 'Send', "Don't send"];
+      // Feature 21, part b: the same bubble in the artboard's layout (send-card.js): the parts as fields, the text as before.
+      const card = { canEdit: mode === 'edit', sandboxed: sandboxed === null ? null : !!sandboxed, where, prompt: body, followUp: !!followUp, notes: notes.map(String), auto };
+      // Round 3, item 2: the bubble first; with a yes by voice possible, its question is said once the overlay has reported
+      // it drawn (or after SHOWN_WAIT_MS without that report: said, but then a yes doesn't send).
+      let shown = () => {};
+      const drawn = new Promise((r) => { shown = () => { shownFirst = true; r(); }; });
+      const clicked = ask({ placeholder: `${head}\n\n${body}`, choices: buttons, send: card, ...(editYes ? { onShown: () => shown() } : {}) }, signals).then((a) => { if (a == null && approval?.listening) { approval.closed = true; return new Promise(() => {}); } return firstButton(a, buttons); });
+      if (editYes && question) { let t = null; await Promise.race([drawn, new Promise((r) => { t = setTimeout(r, SHOWN_WAIT_MS); })]); clearTimeout(t); }
+      askedAt = now(); companyAsked = editYes && !!company();
+      window = question ? question({ brief: line, always: true, pending: keep, onTimeout: () => noAnswer() }) : (tell(null, line), null);
+      // The countdown. Once the user starts talking it no longer counts: what they say decides.
+      let timer = null;
+      const timed = auto ? new Promise((resolve) => { timer = setTimeout(() => { if (approval?.talked) return; by = 'auto'; resolve(true); }, auto * 1000); }) : new Promise(() => {});
+      try {
+        const ok = await Promise.race([clicked, voiced, timed, unanswered]);
+        answered = !signal?.aborted; // a bubble taken down with its request is not an answer
+        return { ok, by };
+      } finally {
+        clearTimeout(timer);
+        window?.close(answered); // answered: every pending copy of this hand-off is cleared (flow.mjs)
+        approval = null;
+        closing.abort(); // closes the bubble if it was answered by voice or went by itself
+        fs.rmSync(pendingFile, { force: true });
+      }
     } finally {
-      clearTimeout(timer);
-      window?.close(answered); // answered: every pending copy of this hand-off is cleared (flow.mjs)
-      approval = null;
-      closing.abort(); // closes the bubble if it was answered by voice or went by itself
-      fs.rmSync(pendingFile, { force: true });
+      release();
     }
   }
 
@@ -1644,11 +1654,11 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     watching: () => job?.watch ?? null,
     /** Something said while a Send bubble is open is for the bubble: "send" sends, "no" doesn't, anything else leaves
      *  it open. True when a bubble was open. */
-    heard(text, opts) { if (!approval) return false; approval.answer(text, opts); return true; },
+    heard(text, opts) { if (!approval || hidden()) return false; approval.answer(text, opts); return true; }, // MINI-1, M2: never while off the screen
     /** Pending questions of these kinds, asked again (flow.mjs): a hand-off, and the folder pi works in. */
     resume: { handoff: reask, project: reswitch },
     /** The user started talking. True while a Send bubble is open: what they say will answer it. */
-    listening() { if (!approval) return false; approval.listening = approval.talked = true; return true; },
+    listening() { if (!approval || hidden()) return false; approval.listening = approval.talked = true; return true; },
     /** They stopped and nothing was heard: nothing is sent, and the bubble stays open. True when one was listening. */
     unheard() { if (!approval?.listening) return false; approval.answer(''); return true; },
     /** The Send bubble: null (none), 'listening' (open, and they are talking) or 'idle' (open, waiting). */
@@ -1868,10 +1878,11 @@ export function codeReference() {
 /** Where the reference files is. */
 export const referenceFile = (home) => placesOf(home).reference;
 
-// What the open tool may be given: an app's name. Not a link, a web address, or a file or folder path.
+// What the open tool may be given: an app's name. Not a link, a web address, a file or folder path, or a name ending
+// in a runnable extension.
 export const isAppName = (target) => {
   const t = String(target ?? '').trim();
-  if (!t || /^[~/.\\]/.test(t) || /^[a-z]:[\\/]/i.test(t) || /^[a-z][a-z0-9+.-]*:/i.test(t)) return false;
+  if (!t || isRunnableName(t) || /^[~/.\\]/.test(t) || /^[a-z]:[\\/]/i.test(t) || /^[a-z][a-z0-9+.-]*:/i.test(t)) return false;
   if (/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$/i.test(t) && !/\.app$/i.test(t)) return false; // example.com
   return !/[/\\]/.test(t);
 };

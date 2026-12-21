@@ -367,18 +367,20 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     const exchange = spokenNow(), said = (() => { try { return !!canSpeak(); } catch { return false; } })();
     const voiced = exchange && said;
     if (exchange && !said) log('question_unspoken', {});
-    const q = { kind: 'bubble', open: true, pending: kept, onTimeout, whole: false };
+    const q = { kind: 'bubble', open: true, pending: kept, onTimeout, whole: false, said: !(voiced || always) };
     asked.add(q);
     activity();
     if (voiced || always) {
       const done = Promise.resolve(speak(brief || null, 'question')); // feature 44: with company, "A question for you on screen."
-      done.then((r) => { q.whole = r?.whole === true; }, () => {}); // round 3, item 2: said in full
+      done.then((r) => { q.whole = r?.whole === true; q.said = true; }, () => { q.said = true; }); // round 3, item 2: said in full
       if (voiced) done.then(() => { if (q.open) openWindow(q); }, () => {});
     }
     return {
       windowed: voiced,
       /** Round 3, item 2: the question was said in full (speak's report): as written, not cut, not company's line. */
       whole: () => q.whole === true,
+      /** MINI-1, M2: it has been said (it has finished playing), or it isn't said at all: a spoken answer counts now. */
+      ready: () => q.said === true,
       /** Round 3, item 1: words in its window were no answer. The microphone closes, line is said, and once it has
        *  finished playing the microphone opens again for what was left of the window. → false when its window isn't
        *  open (nothing is said). */
@@ -511,6 +513,8 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
 
   return {
     tools, question, replyWindow, voice, windowPhrase, closing, raise, series, standDown,
+    /** MINI-1, M2: keeps a question closed at stand down before it was shown (answers.mjs). */
+    keep: (p) => !!keep(p),
     own, ownFree, ownIn, ownBegin, ownEnd, // round 3, item 1
     /** A request was made by voice: the exchange is open. */
     start() { ex ??= { gen: 0, timer: null }; activity(); },

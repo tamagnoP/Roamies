@@ -52,7 +52,7 @@ const logs = [];
 const flow = createFlow({ home, speak, timers, now: () => t, announce: (x) => speak(x), listen: (o) => mic.listens.push(o), cancel: () => {}, bubbles: () => [pi, answers], idle: () => true, log: (k, d) => logs.push([k, d]) });
 const answers = createAnswers({ ask, log: (k, d) => logs.push([k, d]), question: (q) => flow.question(q) });
 let askedSince = null;
-const pi = createPi({ home, userName: 'Tiago', shell: '/bin/sh', ask, question: (q) => flow.question(q), retext: (x) => overlay.retexts.push(x), log: (k, d) => logs.push([k, d]), company: () => env.company, micFree: (since) => { askedSince = since; return !env.others; } });
+const pi = createPi({ home, userName: 'Tiago', shell: '/bin/sh', ask, turn: (signal, kept) => answers.turn(signal, kept), hidden: () => answers.covered(), question: (q) => flow.question(q), retext: (x) => overlay.retexts.push(x), log: (k, d) => logs.push([k, d]), company: () => env.company, micFree: (since) => { askedSince = since; return !env.others; } });
 const tool = (n) => pi.tools.find((x) => x.name === n);
 const settled = (p) => p.then((value) => ({ value }), (error) => ({ error }));
 const outcome = async (p) => { const r = await p; return String(r.value ?? r.error?.message ?? ''); };
@@ -187,6 +187,36 @@ for (const [why, set] of [['cut', () => { env.whole = false; }], ['company', () 
   assert.match(pis, /if \(editYes && question\) \{ let t = null; await Promise\.race\(\[drawn, new Promise\(\(r\) => \{ t = setTimeout\(r, SHOWN_WAIT_MS\); \}\)\]\); clearTimeout\(t\); \}\n\s*askedAt = now\(\); companyAsked = editYes && !!company\(\);\n\s*window = question \?/, 'the question is said only after the bubble');
   assert.match(pis, /const yesBlocked = \(\) => \(!editYes \? 'off' : !shownFirst \? 'unshown' : companyAsked \|\| company\(\) \? 'company' : !window\?\.whole\?\.\(\) \? 'cut' : !micFree\(askedAt\) \? 'mic' : null\);/);
   assert.match(pis, /const family = handsFree \? spokenAnswer\(text\) : null;/, 'the words heard, never the alternatives');
+}
+// ---- MINI-1, M2: a Send bubble asked while a question is on screen waits its turn; until then nothing said reaches it
+{
+  const before = calls();
+  await exchange();
+  let got;
+  answers.ask({ placeholder: 'Save "Order new pipettes"?', choices: ['Save', "Don't save"] }).then((a) => { got = a; });
+  await tick();
+  const q = overlay.bubbles.at(-1);
+  const p = settled(tool('ask_pi').execute({ prompt: 'Rename the helper in util.py.', mode: 'edit' }, {}));
+  await tick(20);
+  assert.equal(overlay.bubbles.at(-1), q, 'the Send bubble is not shown while the question is');
+  assert.equal(pi.bubble(), null);
+  assert.equal(pi.heard('send'), false, 'send, said now, does not reach it');
+  assert.ok(!overlay.said.some((x) => x.startsWith('For pi')), 'nor is its question said');
+  q.resolve('yes');
+  await until(() => pi.bubble() && overlay.speaking.length > 0, 'then the Send bubble, then its question');
+  assert.equal(got, 'yes', 'the question got its own answer');
+  assert.equal(calls(), before);
+  // something of his own on the page (the typing bar) takes the Send bubble off the screen: send, said then, doesn't
+  // reach it; once it is back, it does
+  answers.cover(true);
+  assert.equal(pi.heard('send'), false, 'send does not reach a Send bubble off the screen');
+  assert.equal(pi.listening(), false);
+  await tick();
+  assert.equal(calls(), before);
+  answers.cover(false);
+  overlay.bubbles.at(-1).resolve(null);
+  assert.match(await outcome(p), /nothing went to pi/);
+  await reset();
 }
 fs.rmSync(home, { recursive: true, force: true });
 console.log('a yes by voice for pi (round 3, item 2): passed');

@@ -552,3 +552,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   overrides it, and that `git var GIT_AUTHOR_IDENT` and `GIT_COMMITTER_IDENT` both give it. If not, stop and tell
   him; commit nothing. Never print the address itself. The commits already pushed are rewritten for the clean main
   branch only, in T5, as a plan he says yes to first, and the original author's commits keep his address.
+
+## The installed app's helper probed on the Mac mini (Mac mini set-up, 2026-12-20)
+
+- **What went wrong:** to show that the installed app's `roamies-hands` had no `secret-get`, I ran it with
+  `secret-get not-a-name`. It has the command: it answered `{"ok":true,"found":false}`, so it asked his login keychain
+  for an entry. Nothing real was read, but the installed app is the original project's, not ours, and it was run.
+- **Why:** I thought a made-up name made the check harmless, and assumed the helper would refuse before any lookup,
+  as ours does.
+- **Do differently:** **the installed app on this Mac and its helpers are never run or probed, also for a check that
+  reads nothing real.** What it has is read from our own code or from a copy built from this repository.
