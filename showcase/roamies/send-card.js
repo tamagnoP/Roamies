@@ -4,7 +4,7 @@
 // it can edit) and whether pi is sandboxed; where it works; the prompt in monospace; Send and Don't send; how to
 // answer, or what was just heard. Built from text nodes only. The overlay is click-through, so the host asks
 // Roamie.sendCardHit(x, y) whether the cursor is over it.
-// API: Roamie.sendCard.open(card, { labels, onChoose, timer, near }) → { close, focus, select, set, placeholder, closed }
+// API: Roamie.sendCard.open(card, { labels, onChoose, timer, near }) → { close, focus, select, set, placeholder, waiting, closed }
 (() => {
   const R = window.Roamie;
   const css = `
@@ -44,6 +44,7 @@
 .sc-b.sel, .sc-b:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .sc-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-4); }
 .sc-hint.heard { font-family: var(--mono); color: var(--ink-3); }
+.sc-wait { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-4); }
 `;
   const style = document.createElement('style');
   style.textContent = css;
@@ -111,6 +112,9 @@
     node.append(row);
     const hint = el('p', 'sc-hint', 'Say send or no, or click.');
     node.append(hint);
+    const wait = el('p', 'sc-wait', ''); // MINI-1, M2: how many questions wait behind this one
+    wait.hidden = true;
+    node.append(wait);
     document.body.append(node);
     const me = { node, buttons, hint, done: false };
     card = me;
@@ -140,6 +144,7 @@
       set() { return this; },
       // What was just heard, shown in place of how to answer (until the next thing said).
       placeholder(_text, heard) { if (heard) { hint.textContent = heard; hint.classList.add('heard'); } return this; },
+      waiting(line) { wait.textContent = line; wait.hidden = !line; return this; },
       get closed() { return me.done; },
     };
   }

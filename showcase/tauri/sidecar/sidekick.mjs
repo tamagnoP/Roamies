@@ -231,7 +231,10 @@ async function claudeDownload(cb, signal) {
   try { asset = CLAUDE_CODE_MANIFEST.platforms[claudeCodePlatformKey()] ?? null; } catch { asset = null; }
   if (!asset || new URL(asset.url).hostname !== host || !/^sha512-/.test(asset.integrity ?? '')) throw new Error("The claude program isn't on this Mac, and there's no download for it that Roamies allows.");
   logLine('download_ask', { host });
-  const answer = await ask({ placeholder: DOWNLOAD_ASK, choices: ['Download', "Don't download"] }, signal);
+  const release = onboarding ? () => {} : await answers.turn(signal); // MINI-1, M2: a question in the overlay waits its turn
+  if (release === null) throw new Error("Not downloaded, so Claude isn't signed in. Ask again when you want it.");
+  let answer;
+  try { answer = await ask({ placeholder: DOWNLOAD_ASK, choices: ['Download', "Don't download"], inLine: true }, signal); } finally { release(); }
   logLine('download_answer', { host, yes: answer === 'yes' });
   if (answer !== 'yes') throw new Error("Not downloaded, so Claude isn't signed in. Ask again when you want it.");
   const t0 = Date.now();
@@ -761,7 +764,7 @@ function modelChanged(line, mood = 'happy') {
   logLine('model_said', { aloud: r.say });
 }
 const pi = createPi({
-  userName, ask, hold: (seconds, why) => watchdog.hold(seconds, why), // Local-only build (the watchdog): git that blocks the loop is announced first
+  userName, ask: (opts, signal) => ask({ ...opts, inLine: true }, signal), turn: (signal, kept) => answers.turn(signal, kept), hidden: () => answers.covered(), hold: (seconds, why) => watchdog.hold(seconds, why), // Local-only build (the watchdog): git that blocks the loop is announced first
   // Feature 22: the Send bubble and the folder question are said, get an answer window, and are kept when unanswered.
   askYesNo: (opts, signal) => answers.ask(opts, signal), question: (q) => flow.question(q),
   company: () => tryv(() => company.on(), true), micFree: (since) => micFreeSince(since), localChosen: () => otherChosen(), // round 3, item 2 (and Venice, step 4): a yes for a hand-off that can edit retext: (text, heard) => ui({ kind: 'ask_text', text: sir(text, { again: true }), ...(heard ? { heard: String(heard) } : {}) }),
@@ -877,7 +880,7 @@ const files = createFiles({ home: HOME, userName, heard: () => ownWords, turn: (
 // list itself stays upstream's (store.mjs); this hands it over: the open to-dos and the ones finished today.
 // Local-only build: the calendar's bubbles take a spoken yes or no as well as a click (answers.mjs).
 let requestOn = 0, requestLate = false; // inRequest, askInRequest (below)
-const answers = createAnswers({ ask, log: (kind, data) => logLine(kind, data), question: (q) => flow.question({ ...q, brief: spokenForm(q.brief) }), retext: (text) => ui({ kind: 'ask_text', text: sir(text, { again: true }) }), heardChars: () => limitsFor(HOME).heardLineChars, limit: () => limitsFor(HOME).questionSeconds }); // the owner, 2026-12-05: a request's question (limit: true) waits limits.questionSeconds at most
+const answers = createAnswers({ ask, log: (kind, data) => logLine(kind, data), question: (q) => flow.question({ ...q, brief: spokenForm(q.brief) }), retext: (text) => ui({ kind: 'ask_text', text: sir(text, { again: true }) }), heardChars: () => limitsFor(HOME).heardLineChars, limit: () => limitsFor(HOME).questionSeconds, more: (n) => ui({ kind: 'ask_more', n }), keep: (k) => flow.keep(k) }); // the owner, 2026-12-05: a request's question (limit: true) waits limits.questionSeconds at most
 let doneInApp = false; // feature 18: the sync running now found a to-do done in Super Productivity (doneLines)
 // Local-only build (the owner, 2026-12-02): test-only (TEST_ONLY_ENV in sidecar.rs; compiled out of the bundle): the
 // port of a stand-in Super Productivity, so that a test never holds or reaches the real one (127.0.0.1:3876,
@@ -1565,7 +1568,7 @@ function standDownNow(by) {
   autoTurn = null; send({ type: 'listen_cancel' });
   // Questions first: one closed now is unanswered, so it is kept (flow.mjs) before the request it belongs to ends,
   // which would otherwise take it down as no answer at all.
-  const kept = flow.standDown();
+  const kept = answers.standDown() + flow.standDown();
   if (kept) stood.add({ questions: kept });
   micWindow = false;
   for (const m of heldSpeech.splice(0)) if (m.mark) { const done = played.get(m.mark); played.delete(m.mark); done?.(); }
@@ -3831,16 +3834,21 @@ const pending = new Map();
 const shownAsks = new Map(); // round 3, item 2: a bubble's id → what waits for the overlay to report it drawn
 function ask(opts, signal) {
   const id = `a${++askSeq}`;
+  const { inLine = false, ...asked } = opts; opts = asked; // inLine: a question in answers.mjs's line (MINI-1, M2)
   if (typeof opts.onShown === 'function') { const { onShown, ...rest } = opts; shownAsks.set(id, onShown); if (shownAsks.size > 50) shownAsks.delete(shownAsks.keys().next().value); opts = { ...rest, ack: true }; }
   const to = onboarding ? ob : ui;
   // The setup guide has no buttons: its answer box takes a typed y.
   if (onboarding && opts.choices) opts = { ...opts, placeholder: `${opts.placeholder} Type y to allow.` };
   if (opts.choices && opts.placeholder) opts = { ...opts, placeholder: sir(opts.placeholder) }; // feature 21a: a question from the app
+  // MINI-1, M2: something of his own (the typing bar, a box to paste into) takes the question on screen off it until
+  // it is closed: the page puts the question aside, and nothing spoken reaches it meanwhile.
+  if (!inLine && to === ui) answers.cover(true);
   to({ kind: 'ask', id, ...opts });
   return new Promise((done) => {
     // Local-only build: the setup guide has no buttons, so a typed y or yes there stands for the first button.
     const typed = onboarding && opts.choices;
-    const resolve = (a) => done(typed && /^\s*y(es)?\s*$/i.test(String(a ?? '')) ? 'yes' : a);
+    let over = false;
+    const resolve = (a) => { if (over) return; over = true; if (!inLine && to === ui) answers.cover(false); done(typed && /^\s*y(es)?\s*$/i.test(String(a ?? '')) ? 'yes' : a); };
     pending.set(id, resolve);
     // Another route finished first (e.g. the OAuth callback server): close the input bubble.
     signal?.addEventListener('abort', () => { pending.delete(id); to({ kind: 'cancel_ask', id }); resolve(null); }, { once: true });
