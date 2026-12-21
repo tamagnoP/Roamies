@@ -432,18 +432,20 @@
 
   // Moved to the screen the cursor is on: drop the sidekick from its old spot and hold messages until
   // the page has its new size and the cursor's new position, so it appears right beside the cursor.
+  // MINI-1, BROKEN M10 (the owner, 2026-12-21): a question is never answered by the move; it is put aside, unanswered,
+  // and shown again once the move is over, before the messages held meanwhile.
   let held = null;
   const flush = () => {
     if (!held) return;
     const q = held.q; clearTimeout(held.t); held = null;
     dispatchEvent(new Event('resize')); // the screen's scale may differ even when its size doesn't
+    if (aside.length && !ask && getAgent()) openAsk({ ...aside.pop(), ack: false });
     for (const m of q) window.__ladoaHost(m);
   };
   window.__ladoaMoved = () => {
     dropAutoListen();
     const a = getAgent();
-    for (const x of aside.splice(0)) send({ type: 'answer', id: x.id, text: null });
-    if (ask) finishAsk(null);
+    if (ask) { putAside(); typing(false); }
     endTalk(); listen?.close(); listen = null;
     if (a?.visible) a.hide({ instant: true });
     if (held) return;
