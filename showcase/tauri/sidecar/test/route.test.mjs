@@ -62,7 +62,7 @@ for (const t of ['Remind me at 5 to call home', 'What is on my calendar today?',
   assert.equal(named(V, n), 'qwen-4-35b-a3b at Venice is answering, as you chose.');
   assert.equal(named(B, n), 'Claude Sonnet 5.5 at Anthropic is answering again.');
   assert.equal(named(ON, n), 'Private mode is on: Gemma 4 E4B on this Mac answers, and nothing goes to Claude until you say "back to Claude".');
-  { // the names the sidecar gives: Roamies' own model by its label ("Gemma 4 E4B", not the key "e4b"); a Venice model by
+  { // the names the sidecar gives: Ladoa's own model by its label ("Gemma 4 E4B", not the key "e4b"); a Venice model by
     // the name Venice's list gives (model_spec.name, kept by venice.mjs modelsFrom), else its id (the owner, 2026-12-09)
     const side = (await import('node:fs')).readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
     assert.match(side, /const localName = \(\) => tryv\(\(\) => \{ const l = settingsNow\(\)\.local; if \(ownLocal\(l\)\) return modelOf\(l\.start\.model\)\?\.label \?\? /);

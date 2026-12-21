@@ -22,10 +22,10 @@ assert.deepEqual(parseRecord('ready\n100 5000\n1 5000\nrm -rf /\n200 5001\n'), {
     { pid: 101, pgid: 100, start: 5000 }, { pid: 102, pgid: 100, start: 5001 }, // shell 100 gone, its background job left
     { pid: 200, pgid: 200, start: 5000 }, // shell 200 still running
     { pid: 300, pgid: 300, start: 9000 }, { pid: 301, pgid: 300, start: 9000 }, // 300 is now another program's: reused
-    { pid: 50, pgid: 50, start: 1 }, { pid: 51, pgid: 50, start: 1 }, // Roamies itself
+    { pid: 50, pgid: 50, start: 1 }, { pid: 51, pgid: 50, start: 1 }, // Ladoa itself
   ];
   const shells = [{ pid: 100, t: 5000 }, { pid: 200, t: 5001 }, { pid: 300, t: 5000 }, { pid: 400, t: 5000 }, { pid: 50, t: 1 }, { pid: 200, t: 5001 }];
-  assert.deepEqual([...endable({ shells, procs, keep: [51] })], [[100, 2], [200, 1]], 'a reused number, a group with nothing left and Roamies\' own are left alone; each group once');
+  assert.deepEqual([...endable({ shells, procs, keep: [51] })], [[100, 2], [200, 1]], 'a reused number, a group with nothing left and Ladoa\'s own are left alone; each group once');
   assert.deepEqual([...endable({ shells: [{ pid: 200, t: 5000 + START_SLACK.before }], procs })], [[200, 1]]);
   assert.deepEqual([...endable({ shells: [{ pid: 200, t: 5000 + START_SLACK.before + 1 }], procs })], [], 'started too long before it wrote: not the same process');
   assert.deepEqual([...endable({ shells: [{ pid: 200, t: 5000 - START_SLACK.after - 1 }], procs })], [], 'started after it wrote: not the same process');
@@ -49,7 +49,7 @@ if (process.platform !== 'darwin') { console.log('leftovers tests: the pieces pa
   const spy = (c, a, o) => { calls.push([c, a]); return spawnSync(c, a, o); };
   const lf = prepareLeftovers({ spawnSyncImpl: spy });
   assert.ok(lf && fs.statSync(lf.dir).mode % 0o1000 === 0o700, 'a folder of its own, private');
-  assert.equal(lf.extension, path.join(lf.dir, 'roamies-leftovers.ts')); assert.equal(fs.readFileSync(lf.extension, 'utf8'), extensionSource(lf.record));
+  assert.equal(lf.extension, path.join(lf.dir, 'ladoa-leftovers.ts')); assert.equal(fs.readFileSync(lf.extension, 'utf8'), extensionSource(lf.record));
   assert.throws(() => fs.writeFileSync(lf.record, 'x'), /EPERM/, 'the record can only be added to');
   fs.appendFileSync(lf.record, 'ready\n'); assert.equal(lf.ready(), true);
   const r = lf.end('test'); assert.equal(r.count, 0); await r.done;
@@ -60,7 +60,7 @@ if (process.platform !== 'darwin') { console.log('leftovers tests: the pieces pa
 
 // ---- the real createPi in the real sandbox, with a stand-in for pi
 const h = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-left-')));
-const proj = path.join(h, 'Documents', 'proj'), d = path.join(h, 'Roamies', 'state'), bin = path.join(h, 'mytools');
+const proj = path.join(h, 'Documents', 'proj'), d = path.join(h, 'Ladoa', 'state'), bin = path.join(h, 'mytools');
 for (const x of [proj, d, bin]) fs.mkdirSync(x, { recursive: true });
 const fake = path.join(bin, 'pi');
 fs.writeFileSync(fake, `#!/usr/bin/env node
@@ -82,7 +82,7 @@ process.stdout.write(JSON.stringify({ type: 'session', id: 's1' }) + '\\n');
     const dir = require('node:path').dirname(RECORD), got = {};
     const t = (name, cmd) => { got[name] = spawnSync('/bin/bash', ['-c', cmd]).status === 0 ? 'ok' : 'refused'; };
     t('append', "echo '1 1' >> '" + RECORD + "'"); t('truncate', "echo x > '" + RECORD + "'"); t('delete', "rm -f '" + RECORD + "'");
-    t('unflag', "chflags nouappnd '" + RECORD + "'"); t('extension', "echo x >> '" + dir + "/roamies-leftovers.ts'"); t('new file', "touch '" + dir + "/other'");
+    t('unflag', "chflags nouappnd '" + RECORD + "'"); t('extension', "echo x >> '" + dir + "/ladoa-leftovers.ts'"); t('new file', "touch '" + dir + "/other'");
     reply(JSON.stringify(got)); process.exit(0);
   }
   if (p.includes('bash')) await bash('/bin/sleep 300 & echo $! > "$PWD/child.pid"; /usr/bin/perl -e \\'use POSIX; setsid(); exec "/bin/sleep", "301"\\' & echo $! > "$PWD/escaped.pid"'); await new Promise((r) => setTimeout(r, 300)); // the shell has gone; the second one has left the group
@@ -114,7 +114,7 @@ async function run(prompt, { mode = 'edit', maxMinutes = 60, act = async () => {
   await sleep(KILL + 300);
   return { r: done[0], logs, ids, pi, gone: (pid) => !pid || !alive(pid) };
 }
-// How a hand-off that ended done or error is told (sidekick.mjs): with spoken replies on, the gist in Roamies' own
+// How a hand-off that ended done or error is told (sidekick.mjs): with spoken replies on, the gist in Ladoa's own
 // turn, then the full text on screen, then, once the gist has finished playing, the notice said by code.
 {
   const told = async (r, voiceOn) => {

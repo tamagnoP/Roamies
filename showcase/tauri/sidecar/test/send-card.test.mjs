@@ -1,4 +1,4 @@
-// Feature 21, part b: pi's Send bubble in the artboard's layout (showcase/roamies/send-card.js), run with a small
+// Feature 21, part b: pi's Send bubble in the artboard's layout (showcase/ladoa/send-card.js), run with a small
 // stand-in document. What it shows (the parts, as text only), the countdown's ten ticks, the buttons and keys giving
 // the same answers, what was heard, where it sits, and that it goes when closed. And the sidecar's side: pi's Send
 // question carries the parts (pi.mjs), and the overlay uses the card only for that question. Run: npm test
@@ -31,11 +31,11 @@ const ctx = {
   requestAnimationFrame: (f) => f(), setTimeout: (f) => { f(); return 0; }, setInterval: (f, ms) => { timers.set(++tid, f); return tid; }, clearInterval: (id) => timers.delete(id),
   performance: { now: () => clock }, console,
 };
-ctx.window = ctx; ctx.window.Roamie = { safe: { top: 33, left: 0, bottom: 80, right: 0 } };
+ctx.window = ctx; ctx.window.Ladoa = { safe: { top: 33, left: 0, bottom: 80, right: 0 } };
 vm.createContext(ctx);
-const src = fs.readFileSync(new URL('../../../roamies/send-card.js', import.meta.url), 'utf8');
+const src = fs.readFileSync(new URL('../../../ladoa/send-card.js', import.meta.url), 'utf8');
 vm.runInContext(src, ctx);
-const R = ctx.window.Roamie;
+const R = ctx.window.Ladoa;
 const tick = () => { for (const f of timers.values()) f(); };
 const card = () => body.children.find((c) => c.has('sc') && !c.removed);
 const byClass = (c) => card().all((n) => n.has(c));
@@ -44,14 +44,14 @@ const text = (c) => byClass(c).map((n) => n.textContent);
 // ---- what it shows: an edit hand-off, sandboxed, with a warning; its countdown from the answer window
 let chosen = [];
 let left = 9000;
-const info = { canEdit: true, sandboxed: true, where: '~/Roamies/pi/workspace', prompt: 'Create a file called flow.txt containing the word hello. Do nothing else. <b>not bold</b>', followUp: false,
+const info = { canEdit: true, sandboxed: true, where: '~/Ladoa/pi/workspace', prompt: 'Create a file called flow.txt containing the word hello. Do nothing else. <b>not bold</b>', followUp: false,
   notes: ['Undo snapshot taken.', 'Sandboxed: pi can read 3 folders and write only in this project.', '⚠ pi isn\'t masked: 1 word on your masking list is in this prompt.'], auto: 0 };
 const h = R.sendCard.open(info, { labels: ['Send', "Don't send"], onChoose: (i) => chosen.push(i), timer: () => ({ total: 10_000, left }), near: { cursor: [300, 700], buddy: { x: 117.6, y: 726.9, r: 49 } } });
 assert.ok(card() && card().has('on'), 'open');
 assert.deepEqual(text('sc-for'), ['For pi']);
 assert.deepEqual(text('sc-q'), ['Send this to pi?']);
 assert.deepEqual(byClass('sc-tag').map((n) => [n.textContent, n.has('amber')]), [['Can edit files and run commands', true], ['Sandboxed', false]], 'can edit in amber; sandboxed in the accent');
-assert.deepEqual(text('sc-where'), ['in ~/Roamies/pi/workspace']);
+assert.deepEqual(text('sc-where'), ['in ~/Ladoa/pi/workspace']);
 assert.deepEqual(byClass('sc-note').map((n) => [n.textContent, n.has('amber')]), [['Undo snapshot taken.', false], ['⚠ pi isn\'t masked: 1 word on your masking list is in this prompt.', true]], 'the notes, warnings in amber; the sandbox line is the tag');
 assert.equal(text('sc-prompt')[0], info.prompt, 'the prompt as text: markup stays as written');
 assert.ok(!card().all((n) => n.tagName === 'b').length, 'no element made from the text');
@@ -97,14 +97,14 @@ R.sendCard.close();
 
 // ---- the sidecar: pi's Send question carries the parts; the overlay uses the card only for it
 {
-  const pi = fs.readFileSync(new URL('../pi.mjs', import.meta.url), 'utf8'), host = fs.readFileSync(new URL('../../../roamies/host.js', import.meta.url), 'utf8');
+  const pi = fs.readFileSync(new URL('../pi.mjs', import.meta.url), 'utf8'), host = fs.readFileSync(new URL('../../../ladoa/host.js', import.meta.url), 'utf8');
   assert.match(pi, /const card = \{ canEdit: mode === 'edit', sandboxed: sandboxed === null \? null : !!sandboxed, where, prompt: body, followUp: !!followUp, notes: notes\.map\(String\), auto \};\n(?:\s*\/\/[^\n]*\n)*\s*let shown = [^\n]*\n\s*const drawn = [^\n]*\n\s*const clicked = ask\(\{ placeholder: `\$\{head\}\\n\\n\$\{body\}`, choices: buttons, send: card, \.\.\.\(editYes \? \{ onShown: \(\) => shown\(\) \} : \{\}\) \}, signals\)/, 'the same question and buttons, with its parts');
   assert.match(pi, /sandboxed: settings\.sandbox \? !!box : false, yesByVoice: settings\.editYesByVoice === true, listed, privateLine \}/, 'sandboxed: only when the sandbox was applied');
-  assert.match(host, /const sendCard = choices && m\.send && typeof m\.send === 'object' && Roamie\.sendCard \? m\.send : null;/);
-  assert.match(host, /\? Roamie\.sendCard\.open\(sendCard, \{ labels: choices, onChoose: \(i\) => finishAsk\(pick\(i\)\), timer, near: near\(\) \}\)\n\s*: a\.prompt\(/, 'the same answers as the bubble\'s buttons');
+  assert.match(host, /const sendCard = choices && m\.send && typeof m\.send === 'object' && Ladoa\.sendCard \? m\.send : null;/);
+  assert.match(host, /\? Ladoa\.sendCard\.open\(sendCard, \{ labels: choices, onChoose: \(i\) => finishAsk\(pick\(i\)\), timer, near: near\(\) \}\)\n\s*: a\.prompt\(/, 'the same answers as the bubble\'s buttons');
   assert.match(host, /ask\.h\.placeholder\?\.\(m\.text, m\.heard\)/);
-  assert.match(fs.readFileSync(new URL('../../../desktop.html', import.meta.url), 'utf8'), /<script src="roamies\/agent-panel\.js"><\/script>\n<script src="roamies\/send-card\.js"><\/script>/);
-  const core = fs.readFileSync(new URL('../../../roamies/core.js', import.meta.url), 'utf8');
+  assert.match(fs.readFileSync(new URL('../../../desktop.html', import.meta.url), 'utf8'), /<script src="ladoa\/agent-panel\.js"><\/script>\n<script src="ladoa\/send-card\.js"><\/script>/);
+  const core = fs.readFileSync(new URL('../../../ladoa/core.js', import.meta.url), 'utf8');
   assert.equal((core.match(/!!R\.sendCardHit\?\.\(x, y\)/g) ?? []).length, 2, 'clicks reach it through the click-through overlay');
   assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|outerHTML/, 'text only');
 }

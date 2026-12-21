@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'privacy-home-')));
-process.env.ROAMIES_ROOT = path.join(home, 'Roamies');
+process.env.LADOA_ROOT = path.join(home, 'Ladoa');
 const { PRIVATE_WORD, liftAsk, liftQuestion, privateCount, privateNote, redact, redactResult, unmarkNote } = await import('../privacy.mjs');
 const { addCommitment, setCommitmentPrivate, setPrivateContext, openCommitments } = await import('../store.mjs');
 const { createNotes } = await import('../notes.mjs');
@@ -43,7 +43,7 @@ await setCommitmentPrivate(hidden.id, false);
 assert.equal(openCommitments().find((c) => c.id === hidden.id).private, undefined, 'lifted');
 
 // ---- notes.mjs: a note made in private mode carries the mark; Claude's calls never see it
-const vault = path.join(home, 'Roamies', 'vault');
+const vault = path.join(home, 'Ladoa', 'vault');
 let privNow = false; const made = [];
 const notes = createNotes({ home, userName: 'Tiago', privateNow: () => privNow, onPrivate: (t) => made.push(t) });
 const tool = (n) => notes.tools.find((t) => t.name === n);

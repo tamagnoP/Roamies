@@ -1,4 +1,4 @@
-// Lines the sampler's readings (sample.sh) up with Roamies' activity log by time. From the log it takes the time and
+// Lines the sampler's readings (sample.sh) up with Ladoa's activity log by time. From the log it takes the time and
 // the kind of each event (the first two fields of a line) and nothing else.
 // usage: node bench/align.mjs <samples.jsonl> <activity log> [more logs]   -> JSON on stdout
 import fs from 'node:fs';

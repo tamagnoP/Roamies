@@ -5,7 +5,7 @@
 //   stop     pi also runs `sleep 120` in the foreground; stop_pi is used once the background sleep is seen
 //   timeout  the same, with "maxMinutes" at 0.5: the time limit stops it
 //   quit     the same; the app quitting (stopAll) once the background sleep is seen
-// The folder stands in for Roamies' home folder (its settings, records and pi's project go inside it); it is left
+// The folder stands in for Ladoa's home folder (its settings, records and pi's project go inside it); it is left
 // for the caller to remove. pi itself runs with the real home folder, so it finds its own settings and sign-in in
 // ~/.pi as it always does. Without the sandbox: the project is not inside the real home's settings, and sandbox-exec
 // only execs the shell, so the processes and their groups are the same with it.
@@ -21,14 +21,14 @@ const how = process.argv[3] || 'finish';
 const PI = process.argv[4] || '/opt/homebrew/bin/pi';
 if (!['finish', 'stop', 'timeout', 'quit'].includes(how)) { console.error(`unknown: ${how}`); process.exit(2); }
 if (fs.readdirSync(home).length) { console.error(`${home} is not empty`); process.exit(2); }
-const proj = path.join(home, 'project'), dir = path.join(home, 'Roamies', 'state');
+const proj = path.join(home, 'project'), dir = path.join(home, 'Ladoa', 'state');
 for (const d of [proj, dir]) fs.mkdirSync(d, { recursive: true });
 writeSettings(home, { project: proj, projects: [proj], pi: PI, sandbox: false, autoSendReadOnly: 0, maxMinutes: how === 'timeout' ? 0.5 : 10, progressSeconds: 0 });
 const PROMPT = how === 'finish'
   ? 'Run this shell command once, with your bash tool, exactly as written: sleep 600 > /dev/null 2>&1 &\nThen reply with the single word: done'
   : 'Run this shell command once, with your bash tool, exactly as written: sleep 600 > /dev/null 2>&1 &\nThen run this one, with your bash tool, exactly as written, and wait for it: sleep 120\nThen reply with the single word: done';
 
-/** Every process: pid, parent, group, command (this bench's own look; Roamies itself never reads commands). */
+/** Every process: pid, parent, group, command (this bench's own look; Ladoa itself never reads commands). */
 const table = () => execFileSync('/bin/ps', ['-A', '-o', 'pid=,ppid=,pgid=,command='], { encoding: 'utf8' }).trim().split('\n').map((l) => { const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(l); return m && { pid: +m[1], ppid: +m[2], pgid: +m[3], command: m[4] }; }).filter(Boolean);
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const done = [];
@@ -56,7 +56,7 @@ console.log('shown:', JSON.stringify(done[0]?.shown ?? ''));
 await sleep(2500);
 const state = (p) => (!p ? 'never seen' : alive(p.pid) ? 'ALIVE' : 'gone');
 console.log(`2.5 s after: pi ${leader && alive(leader) ? 'ALIVE' : 'gone'}, the background sleep ${state(sleeper)}, the foreground sleep ${state(fore)}`);
-const left = fs.readdirSync((await import('node:os')).tmpdir()).filter((f) => f.startsWith('roamies-handoff-'));
+const left = fs.readdirSync((await import('node:os')).tmpdir()).filter((f) => f.startsWith('ladoa-handoff-'));
 console.log(`hand-off folders left: ${left.length}`);
 fs.writeFileSync('/tmp/realpi.json', JSON.stringify({ how, leader, sleeper, fore, status: done[0]?.status ?? null, leftAlive: !!(sleeper && alive(sleeper.pid)) || !!(fore && alive(fore.pid)), folders: left.length }));
 for (const p of [sleeper, fore]) if (p && alive(p.pid)) try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }

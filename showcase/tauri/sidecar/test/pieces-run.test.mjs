@@ -57,7 +57,7 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pieces-run-'
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const bin = path.join(home, 'bin'), opened = path.join(tmp, 'opened.txt'); fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, 'open'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${opened}'\n`, { mode: 0o755 });
-const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const anthropic = await standIn();
 const P = runPlaces(home), dir = P.state, sideDir = P.records;
 fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(P.piRecords, { recursive: true });
@@ -174,7 +174,7 @@ try {
   assert.equal(anthropic.bodies.length, 1, 'no request');
 
   // ---- the owner, 2026-12-05: a spoken question left open, then the talk keys and words that aren't its answer: the
-  // question closes (nothing saved), the words are a new request, and every later spoken request reaches Roamies
+  // question closes (nothing saved), the words are a new request, and every later spoken request reaches Ladoa
   const key = (text) => { tell({ type: 'voice_state', state: 'listening' }); tell({ type: 'voice_state', state: 'processing' }); tell({ type: 'voice', text, ms: 300, via: 'recognizer' }); tell({ type: 'voice_state', state: 'idle' }); };
   const n0 = anthropic.bodies.length;
   from = out.length; key('Remind me to call the dentist.');

@@ -17,7 +17,7 @@ const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'moved-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const P = runPlaces(home), dir = P.state, file = settingsFileOf(home, 'muteWhileTalking'); // settings/listening.json
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';

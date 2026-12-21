@@ -1,7 +1,7 @@
 // Local-only build (the owner, 2026-11-28): a settings file that can't be used (round 3, item 4: one of the 8 in
-// ~/Roamies/settings, named in the line). A file that can't be read, isn't valid
+// ~/Ladoa/settings, named in the line). A file that can't be read, isn't valid
 // JSON, isn't one object, or holds a wrong value in a setting that protects something (PROTECTING, pi.mjs) is one
-// problem: Roamies refuses requests until it is fixed, and says why in a line worded here, by code. The line never
+// problem: Ladoa refuses requests until it is fixed, and says why in a line worded here, by code. The line never
 // quotes the file's text (a private word could be in it): only where the problem is, and which setting.
 
 /** Where text stops being JSON, as JSON.parse reads it: null when it is valid, else { offset, comma, end, empty }.

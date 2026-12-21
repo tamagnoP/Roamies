@@ -11,8 +11,8 @@ import { loadSettings, readState } from '../pi.mjs';
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-home-')));
-const dir = path.join(home, 'Roamies', 'state'), settingsFile = settingsFileOf(home, 'models');
-const vault = path.join(home, 'Roamies', 'vault');
+const dir = path.join(home, 'Ladoa', 'state'), settingsFile = settingsFileOf(home, 'models');
+const vault = path.join(home, 'Ladoa', 'vault');
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
 let clock = at(26, 8);
 const todos = [
@@ -246,7 +246,7 @@ for (const [said, want] of [
 // ---- the questions: after the review (missed to-dos) and in the morning (the ones that need a new time)
 {
   const home2 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-ask-')));
-  const v2 = path.join(home2, 'Roamies', 'vault', 'Daily');
+  const v2 = path.join(home2, 'Ladoa', 'vault', 'Daily');
   let now2 = at(26, 18, 30);
   const T2 = [
     { id: 'm1', text: 'Draft abstract', kind: 'commitment', status: 'open', due: null, doneAt: null },
@@ -275,7 +275,7 @@ for (const [said, want] of [
   assert.deepEqual(await d2.ask('review', io), { asked: 3, left: 1 }, 'limits.reviewQuestions (3) at most, oldest first');
   assert.deepEqual(asked.map((o) => o.placeholder), ['Draft abstract was planned for 09:00 to 10:00 and isn\'t done. When will you do it?', 'Email Bo was due at 11:00 and isn\'t done. When will you do it?', 'Order reagents was due at 12:00 and isn\'t done. When will you do it?']);
   assert.deepEqual(asked[0].choices, ['Leave it', 'Drop it']); assert.equal(asked[0].spoken, asked[0].placeholder);
-  assert.deepEqual(moved, [['m1', { start: at(27, 10) }]], 'only an answer with a time moves anything; Roamies never picks one');
+  assert.deepEqual(moved, [['m1', { start: at(27, 10) }]], 'only an answer with a time moves anything; Ladoa never picks one');
   assert.deepEqual(said, ['Moved m1.', 'I\'ll stop asking about Email Bo.', '1 more needs a new time: it\'s in today\'s note under Needs a new time.']);
   assert.ok(note2().endsWith('## Log (after the review)\n- 18:30 Rescheduled: Draft abstract → Friday 27 November, 10:00\n- 18:30 Let go: Email Bo\n'));
   assert.deepEqual(T2.find((t) => t.id === 'm2'), { id: 'm2', text: 'Email Bo', kind: 'commitment', status: 'open', due: at(26, 11), doneAt: null }, 'let go: the to-do itself is left exactly as it is');
@@ -364,11 +364,11 @@ for (const [said, want] of [
   d4.ensure();
   Object.assign(T4[0], { status: 'done', doneAt: at(26, 15) }); now4 = at(26, 15, 1); d4.tick();
   d4.noted('Abstract ideas', 'p1'); d4.noted('Loose idea');
-  const page = fs.readFileSync(path.join(home4, 'Roamies', 'vault', 'Tasks', 'Draft abstract.md'), 'utf8');
+  const page = fs.readFileSync(path.join(home4, 'Ladoa', 'vault', 'Tasks', 'Draft abstract.md'), 'utf8');
   assert.ok(page.endsWith('- [[Daily/2026-11-26|Thursday 26 November]]: planned\n- [[Daily/2026-11-26|Thursday 26 November]]: done\n'), page);
-  const n4 = fs.readFileSync(path.join(home4, 'Roamies', 'vault', 'Daily', '2026-11-26.md'), 'utf8');
+  const n4 = fs.readFileSync(path.join(home4, 'Ladoa', 'vault', 'Daily', '2026-11-26.md'), 'utf8');
   assert.ok(n4.endsWith('- 15:00 Done: Draft abstract\n- 15:01 Note: [[Abstract ideas]] (for [[Tasks/Draft abstract|Draft abstract]])\n- 15:01 Note: [[Loose idea]]\n'), n4);
-  assert.ok(!fs.existsSync(path.join(home4, 'Roamies', 'vault', 'Tasks', 'No page.md')), 'a page is made only by linking a note');
+  assert.ok(!fs.existsSync(path.join(home4, 'Ladoa', 'vault', 'Tasks', 'No page.md')), 'a page is made only by linking a note');
   fs.rmSync(home4, { recursive: true, force: true });
 }
 
@@ -396,7 +396,7 @@ assert.ok(!/oneShot|enqueue|fetch\(|http/.test(src), 'daily.mjs makes no request
 
 // The owner, 2026-12-05 (the end-to-end pass of round 2): a review update lists what was rescheduled, moved or let go
 // since the last review; "Nothing has changed" only when nothing did.
-{ const home2 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-update-'))), vault2 = path.join(home2, 'Roamies', 'vault');
+{ const home2 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'daily-update-'))), vault2 = path.join(home2, 'Ladoa', 'vault');
   let c2 = at(26, 8);
   const T = [
     { id: 'x', text: 'Old figure fix', kind: 'commitment', status: 'open', due: at(26, 10), doneAt: null },

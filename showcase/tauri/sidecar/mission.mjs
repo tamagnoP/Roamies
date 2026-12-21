@@ -1,7 +1,7 @@
 // Local-only build (feature 21, part b): Mission Control. Its own window, opened from the tray icon, by reopening the
 // app, or by "bring up Mission Control"; closed with Esc, its close button or "close Mission Control".
 //
-// Guarantee 11 (the owner, 2026-11-28): it shows only what Roamies already has on the Mac. Opening it, or any page of
+// Guarantee 11 (the owner, 2026-11-28): it shows only what Ladoa already has on the Mac. Opening it, or any page of
 // it, makes no request to any model, sends nothing anywhere, adds no line to the ledger and writes no setting. This
 // module builds each page from a snapshot of what the sidecar already knows (`src`, gathered by sidekick.mjs) and
 // imports nothing that can reach a model, the network or a file it would write (test/mission.test.mjs checks its
@@ -43,10 +43,10 @@ export const FOCUS = Object.freeze(['settings', 'handoff', 'question', 'selfchec
 export const TEST_LINE = 'This is how I sound. Mission Control asked for a test line.';
 /** Controls that change something; everything else only shows, copies or opens. */
 export const ACTS = Object.freeze(['stand_down', 'pi_send', 'pi_dont', 'pi_stop', 'item_dealt', 'item_go', 'fact_forget', 'fact_keep', 'wording_forget', 'shape_forget', 'test_line', 'show_private', 'hide_private', 'open', 'model_choose', 'thinking_set']);
-/** What "Open …" may open: Roamies' own files and folders only, by name (the page never sends a path). */
+/** What "Open …" may open: Ladoa's own files and folders only, by name (the page never sends a path). */
 // Round 3, item 4: one id per settings file (settings-<key>) and its defaults (reference-<key>), and the reference folder.
 // The keys are paths.mjs's SETTINGS_FILES (test/paths.test.mjs holds them equal; this module imports nothing).
-export const SETTINGS_KEYS = Object.freeze(['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring', 'apps']); // round 4, E3: apps.json, the apps Roamies may open itself
+export const SETTINGS_KEYS = Object.freeze(['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring', 'apps']); // round 4, E3: apps.json, the apps Ladoa may open itself
 export const OPENABLE = Object.freeze([...SETTINGS_KEYS.flatMap((k) => [`settings-${k}`, `reference-${k}`]), 'reference', 'logs', 'records', 'local-only', 'daily']);
 
 // ---- the phrases ("bring up Mission Control", "close Mission Control") are in phrases.mjs, with the small words every
@@ -92,16 +92,16 @@ export function voiceName(s) {
   if (v.engine === 'kokoro') return `Kokoro, ${v.kokoro ? v.kokoro.split(',').join(' and ') + (v.kokoro.includes(',') ? ', blended' : '') : 'its voice'}`;
   return `the Mac's voice${v.mac ? `, ${v.mac}` : ''}`;
 }
-/** The local model, from settings and the server Roamies starts, never by asking it (guarantee 11). s.local:
- *  { address (local.address, '' when off), own (Roamies starts the server at that address), running (that server is
- *  running), model (local.start.model when Roamies starts it, else local.model), last (ms of its last ledger line) }. */
+/** The local model, from settings and the server Ladoa starts, never by asking it (guarantee 11). s.local:
+ *  { address (local.address, '' when off), own (Ladoa starts the server at that address), running (that server is
+ *  running), model (local.start.model when Ladoa starts it, else local.model), last (ms of its last ledger line) }. */
 export function localState(s) {
   const l = s.local ?? {};
   if (!l.address) return { word: 'off', model: 'none', where: 'not set', means: 'Off: local.address in settings/models.json is empty, so no local model is used.' };
   const model = l.model || "the server's first model";
   if (l.own) return l.running
-    ? { word: 'running', model, where: l.address, means: 'Running: Roamies started its server, and it is up now.' }
-    : { word: 'asleep', model, where: l.address, means: 'Asleep: Roamies starts its server at the next request that needs it.' };
+    ? { word: 'running', model, where: l.address, means: 'Running: Ladoa started its server, and it is up now.' }
+    : { word: 'asleep', model, where: l.address, means: 'Asleep: Ladoa starts its server at the next request that needs it.' };
   return { word: 'set up', model, where: l.address, means: "Set up: your own server at this address. Whether it is up isn't checked from here, since that would be a request to it." };
 }
 /** Every way the microphone can open, from the switches and settings that govern each (s.hearing). */
@@ -218,7 +218,7 @@ function handoverPanel(s) {
  *  checks nothing. */
 export function selfCheckPanel(s) {
   const c = s.selfCheck ?? {};
-  if (!Number.isFinite(c.at)) return { title: 'Self-check', items: [], note: 'Not checked yet: the first check is a minute after Roamies starts.' };
+  if (!Number.isFinite(c.at)) return { title: 'Self-check', items: [], note: 'Not checked yet: the first check is a minute after Ladoa starts.' };
   const when = `checked ${hm(c.at)}`;
   const ps = c.problems ?? [];
   if (!ps.length) return { title: 'Self-check', chip: { text: 'All well', tone: 'accent' }, items: [{ text: 'All well', sub: when }] };
@@ -316,7 +316,7 @@ const localPanel = (s) => ((l) => ({ title: `Local model · ${l.word}`, rows: [r
 /** Round 3, item 3, step 4: Venice, while venice.use is on: where, the key, the list read with it. */
 export function venicePanel(v) {
   return { title: 'Venice', rows: [row('Address', 'https://api.venice.ai', { mono: true }), row('Key', v.key === true ? 'in the Keychain' : v.key === false ? 'not saved: menu → Add a Venice Key' : 'not checked yet'), row('List of models', v.listAt ? `read ${dayOf(v.listAt) === dayOf(v.now) ? `today, ${hm(v.listAt)}` : longDate(v.listAt)} · ${num(v.usable ?? 0)} of ${num(v.models ?? 0)} private with tools` : 'not read yet')],
-    note: 'Only a model Venice\'s own list marks private, that can use tools and isn\'t end-to-end encrypted, is used; checked before every request against a list read within the day. "Private" is Venice\'s word, which Roamies reads but can\'t check.' };
+    note: 'Only a model Venice\'s own list marks private, that can use tools and isn\'t end-to-end encrypted, is used; checked before every request against a list read within the day. "Private" is Venice\'s word, which Ladoa reads but can\'t check.' };
 }
 function systemsModels(s) {
   const tm = s.timing;
@@ -349,12 +349,12 @@ function systemsPi(s) {
         ((a) => (a ? { ...a, boxed: true, actions: a.actions.map((x) => (x.act === 'pi_send' ? { ...x, tone: 'fill' } : x)) } : { title: 'Waiting for your send', note: 'No hand-off is waiting.' }))(approvalPanel(s)), // the new look: boxed in amber, Send filled
         { title: 'Earlier today', items: (p.today ?? []).map((h) => ({ text: clip(h.task, 160), sub: [hm(h.at), h.mode === 'edit' ? 'can edit' : 'read only', h.status].filter(Boolean).join(' · ') })),
           note: (p.today ?? []).length ? '' : 'No hand-off today.', actions: [act('open', 'Open the records folder', { id: 'records' })] },
-        ...(p.undo ? [{ title: 'Undo the last changes', note: `The project as it was before the hand-off of ${p.undo.when}. Roamies doesn't run this; copy it into Terminal if you want the files back.`, code: p.undo.command, copy: p.undo.command }] : []),
+        ...(p.undo ? [{ title: 'Undo the last changes', note: `The project as it was before the hand-off of ${p.undo.when}. Ladoa doesn't run this; copy it into Terminal if you want the files back.`, code: p.undo.command, copy: p.undo.command }] : []),
       ],
       [
         { title: 'Where it works', rows: [row('Project', p.project ?? '', { mono: true }), row('Other projects', plural(p.projects ?? 0, 'listed', 'listed')), row('Read-only folders', plural(p.readOnly ?? 0, 'listed', 'listed')), row('Time limit', p.maxMinutes ? `${num(p.maxMinutes)} minutes` : ''), row('Docker here', p.docker ? 'allowed' : 'not allowed')] },
         { title: 'The sandbox', chip: { text: sandboxState(s).word, tone: sandboxState(s).on ? 'accent' : 'amber' },
-          note: sandboxState(s).on === null ? "The settings can't be read, so pi isn't started." : sandboxState(s).on ? "Pi may write only in the project. It can't read your keys, your settings or Roamies' own records. When pi stops, everything its commands started is ended. Not stopped by the sandbox: pi's commands can signal your other processes; Docker containers keep running." : 'The sandbox is off in settings/pi.json: pi runs with your full access.' },
+          note: sandboxState(s).on === null ? "The settings can't be read, so pi isn't started." : sandboxState(s).on ? "Pi may write only in the project. It can't read your keys, your settings or Ladoa's own records. When pi stops, everything its commands started is ended. Not stopped by the sandbox: pi's commands can signal your other processes; Docker containers keep running." : 'The sandbox is off in settings/pi.json: pi runs with your full access.' },
         { title: 'Stop', actions: [act('pi_stop', 'Stop pi now', { tone: 'amber', disabled: !p.busy })], note: p.busy ? 'Pi is working.' : 'Pi is idle.' },
       ],
     ],
@@ -372,7 +372,7 @@ function systemsMac(s) {
       [
         selfCheckPanel(s),
         { title: 'This Mac', rows: s.machine ? [row('Memory', `${gb(s.machine.used)} of ${gb(s.machine.total)}`, { mono: true }), row('Disk', s.machine.diskFree != null ? `${gb(s.machine.diskFree)} free` : '', { mono: true }), row('Swap', s.machine.swap ? gb(s.machine.swap) : 'none', { mono: true })] : [] },
-        ...(l.word === 'set up' ? [{ title: 'Not counted', note: `Your own server at ${l.where} isn't started by Roamies, so its memory isn't counted here.` }] : []),
+        ...(l.word === 'set up' ? [{ title: 'Not counted', note: `Your own server at ${l.where} isn't started by Ladoa, so its memory isn't counted here.` }] : []),
       ],
     ],
   };
@@ -393,7 +393,7 @@ function privacyToday(s) {
           { big: num(t.mac.length), text: `answered on this Mac · ${num(t.priv)} of them private · ${plural(t.pi, 'hand-off')} to pi` },
         ] },
         { title: 'The ledger', table: { head, rows: rows.slice(0, FIRST_LEDGER) }, ...(rows.length > FIRST_LEDGER ? { more: { label: `${plural(rows.length - FIRST_LEDGER, 'more line')} today`, table: { head, rows: rows.slice(FIRST_LEDGER) } } } : {}),
-          note: "Times, sizes and kinds only; never what was said. Not counted, because Roamies can't see them: what the claude program sends by itself, and pi's own requests." },
+          note: "Times, sizes and kinds only; never what was said. Not counted, because Ladoa can't see them: what the claude program sends by itself, and pi's own requests." },
       ],
       [
         { title: 'Left this Mac today', big: num(t.out.length), bigNote: `requests to ${t.to} · ${num(t.sent)} tokens${t.caps ? ` · ${plural(t.caps, 'screen capture')}` : ''}`, rows: t.out.slice(-3).reverse().map((l) => row(hm(l.t), `${tokensOf(l)} tokens${(l.captures?.screenshots ?? 0) + (l.captures?.marked ?? 0) ? ' · screen capture' : ''}`, { mono: true })), note: `This list shows only the time and size of each request, never what was in it.${t.lists ? ` Venice's list of models was read with the key ${t.lists === 1 ? 'once' : `${num(t.lists)} times`}.` : ''}` },
@@ -433,7 +433,7 @@ export function guarantees(s) {
   const g = s.guards ?? {};
   return [
     { n: 1, text: 'Only your conversation with the provider answering leaves this Mac', sub: `No update checks, telemetry or cloud voices. Super Productivity is reached on this Mac only.${s.veniceOn ? ' While venice.use is on, Venice\'s list of models is read with the key, to check that the chosen model is private.' : ''}` },
-    { n: 2, text: 'Roamies runs no command for you', sub: 'Files are read when you ask. pi does the work, after you send it.' },
+    { n: 2, text: 'Ladoa runs no command for you', sub: 'Files are read when you ask. pi does the work, after you send it.' },
     { n: 3, text: 'A hand-off that can edit waits for your send', sub: 'By voice or click. Never on a timer.' },
     { n: 4, text: 'An undo snapshot is taken before every hand-off that can edit', sub: g.lastSnapshot ? `Last one: ${g.lastSnapshot}.` : 'None taken yet.' },
     { n: 5, text: `${g.neverLook != null ? `${num(g.neverLook)} apps are` : 'The apps on your list are'} never looked at`, sub: 'Never captured, read or worked in; the check fails closed.' },
@@ -441,9 +441,9 @@ export function guarantees(s) {
     { n: 7, text: "pi never starts in the folder that holds your settings", sub: '' },
     { n: 8, text: 'The microphone opens by itself only to hear an answer', sub: `For ${num(g.answerWindow ?? 10)} seconds after a question. Anything that is not an answer is discarded.` },
     { n: 9, text: 'Words on your masking list never go to the provider', sub: '', state: maskingState(s).word || null },
-    { n: 10, text: "What Roamies says about pi's work never repeats a command", sub: 'And five events are always said: a package installed, a file deleted or moved, an unnamed file changed, the network reached, anything pushed.' },
+    { n: 10, text: "What Ladoa says about pi's work never repeats a command", sub: 'And five events are always said: a package installed, a file deleted or moved, an unnamed file changed, the network reached, anything pushed.' },
     { n: 11, text: 'Mission Control only shows', sub: 'Opening it asks no model, sends nothing, adds no ledger line and writes no setting. Private titles stay in this window.' },
-    { n: 12, text: `Roamies talks only to ${s.providerLabel ?? 'Anthropic'}${s.veniceOn ? ', Venice' : ''} and the local model`, sub: `A sign-in, key or model for any other provider is refused before anything is stored. Below that, every connection Roamies opens is checked against Anthropic's API${s.veniceOn ? ', Venice\'s (only while venice.use is on)' : ''} and this Mac; anything else is refused, logged and said once. The one exception: the claude program's download from registry.npmjs.org, at a sign-in, only after your yes.` },
+    { n: 12, text: `Ladoa talks only to ${s.providerLabel ?? 'Anthropic'}${s.veniceOn ? ', Venice' : ''} and the local model`, sub: `A sign-in, key or model for any other provider is refused before anything is stored. Below that, every connection Ladoa opens is checked against Anthropic's API${s.veniceOn ? ', Venice\'s (only while venice.use is on)' : ''} and this Mac; anything else is refused, logged and said once. The one exception: the claude program's download from registry.npmjs.org, at a sign-in, only after your yes.` },
   ];
 }
 
@@ -457,7 +457,7 @@ function privacyGuarantees(s) {
         { title: 'Authority', groups: [{ title: 'Does when told', lines: ['reads, reminders, the calendar'] }, { title: 'Asks first', lines: ['edits through pi, a named note'] }, { title: 'Never', lines: ['deletes, the network, an app you didn\'t name'] }] },
         { title: 'Never looked at', words: g.neverLookNames ?? [], note: 'Never captured, read or worked in, by name and by window.' },
         { title: 'Checked now', rows: [row('pi\'s sandbox', sandboxState(s).word), row('Masking', maskingState(s).line), row('The settings files', s.settingsProblem ? 'can\'t be used' : `${num((s.missing ?? []).length)} missing`)] },
-        { title: 'Not covered', note: "pi and the claude program are separate programs with their own connections; Roamies can't see what they send. Nor are the browser it opens links in, the natural voice's helper, the local model's server, or the app's own window." },
+        { title: 'Not covered', note: "pi and the claude program are separate programs with their own connections; Ladoa can't see what they send. Nor are the browser it opens links in, the natural voice's helper, the local model's server, or the app's own window." },
       ],
     ],
   };
@@ -468,10 +468,10 @@ function settingsFiles(s) {
   const missing = s.missing ?? [];
   return {
     columns: [[
-      ...(s.unmoved ? [{ title: 'Before the move', tone: 'amber', note: `${s.settingsProblem} Quit Roamies, then in Terminal: ${s.moveCommand}`, mono: true }] : s.settingsProblem ? [{ title: "A file can't be used", tone: 'amber', note: s.settingsProblem }] : []),
+      ...(s.unmoved ? [{ title: 'Before the move', tone: 'amber', note: `${s.settingsProblem} Quit Ladoa, then in Terminal: ${s.moveCommand}`, mono: true }] : s.settingsProblem ? [{ title: "A file can't be used", tone: 'amber', note: s.settingsProblem }] : []),
       // Round 3, item 4 (rule 7): one row per settings file, what it covers, its state, and Open; it writes nothing.
-      { title: 'Your settings files', note: `In ${s.settingsDir ?? '~/Roamies/settings'}. Roamies reads them and never writes one; a file that isn't there means its settings take their defaults.`, items: (s.settingsFiles ?? []).map((f) => ({ text: `${f.key}.json`, sub: `${f.state} · ${f.about}`, ...(f.problem ? { tone: 'amber' } : {}), actions: [f.there ? act('open', 'Open', { id: `settings-${f.key}` }) : act('open', 'Open its defaults', { id: `reference-${f.key}` })] })) },
-      { title: 'The defaults', actions: [act('open', 'Open the defaults', { id: 'reference' })], note: 'One file per settings file, written by Roamies at each start and never read: copy a file to settings/ to change one.' },
+      { title: 'Your settings files', note: `In ${s.settingsDir ?? '~/Ladoa/settings'}. Ladoa reads them and never writes one; a file that isn't there means its settings take their defaults.`, items: (s.settingsFiles ?? []).map((f) => ({ text: `${f.key}.json`, sub: `${f.state} · ${f.about}`, ...(f.problem ? { tone: 'amber' } : {}), actions: [f.there ? act('open', 'Open', { id: `settings-${f.key}` }) : act('open', 'Open its defaults', { id: `reference-${f.key}` })] })) },
+      { title: 'The defaults', actions: [act('open', 'Open the defaults', { id: 'reference' })], note: 'One file per settings file, written by Ladoa at each start and never read: copy a file to settings/ to change one.' },
       ...(missing.length ? [{ title: `${plural(missing.length, 'setting')} missing`, note: 'Missing from their files, so the defaults apply. Copy them from the defaults when you want to change them.', words: missing }] : []),
     ]],
   };
@@ -490,7 +490,7 @@ function settingsValues(s) {
 }
 function settingsKeys(s) { return { columns: [[{ title: 'Keys', rows: (s.keys ?? []).map((r) => row(r[0], r[1], { mono: true })) }], [wordingsPanel(s), shapesPanel(s)]] }; }
 function settingsAbout(s) {
-  return { columns: [[{ title: 'About', groups: [{ title: `${s.name || 'Jarvis'}, a local-only build of Roamies`, lines: ['Built for privacy, security and efficiency, running local.', 'Based on Roamies by Ken Kai, AGPL-3.0.'] }],
+  return { columns: [[{ title: 'About', groups: [{ title: `${s.name || 'Jarvis'}, a local-only build of Ladoa`, lines: ['Built for privacy, security and efficiency, running local.', 'Based on Roamies by Ken Kai, AGPL-3.0.'] }],
     rows: [row('This build', s.build ?? '', { mono: true })], actions: [act('open', 'Open LOCAL-ONLY.md', { id: 'local-only' }), act('open', 'Open the logs folder', { id: 'logs' })] }]] };
 }
 
@@ -518,7 +518,7 @@ export function shapesPanel(s) {
 export const FORGET_WHERE = 'Your wordings are listed with their tool; to forget one, go to Settings → Keys and wordings.';
 const BY_CODE = { alone: 'code does it alone', slots: 'code does it once what it needs is said', model: 'the model only' };
 const KIND_WORDS = { tool: '', server: 'run by Anthropic', action: 'answered by code, no tool' };
-/** Round 2, item 3: the core set's review: what code suggests, and the the settings files line that would do it. Roamies only
+/** Round 2, item 3: the core set's review: what code suggests, and the the settings files line that would do it. Ladoa only
  *  proposes; tools.core is changed by him, in settings/models.json (the owner, 2026-12-01). */
 function coreReview(v) {
   if (!v.ready) return { title: 'The core set', note: 'Reviewed once 30 days of Claude\'s requests are counted: a tool used in more than 1 call in 20 is suggested for the core, a core tool not used in that time is suggested out.' };
@@ -527,7 +527,7 @@ function coreReview(v) {
     ...v.into.map((x) => row('Suggested for the core', `${x.name} (used ${plural(x.uses, 'time')} in 30 days)`, { mono: true })),
     ...v.out.map((n) => row('Suggested out of the core', `${n} (not used in 30 days)`, { mono: true })),
     row('The line in settings/models.json', `"tools": { "core": ${JSON.stringify(v.core)} }`, { mono: true }),
-  ], note: 'Roamies only suggests; the change is yours to make in settings/models.json. It takes effect at the next fresh conversation.' };
+  ], note: 'Ladoa only suggests; the change is yours to make in settings/models.json. It takes effect at the next fresh conversation.' };
 }
 function systemsTools(s) {
   const t = s.tools;
@@ -577,7 +577,7 @@ export function maskGroups(mask) {
 // { processes: [{ pid, parent, name, mb }] with the shell first, webkit: [...] }) and the pids the sidecar knows
 // (roles: { sidecar, kokoro, modelServer }). A process is counted in the part of its nearest known parent.
 export const PARTS = Object.freeze([['shell', 'Shell'], ['sidecar', 'Sidecar'], ['claude', 'The claude program'], ['hearing', 'Hearing helper'], ['voice', 'Voice helper'], ['model', "The local model's server"], ['web', "The pages' web content"], ['other', 'Other programs it started']]);
-export const WEB_NOTE = "The pages' web content is all of Roamies' windows together (the overlay and Mission Control): macOS holds the app responsible for it, but the shell can't tell one window's share from another's.";
+export const WEB_NOTE = "The pages' web content is all of Ladoa's windows together (the overlay and Mission Control): macOS holds the app responsible for it, but the shell can't tell one window's share from another's.";
 export function footprint(r, roles = {}) {
   if (!r) return null;
   const procs = Array.isArray(r.processes) ? r.processes.filter((p) => p && Number.isFinite(p.pid)) : [];
@@ -602,7 +602,7 @@ export function footprintLine(f) {
   if (!f.measured) return 'not measured: the shell reads memory on macOS only';
   return `${num(f.total)} MB`;
 }
-/** Now's line (round 3, item 5, his correction 3): the total, and while Roamies' own local model server is loaded, the
+/** Now's line (round 3, item 5, his correction 3): the total, and while Ladoa's own local model server is loaded, the
  *  part of it that is the model's. */
 export function nowFootprint(f, loaded) {
   const m = loaded && f?.measured ? f.parts.find((p) => p.id === 'model') : null;
@@ -612,9 +612,9 @@ function footprintPanel(f) {
   if (!f || !f.measured) return { title: 'Footprint', note: `Jarvis's memory: ${footprintLine(f)}.` };
   return { title: `Footprint · ${num(f.total)} MB`, rows: f.parts.map((p) => row(p.label, `${num(p.mb)} MB`, { mono: true })), note: `${f.web ? `${WEB_NOTE} ` : ''}${MEASURED}` };
 }
-/** What the local model's server holds while Roamies has it loaded (s.local: { model, draft, sleepAfter }). */
+/** What the local model's server holds while Ladoa has it loaded (s.local: { model, draft, sleepAfter }). */
 export function loadedNote(l = {}) {
-  const sleep = Number(l.sleepAfter) > 0 ? `Roamies stops it after ${plural(Number(l.sleepAfter), 'minute')} without a request (local.start.sleepAfterMinutes).` : 'It runs until Roamies quits (local.start.sleepAfterMinutes is 0).';
+  const sleep = Number(l.sleepAfter) > 0 ? `Ladoa stops it after ${plural(Number(l.sleepAfter), 'minute')} without a request (local.start.sleepAfterMinutes).` : 'It runs until Ladoa quits (local.start.sleepAfterMinutes is 0).';
   return `Loaded: its memory holds the model's weights (${l.model || 'the model'}${/^Gemma 4 E[24]B$/.test(l.model ?? '') ? ', 4-bit' : ''})${l.draft ? ', its drafter when the drafter\'s files are here,' : ''} and the cache of your recent prompts, in memory only, never on disk. ${sleep}`;
 }
 

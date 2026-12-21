@@ -1,6 +1,6 @@
 // Local-only build, round 3, item 2, part 9: code's questions said in a few ways (variants.mjs), the same pieces as code's
 // question, taken in turn; the bubble keeps code's question, on both routes. The owner, 2026-12-06: the clipped form is
-// not said; a question about what Roamies would do is said "Shall I …?" or "…: shall I …?" only.
+// not said; a question about what Ladoa would do is said "Shall I …?" or "…: shall I …?" only.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { changeQuestion, bareQuestion, BLOCK_OR_DEADLINE, QUESTIONS } from '../checks.mjs';

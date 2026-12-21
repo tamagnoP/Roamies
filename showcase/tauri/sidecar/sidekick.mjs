@@ -47,7 +47,7 @@ import { coming as trackComing, createTrack, doneWords, trackLine } from './trac
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
 import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, holdWrites, limitsFor, loadSettings, settingsDefaults, stateFolder, settingsProblem, referenceFile, macVoice } from './pi.mjs';
-import { FILE_ABOUT, MOVE_COMMAND, SETTINGS_FILES, placesOf, settingFile, settingsFileOf, spokenFiles, unmoved } from './paths.mjs'; // round 3, item 4: one root
+import { FILE_ABOUT, SETTINGS_FILES, moveCommandOf, placesOf, settingFile, settingsFileOf, spokenFiles, unmoved } from './paths.mjs'; // round 3, item 4: one root
 import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: the settings files that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
 import { leanTools } from './lean.mjs';
@@ -61,13 +61,13 @@ import { createVeniceRoute } from './veniceroute.mjs';
 import { NO_STORE, createKeychain } from './keychain.mjs'; // round 3, item 3, step 3: Venice's key in the macOS Keychain
 import { LOST_LINE, createWatchdog, pruneStuck, restartLine } from './watchdog.mjs'; // Local-only build (the owner, 2026-12-03): the watchdog's sidecar half
 import { createTiming } from './timing.mjs'; // feature 23, stage 5: measuring, off by default
-import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Roamies
+import { createModelServer } from './modelserver.mjs'; // feature 23, stage 6: the local model server, started by Ladoa
 import { modelLabel, modelOf } from './localserver.mjs'; // round 3, item 3, step 2: a local model written out in full
 import { GEMMA, RATE_TASKS, heldLine, rate, rateAsk, rateKey, ratedLine, ratingsFrom, withRating } from './rating.mjs'; // round 3, item 3, step 2: rating a local model
 import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, changeAloud, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
 import { editAsked, piAsked } from './piframe.mjs'; // round 4, E6d: the ask for pi, found by code on every route
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, localNeeded, named, privateAsk as privatePhrase, privateOnLine, routeFor } from './route.mjs'; // feature 23, stage 4 // round 4, E6c: the local model's process follows what is needed, and the private line says what waking it costs
-import { SP, TOOLS as TOOLS_SETTING, readShapes, readState, writeShapes, writeState } from './pi.mjs';
+import { SP, TOOLS as TOOLS_SETTING, isHandoffRow, isResultRow, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, listedCount, maskMessage, textKey, unmaskMessage } from './mask.mjs';
@@ -82,7 +82,7 @@ import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the e
 import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spokenFor, undecided } from './switches.mjs'; // Local-only build (queue item 5): the switches that protect something, and the shortcuts, in settings/listening.json
 import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: the reference files and the start-up notice
 import { createNotes } from './notes.mjs';
-import { createFiles } from './files.mjs'; // Local-only build (feature 14): Roamies reads files at the owner's request
+import { createFiles } from './files.mjs'; // Local-only build (feature 14): Ladoa reads files at the owner's request
 import { createDaily, isReviewAsk as reviewPhrase } from './daily.mjs'; // Local-only build (feature 18): the daily note
 import { PART_TWO_SECONDS, createHandover, handoverInput, handoverPrompt, isHandover, oneMoment, parsePartTwo } from './handover.mjs'; // and the handover
 import { WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, voiceFor as kokoroVoiceFor } from './kokorovoice.mjs'; // Local-only build (feature 16): the natural voice
@@ -126,7 +126,7 @@ let onboarding = false;
 const guideVoices = new Set();
 // Local-only build (feature 22): while an answer window is open the microphone is on, so nothing is played: speech
 // is held here and goes out when the window closes. If a key press took the window over, what was held is dropped
-// (talking over Roamies stops it), except the marks and ends that say a line is over.
+// (talking over Ladoa stops it), except the marks and ends that say a line is over.
 let micWindow = false;
 const heldSpeech = [];
 function releaseSpeech(drop) {
@@ -208,9 +208,9 @@ const sayAsIs = (text, mood) => (onboarding ? ob({ kind: 'say', text, mood }) : 
 const say = (text, mood) => sayAsIs(sir(text), mood);
 const sayOut = say;
 
-const VERSION = process.env.ROAMIES_VERSION || '0.0.0';
+const VERSION = process.env.LADOA_VERSION || '0.0.0';
 const HOME = os.homedir();
-// Round 3, item 4: every place is paths.mjs's (~/Roamies; ROAMIES_ROOT in tests and benches). Sign-in stays in ~/.gg.
+// Round 3, item 4: every place is paths.mjs's (~/Ladoa; LADOA_ROOT in tests and benches). Sign-in stays in ~/.gg.
 const PLACES = placesOf(HOME);
 const CONFIG_PATH = PLACES.appFile; // the app's own choices (state/app.json)
 // The owner, 2026-11-28 15:33: one provider, Anthropic (providers.mjs), and the local model (localroute.mjs). The
@@ -228,7 +228,7 @@ async function claudeDownload(cb, signal) {
   const host = netguard.DOWNLOAD_HOST;
   let asset = null;
   try { asset = CLAUDE_CODE_MANIFEST.platforms[claudeCodePlatformKey()] ?? null; } catch { asset = null; }
-  if (!asset || new URL(asset.url).hostname !== host || !/^sha512-/.test(asset.integrity ?? '')) throw new Error("The claude program isn't on this Mac, and there's no download for it that Roamies allows.");
+  if (!asset || new URL(asset.url).hostname !== host || !/^sha512-/.test(asset.integrity ?? '')) throw new Error("The claude program isn't on this Mac, and there's no download for it that Ladoa allows.");
   logLine('download_ask', { host });
   const release = onboarding ? () => {} : await answers.turn(signal); // MINI-1, M2: a question in the overlay waits its turn
   if (release === null) throw new Error("Not downloaded, so Claude isn't signed in. Ask again when you want it.");
@@ -266,9 +266,9 @@ const SESSION = LINUX ? linuxSession() : '';
 const WAYLAND = SESSION === 'wayland';
 const POINTER_OK = seesPointer(process.platform, SESSION);
 const HOTKEYS_OK = hasHotkeys(process.platform, SESSION);
-// Feature 21: one look, the orb (showcase/roamies/orb.js). Its name is the persona's (Jarvis by default); its size on
+// Feature 21: one look, the orb (showcase/ladoa/orb.js). Its name is the persona's (Jarvis by default); its size on
 // screen is orb.size in settings/voice-and-persona.json; its voice, when the natural one isn't used, is "voice" in settings/voice-and-persona.json.
-const lookName = () => personaNow().name || 'Roamies';
+const lookName = () => personaNow().name || 'Ladoa';
 const voiceNow = () => macVoice(HOME);
 const orbSize = () => { try { return loadSettings(HOME).orb.size; } catch { return settingsDefaults(HOME).orb.size; } };
 const VOICE_OK = hasVoice(process.platform);
@@ -449,7 +449,7 @@ const validSummon = (a) => typeof a === 'string' && /^((Control|Alt|Shift|Comman
 let keysSent = '';
 const sendKeys = () => { const stand = standKeys(); standKeysSent = JSON.stringify(stand); keysSent = JSON.stringify(keys()); send({ type: 'keybinds', ...keys(), write: HOTKEYS_OK ? keys().write : undefined, stand }); }; // Local-only build (feature 33): stand: the stand-down shortcut and phrase
 // How to talk, in a sentence: hold the keys, or on Wayland (where no app can watch the keyboard) press the shortcut
-// they bound to `roamies --talk`, which starts listening and sends on a second press or a pause.
+// they bound to `ladoa --talk`, which starts listening and sends on a second press or a pause.
 const talkHow = () => (HOTKEYS_OK ? `Hold ${talkWords().replace('+', ' and ')}` : 'Press your talk shortcut');
 const talkHowLong = () => (HOTKEYS_OK ? `${talkHow()} while you talk` : 'Press your talk shortcut, talk, then press it again (or just pause)');
 const MAC = process.platform === 'darwin';
@@ -460,7 +460,7 @@ const macVersion = (() => { if (!MAC) return ''; try { return execFileSync('sw_v
 const distro = (() => { if (!LINUX) return ''; try { return (/^PRETTY_NAME="?([^"\n]*)"?$/m.exec(readFileSync('/etc/os-release', 'utf8'))?.[1] ?? '').slice(0, 60); } catch { return ''; } })();
 const PLATFORM = platformLine(process.platform, { macVersion, arch: os.arch(), session: SESSION, desktop: process.env.XDG_CURRENT_DESKTOP ?? '', distro });
 // Reading and working other apps, Ask About an Area, and circling while talking (see platform.mjs).
-const HANDS_OK = hasHands(process.platform, process.env.ROAMIES_HANDS);
+const HANDS_OK = hasHands(process.platform, process.env.LADOA_HANDS);
 const SNAP_OK = canSnap(process.platform);
 const CIRCLE_OK = canCircle(process.platform);
 // A shortcut as people on this computer say it: "Control+Option+S" on a Mac, "Ctrl+Alt+S" on Linux.
@@ -473,8 +473,8 @@ const MENU_AT = `my ${TRAY} icon's menu`;
 const SIGN_IN_AT = `the setup guide (Sign In… in ${MENU_AT})`;
 const MODEL_AT = `the Model list in ${MENU_AT}`;
 // What the shortcuts are on Wayland: whatever keys they bound to these commands in their desktop's settings.
-// ROAMIES_LAUNCH: how this copy is started (the app says: plain roamies for a package, the AppImage's path for one).
-const LAUNCH = process.env.ROAMIES_LAUNCH || 'roamies';
+// LADOA_LAUNCH: how this copy is started (the app says: plain ladoa for a package, the AppImage's path for one).
+const LAUNCH = process.env.LADOA_LAUNCH || 'ladoa';
 const BIND = Object.fromEntries(['summon', 'talk', 'ask', 'list', 'panel'].map((k) => [k, `${LAUNCH} --${k}`]));
 
 const auth = new AuthStorage();
@@ -551,7 +551,7 @@ function claudeWanted() {
   return isClaude(c.models.default) ? c.models.default : c.models.choices.find(isClaude) ?? config.model;
 }
 // Mission Control's new look, addition (a) (the owner, 2026-12-09): wherever the app says who answers, the model's own name
-// and where it runs; never a bare "the local model". The local model's name: the one Roamies starts (local.start.model),
+// and where it runs; never a bare "the local model". The local model's name: the one Ladoa starts (local.start.model),
 // else local.model, else the one the server listed at its last check (asked nothing here).
 const localName = () => tryv(() => { const l = settingsNow().local; if (ownLocal(l)) return modelOf(l.start.model)?.label ?? modelLabel(l.start.model); return l.model || servedModel() || ratedServed || `the model at ${String(localAddress(l.address) ?? '127.0.0.1').replace(/^https?:\/\//, '').replace(/\/v1$/, '')}`; }, null) || 'the model on this Mac';
 /** A Venice model by the readable name Venice's list gives it (model_spec.name, kept in state.json by venice.mjs
@@ -606,7 +606,7 @@ function chooseThinking(level, by) {
 // Round 3, item 3, step 2 (feature 48, the third part): a local model written out in full, rated before it is used.
 const ownLocal = (l) => { const a = l ? localAddress(l.address) : null; return !!(a && l.start?.python && a === `http://127.0.0.1:${l.start.port}/v1`); };
 const ratingsNow = () => tryv(() => ratingsFrom(readState(DIR)), {});
-/** '' or the line: Roamies' own local model is one written out in full that isn't rated yet. */
+/** '' or the line: Ladoa's own local model is one written out in full that isn't rated yet. */
 const localHeld = () => tryv(() => { const l = settingsNow().local; return heldLine(l, ownLocal(l), ratingsNow()); }, '');
 /** The model a server he set up listed at its last check (a getter: it asks nothing). */
 const servedModel = () => tryv(() => localRoute.served(), null);
@@ -672,7 +672,7 @@ function refuseOther(via, what, id) {
 
 // Local-only build (the owner's second queue, item 3, Q15): the Mac account's name is no longer put into the prompts.
 // It is kept only to be taken out of what is remembered (facts.mjs backstop). The prompts call him ownerName from
-// the settings files (read when Roamies starts), or "the owner".
+// the settings files (read when Ladoa starts), or "the owner".
 const accountNames = (() => {
   const out = [];
   try { if (process.platform === 'darwin') { const full = String(execFileSync('id', ['-F'], { timeout: 2000 })).trim(); if (full) out.push(full.split(/\s+/)[0]); } } catch {}
@@ -768,7 +768,7 @@ const pi = createPi({
   tell: (text, spoken) => { if (text) say(text, 'happy'); voiceLine(spoken); },
   taskWords: () => ownWords, // feature 41: the task in his own words, for the digest of pi's work
   update: (watch) => { piUpdate(watch).catch((e) => console.error('pi update', e)); }, // feature 41
-  // pi has finished. With spoken replies on, Roamies first says the gist in its own voice (a short turn of its own);
+  // pi has finished. With spoken replies on, Ladoa first says the gist in its own voice (a short turn of its own);
   // then pi's full reply goes on screen, word for word, and stays there. In text mode the full reply is the answer.
   onDone: async (r) => {
     welcome.piDone(r.status); // Local-only build (feature 43): how it ended, in memory, for the greeting on his return
@@ -834,7 +834,7 @@ function replyVoice(o) {
   return kokoro.ready || (o?.reply && kokoro.loadingAtStart) ? KokoroReplyVoice : null;
 }
 startKokoro();
-// Roamies' own file and command tools are taken out, pi's are added, and the rest are refused while pi works.
+// Ladoa's own file and command tools are taken out, pi's are added, and the rest are refused while pi works.
 // Local-only build (feature 23): what is made while a private request runs carries the private mark (privacy.mjs).
 let privateRequest = false;
 setPrivateContext(() => privateRequest);
@@ -881,7 +881,7 @@ let doneInApp = false; // feature 18: the sync running now found a to-do done in
 // Local-only build (the owner, 2026-12-02): test-only (TEST_ONLY_ENV in sidecar.rs; compiled out of the bundle): the
 // port of a stand-in Super Productivity, so that a test never holds or reaches the real one (127.0.0.1:3876,
 // SP.port); the run tests with none give port 1, where nothing listens.
-const SP_PORT_TEST = ((typeof ROAMIES_BUNDLED === 'undefined' && process.env.ROAMIES_SP_PORT) || '').trim();
+const SP_PORT_TEST = ((typeof LADOA_BUNDLED === 'undefined' && process.env.LADOA_SP_PORT) || '').trim();
 const cal = createCalendar({
   ask: (opts, signal) => askInRequest(opts, signal), log: (kind, data) => logLine(kind, data),
   // Round 4, E3 (guarantee 2): Super Productivity is opened to be read, never while stood down or in company.
@@ -899,7 +899,7 @@ const cal = createCalendar({
     adopt: async (text, due) => { const c = await addCommitment(text, due, 'commitment', { reminded: due !== null && due <= Date.now() }); menu(); scheduleReminders(); return c; }, // a task taken over from Super Productivity: added without the list being put on screen
   },
 });
-// Local-only build (feature 42): the self-check (selfcheck.mjs): what is already known about Roamies' own parts, in one
+// Local-only build (feature 42): the self-check (selfcheck.mjs): what is already known about Ladoa's own parts, in one
 // list; said unasked through the speaking budget, answered when asked "is everything all right?", shown in Mission
 // Control. Kept in state.json by kind only.
 let localNotice = '';
@@ -1007,7 +1007,7 @@ async function reviewSaid(line) {
 // nothing else is going on: no reply being made or spoken, nobody talking, no bubble waiting for an answer. It is
 // shown in a bubble then, and never dropped (it is kept in state.json until shown). Feature 22: inside an exchange
 // started by voice it is also said, and a question gets its answer window. Outside one, a line that reports
-// something Roamies did or lost on the owner's behalf (a kept block placed or dropped, a conflict resolved, a task
+// something Ladoa did or lost on the owner's behalf (a kept block placed or dropped, a conflict resolved, a task
 // deleted in the app) is said too, in one short sentence, unless "speakNotices" is off (noticeVoice, calendar.mjs);
 // the other lines stay silent there. Either way they wait for the same quiet moment.
 const noticesOn = () => { try { return loadSettings(HOME).speakNotices; } catch { return false; } };
@@ -1044,7 +1044,7 @@ async function calShow() {
           calAsking = true;
           try { await cal.askOffer(o).finally(() => { calAsking = false; }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
         }
-        // The owner, 2026-11-28 21:26: a to-do Roamies made, dropped here while its task is still open in the app: asked
+        // The owner, 2026-11-28 21:26: a to-do Ladoa made, dropped here while its task is still open in the app: asked
         // once, with buttons. Unanswered, flow.mjs keeps it and asks again.
         for (const o of closeToo) {
           calAsking = true;
@@ -1201,7 +1201,7 @@ const PHRASE_TOOLS = [
     parameters: z.object({}), execute: async () => actionTool('give_briefing', 'brief', null, 'The app gives the briefing itself.') },
   { name: 'what_carried_over', description: `What carried over from yesterday: the app says what was worth remembering, the notes ${userName} took and what is still open, from its own handover. Call it whenever they ask what carried over, where things were left or what is still open from the last conversation, however they word it. It ends this request, so say nothing after it. Never answer it from the conversation without calling it.`,
     parameters: z.object({}), execute: async () => actionTool('what_carried_over', 'carried', null, 'The app says what carried over itself.') },
-  { name: 'self_check', description: `Whether everything in Roamies is all right: the app checks its own parts now and says what needs ${userName}. Call it whenever they ask if everything is all right, working or in order, however they word it. It ends this request, so say nothing after it. You can't see the check: never say everything is fine without calling it.`,
+  { name: 'self_check', description: `Whether everything in Ladoa is all right: the app checks its own parts now and says what needs ${userName}. Call it whenever they ask if everything is all right, working or in order, however they word it. It ends this request, so say nothing after it. You can't see the check: never say everything is fine without calling it.`,
     parameters: z.object({}), execute: async () => actionTool('self_check', 'check', null, 'The app gives the check itself.') },
 ];
 /** The owner's second queue, item 5 (39a): an action tool. now: what is done at once (closing Mission Control); the
@@ -1591,12 +1591,12 @@ function standUp(by) {
   queueCount();
   menu();
 }
-// The shortcut refused (another app, or another Roamies shortcut, has it): said once, when it can be shown.
+// The shortcut refused (another app, or another Ladoa shortcut, has it): said once, when it can be shown.
 let standKeySaid = () => false;
 function standKeyNotice(m) {
   logLine('stand_down_key_failed', {});
   const accel = String(m.accel ?? '').slice(0, 60), phrase = standSettings().phrase;
-  standKeySaid = heldNotice(`I couldn't set the stand-down shortcut, ${accel}: another app or another Roamies shortcut has it. Change "standDown.shortcut" in settings/listening.json. Saying "${phrase}" still works.`, (t) => unasked({ kind: 'notice', text: t, mood: 'concerned' }));
+  standKeySaid = heldNotice(`I couldn't set the stand-down shortcut, ${accel}: another app or another Ladoa shortcut has it. Change "standDown.shortcut" in settings/listening.json. Saying "${phrase}" still works.`, (t) => unasked({ kind: 'notice', text: t, mood: 'concerned' }));
   offerStandKeyNotice();
 }
 const offerStandKeyNotice = () => standKeySaid(uiReady && !onboarding && (!!config.onboarded || guideClosed));
@@ -1607,11 +1607,11 @@ const offerStandKeyNotice = () => standKeySaid(uiReady && !onboarding && (!!conf
 // next exchange (flow's "queue", and below for a typed request), or when they ask "anything waiting?".
 // The shell reports, every few seconds, the seconds since the last keyboard or mouse input and whether an input device
 // is running for some app (presence.rs). Only those two numbers are read; one older than PRESENCE_FRESH_MS counts as
-// unknown (here, and not on a call). Roamies' own listening (and a moment after it) is never taken for a call.
+// unknown (here, and not on a call). Ladoa's own listening (and a moment after it) is never taken for a call.
 const PRESENCE_FRESH_MS = 30_000, OWN_MIC_MS = 10_000;
 let presence = { idle: null, mic: false, at: 0 }, ownMicAt = 0, presenceLogged = '', othersAt = 0;
 // Round 3, item 2: no other app has used a microphone since `since`, by the shell's reading per process (presence.rs:
-// Roamies' own listening is left out by its process, so this holds while the answer window listens). A reading older
+// Ladoa's own listening is left out by its process, so this holds while the answer window listens). A reading older
 // than OTHERS_FRESH_MS, or none, or one that can't tell, counts as another app.
 const OTHERS_FRESH_MS = 12_000;
 const micFreeSince = (since) => Date.now() - presence.at < OTHERS_FRESH_MS && presence.others === false && othersAt < since;
@@ -2088,8 +2088,8 @@ Your voice carries feeling: start a sentence with a cue in square brackets when 
 Before anything slow (reading a file, looking at the screen, acting in an app, running a command), first say one short beat of 2 to 6 words that shows you heard them ("On it, checking Paris."), then call the tool in the same reply, so they're never left in silence. No beat when you answer straight away; never describe your steps; don't repeat the beat after the tool, go straight to the answer. In longer work, one short line before each new stage, not before every call.
 `;
 // Local-only build (feature 21a): who is speaking, and how, comes from the persona (persona.mjs), not from the look.
-const stablePrompt = () => `${opening(personaNow(), userName)} You live in Roamies, a desktop app by Ken Kai (Mac and Linux) that puts little companions on your screen; this is Roamies ${VERSION}. ${nameRule(personaNow())}
-About Roamies, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Roamies again from the app list opens Mission Control, tray or not'}. ${LINUX ? 'Opening Roamies again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Roamies has on this Mac: Now (what is going on and what needs ${userName}), then Day, Systems, Privacy and Settings, each with its tabs. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings/pi.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings/models.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Roamies works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings/voice-and-persona.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings/listening.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics… and Quit Roamies. ${diagnosticsAbout(HOME)} Sign-in is shared with GG Coder. Downloads and source: github.com/KenKaiii/Roamies. Don't invent features or settings that aren't listed here.
+const stablePrompt = () => `${opening(personaNow(), userName)} You live in Ladoa, a desktop app based on Roamies by Ken Kai, on this Mac, that puts little companions on your screen; this is Ladoa ${VERSION}. ${nameRule(personaNow())}
+About Ladoa, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Ladoa again from the app list opens Mission Control, tray or not'}. ${LINUX ? 'Opening Ladoa again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Ladoa has on this Mac: Now (what is going on and what needs ${userName}), then Day, Systems, Privacy and Settings, each with its tabs. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings/pi.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings/models.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Ladoa works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings/voice-and-persona.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings/listening.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics… and Quit Ladoa. ${diagnosticsAbout(HOME)} Sign-in is shared with GG Coder. Downloads and source: github.com/tamagnoP/Roamies. Don't invent features or settings that aren't listed here.
 ${replyStyle()}Your body does the acting: to act out a feeling, start your reply with one tag, which is never shown: ${EMOTES.map((e) => `[${e}]`).join(' ')}. hype marks a real win, remind goes with a reminder, wave is hello or goodbye; upset and motivate are not used. Most replies need no tag.
 Lead with the answer: the fact, number, pick or result they asked for, then only the context that makes it useful, then stop. A count or total gathered over several pages, files or results: note each one's count in a few words as you go ("Page 1: two."), add those up, and check the total you lead with against the items you then name. No opener about checking, looking or searching ("Let me see…", "I found…").
 After using a tool, never repeat what you already said; only add what's new.
@@ -2143,7 +2143,7 @@ const livePrompt = (context = '', given = new Map()) => {
     ['calendar', cal.live()],
     ['actions', `- Clicking and typing in other apps: ${moved().allowActions ? 'ALLOWED' : 'switched OFF in settings/privacy.json ("allowActions"; tell the user they can switch it on there if they want it)'}.`],
     ['voice', `${VOICE_OK ? `- Voice: ${!moved().talkKeys ? 'off' : voiceReady() ? `on; ${HOTKEYS_OK ? `${userName} holds ${talkWords()} to talk` : `${userName} presses the key they bound to ${BIND.talk} to start talking and again to send (a pause sends too)`}${moved().autoListenQuestions ? '. Auto-listen is on: when your reply to a spoken question ends with a question, the mic opens by itself for their answer' : ''}` : `on, but the speech model isn't downloaded yet (${voiceModel.status === 'downloading' ? 'downloading now' : `Download the Speech Model in ${MENU_AT}`})`}.` : ''}`],
-    ['shortcuts', `- Shortcuts: ${HOTKEYS_OK ? `type a question to you: a quick tap of ${writeWords()} (press both and let go), which opens a text field beside the cursor (Enter sends, Shift+Enter adds a line, Esc or another tap closes it); show or hide you ${keyWords(keys().summon)}` : `on this Wayland desktop no app can have global shortcuts, so ${userName} binds keys to these commands in their desktop's keyboard settings: ${BIND.summon} (show or hide you), ${BIND.ask} (ask you), ${BIND.list} (the list), ${BIND.talk} (talk) and ${BIND.panel} (Mission Control)`}${SNAP_OK ? `; ask about an area ${keyWords(keys().snap)}` : ''}${CIRCLE_OK ? "; while holding the talk keys, moving the cursor round something circles it (no clicking; it snaps shut with a click when the circle closes, and loose lines don't count) and you'll see what they circled" : ''}${HOTKEYS_OK ? `; show the list ${keyWords(keys().list)}` : ''}.${HANDS_OK ? '' : ' Asking about an area, reading app windows, finding things on screen by their words and working other apps need the Roamies app, which isn\'t running here; draw there with x, y from a screenshot.'}`],
+    ['shortcuts', `- Shortcuts: ${HOTKEYS_OK ? `type a question to you: a quick tap of ${writeWords()} (press both and let go), which opens a text field beside the cursor (Enter sends, Shift+Enter adds a line, Esc or another tap closes it); show or hide you ${keyWords(keys().summon)}` : `on this Wayland desktop no app can have global shortcuts, so ${userName} binds keys to these commands in their desktop's keyboard settings: ${BIND.summon} (show or hide you), ${BIND.ask} (ask you), ${BIND.list} (the list), ${BIND.talk} (talk) and ${BIND.panel} (Mission Control)`}${SNAP_OK ? `; ask about an area ${keyWords(keys().snap)}` : ''}${CIRCLE_OK ? "; while holding the talk keys, moving the cursor round something circles it (no clicking; it snaps shut with a click when the circle closes, and loose lines don't count) and you'll see what they circled" : ''}${HOTKEYS_OK ? `; show the list ${keyWords(keys().list)}` : ''}.${HANDS_OK ? '' : ' Asking about an area, reading app windows, finding things on screen by their words and working other apps need the Ladoa app, which isn\'t running here; draw there with x, y from a screenshot.'}`],
   ];
   // Local-only build (2026-11-19): the to-do list goes to the model as an outline, never as the list (calendar.mjs).
   const memory = `${cal.outline()}
@@ -2169,7 +2169,7 @@ const tzOffset = () => { const m = -new Date().getTimezoneOffset(), a = Math.abs
 const fmtWhen = (ms) => whenWords(ms, { seconds: true });
 const stampNow = () => stampWords(Date.now(), TZ);
 // ---------- agent ----------
-// The conversation lives in `session` (saved to ~/Roamies/conversations). The Agent is rebuilt from it
+// The conversation lives in `session` (saved to ~/Ladoa/conversations). The Agent is rebuilt from it
 // whenever settings change, so switching model or toggling a setting never loses the conversation.
 let agent = null, controller = null, busy = false, quiet = false, running = Promise.resolve();
 const activity = createActivity();
@@ -2186,11 +2186,11 @@ const requestBudget = () => Math.min(BUDGET_CAP, getContextWindow(config.model, 
 // Claude Code's session for this conversation, so a rebuilt agent continues it instead of starting over.
 let ccResume = null;
 // The Claude Code process when Anthropic is signed in with Claude (else null: the API, with a key).
-// Tests only: ROAMIES_FAKE_CLAUDE names a module whose query() stands in for the claude program (test/mask-cc-run).
+// Tests only: LADOA_FAKE_CLAUDE names a module whose query() stands in for the claude program (test/mask-cc-run).
 let fakeClaude = null;
 async function claudeCodeRoute() {
   if (claudeHeld()) throw heldError();
-  if (process.env.ROAMIES_FAKE_CLAUDE?.endsWith('.mjs')) { fakeClaude ??= await import(pathToFileURL(process.env.ROAMIES_FAKE_CLAUDE).href); return { executable: 'fake-claude', env: claudeCodeEnv(), query: fakeClaude.query }; }
+  if (process.env.LADOA_FAKE_CLAUDE?.endsWith('.mjs')) { fakeClaude ??= await import(pathToFileURL(process.env.LADOA_FAKE_CLAUDE).href); return { executable: 'fake-claude', env: claudeCodeEnv(), query: fakeClaude.query }; }
   if (!(await auth.hasClaudeCodeLogin().catch(() => false))) return null;
   const executable = resolveClaudeCodeBinary();
   if (!executable) throw new Error(`Claude Code isn't installed anymore. Sign in with Claude again in ${SIGN_IN_AT}.`);
@@ -2199,8 +2199,8 @@ async function claudeCodeRoute() {
 let agentRoute = null;
 // The chat's thinking level (null: off); side calls never think harder than the everyday one. Round 3, item 3, step 1:
 // models.thinking in settings/models.json, or the one chosen (state.json), under models.thinkingCeiling; a thinking phrase
-// raises it for one request (thinkOnce). ROAMIES_THINKING is for measuring only: the shell clears it.
-const THINKING_TEST = process.env.ROAMIES_THINKING || null;
+// raises it for one request (thinkOnce). LADOA_THINKING is for measuring only: the shell clears it.
+const THINKING_TEST = process.env.LADOA_THINKING || null;
 let thinkOnce = null, thinkPhrase = false, agentThinking;
 const everydayLevel = () => (THINKING_TEST ? (THINKING_TEST === 'off' ? 'off' : THINKING_TEST) : choiceOr()?.thinking ?? 'low');
 const chatThinking = () => (THINKING_TEST && !thinkOnce ? (THINKING_TEST === 'off' ? null : THINKING_TEST) : effortOf(thinkOnce ?? everydayLevel()));
@@ -2261,7 +2261,7 @@ function makeAgent(cc) {
     provider: PROVIDER,
     // One hour on Anthropic (falls back to 5 min elsewhere); the key keeps one conversation on one cache.
     cacheRetention: 'long',
-    promptCacheKey: session?.id ? `roamies-${session.id}` : undefined,
+    promptCacheKey: session?.id ? `ladoa-${session.id}` : undefined,
     webSearch: !mk.active && split.webSearch, // feature 34: off while the masking list has words; round 2, item 3: and when web_search isn't in the core set
     resolveCredentials: async () => {
       const c = await credsFor();
@@ -2780,7 +2780,7 @@ function maybeCompact() {
   if (trouble()) { skipped('fold'); return; } // the owner, 2026-11-28: no request while the settings can't be used
   const tokens = lastInput?.session === session.id ? lastInput.tokens : 0;
   // Local-only build (feature 24): the fold point is a setting, and the plan counts what is really sent.
-  const trigger = compactTrigger(requestBudget(), process.env.ROAMIES_COMPACT_AT, limitsFor(HOME).historyTokens);
+  const trigger = compactTrigger(requestBudget(), process.env.LADOA_COMPACT_AT, limitsFor(HOME).historyTokens);
   if (tokens < trigger) return;
   const plan = planFold(session.messages, { trigger, extra: (m) => liveBlocks.charsFor(m), sent: lastInput?.measured ? tokens - fixedTokens() : 0 });
   logLine('compact_check', { session: session.id, tokens, measured: !!lastInput?.measured, trigger, ...(plan.ok ? { fold: plan.end - plan.start, foldTokens: plan.tokens } : { skip: plan.reason }) });
@@ -2903,7 +2903,7 @@ function freshSession(why) {
 const toolT = new Map(); // tool call id → start time, for the activity log
 const toolNames = new Map(); // tool call id → tool name (tool_call_end doesn't carry it)
 
-// Activity log: ~/Roamies/records/activity/YYYY-MM-DD.log, one line per event, kept 7 days. What Sidekick did and how it
+// Activity log: ~/Ladoa/records/activity/YYYY-MM-DD.log, one line per event, kept 7 days. What Sidekick did and how it
 // went (tools, steps, timings, errors), for working out what went wrong. Typed text is reduced to its length.
 const LOG_DIR = PLACES.activity;
 // Mission Control's new look (the owner's yes, 2026-12-09): Jarvis's track (track.mjs), kinds, times and counts only, in
@@ -2960,7 +2960,7 @@ process.on('uncaughtException', (e, origin) => {
   // A sync throw leaves state unknown; exit after the log line lands so the app restarts us cleanly.
   setTimeout(() => process.exit(1), 200);
 });
-// One line per request in ~/Roamies/records/usage.jsonl: token counts and timings only, never what was said.
+// One line per request in ~/Ladoa/records/usage.jsonl: token counts and timings only, never what was said.
 const USAGE_FILE = PLACES.usage;
 const usageToday = { day: '', requests: 0, tokens: 0 };
 // Local-only build (feature 32): the ledger, beside usage.jsonl: one line per request to any model, never its content.
@@ -3031,7 +3031,7 @@ const ownUse = (e) => { if (e.type === 'own_usage') for (const [model, tokens] o
 // Local-only build (feature 23, stage 3): the local model. The app's own tools by their real names, the open to-dos
 // and the calendar's blocks, today's daily note when asked, the yes/no bubble for a change the model chose (its
 // answer window, never kept when unanswered), and a ledger line for each call, "this Mac".
-// Stage 6: the model server, when it is Roamies' to start (local.start.python, at local.start.port): on first need,
+// Stage 6: the model server, when it is Ladoa's to start (local.start.python, at local.start.port): on first need,
 // asleep after local.start.sleepAfterMinutes, stopped at quit.
 const modelServer = createModelServer({
   settings: settingsNow, home: HOME,
@@ -3060,9 +3060,9 @@ const localRoute = createLocalRoute({
 // Round 3, item 3, step 4 (feature 46): Venice, by API key. Its key in the macOS Keychain (keychain.mjs), asked for only
 // while venice.use is true; its list of models in state.json; its requests through veniceroute.mjs, masked, without
 // private items, with their own history. The address is Venice's own (a stand-in on 127.0.0.1 only in the tests:
-// ROAMIES_TEST_VENICE, TEST_ONLY_ENV, compiled out of the bundle).
-const VENICE_BASE = (typeof ROAMIES_BUNDLED === 'undefined' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(process.env.ROAMIES_TEST_VENICE ?? '') && process.env.ROAMIES_TEST_VENICE) || VENICE_ORIGIN;
-const keychain = createKeychain({ hands: process.env.ROAMIES_HANDS || '' });
+// LADOA_TEST_VENICE, TEST_ONLY_ENV, compiled out of the bundle).
+const VENICE_BASE = (typeof LADOA_BUNDLED === 'undefined' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(process.env.LADOA_TEST_VENICE ?? '') && process.env.LADOA_TEST_VENICE) || VENICE_ORIGIN;
+const keychain = createKeychain({ hands: process.env.LADOA_HANDS || '' });
 const veniceUse = () => tryv(() => settingsNow().venice.use === true, false);
 let veniceKeySaved = null; // whether the Keychain holds a Venice key, once asked while venice.use is true (null: not asked)
 /** The Venice key from the Keychain, or null; only while venice.use is true. Never logged or kept. */
@@ -3137,7 +3137,7 @@ function localProcess(why) {
     if (modelServer.running) modelServer.stop(why);
   } catch { /* the settings or the state couldn't be read: it sleeps by itself as before */ }
 }
-/** What waking the local model costs now, in seconds, or 0 when it is awake or isn't Roamies' to start. */
+/** What waking the local model costs now, in seconds, or 0 when it is awake or isn't Ladoa's to start. */
 const wakeCost = () => { try { return modelServer.mine && !modelServer.running ? modelServer.wakeSeconds : 0; } catch { return 0; } };
 const announcer = createAnnouncer({ names: answerNames }); // addition (a): the lines name the model and where it runs
 /** "Lift the private mark from <title>": the private to-do or note of that title, by code, then a yes. */
@@ -3222,7 +3222,7 @@ async function localPrompt(text, byVoice, why, priv, note = null, namedOne = nul
     flow.settle(played);
   }
   if (learnedLocal && !ctl.signal.aborted) { const l = learnedLocal; setImmediate(() => offerShape(l)); }
-  // Turn 3 (the owner, 2026-12-03): open naming Mission Control ended the request; Roamies' own window opens, as the
+  // Turn 3 (the owner, 2026-12-03): open naming Mission Control ended the request; Ladoa's own window opens, as the
   // phrase opens it, never macOS's.
   if (!ctl.signal.aborted && localLast?.action === 'open_mission_control') setImmediate(() => { logLine('mission_phrase', { open: true, by: 'tool', route: 'local' }); send({ type: 'mission_show' }); });
   // Answer 9: Claude can't be reached and the day has turned: the local model writes part two, after the answer.
@@ -3426,7 +3426,7 @@ function warmUp() {
 // helper is missing, slow or denied. How long it may take and how long an early look-up stays good are settings
 // (limits.frontLookupMs, limits.frontReuseSeconds).
 async function whereFront() {
-  const helper = process.env.ROAMIES_HANDS || '';
+  const helper = process.env.LADOA_HANDS || '';
   if (!helper) return { line: '', app: '' };
   const r = await runHelper(helper.endsWith('.mjs') ? process.execPath : helper, helper.endsWith('.mjs') ? [helper, 'front'] : ['front'], { timeout: limitsFor(HOME).frontLookupMs });
   try { const f = JSON.parse(r.stdout.trim().split('\n').pop() || '{}'); return { line: frontLine(f, userName), app: String(f?.app ?? '') }; } catch { return { line: '', app: '' }; }
@@ -3640,7 +3640,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     const sent = mk ? maskMessage({ role: 'user', content }, mk, { use: maskUse }).content : content;
     if (mk) agentPlain.set(textKey(sent), content);
     const unText = mk?.stream(maskUse), unThink = mk?.stream(null); // the words back in the reply as it streams
-    // The owner, 2026-11-28 21:26 (claims.mjs): a sentence saying a to-do or the calendar was changed, that Roamies
+    // The owner, 2026-11-28 21:26 (claims.mjs): a sentence saying a to-do or the calendar was changed, that Ladoa
     // stood down or that Mission Control is open waits until a tool in this request has done it; never done, it is
     // replaced by the app's own line when the request ends.
     const claims = claimGateNow = createClaimGate({ emit: (t) => reply.push(t), titles: () => doneItems().map((i) => i.title), log: (kind, data) => logLine(kind, data), asked: text });
@@ -3688,7 +3688,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
           const args = Array.isArray(ids) ? ids.map((id, i) => { const p = parts?.find((x) => x.id === id); return p ? innerCall(p.name, p.args ?? p.arguments ?? {}, lookupRare).args : Array.isArray(e.toolCallArgs) && e.toolCallArgs.length === ids.length ? e.toolCallArgs[i] : null; }) : null;
           oneCall.turnEnd(ids, names, args); } // the tool calls this model call made (onecall.mjs); their tools, for one change per request
         use.calls++; use.in += u.inputTokens ?? 0; use.cacheRead += u.cacheRead ?? 0; use.cacheWrite += u.cacheWrite ?? 0; use.out += u.outputTokens ?? 0;
-        if (process.env.ROAMIES_USAGE) console.error(`[usage] in=${u.inputTokens ?? '?'} cacheRead=${u.cacheRead ?? 0} cacheWrite=${u.cacheWrite ?? 0} out=${u.outputTokens ?? '?'}`);
+        if (process.env.LADOA_USAGE) console.error(`[usage] in=${u.inputTokens ?? '?'} cacheRead=${u.cacheRead ?? 0} cacheWrite=${u.cacheWrite ?? 0} out=${u.outputTokens ?? '?'}`);
       }
       else if (e.type === 'thinking_delta') ui({ kind: 'agent', e: { type: 'thinking', text: unThink ? unThink.push(e.text) : e.text } });
       // The opening line's last sentence waits for more text before it's spoken; a tool call starting means none is
@@ -3711,7 +3711,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         askNow?.called.push(e.name); // the owner's second queue, item 5 (39a): a wording is learned only after one action tool and nothing else
         logLine('tool', { turn, id: e.toolCallId, name: e.name, args: argLengths(e.args ?? {}) }); // the owner, 2026-11-26: names and lengths only
         toolNames.set(e.toolCallId, e.name); watchdog.tool(e.name); // the watchdog: the tool running, by name
-        if (process.env.ROAMIES_USAGE) { toolT.set(e.toolCallId, Date.now()); console.error(`[tool] ${e.name} ${JSON.stringify(e.args ?? {}).slice(0, 160)}`); }
+        if (process.env.LADOA_USAGE) { toolT.set(e.toolCallId, Date.now()); console.error(`[tool] ${e.name} ${JSON.stringify(e.args ?? {}).slice(0, 160)}`); }
         ui({ kind: 'agent', e: { type: 'tool', id: e.toolCallId, anim: anim(e.name, e.args ?? {}) } });
         if (activity.start(e.toolCallId, e.name, e.args ?? {})) mission();
       } else if (e.type === 'tool_call_end') {
@@ -3721,7 +3721,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         claims.tool(toolNames.get(e.toolCallId) ?? '', !e.isError);
         logLine(e.isError ? 'tool_error' : 'tool_done', { turn, id: e.toolCallId, name: toolNames.get(e.toolCallId) ?? '', ms: e.durationMs, chars: resultLength(e.result) });
         if (e.isError && toolNames.get(e.toolCallId) !== 'plan_steps') trail.error(typeof e.result === 'string' ? e.result : '');
-        if (process.env.ROAMIES_USAGE) console.error(`[tool_end] ${e.isError ? 'ERROR' : 'ok'} ${Date.now() - (toolT.get(e.toolCallId) ?? Date.now())}ms ${String(typeof e.result === 'string' ? e.result : JSON.stringify(e.result ?? '')).replace(/\s+/g, ' ').slice(0, 160)}`);
+        if (process.env.LADOA_USAGE) console.error(`[tool_end] ${e.isError ? 'ERROR' : 'ok'} ${Date.now() - (toolT.get(e.toolCallId) ?? Date.now())}ms ${String(typeof e.result === 'string' ? e.result : JSON.stringify(e.result ?? '')).replace(/\s+/g, ' ').slice(0, 160)}`);
         ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolCallId, isError: e.isError } });
         if (agentRoute !== 'api' && oneCall.ends(e.toolCallId)) interruptQuietly(); // the owner's second queue, item 4: Claude's route ends here
       }
@@ -3960,7 +3960,7 @@ function onLoginStatus(m) {
     config.openAtLogin = true; saveConfig();
     if (!m.on) return send({ type: 'login_item', on: true });
   } else if (login.supported) { config.openAtLogin = login.on; saveConfig(); }
-  if (login.asked && m.approval) say('macOS wants your OK first: System Settings → General → Login Items, then switch Roamies on.', 'concerned');
+  if (login.asked && m.approval) say('macOS wants your OK first: System Settings → General → Login Items, then switch Ladoa on.', 'concerned');
   login.asked = false;
   menu(); if (onboarding) obState();
 }
@@ -4021,11 +4021,11 @@ async function saveDiagnostics() {
       version: VERSION, provider: PROVIDER, model: config.model, signedIn: signedIn ? [PROVIDER] : [],
       busy, sidecarUpMinutes: Math.round(process.uptime() / 6) / 10,
       voice: { on: VOICE_OK && moved().talkKeys, needsModel: NEEDS_MODEL, model: { status: voiceModel.status, error: voiceModel.error ?? undefined }, hotkeys: HOTKEYS_OK, keys: keys() },
-      replies: config.replies, canSpeak: speech.on, hands: hasHands(process.platform, process.env.ROAMIES_HANDS), handsPath: process.env.ROAMIES_HANDS ? 'set' : 'none',
+      replies: config.replies, canSpeak: speech.on, hands: hasHands(process.platform, process.env.LADOA_HANDS), handsPath: process.env.LADOA_HANDS ? 'set' : 'none',
       onboarded: config.onboarded, orbSize: orbSize(),
     };
     const sections = [
-      ['System', system], ['Roamies', app], ['Screens, tray, Mission Control, helpers and permissions (from the app)', shellOut],
+      ['System', system], ['Ladoa', app], ['Screens, tray, Mission Control, helpers and permissions (from the app)', shellOut],
       ...(audioText ? [['Audio devices (from the system)', audioText]] : []),
       ['Settings (secrets and names removed)', scrubConfig(config)],
       ['Agent log (records/sidecar.log)', await tail(PLACES.sidecarLog, 400_000)],
@@ -4033,12 +4033,12 @@ async function saveDiagnostics() {
       ['Setup guide log (records/guide.log)', await tail(PLACES.guideLog, 100_000)],
       ...(await activityLogs(LOG_DIR, 800_000)),
     ];
-    const file = path.join(await reportDir(HOME), reportName()); // round 3, item 4 (answer 6): ~/Roamies/reports
+    const file = path.join(await reportDir(HOME), reportName()); // round 3, item 4 (answer 6): ~/Ladoa/reports
     await fs.writeFile(file, buildReport({ version: VERSION, sections }), { mode: 0o600 });
     logLine('diagnostics', { bytes: (await fs.stat(file)).size });
     reveal(file);
     const where = path.basename(path.dirname(file)) || 'your home folder';
-    say(`Saved ${path.basename(file)} in ${where}. Attach it to an issue at github.com/KenKaiii/Roamies/issues, or send it to whoever is helping you.`, 'happy');
+    say(`Saved ${path.basename(file)} in ${where}. Send it to whoever is helping you.`, 'happy');
   } catch (e) {
     console.error('diagnostics', e);
     say(`I couldn't save the diagnostics file: ${String(e?.message ?? e).slice(0, 120)}`, 'concerned');
@@ -4114,7 +4114,7 @@ function menu() {
     { id: 'logs', label: 'Show Logs' },
     { id: 'diagnostics', label: 'Save Diagnostics…', enabled: !diagnosing },
     { sep: true },
-    { id: 'quit', label: 'Quit Roamies' },
+    { id: 'quit', label: 'Quit Ladoa' },
   ];
   send({ type: 'menu', items });
   mission();
@@ -4163,8 +4163,8 @@ function missionHandoffs(set, now) {
   for (const f of tryv(() => readdirSync(dir), []).filter((x) => x.startsWith(key) && x.endsWith('.jsonl')).sort().slice(-20)) {
     const lines = tryv(() => readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean), []);
     const first = tryv(() => JSON.parse(lines[0]), null), last = tryv(() => JSON.parse(lines.at(-1)), null);
-    if (first?.type !== 'roamies_handoff') continue;
-    out.push({ at: Date.parse(first.at), task: first.prompt, mode: first.mode, status: last?.type === 'roamies_result' ? `${last.status}${last.ms ? ` · ${Math.round(last.ms / 1000)} s` : ''}` : 'running', undo: first.undo ?? null, end: last?.type === 'roamies_result' && Number.isFinite(last.ms) ? Date.parse(first.at) + last.ms : null });
+    if (!isHandoffRow(first)) continue;
+    out.push({ at: Date.parse(first.at), task: first.prompt, mode: first.mode, status: isResultRow(last) ? `${last.status}${last.ms ? ` · ${Math.round(last.ms / 1000)} s` : ''}` : 'running', undo: first.undo ?? null, end: last?.type === 'ladoa_result' && Number.isFinite(last.ms) ? Date.parse(first.at) + last.ms : null });
   }
   return out;
 }
@@ -4220,7 +4220,7 @@ function missionSource() {
     pi: set ? { busy: pi.busy(), lastEnd: hands.filter((h) => Number.isFinite(h.end)).at(-1)?.end ?? null, today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
     settingsProblem: problem, missing: (set?.missing ?? []).filter((n) => !spokenFor(n)), // queue item 5: the moved ones are noted in their own box
-    unmoved: unmoved(HOME), moveCommand: MOVE_COMMAND, settingsDir: tildeOf(PLACES.settings), settingsFiles: settingsFilesNow(set), // round 3, item 4 (rule 7)
+    unmoved: unmoved(HOME), moveCommand: moveCommandOf(HOME), settingsDir: tildeOf(PLACES.settings), settingsFiles: settingsFilesNow(set), // round 3, item 4 (rule 7)
     settings: { rows: set ? [['Name and address', `${set.persona?.name ?? ''} · "${set.persona?.address ?? ''}"`], ['Home on screen', String(config.home ?? 'bottom left').replace('-', ' ')], ['Working day', workingDay(set.calendar), true], ['Speaks unasked', `${set.speaking?.perHour} an hour`], ['File contents', String(set.fileContents ?? '')], ['Never looked at', `${set.neverLook?.length ?? 0} apps`], ['Sandbox', set.sandbox !== false ? 'on' : 'off'], ['Mission Control refresh', `every ${lim.missionRefreshSeconds} s`, true]] : [] },
     switches: switches(),
     keys: [['Talk', `hold ${talkSymbols()}`], ['Stand down', standSettings().shortcut ?? ''], ['Mission Control', 'the tray icon, or say "bring up Mission Control"'], ['Close it', 'Esc']],
@@ -4254,7 +4254,7 @@ function trackNow(set, now) {
   } : { now, reminders, settingsProblem: true });
   return { done, coming: next, line: trackLine(done, next) };
 }
-/** The local model for Mission Control, from the settings and the server Roamies starts; never by asking it. */
+/** The local model for Mission Control, from the settings and the server Ladoa starts; never by asking it. */
 function missionLocal(set) {
   const l = set?.local, address = l ? localAddress(l.address) ?? '' : '';
   const own = !!(address && l.start?.python && address === `http://127.0.0.1:${l.start.port}/v1`);
@@ -4299,7 +4299,7 @@ function settingsFilesNow(set) {
     return { key, about: FILE_ABOUT[key], state, there, problem: !!bad || f?.state === 'problem' };
   });
 }
-/** Roamies' own files, by name only, through safety.mjs (checkOwnOpen). */
+/** Ladoa's own files, by name only, through safety.mjs (checkOwnOpen). */
 function missionOpenFile(id) {
   const set = tryv(() => settingsNow(), null), day = new Date(), ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
   const expected = { ...Object.fromEntries(Object.keys(SETTINGS_FILES).flatMap((k) => [[`settings-${k}`, settingsFileOf(k, HOME)], [`reference-${k}`, path.join(referenceFile(HOME), `${k}.json`)]])), reference: referenceFile(HOME), logs: LOG_DIR, records: PLACES.piRecords, 'local-only': LOCAL_ONLY_DOC, daily: set?.vault ? path.join(set.vault, set.dailyFolder ?? 'Daily', `${ymd}.md`) : '' };
@@ -4366,13 +4366,13 @@ function onVoice(m) {
   // window and a spoken request, so that it is ready by the time the reply is.
   if (m.type === 'voice_state' && m.state === 'listening') kokoro.wake(m.window != null ? 'answer window' : 'talk key');
   else if (m.type === 'voice' && m.text?.trim()) { kokoro.wake('spoken request'); timing.heard(); } // feature 23, stage 5: the words have arrived
-  if (m.type === 'voice_state') { voiceState = String(m.state ?? 'idle'); ownMicAt = Date.now(); } // Local-only build: sync lines wait while the owner talks (calQuiet); feature 31: Roamies' own listening is not a call
+  if (m.type === 'voice_state') { voiceState = String(m.state ?? 'idle'); ownMicAt = Date.now(); } // Local-only build: sync lines wait while the owner talks (calQuiet); feature 31: Ladoa's own listening is not a call
   // Local-only build (feature 22): m.window is the answer window the helper's session belongs to (none: a key press).
   if (m.type === 'voice_state') flow.voice(voiceState, m.window ?? null);
   if (m.type === 'voice_state' && m.state === 'processing') timing.speechEnd(); // feature 23, stage 5
   if (m.type === 'voice_state' && m.state === 'listening' && m.window != null) { /* the answer window's own listening: nothing is interrupted, and no bubble is told that someone is talking */ }
   else if (m.type === 'voice_state' && m.state === 'listening') {
-    if (pi.listening() || answers.listening()) speech.hush(); // local-only build: a Send bubble or a yes/no bubble is open; talking answers it instead of cancelling the request. hush, not stop: what is playing stops, but the reply's voice stays usable, so what Roamies says after the answer is spoken
+    if (pi.listening() || answers.listening()) speech.hush(); // local-only build: a Send bubble or a yes/no bubble is open; talking answers it instead of cancelling the request. hush, not stop: what is playing stops, but the reply's voice stays usable, so what Ladoa says after the answer is spoken
     else { interruptQuietly(); speech.stop(); warmUp(); } // talking over it stops it
   }
   else if (m.type === 'voice_state' && m.state === 'processing') frontSoon = { at: Date.now(), p: whereFront() }; // Local-only build: whereFront, not whereNow
@@ -4388,7 +4388,7 @@ function onVoice(m) {
     if (m.code === 'model_missing') startVoiceDownload();
     else if (m.code === 'permission') {
       const what = m.what === 'speech' ? 'speech recognition' : 'the microphone';
-      aloud(`I need access to ${what} to hear you. Turn on Roamies in the Privacy settings I just opened.`, 'concerned');
+      aloud(`I need access to ${what} to hear you. Turn on Ladoa in the Privacy settings I just opened.`, 'concerned');
       openUrl(`x-apple.systempreferences:com.apple.preference.security?${PRIVACY[m.what] ?? 'Privacy'}`);
     } else if (m.code === 'no_input') {
       aloud(micTrouble(process.platform, m.reason, m.message), 'concerned');
@@ -4403,7 +4403,7 @@ function onVoice(m) {
 
 const overlays = () => send({ type: 'overlays', ids: ['sidekick'] });
 
-// What a second launch asked for (roamies --list | --talk | --ask).
+// What a second launch asked for (ladoa --list | --talk | --ask).
 async function onCli(action) {
   logLine('cli', { action });
   if (action === 'list') return showList({ seconds: 20, toggle: true });
@@ -4420,7 +4420,7 @@ let shellId = 0;
 function shellCall(msg, timeout = 90_000) {
   const id = ++shellId;
   return new Promise((resolve) => {
-    const t = setTimeout(() => { shellCalls.delete(id); resolve({ ok: false, error: 'Roamies didn\'t answer in time.' }); }, timeout);
+    const t = setTimeout(() => { shellCalls.delete(id); resolve({ ok: false, error: 'Ladoa didn\'t answer in time.' }); }, timeout);
     shellCalls.set(id, (m) => { clearTimeout(t); resolve(m); });
     send({ ...msg, id });
   });
@@ -4431,7 +4431,7 @@ function shellAnswer(m) {
 }
 
 // Type to ask: a text field beside the cursor (bar: the overlay's ask-bar.js), from the Ask button, the tray,
-// roamies --ask, or a tap of the typing shortcut. That tap opens it, or closes it when it's open, and what's sent
+// ladoa --ask, or a tap of the typing shortcut. That tap opens it, or closes it when it's open, and what's sent
 // from it interrupts a reply that's still running, as talking over it does.
 let barAsk = null;
 async function typeToAsk({ interrupt = false } = {}) {
@@ -4671,7 +4671,7 @@ function shortcutTaken(m) {
   ob({ kind: 'keys', keys: keys(), error: `Another app already uses ${keyWords(accel)}. Change "${name}" in ${settingFile(name)}.` });
   if (takenSaid.has(`${name}=${accel}`)) return;
   takenSaid.add(`${name}=${accel}`);
-  unasked({ kind: 'notice', text: `I couldn't set ${keyWords(accel)} for ${name}: another app or another Roamies shortcut has it. Change "${name}" in ${settingFile(name)}.`, mood: 'concerned' });
+  unasked({ kind: 'notice', text: `I couldn't set ${keyWords(accel)} for ${name}: another app or another Ladoa shortcut has it. Change "${name}" in ${settingFile(name)}.`, mood: 'concerned' });
 }
 /** Feature 42: a shortcut another app holds, for the self-check's list (said by shortcutTaken or standKeyNotice). */
 function shortcutNoted(m) {
@@ -4774,7 +4774,7 @@ function shellMessage(m) {
   else if (m.type === 'copy_bind' && Object.hasOwn(BIND, String(m.which))) shellCall({ type: 'clipboard', text: BIND[m.which] }).then((r) => send({ type: 'onboard', msg: { kind: 'copied', which: String(m.which), ok: !!r?.ok } }));
   // The shell's answers to what tools asked of it (Linux screenshots and copying).
   else if (m.type === 'screenshot_done' || m.type === 'clipboard_done') shellAnswer(m);
-  // A second launch with a flag (roamies --talk and friends, bound to keys on Wayland); --summon and --panel (Mission Control) the shell does itself.
+  // A second launch with a flag (ladoa --talk and friends, bound to keys on Wayland); --summon and --panel (Mission Control) the shell does itself.
   else if (m.type === 'cli') onCli(String(m.action ?? '')).catch((e) => console.error('cli', e));
   else if (m.type === 'login_item_status') onLoginStatus(m);
 }
@@ -4796,7 +4796,7 @@ let retired = (async () => {
   await refreshAuth();
   ensureModel();
   if (leftProvider) {
-    leftNote = config.model ? `Roamies works with ${LABEL} only now, so I've switched to ${getModel(config.model)?.name ?? config.model}.` : `Roamies works with ${LABEL} only now. Sign in with Claude in ${SIGN_IN_AT}.`;
+    leftNote = config.model ? `Ladoa works with ${LABEL} only now, so I've switched to ${getModel(config.model)?.name ?? config.model}.` : `Ladoa works with ${LABEL} only now. Sign in with Claude in ${SIGN_IN_AT}.`;
     logLine('model_reset', { signedIn });
   }
   return notes;
@@ -4807,7 +4807,7 @@ if (config.onboarded) warmUp();
 // Due commitments turn into a nudge, but only when Sidekick isn't mid-conversation.
 // Local-only build (2026-11-19): the nudge is worded by code from a fixed pattern (nudgeLine, calendar.mjs: "<title>
 // is due at <time>."), shown and spoken. Nothing about it is sent to the model: no request is made. It is the same
-// for a to-do the owner gave Roamies and for one that came from Super Productivity. It waits while a reply is being
+// for a to-do the owner gave Ladoa and for one that came from Super Productivity. It waits while a reply is being
 // made or spoken or the owner is talking.
 async function remindTick() {
   if (busy || queued || loggingIn || onboarding || voiceState !== 'idle' || Date.now() < lineUntil || stood?.on()) { reminderRetry(); return; } // feature 33: given late, never dropped
@@ -4867,12 +4867,12 @@ function stuckRestart(request, seconds) {
 // The network guard (netguard.mjs): each refused connection logged with its route, host and port (never a path), and
 // said once per run. A setting named by an ALLOWED entry (feature 46) counts as on only when it is true.
 let netSaid = false;
-/* global ROAMIES_BUNDLED */
+/* global LADOA_BUNDLED */
 /** Test-only (TEST_ONLY_ENV; compiled out of the bundle): {type:'net_try'} makes one connection to this host, on 443. */
-const NET_TRY = (typeof ROAMIES_BUNDLED === 'undefined' && process.env.ROAMIES_NET_TRY) || '';
+const NET_TRY = (typeof LADOA_BUNDLED === 'undefined' && process.env.LADOA_NET_TRY) || '';
 /** Test-only (TEST_ONLY_ENV; compiled out of the bundle): {type:'test_stuck', how:'loop'} blocks the event loop for
  *  good (the heartbeat stops); how:'lose' makes the next request throw after the page was told it started. */
-const TEST_STUCK = (typeof ROAMIES_BUNDLED === 'undefined' && process.env.ROAMIES_TEST_STUCK) || '';
+const TEST_STUCK = (typeof LADOA_BUNDLED === 'undefined' && process.env.LADOA_TEST_STUCK) || '';
 let testLose = false;
 function testStuck(how) {
   if (how === 'lose') testLose = true;
@@ -4884,7 +4884,7 @@ netguard.configure({
   events: (ev) => {
     if (ev.kind === 'seen') { logLine('net_seen', { via: ev.via, route: ev.route, ...(ev.path ? { path: true } : { host: ev.host, port: ev.port ?? null }) }); return; }
     logLine('net_refused', { route: ev.route, host: ev.host, port: ev.port });
-    if (!netSaid) { netSaid = true; unasked({ kind: 'notice', text: `I stopped a connection to ${ev.host} that Roamies isn't allowed to make. Nothing was sent.`, mood: 'concerned' }); }
+    if (!netSaid) { netSaid = true; unasked({ kind: 'notice', text: `I stopped a connection to ${ev.host} that Ladoa isn't allowed to make. Nothing was sent.`, mood: 'concerned' }); }
   },
 });
 send({ type: 'login_item' });
@@ -4928,7 +4928,7 @@ function plainBriefing(b, given) {
   }).catch((e) => console.error('briefing', e)).finally(() => { briefingWaiting = false; if (--queued === 0) maybeCompact(); });
   return running;
 }
-// Local-only build: the briefings set up in ~/Roamies/settings/day.json ("briefings"). Checked once a minute;
+// Local-only build: the briefings set up in ~/Ladoa/settings/day.json ("briefings"). Checked once a minute;
 // given when nothing else is going on, once a day each.
 setInterval(() => {
   if (trouble()) { skipped('briefing'); return; } // the owner, 2026-11-28
@@ -5013,7 +5013,7 @@ setInterval(() => { try { if (stood.turned()) standUp('day'); } catch (e) { fail
 // gives the line once, as a notice, and one that can again, when he was told it couldn't, says so. A save that
 // leaves it usable says nothing. No restart, and no request.
 const SETTINGS_WATCH_MS = 2000;
-// Round 3, item 4: the 8 files in ~/Roamies/settings, each looked at the same way.
+// Round 3, item 4: the 8 files in ~/Ladoa/settings, each looked at the same way.
 const settingsStamp = () => Object.keys(SETTINGS_FILES).map((k) => { try { const st = statSync(settingsFileOf(k, HOME)); return `${st.ino}:${st.size}:${st.mtimeMs}`; } catch (e) { return `none:${e?.code ?? ''}`; } }).join('|');
 let settingsSeen = settingsStamp();
 let veniceWas = veniceUse();

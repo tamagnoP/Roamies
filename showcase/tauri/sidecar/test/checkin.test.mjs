@@ -13,8 +13,8 @@ import { loadSettings, readState } from '../pi.mjs';
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'checkin-home-')));
-const dir = path.join(home, 'Roamies', 'state'), settingsFile = settingsFileOf(home, 'models');
-const vault = path.join(home, 'Roamies', 'vault');
+const dir = path.join(home, 'Ladoa', 'state'), settingsFile = settingsFileOf(home, 'models');
+const vault = path.join(home, 'Ladoa', 'vault');
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
 let clock = at(26, 8);
 loadSettings(home);

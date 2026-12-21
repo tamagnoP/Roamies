@@ -57,7 +57,7 @@ async function standIn() {
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'handover-code-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const anthropic = await standIn();
 const P = runPlaces(home), dir = P.state, sideDir = P.records;
 fs.mkdirSync(P.conversations, { recursive: true }); fs.mkdirSync(P.piRecords, { recursive: true });
@@ -74,7 +74,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   const s = newSession('anthropic', 'claude-haiku-5-5'), old = ${clock.now()} - 2 * 864e5;
   s.startedAt = old; s.lastActiveAt = old;
   s.messages = [{ role: 'user', content: 'The poster goes to print on Monday.' }, { role: 'assistant', content: [{ type: 'text', text: 'Noted.' }] }];
-  fs.writeFileSync(path.join(os.homedir(), 'Roamies', 'conversations', s.id + '.json'), JSON.stringify(s));
+  fs.writeFileSync(path.join(os.homedir(), 'Ladoa', 'conversations', s.id + '.json'), JSON.stringify(s));
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
 fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [] }));

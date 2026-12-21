@@ -1,5 +1,5 @@
 // Feature 34's run test on Claude's route (test/mask-cc-run.test.mjs): a stand-in for the claude program, loaded by the
-// sidecar through ROAMIES_FAKE_CLAUDE in place of the SDK's query(). Like the program it gets the instructions, our
+// sidecar through LADOA_FAKE_CLAUDE in place of the SDK's query(). Like the program it gets the instructions, our
 // tools over the MCP bridge, the request (with the earlier conversation when a session starts fresh) and the tool
 // results; and like the program it keeps a transcript of each session under CLAUDE_CONFIG_DIR/projects/. Each run is
 // also written to FAKE_CLAUDE_RECORD, one JSON line. Nothing reaches a network. FAKE_CLAUDE_EARLY=1 (ledger-cc-run): a

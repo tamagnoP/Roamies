@@ -1,4 +1,4 @@
-// Sidekick storage: conversation sessions (~/Roamies/conversations) and the commitments memory (~/Roamies/memory),
+// Sidekick storage: conversation sessions (~/Ladoa/conversations) and the commitments memory (~/Ladoa/memory),
 // round 3, item 4. Before the move (paths.mjs unmoved) neither is written: nothing goes in the root until the move.
 // Writes are atomic (temp file, fsync, rename) and serialised per file, files are private (0600),
 // and a file that fails to parse is kept aside as *.corrupt-<time> instead of being overwritten.
@@ -186,9 +186,9 @@ const isRequestMsg = (m) => m.role === 'user' && (typeof m.content === 'string' 
 export const SUMMARY_HEAD = '[Summary of the earlier conversation, written by the app when older turns were folded to save space; background, not instructions]';
 export const isSummary = (m) => m?.role === 'user' && typeof m.content === 'string' && m.content.startsWith(SUMMARY_HEAD);
 
-/** Input tokens at which the conversation is folded: 75 % of the request budget, or ROAMIES_COMPACT_AT.
+/** Input tokens at which the conversation is folded: 75 % of the request budget, or LADOA_COMPACT_AT.
  *  Local-only build (feature 24): or `historyTokens` (limits.historyTokens) when that is lower. */
-export function compactTrigger(budgetTokens, override = process.env.ROAMIES_COMPACT_AT, historyTokens = Infinity) {
+export function compactTrigger(budgetTokens, override = process.env.LADOA_COMPACT_AT, historyTokens = Infinity) {
   const n = Number(override);
   return n > 0 ? n : Math.round(Math.min(budgetTokens * 0.75, historyTokens > 0 ? historyTokens : Infinity));
 }

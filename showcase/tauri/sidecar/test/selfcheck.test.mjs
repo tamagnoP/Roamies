@@ -37,9 +37,9 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   for (const p of all) { const w = words(p); assert.ok(w.short && w.line && w.shown, p.kind); assert.ok(!/undefined|null|NaN/.test(w.shown), p.kind); }
   assert.equal(words({ kind: 'superProductivity' }).line, "Super Productivity isn't running, so the plan can't sync. Opening it puts that right.");
   assert.equal(words({ kind: 'signIn' }).line, "Claude's sign-in has expired, so Claude can't answer. Sign In… in the icon's menu renews it.");
-  assert.equal(words({ kind: 'voiceHelper' }).line, "The voice helper has stopped, so I can't hear you. Quitting and reopening Roamies starts it again.");
-  assert.equal(words({ kind: 'screen' }).line, "Screen Recording is no longer allowed for Roamies, so I can't see the screen. In System Settings, Privacy & Security, Screen Recording: switch Roamies off and on again.");
-  assert.equal(words(all[9]).line, 'Another app holds Control-Option-S, so showing Roamies by key doesn\'t work. Change "shortcuts.show" in settings/listening.json.');
+  assert.equal(words({ kind: 'voiceHelper' }).line, "The voice helper has stopped, so I can't hear you. Quitting and reopening Ladoa starts it again.");
+  assert.equal(words({ kind: 'screen' }).line, "Screen Recording is no longer allowed for Ladoa, so I can't see the screen. In System Settings, Privacy & Security, Screen Recording: switch Ladoa off and on again.");
+  assert.equal(words(all[9]).line, 'Another app holds Control-Option-S, so showing Ladoa by key doesn\'t work. Change "shortcuts.show" in settings/listening.json.');
   const v = words(all[10]);
   assert.equal(v.line, "The vault isn't where it was, so notes can't be read or written there. Put it back, or change \"vault\" in settings/day.json.");
   assert.ok(!v.line.includes('/Users') && v.shown.endsWith('(/Users/me/Documents/roamies-vault)'), 'the path shown, not said');
@@ -102,10 +102,10 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   const c = mk('/v'); assert.deepEqual(c.check('timer'), []);
   there.delete('/v'); assert.deepEqual(c.check('timer').map((p) => p.kind), ['vault'], 'the folder gone');
   there.add('/v'); there.add('/v/Notes'); assert.deepEqual(c.check('timer'), []); assert.equal(state.seen.daily, '/v/Notes', 'the dailyFolder setting decides the folder');
-  there.delete('/v/Notes'); assert.deepEqual(c.check('timer').map((p) => p.kind), ['vault'], 'the folder there, what Roamies wrote in it gone');
+  there.delete('/v/Notes'); assert.deepEqual(c.check('timer').map((p) => p.kind), ['vault'], 'the folder there, what Ladoa wrote in it gone');
   there.add('/v/Notes'); notes = ['2026-11-29.md']; assert.deepEqual(c.check('timer').map((p) => p.kind), ['vault'], 'made anew with today\'s note only: gone');
   t += 864e5; notes = ['2026-11-29.md', '2026-11-30.md'];
-  assert.deepEqual(c.check('timer'), [], 'known limit: the next day, the note Roamies wrote the day before in the folder made anew counts');
+  assert.deepEqual(c.check('timer'), [], 'known limit: the next day, the note Ladoa wrote the day before in the folder made anew counts');
 }
 
 // permissions once given; the log has kinds and counts only
@@ -133,7 +133,7 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
   notes.set('/home/v/Daily', ['2026-11-28.md', '2026-11-29.md']); assert.deepEqual(c.check('timer'), []);
   assert.equal(state.seen.daily, '/home/v/Daily', 'a daily note from before today seen: the folder counts from now');
   // a folder gone that was there; the disk low; Super Productivity closed: one item, three kinds
-  notes.set('/home/v/Daily', ['2026-11-29.md']); free = 3 * GB; // the vault renamed; Roamies made it again with today's note: the earlier notes are gone
+  notes.set('/home/v/Daily', ['2026-11-29.md']); free = 3 * GB; // the vault renamed; Ladoa made it again with today's note: the earlier notes are gone
   cal = { linked: true, closed: true };
   t += 15 * 60_000;
   assert.deepEqual(c.check('timer').map((p) => p.kind), ['superProductivity', 'vault', 'disk']);

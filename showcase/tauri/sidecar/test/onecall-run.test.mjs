@@ -70,7 +70,7 @@ async function standIn() {
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'onecall-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const anthropic = await standIn();
 const P = runPlaces(home), dir = P.state, sideDir = P.records;
 fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(P.piRecords, { recursive: true });
@@ -88,7 +88,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
 // pi's records: one hand-off yesterday, one today, both finished
 const day = (plus) => clock.dayKey(clock.now(), plus);
-for (const [plus, name] of [[-1, '_101500'], [0, '_000100']]) fs.writeFileSync(path.join(P.piRecords, `${day(plus)}${name}.jsonl`), `${JSON.stringify({ type: 'roamies_handoff', mode: 'read', prompt: 'Look at the data.' })}\n${JSON.stringify({ type: 'roamies_result', status: 'done' })}\n`);
+for (const [plus, name] of [[-1, '_101500'], [0, '_000100']]) fs.writeFileSync(path.join(P.piRecords, `${day(plus)}${name}.jsonl`), `${JSON.stringify({ type: 'ladoa_handoff', mode: 'read', prompt: 'Look at the data.' })}\n${JSON.stringify({ type: 'ladoa_result', status: 'done' })}\n`);
 const memFile = P.memoryFile;
 fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [
   { id: 'c_open', text: 'Grant slides', due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' },

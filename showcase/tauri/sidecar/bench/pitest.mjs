@@ -6,13 +6,13 @@ import path from 'node:path';
 import { createPi } from '../pi.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pitest-')));
-const proj = path.join(home, 'Documents', 'proj'), dir = path.join(home, 'Roamies', 'state'), tools = path.join(home, 'mytools');
+const proj = path.join(home, 'Documents', 'proj'), dir = path.join(home, 'Ladoa', 'state'), tools = path.join(home, 'mytools');
 for (const d of [proj, dir, tools]) fs.mkdirSync(d, { recursive: true });
 const fake = path.join(tools, 'pi');
 fs.writeFileSync(fake, `#!/bin/sh
 # the last argument is the prompt: finish | hang | deaf, or real-finish | real-hang: the child is started the way the
 # real pi's bash tool starts a command (detached: a session and process group of its own), and outlives that tool call.
-# With -e (Roamies' extension, leftovers.mjs) the stand-in does what pi with it does: "ready" in the record, and the
+# With -e (Ladoa's extension, leftovers.mjs) the stand-in does what pi with it does: "ready" in the record, and the
 # command's shell appends its pid and the time before it starts anything.
 prev=""; ext=""; for a in "$@"; do p="$a"; [ "$prev" = "-e" ] && ext="$a"; prev="$a"; done
 rec=""; [ -n "$ext" ] && rec=$(/usr/bin/sed -n 's/^const RECORD = "\\(.*\\)";$/\\1/p' "$ext") && echo ready >> "$rec"

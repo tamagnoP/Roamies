@@ -1,4 +1,4 @@
-// The orb: Roamies' one look (feature 21, part a). The owner's design of 2026-11-17 (the "Roamies orb instrument"
+// The orb: Ladoa's one look (feature 21, part a). The owner's design of 2026-11-17 (the "Ladoa orb instrument"
 // prototype) and DESIGN-SPEC.md: an instrument on its own dark disc, where every line is a readout. From the outside
 // in: the working day as a dial (calendar.dayStart to calendar.dayEnd, the day's blocks as arcs, a line for now), the
 // particle ring, and the centre, which shows the state by its shape:
@@ -9,9 +9,9 @@
 // Still at rest: a state that doesn't move is drawn once and the frame loop stops (core.js). The moving states are
 // drawn at most 30 times a second. At rest the dial is drawn again every five minutes and when a block starts or
 // ends, nothing in between. With Reduce Motion each state is drawn once and holds still.
-// Roamie.orbKit(o) returns a roamie definition with the same parts the agent layer (agent.js) and core.js use.
+// Ladoa.orbKit(o) returns a ladoa definition with the same parts the agent layer (agent.js) and core.js use.
 (() => {
-  const R = window.Roamie;
+  const R = window.Ladoa;
   const { clamp } = R;
   const TAU = Math.PI * 2, TOP = -Math.PI / 2;
   // The owner's values (2026-11-17). Fixed in code: only the size on screen is a setting (orb.size, in points).

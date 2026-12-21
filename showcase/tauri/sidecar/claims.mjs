@@ -1,6 +1,6 @@
 // The owner, 2026-11-28 21:26 (brought forward from feature 39): on Claude's route, a sentence of the reply that says
-// something was done to a to-do or the calendar (done, dropped, removed, cleared, moved, in Roamies or in Super
-// Productivity), that Roamies has stood down, or that Mission Control is open or coming up, is shown and said only once
+// something was done to a to-do or the calendar (done, dropped, removed, cleared, moved, in Ladoa or in Super
+// Productivity), that Ladoa has stood down, or that Mission Control is open or coming up, is shown and said only once
 // a tool in that request has done it. Until then the sentence is held; when the request ends with nothing done, it is
 // replaced by a line worded here. Every other sentence goes through as it comes, a sentence at a time (the voice
 // already speaks a sentence at a time). Pure: no I/O; the caller hands over the text and the tools' results.

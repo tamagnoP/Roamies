@@ -1,4 +1,4 @@
-// Runs in the sidecar's place inside the real app (the shell starts it through ROAMIES_NODE): it starts the real,
+// Runs in the sidecar's place inside the real app (the shell starts it through LADOA_NODE): it starts the real,
 // bundled sidecar in a throwaway home folder with the stand-in model, passes everything between it and the shell
 // unchanged, makes the scripted requests, and measures. Settings come in MEASURE_* variables.
 import { spawn, execFileSync } from 'node:child_process';
@@ -27,8 +27,8 @@ const model = await startModel({ onRequest: (r) => requests.push({ t: secs(), ..
 const home = os.homedir(); // the throwaway one: the app was started with HOME set to it
 if (!home.startsWith('/tmp/lean/') && !home.startsWith('/private/tmp/lean/')) { log('not a throwaway home'); process.exit(1); }
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true });
-fs.mkdirSync(path.join(home, 'Roamies', 'state'), { recursive: true }); // round 3, item 4: the one root
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: process.env.ROAMIES_VERSION, ROAMIES_HANDS: '' };
+fs.mkdirSync(path.join(home, 'Ladoa', 'state'), { recursive: true }); // round 3, item 4: the one root
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', LADOA_VERSION: process.env.LADOA_VERSION, LADOA_HANDS: '' };
 execFileSync('/opt/homebrew/bin/node', ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
@@ -41,9 +41,9 @@ execFileSync('/opt/homebrew/bin/node', ['--input-type=module', '-e', `
   if (${Number(process.env.MEASURE_PAGE_REBUILD_MINUTES ?? -1)} >= 0) d.limits.pageRebuildQuietMinutes = ${Number(process.env.MEASURE_PAGE_REBUILD_MINUTES ?? -1)};
   writeSettings(os.homedir(), d);
 `], { cwd: REPO_SIDECAR, env, stdio: 'ignore' });
-fs.writeFileSync(path.join(home, 'Roamies', 'state', 'app.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: true, allowActions: false, voice: true, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: process.env.MEASURE_LOOK || 'jarvis', introDone: true, replies: mode === 'kokoro' || mode === 'system' ? 'voice' : 'text' }));
+fs.writeFileSync(path.join(home, 'Ladoa', 'state', 'app.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: true, allowActions: false, voice: true, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: process.env.MEASURE_LOOK || 'jarvis', introDone: true, replies: mode === 'kokoro' || mode === 'system' ? 'voice' : 'text' }));
 
-// the bundle ignores ROAMIES_SP_PORT: test/nospport.mjs, loaded first, refuses its connections to 127.0.0.1:3876 (the owner, 2026-12-02)
+// the bundle ignores LADOA_SP_PORT: test/nospport.mjs, loaded first, refuses its connections to 127.0.0.1:3876 (the owner, 2026-12-02)
 const sidecar = spawn(NODE, ['--import', path.join(REPO_SIDECAR, 'test', 'nospport.mjs'), script], { cwd: path.dirname(script), env, stdio: ['pipe', 'pipe', 'ignore'] });
 const sent = []; const kinds = {}; let audio = 0, replyEnds = 0;
 const tape = fs.createWriteStream(path.join(OUT, `${name}.tape.jsonl`));

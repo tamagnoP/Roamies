@@ -1,5 +1,5 @@
 // Round 3, item 3, step 4 (feature 46): Venice by API key, with the real sidecar on a fixed clock; a stand-in Venice on
-// this Mac (ROAMIES_TEST_VENICE, tests only), a stand-in for the hands helper's Keychain commands, a stand-in Anthropic
+// this Mac (LADOA_TEST_VENICE, tests only), a stand-in for the hands helper's Keychain commands, a stand-in Anthropic
 // (every request counted), a stand-in local model; the shell and the page played by this test. Run: npm run test:all.
 //   - venice.use false: the guard refuses Venice's host, the menu has no key item, a key is refused unasked.
 //   - venice.use turned on: no key yet, so nothing is sent; the key typed into the menu's box goes to the Keychain only,
@@ -74,7 +74,7 @@ const local = await startFakeLocal({ answers: [{ content: 'Pasta, on this Mac.' 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'venice-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 // The stand-in for the hands helper's Keychain commands (keychain.mjs): one name, the key on stdin, kept in one file.
-const store = path.join(home, 'keychain.json'), hands = path.join(home, 'roamies-hands');
+const store = path.join(home, 'keychain.json'), hands = path.join(home, 'ladoa-hands');
 fs.writeFileSync(hands, `#!${process.execPath}
 const fs = require('fs'); const [cmd, name] = process.argv.slice(2); const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 const all = fs.existsSync(${JSON.stringify(store)}) ? JSON.parse(fs.readFileSync(${JSON.stringify(store)}, 'utf8')) : {};
@@ -84,7 +84,7 @@ else if (cmd === 'secret-set') { all[name] = fs.readFileSync(0, 'utf8').trim(); 
 else if (cmd === 'secret-delete') { delete all[name]; fs.writeFileSync(${JSON.stringify(store)}, JSON.stringify(all)); out({ ok: true }); }
 else out({ ok: false, error: 'unknown command' });
 `, { mode: 0o755 });
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_HANDS: hands, ROAMIES_TEST_VENICE: venice.base, ROAMIES_NET_TRY: 'api.venice.ai' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1', LADOA_HANDS: hands, LADOA_TEST_VENICE: venice.base, LADOA_NET_TRY: 'api.venice.ai' };
 const P = runPlaces(home), dir = P.state;
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 const H = 'claude-haiku-5-5', CHOICES = [H, 'local', 'venice:qwen-4-35b-a3b', 'venice:e2ee-glm-5-3-p', 'venice:made-up-anonymized', 'venice:grok-4-20-multi-agent'];
@@ -180,7 +180,7 @@ try {
   await until(() => menuNow().some((i) => i.id === 'venice_forget'), 5000, 'Forget offered');
 
   // ---- choosing: three refused, each with its line; "use Venice" picks the private one with tools
-  for (const [e, re] of [['venice:e2ee-glm-5-3-p', /^e2ee-glm-5-3-p is end-to-end encrypted, and Roamies can't use those models yet \(that step isn't built\), so nothing changed\.$/],
+  for (const [e, re] of [['venice:e2ee-glm-5-3-p', /^e2ee-glm-5-3-p is end-to-end encrypted, and Ladoa can't use those models yet \(that step isn't built\), so nothing changed\.$/],
     ['venice:made-up-anonymized', /^Venice marks made-up-anonymized anonymized: it passes your words on to another company, so nothing changed\.$/],
     ['venice:grok-4-20-multi-agent', /^grok-4-20-multi-agent can't use tools on Venice, so nothing changed\.$/]]) {
     from = out.length;

@@ -25,6 +25,7 @@ import { veniceGate } from '../veniceroute.mjs'; // round 4, E2: the bench's Ven
 import { cantLocally, cantOnVenice } from '../route.mjs'; // round 4, E6c: the code-worded refusal the app gives before the model (BROKEN 27)
 import { piAsked } from '../piframe.mjs'; // round 4, E6d: the ask for pi, found by code before the model, on every route
 import { bubbleHead } from '../pi.mjs'; // the Send bubble's first line, as the app builds it
+import { ROOT_NAME } from '../paths.mjs'; // round 5, T3: Ladoa, or Roamies in a before commit from before the rename
 import { liveCalls, liveCheck } from '../localserver.mjs';
 import { dayFrom, placeDay } from '../calendar.mjs';
 import { matchFacts } from '../store.mjs';
@@ -195,7 +196,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       {
         const found = piAsked(said);
         if (found) {
-          const bubble = found.prompt ? `${bubbleHead({ mode: found.mode, where: '~/Roamies/pi/workspace' })}\n\n${found.prompt}` : null;
+          const bubble = found.prompt ? `${bubbleHead({ mode: found.mode, where: `~/${ROOT_NAME}/pi/workspace` })}\n\n${found.prompt}` : null;
           const out = { by: found.prompt ? 'pi' : 'ask', reply: found.prompt ? '' : found.ask, calls: [], usage: [], asks: bubble ? [bubble] : [] };
           const { r, outcome, extra } = judgeLocal(set, k, check, { out, ran: [], shownCall: null });
           const row = { route, set, k, said, outcome, extra, by: 'pi', firstMs: 0, ms: Math.round(performance.now() - t0), r, ran: [], reply: out.reply, asks: out.asks, prompt: 0, cached: 0, steps: 0, requests: 0 };

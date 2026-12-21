@@ -1,6 +1,6 @@
 // Feature 40, find a file anywhere and show its folder (findany.mjs): the sentence, what is left out, the ranking, the
 // pick, what is said, and the search with a stand-in for the hands helper. The real helper's Spotlight query is
-// checked by `roamies-hands --self-test`; the sidecar run by findany-run.test.mjs.
+// checked by `ladoa-hands --self-test`; the sidecar run by findany-run.test.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -47,7 +47,7 @@ assert.deepEqual(ask('find the café menu PDF').spot, ['cafe', 'menu']); assert.
 const POSIX = process.platform !== 'win32';
 // ---- 2. what is never shown
 const H = '/Users/t';
-const ctx = { home: H, drives: [{ path: '/Volumes/Backup', name: 'Backup' }], blocked: blockedPaths(H), own: [`${H}/Roamies`, `${H}/.gg`], vault: `${H}/Roamies/vault`, leaveOut: [`${H}/Private`], projects: [`${H}/Projects/thesis`] };
+const ctx = { home: H, drives: [{ path: '/Volumes/Backup', name: 'Backup' }], blocked: blockedPaths(H), own: [`${H}/Ladoa`, `${H}/.gg`], vault: `${H}/Ladoa/vault`, leaveOut: [`${H}/Private`], projects: [`${H}/Projects/thesis`] };
 const out = (p, kind = 'file', type = '') => leftOut({ path: p, kind, type }, ctx);
 const cases = {
   '': [`${H}/Documents/Finance/budget.xlsx`, '/Volumes/Backup/Finance/budget.xlsx', `${H}/Desktop/Thesis`, `${H}/Documents/Library notes.pdf`],
@@ -57,9 +57,9 @@ const cases = {
   package: [`${H}/Pictures/Old.photoslibrary/originals/budget.png`, `${H}/Documents/Talk.key/Data/budget.png`],
   backup: ['/Volumes/Backup/Backups.backupdb/Mac/2026-11-01/Users/t/budget.xlsx', '/Volumes/Backup/2026-11-01-120000.backup/Data/budget.xlsx'],
   skipped: [`${H}/Projects/app/node_modules/budget/index.js`, `${H}/Projects/x/venv/lib/budget.py`],
-  blocked: [`${H}/Roamies/state/state.json`, `${H}/Roamies/settings/models.json`, `${H}/Roamies/note-versions/budget.md`, `${H}/Roamies/pi/pending.txt`],
-  own: [`${H}/Roamies/pi/budget.md`, `${H}/Roamies/budget.md`],
-  vault: [`${H}/Roamies/vault/Budget.md`],
+  blocked: [`${H}/Ladoa/state/state.json`, `${H}/Ladoa/settings/models.json`, `${H}/Ladoa/note-versions/budget.md`, `${H}/Ladoa/pi/pending.txt`],
+  own: [`${H}/Ladoa/pi/budget.md`, `${H}/Ladoa/budget.md`],
+  vault: [`${H}/Ladoa/vault/Budget.md`],
   yours: [`${H}/Private/budget.xlsx`],
   secret: [`${H}/Projects/app/prod.pem`, `${H}/Documents/server.key`, `${H}/Documents/id_rsa`, `${H}/Music/Music/budget.mp3`],
 };
@@ -149,7 +149,7 @@ if (POSIX) {
   assert.deepEqual(calls[0].input, { words: ['budget', '.xlsx'], seconds: 3, max: 1000, drives: true }, 'his words go on stdin');
   assert.equal(calls[0].ms, 9000);
   assert.deepEqual(r.rows.map((x) => [x.name, x.where]), [['budget.xlsx', '~/Documents'], ['budget.xlsx', 'Backup › Finance'], ['budget-2026.xlsx', '~/Desktop']], 'limits.findMatches at most, ranked');
-  assert.deepEqual([r.total, r.leftOut, r.otherKind, r.drives, r.timedOut, r.failed], [4, 5, 1, 1, false, ''], 'Library, Trash, his own folder, Roamies\' folder and a network drive left out; the PDF isn\'t an xlsx; the drive that isn\'t under /Volumes ignored');
+  assert.deepEqual([r.total, r.leftOut, r.otherKind, r.drives, r.timedOut, r.failed], [4, 5, 1, 1, false, ''], 'Library, Trash, his own folder, Ladoa\'s folder and a network drive left out; the PDF isn\'t an xlsx; the drive that isn\'t under /Volumes ignored');
   assert.ok(r.rows.every((x) => x.path.startsWith('/')));
   // drives off: none searched, a result on one isn't shown
   const off = createFind({ home, settings: () => ({ ...settings, findDrives: false }), hands: found(paths), platform: 'darwin' });

@@ -1,4 +1,4 @@
-// Round 4, E3 (the owner, 2026-12-13): what Roamies reads of Super Productivity, by code, on every route — the inbox,
+// Round 4, E3 (the owner, 2026-12-13): what Ladoa reads of Super Productivity, by code, on every route — the inbox,
 // the Eisenhower matrix as the app itself sorts it, the projects and their tasks, the tags, and the boards (which its
 // API does not give). Written before the code. Made-up tasks only.
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ const TASKS = [
   { id: 't7', title: 'A sub-task', isDone: false, parentId: 't1', projectId: 'thesis', tagIds: [] },
 ];
 
-// ---- only the fields Roamies keeps: no notes, no attachments, no sub-task tree
+// ---- only the fields Ladoa keeps: no notes, no attachments, no sub-task tree
 {
   const t = safeTask(TASKS[0]);
   assert.deepEqual(Object.keys(t).sort(), ['done', 'id', 'important', 'minutes', 'project', 'tags', 'title', 'urgent']);
@@ -41,7 +41,7 @@ const TASKS = [
   assert.equal(appLine('inbox', { inbox: [] }), 'Your inbox is empty.');
 }
 
-// ---- the matrix: the app's own two tags, in the order the app keeps them, not Roamies' marks
+// ---- the matrix: the app's own two tags, in the order the app keeps them, not Ladoa's marks
 {
   const m = matrixOf(TASKS, TAGS);
   assert.deepEqual(taskTitles(m.urgentImportant), ['Grant report draft']);

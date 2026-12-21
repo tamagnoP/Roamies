@@ -21,8 +21,8 @@ const model = await startModel({ onRequest: (r) => requests.push(r) });
 const home = `/tmp/lean/home-${name}`;
 fs.rmSync(home, { recursive: true, force: true });
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true });
-fs.mkdirSync(path.join(home, 'Roamies', 'state'), { recursive: true }); // round 3, item 4: the one root
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.1.34', ROAMIES_SP_PORT: '1' };
+fs.mkdirSync(path.join(home, 'Ladoa', 'state'), { recursive: true }); // round 3, item 4: the one root
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.1.34', LADOA_SP_PORT: '1' };
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
@@ -35,7 +35,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   for (const [k, v] of Object.entries(more)) d[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...d[k], ...v } : v;
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env: { ...env, SET: process.env.SET || '{}' }, stdio: ['ignore', 'inherit', 'inherit'] });
-fs.writeFileSync(path.join(home, 'Roamies', 'state', 'app.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
+fs.writeFileSync(path.join(home, 'Ladoa', 'state', 'app.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: 'text' }));
 
 const sidecar = keepErr(spawn(process.execPath, ['sidekick.mjs'], { cwd: SIDECAR, env, stdio: ['pipe', 'pipe', 'pipe'] }));
 let ends = 0, errors = 0;

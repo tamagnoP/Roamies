@@ -2,7 +2,7 @@
 // his speech to the first word spoken back: hearing (the end of speech to the words), getting ready (the words to the
 // request going out), the reading of the prompt (to the first word of the reply), and the voice (that word to the
 // first sound played); with the whole reply's time, the tokens, the tools called and the route. And memory, read by
-// the shell (memory.rs): each process of Roamies' and the Mac's memory pressure and swap. Numbers and tool names
+// the shell (memory.rs): each process of Ladoa's and the Mac's memory pressure and swap. Numbers and tool names
 // only, in the activity log; nothing at all when it is off. The last request's line is also kept in memory, on or
 // off, for Mission Control's Models page (feature 21, part b; the owner, 2026-11-28 17:53): never written anywhere.
 

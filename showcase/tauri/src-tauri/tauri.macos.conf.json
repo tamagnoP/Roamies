@@ -1,8 +1,8 @@
 {
   "bundle": {
     "externalBin": [
-      "binaries/roamies-voice",
-      "binaries/roamies-hands",
+      "binaries/ladoa-voice",
+      "binaries/ladoa-hands",
       "binaries/node"
     ],
     "macOS": {
@@ -21,7 +21,7 @@
         }
       },
       "hardenedRuntime": true,
-      "entitlements": "Roamies.entitlements"
+      "entitlements": "Ladoa.entitlements"
     }
   }
 }

@@ -1,12 +1,12 @@
 // Type to ask: a slim text field beside the cursor, opened by a tap of the typing shortcut, the Ask button, the tray
-// or `roamies --ask`. It rides with the cursor like the listening pill does (voice/wave.swift), so it's always where
+// or `ladoa --ask`. It rides with the cursor like the listening pill does (voice/wave.swift), so it's always where
 // you're looking and never in the way, and it's a real textarea: caret, selection, paste and IME just work.
 // The instrument style (feature 21): a thin accent line, near-black, the system's own font.
 // Click away with nothing typed and it closes; with something typed it waits where it is until you click it again.
-// The overlay is click-through, so the host asks Roamie.askBarHit(x, y) whether the cursor is over it.
-// API: Roamie.askBar.open({ placeholder, label, cursor, onKey, onPress, onLeft }) .ptr(x, y) .focus() .close() .value .isOpen
+// The overlay is click-through, so the host asks Ladoa.askBarHit(x, y) whether the cursor is over it.
+// API: Ladoa.askBar.open({ placeholder, label, cursor, onKey, onPress, onLeft }) .ptr(x, y) .focus() .close() .value .isOpen
 (() => {
-  const R = window.Roamie;
+  const R = window.Ladoa;
   // Clear of the arrow: right of it and just below its tip, or left of it and above near the screen's edges.
   const AHEAD = 18, BELOW = 8, BEHIND = 8;
   // Where its top-left goes for a cursor [x, y], its size [w, h] and the room it may use { l, t, r, b }.

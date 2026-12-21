@@ -1,4 +1,4 @@
-// Round 4, E4 (the owner, 2026-12-14): the header every note Roamies writes starts with, so that a search can tell
+// Round 4, E4 (the owner, 2026-12-14): the header every note Ladoa writes starts with, so that a search can tell
 // from the header alone whether a note is the one wanted, instead of reading the whole note.
 //
 // Ten fields, in a fixed order. Three are a model's — kind, about, tags — written on the route that took the note,

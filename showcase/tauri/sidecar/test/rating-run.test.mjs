@@ -1,9 +1,9 @@
 // Round 3, item 3, step 2 (feature 48, the third part): a local model written out in full is held until rated, and
 // "rate the local model" rates it, with the real sidecar in a throwaway home, a stand-in Anthropic, a stand-in for the
 // local model server and a stand-in Super Productivity on this Mac. Run: npm run test:all.
-//   - Roamies' own server, set to a model written out in full and not rated: "use the local model" is refused, a
+//   - Ladoa's own server, set to a model written out in full and not rated: "use the local model" is refused, a
 //     private request sends nothing to it ("isn't rated yet"), the chooser can't pick it, Mission Control says so.
-//   - A server Roamies doesn't start: "rate the local model" runs the 87 made-up tasks on it, keeps the score in
+//   - A server Ladoa doesn't start: "rate the local model" runs the 87 made-up tasks on it, keeps the score in
 //     state.json (models.ratings), says it beside Gemma 4 E4B's, and Mission Control shows it; nothing goes to Anthropic.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -87,7 +87,7 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rating-run-'
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const spDir = path.join(home, 'Library', 'Application Support', 'superProductivity'); fs.mkdirSync(spDir, { recursive: true });
 fs.writeFileSync(path.join(spDir, 'local-rest-api-token'), `${TOKEN}\n`, { mode: 0o600 });
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: String(sp.port) };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: String(sp.port) };
 const anthropic = await standIn(), local = await startFakeLocal();
 const P = runPlaces(home), dir = P.state, sideDir = P.records;
 fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
@@ -143,7 +143,7 @@ try {
   await started(log, tell); beat(); timer = setInterval(beat, 1000);
   await log.settled();
 
-  // ---- Roamies' own server, a model written out in full, not rated: held
+  // ---- Ladoa's own server, a model written out in full, not rated: held
   await setLocal((l) => { l.start.python = python; l.start.port = port; l.start.model = FULL; });
   let from = await typed('use the local model');
   await waitFor(() => /The local model isn't rated yet, so nothing changed(?:, sir)?\. Say "rate the local model" first\./.test(said(from)), 5000, 'the choice refused');
@@ -158,11 +158,11 @@ try {
   assert.notEqual(state().models?.chosen, 'local', 'nor from the chooser');
   tell({ type: 'mission_close', why: 'test' }); await log.settled();
 
-  // ---- a server Roamies doesn't start: rated on "rate the local model"
+  // ---- a server Ladoa doesn't start: rated on "rate the local model"
   await setLocal((l) => { l.start.python = ''; l.start.model = 'e4b'; });
   from = await typed('Rate the local model.');
   await waitFor(() => /Rating the local model on 87 made-up tasks, on this Mac(?:, sir)?\./.test(said(from)), 5000, 'started');
-  await waitFor(() => /Rated: gemma-4-e4b got \d+ of 87 of the made-up tasks right(?:, sir)?\. Gemma 4 E4B, which Roamies ships with, got 80 of 87\./.test(said(from)), 120_000, 'rated');
+  await waitFor(() => /Rated: gemma-4-e4b got \d+ of 87 of the made-up tasks right(?:, sir)?\. Gemma 4 E4B, which Ladoa ships with, got 80 of 87\./.test(said(from)), 120_000, 'rated');
   const r = state().models.ratings['served:gemma-4-e4b'];
   assert.equal(r.of, 87); assert.ok(Number.isInteger(r.right)); assert.equal(r.label, 'gemma-4-e4b');
   assert.ok(local.requests.length > 30, 'the made-up tasks went to the local model'); assert.equal(anthropic.bodies.length, 0, 'nothing to Anthropic');

@@ -16,7 +16,7 @@ import { runPlaces } from './settingsfiles.mjs'; // round 3, item 4: the shared 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rebuild-run-')));
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const P = runPlaces(home);
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
@@ -26,7 +26,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   d.limits.ownQuestionGapSeconds = 0; // round 3, item 1: its kept question raised at once after the exchange (the gap is flow.test.mjs's)
   d.calendar.syncSeconds = 3600; // no sync during the run: with Super Productivity open, its failure in this home is a bubble
   d.calendar.reviewAt = ''; // the day's review only when asked: at its time (18:00 by default) its line is shown and restarts the quiet minute
-  const dir = path.join(os.homedir(), 'Roamies', 'state');
+  const dir = path.join(os.homedir(), 'Ladoa', 'state');
   writeSettings(os.homedir(), d);
   const { project } = loadSettings(os.homedir());
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ pending: [{ id: 'qkept1', at: new Date(${clock.now()}).toISOString(), kind: 'handoff', brief: 'For pi, read only: list the files here', data: { prompt: 'List the files here.', mode: 'read', followUp: false, project } }] }));

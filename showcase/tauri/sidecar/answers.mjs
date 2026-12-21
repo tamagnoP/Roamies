@@ -1,6 +1,6 @@
 // Local-only build: a yes/no bubble that also takes a spoken answer.
 //
-// The bubbles Roamies opens itself with two buttons (the to-do list going into Super Productivity for the first
+// The bubbles Ladoa opens itself with two buttons (the to-do list going into Super Productivity for the first
 // time, a block that overlaps something, a day plan, a sorting proposal, a task deleted in the app) can be answered
 // by clicking or by saying yes or no. What is fixed here, in code:
 //   - Words count only while such a bubble is open, and only when they are made of the phrases below and nothing
@@ -8,7 +8,7 @@
 //     "thanks" after (round 3, item 1: the yes and no families, said or typed, hands-free too; the recogniser's
 //     alternatives when the words heard are neither). Anything else leaves the bubble open and changes nothing, and
 //     the bubble is then as ready for an answer as when it opened. In an answer window it says so once (UNCLEAR_LINE).
-//   - While a bubble is open, starting to talk doesn't cancel what Roamies is doing, and what is said after a key press
+//   - While a bubble is open, starting to talk doesn't cancel what Ladoa is doing, and what is said after a key press
 //     is taken as its answer when it is one. When it isn't, the bubble is closed unanswered (nothing is saved; a
 //     question that is kept when unanswered is kept) and the words go on as a new request (the owner, 2026-12-05: a
 //     question left open used to take every later spoken request; 2026-12-06: typed words the same, drop()).
@@ -118,7 +118,7 @@ export function spokenAnswer(text, { alts = [] } = {}) {
 
 // Words that may come before or after an answer said after a key press, without changing it. Never in the middle,
 // and never hands-free for a hand-off that can edit (pi.mjs).
-export const FILLER_WORDS = ['and', 'um', 'uh', 'now', 'so', 'well', 'just', 'please', 'then', 'sir', 'jarvis', 'roamies'];
+export const FILLER_WORDS = ['and', 'um', 'uh', 'now', 'so', 'well', 'just', 'please', 'then', 'sir', 'jarvis', 'ladoa'];
 const FILLERS = new Set(FILLER_WORDS.map(plain));
 /** What was said, in plain words, without the filler words at its start and end. */
 export function unfilled(text, norm = plain) {

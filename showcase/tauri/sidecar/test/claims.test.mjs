@@ -1,5 +1,5 @@
 // The owner, 2026-11-28 21:26 (brought forward from feature 39, extended): on Claude's route a sentence that says a
-// to-do or the calendar was changed, that Roamies stood down, or that Mission Control is open, waits for a tool in the
+// to-do or the calendar was changed, that Ladoa stood down, or that Mission Control is open, waits for a tool in the
 // request to have done it; never done, it is replaced by the app's line. The replies seen on 28 November among them.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -116,7 +116,7 @@ assert.match(side, /claimGateNow\?\.tool\('open_mission_control', true\); send\(
 // while pi works, like stopping pi
 assert.match(side, /\{ name: 'stand_down', description: `Stand down: [^`]*Never say you are standing down without calling it\.`,\n\s*parameters: z\.object\(\{\}\), execute: async \(\) => \{ logLine\('phrase_tool', \{ tool: 'stand_down' \}\); claimGateNow\?\.tool\('stand_down', true\); standDownNow\('tool'\); return 'Stood down\.'; \} \},/);
 assert.match(side, /\{ name: 'open_mission_control', description: `Open the Mission Control window [^`]*without calling it\.`,\n\s*parameters: z\.object\(\{\}\), execute: async \(\) => \{ logLine\('mission_phrase', \{ open: true, by: 'tool' \}\);/);
-assert.match(side, /\.\.\.flow\.tools, \.\.\.handover\.tools, \.\.\.PHRASE_TOOLS\], \{ forgetFact: forgetTool, missionControl: \(\.\.\.a\) => PHRASE_TOOLS\.find\(\(t\) => t\.name === 'open_mission_control'\)\.execute\(\.\.\.a\) \}\)\);/); // turn 3: open naming Mission Control opens Roamies' own // the owner's second queue, item 3: forget_fact narrowed
+assert.match(side, /\.\.\.flow\.tools, \.\.\.handover\.tools, \.\.\.PHRASE_TOOLS\], \{ forgetFact: forgetTool, missionControl: \(\.\.\.a\) => PHRASE_TOOLS\.find\(\(t\) => t\.name === 'open_mission_control'\)\.execute\(\.\.\.a\) \}\)\);/); // turn 3: open naming Mission Control opens Ladoa's own // the owner's second queue, item 3: forget_fact narrowed
 assert.match(fs.readFileSync(new URL('../pi.mjs', import.meta.url), 'utf8'), /const DURING = new Set\(\[[^\]]*'stand_down', 'open_mission_control'\]\);/);
 
 // turn 3: more change words for the local route, Claude's own unchanged; an earlier time named

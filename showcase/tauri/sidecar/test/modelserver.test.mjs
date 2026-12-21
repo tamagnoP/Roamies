@@ -1,5 +1,5 @@
-// Local-only build, feature 23 stage 6: the local model server Roamies starts itself (modelserver.mjs): only when it
-// is Roamies' to start, after the start-up checks, under sandbox-exec with the network denied except listening on
+// Local-only build, feature 23 stage 6: the local model server Ladoa starts itself (modelserver.mjs): only when it
+// is Ladoa's to start, after the start-up checks, under sandbox-exec with the network denied except listening on
 // its port, and asleep after local.start.sleepAfterMinutes. With a stand-in for the process and the server.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -28,10 +28,10 @@ fs.mkdirSync(path.dirname(python), { recursive: true }); fs.writeFileSync(python
 for (const [pkg, v] of Object.entries(TESTED)) { const d = path.join(env, 'lib', 'python3.10', 'site-packages', `${pkg}-${v}.dist-info`); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'METADATA'), `Name: ${pkg}\nVersion: ${v}\n`); }
 
 // ---- the profile
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'roamies-model-')));
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ladoa-model-')));
 const profile = serverProfile({ home, tmp, python, port: 8080, models: [snapshotDir(home, MODELS.e4b)] });
 assert.match(profile, /\(deny network\*\)\n\(allow network-bind network-inbound \(local ip "localhost:8080"\)\)/, 'no network but listening at its port');
-assert.match(profile, /\(deny file-write\* \(subpath "\/"\)\)\n\(allow file-write\* \(subpath "[^"]*roamies-model-[^"]*"\) \(literal "\/dev\/null"\)\)/, 'writes only in its own folder');
+assert.match(profile, /\(deny file-write\* \(subpath "\/"\)\)\n\(allow file-write\* \(subpath "[^"]*ladoa-model-[^"]*"\) \(literal "\/dev\/null"\)\)/, 'writes only in its own folder');
 assert.match(profile, new RegExp(`\\(deny file-read\\* \\(subpath "${home}"\\)\\)`), 'reads nothing else in the home folder');
 assert.ok(profile.includes(`(literal "${path.join(path.dirname(path.dirname(snapshotDir(home, MODELS.e4b))), 'blobs', MODELS.e4b.weights)}")`), 'the blob link on the way is readable');
 assert.ok(profile.includes(`${MODELS.e4b.revision}-model.safetensors")`), 'and the file it ends at');
@@ -39,7 +39,7 @@ assert.match(profile, /\(deny process-exec\*\)\n\(allow process-exec\* \(literal
 assert.throws(() => serverProfile({ home, tmp, python, port: 80, models: [] }), /no port/);
 assert.throws(() => serverProfile({ home, tmp, python: '/x"y', port: 8080, models: [] }), /quote/);
 
-// ---- when it is Roamies' to start, and what it does
+// ---- when it is Ladoa's to start, and what it does
 const d = settingsDefaults(home);
 let local = { ...d.local, address: 'http://127.0.0.1:8080/v1', start: { ...d.local.start, python } };
 const settings = () => ({ ...d, local });
@@ -70,7 +70,7 @@ await server.ensure(); assert.equal(notices.length, 1, 'the notice is said once'
 answering = false; loading = true; assert.equal(await server.ensure(), NO_START, 'a server still loading there is something else too'); loading = false;
 busy = true; assert.equal(await server.ensure(), NO_START, 'a program listening there that is no model server'); busy = false; assert.equal(spawned.length, 2);
 notices.length = 0;
-// not Roamies' to start: another port (the owner's own server or tunnel), or no Python; whatever answers is used
+// not Ladoa's to start: another port (the owner's own server or tunnel), or no Python; whatever answers is used
 answering = true; local = { ...local, address: 'http://127.0.0.1:9000/v1' }; assert.equal(await server.ensure(), ''); assert.equal(spawned.length, 2); answering = false;
 local = { ...local, address: 'http://127.0.0.1:8080/v1', start: { ...local.start, python: '' } }; assert.equal(await server.ensure(), ''); assert.equal(spawned.length, 2);
 // a start-up problem: said once in a notice, and not started

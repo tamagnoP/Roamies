@@ -6,7 +6,7 @@
 // - createAddressClock(): when the form of address is used at all. Code decides that, for the app's lines and for the
 //   model's replies together: at most once in persona.addressEverySeconds.
 // The persona is manner only. personaText() always ends with BOUNDS, which is fixed text and not taken from any
-// setting: the manner changes how Roamies speaks and nothing about what it may do.
+// setting: the manner changes how Ladoa speaks and nothing about what it may do.
 
 export const PERSONA_DEFAULT = { name: 'Jarvis', address: 'sir', manner: 'calm, precise, formally polite, loyal', humour: 'dry and rare', maxSentences: 2, beats: ['One moment, sir.', 'Checking now, sir.', 'Right away, sir.'], addressEverySeconds: 180 };
 

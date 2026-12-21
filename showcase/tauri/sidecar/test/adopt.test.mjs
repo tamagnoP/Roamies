@@ -1,4 +1,4 @@
-// Local-only build, feature 26: Roamies sees every open task in Super Productivity (calendar.mjs), and the model is
+// Local-only build, feature 26: Ladoa sees every open task in Super Productivity (calendar.mjs), and the model is
 // given the to-do list in outline only. The app is stood in for by a small HTTP server on a loopback port; the real
 // app is never called from here.
 import assert from 'node:assert/strict';
@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'adopt-home-')));
-process.env.ROAMIES_ROOT = path.join(home, 'Roamies');
-const dir = path.join(home, 'Roamies', 'state');
+process.env.LADOA_ROOT = path.join(home, 'Ladoa');
+const dir = path.join(home, 'Ladoa', 'state');
 const stateFile = path.join(dir, 'state.json');
 const TOKEN = 'Tk'.repeat(16), tokenFile = path.join(home, 'token');
 fs.writeFileSync(tokenFile, `${TOKEN}\n`, { mode: 0o600 });
@@ -49,10 +49,10 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const port = server.address().port;
 const writes = (from = 0) => app.log.slice(from).filter((r) => r.method !== 'GET');
-// a task made by hand in the app: with everything Roamies must never read
+// a task made by hand in the app: with everything Ladoa must never read
 const hand = (title, extra = {}) => { const t = { id: `hand${++app.seq}`, title, isDone: false, timeEstimate: 0, tagIds: ['PERSONAL'], notes: SECRET, attachments: [{ path: SECRET }], subTaskIds: [], projectId: 'WORK', ...extra }; app.tasks.set(t.id, t); return t; };
 
-// ---- Roamies' own list, stood in for
+// ---- Ladoa's own list, stood in for
 const list = [], shown = [];
 let seq = 0;
 const add = (text, { due = null, kind = 'commitment' } = {}) => { const c = { id: `c${++seq}`, text, due, status: 'open', kind }; list.push(c); return c; };
@@ -75,7 +75,7 @@ const todoOf = (task) => { const e = Object.entries(state().links).find(([, l]) 
 const T = (n) => cal.tools.find((t) => t.name === n);
 const L = cal.wrap([{ name: 'list_commitments', execute: async () => 'THE WHOLE LIST' }])[0];
 
-// ---- 0. Roamies' own list is in the app (the first yes), and the app has tasks of its own
+// ---- 0. Ladoa's own list is in the app (the first yes), and the app has tasks of its own
 const report = add('Write report', { due: at(14, 17) }), paper = add('Read the paper');
 answer = 'yes'; assert.equal(await cal.offerStart(), true); asked.length = 0;
 assert.equal(writes().filter((w) => w.method === 'POST').length, 2);
@@ -121,7 +121,7 @@ assert.equal(state().adopt, true); assert.equal(list.length, n + 13); assert.dee
 assert.deepEqual(writes(mark), [], 'adopting writes nothing to the app: no task is made, changed or deleted');
 assert.ok(!app.log.slice(mark).some((x) => x.path.startsWith('/tasks/')), 'and asks for no task by its id');
 for (const t of OPEN) { const c = todoOf(t); assert.ok(c, t.title); assert.equal(c.text, t.title); assert.equal(linkOf(c).from, 'app'); }
-assert.equal(linkOf(report).from, undefined, 'a link Roamies made says nothing: that is how the two are told apart');
+assert.equal(linkOf(report).from, undefined, 'a link Ladoa made says nothing: that is how the two are told apart');
 assert.deepEqual(await cal.resume.adopt(q), { done: true }); assert.equal(cal.adoptable(), 0);
 // what was read: the seven fields, and that it repeats
 assert.deepEqual(linkOf(todoOf(dentist)), { task: dentist.id, title: 'Dentist', was: 'open', from: 'app', offered: true, local: { start: at(16, 9), minutes: 60, urgent: false, important: false }, agreed: { title: 'Dentist', done: false, start: at(16, 9), minutes: 60, urgent: false, important: false, due: null } });
@@ -154,7 +154,7 @@ assert.deepEqual(writes(mark).map((w) => w.body), [{ dueWithTime: at(16, 18), ti
 // urgent: the two matrix tags only; its other tag goes back as it was
 mark = app.log.length; await T('set_priority').execute({ todo: todoOf(milk).id, urgent: true }); await cal.sync('timer');
 assert.deepEqual(writes(mark).map((w) => w.body), [{ tagIds: ['PERSONAL', 'EM_URGENT'] }]);
-// done in Roamies: done in the app, and the pair is retired; opened again in the app, the to-do is open again
+// done in Ladoa: done in the app, and the pair is retired; opened again in the app, the to-do is open again
 mark = app.log.length; todoOf(more[0]).status = 'done'; const m0 = todoOf(more[0]); await cal.sync('change');
 assert.deepEqual(writes(mark).map((w) => w.body), [{ isDone: true }]); assert.equal(state().retired[m0.id], more[0].id); assert.equal(linkOf(m0), undefined);
 more[0].isDone = false; await cal.sync('timer');
@@ -162,7 +162,7 @@ assert.equal(m0.status, 'open', 'opened again in the app'); assert.equal(linkOf(
 // done in the app: the to-do is done
 more[1].isDone = true; const m1 = todoOf(more[1]); await cal.sync('timer'); assert.equal(m1.status, 'done');
 
-// ---- 5. a to-do that came from the app, taken off Roamies' list: the task stays exactly as it is, and isn't brought back
+// ---- 5. a to-do that came from the app, taken off Ladoa's list: the task stays exactly as it is, and isn't brought back
 const before = JSON.stringify(dentist); const d = todoOf(dentist);
 d.status = 'dropped'; mark = app.log.length; n = list.filter((c) => c.status === 'open').length;
 await cal.sync('change');
@@ -174,7 +174,7 @@ assert.equal(list.filter((c) => c.status === 'open').length, n, 'not adopted aga
 // ...until it is done in the app: then it is forgotten. Opened again there, it is adopted as new
 dentist.isDone = true; await cal.sync('timer'); assert.deepEqual(state().released, {});
 dentist.isDone = false; await cal.sync('timer'); assert.equal(todoOf(dentist).text, 'Dentist, 9 o\'clock'); assert.notEqual(todoOf(dentist).id, d.id);
-// a to-do Roamies made, taken off while its task is open: its task loses its time and stays; the owner, 2026-11-28
+// a to-do Ladoa made, taken off while its task is open: its task loses its time and stays; the owner, 2026-11-28
 // 21:26: the tie is kept ("dropped here, open in Super Productivity") and the app asks once whether to close it there
 // too; it is not brought back either (still tied, so never adopted as new)
 await T('schedule_block').execute({ todo: report.id, date: 'monday', start: '10:00', minutes: 30 });
@@ -212,7 +212,7 @@ const sp = codeReference().superProductivity;
 assert.deepEqual(sp.neverRead, ['notes', 'attachments', 'sub-tasks', 'the repeat rule']);
 // Round 4, E3: a task's project and its other tags are read for his questions about the app, and kept nowhere.
 assert.deepEqual(sp.readForHisQuestions.notGiven, ['boards (kanban)', 'the planner']);
-assert.equal(sp.readForHisQuestions.kept, 'nothing: the lists are read, the answer is worded by code, and they are dropped'); assert.equal(sp.neverSent, 'DELETE'); assert.ok(!('fromTasksRoamiesDidNotMake' in sp));
+assert.equal(sp.readForHisQuestions.kept, 'nothing: the lists are read, the answer is worded by code, and they are dropped'); assert.equal(sp.neverSent, 'DELETE'); assert.ok(!('fromTasksLadoaDidNotMake' in sp));
 
 // ---- 8. what the model is given: an outline with each request, never the list (2026-11-19)
 clock = at(14, 8);

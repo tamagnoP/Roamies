@@ -79,7 +79,7 @@ function drawn(p) {
 {
   // messages held while the page moved screens: stand down drops them, so nothing opens after it
   const p = await started();
-  p.win.__roamieMoved();
+  p.win.__ladoaMoved();
   p.host({ kind: 'say', text: 'A reply.' });
   p.host({ kind: 'voice', type: 'state', state: 'listening', mode: 'handsfree' });
   p.host({ kind: 'stand', on: true, clear: true }); await p.tick(3);

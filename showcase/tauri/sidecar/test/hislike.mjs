@@ -24,7 +24,7 @@ export function hisLikeHome(name, T) {
   put('Documents/roamies-pi/.DS_Store', 'x');
   put('Documents/roamies-pi/state.json', JSON.stringify({ calendar: { started: true, adopt: true }, privateNotes: ['Clinic'], models: { chosen: 'claude-haiku-5-5' } }));
   put('Documents/roamies-pi/shapes.json', JSON.stringify({ shapes: [], asked: {} }));
-  for (let i = 0; i < 20; i++) put(`Documents/roamies-pi/log/2026-11-${String(10 + i).padStart(2, '0')}_101500_001_read.jsonl`, `${JSON.stringify({ type: 'roamies_handoff', mode: 'read', prompt: `made-up task ${i}` })}\n`);
+  for (let i = 0; i < 20; i++) put(`Documents/roamies-pi/log/2026-11-${String(10 + i).padStart(2, '0')}_101500_001_read.jsonl`, `${JSON.stringify({ type: 'ladoa_handoff', mode: 'read', prompt: `made-up task ${i}` })}\n`);
   for (let i = 0; i < 12; i++) put(`Documents/roamies-pi/workspace/part${i}/notes.md`, `made-up ${i}\n`);
   execFileSync('/usr/bin/git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'init', '-q'], { cwd: path.join(home, 'Documents', 'roamies-pi', 'workspace') });
   execFileSync('/usr/bin/git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '.'], { cwd: path.join(home, 'Documents', 'roamies-pi', 'workspace') });
@@ -44,14 +44,14 @@ export function hisLikeHome(name, T) {
   put('.gg/sidekick/sessions/20261120-100000-abc000.folded.jsonl', '{}\n', 0o600);
   put('.gg/sidekick.json', JSON.stringify({ onboarded: true, onboardStep: 0, setupVersion: 2, filesAsked: true, voice: false, sound: false, replies: 'text' }), 0o600);
   put('.gg/sidekick.json.bak', '{}', 0o600); put('.gg/sidekick.log', 'old sidecar log\n'); put('.gg/sidekick-voice.log', 'old voice log\n');
-  put('Documents/roamies-reports/2026-12-08_report.md', '# not Roamies\' own\n'); put('.pi/agent/settings.json', '{}');
+  put('Documents/roamies-reports/2026-12-08_report.md', '# not Ladoa\'s own\n'); put('.pi/agent/settings.json', '{}');
   put('Projects/thesis/README.md', 'thesis\n');
   return home;
 }
 
 /** Every file and link under home: { rel: 'f:<size>:<sha1>' | 'l:<target>' | 'd' }, with the tmp folder and what is
  *  set aside by a restore left out. */
-export function tree(home, skip = /^(tmp|Roamies-set-aside-[^/]*|Roamies-backup-[^/]*)(\/|$)/) {
+export function tree(home, skip = /^(tmp|Ladoa-set-aside-[^/]*|Ladoa-backup-[^/]*)(\/|$)/) {
   const out = {};
   const walk = (abs) => {
     const rel = path.relative(home, abs);
@@ -65,7 +65,7 @@ export function tree(home, skip = /^(tmp|Roamies-set-aside-[^/]*|Roamies-backup-
   return out;
 }
 /** Places before the move and after it: the same bytes in each. */
-export const MOVED_PAIRS = [['Documents/roamies-pi/state.json', 'Roamies/state/state.json'], ['Documents/roamies-pi/shapes.json', 'Roamies/state/shapes.json'], ['Documents/roamies-vault/Note 3.md', 'Roamies/vault/Note 3.md'], ['Documents/roamies-vault/.obsidian/app.json', 'Roamies/vault/.obsidian/app.json'],
-    ['Documents/roamies-pi/workspace/part3/notes.md', 'Roamies/pi/workspace/part3/notes.md'], ['Documents/roamies-pi/workspace/.git/HEAD', 'Roamies/pi/workspace/.git/HEAD'], ['.gg/sidekick/memory.json.my-backup', 'Roamies/memory/memory.json.my-backup'],
-    ['.gg/sidekick/sessions/20261123-100000-abc003.json', 'Roamies/conversations/20261123-100000-abc003.json'], ['.gg/sidekick/logs/2026-11-23.log', 'Roamies/records/activity/2026-11-23.log'], ['.gg/sidekick/ledger.jsonl', 'Roamies/records/ledger.jsonl'],
-    ['.gg/sidekick.json', 'Roamies/state/app.json'], ['.gg/sidekick.json.bak', 'Roamies/state/app.json.bak'], ['.gg/sidekick-voice.log', 'Roamies/records/voice.log'], ['Documents/roamies-pi/settings.json.before-2026-12-08', 'Roamies/from-before-the-move/roamies-pi/settings.json.before-2026-12-08']];
+export const MOVED_PAIRS = [['Documents/roamies-pi/state.json', 'Ladoa/state/state.json'], ['Documents/roamies-pi/shapes.json', 'Ladoa/state/shapes.json'], ['Documents/roamies-vault/Note 3.md', 'Ladoa/vault/Note 3.md'], ['Documents/roamies-vault/.obsidian/app.json', 'Ladoa/vault/.obsidian/app.json'],
+    ['Documents/roamies-pi/workspace/part3/notes.md', 'Ladoa/pi/workspace/part3/notes.md'], ['Documents/roamies-pi/workspace/.git/HEAD', 'Ladoa/pi/workspace/.git/HEAD'], ['.gg/sidekick/memory.json.my-backup', 'Ladoa/memory/memory.json.my-backup'],
+    ['.gg/sidekick/sessions/20261123-100000-abc003.json', 'Ladoa/conversations/20261123-100000-abc003.json'], ['.gg/sidekick/logs/2026-11-23.log', 'Ladoa/records/activity/2026-11-23.log'], ['.gg/sidekick/ledger.jsonl', 'Ladoa/records/ledger.jsonl'],
+    ['.gg/sidekick.json', 'Ladoa/state/app.json'], ['.gg/sidekick.json.bak', 'Ladoa/state/app.json.bak'], ['.gg/sidekick-voice.log', 'Ladoa/records/voice.log'], ['Documents/roamies-pi/settings.json.before-2026-12-08', 'Ladoa/from-before-the-move/roamies-pi/settings.json.before-2026-12-08']];

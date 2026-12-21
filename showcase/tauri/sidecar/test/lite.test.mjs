@@ -318,7 +318,7 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.equal(seen.length, 0, 'nothing else ran');
 }
 
-// ---- turn 3 (the owner, 2026-12-03): Mission Control is always Roamies' own window on the local route
+// ---- turn 3 (the owner, 2026-12-03): Mission Control is always Ladoa's own window on the local route
 {
   for (const app of ['Mission Control', 'mission control.app', 'the Mission Control app', 'macOS\'s Mission Control']) assert.equal(actionCall('open', { app }), 'open_mission_control', app);
   for (const app of ['Safari', 'the mission control document', 'Mission']) assert.equal(actionCall('open', { app }), null, app);
@@ -327,7 +327,7 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   const seen = [];
   const run = async (name, args) => { seen.push([name, args]); return { ok: true, text: `ran ${name}`, say: `${name} line` }; };
   const req = (said, answers, o = {}) => { const f = fake(answers); return liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said, state: state1, now: NOW, items: TODOS, confirm: async () => true, ...o }).then((out) => ({ out, f })); };
-  // open naming Mission Control: never shown for a yes, never run; the request ends, Roamies' own window instead
+  // open naming Mission Control: never shown for a yes, never run; the request ends, Ladoa's own window instead
   let asked = 0, out, f;
   ({ out, f } = await req('and bring up mission control', [{ calls: [['open', { app: 'Mission Control' }]] }], { confirm: async () => { asked++; return true; } }));
   assert.deepEqual([out.by, out.action, out.shown, asked, seen.length], ['action', 'open_mission_control', undefined, 0, 0]);

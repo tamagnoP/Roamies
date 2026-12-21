@@ -1,4 +1,4 @@
-// Local-only build: file work is handed to pi (the pi coding agent), never done by Roamies itself.
+// Local-only build: file work is handed to pi (the pi coding agent), never done by Ladoa itself.
 //
 // How a hand-off goes:
 //   1. The model calls ask_pi with a prompt. Nothing is sent yet.
@@ -7,14 +7,14 @@
 //   3. pi runs in the background, in the project folder, as `pi --mode json` (its JSON event stream).
 //   4. Each step pi takes shows in a bubble. Its reply (an answer, or a question back) is shown in full and read
 //      aloud by the app itself, not retold by the model.
-//   5. Everything is kept in ~/Roamies/pi/records, one .jsonl file per hand-off.
+//   5. Everything is kept in ~/Ladoa/pi/records, one .jsonl file per hand-off.
 // pi runs under a macOS sandbox (see sandboxProfile): it writes only in the project, reads only the folders the owner
 // listed, and never the settings, the records, or keys.
 //
-// ~/Roamies/settings/pi.json holds the project folder pi starts in and the list of projects to pick from.
-// Only the user edits that file: Roamies makes it the first time and never writes it again. The model can switch
+// ~/Ladoa/settings/pi.json holds the project folder pi starts in and the list of projects to pick from.
+// Only the user edits that file: Ladoa makes it the first time and never writes it again. The model can switch
 // between listed projects, after a yes; that choice is kept beside it, in state.json.
-// While pi is working, Roamies' other tools are refused (gateTools): it can talk, keep the to-do list, or stop pi.
+// While pi is working, Ladoa's other tools are refused (gateTools): it can talk, keep the to-do list, or stop pi.
 import { BARE_NO_LINE, BARE_NO_PHRASES, CLOSING_PHRASES, DISMISS_PHRASES, FILLER_ONLY_WORDS, FILLER_WORDS, MOVE_WORDS, NEW_WORDS, NO_WORDS, SECOND_WORDS, THAT_WORDS, UNCLEAR_LINE, UNCLEAR_OTHER, Unanswered, YES_WORDS, firstButton, heardLine, heardShape, isFillerOnly, only, plain, spokenAnswer, unfilled } from './answers.mjs';
 import { WAKE_BEFORE_BRIEFING_MINUTES, voiceNames, voiceProblem } from './kokorovoice.mjs'; // feature 24: shown in the reference files; the owner, 2026-11-29: a blend of two voices
 import { MEASURE_SECONDS, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // feature 24, fix 6: shown in the reference files
@@ -58,11 +58,11 @@ import { SCOPE as SHAPE_SCOPE, SHAPES as SHAPE_LIMITS } from './shapes.mjs'; // 
 
 const READ_TOOLS = 'read,grep,find,ls';
 // The sizes, times and counts are settings ("limits" in settings/limits.json, see LIMITS below); none lives only here.
-// The folder Roamies keeps beside the owner's settings, and what is in it.
-// Round 3, item 4: the places are paths.mjs's; state.json and shapes.json are in ~/Roamies/state.
+// The folder Ladoa keeps beside the owner's settings, and what is in it.
+// Round 3, item 4: the places are paths.mjs's; state.json and shapes.json are in ~/Ladoa/state.
 const PATHS = { state: 'state.json', shapes: 'shapes.json', workspace: 'workspace' };
 
-// Tools taken out of Roamies: files and commands are pi's job.
+// Tools taken out of Ladoa: files and commands are pi's job.
 export const REMOVED = new Set(['read_file', 'list_files', 'search_files', 'write_file', 'edit_file', 'run_command', 'fetch_url']);
 // What still works while pi is busy.
 const DURING = new Set(['stop_pi', 'remember_commitment', 'update_commitment', 'forget_fact', 'list_commitments', 'show_list', 'write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'item_dealt_with', 'show_pending', 'edit_note', 'undo_note_edit', 'sync_todos', 'schedule_block', 'move_block', 'unschedule_block', 'show_day', 'plan_day', 'set_priority', 'sort_tasks', 'read_app', 'close_mission_control', 'review_day', 'whats_waiting', 'what_left', 'self_check', 'give_briefing', 'what_carried_over', 'stand_down', 'open_mission_control']);
@@ -72,7 +72,7 @@ const DURING = new Set(['stop_pi', 'remember_commitment', 'update_commitment', '
 // are named in one nudge before the rest are counted, and after how many minutes "is due" becomes "was due".
 export const NUDGE = { named: 3, lateMinutes: 5 };
 // listens, where its access token is kept (read when a request is made, never stored), the two tags its Eisenhower
-// matrix goes by, how long the "is it there?" check may take, and the only requests Roamies sends (never DELETE).
+// matrix goes by, how long the "is it there?" check may take, and the only requests Ladoa sends (never DELETE).
 export const SP = {
   app: 'Super Productivity', // round 4, E3: the name it is opened by (settings/apps.json; guarantee 2)
   host: '127.0.0.1', port: 3876, tokenFile: 'Library/Application Support/superProductivity/local-rest-api-token',
@@ -191,7 +191,7 @@ const STARTUP = ['.bash_profile', '.bashrc', '.bash_login', '.profile', '.zshenv
 // A lock is an empty folder: the settings and trust files themselves, and pi's instructions, skills, packages,
 // extensions and tools, are not writable.
 const PI_WRITES = [['subpath', 'sessions'], ['literal', 'auth.json'], ['subpath', 'auth.json.lock'], ['subpath', 'settings.json.lock'], ['subpath', 'trust.json.lock']];
-// Never readable or writable, wherever they sit and whatever lists a folder around them. (home, Roamies' own folders
+// Never readable or writable, wherever they sit and whatever lists a folder around them. (home, Ladoa's own folders
 // in the root: all of it but pi's workspace and the vault, round 3, item 4)
 const BLOCKED = (h, own) => [
   ...own,
@@ -226,10 +226,10 @@ function realPath(p) {
     rest.unshift(path.basename(cur)); cur = up;
   }
 }
-/** Feature 14: the sandbox's blocked list as Roamies' own file reading uses it (files.mjs): [kind, real path], kind
+/** Feature 14: the sandbox's blocked list as Ladoa's own file reading uses it (files.mjs): [kind, real path], kind
  *  'literal' (that file) or 'subpath' (that folder and all in it). The same list, never a copy. */
 export const blockedPaths = (home) => BLOCKED(realPath(home), ownBlocked(home));
-/** Roamies' own folders in the root as the sandbox blocks them, as real paths. */
+/** Ladoa's own folders in the root as the sandbox blocks them, as real paths. */
 const ownBlocked = (home) => blockedInRoot(home).map(([k, p]) => [k, realPath(p)]);
 const inside = (p, dir) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
 
@@ -312,24 +312,24 @@ export function sandboxProfile({ home, project, settings, tmpdir = os.tmpdir(), 
 }
 
 // ---- private mode (round 4, E6d, the owner, 2026-12-19)
-// pi works in private mode too, on the local model he names in settings/pi.json. Roamies never reads or rewrites
+// pi works in private mode too, on the local model he names in settings/pi.json. Ladoa never reads or rewrites
 // pi's own settings: it starts that one run with an agent directory of its own, holding nothing but the model list
 // it writes itself, and passes his skills, extensions and prompt templates by path (pi loads them for the run; the
 // paths are passed, never opened). Nothing is switched back afterwards, because nothing of pi's was switched.
-export const PRIVATE_NO_MODEL = 'In private mode pi only runs on a local model, and none is set. Put its address and name under "private" in ~/Roamies/settings/pi.json. Nothing was sent.';
-export const PRIVATE_OFF_ADDRESS = 'In private mode pi only runs on a local model on this Mac: "private" in ~/Roamies/settings/pi.json needs an address like http://127.0.0.1:8080/v1. Nothing was sent.';
-export const PRIVATE_NO_SANDBOX = 'In private mode pi runs sandboxed or not at all, and the sandbox is off ("sandbox" in ~/Roamies/settings/pi.json). Nothing was sent.';
-export const PRIVATE_NO_COMMAND = 'In private mode pi is started without your shell, so it needs its full path: put it as "pi" in ~/Roamies/settings/pi.json (from `which pi` in Terminal). Nothing was sent.';
+export const PRIVATE_NO_MODEL = 'In private mode pi only runs on a local model, and none is set. Put its address and name under "private" in ~/Ladoa/settings/pi.json. Nothing was sent.';
+export const PRIVATE_OFF_ADDRESS = 'In private mode pi only runs on a local model on this Mac: "private" in ~/Ladoa/settings/pi.json needs an address like http://127.0.0.1:8080/v1. Nothing was sent.';
+export const PRIVATE_NO_SANDBOX = 'In private mode pi runs sandboxed or not at all, and the sandbox is off ("sandbox" in ~/Ladoa/settings/pi.json). Nothing was sent.';
+export const PRIVATE_NO_COMMAND = 'In private mode pi is started without your shell, so it needs its full path: put it as "pi" in ~/Ladoa/settings/pi.json (from `which pi` in Terminal). Nothing was sent.';
 /** Said aloud and shown in the Send bubble: the model, by name, never its address. */
 export const privateModelLine = (name) => `In private mode, pi will use the local model ${name}.`;
-const PRIVATE_PROVIDER = 'roamies-local';
+const PRIVATE_PROVIDER = 'ladoa-local';
 // Everything else is left out of pi's environment in private mode, so no key, token or address of a provider is in
 // reach even if pi were somehow asked for another model.
 const KEEP_ENV = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'USER', 'LOGNAME', 'SHELL'];
 const RESOURCES = [['--skill', 'skills'], ['--extension', 'extensions'], ['--prompt-template', 'prompts']];
 /** His own pi folder, from pi's own rule: PI_CODING_AGENT_DIR, or ~/.pi/agent. Nothing in it is opened or changed. */
 export const piAgentDir = (env = process.env, home = os.homedir()) => String(env.PI_CODING_AGENT_DIR ?? '').trim() || path.join(home, PI_HOME, 'agent');
-/** What pi is given for one private run: the agent directory of Roamies' own, the model named for that run, his
+/** What pi is given for one private run: the agent directory of Ladoa's own, the model named for that run, his
  *  resources by path, and the environment, built from an allowlist. → { why } when pi is refused in private mode. */
 export function privateRun({ home, settings, env = process.env, exists = (p) => { try { return fs.existsSync(p); } catch { return false; } } }) {
   const p = settings?.private ?? {};
@@ -378,7 +378,7 @@ export const LIMITS = {
   promptChars: { default: 8000, min: 500, max: 100_000, whole: true }, // the longest prompt ask_pi takes
   piReplyChars: { default: 3000, min: 200, max: 50_000, whole: true }, // characters of pi's last reply the model is given
   stepBubbleSeconds: { default: 4, min: 0.5, max: 60 }, // between step bubbles: a burst of steps shows as one line, the latest
-  answerWaitMinutes: { default: 10, min: 1, max: 120 }, // how long a Send bubble waits for an answer (read when Roamies starts)
+  answerWaitMinutes: { default: 10, min: 1, max: 120 }, // how long a Send bubble waits for an answer (read when Ladoa starts)
   gitTimeoutSeconds: { default: 30, min: 5, max: 600 }, // each git command of an undo snapshot
   morningBriefingWindowHours: { default: 4, min: 0.25, max: 24 }, // how long after its time the morning briefing is still given
   snapshotMaxFileMB: { default: 2, min: 0.1, max: 100 }, // a new file bigger than this is left out of an undo snapshot
@@ -397,12 +397,12 @@ export const LIMITS = {
   frontLookupMs: { default: 900, min: 100, max: 5000, whole: true }, // how long the look-up of the app in front may take
   frontReuseSeconds: { default: 8, min: 1, max: 60 }, // how long the look-up made when you stop talking stays good
   calendarTimeoutSeconds: { default: 20, min: 2, max: 60 }, // each request to Super Productivity (not the 1-second "is it there?" check)
-  answerWindowSeconds: { default: 10, min: 3, max: 30 }, // how long the microphone stays open by itself after Roamies has asked something
+  answerWindowSeconds: { default: 10, min: 3, max: 30 }, // how long the microphone stays open by itself after Ladoa has asked something
   answerFinishSeconds: { default: 12, min: 1, max: 30 }, // round 4, E6 (the owner, 2026-12-17): the longest a window waits past its end while he is still speaking, so he is never cut off mid-answer
   questionSeconds: { default: 120, min: 30, max: 600, whole: true }, // the owner, 2026-12-05: how long a request's question waits for an answer; then nothing is saved and the request ends
   mentionedMinutes: { default: 5, min: 0, max: 60, whole: true, zero: 'off: "it", "that one" and the like go on as said' }, // follow-ups (the owner, 2026-12-09, item 3): how long the to-dos Jarvis named are kept for "that one", "the first one" and the like in his next request
   ownQuestionGapSeconds: { default: 120, min: 0, max: 1800, whole: true, zero: 'no gap: one may follow the last at once, and come right after start-up' }, // round 3, item 1 (the owner, 2026-12-06): questions code starts by itself (a wording to learn, the open items, check-ins, the calendar's, a pending one asked again) come one at a time, this long after the last one ended and after start-up
-  exchangeEndSeconds: { default: 20, min: 5, max: 600 }, // quiet time after Roamies' last reply that ends an exchange (a pending question is then raised)
+  exchangeEndSeconds: { default: 20, min: 5, max: 600 }, // quiet time after Ladoa's last reply that ends an exchange (a pending question is then raised)
   pendingKeepHours: { default: 24, min: 1, max: 720 }, // a question nobody answered is dropped when it is older than this
   missionRefreshSeconds: { default: 5, min: 1, max: 60, whole: true }, // feature 21, part b: how often Mission Control's time-driven values (the clock, the now line, memory) refresh while a page with one is shown
   ledgerDays: { default: 90, min: 7, max: 3650, whole: true }, // feature 32: days of lines the ledger keeps (ledger.jsonl: one line per request to any model, never its content)
@@ -455,7 +455,7 @@ export const KOKORO = {
   // Feature 24: minutes without a sentence after which the helper is ended to give its memory back (0: never).
   sleepAfterMinutes: { default: 0, min: 0, max: 1440, ok: (v) => Number.isInteger(v) && v >= 0 && v <= 1440 },
   // The owner, 2026-11-28: how long a reply ready while the helper is still loading at start waits for it before the
-  // Mac's voice speaks it. (The helper is started with Roamies, as since feature 16.)
+  // Mac's voice speaks it. (The helper is started with Ladoa, as since feature 16.)
   waitAtStartSeconds: { default: 8, min: 0, max: 30, ok: (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 30 },
 };
 /** Feature 21: the orb. size: across, in points (the owner, 2026-11-28); the rest of its design stays in code (orb.js). */
@@ -540,7 +540,7 @@ export const UNDERSTANDING = {
   learnShapes: { default: 'ask', ok: (v) => LEARN_MODES.includes(v) },
   privateTitles: { default: false, ok: (v) => typeof v === 'boolean' },
 };
-/** The parts of "persona": how Roamies speaks, and nothing about what it may do (persona.mjs). address may be "". */
+/** The parts of "persona": how Ladoa speaks, and nothing about what it may do (persona.mjs). address may be "". */
 export const PERSONA = {
   name: { default: 'Jarvis', ok: text(40) },
   address: { default: 'sir', ok: (v) => v === '' || (text(30)(v) && /^[\p{L}\p{M}' .-]+$/u.test(v)) },
@@ -551,7 +551,7 @@ export const PERSONA = {
   // How often the form of address is used, by the app's lines and the model's replies together; 0: always.
   addressEverySeconds: { default: 180, min: 0, max: 86400, ok: (v) => Number.isInteger(v) && v >= 0 && v <= 86400 },
 };
-/** Feature 33: the parts of "standDown". phrase: one to four words, letters only, none of them a phrase Roamies already
+/** Feature 33: the parts of "standDown". phrase: one to four words, letters only, none of them a phrase Ladoa already
  *  acts on (STAND_RESERVED) and not only small words. shortcut: a key with at least one modifier, as the shell's
  *  shortcuts are written ("Control+Alt+Period"). endsAtDayTurn: it ends by itself at calendar.dayTurnsAt. waitSeconds:
  *  how long the phrase must have been all that was heard, with nothing more said, before it counts. */
@@ -564,7 +564,7 @@ export const STAND_DOWN = {
   endsAtDayTurn: { default: true, ok: (v) => typeof v === 'boolean' },
   waitSeconds: { default: 1.5, min: 0.5, max: 3, ok: (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0.5 && v <= 3 },
 };
-/** Features 25 and 31: the parts of "speaking". What Roamies says unasked comes only for the kinds switched on here, and
+/** Features 25 and 31: the parts of "speaking". What Ladoa says unasked comes only for the kinds switched on here, and
  *  at most perHour times an hour (0: none; it all waits in the quiet queue). Reminders the owner set always speak and
  *  don't count. awayMinutes: with no keyboard or mouse input for that long, what is said unasked waits (0: off).
  *  quietInCalls: while another app uses the microphone, it waits too. */
@@ -580,7 +580,7 @@ export const SPEAKING = {
  *  model: the model's id as the server lists it ("" for the first it lists); whenOffline: used when the provider
  *  can't be reached; historyExchanges: its own last exchanges it is given; maxSteps: tool steps in one request;
  *  confirmChanges: a change the model chose is shown for a yes before it is saved (false: saved at once); start: how
- *  Roamies starts the server itself (LOCAL_START). */
+ *  Ladoa starts the server itself (LOCAL_START). */
 export const LOCAL_MODELS = ['e4b', 'e2b'];
 export const LOCAL_START = {
   python: { default: '', ok: (v) => v === '' || (text(1000)(v) && v.startsWith('/')) },
@@ -644,7 +644,7 @@ export const SHOULD = {
   'local.whenOffline': BOOL, 'local.confirmChanges': BOOL, 'local.historyExchanges': range(LOCAL.historyExchanges), 'local.maxSteps': range(LOCAL.maxSteps),
   'local.start.python': 'should be "" or a full path, starting with /', 'local.start.model': `should be ${LOCAL_MODELS.map((v) => `"${v}"`).join(' or ')}, or a model written out in full: { "repo": "<owner>/<name>", "revision": "<40-character commit>", "sha256": "<64 characters>" }, with "draft" if it has a drafter`,
   'local.start.port': range(LOCAL_START.port), 'local.start.sleepAfterMinutes': range(LOCAL_START.sleepAfterMinutes), 'local.start.draft': BOOL, 'local.start.waitSeconds': range(LOCAL_START.waitSeconds),
-  'standDown.phrase': 'should be one to four words, letters only, and not a phrase Roamies already acts on', 'standDown.shortcut': 'should be a key with at least one modifier, like "Control+Alt+Period"',
+  'standDown.phrase': 'should be one to four words, letters only, and not a phrase Ladoa already acts on', 'standDown.shortcut': 'should be a key with at least one modifier, like "Control+Alt+Period"',
   'standDown.endsAtDayTurn': BOOL, 'standDown.waitSeconds': range(STAND_DOWN.waitSeconds, false),
   ...Object.fromEntries(PROTECTING.filter((p) => p.startsWith('limits.')).map((p) => [p, range(LIMITS[p.slice(7)], !!LIMITS[p.slice(7)].whole)])),
 };
@@ -689,7 +689,7 @@ const CLEAN = {
   progressSeconds: number((n) => n >= 0),
   piUpdates: when((v) => UPDATE_MODES.includes(v)), // feature 41: "worded", "plain" or "off"
   briefingWords: when((v) => BRIEFING_WORDS.includes(v)), // the owner's second queue, item 4: "plain" (code) or "worded" (the model)
-  piUpdatesOwnWork: when((v) => typeof v === 'boolean'), // feature 41: Roamies speaks of pi's work as its own
+  piUpdatesOwnWork: when((v) => typeof v === 'boolean'), // feature 41: Ladoa speaks of pi's work as its own
   piWatch: (v, d) => { // feature 41: programs the owner adds to what code recognises, "program" or "program subcommand"
     if (!isObj(v)) return [d, false];
     let ok = Object.keys(v).every((k) => k in d);
@@ -723,7 +723,7 @@ const CLEAN = {
   closingReply: when(full),
   ownerName: when((v) => isStr(v) && v.trim() === v && v.length <= 40 && !/["\\\n\r]/.test(v)), // the owner's second queue, item 3 (Q15): his name in the prompts ("" is "the owner")
   speakNotices: when((v) => typeof v === 'boolean'),
-  files: when((v) => typeof v === 'boolean'), // feature 14: Roamies' own file reading, on or off
+  files: when((v) => typeof v === 'boolean'), // feature 14: Ladoa's own file reading, on or off
   fileContents: when((v) => FILE_CONTENTS.includes(v)), // feature 14: see FILE_CONTENTS
   findAnywhere: when((v) => typeof v === 'boolean'), // feature 40: "where is <file>?" answered by code from Spotlight, on or off
   findDrives: when((v) => typeof v === 'boolean'), // feature 40: the local external drives searched too
@@ -732,7 +732,7 @@ const CLEAN = {
   mask: (v, d) => (isObj(v) ? [v, true] : [d, false]), // feature 34: the list; its entries are checked by mask.mjs (cleanMask), and the start-up bubble names those it can't use
   measurePageRebuild: when((v) => typeof v === 'boolean'),
   measureRequests: when((v) => typeof v === 'boolean'), // feature 23: timings and memory per request, numbers only, in the activity log
-  openApps: when(strs), // round 4, E3: the apps Roamies may open without asking, to read what is kept in them (guarantee 2; Super Productivity alone until he adds to it)
+  openApps: when(strs), // round 4, E3: the apps Ladoa may open without asking, to read what is kept in them (guarantee 2; Super Productivity alone until he adds to it)
   voiceEngine: when((v) => VOICE_ENGINES.includes(v)),
   kokoro: when(isObj),
   orb: when(isObj),
@@ -771,7 +771,7 @@ export const CALENDAR = {
 };
 function calendarDefaults() { return Object.fromEntries(Object.entries(CALENDAR).map(([k, v]) => [k, Array.isArray(v.default) ? [...v.default] : v.default])); }
 
-/** What Roamies itself keeps in ~/Roamies/state/state.json: the project chosen with switch_project, and the
+/** What Ladoa itself keeps in ~/Ladoa/state/state.json: the project chosen with switch_project, and the
  *  days the briefings were given. {} when there's none or it can't be read. */
 export function readState(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.state), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
@@ -792,18 +792,18 @@ export function writeWhole(file, text) {
   } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* not made */ } throw e; }
 }
 export const writeState = (dir, state) => { if (!writesHeld) writeWhole(path.join(dir, PATHS.state), `${JSON.stringify(state, null, 2)}\n`); };
-/** Round 3, item 6: the sentence shapes Roamies learned (shapes.mjs), in their own plain file beside state.json. */
+/** Round 3, item 6: the sentence shapes Ladoa learned (shapes.mjs), in their own plain file beside state.json. */
 export function readShapes(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.shapes), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
 }
 export const writeShapes = (dir, data) => { if (!writesHeld) writeWhole(path.join(dir, PATHS.shapes), `${JSON.stringify(data, null, 2)}\n`); };
 
-/** Round 3, item 4: reads the 8 settings files in ~/Roamies/settings (paths.mjs SETTINGS_FILES). Roamies never writes
+/** Round 3, item 4: reads the 8 settings files in ~/Ladoa/settings (paths.mjs SETTINGS_FILES). Ladoa never writes
  *  one (answer 2): a file that isn't there means its settings take their defaults. Each setting is read from its own
  *  file only; written in another, it isn't used (`misplaced`), and when it protects something requests are refused
  *  until it is moved (answer 4). A file that can't be read, isn't valid JSON or isn't one object: when it holds a
  *  protecting setting, requests are refused (SettingsProblem, naming the file); else its defaults are used and
- *  `fileNotices` says so. Before the move (an old place there, no ~/Roamies/settings) nothing is read (answer 8).
+ *  `fileNotices` says so. Before the move (an old place there, no ~/Ladoa/settings) nothing is read (answer 8).
  *  A setting the file lacks, or holds a value for that can't be used, takes its default: `missing` names the first
  *  kind and `invalid` the second ({ name, using }), for the start-up bubble. Safety settings fall back to the safe
  *  side: the sandbox on, the built-in never-look list. */
@@ -940,7 +940,7 @@ export function loadSettings(home) {
   const chosen = at(state.project);
   const project = chosen && at(state.projectWas) === fileProject && projects.some((p) => p.dir === chosen) ? chosen : fileProject;
   if (!projects.some((p) => p.dir === project)) projects.unshift({ name: base(project), dir: project });
-  const vault = expand(set.vault.trim(), home); // the Obsidian vault Roamies keeps notes in (notes.mjs)
+  const vault = expand(set.vault.trim(), home); // the Obsidian vault Ladoa keeps notes in (notes.mjs)
   const neverLook = set.neverLook.map((n) => n.trim());
   // routines: { "what you say": ["step", "step"] }; briefings: { "morning": "09:00", "evening": "18:30" }
   const routines = Object.entries(set.routines).map(([name, steps]) => ({ name: name.trim(), steps: (Array.isArray(steps) ? steps : [steps]).map((x) => x.trim()) }));
@@ -954,7 +954,7 @@ export function loadSettings(home) {
   // home: where the character rests on the desktop in its default and small sizes (the overlay's home.js): a corner,
   // or { x, y } in screen points.
   const homeSpot = isObj(set.home) ? { x: set.home.x, y: set.home.y } : set.home.trim().toLowerCase();
-  // Round 3, item 4: dir is where state.json is (~/Roamies/state); root, piDir and workspace the other places; files
+  // Round 3, item 4: dir is where state.json is (~/Ladoa/state); root, piDir and workspace the other places; files
   // each settings file's state; fileOf(name) the file a setting is in, as a full path.
   const fileOf = (name) => path.join(P.settings, `${fileKeyOf(name) ?? 'voice-and-persona'}.json`);
   const old = oldThere(home);
@@ -966,7 +966,7 @@ export function loadSettings(home) {
 export function settingsProblem(home = os.homedir()) {
   try { loadSettings(home); return null; } catch (e) { return isSettingsProblem(e) ? e : new SettingsProblem({ kind: 'read', file: tilde(placesOf(home).settings, home), why: readWhy(e) }); }
 }
-/** The folder state.json is in (~/Roamies/state), known without reading the settings. */
+/** The folder state.json is in (~/Ladoa/state), known without reading the settings. */
 export const stateFolder = (home = os.homedir()) => placesOf(home).state;
 
 /** Where the character rests on the desktop (the "home" setting): a corner, or { x, y }. Never throws. */
@@ -992,15 +992,20 @@ export function projectProblem(dir, home) {
   const realHome = fs.realpathSync(home);
   if (real === realHome) return 'The whole home folder can\'t be a project: pick a folder inside it.';
   if (!real.startsWith(realHome + path.sep)) return `${dir} is outside the home folder.`;
-  // Guarantee 7 (round 3, item 4): never ~/Roamies, a folder inside it but pi's workspace, or a folder holding it.
+  // Guarantee 7 (round 3, item 4): never ~/Ladoa, a folder inside it but pi's workspace, or a folder holding it.
   const P = placesOf(home);
   let root, ws; try { root = fs.realpathSync(P.root); } catch { root = null; } try { ws = fs.realpathSync(P.workspace); } catch { ws = P.workspace; }
-  if (root && (real === root || root.startsWith(real + path.sep))) return `${tilde(dir, home)} holds Roamies' own files, so it can't be a project. Use another folder, or ${tilde(P.workspace, home)}.`;
-  if (root && real.startsWith(root + path.sep) && real !== ws && !real.startsWith(ws + path.sep)) return `${tilde(dir, home)} is one of Roamies' own folders, so it can't be a project. Use another folder, or ${tilde(P.workspace, home)}.`;
+  if (root && (real === root || root.startsWith(real + path.sep))) return `${tilde(dir, home)} holds Ladoa's own files, so it can't be a project. Use another folder, or ${tilde(P.workspace, home)}.`;
+  if (root && real.startsWith(root + path.sep) && real !== ws && !real.startsWith(ws + path.sep)) return `${tilde(dir, home)} is one of Ladoa's own folders, so it can't be a project. Use another folder, or ${tilde(P.workspace, home)}.`;
   return '';
 }
 
-/** A snapshot of a project as it is now, kept as a git ref (refs/roamies/<stamp>) without touching the branch, the
+// Round 5, T3 (the owner's answer 2 to T1's third list): pi's records are written as ladoa_handoff and ladoa_result;
+// records from before the rename keep roamies_handoff and roamies_result, and are still read.
+export const isHandoffRow = (r) => r?.type === 'ladoa_handoff' || r?.type === 'roamies_handoff';
+export const isResultRow = (r) => r?.type === 'ladoa_result' || r?.type === 'roamies_result';
+
+/** A snapshot of a project as it is now, kept as a git ref (refs/ladoa/<stamp>) without touching the branch, the
  *  index or any file: the tracked files as they are, plus new files up to 2 MB each that .gitignore doesn't exclude.
  *  { ref } on success, { why } when there's none (not a git repository, git missing, or it failed). */
 // Local-only build (feature 41, guarantee 2): git is started by its full path, with fixed arguments, never through a shell.
@@ -1009,14 +1014,14 @@ export const GIT = '/usr/bin/git';
 // git commands each of the two makes, times limits.gitTimeoutSeconds, is announced to the shell first (hold).
 export const SNAPSHOT_GIT_CALLS = 12, COMPARE_GIT_CALLS = 8;
 export function snapshot(project, stampText, { init = false, limits = limitDefaults() } = {}) {
-  const git = (args, opts = {}) => spawnSync(GIT, ['-c', 'user.name=Roamies', '-c', 'user.email=roamies@localhost', ...args], { cwd: project, encoding: 'utf8', timeout: limits.gitTimeoutSeconds * 1000, maxBuffer: 64 * 1024 * 1024, ...opts });
+  const git = (args, opts = {}) => spawnSync(GIT, ['-c', 'user.name=Ladoa', '-c', 'user.email=ladoa@localhost', ...args], { cwd: project, encoding: 'utf8', timeout: limits.gitTimeoutSeconds * 1000, maxBuffer: 64 * 1024 * 1024, ...opts });
   try {
     let inside = git(['rev-parse', '--is-inside-work-tree']);
     if (inside.error) return { why: 'git isn\'t installed' };
     if (inside.status !== 0 && init) { git(['init', '-q']); inside = git(['rev-parse', '--is-inside-work-tree']); }
     if (inside.status !== 0 || inside.stdout.trim() !== 'true') return { why: 'not a git repository' };
     const gitDir = path.resolve(project, git(['rev-parse', '--git-dir']).stdout.trim());
-    const index = path.join(gitDir, `roamies-index-${process.pid}-${Date.now()}`);
+    const index = path.join(gitDir, `ladoa-index-${process.pid}-${Date.now()}`);
     const env = { ...process.env, GIT_INDEX_FILE: index };
     try {
       const head = git(['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim();
@@ -1027,8 +1032,8 @@ export function snapshot(project, stampText, { init = false, limits = limitDefau
       if (fresh.length && git(['add', '--pathspec-from-file=-', '--pathspec-file-nul'], { env, input: fresh.join('\0') }).status !== 0) return { why: 'git couldn\'t record the new files' };
       const tree = git(['write-tree'], { env }).stdout.trim();
       if (!tree) return { why: 'git couldn\'t write the snapshot' };
-      const commit = git(['commit-tree', tree, ...(head ? ['-p', head] : []), '-m', `Roamies snapshot before pi could edit (${stampText})`]).stdout.trim();
-      const ref = `refs/roamies/${stampText}`;
+      const commit = git(['commit-tree', tree, ...(head ? ['-p', head] : []), '-m', `Ladoa snapshot before pi could edit (${stampText})`]).stdout.trim();
+      const ref = `refs/ladoa/${stampText}`;
       if (!commit || git(['update-ref', ref, commit]).status !== 0) return { why: 'git couldn\'t save the snapshot' };
       return { ref };
     } finally { fs.rmSync(index, { force: true }); fs.rmSync(`${index}.lock`, { force: true }); }
@@ -1043,7 +1048,7 @@ export function compareSnapshot(project, ref, { limits = limitDefaults(), since 
   try {
     const gitDir = path.resolve(project, git(['rev-parse', '--git-dir']).stdout.trim());
     if (!ref || git(['rev-parse', '--verify', '-q', `${ref}^{commit}`]).status !== 0) return { why: 'no snapshot' };
-    const index = path.join(gitDir, `roamies-index-${process.pid}-${Date.now()}-after`);
+    const index = path.join(gitDir, `ladoa-index-${process.pid}-${Date.now()}-after`);
     const env = { ...process.env, GIT_INDEX_FILE: index };
     try {
       if (git(['read-tree', ref], { env }).status !== 0) return { why: 'git couldn\'t read the snapshot' };
@@ -1128,7 +1133,7 @@ export function watchParent(groupPid, spawnImpl = spawn, dir = '') {
   return { stop() { try { if (w?.pid) process.kill(-w.pid, 'SIGKILL'); } catch { /* gone */ } } };
 }
 
-/** How a hand-off that ended done or error is told (sidekick.mjs onDone). With spoken replies on, Roamies first says
+/** How a hand-off that ended done or error is told (sidekick.mjs onDone). With spoken replies on, Ladoa first says
  *  the gist in its own turn (summarise; the model is given pi's reply, never the notice); then the full text goes on
  *  screen; then, once the gist has finished playing, the leftovers notice (feature 24) is said, worded by code. */
 export async function tellResult(r, { voiceOn, summarise, show, speak, played, plainLines = () => '' }) {
@@ -1140,7 +1145,7 @@ export async function tellResult(r, { voiceOn, summarise, show, speak, played, p
 }
 
 /** The Send bubble's line while the local model is chosen (the owner, 2026-12-07). */
-export const PI_OWN_PROVIDER = "pi uses its own provider, which Roamies doesn't set.";
+export const PI_OWN_PROVIDER = "pi uses its own provider, which Ladoa doesn't set.";
 /** The Send bubble's first line: what pi is being asked to do, where, and the notes. One wording for the app and for
  *  the bench (round 4, E6d), so what is measured is the line he really sees. */
 export const bubbleHead = ({ auto = 0, mode = 'read', where = '', followUp = false, notes = [] } = {}) =>
@@ -1154,7 +1159,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
   let approval = null; // an approval waiting for Send: { answer(text) }
   const sessions = new Map(); // project folder -> pi session id of the last hand-off there
   let seq = 0;
-  let seen = null; // the settings file as it was at the last hand-off, to notice a change made behind Roamies' back
+  let seen = null; // the settings file as it was at the last hand-off, to notice a change made behind Ladoa's back
   const settingsText = (s) => { try { return fs.readFileSync(s.fileOf('project'), 'utf8'); } catch { return ''; } }; // settings/pi.json
 
   const stamp = (d = new Date(now())) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
@@ -1287,12 +1292,12 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     const session = followUp ? sessions.get(project) : null;
     // "--" ends pi's options; a leading @ would attach a file, so it's kept off the front.
     const text = prompt.startsWith('@') ? ` ${prompt}` : prompt;
-    // Round 4, E6d: a private run is given the agent directory of Roamies' own, the local model for that one run and
-    // his own resources by path (privateRun). Roamies' own extension, the read-only tool list and the session are
+    // Round 4, E6d: a private run is given the agent directory of Ladoa's own, the local model for that one run and
+    // his own resources by path (privateRun). Ladoa's own extension, the read-only tool list and the session are
     // unchanged, and so is everything after "--".
     if (priv) { try { fs.mkdirSync(priv.agentDir, { recursive: true }); fs.writeFileSync(path.join(priv.agentDir, 'models.json'), `${JSON.stringify(priv.models, null, 2)}\n`); } catch (e) { log('pi_private_failed', { why: e.message }); } }
     const args = [...(priv ? priv.args : []), '--mode', 'json', ...(mode === 'read' ? ['--tools', READ_TOOLS] : []), ...(lf ? ['-e', lf.extension] : []), ...(session ? ['--session', session] : []), '--', text];
-    write({ type: 'roamies_handoff', at: new Date(t0).toISOString(), project, mode, follow_up: !!session, approved_by: by, snapshot: snap?.ref ?? null, undo: snap?.ref ? `git -C "${project}" restore --source=${snap.ref} --worktree -- .` : null, prompt, command: [settings.pi, ...args.slice(0, -1), '<prompt>'], sandbox: box ? 'on' : settings.sandbox ? 'not applied' : 'off', docker: box ? box.docker : undefined });
+    write({ type: 'ladoa_handoff', at: new Date(t0).toISOString(), project, mode, follow_up: !!session, approved_by: by, snapshot: snap?.ref ?? null, undo: snap?.ref ? `git -C "${project}" restore --source=${snap.ref} --worktree -- .` : null, prompt, command: [settings.pi, ...args.slice(0, -1), '<prompt>'], sandbox: box ? 'on' : settings.sandbox ? 'not applied' : 'off', docker: box ? box.docker : undefined });
     const env = priv ? { ...priv.env } : { ...process.env };
     if (path.isAbsolute(settings.pi)) env.PATH = `${path.dirname(settings.pi)}${path.delimiter}${env.PATH ?? ''}`; // node sits beside it
     // A login shell, so pi and node are found the way they are in Terminal. The prompt travels as an argument, never as shell text.
@@ -1344,7 +1349,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         const line = buf.slice(0, at).replace(/\r$/, ''); buf = buf.slice(at + 1);
         if (!line.trim()) continue;
         let e;
-        try { e = JSON.parse(line); } catch { write({ type: 'roamies_unparsed', line: clip(line, 2000) }); continue; }
+        try { e = JSON.parse(line); } catch { write({ type: 'ladoa_unparsed', line: clip(line, 2000) }); continue; }
         j.events++;
         if (e.type !== 'message_update') write(line); // the streaming deltas are left out; message_end has the whole text
         try { onEvent(e); } catch (err) { console.error('pi event', err); }
@@ -1361,7 +1366,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
       // Feature 24: pi couldn't load the extension (it stops before doing anything): started again without it.
       if (lf && !j.stopped && !j.events && code !== 0 && j.stderr.includes('Failed to load extension') && j.stderr.includes(path.basename(lf.dir))) {
         guard.stop(); dropLf();
-        write({ type: 'roamies_retry', why: 'pi could not load the extension that records its commands' });
+        write({ type: 'ladoa_retry', why: 'pi could not load the extension that records its commands' });
         if (job === j) job = null;
         start({ prompt, mode, project, followUp, settings, by, snap, box, leftovers: false, task });
         return;
@@ -1389,14 +1394,14 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         if (cmp.changes) watch.compare(cmp.changes); else log('pi_compare_failed', { why: clip(String(cmp.why), 80) });
       }
       last = { prompt: j.prompt, mode: j.mode, project: j.project, snapshot: j.snapshot, status, reply: j.reply, problem: status === 'error' ? j.problem : '', at: now(), told: '' };
-      write({ type: 'roamies_result', at: new Date(now()).toISOString(), status, exit: code ?? null, ms: now() - t0, steps: j.steps, reply: j.reply, problem: last.problem || undefined });
+      write({ type: 'ladoa_result', at: new Date(now()).toISOString(), status, exit: code ?? null, ms: now() - t0, steps: j.steps, reply: j.reply, problem: last.problem || undefined });
       log('pi_end', { status, ms: now() - t0, steps: j.steps, chars: j.reply.length });
       if (job === j) job = null;
       onChange();
       // What's put on screen: pi's own words, whole and unchanged.
       const shown = `${status === 'stopped' ? 'Stopped pi.' : status === 'error' ? `Pi hit a problem: ${j.problem}${j.reply ? `\n\nBefore that it said:\n\n${j.reply}` : ''}` : `Here's what pi came back with:\n\n${j.reply}`}${leftNotice ? `\n\n${leftNotice}` : ''}`;
       const result = { status, reply: j.reply, problem: last.problem, prompt: j.prompt, mode: j.mode, snapshot: j.snapshot, shown, notice: leftNotice, ended, watch };
-      // The app decides how it's told (sidekick.mjs: Roamies says the gist in its own voice, then the full reply goes on
+      // The app decides how it's told (sidekick.mjs: Ladoa says the gist in its own voice, then the full reply goes on
       // screen). Without one, it's shown and read out as it is.
       if (onDone) Promise.resolve().then(() => onDone(result)).catch((e) => { console.error('pi relay', e); tell(shown, null); });
       else tell(shown, status === 'done' ? `Pi says: ${forVoice(j.reply)}${leftNotice ? ` ${leftNotice}` : ''}` : forVoice(shown));
@@ -1448,7 +1453,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
           if (priv.why) { log('pi_private_refused', { why: priv.why.slice(0, 40) }); throw new Error(priv.why); }
           if (!path.isAbsolute(settings.pi)) { log('pi_private_refused', { why: 'command' }); throw new Error(PRIVATE_NO_COMMAND); }
         }
-        // Things the Send bubble points out: settings changed by something other than Roamies, an unusual pi command,
+        // Things the Send bubble points out: settings changed by something other than Ladoa, an unusual pi command,
         // and (for edits) whether there's a snapshot to go back to.
         const notes = [];
         const now_ = settingsText(settings);
@@ -1478,7 +1483,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         // only), and such a hand-off is never sent by the countdown.
         const listed = settings.masking === false ? 0 : listedCount(text, cleanMask(settings.mask, { maxEntries: settings.limits.maskEntries }).entries);
         if (listed) notes.push(`⚠ pi isn't masked: ${listed} word${listed === 1 ? '' : 's'} on your masking list ${listed === 1 ? 'is' : 'are'} in this prompt.`);
-        // Round 3, item 3 (the owner's answer, 2026-12-07): while the local model is chosen nothing of Roamies' goes to
+        // Round 3, item 3 (the owner's answer, 2026-12-07): while the local model is chosen nothing of Ladoa's goes to
         // Anthropic, but pi talks to the provider in its own settings, so the bubble says so.
         if (!priv && tryLocal(localChosen)) notes.push(PI_OWN_PROVIDER);
         // Round 4, E6d: in private mode the run is confined to the local model's own address, so it is only sent
@@ -1570,7 +1575,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     },
     {
       name: 'switch_project',
-      description: `Change the folder pi works in, to one of the projects listed in the <live-state> block (${userName} keeps that list in ~/Roamies/settings/pi.json; you can't add to it). Only when ${userName} asks to work on another project. They're asked to confirm.`,
+      description: `Change the folder pi works in, to one of the projects listed in the <live-state> block (${userName} keeps that list in ~/Ladoa/settings/pi.json; you can't add to it). Only when ${userName} asks to work on another project. They're asked to confirm.`,
       parameters: z.object({ name: z.string() }), executionMode: 'sequential',
       execute: async ({ name }, ctx) => {
         if (job) throw new Error('pi is working. Switch projects after it finishes, or stop it first.');
@@ -1602,8 +1607,8 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
       for (const f of fs.readdirSync(placesOf(home).piRecords).filter((n) => n.startsWith(prefix) && n.endsWith('.jsonl')).sort()) {
         const rows = fs.readFileSync(path.join(placesOf(home).piRecords, f), 'utf8').split('\n').filter(Boolean);
         let first, lastRow; try { first = JSON.parse(rows[0]); lastRow = JSON.parse(rows.at(-1)); } catch { continue; }
-        if (first?.type !== 'roamies_handoff') continue;
-        out.push({ time: `${f.slice(11, 13)}:${f.slice(13, 15)}`, mode: first.mode, prompt: clip(String(first.prompt ?? ''), 160), status: lastRow?.type === 'roamies_result' ? lastRow.status : 'unfinished' });
+        if (!isHandoffRow(first)) continue;
+        out.push({ time: `${f.slice(11, 13)}:${f.slice(13, 15)}`, mode: first.mode, prompt: clip(String(first.prompt ?? ''), 160), status: isResultRow(lastRow) ? lastRow.status : 'unfinished' });
       }
     } catch { /* no records */ }
     return out;
@@ -1673,18 +1678,18 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
 /** What stays in code, for the owner to see (the "reference" part of reference/pi.json): the sandbox's lists and
  *  the guards and fixed facts no setting changes. Built from the constants themselves; paths are written with ~. */
 export function codeReference() {
-  const h = '~', show = (p) => p.replace(placesOf('/HOME').root, '~/Roamies');
+  const h = '~', show = (p) => p.replace(placesOf('/HOME').root, '~/Ladoa');
   const blocked = BLOCKED(h, blockedInRoot('/HOME').map(([k, p]) => [k, show(p)]));
   return {
     refusedWhenWrong: { settings: [...PROTECTING, 'limits (when it isn\'t an object)', 'an entry on the masking list that would leave a word unmasked (while masking is on)'], what: 'a wrong value in one of these is treated like a file that can\'t be read: every request gets one line saying which setting and what it should be, and nothing else, until it is fixed; a wrong value in any other setting gets a notice and its default' },
     limitRanges: Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, { min: v.min, max: v.max, ...(v.whole ? { wholeNumber: true } : {}), ...(v.zero ? { zero: v.zero } : {}) }])),
     kokoroRanges: { python: 'a full path to a program that exists; started directly, never through a shell', model: 'a name as downloaded ("owner/name"), or a folder', voice: 'a voice that ships with the model, such as bm_george, or two of one language joined by a comma, blended equally, such as "bm_george,bm_daniel"', lang: 'one letter', speed: { min: KOKORO.speed.min, max: KOKORO.speed.max }, cacheMB: { min: KOKORO.cacheMB.min, max: KOKORO.cacheMB.max, wholeNumber: true, zero: 'MLX keeps no freed memory for reuse' }, memoryMB: { min: KOKORO.memoryMB.min, max: KOKORO.memoryMB.max, wholeNumber: true }, memory: 'read when the helper starts', sleepAfterMinutes: { min: KOKORO.sleepAfterMinutes.min, max: KOKORO.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps', wakes: `on the talk key, an answer window, a spoken request, and ${WAKE_BEFORE_BRIEFING_MINUTES} minutes before a briefing; meanwhile the Mac's voice speaks` } },
-    personaRanges: { name: 'up to 40 characters', address: 'up to 30 letters, or "" for none', manner: 'up to 200 characters', humour: 'up to 100 characters', maxSentences: { min: PERSONA.maxSentences.min, max: PERSONA.maxSentences.max, wholeNumber: true }, beats: 'one to forty short lines', addressEverySeconds: { min: PERSONA.addressEverySeconds.min, max: PERSONA.addressEverySeconds.max, wholeNumber: true, zero: 'the form of address is used every time' }, rule: 'the persona changes how Roamies speaks and nothing about what it may do' },
+    personaRanges: { name: 'up to 40 characters', address: 'up to 30 letters, or "" for none', manner: 'up to 200 characters', humour: 'up to 100 characters', maxSentences: { min: PERSONA.maxSentences.min, max: PERSONA.maxSentences.max, wholeNumber: true }, beats: 'one to forty short lines', addressEverySeconds: { min: PERSONA.addressEverySeconds.min, max: PERSONA.addressEverySeconds.max, wholeNumber: true, zero: 'the form of address is used every time' }, rule: 'the persona changes how Ladoa speaks and nothing about what it may do' },
     voiceEngines: [...VOICE_ENGINES],
     // Feature 21: the orb's design, fixed in the app (orb.js, which test/orb.test.mjs checks against this); only its
     // size on screen is a setting (orb.size).
     orb: { design: { ...ORB_DESIGN }, size: { min: ORB.size.min, max: ORB.size.max, unit: 'points across' }, stillAtRest: true, framesPerSecondAtMost: 30, dial: 'the working day, calendar.dayStart to calendar.dayEnd, redrawn every five minutes and when a block starts or ends' },
-    localRanges: { address: '"" (off) or http://127.0.0.1:<port>/v1 (port 1024 to 65535); no other host, name or https', model: 'the id the server lists, or "" for the first one', historyExchanges: { min: LOCAL.historyExchanges.min, max: LOCAL.historyExchanges.max, wholeNumber: true }, maxSteps: { min: LOCAL.maxSteps.min, max: LOCAL.maxSteps.max, wholeNumber: true }, confirmChanges: 'true: a change the local model chose is shown as a question and saved only on a yes; what code decided from fixed words is saved at once either way', start: { python: 'a full path to the Python that has mlx-vlm, or "" (Roamies starts no server)', model: [...LOCAL_MODELS], modelInFull: '{ "repo": "<owner>/<name>", "revision": "<40-character commit>", "sha256": "<64 characters>" }, with "draft": { repo, revision, sha256, blockSize 1 to 8 } if it has one; MLX only; sha256 left out: the notice gives the hash found; not used until rated ("rate the local model")', port: { min: LOCAL_START.port.min, max: LOCAL_START.port.max, wholeNumber: true }, sleepAfterMinutes: { min: 0, max: LOCAL_START.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps' }, draft: 'the pinned drafter, when its files are on this Mac; never downloaded', waitSeconds: { min: LOCAL_START.waitSeconds.min, max: LOCAL_START.waitSeconds.max, wholeNumber: true, means: 'how long a start may take to load the model and answer; then the request gets "The local model could not start, so nothing was sent."' } } },
+    localRanges: { address: '"" (off) or http://127.0.0.1:<port>/v1 (port 1024 to 65535); no other host, name or https', model: 'the id the server lists, or "" for the first one', historyExchanges: { min: LOCAL.historyExchanges.min, max: LOCAL.historyExchanges.max, wholeNumber: true }, maxSteps: { min: LOCAL.maxSteps.min, max: LOCAL.maxSteps.max, wholeNumber: true }, confirmChanges: 'true: a change the local model chose is shown as a question and saved only on a yes; what code decided from fixed words is saved at once either way', start: { python: 'a full path to the Python that has mlx-vlm, or "" (Ladoa starts no server)', model: [...LOCAL_MODELS], modelInFull: '{ "repo": "<owner>/<name>", "revision": "<40-character commit>", "sha256": "<64 characters>" }, with "draft": { repo, revision, sha256, blockSize 1 to 8 } if it has one; MLX only; sha256 left out: the notice gives the hash found; not used until rated ("rate the local model")', port: { min: LOCAL_START.port.min, max: LOCAL_START.port.max, wholeNumber: true }, sleepAfterMinutes: { min: 0, max: LOCAL_START.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps' }, draft: 'the pinned drafter, when its files are on this Mac; never downloaded', waitSeconds: { min: LOCAL_START.waitSeconds.min, max: LOCAL_START.waitSeconds.max, wholeNumber: true, means: 'how long a start may take to load the model and answer; then the request gets "The local model could not start, so nothing was sent."' } } },
     // Queue item 5 (the owner, 2026-11-29): the switches that protect something and the shortcuts, moved from the menu.
     movedSwitches: { settings: [...MOVED], menu: 'shown greyed under "Set in the settings files"; clicking one changes nothing', whileMissing: 'the stricter of the default and what the menu had when this build first started; autoListenQuestions, when in the file, decides alone; one start-up line names what to add', whenUnusable: STRICT, applies: 'at the next use; talkKeys and muteWhileTalking reach the voice helper within 30 seconds' },
     shortcutsRanges: { talk: `a pair of modifier keys, one of ${writeChords(process.platform).map((c) => JSON.stringify(c)).join(', ')}`, typeToAsk: 'the same, and not the pair of talk', show: 'at least one of Control, Alt or Command, then one key, like "Control+Alt+KeyS"', askAboutArea: 'the same', list: 'the same', rule: 'no two the same, and none the same as standDown.shortcut', whileMissing: 'the one set before in the setup guide', takenByAnotherApp: 'a bubble names the setting' },
@@ -1700,9 +1705,9 @@ export function codeReference() {
       // Round 4, E3 (the owner, 2026-12-13): his questions about what is kept in the app are answered by code, from
       // the app, never from a screenshot. These reads keep nothing: the answer is worded and the lists are dropped.
       readForHisQuestions: { what: ['the inbox', 'the Eisenhower matrix (the app\'s own two tags)', 'the projects and their tasks', 'the tags'], from: ['GET /tasks', 'GET /projects', 'GET /tags'], notGiven: ['boards (kanban)', 'the planner'], kept: 'nothing: the lists are read, the answer is worded by code, and they are dropped', ofATask: ['title', 'done', 'project', 'tags', 'length'] },
-      written: 'only linked tasks, only the seven synced fields, only what was changed in Roamies; a task is never deleted, and none is created for an adopted to-do',
-      dayCleared: 'the owner, 2026-11-29: when Roamies takes a block off a task it made, the task\'s day (dueDay) is cleared too, if it is still the day the app gave the task when Roamies made it (kept in state.json until then); a day changed since, and any task from the app, are left',
-      takenOffRoamiesList: 'a task that came from the app stays there exactly as it is, time included, and is not adopted again while it stays open; a task Roamies made loses its time and stays',
+      written: 'only linked tasks, only the seven synced fields, only what was changed in Ladoa; a task is never deleted, and none is created for an adopted to-do',
+      dayCleared: 'the owner, 2026-11-29: when Ladoa takes a block off a task it made, the task\'s day (dueDay) is cleared too, if it is still the day the app gave the task when Ladoa made it (kept in state.json until then); a day changed since, and any task from the app, are left',
+      takenOffLadoaList: 'a task that came from the app stays there exactly as it is, time included, and is not adopted again while it stays open; a task Ladoa made loses its time and stays',
       fromTasksWithoutAToDo: ['title', 'start time', 'length', 'done'],
       titlesShown: SP.titlesShown,
     },
@@ -1723,13 +1728,13 @@ export function codeReference() {
     },
     tools: { removed: [...REMOVED], piReadOnly: READ_TOOLS.split(','), allowedWhilePiWorks: [...DURING] },
     files: {
-      tools: [...FILE_TOOLS], madeBy: 'Roamies\' own (files.mjs), in place of upstream\'s, which stay removed; no program is started and nothing is written',
+      tools: [...FILE_TOOLS], madeBy: 'Ladoa\'s own (files.mjs), in place of upstream\'s, which stay removed; no program is started and nothing is written',
       switch: '"files": false turns them off (each then says so and reads nothing)',
       where: 'the current project, the folders under "projects" and "readOnly", by real path (links resolved first)',
-      refused: ['anything on the sandbox\'s blocked list (sandbox.blockedFolders and blockedFiles)', 'what safety.mjs never reads: keys, passwords, tokens, .env files, other apps\' data', 'the notes vault (notes have their own tools)', 'Roamies\' own files in ~/Roamies (pi\'s workspace aside)', 'a file with more than one hard link', 'a file that isn\'t text (a NUL byte in its first 8 KB)', 'a search of a whole home folder, Library or drive'],
+      refused: ['anything on the sandbox\'s blocked list (sandbox.blockedFolders and blockedFiles)', 'what safety.mjs never reads: keys, passwords, tokens, .env files, other apps\' data', 'the notes vault (notes have their own tools)', 'Ladoa\'s own files in ~/Ladoa (pi\'s workspace aside)', 'a file with more than one hard link', 'a file that isn\'t text (a NUL byte in its first 8 KB)', 'a search of a whole home folder, Library or drive'],
       links: 'a listing marks a link and never follows it; a find or a search never goes through one; a file is opened without following a final link and checked to be the file its path led to',
       skippedInFindsAndSearches: [...SKIPPED_FOLDERS],
-      when: 'only in a request the owner typed or spoke; never in one the app makes (a briefing, pi\'s summary, a system note), never on Roamies\' own initiative; refused while pi works',
+      when: 'only in a request the owner typed or spoke; never in one the app makes (a briefing, pi\'s summary, a system note), never on Ladoa\'s own initiative; refused while pi works',
       names: 'list_files and find_files give names and paths only, in any request he typed or spoke',
       contents: { ask: 'the default: a file\'s text (a read, or a search\'s matching lines) goes to a model only when his own words in that request name the file, or he said yes to a bubble naming exactly the files; no answer reads nothing; each further read (a further part too) needs his words or his yes again; a file\'s text never counts as his words; after a no, that file is not asked about again in that request', free: 'any read in a request he typed or spoke', search: 'with "ask", the files with matches that his words don\'t name are listed in one bubble; with no yes, nothing from them is sent, not even their names' },
       namedBy: 'his words name a file when the whole file name, with or without its extension, is in them as words ("segment.py", "segment dot py", "segment"), or every word of the name is (split at _ - . spaces, capitals and digits), these small words aside; a name of one word counts without its extension only when the sentence also has one of aboutFileWords (a note\'s title: "note" too)', smallWords: [...NAME_SMALL_WORDS], aboutFileWords: [...ABOUT_FILE_WORDS],
@@ -1746,16 +1751,16 @@ export function codeReference() {
       saveWords: [...SAVE_WORDS], keepWords: [...KEEP_NOTE_WORDS], saveRule: 'only these, said alone, with the filler words and the persona\'s name around them, hands-free too; nothing else saves (not "yes")',
       noAnswer: 'nothing is saved, and the question is not kept',
       written: 'the previous version first, then the note through the vault\'s one writer: a temporary file beside it renamed over it, only when the note still holds exactly what was shown; never empty; no note is ever deleted or renamed',
-      versions: `~/Roamies/${VERSIONS_FOLDER}/, with the vault's folders below it, "<title> <YYYY-MM-DD HHMM>.md", outside the vault, never deleted`,
+      versions: `~/Ladoa/${VERSIONS_FOLDER}/, with the vault's folders below it, "<title> <YYYY-MM-DD HHMM>.md", outside the vault, never deleted`,
       undo: `undo_note_edit, only when his words in that request say undo, revert, restore or put back: the last edit (or the named note's) is put back, shown and saved like an edit, and the version it replaces is kept too; the last ${KEEP_EDITS} edits are remembered in state.json "noteEdits"`,
       log: 'a line "Edited: [[<title>]]" in the daily note\'s Log', ledger: 'a note\'s text sent to the provider (read_note, search_notes) is counted as noteTexts and noteChars',
     },
     findAnywhere: {
       what: '"where is <name>?", "find the file <name>", "which folder is <name> in?": decided and answered by code alone on either route (findany.mjs); no model is asked and no file name or path goes to any model',
       when: '"where is …" only when the name looks like a file or a folder (an extension, or a type word: file, folder, document, PDF and the like); "find the file …" and "which folder is … in?" always; anything else goes the usual way',
-      how: 'Spotlight, by name only, through the hands helper (roamies-hands find and reveal, started per command like every hands command); contents are never read; macOS only',
+      how: 'Spotlight, by name only, through the hands helper (ladoa-hands find and reveal, started per command like every hands command); contents are never read; macOS only',
       where: 'the home folder, and the local external drives when "findDrives" is true (network drives never)',
-      leftOut: ['~/Library (iCloud Drive and the cloud folders with it)', 'hidden files and folders (the Trash with them)', 'the sandbox\'s blocked list', 'Roamies\' own folders (~/Roamies, ~/.gg)', 'the notes vault', 'what safety.mjs never reads (keys, passwords, .env files, other apps\' data)', 'apps, and the insides of packages', 'Time Machine backups', 'node_modules, .git and virtual environments', 'the folders in "findLeaveOut"'],
+      leftOut: ['~/Library (iCloud Drive and the cloud folders with it)', 'hidden files and folders (the Trash with them)', 'the sandbox\'s blocked list', 'Ladoa\'s own folders (~/Ladoa, ~/.gg)', 'the notes vault', 'what safety.mjs never reads (keys, passwords, .env files, other apps\' data)', 'apps, and the insides of packages', 'Time Machine backups', 'node_modules, .git and virtual environments', 'the folders in "findLeaveOut"'],
       ranked: 'the name is his words, then starts with them, then holds each as a whole word, then as part of a word; within each: the last opened, the last changed, the fewest folders deep, a project folder first',
       shown: 'a card of limits.findMatches matches at most, each with its name and folder, folders marked; what is said is the count and the first one or two names only',
       picked: 'by voice in the answer window ("the second one", "number two", its name) or by a click on the card until it closes or the next request; the picked file is shown in Finder, selected, never opened; nothing happens without a pick',
@@ -1806,11 +1811,11 @@ export function codeReference() {
       checks: ['at most the sentences above and limits.piUpdateChars or piSummaryChars characters (longer: cut to the sentences; still too long: code\'s own sentence)', 'no backquote, $, option, |, &&, <, >, path, web address or two words in a row from a command pi ran (else code\'s own sentence)', 'no event claimed that did not happen (else code\'s own sentence)', 'each event not mentioned, or mentioned only negated, gets code\'s own plain line after the sentence'],
       when: `at most one every progressSeconds, and only when something changed since the last; ${URGENT_KINDS.join(', ')} bring the next one forward, to within ${URGENT_SECONDS} seconds; not over a reply, an open answer window, a running request or stand down (it rolls into the next); none with spoken replies off`,
       spokenRepliesOff: 'no request: code\'s lines for the events are shown above pi\'s reply',
-      settings: '"piUpdates": "worded", "plain" (code\'s sentence and lines only, no request) or "off" (nothing while pi works; the closing summary is still given); "piUpdatesOwnWork": true (Roamies speaks of pi\'s work as its own) or false ("pi has…"); "piWatch": programs you add, as "program" or "program subcommand"',
+      settings: '"piUpdates": "worded", "plain" (code\'s sentence and lines only, no request) or "off" (nothing while pi works; the closing summary is still given); "piUpdatesOwnWork": true (Ladoa speaks of pi\'s work as its own) or false ("pi has…"); "piWatch": programs you add, as "program" or "program subcommand"',
       logged: 'pi_update and pi_summary { ms, how, why, chars, events, added, cut, route }: numbers and names of kinds only, never the sentence, a name or the digest',
     },
     // Round 3, item 2, part 9: the question for a yes, said in turn in these ways on both routes; the bubble shows code's.
-    questionVariants: { ...Object.fromEntries(Object.entries(VARIANTS).map(([k, v]) => [k, [...v]])), rule: 'what is said for each of code\'s questions; the bubble shows code\'s own. Each holds exactly the pieces of code\'s question (titles, days, times, numbers); taken in turn per kind, never the same twice running. Code\'s clipped form ("Book …?", "Which day?") is not said; a question about what Roamies would do is said "Shall I …?" or "…: shall I …?". For a change, Claude\'s own sentence first when it passes code\'s checks (claude.wordQuestions)' },
+    questionVariants: { ...Object.fromEntries(Object.entries(VARIANTS).map(([k, v]) => [k, [...v]])), rule: 'what is said for each of code\'s questions; the bubble shows code\'s own. Each holds exactly the pieces of code\'s question (titles, days, times, numbers); taken in turn per kind, never the same twice running. Code\'s clipped form ("Book …?", "Which day?") is not said; a question about what Ladoa would do is said "Shall I …?" or "…: shall I …?". For a change, Claude\'s own sentence first when it passes code\'s checks (claude.wordQuestions)' },
     sendWords: [...SEND_WORDS],
     handsFreeSendWords: { edit: [...HANDS_FREE_SEND], optional: 'please', readOnly: 'the send words', rule: 'heard in an answer window, a hand-off that can edit is sent only on one of these, said alone' },
     fillerWords: [...FILLER_WORDS],
@@ -1825,13 +1830,13 @@ export function codeReference() {
     pendingQuestions: { keptIn: PATHS.state, kinds: ['handoff', 'project', 'start', 'overlap', 'plan', 'sort', 'deleted', 'day', 'same', 'near', 'adopt', 'offer', 'closeToo'], onceEach: 'The same question is pending once: asked again, the new one takes the old one\'s place. An answer clears every copy.', sameQuestion: { handoff: 'the same prompt, for the same folder, in the same mode', project: 'the same project', start: 'there is only one', overlap: 'the same to-do', plan: 'the same day', sort: 'there is only one', deleted: 'the same to-do', day: 'the same block: the same to-do, or the same title when it has no to-do yet', same: 'the same to-do that is already booked', near: 'the same title, asked about the same to-do', adopt: 'there is only one', offer: 'the same to-do', closeToo: 'the same to-do' } },
     dontSendWords: [...DONT_WORDS],
     spokenAnswers: { yes: [...YES_WORDS], no: [...NO_WORDS], whenABubbleIsOpen: 'only these phrases answer a yes/no bubble: one alone, or several of one family, with filler words around them and "thanks" after, said (hands-free too) or typed; when the words heard are neither, the recogniser\'s alternatives, if all those that are one agree; anything else, a mix of the two included, is never a yes and leaves it open', unclear: `in an answer window, words that are no answer: the microphone closes, "${UNCLEAR_LINE}" (a question with answers of its own: "${UNCLEAR_OTHER}") is said once, and it opens again for the rest of the window; after a key press they close the question and go on as a new request`, questionOpensMicrophone: 'only when it is said: with replies not spoken it is shown with no answer window', sendBubble: 'pi\'s Send bubble keeps its own words (sendWords)', betweenTwoDays: 'a question between two days ("next friday") is answered by the day of the month ("the 20th", "Friday the twentieth"), by "the first one" or "the later one", or by a no word for neither', moveOrSecond: { move: [...MOVE_WORDS], second: [...SECOND_WORDS], rule: 'a block asked for by the title of an open to-do that already has a block: these phrases, alone, say whether it moves or a second to-do is made; a no word changes nothing' }, thatOrNew: { that: [...THAT_WORDS], new: [...NEW_WORDS], rule: 'a block asked for by a title that holds the title of an open to-do, or is held by it, as whole words: these phrases, alone, say whether it is that to-do or a new task; a no word changes nothing' }, titleMatch: 'a title is matched with an open to-do ignoring capitals, the spaces around it and a leading "the". A title that is not the same but holds an open to-do\'s title as whole words, or is held by it, is asked about; titles of fewer than two words never match that way' },
-    pageRebuild: { settleHoldSeconds: SETTLE_HOLD_SECONDS, settle: 'the new page puts the character on its home spot at once, with no entrance and no glide; for settleHoldSeconds after that, a change of the home spot moves it there at once too', oldWindowsGo: 'once the new page reports that it has drawn the character, or 10 seconds after it has its settings if it never does', measureSeconds: MEASURE_SECONDS, measured: 'with measurePageRebuild on: from the rebuild until measureSeconds after the old windows have gone, both windows\' position, size and visibility, their events (created, moved, resized, focus, close, destroyed), the character\'s drawn position in every frame on both pages, the page\'s edges and size, and every change of the home spot with its cause; numbers only, in the activity log (~/Roamies/records/activity) as rebuild_measure' },
-    dailyNote: { place: 'the vault\'s "dailyFolder" folder, one note a day named YYYY-MM-DD.md', writtenBy: 'the app alone, through the vault\'s one writer: only ever added to', dayTurnsAt: 'calendar.dayTurnsAt', plan: 'the to-dos with a block or a due time on the day, the ones whose every time has passed (Needs a new time), and the deadlines coming up; written by the morning briefing, whose note for the model counts the ones that need a new time without naming them, or by the first thing written that day', comingUpDays: COMING_DAYS, logAfterReview: 'Log lines after the review go under "## Log (after the review)"', log: ['Done: a to-do finished, in Roamies or in Super Productivity', 'Note: a note taken, linked', 'Rescheduled: a new time given in answer to a question', 'Let go: no more questions about a to-do', 'Check-in: a check-in answered "still on it", "not yet" with no time, or not at all (feature 25)', 'Edited: a note changed, or put back, at the owner\'s request (feature 14)'], planBoxes: 'feature 25: each line of the Plan\'s three lists is a checkbox carrying the to-do\'s id (^td-<id>); one ticked in Obsidian marks the to-do done (the recent notes are read every few minutes at most)', review: 'at calendar.reviewAt, by the evening briefing when that comes first (not when reviewAt is ""), or when asked by one of reviewPhrases said alone: each planned to-do as done, missed or still open today, two sentences worded by the app, and the missed ones under Needs a new time; a second review adds only what changed', reviewPhrases: [...REVIEW_PHRASES], questions: { when: 'after the review (the missed to-dos), and in the morning (the ones that need a new time): after the morning briefing, or, with none, at the end of the first exchange of the day', mostEachTime: 'limits.reviewQuestions, oldest first; one line says how many are left', wording: '"<title> was planned for <time> and isn\'t done. When will you do it?", or "<title> needs a new time: it was <day>, <time>. When will you do it?"', answers: { aTime: 'a day and a time ("tomorrow at 10", "Friday 14:30"; an hour without am or pm is the one inside the working day): the block moves there, or the due time is set when there is no block', aDay: 'a day alone ("Monday", "the 28th"): the due time is set to that day at calendar.dayEnd', nextDay: '"next friday", with a time or not: which of the two Fridays is asked first (the calendar\'s question between two days), then taken as that date; no pick changes nothing', leave: [...LEAVE_WORDS], drop: [...DROP_WORDS], buttons: ['Leave it', 'Drop it'] }, leave: 'nothing changes; asked again the next morning', drop: 'no more questions about it while it keeps that time, and a "Let go" line; the to-do itself stays exactly as it is, never deleted or marked done', noAnswer: 'nothing changes, and the round ends; not kept as a pending question', judgedBy: 'the app, never the model; Roamies never picks a time' }, counted: 'to-dos only; reminders and timers never appear', notIn: 'pi\'s work (it stays in the records folder)', keptDaysInState: KEEP_DAYS, sentToTheModel: 'nothing' },
+    pageRebuild: { settleHoldSeconds: SETTLE_HOLD_SECONDS, settle: 'the new page puts the character on its home spot at once, with no entrance and no glide; for settleHoldSeconds after that, a change of the home spot moves it there at once too', oldWindowsGo: 'once the new page reports that it has drawn the character, or 10 seconds after it has its settings if it never does', measureSeconds: MEASURE_SECONDS, measured: 'with measurePageRebuild on: from the rebuild until measureSeconds after the old windows have gone, both windows\' position, size and visibility, their events (created, moved, resized, focus, close, destroyed), the character\'s drawn position in every frame on both pages, the page\'s edges and size, and every change of the home spot with its cause; numbers only, in the activity log (~/Ladoa/records/activity) as rebuild_measure' },
+    dailyNote: { place: 'the vault\'s "dailyFolder" folder, one note a day named YYYY-MM-DD.md', writtenBy: 'the app alone, through the vault\'s one writer: only ever added to', dayTurnsAt: 'calendar.dayTurnsAt', plan: 'the to-dos with a block or a due time on the day, the ones whose every time has passed (Needs a new time), and the deadlines coming up; written by the morning briefing, whose note for the model counts the ones that need a new time without naming them, or by the first thing written that day', comingUpDays: COMING_DAYS, logAfterReview: 'Log lines after the review go under "## Log (after the review)"', log: ['Done: a to-do finished, in Ladoa or in Super Productivity', 'Note: a note taken, linked', 'Rescheduled: a new time given in answer to a question', 'Let go: no more questions about a to-do', 'Check-in: a check-in answered "still on it", "not yet" with no time, or not at all (feature 25)', 'Edited: a note changed, or put back, at the owner\'s request (feature 14)'], planBoxes: 'feature 25: each line of the Plan\'s three lists is a checkbox carrying the to-do\'s id (^td-<id>); one ticked in Obsidian marks the to-do done (the recent notes are read every few minutes at most)', review: 'at calendar.reviewAt, by the evening briefing when that comes first (not when reviewAt is ""), or when asked by one of reviewPhrases said alone: each planned to-do as done, missed or still open today, two sentences worded by the app, and the missed ones under Needs a new time; a second review adds only what changed', reviewPhrases: [...REVIEW_PHRASES], questions: { when: 'after the review (the missed to-dos), and in the morning (the ones that need a new time): after the morning briefing, or, with none, at the end of the first exchange of the day', mostEachTime: 'limits.reviewQuestions, oldest first; one line says how many are left', wording: '"<title> was planned for <time> and isn\'t done. When will you do it?", or "<title> needs a new time: it was <day>, <time>. When will you do it?"', answers: { aTime: 'a day and a time ("tomorrow at 10", "Friday 14:30"; an hour without am or pm is the one inside the working day): the block moves there, or the due time is set when there is no block', aDay: 'a day alone ("Monday", "the 28th"): the due time is set to that day at calendar.dayEnd', nextDay: '"next friday", with a time or not: which of the two Fridays is asked first (the calendar\'s question between two days), then taken as that date; no pick changes nothing', leave: [...LEAVE_WORDS], drop: [...DROP_WORDS], buttons: ['Leave it', 'Drop it'] }, leave: 'nothing changes; asked again the next morning', drop: 'no more questions about it while it keeps that time, and a "Let go" line; the to-do itself stays exactly as it is, never deleted or marked done', noAnswer: 'nothing changes, and the round ends; not kept as a pending question', judgedBy: 'the app, never the model; Ladoa never picks a time' }, counted: 'to-dos only; reminders and timers never appear', notIn: 'pi\'s work (it stays in the records folder)', keptDaysInState: KEEP_DAYS, sentToTheModel: 'nothing' },
     handover: { when: 'the first request of a new day (calendar.dayTurnsAt), typed, spoken or a briefing; that request waits for it', partOne: 'written by code in the last day of the conversation that ends: the to-dos and reminders made, changed, done or dropped that day (each linked to its task page), the questions still waiting, the blocks kept', partTwo: { by: 'one model request, by the same route as the fold', given: 'the ending conversation, and the open items\' text', headings: [...HEADINGS], mostLines: PART_TWO_LINES, lineChars: LINE_CHARS, leftOpen: 'only new lines; a line matching an open item makes nothing', waitSeconds: PART_TWO_SECONDS, whileWaiting: 'a line worded by the app: "One moment: I\'m wrapping up yesterday."', failed: 'part one stays written, the old conversation carries on, and part two is tried again at the next request' }, newConversation: { firstMessage: `part two\'s Decided and Worth remembering, and the open items with their ids, oldest first, marked as background; at most ${HANDOVER_WORDS} words`, neverIn: 'part one, the daily note, the to-do list', oldOne: 'the usual memory pass' }, quietDay: 'a day with no conversation makes no request; after a gap of days the new conversation gets the most recent handover and the open items', inState: 'state.json "handover"', openItems: { madeFrom: 'each new Left open line, unless it matches an open item (the same words, small words aside, or all of one\'s words in the other\'s; a duplicate is harmless, a lost item is not)', inTheNote: 'every handover lists them oldest first, as a checkbox with its id: - [ ] … ^oi-…', closedWhen: ['the to-do or reminder it is about is done', `its box is ticked in one of the last ${KEEP_DAYS} daily notes (read every ${TICKS_MINUTES} minutes at most)`, 'the owner says so: item_dealt_with'], dealtWith: { closesAtOnce: 'only when the owner\'s own words in that message say so, checked by the app against doneWords (not after a "not" in the three words before, not in a question)', doneWords: [...DONE_WORDS], otherwise: 'the app asks yes or no', said: 'the app says which item it closed' }, logged: 'once, ticked, in that day\'s note: Closed (and how), or Let go; earlier notes are not rewritten', askedAfter: 'limits.openItemAskDays, at the evening review: keep it (asked again after as many days) or let it go', keep: [...KEEP_WORDS], letGo: [...GO_WORDS], keepAll: [...KEEP_ALL_WORDS], letAllGo: [...GO_ALL_WORDS], allOfThem: 'round 3, item 1: a plural answer is for this item and the ones the round would ask next; the first question says how many ("the first of 3"); the items let go are named in one line; logged as counts and all: keep or go, never a title', yesFamily: 'a yes keeps it; of the no family only no, nope and nah let it go', mostEachTime: 'limits.reviewQuestions' } },
     taskPages: { place: `the vault's "${TASKS_FOLDER}" folder, one page per to-do or reminder, named for its title`, madeWhen: 'the first time a note is linked to it (write_note with task, or link_note)', sameTitle: '"Title (2)", "Title (3)"…', page: 'the title, the due time if any, and a line for each note linked and each day it was planned or finished, linking that day\'s daily note; a new title adds a line (nothing is renamed in the vault)', note: 'a new note made with task has the page and the day in its front matter; a note linked or added to gets one line at its end linking the page and the day', notesFor: 'the notes the page links to, and the notes that link to the page, links added by hand included; task pages and daily notes are not counted', keptInState: `state.json "taskPages": the to-do → page name and title, the newest ${KEEP_PAGES}`, tools: ['link_note', 'notes_for'], sentToTheModel: 'the note titles notes_for finds; never a page\'s text or the to-do\'s title' },
-    selfCheck: { kinds: [...CHECK_KINDS], saidByThemselves: [...SAID_ELSEWHERE], firstAfterSeconds: CHECK_START_SECONDS, everyMinutes: { min: SELF_CHECK.everyMinutes.min, max: SELF_CHECK.everyMinutes.max, wholeNumber: true }, diskFreeGB: { min: SELF_CHECK.diskFreeGB.min, max: SELF_CHECK.diskFreeGB.max }, asked: [...CHECK_PHRASES], askedRule: 'said or typed alone (the small words aside); answered by code from a check made then; never sent to a model', said: 'once a day at most for each kind of problem (calendar.dayTurnsAt), through the speaking budget as "selfCheck"; what was said is kept in state.json by kind only', folders: 'the vault counts as gone once Obsidian\'s folder (.obsidian) has been seen in it and is not there any more (Roamies makes the vault folder again when it writes a note); the project once it has been seen; each folder in "projects" always', permissions: 'a problem only once it had been given', policyFile: { place: POLICY_FILE, readOnly: [...POLICY_KEYS], kept: 'only whether each is set (the address: whether it is other than Anthropic\'s); nothing else of the file is read into the check, kept or logged' }, startsNothing: 'nothing is started and no model or server is asked to find out' },
+    selfCheck: { kinds: [...CHECK_KINDS], saidByThemselves: [...SAID_ELSEWHERE], firstAfterSeconds: CHECK_START_SECONDS, everyMinutes: { min: SELF_CHECK.everyMinutes.min, max: SELF_CHECK.everyMinutes.max, wholeNumber: true }, diskFreeGB: { min: SELF_CHECK.diskFreeGB.min, max: SELF_CHECK.diskFreeGB.max }, asked: [...CHECK_PHRASES], askedRule: 'said or typed alone (the small words aside); answered by code from a check made then; never sent to a model', said: 'once a day at most for each kind of problem (calendar.dayTurnsAt), through the speaking budget as "selfCheck"; what was said is kept in state.json by kind only', folders: 'the vault counts as gone once Obsidian\'s folder (.obsidian) has been seen in it and is not there any more (Ladoa makes the vault folder again when it writes a note); the project once it has been seen; each folder in "projects" always', permissions: 'a problem only once it had been given', policyFile: { place: POLICY_FILE, readOnly: [...POLICY_KEYS], kept: 'only whether each is set (the address: whether it is other than Anthropic\'s); nothing else of the file is read into the check, kept or logged' }, startsNothing: 'nothing is started and no model or server is asked to find out' },
     layingOut: { when: 'layingOut.minutesBefore before each of today\'s blocks of an open to-do (Super Productivity\'s, or a slot kept for one)', line: '"<title> starts at HH:MM.", and with notes linked "N notes are linked to it. Shall I show them?"; a private to-do\'s block is said as "A private block starts at HH:MM."', choices: [...LAYING_CHOICES], show: 'the notes\' titles on the card of found files; a pick shows that note in Finder, selected; nothing is opened or read aloud', notes: 'the ones notes_for finds: on the to-do\'s task page, or linking to it', skipped: [...LAYING_SKIPS], spoke: 'his words, a check-in, a reminder or a briefing named its to-do in the last layingOut.spokeMinutes (0: never skipped for that); kept in memory only', minutesBefore: { min: LAYING_OUT.minutesBefore.min, max: LAYING_OUT.minutesBefore.max, wholeNumber: true }, spokeMinutes: { min: LAYING_OUT.spokeMinutes.min, max: LAYING_OUT.spokeMinutes.max, wholeNumber: true }, queue: 'through the speaking budget as "layingOut"; out of date in the queue once its block starts, moves, or its to-do is done', kept: 'state.json "layingOut": the to-do id and start of each block laid out, for a day; no title', noModel: 'worded by code; nothing of it goes to a model' },
-    memory: { onDisk: '"the owner" instead of the Mac account\'s name (ownerName, when set, is used in the prompts), the persona\'s name instead of "the companion"; shown in Mission Control with persona.address', setAside: [...FACT_WHY], setAsideMeans: 'never sent to a model and never deleted by code; listed in Mission Control, Memory, for Keep or Forget', dateTie: 'a date on or after the day the fact was saved: it ends at the end of the day after; not a birthday, an anniversary, "since", "founded", anything repeating, a month or a year alone', todoTie: 'shares at least 2 content words with an open to-do\'s title, and at least 60 % of the title\'s: it ends when the to-do is done or dropped', corrects: 'a new fact that shares at least half the content words of an older one, both tied to a date or both with one of these words, sets the older one aside', stateWords: [...STATE_WORDS], testing: 'a fact or a new "Left open" line naming one of Roamies\' tools, or naming the persona, Roamies, Mission Control, pi, the app, the assistant or the companion with one of these words, is not kept', testWords: [...TEST_WORDS], forgetWords: [...FORGET_WORDS], forget: 'forget_fact sets a fact aside at once only when the owner\'s own words in that request say one of forgetWords (not after "not" and the like, not in a question); otherwise after his yes', oldList: { staleDays: STALE_DAYS, keepDays: FACT_KEEP_DAYS, againDays: LIST_AGAIN_DAYS, shows: 'from the 1st of each month, or againDays after it was last gone through; shown only, never said' }, keptMost: 150 },
+    memory: { onDisk: '"the owner" instead of the Mac account\'s name (ownerName, when set, is used in the prompts), the persona\'s name instead of "the companion"; shown in Mission Control with persona.address', setAside: [...FACT_WHY], setAsideMeans: 'never sent to a model and never deleted by code; listed in Mission Control, Memory, for Keep or Forget', dateTie: 'a date on or after the day the fact was saved: it ends at the end of the day after; not a birthday, an anniversary, "since", "founded", anything repeating, a month or a year alone', todoTie: 'shares at least 2 content words with an open to-do\'s title, and at least 60 % of the title\'s: it ends when the to-do is done or dropped', corrects: 'a new fact that shares at least half the content words of an older one, both tied to a date or both with one of these words, sets the older one aside', stateWords: [...STATE_WORDS], testing: 'a fact or a new "Left open" line naming one of Ladoa\'s tools, or naming the persona, Ladoa, Mission Control, pi, the app, the assistant or the companion with one of these words, is not kept', testWords: [...TEST_WORDS], forgetWords: [...FORGET_WORDS], forget: 'forget_fact sets a fact aside at once only when the owner\'s own words in that request say one of forgetWords (not after "not" and the like, not in a question); otherwise after his yes', oldList: { staleDays: STALE_DAYS, keepDays: FACT_KEEP_DAYS, againDays: LIST_AGAIN_DAYS, shows: 'from the 1st of each month, or againDays after it was last gone through; shown only, never said' }, keptMost: 150 },
     welcomeBack: { away: 'welcomeBack.afterMinutes without keyboard or mouse input (the shell\'s idle reading)', back: `input again (idle below ${RETURN_IDLE_SECONDS} seconds)`, waits: `${SETTLE_SECONDS} seconds after the return; a request begun meanwhile drops it`, names: 'what pi finished, the reminders that came due (a private one unnamed), how many things wait in the quiet queue; nothing happened: nothing said', line: '"Welcome back. While you were away, pi finished, a reminder came due at HH:MM (title), and N things are waiting."', neverQueued: 'dropped, with one word in the log', dropped: [...WELCOME_SKIPS], kept: 'nothing: memory only', budget: 'counted against speaking.perHour and the one-a-minute gap' },
     understanding: { actions: Object.fromEntries(Object.entries(MEANINGS.actions).map(([k, a]) => [k, { ...a, tool: TOOL_OF[k] ?? null }])), neverNear: [...MEANINGS.neverNear], verbClasses: MEANINGS.verbClasses,
       rule: 'a sentence typed or said alone matches an action when every word of it is accounted for: the target once, at most one of the action\'s verbs, its frame words, the small words and the persona\'s name; a must-not word, a word left over or two actions: not sure, and it goes to the model as an ordinary request, which has the action\'s tool. Checked after the fixed phrases and the phrase tables, a learned wording first. Never for the fixed phrases, the closing words, the dismissals or the bare no; for the mark and find rows only their verbs (the title and the name stay as said)',
@@ -1839,22 +1844,22 @@ export function codeReference() {
       recogniser: 'the voice helper is told the word list and gives its alternatives with the words it heard; they are tried for matching only (a learned wording or the table, exactly, one action among them), never sent, logged or kept',
       wordList: { most: WORD_LIST.most, longest: WORD_LIST.longest, order: ['the persona\'s name', 'ownerName', ...FIXED_WORDS.map((w) => `"${w}"`), 'standDown.phrase', 'the projects\' names', 'the masking list\'s names and forms', 'the open to-dos\' titles, soonest due first, undated last'], privateTitles: 'understanding.privateTitles: the private to-dos\' titles too (default false: left out)', sent: 'to the voice helper when the voice starts, and again when it has changed, checked once a minute; kept in the helper\'s memory for its next session; never logged, written or sent anywhere else' },
       nearTitle: 'understanding.nearly: where the done words expect a title, a title in the word list near what was heard (about as many words and letters; the letters a few off, or the sound keys three quarters alike with one word heard exactly) is asked about, "Did you mean …?", with None of these; never marked done without his pick',
-      nearName: 'understanding.nearly: heard words near the persona\'s name (the letters a few off, or at most a third off with the sound key all but one alike) where a name is said to Roamies (first before a comma, last after one, or alone) are read as the name, before anything else; heard words only, never typed ones',
+      nearName: 'understanding.nearly: heard words near the persona\'s name (the letters a few off, or at most a third off with the sound key all but one alike) where a name is said to Ladoa (first before a comma, last after one, or alone) are read as the name, before anything else; heard words only, never typed ones',
       learn: { when: 'the model called one of these tools and nothing else in a request he typed or spoke (no picture, no marked area, not an answer in a question\'s window), and the action ran', words: `${LEARN.maxWords} at most after the small words; no number, no to-do title, no word on the masking list; not another action\'s, none of the action\'s must-not words, not a fixed phrase`, ask: 'understanding.learn "ask": the yes/no bubble "Shall I take \"<words>\" as <action> from now on?"; not with company, not stood down; a no or no answer keeps nothing, and the same wording isn\'t asked again for 30 days (only a key of it is kept)', kept: `state.json "wordings": the words, the action, when learned, how often used; ${LEARN.keep} at most, the oldest unused dropped first; matched only whole; Mission Control's Settings → Keys and wordings lists them, with Forget`, logged: 'wording_learned, wording_used, wording_forgotten: the action only, never the words' },
       // Round 3, item 6 (the owner, 2026-12-07)
       shapes: { tools: [...SHAPE_SCOPE], learnedWhen: 'the model chose one of these changes and no other change (reads aside), in a request he typed or spoke (no picture, no marked area, not an answer in a question\'s window, not private), it was shown for his yes, he said yes and it ran, and code\'s replay of the shape on his sentence gives the same call (the tool, the to-do, the day, the time and the length; the same length in another form, minutes or a start and an end that give it, is the same)', frame: `his words with two blanks: [when] (a run of day, time and length words, placed by code) and [text] (a to-do\'s title or a new entry\'s words, never kept); at most ${SHAPE_LIMITS.maxFixed} other words, at least two, not only small words; none of them a number, a to-do\'s title or a word on the masking list`, fit: `the frame\'s words in order, one [when] where it has one, 1 to ${SHAPE_LIMITS.maxText} words in [text]; after the fixed phrases, the meaning table, his wordings, the missing piece and code\'s own requests, before the model, on both routes; two shapes that fit differently, a to-do that isn\'t there or a time code would ask about: the model, as before`, asked: 'a fit is always shown for his yes (code\'s question); no model, no request, no ledger line', counted: `his yes and no to each shape, as counts; ${SHAPE_LIMITS.noes} noes forget it, said in one line`, learnShapes: 'understanding.learnShapes: "ask" (kept after his yes to "Shall I take \"<frame>\" as <action> from now on?"), "quiet" (kept at once), "off" (none kept, and those kept aren\'t used); none kept with company or stood down; a shape he declined is offered again only after 30 days (only a key of it is kept)', kept: `shapes.json beside state.json: the frame, the tool, the status, when learned, the counts; ${SHAPE_LIMITS.keep} at most, the oldest unused dropped first; Mission Control\'s Settings → Keys and wordings lists them, with Forget`, logged: 'shape_learned, shape_used, shape_forgotten, shape_asked: the tool only, never the words' } },
     company: { on: [...COMPANY_ON_PHRASES], off: [...COMPANY_OFF_PHRASES], rule: 'said or typed alone (the small words aside), never as a question; matched before the settings gate and never sent to a model; company.on false: not matched', lines: { on: COMPANY_ON_LINE, off: COMPANY_OFF_LINE, stillOn: COMPANY_STILL_LINE }, spokenInstead: { ...NEUTRAL }, repeat: `the same neutral line is not spoken again within ${REPEAT_SECONDS} s; later ones are shown only`, meanwhile: 'everything works and answers; what would be said is shown in its bubble as usual; replies are written for the screen; the persona\'s beats are said as they are; Mission Control opens as usual, private titles hide and "Show them here" is refused', ends: 'only with the phrase: kept across a restart and the day turn; stand down silences everything, and company is still on when it ends', stillOn: 'at the first request of a new day (calendar.dayTurnsAt) while it is on, one line says so', look: 'COMPANY under the orb (PRIVATE · COMPANY with private mode)', keptIn: `${PATHS.state} "company" while it lasts`, logged: 'company {on, by} and company_still: true/false only' },
-    standDown: { phrase: 'standDown.phrase: one to four words, letters only; not a phrase Roamies already acts on, and not only small words', alone: 'it counts only when it is all that was said, these small words around it aside, in any order', smallWords: [...STAND_FILL], alsoSmall: 'the persona\'s name and form of address', heardFor: 'matched on what the voice helper has heard so far, once it has been all that was heard for standDown.waitSeconds with nothing more said, or at once in the final words; never logged', waitSeconds: { min: STAND_DOWN.waitSeconds.min, max: STAND_DOWN.waitSeconds.max }, shortcut: 'standDown.shortcut: a key with at least one modifier, held for as long as Roamies runs; refused when another app or another Roamies shortcut has it (a bubble says so)', stops: ['speech', 'the microphone and any answer window', 'the request to the model', 'pi and what its commands left running', 'bubbles, cards and drawings'], questions: 'an open question is closed unanswered: one that is kept when unanswered is kept, and a hand-off whose countdown was stopped is asked again later, never sent by itself', meanwhile: 'nothing is said or shown unasked: what would be waits in the quiet queue (see speaking), the reason logged as "stood"; questions wait for a quiet moment; reminders are given late. A briefing whose window passes is skipped, and one chosen just before, still waiting behind a request, is not marked given: it is held like the others; a calendar line whose block has ended is dropped and counted; the day\'s review is written in the note at its time and its line waits', caughtLinesKept: STAND_CAUGHT, ends: 'the next request, spoken or typed; or at calendar.dayTurnsAt when standDown.endsAtDayTurn is true (then nothing is said aloud)', after: 'at the end of the owner\'s next exchange (when it ended at the day turn: the first one after it), the quiet queue says in one line worded by the app what it stopped and what went out of date, shown, and said when speakNotices is true; then what was held, under the usual rules', look: 'resting, grey and dim and still; JARVIS\'s heart a flat dash', keptIn: `${PATHS.state} "standDown" while it lasts, and what it held in "quiet": a restart and a new overlay page keep both`, logged: 'stand_down when it starts and stand_down_end when it ends: true/false and counts only; nothing in the daily note' },
+    standDown: { phrase: 'standDown.phrase: one to four words, letters only; not a phrase Ladoa already acts on, and not only small words', alone: 'it counts only when it is all that was said, these small words around it aside, in any order', smallWords: [...STAND_FILL], alsoSmall: 'the persona\'s name and form of address', heardFor: 'matched on what the voice helper has heard so far, once it has been all that was heard for standDown.waitSeconds with nothing more said, or at once in the final words; never logged', waitSeconds: { min: STAND_DOWN.waitSeconds.min, max: STAND_DOWN.waitSeconds.max }, shortcut: 'standDown.shortcut: a key with at least one modifier, held for as long as Ladoa runs; refused when another app or another Ladoa shortcut has it (a bubble says so)', stops: ['speech', 'the microphone and any answer window', 'the request to the model', 'pi and what its commands left running', 'bubbles, cards and drawings'], questions: 'an open question is closed unanswered: one that is kept when unanswered is kept, and a hand-off whose countdown was stopped is asked again later, never sent by itself', meanwhile: 'nothing is said or shown unasked: what would be waits in the quiet queue (see speaking), the reason logged as "stood"; questions wait for a quiet moment; reminders are given late. A briefing whose window passes is skipped, and one chosen just before, still waiting behind a request, is not marked given: it is held like the others; a calendar line whose block has ended is dropped and counted; the day\'s review is written in the note at its time and its line waits', caughtLinesKept: STAND_CAUGHT, ends: 'the next request, spoken or typed; or at calendar.dayTurnsAt when standDown.endsAtDayTurn is true (then nothing is said aloud)', after: 'at the end of the owner\'s next exchange (when it ended at the day turn: the first one after it), the quiet queue says in one line worded by the app what it stopped and what went out of date, shown, and said when speakNotices is true; then what was held, under the usual rules', look: 'resting, grey and dim and still; JARVIS\'s heart a flat dash', keptIn: `${PATHS.state} "standDown" while it lasts, and what it held in "quiet": a restart and a new overlay page keep both`, logged: 'stand_down when it starts and stand_down_end when it ends: true/false and counts only; nothing in the daily note' },
     speaking: {
       kinds: [...SPEAKING_KINDS], perHour: { min: SPEAKING.perHour.min, max: SPEAKING.perHour.max, wholeNumber: true, zero: 'nothing is given unasked: it all waits in the queue' }, awayMinutes: { min: SPEAKING.awayMinutes.min, max: SPEAKING.awayMinutes.max, wholeNumber: true, zero: 'off' },
-      rule: 'something said or shown unasked is given only when its kind is switched on, the hour\'s budget allows it (what was given unasked in the last 60 minutes, spoken or shown, is counted), Roamies is not stood down, the owner is not away (no keyboard or mouse input for speaking.awayMinutes) and, with speaking.quietInCalls, no other app is using a microphone; else it waits in the quiet queue',
+      rule: 'something said or shown unasked is given only when its kind is switched on, the hour\'s budget allows it (what was given unasked in the last 60 minutes, spoken or shown, is counted), Ladoa is not stood down, the owner is not away (no keyboard or mouse input for speaking.awayMinutes) and, with speaking.quietInCalls, no other app is using a microphone; else it waits in the quiet queue',
       why: [...WHY], whyLogged: 'one word, in this order: stood down, kind off, away, on a call, budget',
       neverCounted: 'reminders the owner set (always spoken; after a stand down, late), what the owner asked for, and giving the queue',
       queue: 'nothing said, nothing shown; a small count on the character, hidden while stood down; kept in state.json "quiet"', order: [...QUEUE_ORDER], givenMost: 'limits.queueGiveMost at a time; one line says how many still wait',
       given: 'at the end of the owner\'s next exchange (a typed request\'s reply, or a spoken exchange\'s end), before the morning questions and a pending question; or when they ask one of waitingPhrases, said alone (answered by the app: "Nothing is waiting." when nothing is)', waitingPhrases: [...WAITING_PHRASES],
       outOfDate: { calendarLine: 'its block has ended', checkIn: 'the to-do was done or moved, the review has run, or the day turned', deadlineAtRisk: 'the to-do was done, has a block ending before its due time, or the due time passed', briefing: 'its window closed', review: 'the day turned', notice: 'never' },
       outOfDateSaid: 'dropped and counted; one line worded by the app says so before the rest ("Dropped as out of date: …"), with what a stand down stopped',
-      away: 'the shell reads the seconds since the last keyboard or mouse input (macOS, no permission); only that number', inACall: 'the shell reads whether any input device is running for some app (macOS, no permission; nothing is recorded); Roamies\' own listening, and 10 seconds after it, is left out',
+      away: 'the shell reads the seconds since the last keyboard or mouse input (macOS, no permission); only that number', inACall: 'the shell reads whether any input device is running for some app (macOS, no permission; nothing is recorded); Ladoa\'s own listening, and 10 seconds after it, is left out',
       sentToTheModel: 'nothing: not the items, the count, the question or its answer',
     },
     checkIns: {
@@ -1887,10 +1892,10 @@ export const isAppName = (target) => {
   return !/[/\\]/.test(t);
 };
 
-/** Roamies' own tools for this build: file and command tools out, pi's in, the rest refused while pi works, and
+/** Ladoa's own tools for this build: file and command tools out, pi's in, the rest refused while pi works, and
  *  the app tools narrowed: open takes an app's name only, act_in_app works the app in front only, and a drawing
  *  can't open a link, by itself or from a button. (tools.mjs is left as upstream wrote it, so its own tests still hold.) missionControl:
- *  what open does when the app it names is Mission Control, which is always Roamies' own window, never macOS's (the
+ *  what open does when the app it names is Mission Control, which is always Ladoa's own window, never macOS's (the
  *  owner, 2026-12-03, turn 3): the open_mission_control tool's own execute. */
 export function gateTools(tools, pi, extra = [], { forgetFact = null, missionControl = null } = {}) {
   const narrowed = tools.filter((t) => !REMOVED.has(t.name)).map((t) => {
@@ -1902,7 +1907,7 @@ export function gateTools(tools, pi, extra = [], { forgetFact = null, missionCon
         description: 'Open an app by name (e.g. "Zotero", "Inkscape"), only when the user names the app to open. This build opens nothing else: no websites, files or folders.',
         execute: async (args, ...rest) => {
           if (!isAppName(args?.target)) throw new Error('This build only opens apps by name, not websites, files or folders. Say so.');
-          if (isMissionControl(args.target)) { if (missionControl) return missionControl({}, ...rest); throw new Error('Mission Control here is Roamies\' own window: use open_mission_control.'); }
+          if (isMissionControl(args.target)) { if (missionControl) return missionControl({}, ...rest); throw new Error('Mission Control here is Ladoa\'s own window: use open_mission_control.'); }
           return t.execute({ target: String(args.target).trim() }, ...rest);
         } };
     }

@@ -1,4 +1,4 @@
-// Feature 21, part (a): the orb (showcase/roamies/orb.js), on the overlay page without a screen (page.mjs). What it
+// Feature 21, part (a): the orb (showcase/ladoa/orb.js), on the overlay page without a screen (page.mjs). What it
 // draws in each state is recorded call by call (a stand-in canvas), so each state's shape is checked by numbers; how
 // it looks is checked by eye (TESTS.md). Run: npm test.
 //   - the owner's values; the design shown in settings.default.json is the one drawn
@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import { page, started } from './page.mjs';
 import { ORB_DESIGN, codeReference, settingsDefaults } from '../pi.mjs';
 
-const src = fs.readFileSync(new URL('../../../roamies/orb.js', import.meta.url), 'utf8');
+const src = fs.readFileSync(new URL('../../../ladoa/orb.js', import.meta.url), 'utf8');
 
 // ---- the owner's values, the same in code and in settings.default.json
 {
@@ -147,7 +147,7 @@ const images = (ops) => ops.filter((o) => o.op === 'image').length;
   assert.ok(painted >= 50 && painted <= 62, `the orb is painted at most 30 times a second (${painted} in 2 s)`);
   p.creature.setHearing(false); p.creature.draw = orig;
   // listening, from the voice helper (the pill by the cursor on macOS): the open ring, with the microphone's level
-  p.win.__roamieVoice?.({ type: 'state', state: 'listening', wave: true });
+  p.win.__ladoaVoice?.({ type: 'state', state: 'listening', wave: true });
   p.creature.setHearing(true); p.creature.setLevel(0.7); await p.tick(0.5);
   assert.equal(p.creature.state, 'listen');
   p.creature.setHearing(false); await p.tick(3);
@@ -201,12 +201,12 @@ const images = (ops) => ops.filter((o) => o.op === 'image').length;
   const root = new URL('../../../', import.meta.url);
   const html = fs.readFileSync(new URL('desktop.html', root), 'utf8');
   for (const gone of ['10-dither.js', '12-sidekick.js', 'jarvis.js', 'people.js', 'sfx.js', 'Martian Mono', 'Doto', 'woff2']) assert.ok(!html.includes(gone), `desktop.html: ${gone}`);
-  for (const f of ['10-dither.js', '12-sidekick.js', 'jarvis.js', 'people.js', 'sfx.js']) assert.ok(!fs.existsSync(new URL(`roamies/${f}`, root)), `${f} is deleted`);
+  for (const f of ['10-dither.js', '12-sidekick.js', 'jarvis.js', 'people.js', 'sfx.js']) assert.ok(!fs.existsSync(new URL(`ladoa/${f}`, root)), `${f} is deleted`);
   assert.ok(!fs.existsSync(new URL('onboarding/fonts', root)), 'the bundled fonts are deleted');
-  for (const f of fs.readdirSync(new URL('roamies/', root))) {
-    const t = fs.readFileSync(new URL(`roamies/${f}`, root), 'utf8');
-    assert.ok(!/Roamie\.sfx|\bsfx\(|Martian Mono|"Doto"|ditherKit/.test(t), `roamies/${f}: no sounds, old fonts or the old look`);
-    assert.ok(!/fonts\.googleapis|fonts\.gstatic/.test(t), `roamies/${f}: no web fonts`);
+  for (const f of fs.readdirSync(new URL('ladoa/', root))) {
+    const t = fs.readFileSync(new URL(`ladoa/${f}`, root), 'utf8');
+    assert.ok(!/Ladoa\.sfx|\bsfx\(|Martian Mono|"Doto"|ditherKit/.test(t), `ladoa/${f}: no sounds, old fonts or the old look`);
+    assert.ok(!/fonts\.googleapis|fonts\.gstatic/.test(t), `ladoa/${f}: no web fonts`);
   }
 }
 // ---- the listening ring (the owner, 14:09): it drains with the time left when an answer window opened the

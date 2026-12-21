@@ -305,7 +305,7 @@ input:focus-visible { outline: none; }
 .spacer { flex: 1; }
 
 /* ---------- Sidekick layer ---------- */
-.roamie { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 5; }
+.ladoa { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 5; }
 /* The Sidekick's speech: a dot-matrix bubble like the ones it uses on the desktop. */
 .quip {
   position: fixed; left: 0; top: 0; z-index: 6; margin: 0; width: max-content; max-width: 236px; padding: 8px 12px 9px;

@@ -512,7 +512,7 @@ const SHOW_FRAMES = [
 ].map(frame);
 // The owner, 2026-12-05: how the to-dos sort in the Eisenhower matrix, asked in so many words (the whole sentence):
 // answered by code. Round 4, E3 (the owner, 2026-12-14): from one source, the tags in Super Productivity, read now
-// (read_app what=matrix); show_matrix, which counted Roamies' mirror, is retired.
+// (read_app what=matrix); show_matrix, which counted Ladoa's mirror, is retired.
 const MATRIX_THING = String.raw`(?:the |my )?(?:eisenhower )?matrix`;
 const MATRIX_FRAMES = [
   String.raw`how (?:do|are|would|will|did) (?:my|the|all my) (?:to dos|todos|to do list|tasks|list|open to dos) (?:sort|sorted|fall|fit|look|break down|split|spread)(?: out| up)? (?:in|into|across|on|over) ${MATRIX_THING}`,
@@ -642,7 +642,7 @@ export function noteAsked(said) {
 }
 // Round 4, E6b (the owner's yes to guarantee 1's new wording, 2026-12-17): a task's tags and the project it is in,
 // changed by code on every route, for a task he names in his own words. A tag or a project that is already in the
-// app only: Roamies creates neither and deletes neither, and every tag he did not ask about is kept (appread.mjs).
+// app only: Ladoa creates neither and deletes neither, and every tag he did not ask about is kept (appread.mjs).
 const TAG_ON_FRAMES = [
   /^(?:please\s+)?tag\s+(?:my\s+|the\s+)?(.+?)\s+(?:as|with)\s+(.+?)$/,
   /^(?:please\s+)?(?:add|put)\s+(?:the\s+|a\s+)?tag\s+(.+?)\s+(?:to|on)\s+(?:my\s+|the\s+)?(.+?)$/,
@@ -711,7 +711,7 @@ export const DECIDED = [
   // Round 4, E6b: the tags and the project of a task in Super Productivity, for a task he names himself.
   { action: 'tagon', tool: 'change_task', words: '"tag <task> as <tag>", "tag <task> with <tag>", "add the tag <tag> to <task>" (the whole sentence; the tag must already be in the app)', test: (t, c) => asksTag(t, c.said, 'tagon') },
   { action: 'tagoff', tool: 'change_task', words: '"take the tag <tag> off <task>", "remove the tag <tag> from <task>", "untag <task> as <tag>" (the tag stays in the app; only this task loses it)', test: (t, c) => asksTag(t, c.said, 'tagoff') },
-  { action: 'inproject', tool: 'change_task', words: '"put <task> in my <name> project", "move <task> to my <name> project" (the project must already be in the app: Roamies makes none)', test: (t, c) => asksTag(t, c.said, 'inproject') },
+  { action: 'inproject', tool: 'change_task', words: '"put <task> in my <name> project", "move <task> to my <name> project" (the project must already be in the app: Ladoa makes none)', test: (t, c) => asksTag(t, c.said, 'inproject') },
   { action: 'projecttodo', tool: 'add_to_project', words: '"add a to-do to my <name> project: <text>" (the project must already be in the app)', test: (t, c) => asksTag(t, c.said, 'projecttodo') },
   { action: 'show', tool: 'show_day', words: '"what\'s on <day>", "what have I got on <day>", "show me <day>" (the whole sentence, a day and nothing else)', test: (t, c) => { const d = fit(SHOW_FRAMES, t); return !!d && isDay(d, c); } },
 ];

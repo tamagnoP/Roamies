@@ -37,8 +37,15 @@ try {
   assert.ok(said.includes(`Save Diagnostics… in the icon's menu: it saves one .log file in ${tilde(dir, home)} `), said);
   for (const wrong of ['Downloads', 'Desktop', 'Documents', home]) assert.ok(!said.includes(wrong), `not ${wrong}`);
   assert.ok(!UPDATER.some((re) => re.test(said)));
+  assert.ok(said.endsWith('for them to send to whoever is helping them.'), 'round 5, T3, Q3 (c): no address, no "send to Ken"');
 } finally {
   fs.rmSync(home, { recursive: true, force: true });
 }
+
+// Round 5, T3: the app's name in what the model is told (Q2), and only his repository named (Q3 (c))
+assert.ok(stable.includes('You live in Ladoa, a desktop app based on Roamies by Ken Kai, on this Mac, that puts little companions on your screen; this is Ladoa ${VERSION}.'), 'Q2');
+assert.ok(stable.includes('Downloads and source: github.com/tamagnoP/Roamies.'), 'Q3: his repository');
+assert.ok(!/KenKaiii|send to Ken|\/issues/.test(stable), 'Q3: no address of the original, no "send to Ken"');
+assert.ok(!/(?<!tamagnoP\/)Roamies(?! by Ken Kai)/.test(stable), 'the old name only in the credit and his repository\'s address');
 
 console.log('abouttext: ok');

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { writeWhole } from '../pi.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roamies-whole-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ladoa-whole-'));
 const leftovers = () => fs.readdirSync(dir).filter((n) => n.endsWith('.tmp'));
 
 try {

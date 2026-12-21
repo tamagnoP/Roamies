@@ -46,7 +46,7 @@ assert.ok(broken > 400, `many mutations break it (${broken})`);
 
 // ---- the line
 {
-  const file = '~/Roamies/settings/privacy.json';
+  const file = '~/Ladoa/settings/privacy.json';
   // Round 4, E6 (BROKEN 19): every line points at the one place it is fixed, and says it last.
   assert.equal(REFUSE.endsWith(WHERE), true, 'the refusal ends with where to fix it');
   for (const p of [{ kind: 'read', file, why: 'permission denied' }, { kind: 'object', file }, { kind: 'json', file, line: 2, column: 1 }, { kind: 'value', file, wrong: [{ name: 'files', what: 'should be true or false' }] }]) {
@@ -54,7 +54,7 @@ assert.ok(broken > 400, `many mutations break it (${broken})`);
     for (const t of [l.shown, l.spoken]) { assert.ok(t.endsWith(WHERE), `points to Settings: ${t}`); assert.equal(t.split(WHERE).length, 2, 'said once'); }
     assert.equal(l.text.includes(WHERE), false, 'the line without the refusal points nowhere: it is shown beside the page itself');
   }
-  assert.equal(problemLine({ kind: 'unmoved', line: 'Move ~/Roamies first.' }).shown, 'Move ~/Roamies first.', 'before the move, the line stands as it is');
+  assert.equal(problemLine({ kind: 'unmoved', line: 'Move ~/Ladoa first.' }).shown, 'Move ~/Ladoa first.', 'before the move, the line stands as it is');
 
   const json = problemLine({ kind: 'json', file, line: 110, column: 3, comma: true });
   assert.equal(json.shown, `Your settings file isn't valid JSON: line 110, column 3, in ${file}. There's a stray comma just before it. ${REFUSE}`);
@@ -87,15 +87,15 @@ assert.ok(broken > 400, `many mutations break it (${broken})`);
   fs.writeFileSync(file, bad);
   const p = settingsProblem(home), at = placeOf(bad, jsonError(bad).offset);
   assert.ok(isSettingsProblem(p) && p.problem.kind === 'json' && p.problem.comma === true);
-  assert.equal(p.message, `Your settings file isn't valid JSON: line ${at.line}, column ${at.column}, in ~/Roamies/settings/privacy.json. There's a stray comma just before it. ${REFUSE}`);
+  assert.equal(p.message, `Your settings file isn't valid JSON: line ${at.line}, column ${at.column}, in ~/Ladoa/settings/privacy.json. There's a stray comma just before it. ${REFUSE}`);
   assert.doesNotMatch(`${p.message} ${p.spoken}`, /Hartwell|Messages|Expected|position/, 'nothing of the file, nor the parser\'s own words');
   assert.throws(() => loadSettings(home), (e) => e === p || e.message === p.message);
   // not one object
   fs.writeFileSync(file, good);
-  writeSettingsText(home, 'models', '["sandbox"]'); assert.equal(settingsProblem(home).problem.kind, 'object'); assert.equal(settingsProblem(home).problem.file, '~/Roamies/settings/models.json');
+  writeSettingsText(home, 'models', '["sandbox"]'); assert.equal(settingsProblem(home).problem.kind, 'object'); assert.equal(settingsProblem(home).problem.file, '~/Ladoa/settings/models.json');
   fs.rmSync(settingsFileOf(home, 'models'));
   // a wrong value in a setting that protects something; and one in a setting that doesn't, which is a notice as before
-  fs.writeFileSync(piFile, goodPi.replace('"sandbox": true', '"sandbox": "no"')); assert.deepEqual(settingsProblem(home).problem.wrong, [{ name: 'sandbox', what: 'should be true or false' }]); assert.equal(settingsProblem(home).problem.file, '~/Roamies/settings/pi.json');
+  fs.writeFileSync(piFile, goodPi.replace('"sandbox": true', '"sandbox": "no"')); assert.deepEqual(settingsProblem(home).problem.wrong, [{ name: 'sandbox', what: 'should be true or false' }]); assert.equal(settingsProblem(home).problem.file, '~/Ladoa/settings/pi.json');
   fs.writeFileSync(piFile, goodPi);
   fs.writeFileSync(voiceFile, goodVoice.replace('"closingReply": "Any time."', '"closingReply": ""')); assert.equal(settingsProblem(home), null); assert.deepEqual(loadSettings(home).invalid.map((i) => i.name), ['closingReply']);
   fs.writeFileSync(voiceFile, goodVoice);

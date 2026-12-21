@@ -1,6 +1,6 @@
 // The owner, 2026-11-28 (12:06): settings.json breaking while something is under way, with the real sidecar in a
 // throwaway home folder, a stand-in provider that keeps every request body, a stand-in pi, and the shell and the page
-// on its input. Run on the API route and on Claude's route (fake-claude.mjs through ROAMIES_FAKE_CLAUDE). Run: npm run
+// on its input. Run on the API route and on Claude's route (fake-claude.mjs through LADOA_FAKE_CLAUDE). Run: npm run
 // test:all. Nothing leaves the Mac; the clock-driven settings are off or far away (LESSONS.md).
 //   - A request already running when the file breaks: every tool call the model asked for is refused (none runs: no
 //     note written, no to-do saved), the model gets no further request, and the request ends with the settings line.
@@ -59,7 +59,7 @@ async function run(route) {
   const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
   const P = runPlaces(home), dir = P.state, file = settingsFileOf(home, 'privacy'), voiceFile = settingsFileOf(home, 'voice-and-persona'), project = path.join(home, 'Projects', 'plates');
   const record = path.join(home, 'fake-claude.jsonl');
-  const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ...(route === 'cc' ? { ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record, FAKE_CLAUDE_BREAK: file } : {}) };
+  const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1', ...(route === 'cc' ? { LADOA_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record, FAKE_CLAUDE_BREAK: file } : {}) };
 
   // ---- the stand-in provider: Anthropic's messages API, streamed; every body kept. The request that asks for a note
   // breaks the settings file before it answers, with two tool calls.

@@ -6,7 +6,7 @@
 //   keeps it in memory for its next session; it is never logged, kept on disk or sent anywhere.
 // - nearTitles: a title near what he said where a title is expected (the done words' slot). Code never acts on one:
 //   it is shown for a yes ("Did you mean …?").
-// - looseName: the persona's name heard near ("Travis, …", "…, Jervis") where a name is said to Roamies: at the start
+// - looseName: the persona's name heard near ("Travis, …", "…, Jervis") where a name is said to Ladoa: at the start
 //   before a comma, at the end after one, or alone. Heard words only, never typed ones.
 import { editDistance, lettersOff, soundKey } from './meaning.mjs';
 import { phraseWords } from './phrases.mjs';

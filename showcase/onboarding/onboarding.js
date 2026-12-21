@@ -1,5 +1,5 @@
 // Setup guide: Welcome → Permissions → Connect AI → Replies → Shortcuts → Find me.
-// The orb (roamies/orb.js) lives on the left: it comes in on each step, moves beside what needs doing, says a short
+// The orb (ladoa/orb.js) lives on the left: it comes in on each step, moves beside what needs doing, says a short
 // line, and shows that it listens when you test your voice. Feature 21: no look, size, chat, drawing demo or tour.
 // Talks to the app through Tauri commands; opened in a plain browser it runs a simulated preview instead.
 (() => {
@@ -12,7 +12,7 @@
   const send = (msg) => invoke('sidecar_send', { msg }).catch(() => {});
 
   // ---------------------------------------------------------------- the orb
-  const canvas = $('roamie'), ctx = canvas.getContext('2d'), quipEl = $('quip'), tailEl = $('quip-tail');
+  const canvas = $('ladoa'), ctx = canvas.getContext('2d'), quipEl = $('quip'), tailEl = $('quip-tail');
   const HOME = { x: 150, y: 330 };
   let W = innerWidth, H = innerHeight, dpr = 1, K = null, clock = 0, poseFn = null;
   const env = {
@@ -20,7 +20,7 @@
     safe: { left: 30, right: W - 290, top: 70, bottom: 50 },
     mouse: { x: 0, y: 0, inside: false, active: false }, sleepy: 0, reduced: reduced.matches,
   };
-  const sidekick = Roamie.orbKit({
+  const sidekick = Ladoa.orbKit({
     id: 'guide', label: 'Guide',
     // pose: the orb's state for the current step (thinking while it waits on a sign-in, listening while you test
     // your voice); null at rest.
@@ -237,9 +237,9 @@
         else if (st === 'granted') side = okMark(this.asked[r.id] || !isMac() ? 'Allowed' : 'Already allowed');
         else if (this.waiting === r.id) side = el('span', { className: 'waiting', textContent: 'Waiting for you…' });
         else if (r.id === 'screen' && this.asked.screen) side = el('span', { className: 'pair' },
-          el('button', { className: 'px btn ghost', type: 'button', textContent: 'Settings', onclick: () => { this.openSettings(r); quip('Switch on Roamies'); } }),
+          el('button', { className: 'px btn ghost', type: 'button', textContent: 'Settings', onclick: () => { this.openSettings(r); quip('Switch on Ladoa'); } }),
           el('button', { className: 'px btn primary', type: 'button', textContent: 'Reopen', onclick: () => { quip('Be right back!'); setTimeout(() => invoke('relaunch'), 400); } }));
-        else if (st === 'denied' || this.asked[r.id]) side = el('button', { className: 'px btn ghost', type: 'button', textContent: 'Open Settings', onclick: () => { this.openSettings(r); quip(isMac() ? 'Switch Roamies on!' : 'Turn on desktop apps!', 4); } });
+        else if (st === 'denied' || this.asked[r.id]) side = el('button', { className: 'px btn ghost', type: 'button', textContent: 'Open Settings', onclick: () => { this.openSettings(r); quip(isMac() ? 'Switch Ladoa on!' : 'Turn on desktop apps!', 4); } });
         else if (!isMac()) side = el('span', { className: 'waiting', textContent: 'Checking…' });
         else side = el('button', { className: 'px btn primary', type: 'button', textContent: 'Allow', onclick: () => this.allow(r) });
         const li = el('li', { className: `px row${st === 'granted' ? ' granted' : r === firstPending ? ' focus' : ''}`, id: `perm-${r.id}` },
@@ -254,7 +254,7 @@
       if (state?.login != null) {
         const ls = el('button', { className: 'px switch', type: 'button', role: 'switch' });
         ls.setAttribute('aria-checked', String(!!state.login));
-        ls.setAttribute('aria-label', 'Open Roamies at login');
+        ls.setAttribute('aria-label', 'Open Ladoa at login');
         ls.onclick = () => { const on = ls.getAttribute('aria-checked') !== 'true'; ls.setAttribute('aria-checked', String(on)); send({ type: 'set_login', on }); if (on) quip("See you every morning!"); };
         list.append(el('li', { className: 'px row' },
           el('div', {}, el('h2', { textContent: 'Open at login' }), el('p', { textContent: 'Start with your computer.' })), ls));
@@ -591,7 +591,7 @@
     enter() { keys.render(); aim($('chords')); setTimeout(() => at('keys') && quip(state?.voice ? 'Try talking to me!' : 'Your shortcuts'), 700); },
     leave() { poseFn = null; voice.listening = false; },
   };
-  // Drawing, shown not told: a cursor holding the talk keys circles Roamie and the loop snaps shut, like the
+  // Drawing, shown not told: a cursor holding the talk keys circles Ladoa and the loop snaps shut, like the
   // real pen. It loops while the step is open, pauses while they try talking or record a shortcut, and holds
   // still as a finished circle with reduced motion.
   const penDemo = {
@@ -627,7 +627,7 @@
       const snapped = f >= 1;
       $('pen-stroke').classList.toggle('snapped', snapped);
       // The cursor leads the ink, then drifts off after the snap; everything fades before the next go.
-      // Outward from Roamie, so the cursor and keys never cover it.
+      // Outward from Ladoa, so the cursor and keys never cover it.
       const head = shown.at(-1), drift = snapped ? Math.min(1, (t - penDemo.START - penDemo.DRAW) / 1.2) : 0;
       const len = Math.hypot(head[0], head[1]) || 1, ux = head[0] / len, uy = head[1] / len;
       const cx = head[0] + ux * drift * 24, cy = head[1] + uy * drift * 24;
@@ -677,8 +677,8 @@
       const linux = isLinux();
       $('h-4').textContent = mac ? 'Find me up here' : 'Find me in the tray';
       $('find-where').textContent = mac ? 'I live in your menu bar. Click ' : 'I live in the system tray. Click ';
-      // Linux: GNOME shows no tray without an extension, and opening Roamies again works anywhere.
-      $('find-tip').innerHTML = linux ? "No tray on your desktop? On GNOME, add the <b>AppIndicator</b> extension. Or just open Roamies again from your apps: that opens Mission Control." : '';
+      // Linux: GNOME shows no tray without an extension, and opening Ladoa again works anywhere.
+      $('find-tip').innerHTML = linux ? "No tray on your desktop? On GNOME, add the <b>AppIndicator</b> extension. Or just open Ladoa again from your apps: that opens Mission Control." : '';
       $('find-tip').hidden = mac;
       $('find-bar').classList.toggle('taskbar', !mac);
       poseFn = POSE.point(1.25, mac ? -1.45 : 1.2);
@@ -787,7 +787,7 @@
         break;
       case 'say': quip(msg.text, 3); break;
       case 'voice': voice.on(msg); break;
-      case 'speech': Roamie.voiceOut?.handle(msg); break;
+      case 'speech': Ladoa.voiceOut?.handle(msg); break;
       case 'voice_model':
         if (!state) break;
         state.voiceModel = { status: msg.status, done: msg.done, total: msg.total, error: msg.error, size: msg.size };
@@ -814,7 +814,7 @@
       // &filesAsked=1: Allow was tapped for the folders in an earlier run. &replies=voice: voice already on; &speak=0: a computer that can't speak (not a Mac).
       kind: 'state', platform: q.get('platform') || 'darwin', step: +(q.get('step') || 0), sound: true, name: 'Jarvis', voice: true, actions: false, login: true, filesAsked: q.get('filesAsked') === '1',
       replies: q.get('replies') === 'voice' ? 'voice' : 'text', canSpeak: q.get('speak') !== '0' && !win,
-      bind: q.get('session') === 'wayland' ? Object.fromEntries(['summon', 'talk', 'ask', 'list', 'panel'].map((k) => [k, `'/home/sam/Apps/Roamies 0.1.33.AppImage' --${k}`])) : null,
+      bind: q.get('session') === 'wayland' ? Object.fromEntries(['summon', 'talk', 'ask', 'list', 'panel'].map((k) => [k, `'/home/sam/Apps/Ladoa 0.1.33.AppImage' --${k}`])) : null,
       keys: { talk: ['control', 'option'], write: win ? ['control', 'shift'] : ['option', 'command'], summon: 'Control+Alt+KeyS', snap: 'Control+Alt+KeyA' }, connected: null,
       voiceModel: win ? { status: q.get('model') || 'missing', done: q.get('model') === 'downloading' ? 281601575 : 0, total: 670479942, error: q.get('model') === 'error' ? 'Download failed. Check your internet.' : null, size: '670 MB' } : null,
       // Feature 21: Anthropic only, as the sidecar offers (&keys=1: its key already saved).

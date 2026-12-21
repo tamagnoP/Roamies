@@ -5,7 +5,7 @@
 //   - Item 6: a courtesy question keeps no card; a bare "no" gets "Very good." and no request; "So" alone is dropped.
 //   - The unbacked claims: "Standing down", "Bringing up Mission Control", "marked as done" with no tool: replaced by
 //     the app's line, the claim never shown.
-//   - The two tools: stand_down stands Roamies down; open_mission_control tells the shell to show the window; either
+//   - The two tools: stand_down stands Ladoa down; open_mission_control tells the shell to show the window; either
 //     ends the request, with no call after it.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -68,7 +68,7 @@ async function standIn() {
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'questions-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const anthropic = await standIn();
 const P = runPlaces(home), dir = P.state;
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });

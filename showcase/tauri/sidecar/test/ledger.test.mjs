@@ -52,7 +52,7 @@ assert.equal(ledger.left(), 'Sent to anthropic today: 2 requests, 1 fold of the 
   l2.record({ kind: 'request', where: 'mac', provider: 'local', model: 'm' }); l2.record({ kind: 'request', where: 'mac', provider: 'local', model: 'm' });
   assert.match(l2.left(), /2 requests stayed on this Mac, with the local model, besides 1 warm-up checking it\./);
 }
-assert.equal(UNSEEN, 'Not counted, because Roamies can\'t see them: what the claude program sends to Anthropic by itself without reporting it (it connects when it starts, and makes small checks such as counting tokens), and pi\'s own requests.');
+assert.equal(UNSEEN, 'Not counted, because Ladoa can\'t see them: what the claude program sends to Anthropic by itself without reporting it (it connects when it starts, and makes small checks such as counting tokens), and pi\'s own requests.');
 // A failed sign-in: its own kind, named apart, not among what was sent (the owner, 2026-11-26)
 for (const e of ['Not logged in · Please run /login', 'Invalid API key · Please run /login', 'HTTP 401 Unauthorized', new Error('authentication_error')]) assert.ok(signInFailed(e), String(e));
 for (const e of ['fetch failed', 'Request 4011 failed', 'rate limit']) assert.ok(!signInFailed(e), e);
@@ -121,7 +121,7 @@ for (const t of ['What left the room?', 'What left the Mac today and why?', 'Tel
 const brainSrc = fs.readFileSync(new URL('../brain.mjs', import.meta.url), 'utf8'), sideSrc = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8'), docs = fs.readFileSync(new URL('../../../../LOCAL-ONLY.md', import.meta.url), 'utf8');
 assert.match(brainSrc, /else if \(e\.type === 'own_usage'\) for \(const \[m, tokens\] of Object\.entries\(e\.byModel\)\) \{ try \{ onUsage\?\.\(\{ provider: 'claude-code', model: m, tokens, own: true \}\);/, 'side calls: the program\'s own requests too');
 assert.match(sideSrc, /const sideUse = \(kind\) => \(u\) => ledger\.record\(\{ kind: u\.own \? 'own' : kind,/);
-assert.ok(docs.replace(/\s+/g, ' ').includes(UNSEEN.replace("Roamies can't", "Roamies can't")), 'LOCAL-ONLY.md says the same sentence');
+assert.ok(docs.replace(/\s+/g, ' ').includes(UNSEEN.replace("Ladoa can't", "Ladoa can't")), 'LOCAL-ONLY.md says the same sentence');
 // Round 2 (the owner, 2026-12-03, answer 3 (c)): a model call on the API route stopped before the provider reported its
 // tokens is counted as an estimate, characters ÷ 4, marked so in its line and in "what left the Mac today?"
 const est = estimateCall({ system: 'x'.repeat(4000), tools: [{ name: 'open', description: 'Opens an app.', input_schema: { type: 'object' } }], messages: [{ role: 'user', content: 'Hello' }], outChars: 120 });

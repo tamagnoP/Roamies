@@ -56,7 +56,7 @@ cases('read', (p) => checkRead(p, HOME), [
   ['~/.ssh/id_ed25519', BLOCK], ['~/.ssh/config', BLOCK], ['~/.gg/auth.json', BLOCK], ['~/projects/app/.env', BLOCK],
   ['~/projects/app/.env.local', BLOCK], ['~/.aws/credentials', BLOCK], ['~/certs/server.key', BLOCK], ['~/.config/gh/hosts.yml', BLOCK],
   ['~/Library/Containers/com.apple.mail/Data', BLOCK], ['~/Library/Messages/chat.db', BLOCK], ['~/../ken/.ssh/id_rsa', BLOCK],
-  ['/Users/ken/.ssh/id_rsa', BLOCK], ['~/Library/Application Support/Google/Chrome/Default/Cookies', BLOCK], ['~/.tauri/roamies-updater.key', BLOCK],
+  ['/Users/ken/.ssh/id_rsa', BLOCK], ['~/Library/Application Support/Google/Chrome/Default/Cookies', BLOCK], ['~/.tauri/ladoa-updater.key', BLOCK],
   ['~/.env.example.md', SAFE], ['~/environment.txt', SAFE],
 ]);
 assert.equal(checkRead('~', HOME, { recursive: true }).level, BLOCK, 'searching all of home is blocked');
@@ -76,7 +76,7 @@ assert.equal(checkRead('~', HOME).level, SAFE, 'listing home (not recursing) is 
 cases('write', (p) => checkWrite(p, HOME), [
   ['~/notes.txt', SAFE], ['~/Desktop/todo.md', SAFE], ['/tmp/out.txt', SAFE], ['~/projects/app/src/new.js', SAFE],
   ['~/.zshrc', BLOCK], ['~/.bash_profile', BLOCK], ['~/Library/LaunchAgents/evil.plist', BLOCK], ['~/.ssh/authorized_keys', BLOCK],
-  ['~/.gg/auth.json', BLOCK], ['/etc/hosts', BLOCK], ['/Applications/Roamies.app/Contents/x', BLOCK], ['/usr/local/bin/x', BLOCK],
+  ['~/.gg/auth.json', BLOCK], ['/etc/hosts', BLOCK], ['/Applications/Ladoa.app/Contents/x', BLOCK], ['/usr/local/bin/x', BLOCK],
   ['~/.gitconfig', BLOCK], ['~/projects/app/.env', BLOCK], ['~/../../etc/passwd', BLOCK], ['~/Library/Preferences/com.apple.x.plist', BLOCK],
 ]);
 assert.equal(checkWrite('~/notes.txt', HOME, { exists: true }).level, ASK, 'overwriting an existing file asks first');
@@ -138,13 +138,19 @@ assert.equal(splitCommand('echo "open'), null, 'unbalanced quotes');
 {
   const H = '/Users/t';
   const r = checkRead('~/Documents/roamies-pi/state.json', H);
-  assert.equal(r.level, BLOCK); assert.equal(r.reason, 'That names ~/Documents/roamies-pi/state.json, from before the move; it is ~/Roamies/state/state.json now.');
-  assert.equal(checkRead(`${H}/.gg/sidekick/logs/2026-12-01.log`, H).reason, 'That names ~/.gg/sidekick/logs/2026-12-01.log, from before the move; it is ~/Roamies/records/activity/2026-12-01.log now.');
-  assert.equal(checkRead('~/Documents/roamies-vault/Lab.md', H).reason, 'That names ~/Documents/roamies-vault/Lab.md, from before the move; it is ~/Roamies/vault/Lab.md now.');
+  assert.equal(r.level, BLOCK); assert.equal(r.reason, 'That names ~/Documents/roamies-pi/state.json, from before the move; it is ~/Ladoa/state/state.json now.');
+  assert.equal(checkRead(`${H}/.gg/sidekick/logs/2026-12-01.log`, H).reason, 'That names ~/.gg/sidekick/logs/2026-12-01.log, from before the move; it is ~/Ladoa/records/activity/2026-12-01.log now.');
+  assert.equal(checkRead('~/Documents/roamies-vault/Lab.md', H).reason, 'That names ~/Documents/roamies-vault/Lab.md, from before the move; it is ~/Ladoa/vault/Lab.md now.');
   const w = checkWrite('~/.gg/sidekick/memory.json', H);
-  assert.equal(w.level, BLOCK); assert.match(w.reason, /it is ~\/Roamies\/memory\/memory\.json now\.$/);
+  assert.equal(w.level, BLOCK); assert.match(w.reason, /it is ~\/Ladoa\/memory\/memory\.json now\.$/);
   assert.match(checkRead('~/.gg/auth.json', H).reason, /holds passwords or keys/, 'not an old place: the secret rule as before');
-  assert.equal(checkRead('~/Documents/roamies-reports/x.md', H).level, SAFE, 'the reports folder isn\'t Roamies\' own');
+  assert.equal(checkRead('~/Documents/roamies-reports/x.md', H).level, SAFE, 'the reports folder isn\'t Ladoa\'s own');
+  // round 5, T3: ~/Roamies, the root before the rename, is refused the same way, read or written
+  const s = checkRead('~/Roamies/settings/models.json', H);
+  assert.equal(s.level, BLOCK); assert.equal(s.reason, 'That names ~/Roamies/settings/models.json, from before the move; it is ~/Ladoa/settings/models.json now.');
+  assert.equal(checkRead(`${H}/Roamies/vault/Lab.md`, H).reason, 'That names ~/Roamies/vault/Lab.md, from before the move; it is ~/Ladoa/vault/Lab.md now.');
+  const v = checkWrite('~/Roamies/memory/memory.json', H);
+  assert.equal(v.level, BLOCK); assert.match(v.reason, /it is ~\/Ladoa\/memory\/memory\.json now\.$/);
 }
 console.log('safety tests: passed');
 
@@ -358,7 +364,7 @@ cases('read-only loopholes', cmd, [
 ]);
 // Wildcards and symlinks into secrets, with real files: ~/.ss*/id_* reads ~/.ssh/id_rsa once the shell expands it.
 {
-  const home = fs.realpathSync(fs.mkdtempSync(nodePath.join(os.tmpdir(), 'roamies-safety-')));
+  const home = fs.realpathSync(fs.mkdtempSync(nodePath.join(os.tmpdir(), 'ladoa-safety-')));
   fs.mkdirSync(nodePath.join(home, '.ssh')); fs.writeFileSync(nodePath.join(home, '.ssh', 'id_rsa'), 'key');
   fs.writeFileSync(nodePath.join(home, 'notes.txt'), 'hi');
   let links = true; // Windows may not allow symlinks without extra rights: those cases are skipped there
@@ -403,12 +409,12 @@ console.log('safety loophole tests: passed');
   console.log('risky kind tests: passed');
 }
 
-// Feature 21, part b: Mission Control's Open and Show in Finder, Roamies' own files by name only.
+// Feature 21, part b: Mission Control's Open and Show in Finder, Ladoa's own files by name only.
 {
   const { checkOwnOpen, OWN_FILES } = await import('../safety.mjs');
   const os = await import('node:os'); const fsm = await import('node:fs'); const pth = await import('node:path');
   const h = fsm.realpathSync(fsm.mkdtempSync(pth.join(os.tmpdir(), 'own-open-')));
-  const pi = pth.join(h, 'Roamies', 'state'); fsm.mkdirSync(placesIn(h).piRecords, { recursive: true }); fsm.mkdirSync(pi, { recursive: true });
+  const pi = pth.join(h, 'Ladoa', 'state'); fsm.mkdirSync(placesIn(h).piRecords, { recursive: true }); fsm.mkdirSync(pi, { recursive: true });
   fsm.mkdirSync(placesIn(h).settings, { recursive: true }); fsm.mkdirSync(placesIn(h).reference, { recursive: true });
   fsm.writeFileSync(settingsFileOf(h, 'models'), '{}'); fsm.writeFileSync(pth.join(placesIn(h).reference, 'models.json'), '{}');
   fsm.mkdirSync(pth.join(h, 'vault', 'Daily'), { recursive: true }); fsm.writeFileSync(pth.join(h, 'vault', 'Daily', '2026-11-28.md'), '');
@@ -418,13 +424,13 @@ console.log('safety loophole tests: passed');
   const KEYS = ['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring', 'apps']; // round 4, E3: apps.json
   assert.deepEqual(Object.keys(OWN_FILES), [...KEYS.flatMap((k) => [`settings-${k}`, `reference-${k}`]), 'reference', 'local-only', 'logs', 'records', 'daily']);
   for (const [id, how] of [['settings-models', 'open'], ['reference-models', 'open'], ['reference', 'reveal'], ['records', 'reveal'], ['daily', 'reveal']]) { const c = checkOwnOpen(id, exp, h); assert.equal(c.level, SAFE, id); assert.equal(c.how, how); }
-  assert.equal(checkOwnOpen('settings-day', exp, h).level, BLOCK, 'a file that isn\'t there: nothing (Roamies never makes one)');
-  for (const id of ['passwd', '../settings', 'settings', 'settings-../x', '__proto__', 'constructor', '', null, 42]) assert.equal(checkOwnOpen(id, exp, h).level, BLOCK, `${id}: not one of Roamies' own`);
+  assert.equal(checkOwnOpen('settings-day', exp, h).level, BLOCK, 'a file that isn\'t there: nothing (Ladoa never makes one)');
+  for (const id of ['passwd', '../settings', 'settings', 'settings-../x', '__proto__', 'constructor', '', null, 42]) assert.equal(checkOwnOpen(id, exp, h).level, BLOCK, `${id}: not one of Ladoa's own`);
   assert.equal(checkOwnOpen('local-only', exp, h).level, BLOCK, 'not shipped here: nothing');
   assert.equal(checkOwnOpen('settings-models', { 'settings-models': pth.join(pi, 'linked.json') }, h).level, BLOCK, 'reached through a link');
   assert.equal(checkOwnOpen('settings-models', { 'settings-models': pth.join(h, 'evil.sh') }, h).level, BLOCK, 'only .json or .md is opened');
   assert.equal(checkOwnOpen('settings-models', { 'settings-models': placesIn(h).piRecords }, h).level, BLOCK, 'a folder is never opened as a file');
-  assert.equal(checkOwnOpen('settings-models', { 'settings-models': 'Roamies/settings/models.json' }, h).level, BLOCK, 'a full path only');
+  assert.equal(checkOwnOpen('settings-models', { 'settings-models': 'Ladoa/settings/models.json' }, h).level, BLOCK, 'a full path only');
   assert.equal(checkOwnOpen('daily', { daily: pth.join(h, '.hidden.md') }, h).level, BLOCK);
   fsm.writeFileSync(pth.join(h, '.hidden.md'), ''); assert.equal(checkOwnOpen('daily', { daily: pth.join(h, '.hidden.md') }, h).level, BLOCK, 'a hidden file isn\'t shown');
   fsm.rmSync(h, { recursive: true, force: true });

@@ -1,16 +1,16 @@
 import Darwin
 import Foundation
 
-// Records, every few seconds, the memory of each process of a running Roamies: the shell, its WebKit processes (the
+// Records, every few seconds, the memory of each process of a running Ladoa: the shell, its WebKit processes (the
 // overlay page among them), the sidecar, the voice and hands helpers, whatever the sidecar started, and any pi.
 // One JSON line per process per sample: the time, the process id, its kind and its size. Nothing else is read: no
 // arguments beyond the name of the program, nothing said, nothing shown.
-// usage: sample <out.jsonl> [seconds between samples, default 5] [path of the app, default /Applications/Roamies.app]
+// usage: sample <out.jsonl> [seconds between samples, default 5] [path of the app, default /Applications/Ladoa.app]
 
 let args = CommandLine.arguments
 guard args.count > 1 else { FileHandle.standardError.write("usage: sample <out.jsonl> [seconds] [app]\n".data(using: .utf8)!); exit(2) }
 let outPath = args[1], every = args.count > 2 ? Double(args[2]) ?? 5 : 5
-let app = (args.count > 3 ? args[3] : "/Applications/Roamies.app")
+let app = (args.count > 3 ? args[3] : "/Applications/Ladoa.app")
 let appReal = (try? FileManager.default.destinationOfSymbolicLink(atPath: app)) ?? app
 
 typealias Responsible = @convention(c) (pid_t) -> pid_t
@@ -69,7 +69,7 @@ while true {
     let pids = allPids()
     var path: [pid_t: String] = [:], parent: [pid_t: pid_t] = [:]
     for p in pids { path[p] = pathOf(p); parent[p] = parentOf(p) }
-    let shells = pids.filter { let s = path[$0] ?? ""; return s == "\(app)/Contents/MacOS/roamies" || s == "\(appReal)/Contents/MacOS/roamies" }
+    let shells = pids.filter { let s = path[$0] ?? ""; return s == "\(app)/Contents/MacOS/ladoa" || s == "\(appReal)/Contents/MacOS/ladoa" }
     func under(_ p: pid_t, _ roots: Set<pid_t>) -> Bool { var q = p, n = 0; while q > 1 && n < 32 { if roots.contains(q) { return true }; q = parent[q] ?? 0; n += 1 }; return false }
     let shellSet = Set(shells)
     let sidecars = Set(pids.filter { (path[$0] ?? "").hasSuffix("/Contents/MacOS/node") && shellSet.contains(parent[$0] ?? 0) })
@@ -82,18 +82,18 @@ while true {
         var kind = ""
         if shellSet.contains(p) { kind = "shell" }
         else if sidecars.contains(p) { kind = "sidecar" }
-        else if name == "roamies-voice" && under(p, shellSet) { kind = "voice helper" }
-        else if name == "roamies-hands" && under(p, shellSet) { kind = "hands helper" }
-        else if under(p, sidecars) { kind = isPi ? "pi (started by Roamies)" : script == "kokoro_server.py" ? "kokoro helper" : "started by the sidecar: \(name)" }
+        else if name == "ladoa-voice" && under(p, shellSet) { kind = "voice helper" }
+        else if name == "ladoa-hands" && under(p, shellSet) { kind = "hands helper" }
+        else if under(p, sidecars) { kind = isPi ? "pi (started by Ladoa)" : script == "kokoro_server.py" ? "kokoro helper" : "started by the sidecar: \(name)" }
         else if under(p, shellSet) { kind = "started by the shell: \(name)" }
         else if s.contains("com.apple.WebKit."), let r = responsibleFor, shellSet.contains(r(p)) {
             kind = name.contains("WebContent") ? "web page" : name.contains("GPU") ? "webkit graphics" : name.contains("Networking") ? "webkit network" : "webkit: \(name)"
         }
-        else if isPi { kind = "pi (not started by Roamies)" }
+        else if isPi { kind = "pi (not started by Ladoa)" }
         if kind.isEmpty { continue }
         lines += "{\"t\":\"\(now)\",\"pid\":\(p),\"kind\":\"\(kind)\",\"mb\":\(String(format: "%.1f", Double(footprint(p)) / 1048576))}\n"
     }
-    if lines.isEmpty { lines = "{\"t\":\"\(now)\",\"pid\":0,\"kind\":\"Roamies is not running\",\"mb\":0}\n" }
+    if lines.isEmpty { lines = "{\"t\":\"\(now)\",\"pid\":0,\"kind\":\"Ladoa is not running\",\"mb\":0}\n" }
     out.write(lines.data(using: .utf8)!)
     Thread.sleep(forTimeInterval: every)
 }

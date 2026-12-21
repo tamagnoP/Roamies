@@ -1,4 +1,4 @@
-// Round 4, E4 (the owner, 2026-12-14): the header on every note Roamies writes (header.mjs).
+// Round 4, E4 (the owner, 2026-12-14): the header on every note Ladoa writes (header.mjs).
 import assert from 'node:assert/strict';
 import { ABOUT_CHARS, FIELDS, KINDS, cleanAbout, cleanKind, cleanTags, firstLine, headerMatch, headerText, linksIn, splitHeader, withLinks } from '../header.mjs';
 

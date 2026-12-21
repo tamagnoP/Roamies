@@ -45,7 +45,7 @@ const send = (msg) => { evals++; toHost({ host: msg }); };
 
 // --ptr: the pointer moving, as the shell reports it (about 120 times a second while it moves): a slow circle.
 let ptr = null;
-if (flag('--ptr')) { let a = 0; ptr = setInterval(() => { a += 0.02; evals++; toHost({ eval: `window.__roamiePtr&&__roamiePtr(${(735 + 400 * Math.cos(a)).toFixed(1)},${(478 + 250 * Math.sin(a)).toFixed(1)},${(Date.now() - t0).toFixed(1)})` }); }, 8); }
+if (flag('--ptr')) { let a = 0; ptr = setInterval(() => { a += 0.02; evals++; toHost({ eval: `window.__ladoaPtr&&__ladoaPtr(${(735 + 400 * Math.cos(a)).toFixed(1)},${(478 + 250 * Math.sin(a)).toFixed(1)},${(Date.now() - t0).toFixed(1)})` }); }, 8); }
 // --talk: before each request, what the voice helper reports while the talk keys are held for three seconds.
 async function talk() {
   send({ kind: 'voice', type: 'state', state: 'listening', mode: 'hold', wave: true });

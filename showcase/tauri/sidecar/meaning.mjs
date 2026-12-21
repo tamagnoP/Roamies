@@ -28,12 +28,12 @@ export const VERB_CLASSES = Object.freeze(Object.fromEntries(Object.entries(TABL
 /** The tool the model has for each action (wake has none: any request already ends stand down). */
 export const TOOL_OF = Object.freeze({ missionOpen: 'open_mission_control', missionClose: 'close_mission_control', review: 'review_day', waiting: 'whats_waiting', left: 'what_left', check: 'self_check', brief: 'give_briefing', carried: 'what_carried_over' }); // round 4, E5: the briefing he asks for and what carried over
 export const ACTION_OF_TOOL = Object.freeze(Object.fromEntries(Object.entries(TOOL_OF).map(([a, t]) => [t, a])));
-/** Whether an app named for the open tool is Mission Control: in Roamies it is always Roamies' own window, never macOS's
+/** Whether an app named for the open tool is Mission Control: in Ladoa it is always Ladoa's own window, never macOS's
  *  (the owner, 2026-12-03, turn 3). "Mission Control", "Mission Control.app", "the Mission Control app", "macOS's
  *  Mission Control". */
 export function isMissionControl(target) {
   const t = String(target ?? '').toLowerCase().replace(/[’`]/g, "'").replace(/["“”]/g, '').replace(/\.app$/, '').replace(/\s+/g, ' ').trim()
-    .replace(/^(?:the |my |your )?(?:(?:apple|mac ?os|os ?x|the mac|mac|roamies|jarvis)(?:'s|')? )?/, '').replace(/ (?:app|application|window)$/, '');
+    .replace(/^(?:the |my |your )?(?:(?:apple|mac ?os|os ?x|the mac|mac|ladoa|jarvis)(?:'s|')? )?/, '').replace(/ (?:app|application|window)$/, '');
   return t === 'mission control' || t === 'missioncontrol';
 }
 /** What a learned wording may hold at most, and how many are kept. */

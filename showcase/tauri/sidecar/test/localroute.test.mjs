@@ -91,7 +91,7 @@ await bad.close();
   assert.deepEqual(got.filter((l) => l.kind === 'request').map((l) => [l.fileTexts, l.fileChars]), [[0, 0], [1, 30]], 'counted on the call that carried it');
   await fake.close();
 }
-// the ledger's name for the model (the owner, 2026-11-26): the one local.start names when Roamies starts the server,
+// the ledger's name for the model (the owner, 2026-11-26): the one local.start names when Ladoa starts the server,
 // else what the server lists, which ledgerLine shortens to the model's own name (test/ledger.test.mjs)
 {
   const pathy = await startFakeLocal({ model: '/Users/office/.cache/huggingface/hub/models--mlx-community--gemma-4-e4b-it-4bit/snapshots/475b' });

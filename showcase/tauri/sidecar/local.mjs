@@ -3,7 +3,7 @@
 // What is fixed here, in code:
 //   - The address is http://127.0.0.1:<port>/v1 and nothing else: no other host, no name, no https, no user or key
 //     in it (`localAddress`). Where that port leads (a server on this Mac, or the owner's SSH tunnel) is the owner's
-//     setup; Roamies talks to that one address only.
+//     setup; Ladoa talks to that one address only.
 //   - Every request goes through `guardedFetch`, which refuses any URL that is not under that address.
 //   - A streamed reply that the server breaks with "Tool arguments changed after they were streamed" is asked again
 //     once without streaming, silently; the count is returned for the log.

@@ -48,15 +48,15 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
 {
   const build = read(path.join(shell, 'build.rs'));
   assert.match(build, /if std::env::var\("PROFILE"\)\.as_deref\(\) == Ok\("debug"\) \{\n\s*build_voice_bench\(\);\n\s*\}/, 'only in debug builds');
-  assert.equal(build.match(/ROAMIES_BENCH/g).length, 2, 'the flag only in the bench build (and its doc line)');
+  assert.equal(build.match(/LADOA_BENCH/g).length, 2, 'the flag only in the bench build (and its doc line)');
   assert.match(build, /join\("target"\)\.join\("voice-bench"\)/, 'written to target/voice-bench');
   const benchFn = build.slice(build.indexOf('fn build_voice_bench'), build.indexOf('/// Every .swift file'));
   assert.doesNotMatch(benchFn, /binaries/, 'never into binaries/');
   const helperFn = build.slice(build.indexOf('fn build_swift_helper'), build.indexOf('/// The debug-only bench build'));
-  assert.doesNotMatch(helperFn, /ROAMIES_BENCH/, 'the bundled helpers are built without it');
+  assert.doesNotMatch(helperFn, /LADOA_BENCH/, 'the bundled helpers are built without it');
   const bench = read(path.join(shell, 'voice', 'bench.swift'));
   const code = bench.split('\n').filter((l) => !l.startsWith('//')).join('\n').trim();
-  assert.ok(code.startsWith('#if ROAMIES_BENCH') && code.endsWith('#endif'), 'bench.swift is all inside #if ROAMIES_BENCH');
+  assert.ok(code.startsWith('#if LADOA_BENCH') && code.endsWith('#endif'), 'bench.swift is all inside #if LADOA_BENCH');
   assert.doesNotMatch(code, /downloadAndInstall|AssetInventory\.reserve\(/, 'it never downloads or reserves');
   assert.equal(code.match(/assetInstallationRequest/g).length, 1, 'one install request, read only');
   const sizeBranch = bench.slice(bench.indexOf('if let s = args.firstIndex(of: "--bench-size")'), bench.indexOf('guard let i = args.firstIndex(of: "--bench")'));
@@ -65,7 +65,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const guardAt = bench.indexOf('as? String == "installed" else { line(st); return 3 }');
   assert.ok(guardAt > 0 && bench.indexOf('try await languageModel(') > guardAt && bench.indexOf('try await transcribe(') > guardAt, 'the language model is made, and files transcribed, only after it (item 6, step 5)');
   const main = read(path.join(shell, 'voice', 'main.swift'));
-  assert.match(main, /#if ROAMIES_BENCH\n[^\n]*\nif args\.contains\("--bench-status"\) \|\| args\.contains\("--bench-size"\) \|\| args\.contains\("--bench"\) \{ runBench\(args\) \}\n#endif/, 'main.swift calls it only inside #if');
+  assert.match(main, /#if LADOA_BENCH\n[^\n]*\nif args\.contains\("--bench-status"\) \|\| args\.contains\("--bench-size"\) \|\| args\.contains\("--bench"\) \{ runBench\(args\) \}\n#endif/, 'main.swift calls it only inside #if');
 }
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {

@@ -1,11 +1,11 @@
-// Local-only build: notes in an Obsidian vault. The one kind of file Roamies handles itself (everything else goes
-// to pi): plain .md files in one folder, ~/Roamies/vault unless "vault" in
-// ~/Roamies/settings/day.json says otherwise. Obsidian opens that folder as a vault; it doesn't have to be
+// Local-only build: notes in an Obsidian vault. The one kind of file Ladoa handles itself (everything else goes
+// to pi): plain .md files in one folder, ~/Ladoa/vault unless "vault" in
+// ~/Ladoa/settings/day.json says otherwise. Obsidian opens that folder as a vault; it doesn't have to be
 // running, and nothing here talks to it.
 //
 // What the tools can do: make a note, add to the end of one, search the notes, read one, and (feature 14) change a
 // note the owner names in that request, once he has seen the change and said save, keeping the previous version in
-// Roamies' own folder outside the vault (~/Roamies/note-versions), never deleted. Nothing deletes or
+// Ladoa's own folder outside the vault (~/Ladoa/note-versions), never deleted. Nothing deletes or
 // renames a note, and nothing touches anything outside the vault: a title is only ever a file name inside it.
 //
 // Feature 18, task pages: a to-do or reminder can have a page of its own, "Tasks/<title>.md", made the first time a
@@ -33,7 +33,7 @@ export const NOTE_TOOLS = ['write_note', 'search_notes', 'read_note', 'link_note
 export const TASKS_FOLDER = 'Tasks'; // feature 18: where the task pages are
 export const PROJECTS_FOLDER = 'Projects'; // round 4, E4: a page per project, made the first time a note needs one
 export const KEEP_PAGES = 500; // the to-do → page entries kept in state.json, the newest
-// Feature 14: a note's edit. The folder, in Roamies' own, where the previous version of each edited note is kept
+// Feature 14: a note's edit. The folder, in Ladoa's own, where the previous version of each edited note is kept
 // (never deleted); the words that save an edit, said alone with the filler words (FILLER_WORDS) and the persona's name
 // around them, hands-free too; the words that keep the note as it is; the edits remembered for an undo.
 export const VERSIONS_FOLDER = 'note-versions';
@@ -66,7 +66,7 @@ export function createVault({ home = os.homedir(), userName = 'the user' } = {})
     const dir = loadSettings(home).vault;
     fs.mkdirSync(dir, { recursive: true });
     const real = fs.realpathSync(dir), realHome = fs.realpathSync(home);
-    if (real === realHome || !real.startsWith(realHome + path.sep)) throw new Error(`The notes vault (${dir}) has to be a folder inside the home folder. ${userName} sets it as "vault" in ~/Roamies/settings/day.json.`);
+    if (real === realHome || !real.startsWith(realHome + path.sep)) throw new Error(`The notes vault (${dir}) has to be a folder inside the home folder. ${userName} sets it as "vault" in ~/Ladoa/settings/day.json.`);
     return real;
   }
   const isLink = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
@@ -117,7 +117,7 @@ export function createVault({ home = os.homedir(), userName = 'the user' } = {})
       if (st.nlink > 1) throw new VaultRefused(`"${rel}" has more than one name (a hard link), so I left it alone.`);
       if (!String(text ?? '').trim()) throw new VaultRefused('That would leave the note empty, so nothing was changed.');
       if (fs.readFileSync(file, 'utf8') !== was) return false;
-      const tmp = path.join(path.dirname(file), `.${path.basename(file)}.roamies-${process.pid}-${Date.now()}.tmp`);
+      const tmp = path.join(path.dirname(file), `.${path.basename(file)}.ladoa-${process.pid}-${Date.now()}.tmp`);
       fs.writeFileSync(tmp, text, { flag: 'wx', mode: st.mode & 0o777 });
       fs.renameSync(tmp, file);
       return true;
@@ -181,7 +181,7 @@ export function createTaskPages({ home = os.homedir(), userName = 'the user', to
     for (let i = 1; i < 100; i++) {
       const name = i === 1 ? base : `${base.slice(0, 94).trim()} (${i})`;
       if (taken.has(name.toLowerCase())) continue;
-      if (vault.create(rel(name), `---\ntodo: ${id}\ncreated: ${stamp(when)}\n---\n\n# ${oneLine(t.text)}\n\n${t.kind === 'reminder' ? 'A reminder. ' : ''}${due ? `Due ${stamp(due)}. ` : ''}Roamies adds a line here for each note linked to this ${t.kind === 'reminder' ? 'reminder' : 'to-do'} and for each day it was planned, worked on or finished; links added by hand count too.\n\n`)) {
+      if (vault.create(rel(name), `---\ntodo: ${id}\ncreated: ${stamp(when)}\n---\n\n# ${oneLine(t.text)}\n\n${t.kind === 'reminder' ? 'A reminder. ' : ''}${due ? `Due ${stamp(due)}. ` : ''}Ladoa adds a line here for each note linked to this ${t.kind === 'reminder' ? 'reminder' : 'to-do'} and for each day it was planned, worked on or finished; links added by hand count too.\n\n`)) {
         save({ ...map(), [id]: { name, title: oneLine(t.text) } });
         return name;
       }
@@ -201,13 +201,13 @@ export function createTaskPages({ home = os.homedir(), userName = 'the user', to
   }
   const line = (page, text) => lineIn(rel(page), text);
   /** Round 4, E4: the page of a project in Super Productivity, made the first time a note needs one. It holds the
-   *  project's name, when the page was made, and a line for each note Roamies writes about the project, with the
+   *  project's name, when the page was made, and a line for each note Ladoa writes about the project, with the
    *  to-do that note was for. The project itself stays in the app; this is only the vault's side of it. */
   const projectRel = (name) => `${PROJECTS_FOLDER}/${name}.md`;
   function projectPage(title) {
     const name = noteName(title);
     if (!name) return null;
-    if (vault.read(projectRel(name)) === null) vault.create(projectRel(name), `---\nproject: ${name}\ncreated: ${stamp(new Date(now()))}\n---\n\n# ${name}\n\nRoamies adds a line here for each note it writes about this project, and for each to-do of the project a note is linked to; links added by hand count too. The project itself lives in Super Productivity; this page is only the vault's side of it.\n\n`);
+    if (vault.read(projectRel(name)) === null) vault.create(projectRel(name), `---\nproject: ${name}\ncreated: ${stamp(new Date(now()))}\n---\n\n# ${name}\n\nLadoa adds a line here for each note it writes about this project, and for each to-do of the project a note is linked to; links added by hand count too. The project itself lives in Super Productivity; this page is only the vault's side of it.\n\n`);
     return name;
   }
   /** A note's line on a project's page, once. */
@@ -529,7 +529,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
   const relOf = (n) => path.relative(vault(), n.file).split(path.sep).join('/');
   const ownDir = () => loadSettings(home).dir; // state.json's folder
   const rootDir = () => loadSettings(home).root; // round 3, item 4: note-versions is in the root
-  /** The previous version, kept before a change: ~/Roamies/note-versions/<the note's folders>/<title> <stamp>.md,
+  /** The previous version, kept before a change: ~/Ladoa/note-versions/<the note's folders>/<title> <stamp>.md,
    *  never written over. → its path inside the versions folder. */
   function keepVersion(rel, title, body) {
     const own = fs.realpathSync(rootDir()), top = path.join(own, VERSIONS_FOLDER), parts = rel.split('/').slice(0, -1);
@@ -634,7 +634,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     },
     {
       name: 'undo_note_edit',
-      description: `Put back the version of a note from before its last edit by Roamies, only when ${userName} asks to undo it. title: the note, when they name one; empty: the last note edited. The app shows the change and saves it only when they say save.`,
+      description: `Put back the version of a note from before its last edit by Ladoa, only when ${userName} asks to undo it. title: the note, when they name one; empty: the last note edited. The app shows the change and saves it only when they say save.`,
       parameters: z.object({ title: z.string().optional() }),
       executionMode: 'sequential',
       execute: async ({ title }, ctx) => {

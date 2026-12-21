@@ -1,11 +1,11 @@
 // Local-only build: no setting has a value the owner can't see.
 //
-// The settings files (~/Roamies/settings, round 3, item 4) are the owner's and Roamies never writes one. So at start-up
-// Roamies writes ~/Roamies/reference instead: one file per settings file, each setting with its default, and
+// The settings files (~/Ladoa/settings, round 3, item 4) are the owner's and Ladoa never writes one. So at start-up
+// Ladoa writes ~/Ladoa/reference instead: one file per settings file, each setting with its default, and
 // fixed-in-the-app.json with what stays in code (the sandbox's lists, the guards and the fixed facts). Those files are
-// for reading and copying from: nothing in Roamies reads them back, and the values used for a setting a file lacks
+// for reading and copying from: nothing in Ladoa reads them back, and the values used for a setting a file lacks
 // come from the same table in pi.mjs they are written from. If a settings file lacks a setting, or holds a value that
-// can't be used, Roamies says so once per start-up, in a bubble.
+// can't be used, Ladoa says so once per start-up, in a bubble.
 import fs from 'node:fs';
 import path from 'node:path';
 import { SETTINGS_FILES, fileKeyOf, settingFile, shownFile, unmoved } from './paths.mjs'; // round 3, item 4
@@ -15,14 +15,14 @@ import { cleanMask, everydayForms, everydayLine } from './mask.mjs'; // feature 
 import { RATE, SAY } from './localvoice.mjs';
 import { MOVED, movedLine, shortcutsLine, spokenFor } from './switches.mjs'; // queue item 5
 
-const about = (key) => `Written by Roamies each time it starts, for you to read and copy from. Roamies never reads this file: your settings are in ${shownFile(key)}, and an edit here changes nothing. Each setting below is shown with its default; a setting that ${shownFile(key)} lacks, or all of them when that file isn't there, uses the value shown here. Copy this file to ${shownFile(key)} (leaving "about" out) to change one.`;
+const about = (key) => `Written by Ladoa each time it starts, for you to read and copy from. Ladoa never reads this file: your settings are in ${shownFile(key)}, and an edit here changes nothing. Each setting below is shown with its default; a setting that ${shownFile(key)} lacks, or all of them when that file isn't there, uses the value shown here. Copy this file to ${shownFile(key)} (leaving "about" out) to change one.`;
 export const FIXED_FILE = 'fixed-in-the-app';
-const FIXED_ABOUT = 'Written by Roamies each time it starts, for you to read. Roamies never reads this file. Everything here is fixed in the app and is shown so you can see it; no settings file changes it.';
+const FIXED_ABOUT = 'Written by Ladoa each time it starts, for you to read. Ladoa never reads this file. Everything here is fixed in the app and is shown so you can see it; no settings file changes it.';
 
 /** What the reference folder holds, together: every setting with its default, then "reference" (what is fixed in the
  *  app). referenceFiles splits it into the files written. */
 export function settingsReference(home = os.homedir()) {
-  return { ...settingsDefaults(home), reference: { about: FIXED_ABOUT, ...codeReference(), voice: { program: SAY, sampleRate: RATE, fallbackVoiceVariable: 'ROAMIES_SAY_VOICE' } } };
+  return { ...settingsDefaults(home), reference: { about: FIXED_ABOUT, ...codeReference(), voice: { program: SAY, sampleRate: RATE, fallbackVoiceVariable: 'LADOA_SAY_VOICE' } } };
 }
 /** The reference files: { <key>: { about, ...each of that file's settings with its default }, [FIXED_FILE]: { ... } }. */
 export function referenceFiles(home = os.homedir()) {
@@ -110,7 +110,7 @@ export function voicesLine(voices, voice, hasVoice) {
 /** At start-up: the reference file is written and the notice worked out. Never throws; → the notice ('' for none). */
 export function startupSettings(home = os.homedir()) {
   const notice = [settingsNotice(home), everydayNotice(home)].filter(Boolean).join('\n'); // first: this makes the folder
-  try { if (!unmoved(home)) writeReference(home); } catch (e) { return [notice, `I couldn't write the reference files in ~/Roamies/reference (${e.message}).`].filter(Boolean).join('\n'); }
+  try { if (!unmoved(home)) writeReference(home); } catch (e) { return [notice, `I couldn't write the reference files in ~/Ladoa/reference (${e.message}).`].filter(Boolean).join('\n'); }
   return notice;
 }
 

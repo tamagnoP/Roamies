@@ -1,12 +1,12 @@
 // The research card: when an answer comes from the web (a search or a fetched page) or turns into a list, it
-// streams into this card instead of the Roamie's speech bubble, as a one-line answer, points and the sites
+// streams into this card instead of the Ladoa's speech bubble, as a one-line answer, points and the sites
 // it used, with full markdown (markdown.js). It opens where the drawn cards go (the next free spot from the left,
-// beside the window) and stays put while the Roamie keeps following the cursor. Drag it by its top bar.
+// beside the window) and stays put while the Ladoa keeps following the cursor. Drag it by its top bar.
 // Real type in the instrument style (thin line, corner marks, the system's fonts), scrollable, closable, links open in the browser.
-// The overlay is click-through, so the host asks Roamie.panelHit(x, y) whether the cursor is over it.
-// API: Roamie.panel.open({ status, near }) .status(text) .append(text) .end() .fail(text) .close() .isOpen .onLink
+// The overlay is click-through, so the host asks Ladoa.panelHit(x, y) whether the cursor is over it.
+// API: Ladoa.panel.open({ status, near }) .status(text) .append(text) .end() .fail(text) .close() .isOpen .onLink
 (() => {
-  const R = window.Roamie;
+  const R = window.Ladoa;
   const css = `
 .rp { --bg: #06090F; --panel: #0B1118; --ink: #F2F7FB; --ink-2: #D5DEE6; --ink-3: #B4C2CE; --accent: #62D5F8;
   --line: #39434C; --line-hi: #2A333B; --ease: cubic-bezier(.2, .8, .2, 1);
@@ -122,7 +122,7 @@
 
   let el = null, body = null, statusEl = null, text = '', streaming = false, raf = 0, closeTimer = 0, hovered = false, follow = true, drag = null;
   // Older versions kept where it was last dragged and opened every later card there: that spot is forgotten.
-  try { localStorage.removeItem('roamies.cardPos'); } catch {}
+  try { localStorage.removeItem('ladoa.cardPos'); } catch {}
   const build = () => {
     el = document.createElement('section');
     el.className = 'rp';

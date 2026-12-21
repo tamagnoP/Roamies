@@ -114,7 +114,7 @@ assert.equal(sir("settings/voice-and-persona.json doesn't have: kokoro, persona.
 assert.equal(sir('Asking pi: list the files. Then stop.'), 'Asking pi, sir: list the files. Then stop.', 'before a short label\'s colon, so the words that follow (pi\'s prompt) are not changed');
 assert.equal(sir('Send to pi?  Read only · in ~/x\n\nList files. Then stop.'), 'Send to pi, sir?  Read only · in ~/x\n\nList files. Then stop.');
 assert.equal(sir('Asking pi in 5 s  Read only · in ~/x\n\nList the files. Then stop.'), 'Asking pi in 5 s  Read only · in ~/x\n\nList the files. Then stop.', 'only the first line is the app\'s: the prompt below it is never touched');
-assert.equal(sir('Downloading Roamies 1.2…'), 'Downloading Roamies 1.2…'); assert.equal(sir('Sent'), 'Sent');
+assert.equal(sir('Downloading Ladoa 1.2…'), 'Downloading Ladoa 1.2…'); assert.equal(sir('Sent'), 'Sent');
 for (const line of ['Nudge test is due at 14:05.', 'I couldn\'t reach Super Productivity.', 'Shall I send it?']) { const out = sir(line); assert.equal(out.replace(', sir', ''), line, 'nothing but the form of address is added: no humour, no rewording'); }
 // where it is applied in sidekick.mjs: the bubble, the spoken line, the app's questions, failures
 assert.match(side, /const say = \(text, mood\) => sayAsIs\(sir\(text\), mood\);/, 'every bubble worded by the app');
@@ -184,7 +184,7 @@ assert.match(side, /function sir\(text, how\) \{ return addressClock\.line\(text
   assert.equal(c.reply(), true);
   // a line that can't carry it, or has it already, does not use the turn up
   c = make();
-  assert.equal(c.line('Downloading Roamies 1.2…', 'sir'), 'Downloading Roamies 1.2…'); assert.equal(c.line('Done, sir.', 'sir'), 'Done, sir.'); assert.equal(c.line('It is done.', ''), 'It is done.');
+  assert.equal(c.line('Downloading Ladoa 1.2…', 'sir'), 'Downloading Ladoa 1.2…'); assert.equal(c.line('Done, sir.', 'sir'), 'Done, sir.'); assert.equal(c.line('It is done.', ''), 'It is done.');
   await tick();
   assert.equal(c.line('It is done.', 'sir'), 'It is done, sir.');
 

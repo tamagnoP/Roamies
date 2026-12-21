@@ -140,9 +140,9 @@ for (const [home, spot] of Object.entries(HOME)) {
 {
   const p = await started();
   atSpot(p, [117.6, 726.9], 'before'); await p.tick(3); assert.equal(p.R.rested(), true);
-  p.win.__roamieSafe({ top: 33, left: 0, bottom: 140, right: 0, ox: 0, oy: 0 }); await p.tick(4);
+  p.win.__ladoaSafe({ top: 33, left: 0, bottom: 140, right: 0, ox: 0, oy: 0 }); await p.tick(4);
   atSpot(p, [117.6, 666.9], 'a taller Dock'); await p.tick(3); assert.equal(p.R.rested(), true);
-  p.win.__roamieSafe({ top: 33, left: 96, bottom: 0, right: 0, ox: 0, oy: 0 }); await p.tick(4);
+  p.win.__ladoaSafe({ top: 33, left: 96, bottom: 0, right: 0, ox: 0, oy: 0 }); await p.tick(4);
   atSpot(p, [213.6, 806.9], 'the Dock on the left');
   // feature 21: orb.size changed (80 points, radius 39.2): closer to the corner, same behaviour
   p.host({ kind: 'orb', size: 80 }); await p.tick(4);
@@ -158,9 +158,9 @@ for (const [home, spot] of Object.entries(HOME)) {
   p.host({ kind: 'home', home: 'top-right' }); await p.tick(9);
   atSpot(p, [1440 - 94.08, 33 + 94.08], 'after the setting changed');
   // the overlay moves to another screen: gone for a moment, then at that screen's home
-  p.win.__roamieMoved(); await p.tick(0.1);
+  p.win.__ladoaMoved(); await p.tick(0.1);
   assert.equal(p.agent.presence, 'hidden');
-  p.win.innerWidth = 1920; p.win.innerHeight = 1080; p.win.__roamieSafe({ top: 25, left: 0, bottom: 0, right: 0, ox: 1440, oy: 0 }); p.win.dispatchEvent(new p.win.Event('resize'));
+  p.win.innerWidth = 1920; p.win.innerHeight = 1080; p.win.__ladoaSafe({ top: 25, left: 0, bottom: 0, right: 0, ox: 1440, oy: 0 }); p.win.dispatchEvent(new p.win.Event('resize'));
   await p.tick(5);
   assert.equal(p.agent.presence, 'shown'); atSpot(p, [1920 - 94.08, 25 + 94.08], 'on the other screen');
 }

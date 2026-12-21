@@ -15,7 +15,7 @@ import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf
 const SRC = new URL('..', import.meta.url).pathname;
 const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'quiet-home-')));
-const dir = path.join(home, 'Roamies', 'state'), file = settingsFileOf(home, 'models');
+const dir = path.join(home, 'Ladoa', 'state'), file = settingsFileOf(home, 'models');
 loadSettings(home);
 const made = currentSettings(home);
 const put = (o) => writeSettings(home, o);
@@ -150,7 +150,7 @@ const put = (o) => writeSettings(home, o);
   assert.match(side, /if \(!area\?\.file && isWaitingAsk\(text\)\) \{ ui\(\{ kind: 'heard' \}\); waitingAsked\(true\); return; \}/, '"anything waiting?" spoken: the app answers');
   assert.match(side, /if \(isWaitingAsk\(text\)\) waitingAsked\(false\); else (?:if \(isLeftAsk\(text\)\) leftAsked\(\); else )?(?:if \(isCheckAsk\(text\)\) checkAsked\(false\); else )?(?:if \(meaningTaken\(text, false\)\) return; else )?(?:if \(mentionTaken\(text, false\)\) return; else )?(?:if \(fq\) findAsked\(fq\)[^;]*; else )?(?:if \(!pieceAsked\(text\.trim\(\), false\)\) )?enqueue/, 'and typed');
   assert.match(side, /quietGive\('asked'\)\.then\(\(gave\) => \{ if \(!gave\) aloud\('Nothing is waiting\.', 'happy'\); \}/);
-  // away and on a call: the shell's two numbers only; Roamies' own listening is not a call
+  // away and on a call: the shell's two numbers only; Ladoa's own listening is not a call
   assert.match(side, /else if \(m\.type === 'presence'\) presenceSeen\(m\);/);
   assert.match(side, /presence = \{ idle: Number\.isFinite\(m\.idle\) \? Math\.max\(0, m\.idle\) : null, mic: m\.mic === true, net: typeof m\.net === 'boolean' \? m\.net : null, others: typeof m\.micOthers === 'boolean' \? m\.micOthers : null, at: Date\.now\(\) \};/, 'nothing else is read from it (feature 23: and whether there is a network; round 3, item 2: whether another app runs a microphone)');
   assert.match(side, /const callNow = \(\) => speakingNow\(\)\.quietInCalls && [^\n]*voiceState === 'idle' && !micWindow && Date\.now\(\) - ownMicAt > OWN_MIC_MS;/);

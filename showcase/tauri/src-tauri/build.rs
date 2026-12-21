@@ -1,5 +1,5 @@
 // On macOS, compiles the Swift helpers into the sidecar paths Tauri bundles (externalBin):
-// roamies-voice (talk chord + speech) and roamies-hands (window capture, reading and controlling apps).
+// ladoa-voice (talk chord + speech) and ladoa-hands (window capture, reading and controlling apps).
 fn main() {
     #[cfg(target_os = "macos")]
     {
@@ -24,7 +24,7 @@ fn build_swift_helper(name: &str) {
     let arch = if target.starts_with("aarch64") { "arm64" } else { "x86_64" };
     let dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets this")).join("binaries");
     std::fs::create_dir_all(&dir).expect("create binaries dir");
-    let out = dir.join(format!("roamies-{name}-{target}"));
+    let out = dir.join(format!("ladoa-{name}-{target}"));
     let status = Command::new("swiftc")
         .args(["-O", "-swift-version", "5", "-target", &format!("{arch}-apple-macos11.0")])
         // Newer than macOS 11: loaded only where it exists (used behind #available).
@@ -36,7 +36,7 @@ fn build_swift_helper(name: &str) {
     assert!(status.success(), "compiling the {name} helper failed");
 }
 
-/// The debug-only bench build of the voice helper: target/voice-bench/roamies-voice-bench, with ROAMIES_BENCH set.
+/// The debug-only bench build of the voice helper: target/voice-bench/ladoa-voice-bench, with LADOA_BENCH set.
 #[cfg(target_os = "macos")]
 fn build_voice_bench() {
     use std::path::PathBuf;
@@ -46,9 +46,9 @@ fn build_voice_bench() {
     let dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets this")).join("target").join("voice-bench");
     std::fs::create_dir_all(&dir).expect("create voice-bench dir");
     let status = Command::new("swiftc")
-        .args(["-O", "-swift-version", "5", "-D", "ROAMIES_BENCH", "-target", &format!("{arch}-apple-macos11.0")])
+        .args(["-O", "-swift-version", "5", "-D", "LADOA_BENCH", "-target", &format!("{arch}-apple-macos11.0")])
         .args(["-Xlinker", "-weak_framework", "-Xlinker", "ScreenCaptureKit", "-o"])
-        .arg(dir.join("roamies-voice-bench"))
+        .arg(dir.join("ladoa-voice-bench"))
         .args(sources("voice"))
         .status()
         .expect("swiftc not found (install the Xcode Command Line Tools)");

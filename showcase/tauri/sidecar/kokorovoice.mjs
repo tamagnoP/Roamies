@@ -1,4 +1,4 @@
-// Local-only build (feature 16): the natural voice. Kokoro runs in one helper process that Roamies starts itself and
+// Local-only build (feature 16): the natural voice. Kokoro runs in one helper process that Ladoa starts itself and
 // keeps loaded: the Python named under "kokoro" in settings/voice-and-persona.json, running kokoro_server.py (shipped beside this file).
 // - No port. Sentences go in on the helper's standard input, one JSON line each; audio comes back on its standard
 //   output as framed blocks (see kokoro_server.py). Its error stream is thrown away: nothing it prints is ever logged.
@@ -35,7 +35,7 @@ export const WAKE_BEFORE_BRIEFING_MINUTES = 2; // feature 24: sidekick.mjs wakes
 const kindOf = (e) => (typeof e === 'string' && /^[A-Za-z]{1,40}$/.test(e) ? e : 'Error');
 const MAX_BLOCK = 64 * 1024 * 1024, MAX_HEADER = 4096;
 
-/** The helper's whole environment: nothing is passed on from Roamies' own (no proxy settings, no tokens). */
+/** The helper's whole environment: nothing is passed on from Ladoa's own (no proxy settings, no tokens). */
 export function helperEnv({ home, tmp, hub }) {
   return { PATH: '/usr/bin:/bin', HOME: home, TMPDIR: tmp, LANG: 'en_US.UTF-8', PYTHONDONTWRITEBYTECODE: '1', PYTHONNOUSERSITE: '1', HF_HUB_CACHE: hub, ...OFFLINE };
 }
@@ -289,7 +289,7 @@ export function createKokoro({ settings, home = os.homedir(), script = path.join
     if (missing) return down(missing);
     state = 'starting'; t0 = Date.now(); loads++;
     try {
-      tmp = fs.realpathSync(fs.mkdtempSync(path.join(tmpRoot, 'roamies-kokoro-'))); // owner-only (0700)
+      tmp = fs.realpathSync(fs.mkdtempSync(path.join(tmpRoot, 'ladoa-kokoro-'))); // owner-only (0700)
       const copy = path.join(tmp, SCRIPT);
       fs.copyFileSync(script, copy); // run from the temporary folder, so the sandbox needn't open the app's own folder
       profile = profileFor({ home, tmp, modelDir: place.dir, python: k.python });

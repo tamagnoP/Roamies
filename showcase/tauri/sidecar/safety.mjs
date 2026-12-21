@@ -92,7 +92,7 @@ export function redactArgs(name, args = {}) {
   if (name === 'act_in_app') return { ...args, steps: Array.isArray(args.steps) ? args.steps.map((s) => (['type', 'set', 'fill'].includes(s?.do) ? { ...s, text: len(s.text) } : s)) : args.steps == null ? [] : `[${typeof args.steps}, ${len(typeof args.steps === 'string' ? args.steps : JSON.stringify(args.steps)).slice(1)}` };
   if (name === 'write_file') return { path: args.path, content: len(args.content) };
   if (name === 'write_note') return { title: args.title, append: args.append, ...(args.task !== undefined ? { task: args.task } : {}), content: len(args.content) }; // local-only build: the text is in the vault, not the log
-  if (name === 'ask_pi') return { mode: args.mode, follow_up: args.follow_up, prompt: len(args.prompt) }; // local-only build: the prompt itself is in ~/Roamies/pi/records
+  if (name === 'ask_pi') return { mode: args.mode, follow_up: args.follow_up, prompt: len(args.prompt) }; // local-only build: the prompt itself is in ~/Ladoa/pi/records
   return args;
 }
 
@@ -127,14 +127,14 @@ export function checkReveal(p, home, { keynote = false } = {}) {
   return { ...verdict(SAFE), path: abs };
 }
 
-/** Mission Control's "Open …" and "Show in Finder" (feature 21, part b): Roamies' own files and folders only, asked
+/** Mission Control's "Open …" and "Show in Finder" (feature 21, part b): Ladoa's own files and folders only, asked
  *  for by name (the page never sends a path). expected: { name: the path the sidecar works out for it }. A file is
  *  opened in its app only when it is a .json or .md file; a folder, or the day's note, is only shown in Finder. The
  *  path must be exactly the expected one, exist, and not be reached through a link. → { level, reason, how, path }. */
 // Round 3, item 4: each of the 8 settings files and its defaults are opened; the reference folder is shown.
 export const OWN_FILES = Object.freeze({ ...Object.fromEntries(Object.keys(SETTINGS_FILES).flatMap((k) => [[`settings-${k}`, 'open'], [`reference-${k}`, 'open']])), reference: 'reveal', 'local-only': 'open', logs: 'reveal', records: 'reveal', daily: 'reveal' });
 export function checkOwnOpen(id, expected, home) {
-  if (typeof id !== 'string' || !Object.hasOwn(OWN_FILES, id)) return { ...verdict(BLOCK, 'Mission Control opens only Roamies\' own files.'), how: null, path: null };
+  if (typeof id !== 'string' || !Object.hasOwn(OWN_FILES, id)) return { ...verdict(BLOCK, 'Mission Control opens only Ladoa\'s own files.'), how: null, path: null };
   const how = OWN_FILES[id], p = expected?.[id];
   if (typeof p !== 'string' || !nodePath.isAbsolute(p)) return { ...verdict(BLOCK, 'There is no such file here.'), how, path: null };
   let real;

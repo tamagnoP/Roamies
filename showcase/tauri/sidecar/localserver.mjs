@@ -1,7 +1,7 @@
 // Local-only build (feature 23): the local model server, as it was tested, and the checks before it is used.
 //
 //   - The models and the drafter are pinned: a repository, a revision, and the hash of the weights file. Their files
-//     are looked for in the model cache (~/.cache) under that revision only. Roamies never downloads a model: when the
+//     are looked for in the model cache (~/.cache) under that revision only. Ladoa never downloads a model: when the
 //     files are missing or are not the pinned ones, it says so (`filesProblem`).
 //   - The server is the one tested: its version is read from its installed files, never by running anything
 //     (`versionProblem`).
@@ -57,21 +57,21 @@ const shown = (home, p) => (p.startsWith(home + path.sep) ? `~${p.slice(home.len
  *  { files, hash } or { problem } */
 export function weightsOf(home, pin) {
   const dir = snapshotDir(home, pin), short = pin.revision.slice(0, 7), where = shown(home, dir);
-  if (!fs.existsSync(path.join(dir, 'config.json'))) return { problem: `${pin.repo} at revision ${short} is not on this Mac (config.json is missing): it would be in ${where}. Roamies doesn't download models.` };
+  if (!fs.existsSync(path.join(dir, 'config.json'))) return { problem: `${pin.repo} at revision ${short} is not on this Mac (config.json is missing): it would be in ${where}. Ladoa doesn't download models.` };
   let files = ['model.safetensors'];
   const index = path.join(dir, 'model.safetensors.index.json');
   if (fs.existsSync(index)) {
     try { files = [...new Set(Object.values(JSON.parse(fs.readFileSync(index, 'utf8')).weight_map ?? {}))].map(String).sort(); } catch { return { problem: `The weights' index of ${pin.repo} on this Mac can't be read.` }; }
-    if (!files.length || files.some((f) => !/^[\w.-]+\.safetensors$/.test(f))) return { problem: `The weights' index of ${pin.repo} on this Mac lists no weights Roamies can check.` };
+    if (!files.length || files.some((f) => !/^[\w.-]+\.safetensors$/.test(f))) return { problem: `The weights' index of ${pin.repo} on this Mac lists no weights Ladoa can check.` };
   }
   const hashes = [];
   for (const f of files) {
     let blob = '';
     try { blob = path.basename(fs.readlinkSync(path.join(dir, f))); } catch {
-      return { problem: fs.existsSync(path.join(dir, f)) ? `The weights of ${pin.repo} on this Mac aren't in the model cache's form (${f} isn't a link to its blob), so they can't be checked.` : `${pin.repo} at revision ${short} is not on this Mac (${f} is missing): it would be in ${where}. Roamies doesn't download models.` };
+      return { problem: fs.existsSync(path.join(dir, f)) ? `The weights of ${pin.repo} on this Mac aren't in the model cache's form (${f} isn't a link to its blob), so they can't be checked.` : `${pin.repo} at revision ${short} is not on this Mac (${f} is missing): it would be in ${where}. Ladoa doesn't download models.` };
     }
     if (!/^[0-9a-f]{64}$/.test(blob)) return { problem: `The weights of ${pin.repo} on this Mac aren't in the model cache's form (${f}), so they can't be checked.` };
-    try { if (!fs.statSync(path.join(dir, f)).isFile()) throw new Error(); } catch { return { problem: `${pin.repo} at revision ${short} is not on this Mac (${f}'s blob is missing). Roamies doesn't download models.` }; }
+    try { if (!fs.statSync(path.join(dir, f)).isFile()) throw new Error(); } catch { return { problem: `${pin.repo} at revision ${short} is not on this Mac (${f}'s blob is missing). Ladoa doesn't download models.` }; }
     hashes.push(blob);
   }
   const hash = files.length === 1 ? hashes[0] : createHash('sha256').update(files.map((f, i) => `${f} ${hashes[i]}\n`).join('')).digest('hex');
@@ -90,7 +90,7 @@ export function filesProblem(home, pin, what = 'local.start.model') {
   }
   const dir = snapshotDir(home, pin), short = pin.revision.slice(0, 7);
   for (const f of pin.files) {
-    try { if (!fs.statSync(path.join(dir, f)).isFile()) throw new Error(); } catch { return `${pin.repo} at revision ${short} is not on this Mac (${f} is missing). Roamies doesn't download models.`; }
+    try { if (!fs.statSync(path.join(dir, f)).isFile()) throw new Error(); } catch { return `${pin.repo} at revision ${short} is not on this Mac (${f} is missing). Ladoa doesn't download models.`; }
   }
   let blob = '';
   try { blob = path.basename(fs.readlinkSync(path.join(dir, 'model.safetensors'))); } catch { /* not a link */ }

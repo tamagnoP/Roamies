@@ -1,5 +1,5 @@
 // The follow-ups' review (the owner, 2026-12-09, items 1 and 2), with the real sidecar on a fixed clock, a stand-in
-// Anthropic, a stand-in local model server, a stand-in Venice (ROAMIES_TEST_VENICE, tests only) and a stand-in for the
+// Anthropic, a stand-in local model server, a stand-in Venice (LADOA_TEST_VENICE, tests only) and a stand-in for the
 // hands helper's Keychain commands; the shell, the voice helper and the page played by this test. Run: npm run test:all.
 //   - Item 1: when code has put a title in place of "the second one", the request that sends his sentence carries code's
 //     line asking the reply to name it: on Claude's route, the local route and Venice's.
@@ -72,7 +72,7 @@ async function startVenice() {
 const anthropic = await startAnthropic(), venice = await startVenice(), local = await startFakeLocal();
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'answerwindow-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
-const store = path.join(home, 'keychain.json'), hands = path.join(home, 'roamies-hands');
+const store = path.join(home, 'keychain.json'), hands = path.join(home, 'ladoa-hands');
 fs.writeFileSync(store, JSON.stringify({ venice: KEY }));
 fs.writeFileSync(hands, `#!${process.execPath}
 const fs = require('fs'); const [cmd, name] = process.argv.slice(2); const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
@@ -81,7 +81,7 @@ if (name !== 'venice') out({ ok: false, error: 'bad secret name' });
 else if (cmd === 'secret-get') out(all[name] ? { ok: true, found: true, value: all[name] } : { ok: true, found: false });
 else out({ ok: false, error: 'not here' });
 `, { mode: 0o755 });
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_HANDS: hands, ROAMIES_TEST_VENICE: venice.base, ROAMIES_NET_TRY: 'api.venice.ai' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1', LADOA_HANDS: hands, LADOA_TEST_VENICE: venice.base, LADOA_NET_TRY: 'api.venice.ai' };
 const P = runPlaces(home), dir = P.state;
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });
 const H = 'claude-haiku-5-5';

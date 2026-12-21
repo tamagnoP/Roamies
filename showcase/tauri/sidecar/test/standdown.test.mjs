@@ -49,7 +49,7 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
 
 // ---- the settings
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'stand-home-')));
-const dir = path.join(home, 'Roamies', 'state'), file = settingsFileOf(home, 'models');
+const dir = path.join(home, 'Ladoa', 'state'), file = settingsFileOf(home, 'models');
 loadSettings(home);
 const made = currentSettings(home);
 const put = (o) => writeSettings(home, o);

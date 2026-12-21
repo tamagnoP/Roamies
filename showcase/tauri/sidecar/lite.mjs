@@ -55,7 +55,7 @@ export const LITE_TOOLS = [
   fn('open', { app: S }, ['app']),
 ];
 export const LITE_NAMES = LITE_TOOLS.map((t) => t.function.name);
-/** The action a call takes instead of itself: open naming Mission Control, which is always Roamies' own window, never
+/** The action a call takes instead of itself: open naming Mission Control, which is always Ladoa's own window, never
  *  macOS's (the owner, 2026-12-03, turn 3). → 'open_mission_control', or null. */
 export function actionCall(name, args = {}) {
   return name === 'open' && isMissionControl(args?.app ?? args?.target) ? 'open_mission_control' : null;
@@ -241,7 +241,7 @@ export const WRITTEN_CALL_AFTER = 'I couldn\'t do the rest of that here; nothing
 /** The actions code decided that need nothing from the model: done by code alone (show is a read and never asks).
  *  Round 2, item 6: a block booked for an open to-do and a block moved, too. */
 export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app', 'readnote', 'editnote', 'linknote', 'tagon', 'tagoff', 'inproject', 'projecttodo']; // round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route; E6b: its tags and projects are written by code, on every route
-/** Round 4, E6b: the actions that need no to-do of Roamies' list in his sentence (the task is named in his own
+/** Round 4, E6b: the actions that need no to-do of Ladoa's list in his sentence (the task is named in his own
  *  words, and may be one the app has and the list hasn't). */
 const NO_TODO_NEEDED = ['show', 'open', 'app', 'readnote', 'editnote', 'tagon', 'tagoff', 'inproject', 'projecttodo'];
 
@@ -270,7 +270,7 @@ function decidedCall(d, name, a) {
  *  → { reply, by ('code' | 'model' | 'tools' | 'ask' | 'one' | 'declined' | 'unanswered' | 'replaced' | 'steps' |
  *  'empty' | 'action'), calls: [{ name, args, ok, asked, by: 'code' | 'model', shown }], shown: { tool, args, question }
  *  (the change shown for a yes), action (by 'action': 'open_mission_control', for open naming Mission Control; code
- *  opens Roamies' own window),
+ *  opens Ladoa's own window),
  *  noStreamRetries, usage: [per model call], firstMs } */
 /** Round 2, item 6 (the catalogue plan's point 4): a request code does alone, before any model, on both routes (the
  *  local route's liteRequest, Claude's route in sidekick.mjs): when code knows the action and all its pieces, code
@@ -449,7 +449,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     if (!r.toolCalls?.length) { out.reply = withoutThinking(r.content).trim(); break; } // MINI-1, M3: never its thinking
     if (step === maxSteps) return done('steps', 'That needed more steps than I can take here. Nothing more was changed.');
     // Mission Control (turn 3): open naming it ends the request; no other call of the turn runs and nothing goes back to
-    // the model. Code opens Roamies' own window once the request has ended, never macOS's, with no yes (it only shows).
+    // the model. Code opens Ladoa's own window once the request has ended, never macOS's, with no yes (it only shows).
     const acts = r.toolCalls.map((c) => { let a = {}; try { a = JSON.parse(c.args || '{}'); } catch { a = {}; } return actionCall(c.name, a) ?? (moreNames.has(c.name) ? c.name : null); });
     const at = acts.findIndex(Boolean);
     if (at >= 0) {

@@ -32,7 +32,7 @@ export function liteFacts(todos, blocks, now = Date.now()) {
 /**
  * settings() → loadSettings's (local, calendar, persona); userName; tool(name) → the app's tool ({ execute }) by its
  * real name; todos() → the open to-dos [{ id, title, due (ms or null) }]; blocks() → { id: { start, minutes } };
- * server: the model server Roamies starts itself (modelserver.mjs), or null; readDaily() → today's daily note as text; confirm({ question }) → true, false or null (the yes/no bubble);
+ * server: the model server Ladoa starts itself (modelserver.mjs), or null; readDaily() → today's daily note as text; confirm({ question }) → true, false or null (the yes/no bubble);
  * record(line) → the ledger; log(kind, data); fetchImpl (tests).
  * stallMs: nothing from the model for this long ends the request with LOCAL_STALL_LINE, as Claude's route has (the
  *   owner, 2026-12-03); the server's start, a tool running and a question waiting for his answer don't count.
@@ -41,7 +41,7 @@ export function liteFacts(todos, blocks, now = Date.now()) {
  *   problem, reset() (the server was started again: check it again), history() }
  */
 export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), fields = () => null, readDaily = async () => '', confirm = async () => null, choose = null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS, held = () => '' } = {}) {
-  // The ledger's name for the model: the one local.start names (e4b, e2b) when Roamies started the server.
+  // The ledger's name for the model: the one local.start names (e4b, e2b) when Ladoa started the server.
   const label = (model) => { try { const st = settings().local.start; return st?.python ? modelLabel(st.model) : model; } catch { return model; } };
   let checked = null; // { address, problem, model }: the live check of the server at that address
   const history = [];
@@ -51,7 +51,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     if (!address) return { problem: 'The local model is off: local.address is empty.' };
     const h = held(); // round 3, item 3, step 2: a model written out in full, not rated yet: nothing is sent to it
     if (h) return { problem: h };
-    // Stage 6: the server Roamies starts itself, started now if it isn't running; a new start is checked again.
+    // Stage 6: the server Ladoa starts itself, started now if it isn't running; a new start is checked again.
     const started = server ? await server.ensure() : '';
     if (started) return { problem: started, retry: true };
     if (checked?.address === address && checked.starts === (server?.starts ?? 0)) return checked;

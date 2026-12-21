@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { page } from './page.mjs';
 
-const src = fs.readFileSync(new URL('../../../roamies/agent.js', import.meta.url), 'utf8');
+const src = fs.readFileSync(new URL('../../../ladoa/agent.js', import.meta.url), 'utf8');
 assert.equal((src.match(/^ {2}const BUBBLE_TEXT = '(sans|mono)';$/gm) ?? []).length, 1, 'one constant');
 assert.match(src, /^ {2}const BUBBLE_TEXT = 'sans';$/m, 'set to SF Pro');
 assert.match(src, /f = `\$\{it\}\$\{w\} \$\{fpx\}px \$\{mono \? G\.MONO : G\.SANS\}`/, 'each letter is drawn in SF Mono or SF Pro, by the mask');
-const glass = fs.readFileSync(new URL('../../../roamies/glass.js', import.meta.url), 'utf8');
+const glass = fs.readFileSync(new URL('../../../ladoa/glass.js', import.meta.url), 'utf8');
 assert.match(glass, /SANS = '-apple-system, system-ui, /, 'SF Pro is the system font: nothing downloaded');
 
 // A canvas that measures like a proportional font (letters of different widths) and a monospaced one (all 60 at 100px).

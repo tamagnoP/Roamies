@@ -1,6 +1,6 @@
 // Round 3, item 3, step 3 (feature 46; the owner's answer 2 of 2026-12-06): Venice's API key in the macOS Keychain.
 //
-//   - The login keychain, through the signed roamies-hands helper (secret-get, secret-set, secret-delete): encrypted
+//   - The login keychain, through the signed ladoa-hands helper (secret-get, secret-set, secret-delete): encrypted
 //     at rest, locked with the Mac login, readable without a prompt only by that helper. Recovered from the store
 //     deleted with the cloud voice (b1ef502^, secrets.mjs) and narrowed: one name only ("venice"), macOS only.
 //   - The key travels on stdin and stdout, never in a command line, and is never logged.
@@ -33,7 +33,7 @@ const check = (name) => { if (!SECRET_NAMES.includes(name)) throw new Error('bad
 /** The helper's own error, without anything it was given. */
 const why = (r) => String(r?.error ?? 'keychain unavailable').replace(/[^\w ().-]/g, '').slice(0, 80);
 
-/** The key store for this Mac. hands: the helper's path (ROAMIES_HANDS); exec: runInput (tests swap it).
+/** The key store for this Mac. hands: the helper's path (LADOA_HANDS); exec: runInput (tests swap it).
  *  → { kind: 'keychain' | 'none', get(name) → the key or null, set(name, value), delete(name) } */
 export function createKeychain({ platform = process.platform, hands = '', exec = runInput } = {}) {
   if (platform !== 'darwin' || !hands) {

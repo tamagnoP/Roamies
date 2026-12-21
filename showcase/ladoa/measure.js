@@ -1,6 +1,6 @@
 // Local-only build (feature 24, fix 6): numbers around a page rebuild, while the "measurePageRebuild" setting is on.
-// The shell starts it: in a new page from its first line (window.ROAMIE_MEASURE, milliseconds), in the old one and
-// again after the old windows have gone with __roamieMeasure (host.js). Rows are [time, event, ...numbers or words],
+// The shell starts it: in a new page from its first line (window.LADOA_MEASURE, milliseconds), in the old one and
+// again after the old windows have gone with __ladoaMeasure (host.js). Rows are [time, event, ...numbers or words],
 // the time in milliseconds since 1970 (the shell's rows use the same clock), and go to the sidecar every 100 ms, which
 // logs them as rebuild_measure. Nothing else is measured, kept or sent; with the setting off this does nothing.
 //   start: the page's size, its place on the screen, the screen's scale and edges, whether its frame loop is stopped
@@ -11,13 +11,13 @@
 //   msg: a message from the shell (its kind only); safe: the screen's edges as the shell gives them; resize: the page
 //   drawn: the page reported the character drawn at (x, y)
 (() => {
-  const R = (window.Roamie ??= {});
+  const R = (window.Ladoa ??= {});
   const origin = Number.isFinite(performance.timeOrigin) ? performance.timeOrigin : Date.now() - performance.now();
   const clock = () => origin + performance.now();
   let until = 0, rows = [], timer = 0;
   const on = () => until > 0 && clock() < until;
   const flush = () => {
-    if (rows.length && R.measure.send) R.measure.send({ type: 'measure', src: 'page', label: typeof window.ROAMIE_LABEL === 'string' ? window.ROAMIE_LABEL : '', rows: rows.splice(0) });
+    if (rows.length && R.measure.send) R.measure.send({ type: 'measure', src: 'page', label: typeof window.LADOA_LABEL === 'string' ? window.LADOA_LABEL : '', rows: rows.splice(0) });
     if (!on() && timer) { clearInterval(timer); timer = 0; flush(); }
   };
   const shown = (c) => (c ? c.agent?.presence ?? (c.hidden ? 'hidden' : 'shown') : 'none');
@@ -41,5 +41,5 @@
   // every frame the page runs (core.js)
   (R.frameHooks ??= []).push((f) => { if (on()) rows.push([clock(), 'frame', f.at?.[0] ?? null, f.at?.[1] ?? null, f.drew ? 1 : 0, f.presence ?? 'none']); });
   addEventListener('resize', () => R.measure.row('resize', innerWidth, innerHeight));
-  if (window.ROAMIE_MEASURE) R.measure.start(+window.ROAMIE_MEASURE);
+  if (window.LADOA_MEASURE) R.measure.start(+window.LADOA_MEASURE);
 })();

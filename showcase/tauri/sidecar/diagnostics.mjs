@@ -68,8 +68,8 @@ const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2));
 
 /** The report as text: a header, then each section ([title, text or object]) in order, all of it redacted. */
 export function buildReport({ now = new Date(), version = '0.0.0', sections = [] }, scrub = {}) {
-  let out = `Roamies diagnostics\nMade ${now.toISOString()} by Roamies ${version}.\n`
-    + 'Send this file to the Roamies developer: attach it to a GitHub issue (github.com/KenKaiii/Roamies/issues) or send it directly.\n'
+  let out = `Ladoa diagnostics\nMade ${now.toISOString()} by Ladoa ${version}.\n`
+    + 'Send this file to whoever is helping you.\n'
     + 'Keys, tokens, emails, your home folder and user name have been removed. Look it over before sending if you like.\n';
   for (const [title, body] of sections) {
     const text = body == null || body === '' ? '(none)' : show(body);
@@ -102,7 +102,7 @@ export async function activityLogs(dir, budget) {
   return out;
 }
 
-/** Where the report goes (round 3, item 4, answer 6): ~/Roamies/reports, made owner-only when missing. */
+/** Where the report goes (round 3, item 4, answer 6): ~/Ladoa/reports, made owner-only when missing. */
 export async function reportDir(home = os.homedir()) {
   const d = placesOf(home).reports;
   await fs.mkdir(d, { recursive: true, mode: 0o700 });
@@ -110,9 +110,9 @@ export async function reportDir(home = os.homedir()) {
 }
 
 /** What the model is told about the diagnostics file (BROKEN 41): the place is reportDir's, written with ~. */
-export const diagnosticsAbout = (home = os.homedir()) => `When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in ~${placesOf(home).reports.slice(home.length)} with the logs, system and microphone details, keys and personal details removed, for them to attach to a GitHub issue at github.com/KenKaiii/Roamies/issues or send to Ken.`;
+export const diagnosticsAbout = (home = os.homedir()) => `When something isn't working (the microphone, voice, a crash, an error), tell them to use Save Diagnostics… in the icon's menu: it saves one .log file in ~${placesOf(home).reports.slice(home.length)} with the logs, system and microphone details, keys and personal details removed, for them to send to whoever is helping them.`;
 
-export const reportName = (now = new Date()) => `roamies-diagnostics-${now.toISOString().slice(0, 19).replace(/[T:]/g, '-')}.log`;
+export const reportName = (now = new Date()) => `ladoa-diagnostics-${now.toISOString().slice(0, 19).replace(/[T:]/g, '-')}.log`;
 
 /** Shows the saved file in Finder, Explorer or the file manager. */
 export function reveal(file) {

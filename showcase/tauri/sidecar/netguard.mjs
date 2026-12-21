@@ -21,7 +21,7 @@
 // browser for links, the helpers), the app's shell and its pages. What goes to an allowed address is guarantee 1's.
 //
 // Test-only switches (TEST_ONLY_ENV in sidecar.rs; compiled out of the bundle by bundle.sh's --define):
-//   ROAMIES_NET_OBSERVE=1  every connection and lookup is logged (net_seen), and everything off 127.0.0.1 is refused,
+//   LADOA_NET_OBSERVE=1  every connection and lookup is logged (net_seen), and everything off 127.0.0.1 is refused,
 //                          Anthropic included, so a run with the real routes sends nothing anywhere.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import dgram from 'node:dgram';
@@ -31,10 +31,10 @@ import net from 'node:net';
 import workers from 'node:worker_threads';
 import { ALLOWED } from './providers.mjs';
 
-/* global ROAMIES_BUNDLED */
-const BUNDLED = typeof ROAMIES_BUNDLED !== 'undefined' && ROAMIES_BUNDLED === true;
-const OBSERVE = !BUNDLED && process.env.ROAMIES_NET_OBSERVE === '1';
-export const CODE = 'EROAMIESGUARD';
+/* global LADOA_BUNDLED */
+const BUNDLED = typeof LADOA_BUNDLED !== 'undefined' && LADOA_BUNDLED === true;
+const OBSERVE = !BUNDLED && process.env.LADOA_NET_OBSERVE === '1';
+export const CODE = 'ELADOAGUARD';
 const LOOPBACK = '127.0.0.1';
 
 /** The hosts a list allows: [{ host, port, setting, provider }], frozen. */
@@ -106,7 +106,7 @@ export function configure({ events, setting, held } = {}) {
     queueMicrotask(() => { for (const ev of early.splice(0)) tell(ev); });
   }
 }
-const refusal = (what) => Object.assign(new Error(`Roamies doesn't connect to ${what}.`), { code: CODE });
+const refusal = (what) => Object.assign(new Error(`Ladoa doesn't connect to ${what}.`), { code: CODE });
 
 // ---- connections
 const original = net.Socket.prototype.connect;

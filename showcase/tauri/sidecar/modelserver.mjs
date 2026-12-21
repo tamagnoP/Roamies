@@ -1,4 +1,4 @@
-// Local-only build, feature 23 (stage 6): Roamies starts the local model server itself, like the natural voice.
+// Local-only build, feature 23 (stage 6): Ladoa starts the local model server itself, like the natural voice.
 //
 //   - Only when local.start.python is a full path and local.address is http://127.0.0.1:<local.start.port>/v1. Any
 //     other address is the owner's own server or tunnel, and is never started or stopped here.
@@ -10,7 +10,7 @@
 //     pinned models' files (and its Python, if that lives there); it starts no other program.
 //   - Only its own child is used (the owner, 2026-11-26): if anything else answers or listens at local.start.port
 //     before it starts, a notice says so, the request gets NO_START, and nothing is sent. Whatever answers at an
-//     address Roamies doesn't start (the owner's own server or tunnel) is used as it is.
+//     address Ladoa doesn't start (the owner's own server or tunnel) is used as it is.
 //   - Started on first need (a request to the local model), stopped after local.start.sleepAfterMinutes without one
 //     (0: never), and at quit. Its output is thrown away.
 import { spawn } from 'node:child_process';
@@ -22,11 +22,11 @@ import { OFFLINE, SANDBOX_EXEC } from './kokorovoice.mjs';
 import { localAddress, probe } from './local.mjs';
 import { modelLabel, modelOf, serverCommand, snapshotDir, startProblems } from './localserver.mjs';
 
-// What a request is told when the server Roamies starts could not start, for whatever reason (the reason is logged,
+// What a request is told when the server Ladoa starts could not start, for whatever reason (the reason is logged,
 // and a problem found before starting is a notice of its own, said once): only what is true.
 export const NO_START = 'The local model could not start, so nothing was sent.';
-/** The notice when something else is at the port Roamies starts its own server on. */
-export const otherAtPort = (port) => `Something else is answering at 127.0.0.1:${port}, where Roamies starts its own local model (local.start.port), so the local model was not used and nothing was sent to it. Stop that program, or set local.start.port to a free port.`;
+/** The notice when something else is at the port Ladoa starts its own server on. */
+export const otherAtPort = (port) => `Something else is answering at 127.0.0.1:${port}, where Ladoa starts its own local model (local.start.port), so the local model was not used and nothing was sent to it. Stop that program, or set local.start.port to a free port.`;
 /** Whether anything accepts a connection at 127.0.0.1:port. */
 export function portBusy(port, ms = 800) {
   return new Promise((resolve) => {
@@ -94,7 +94,7 @@ export function createModelServer({ settings, home = os.homedir(), spawnImpl = s
     if (c) { try { c.kill('SIGINT'); } catch { /* gone */ } setTimeout(() => { try { c.kill('SIGKILL'); } catch { /* gone */ } }, 3000).unref?.(); log('model_server_stop', { why }); }
     if (tmp) { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* left */ } tmp = null; }
   }
-  /** Started if it is Roamies' to start and isn't running. → '' (ready, or not Roamies' to start) or a problem line. */
+  /** Started if it is Ladoa's to start and isn't running. → '' (ready, or not Ladoa's to start) or a problem line. */
   async function ensure() {
     lastUse = now();
     const s = mine();
@@ -105,7 +105,7 @@ export function createModelServer({ settings, home = os.homedir(), spawnImpl = s
       const { problems, notes, draft } = startProblems({ python: s.start.python, home, model: s.start.model, draft: s.start.draft });
       for (const n of notes) log('model_server_note', { note: n.slice(0, 160) });
       if (problems.length) { const line = `The local model can't be started: ${problems.join(' ')}`; if (told !== line) { told = line; onNotice(line); } log('model_server_problem', { problems: problems.length }); return NO_START; }
-      // Something else at the port (not Roamies' child): never used.
+      // Something else at the port (not Ladoa's child): never used.
       if ((await probeImpl(localAddress(s.address), { ms: 800 })) !== null || (await busyImpl(s.start.port))) {
         const line = otherAtPort(s.start.port);
         if (told !== line) { told = line; onNotice(line); }
@@ -113,7 +113,7 @@ export function createModelServer({ settings, home = os.homedir(), spawnImpl = s
         return NO_START;
       }
       try {
-        tmp = fs.realpathSync(fs.mkdtempSync(path.join(tmpRoot, 'roamies-model-')));
+        tmp = fs.realpathSync(fs.mkdtempSync(path.join(tmpRoot, 'ladoa-model-')));
         const cmd = serverCommand({ python: s.start.python, home, model: s.start.model, draft, port: s.start.port });
         const o = modelOf(s.start.model), models = [snapshotDir(home, o.pin), ...(draft ? [snapshotDir(home, o.draft)] : [])];
         const profile = serverProfile({ home, tmp, python: s.start.python, port: s.start.port, models });

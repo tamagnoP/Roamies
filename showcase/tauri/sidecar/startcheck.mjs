@@ -8,4 +8,4 @@ import { mayStart } from './startgate.mjs';
 const no = mayStart({ entry: path.join(path.dirname(fileURLToPath(import.meta.url)), 'sidekick.mjs'), argv1: process.argv[1] });
 if (no?.imported) throw new Error(no.why);
 if (no) { process.stderr.write(`${no.why}\n`); process.exit(1); }
-delete process.env.ROAMIES_SHELL; // the shell's mark isn't passed on to what the sidecar starts
+delete process.env.LADOA_SHELL; // the shell's mark isn't passed on to what the sidecar starts

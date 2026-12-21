@@ -50,7 +50,7 @@ assert.deepEqual(nearTitles('budget the view', [{ id: 'a', title: 'budget review
   assert.equal(nearQuestion([{ title: 'a' }, { title: 'b' }, { title: 'c' }]), 'Did you mean "a", "b" or "c"? Nothing is marked done until you pick one.');
 }
 
-// ---- the persona's name heard near, where a name is said to Roamies
+// ---- the persona's name heard near, where a name is said to Ladoa
 for (const [heard, want] of [
   ['Travis, open mission control.', 'Jarvis, open mission control.'], ['Jervis, what is on today?', 'Jarvis, what is on today?'],
   ['open mission control, Travis.', 'open mission control, Jarvis.'], ['Charvis', 'Jarvis'], ['Jar this, stand down', 'Jarvis, stand down'],

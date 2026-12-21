@@ -1,5 +1,5 @@
 // Local-only build: the character's home on the desktop. Run: npm test
-//  1. the rule (showcase/roamies/home.js: where the home spot is), on its own;
+//  1. the rule (showcase/ladoa/home.js: where the home spot is), on its own;
 //  2. the "home" setting (pi.mjs: loadSettings, homeFor).
 // The overlay itself, at home: home-page.test.mjs (slow, npm run test:all).
 import assert from 'node:assert/strict';
@@ -15,9 +15,9 @@ const near = (a, b, tol = 0.01) => Math.abs(a - b) <= tol;
 
 // ---- 1. the rule
 {
-  const window = { Roamie: {} };
-  vm.runInNewContext(fs.readFileSync(new URL('roamies/home.js', ROOT), 'utf8'), { window, Math, Number });
-  const { homeSpot, homeSetting } = window.Roamie;
+  const window = { Ladoa: {} };
+  vm.runInNewContext(fs.readFileSync(new URL('ladoa/home.js', ROOT), 'utf8'), { window, Math, Number });
+  const { homeSpot, homeSetting } = window.Ladoa;
   const spot = (...a) => Array.from(homeSpot(...a));
   // A 1440 x 900 screen with a 33 px menu bar and an 80 px Dock at the bottom; a body of radius 60.
   const B = { l: 0, t: 33, r: 1440, b: 820 }, r = 60;

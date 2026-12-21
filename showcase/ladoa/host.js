@@ -1,5 +1,5 @@
-// Tauri host bridge. The shell calls __roamiePtr(x, y) with the real cursor each frame and
-// __roamieHost(msg) with messages from the sidekick's brain (the gg-agent sidecar).
+// Tauri host bridge. The shell calls __ladoaPtr(x, y) with the real cursor each frame and
+// __ladoaHost(msg) with messages from the sidekick's brain (the gg-agent sidecar).
 // The page answers through set_hot (click-through; set_hit_rects on Linux), set_typing (keyboard focus) and sidecar_send.
 // A no-op outside Tauri.
 (() => {
@@ -9,57 +9,57 @@
   const marks = { private: false, company: false }; // the marks under the orb (features 23 and 44)
   const typing = (on) => invoke('set_typing', { on }).catch(() => {});
   // Drawings (ink.js) talk to the sidecar (started, waits done, buttons, closed cards) and arm the shell's click watch.
-  if (Roamie.ink) { Roamie.ink.send = send; Roamie.ink.invoke = (cmd, args) => invoke(cmd, args).catch(() => {}); }
-  window.__roamieClick = (x, y) => Roamie.ink?.click(x, y);
+  if (Ladoa.ink) { Ladoa.ink.send = send; Ladoa.ink.invoke = (cmd, args) => invoke(cmd, args).catch(() => {}); }
+  window.__ladoaClick = (x, y) => Ladoa.ink?.click(x, y);
 
   // Local-only build: a change (the Dock moved, another screen) starts the frame loop again if it was stopped, so a
   // Sidekick resting at home moves to where home is now (core.js, agent.js).
   let safeWas = '';
-  window.__roamieSafe = (s) => { Roamie.measure?.row('safe', +s?.top || 0, +s?.left || 0, +s?.bottom || 0, +s?.right || 0, +s?.ox || 0, +s?.oy || 0); Roamie.setSafe?.(s); const now = JSON.stringify(s ?? null); if (now !== safeWas) { safeWas = now; Roamie.wake?.(); } };
+  window.__ladoaSafe = (s) => { Ladoa.measure?.row('safe', +s?.top || 0, +s?.left || 0, +s?.bottom || 0, +s?.right || 0, +s?.ox || 0, +s?.oy || 0); Ladoa.setSafe?.(s); const now = JSON.stringify(s ?? null); if (now !== safeWas) { safeWas = now; Ladoa.wake?.(); } };
   // macOS: the voice helper can draw the cursor-form sidekick while it just follows the cursor (agent.js nativeStep,
   // voice/buddy.swift). Not available (helper not running, Linux): the page keeps drawing it.
   let buddyOff = /Mac/.test(navigator.platform) ? 0 : Infinity;
-  const buddyGone = (ms) => { buddyOff = performance.now() + ms; Roamie.buddy.onEvent?.({ state: 'gone' }); };
-  Roamie.buddy = {
+  const buddyGone = (ms) => { buddyOff = performance.now() + ms; Ladoa.buddy.onEvent?.({ state: 'gone' }); };
+  Ladoa.buddy = {
     onEvent: null,
     available: () => performance.now() > buddyOff,
     show: (msg) => invoke('buddy', { msg: { ...msg, on: true } }).then((ok) => { if (!ok) buddyGone(10000); }, () => buddyGone(60000)),
     hide: () => invoke('buddy', { msg: { on: false } }).catch(() => {}),
   };
-  window.__roamieBuddy = (m) => { Roamie.wake?.(); Roamie.buddy.onEvent?.(m); };
-  // handsBusy: Roamies is acting in another app (it may take the real cursor), so clicks always go through.
+  window.__ladoaBuddy = (m) => { Ladoa.wake?.(); Ladoa.buddy.onEvent?.(m); };
+  // handsBusy: Ladoa is acting in another app (it may take the real cursor), so clicks always go through.
   let hot = null, cursor = null, handsBusy = false;
   // Linux ("x11" or "wayland", set by the shell): clicks are let through by region instead (below).
-  const LINUX = !!window.ROAMIE_LINUX;
+  const LINUX = !!window.LADOA_LINUX;
   const setHot = (h) => { if (!LINUX && h !== hot) { hot = h; invoke('set_hot', { hot: h }).catch(() => { hot = null; }); } };
-  window.__roamiePtr = (x, y, t) => {
-    if (!window.Roamie?.ptr) return;
+  window.__ladoaPtr = (x, y, t) => {
+    if (!window.Ladoa?.ptr) return;
     cursor = [x, y];
-    Roamie.ink?.ptr(x, y);
-    Roamie.askBar?.ptr(x, y);
-    const h = Roamie.ptr(x, y, t);
+    Ladoa.ink?.ptr(x, y);
+    Ladoa.askBar?.ptr(x, y);
+    const h = Ladoa.ptr(x, y, t);
     setHot(h && !handsBusy);
   };
 
   // Linux: click-through by region. On Wayland the cursor can't be followed over other apps, so instead of flipping
-  // the whole window as the cursor comes and goes, the page says which rectangles take clicks (the Roamie, its
+  // the whole window as the cursor comes and goes, the page says which rectangles take clicks (the Ladoa, its
   // bubbles, cards and buttons) and the shell makes them the window's input shape. X11 sessions work the same way.
   if (LINUX) {
     let sent = '', sentAt = 0;
     setInterval(() => {
-      if (!window.Roamie?.hitTest) return;
+      if (!window.Ladoa?.hitTest) return;
       const rects = [];
       const grown = (r) => rects.push(Math.floor(r[0]) - 8, Math.floor(r[1]) - 8, Math.ceil(r[2]) + 16, Math.ceil(r[3]) + 16);
-      for (const r of Roamie.inkRects?.() ?? []) grown(r);
-      const card = Roamie.panelRect?.();
+      for (const r of Ladoa.inkRects?.() ?? []) grown(r);
+      const card = Ladoa.panelRect?.();
       if (card) grown(card);
-      const sendCard = Roamie.sendCardRect?.();
+      const sendCard = Ladoa.sendCardRect?.();
       if (sendCard) grown(sendCard);
-      const bar = Roamie.askBarRect?.();
+      const bar = Ladoa.askBarRect?.();
       if (bar) grown(bar);
       // Sampled a little past the canvas: hit areas can reach beyond what's drawn.
-      const box = Roamie.hitBox();
-      if (box) rects.push(...Roamie.hitRects(Roamie.hitTest, [box[0] - 48, box[1] - 48, box[2] + 96, box[3] + 96]));
+      const box = Ladoa.hitBox();
+      if (box) rects.push(...Ladoa.hitRects(Ladoa.hitTest, [box[0] - 48, box[1] - 48, box[2] + 96, box[3] + 96]));
       const key = rects.join(','), now = performance.now();
       // Sent when it changes, and again every couple of seconds in case the window's shape was reset under it.
       if (key === sent && now - sentAt < 2000) return;
@@ -69,16 +69,16 @@
   }
 
   let agent = null;
-  const getAgent = () => (agent ??= Roamie.tiles?.find((t) => t.creature?.agent)?.creature.agent ?? null);
+  const getAgent = () => (agent ??= Ladoa.tiles?.find((t) => t.creature?.agent)?.creature.agent ?? null);
   // Feature 21: the orb itself (orb.js), for what it shows that isn't a bubble: the microphone open, pi working, the day.
-  const orb = () => Roamie.tiles?.find((t) => t.creature?.agent)?.creature ?? null;
+  const orb = () => Ladoa.tiles?.find((t) => t.creature?.agent)?.creature ?? null;
 
   // ---------- typing: an input bubble, or the field beside the cursor ----------
   // The bubble (API keys, Allow/Decline, the area follow-up): a real (invisible) input collects keys, so paste, IME
   // and key repeat all just work. Type to ask (m.bar) shows its own field beside the cursor instead (ask-bar.js).
   const field = document.createElement('input');
   Object.assign(field.style, { position: 'fixed', left: '0', top: '0', width: '1px', height: '1px', opacity: '0', pointerEvents: 'none' });
-  field.setAttribute('aria-label', 'Message for Roamies');
+  field.setAttribute('aria-label', 'Message for Ladoa');
   field.autocomplete = 'off'; field.spellcheck = false;
   document.addEventListener('DOMContentLoaded', () => document.body.appendChild(field));
   if (document.body) document.body.appendChild(field);
@@ -95,7 +95,7 @@
     if (ask.h.waiting) ask.h.waiting(line);
     else ask.h.placeholder?.(line ? `${ask.text}\n${line}` : ask.text);
   };
-  const bar = Roamie.askBar;
+  const bar = Ladoa.askBar;
   const focusField = () => { typing(true); setTimeout(() => (ask?.bar ? bar.focus() : field.focus()), 30); ask?.h.focus(true); };
   // Enter sends and Esc closes, in the bubble's hidden input and in the field (where Shift+Enter adds a line).
   const askKey = (e, text, lines = false) => {
@@ -150,11 +150,11 @@
     const fourth = third && typeof m.fourth === 'string' && m.fourth ? m.fourth : null;
     const pick = (i) => (i === 0 ? 'yes' : i === 1 && second ? second : i === 2 && third ? third : i === 3 && fourth ? fourth : null);
     // Feature 21, part b: pi's Send bubble in the artboard's layout (send-card.js); the same answers and keys.
-    const sendCard = choices && m.send && typeof m.send === 'object' && Roamie.sendCard ? m.send : null;
+    const sendCard = choices && m.send && typeof m.send === 'object' && Ladoa.sendCard ? m.send : null;
     const autoFrom = performance.now(), autoMs = sendCard ? Math.max(0, Number(sendCard.auto) || 0) * 1000 : 0;
     const timer = () => (autoMs ? { auto: true, total: autoMs, left: autoMs - (performance.now() - autoFrom) } : answerWin ? { total: answerWin.total, left: answerWin.end - performance.now() } : null);
     const h = sendCard
-      ? Roamie.sendCard.open(sendCard, { labels: choices, onChoose: (i) => finishAsk(pick(i)), timer, near: near() })
+      ? Ladoa.sendCard.open(sendCard, { labels: choices, onChoose: (i) => finishAsk(pick(i)), timer, near: near() })
       : a.prompt({ placeholder: question, mask: m.mask, onPress: focusField, choices, onChoose: (i) => finishAsk(pick(i)) });
     ask = { m, id: m.id, h, choices, sel: -1, label: null, pick, second, text: question };
     showMore();
@@ -196,7 +196,7 @@
   // An answer that turns into points (or cites sources) reads better on the card than in a bubble.
   const LISTY = /\n\s*(?:[-*•]|\d+[.)])\s+\S|\n\s*sources?\s*:/i;
   const panel = () => {
-    const p = Roamie.panel;
+    const p = Ladoa.panel;
     if (p && !p.onLink) p.onLink = (url) => send({ type: 'open_link', url });
     return p;
   };
@@ -217,7 +217,7 @@
     me.t = setInterval(() => {
       if (autoListen !== me) return;
       if (Date.now() - t0 > 90_000 || ask) return dropAutoListen();
-      const done = !getAgent()?.typing() && (Roamie.voiceOut ? Roamie.voiceOut.finished(l.speech) : true);
+      const done = !getAgent()?.typing() && (Ladoa.voiceOut ? Ladoa.voiceOut.finished(l.speech) : true);
       if (!done) { me.quietAt = 0; return; }
       me.quietAt ||= Date.now();
       if (Date.now() - me.quietAt < 400) return;
@@ -256,10 +256,10 @@
   function onAgent(e) {
     if (e.type === 'start' || e.type === 'error') flushDeferred();
     if (deferred && !PASS.has(e.type)) { deferred.push(e); return; }
-    if (!PASS.has(e.type) && ['text', 'done', 'emote', 'trail'].includes(e.type) && Roamie.ink?.playing) {
+    if (!PASS.has(e.type) && ['text', 'done', 'emote', 'trail'].includes(e.type) && Ladoa.ink?.playing) {
       deferred = [e];
       // Never held for good, even if a drawing gets stuck.
-      Promise.race([Roamie.ink.whenIdle(), new Promise((r) => setTimeout(r, 150_000))]).then(flushDeferred);
+      Promise.race([Ladoa.ink.whenIdle(), new Promise((r) => setTimeout(r, 150_000))]).then(flushDeferred);
       return;
     }
     agentEvent(e);
@@ -334,15 +334,15 @@
       // A drawing's next segment (beats with their places already on screen), or clearing what's drawn.
       case 'draw':
         endTalk();
-        Roamie.ink?.play(e);
+        Ladoa.ink?.play(e);
         break;
-      case 'ink_clear': Roamie.ink?.clear(e); break;
-      case 'ink_stale': Roamie.ink?.stale(); break;
+      case 'ink_clear': Ladoa.ink?.clear(e); break;
+      case 'ink_stale': Ladoa.ink?.stale(); break;
       case 'tool_target': {
         // The real window being captured, in global screen points → this overlay's coordinates.
         const job = current?.id === e.id ? current : jobs.find((j) => j.id === e.id);
         if (!job || !e.window?.bounds) break;
-        const [x, y, w, h] = e.window.bounds, o = Roamie.origin ?? { x: 0, y: 0 };
+        const [x, y, w, h] = e.window.bounds, o = Ladoa.origin ?? { x: 0, y: 0 };
         const rect = [x - o.x, y - o.y, x - o.x + w, y - o.y + h];
         job.target = rect; job.targetName = e.window.app;
         job.h?.target(rect, e.window.app);
@@ -437,9 +437,9 @@
     if (!held) return;
     const q = held.q; clearTimeout(held.t); held = null;
     dispatchEvent(new Event('resize')); // the screen's scale may differ even when its size doesn't
-    for (const m of q) window.__roamieHost(m);
+    for (const m of q) window.__ladoaHost(m);
   };
-  window.__roamieMoved = () => {
+  window.__ladoaMoved = () => {
     dropAutoListen();
     const a = getAgent();
     for (const x of aside.splice(0)) send({ type: 'answer', id: x.id, text: null });
@@ -451,20 +451,20 @@
     addEventListener('resize', () => requestAnimationFrame(() => requestAnimationFrame(flush)), { once: true });
   };
 
-  window.__roamieHost = (m) => {
-    Roamie.wake?.(); // the frame loop naps while the sidekick is hidden
-    if (typeof m?.kind === 'string') Roamie.measure?.row('msg', m.kind); // Local-only build (feature 24, fix 6): its kind only
+  window.__ladoaHost = (m) => {
+    Ladoa.wake?.(); // the frame loop naps while the sidekick is hidden
+    if (typeof m?.kind === 'string') Ladoa.measure?.row('msg', m.kind); // Local-only build (feature 24, fix 6): its kind only
     // Local-only build: a mark asks when everything said so far has finished playing. The player answers once its last
     // sample has sounded (voice-out.js); the sidecar opens the microphone only on that answer, never on a guess.
-    if (m.kind === 'speech' && m.mark && !Roamie.voiceOut) { send({ type: 'speech_mark', mark: m.mark }); return; }
-    if (m.kind === 'speech') { if (Roamie.voiceOut && !Roamie.voiceOut.onFirst) Roamie.voiceOut.onFirst = () => send({ type: 'speech_first' }); /* feature 23: its first sound played */ if (Roamie.voiceOut && !Roamie.voiceOut.onMark) Roamie.voiceOut.onMark = (mark, cut) => send({ type: 'speech_mark', mark, ...(cut ? { cut: true } : {}) }); Roamie.voiceOut?.handle(m); return; } // plays on, even while it changes screens
+    if (m.kind === 'speech' && m.mark && !Ladoa.voiceOut) { send({ type: 'speech_mark', mark: m.mark }); return; }
+    if (m.kind === 'speech') { if (Ladoa.voiceOut && !Ladoa.voiceOut.onFirst) Ladoa.voiceOut.onFirst = () => send({ type: 'speech_first' }); /* feature 23: its first sound played */ if (Ladoa.voiceOut && !Ladoa.voiceOut.onMark) Ladoa.voiceOut.onMark = (mark, cut) => send({ type: 'speech_mark', mark, ...(cut ? { cut: true } : {}) }); Ladoa.voiceOut?.handle(m); return; } // plays on, even while it changes screens
     if (m.kind === 'stand') { standDown(m); return; } // Local-only build (feature 33): at once, even while it changes screens
-    if (m.kind === 'queue') { for (const t of Roamie.tiles ?? []) t.creature.setQueued?.(m.n); Roamie.wake?.(); return; } // feature 31: the quiet queue's count
+    if (m.kind === 'queue') { for (const t of Ladoa.tiles ?? []) t.creature.setQueued?.(m.n); Ladoa.wake?.(); return; } // feature 31: the quiet queue's count
     if (m.kind === 'private' || m.kind === 'company') { // feature 23: private mode's mark; feature 44: company's, beside it
       marks[m.kind] = !!m.on;
       const mark = [marks.private && 'private', marks.company && 'company'].filter(Boolean).join(' · ');
-      for (const t of Roamie.tiles ?? []) t.creature.setMark?.(mark);
-      Roamie.wake?.(); return;
+      for (const t of Ladoa.tiles ?? []) t.creature.setMark?.(mark);
+      Ladoa.wake?.(); return;
     }
     if (held) { held.q.push(m); return; }
     // Feature 21: the orb's size on screen in points (orb.size), pi working, and the working day with today's blocks.
@@ -473,7 +473,7 @@
     if (m.kind === 'dial') { orb()?.setDial?.(m); return; }
     // An answer window the sidecar has asked the microphone for (its id, the seconds it has left, its whole length):
     // the listening ring drains with the time left when that window's listening starts (onVoice).
-    if (m.kind === 'keep') { getAgent()?.keepAsked?.(!!m.on); Roamie.ink?.keepAsked?.(!!m.on); return; } // the owner, 2026-11-28 20:17: a card he was asked about stays
+    if (m.kind === 'keep') { getAgent()?.keepAsked?.(!!m.on); Ladoa.ink?.keepAsked?.(!!m.on); return; } // the owner, 2026-11-28 20:17: a card he was asked about stays
     if (m.kind === 'answer_window') { answerWin = { id: m.id, end: performance.now() + Math.max(0, Number(m.seconds) || 0) * 1000, total: Math.max(0, Number(m.total) || 0) * 1000 }; return; }
     // Local-only build: where it rests in its default and small sizes (the "home" setting; home.js, agent.js).
     if (m.kind === 'home') { getAgent()?.setHome?.(m.home); return; }
@@ -483,7 +483,7 @@
       // step takes the real cursor; the Sidekick hops there in its cursor form instead of chasing the cursor.
       const hand = getAgent().hand;
       if (m.step) {
-        const [x, y, w, h] = m.step.bounds, o = Roamie.origin ?? { x: 0, y: 0 }, px = x + w / 2 - o.x, py = y + h / 2 - o.y;
+        const [x, y, w, h] = m.step.bounds, o = Ladoa.origin ?? { x: 0, y: 0 }, px = x + w / 2 - o.x, py = y + h / 2 - o.y;
         // A spot on another display isn't this overlay's to show.
         if (px >= 0 && py >= 0 && px <= innerWidth && py <= innerHeight) { hand?.begin(); hand?.at(px, py); }
       } else if (m.borrow) hand?.begin();
@@ -509,8 +509,8 @@
     else if (m.kind === 'cancel_ask') { const i = aside.findIndex((x) => x.id === m.id); if (i >= 0) aside.splice(i, 1); if (ask?.id === m.id) { ask.id = null; finishAsk(null); } }
     else if (m.kind === 'agent') onAgent(m.e);
     else if (m.kind === 'voice') onVoice(m);
-    else if (m.kind === 'list') Roamie.ink?.reminders(m);
-    else if (m.kind === 'found') Roamie.ink?.found(m); // feature 40: the card of found files
+    else if (m.kind === 'list') Ladoa.ink?.reminders(m);
+    else if (m.kind === 'found') Ladoa.ink?.found(m); // feature 40: the card of found files
   };
 
   // ---------- local-only build (feature 33): stand down ----------
@@ -521,11 +521,11 @@
   let stood = false;
   function standDown(m) {
     stood = !!m.on;
-    for (const t of Roamie.tiles ?? []) t.creature.setStood?.(stood);
-    Roamie.wake?.();
+    for (const t of Ladoa.tiles ?? []) t.creature.setStood?.(stood);
+    Ladoa.wake?.();
     if (!stood || !m.clear) return;
     dropAutoListen();
-    Roamie.voiceOut?.stop();
+    Ladoa.voiceOut?.stop();
     aside.length = 0; more = 0; // the questions waiting are closed with it (answers.mjs)
     if (ask) { ask.id = null; finishAsk(null); }
     hearing = false; waveTurn = false; heardText = false; responding = false; deferred = null;
@@ -537,37 +537,37 @@
     orb()?.setLevel?.(0);
     answerWin = null;
     if (held) { clearTimeout(held.t); held = null; }
-    Roamie.askBar?.close?.();
+    Ladoa.askBar?.close?.();
     for (const j of [current, ...jobs]) if (j && j.result === undefined) { j.result = false; j.h?.done(true); }
     jobs.length = 0;
-    Roamie.panel?.close();
-    if (Roamie.ink?.busy || Roamie.ink?.reminding) { Roamie.ink.clear({ all: true }); send({ type: 'ink_cleared' }); }
+    Ladoa.panel?.close();
+    if (Ladoa.ink?.busy || Ladoa.ink?.reminding) { Ladoa.ink.clear({ all: true }); send({ type: 'ink_cleared' }); }
     const a = getAgent();
     if (!a) return;
     a.hush(); a.hand?.end();
     if (a.visible) a.hide();
   }
-  Roamie.stood = () => stood;
+  Ladoa.stood = () => stood;
 
   // ---------- Esc ----------
   // While it's on screen, Esc stops an answer (and the voice), or sends it away when it's idle. The shell holds a
   // global Esc only meanwhile (other apps don't get Esc while it does), so this overlay says when it's up.
   // A drawing counts while it plays and while its marks are still on the screen (frames, loops: Esc is their only
-  // way out once the Roamie has gone). Cards left on screen have their own close button and don't hold Esc. The
+  // way out once the Ladoa has gone). Cards left on screen have their own close button and don't hold Esc. The
   // reminders card does while it shows (it goes by itself in a few seconds).
   // A voice turn counts too: on macOS the sidekick steps away while the mic is on and until the answer shows.
   // Local-only build: resting at its home with nothing to say or do doesn't count, or Esc would be held all day.
-  const up = () => !!((getAgent()?.visible && !getAgent()?.resting) || ask || Roamie.panel?.isOpen || Roamie.ink?.playing || Roamie.ink?.loose || Roamie.ink?.reminding || hearing || waveTurn || Roamie.voiceOut?.playing());
+  const up = () => !!((getAgent()?.visible && !getAgent()?.resting) || ask || Ladoa.panel?.isOpen || Ladoa.ink?.playing || Ladoa.ink?.loose || Ladoa.ink?.reminding || hearing || waveTurn || Ladoa.voiceOut?.playing());
   function onEsc() {
     dropAutoListen();
     const a = getAgent();
     if (!a || !up()) return;
     if (ask) { finishAsk(null); return; }
     if (hearing) { hearing = false; send({ type: 'listen_cancel' }); return; }
-    if (responding || Roamie.voiceOut?.playing()) { send({ type: 'menu', id: 'stop' }); Roamie.voiceOut?.stop(); return; }
+    if (responding || Ladoa.voiceOut?.playing()) { send({ type: 'menu', id: 'stop' }); Ladoa.voiceOut?.stop(); return; }
     // A drawing on screen: Esc takes it all away (and the sidecar forgets its parts).
-    if (Roamie.ink?.busy) { Roamie.ink.clear({ all: true }); send({ type: 'ink_cleared' }); return; }
-    if (Roamie.panel?.isOpen) Roamie.panel.close();
+    if (Ladoa.ink?.busy) { Ladoa.ink.clear({ all: true }); send({ type: 'ink_cleared' }); return; }
+    if (Ladoa.panel?.isOpen) Ladoa.panel.close();
     endTalk(); listen?.close(); listen = null;
     if (a.visible) a.hide();
   }
@@ -579,7 +579,7 @@
   let restWas = false;
   const atRest = () => {
     const a = getAgent();
-    return !!(a?.atHome && Roamie.rested?.() && !up() && !ask && !listen && !heard && !speech && !thought && !responding && !held && !deferred && !jobs.length && !current && !autoListen && !Roamie.ink?.busy && !Roamie.askBar?.isOpen);
+    return !!(a?.atHome && Ladoa.rested?.() && !up() && !ask && !listen && !heard && !speech && !thought && !responding && !held && !deferred && !jobs.length && !current && !autoListen && !Ladoa.ink?.busy && !Ladoa.askBar?.isOpen);
   };
   setInterval(() => {
     const on = up();
@@ -591,14 +591,14 @@
   // Local-only build (feature 24, fix 6): the page tells the shell once it has drawn the character, and where (CSS px):
   // the first frame that painted it on screen, two display frames on, so it has been put on screen. During a rebuild
   // the shell closes the old windows then; otherwise it notes nothing. Measuring (measure.js) goes to the sidecar.
-  if (Roamie.measure) Roamie.measure.send = send;
-  window.__roamieMeasure = (ms) => Roamie.measure?.start(ms);
+  if (Ladoa.measure) Ladoa.measure.send = send;
+  window.__ladoaMeasure = (ms) => Ladoa.measure?.start(ms);
   let drawnAt = null;
-  (Roamie.frameHooks ??= []).push((f) => {
+  (Ladoa.frameHooks ??= []).push((f) => {
     if (drawnAt || !f.drew || !f.at || !['shown', 'in'].includes(f.presence)) return;
     drawnAt = f.at.slice();
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      Roamie.measure?.row('drawn', drawnAt[0], drawnAt[1]);
+      Ladoa.measure?.row('drawn', drawnAt[0], drawnAt[1]);
       invoke('page_drawn', { x: drawnAt[0], y: drawnAt[1] }).catch(() => {});
     }));
   });

@@ -78,7 +78,7 @@ if (VENICE) {
   const { createKeychain } = await import('../keychain.mjs');
   const { createVenice, veniceBody } = await import('../venice.mjs');
   const id = process.env.MODEL || 'qwen-4-35b-a3b', level = process.env.THINK || 'low', max = Number(process.env.MAX ?? 150);
-  const keychain = createKeychain({ hands: process.env.HANDS || '/Applications/Roamies.app/Contents/MacOS/roamies-hands' });
+  const keychain = createKeychain({ hands: process.env.HANDS || '/Applications/Ladoa.app/Contents/MacOS/ladoa-hands' });
   if (keychain.kind !== 'keychain') throw new Error('The Venice key is read from the macOS Keychain only.');
   let st = {};
   const v = createVenice({ settings: () => ({ venice: { use: true, maxTokens: 1024 } }), key: () => keychain.get('venice'), readState: () => st, writeState: (x) => { st = x; }, base: standIn() ? process.env.VENICE_BASE : undefined,

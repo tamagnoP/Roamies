@@ -7,7 +7,7 @@ import { NOTE_TOOLS, VaultRefused, createNotes, createVault, noteName } from '..
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'notes-home-')));
-const vault = path.join(home, 'Roamies', 'vault');
+const vault = path.join(home, 'Ladoa', 'vault');
 let clock = new Date(2026, 10, 11, 9, 5).getTime();
 const notes = createNotes({ home, userName: 'Tiago', now: () => clock });
 const tool = (n) => notes.tools.find((t) => t.name === n);
@@ -19,7 +19,7 @@ assert.equal(noteName('../../.ssh/authorized_keys'), 'ssh authorized_keys');
 assert.equal(noteName('a/b\\c:d*e?f"g<h>i|j#k^l[m]n'), 'a b c d e f g h i j k l m n');
 assert.equal(noteName('...'), ''); assert.equal(noteName('x'.repeat(300)).length, 100);
 
-assert.match(notes.live(), /^- Notes vault: ~\/Roamies\/vault \(0 notes\)\.$/);
+assert.match(notes.live(), /^- Notes vault: ~\/Ladoa\/vault \(0 notes\)\.$/);
 assert.equal(await tool('search_notes').execute({ query: 'anything' }), 'The vault has no notes yet.');
 
 // A new note: front matter with the date, the text as given, nothing outside the vault.
@@ -113,7 +113,7 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   const logs = [], told3 = [];
   const n3 = createNotes({ home, userName: 'Tiago', now: () => clock, todos: () => todos, log: (k, d) => logs.push([k, d]), onNote: (t, task) => told3.push([t, task]) });
   const t3 = (n) => n3.tools.find((t) => t.name === n);
-  const pagesState = () => JSON.parse(fs.readFileSync(path.join(home, 'Roamies', 'state', 'state.json'), 'utf8')).taskPages;
+  const pagesState = () => JSON.parse(fs.readFileSync(path.join(home, 'Ladoa', 'state', 'state.json'), 'utf8')).taskPages;
   const day12 = '[[Daily/2026-11-12|Thursday 12 November]]';
   assert.deepEqual(n3.tools.map((t) => t.name), NOTE_TOOLS);
   assert.equal(await t3('notes_for').execute({ task: 'c1' }), 'No note is linked to that to-do yet.');
@@ -126,7 +126,7 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   // A new note for a to-do: the page is made, with the title and due time; the note links the page and the day.
   assert.equal(await t3('write_note').execute({ title: 'Slide ideas', content: 'Open with the result.', task: 'c1' }), 'Saved the note "Slide ideas" in the vault, linked to its to-do\'s page.');
   assert.equal(read('Slide ideas.md'), '---\ncreated: 2026-11-12 14:30\nabout: Open with the result.\ntask: "[[Tasks/Send slides]]"\nday: "[[Daily/2026-11-12]]"\n---\n\nOpen with the result.\n');
-  assert.equal(read('Tasks/Send slides.md'), `---\ntodo: c1\ncreated: 2026-11-12 14:30\n---\n\n# Send slides\n\nDue 2026-11-13 17:00. Roamies adds a line here for each note linked to this to-do and for each day it was planned, worked on or finished; links added by hand count too.\n\n- ${day12}: note [[Slide ideas]]\n`);
+  assert.equal(read('Tasks/Send slides.md'), `---\ntodo: c1\ncreated: 2026-11-12 14:30\n---\n\n# Send slides\n\nDue 2026-11-13 17:00. Ladoa adds a line here for each note linked to this to-do and for each day it was planned, worked on or finished; links added by hand count too.\n\n- ${day12}: note [[Slide ideas]]\n`);
   assert.deepEqual(pagesState(), { c1: { name: 'Send slides', title: 'Send slides' } });
   assert.deepEqual(told3, [['Slide ideas', 'c1']], 'the daily note\'s Log files the note under its to-do');
   // Another to-do with the same title: "(2)". A note already there gets one line at its end, linking the page and the day.
@@ -140,7 +140,7 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   await assert.rejects(t3('link_note').execute({ title: 'Send slides', task: 'c1' }), /no note called/, 'a page is not one of the notes');
   // A reminder has a page too.
   await t3('write_note').execute({ title: 'Stretch routine', content: 'Neck, then back.', task: 'r1' });
-  assert.ok(read('Tasks/Stretch.md').includes('\n# Stretch\n\nA reminder. Roamies adds a line here for each note linked to this reminder'));
+  assert.ok(read('Tasks/Stretch.md').includes('\n# Stretch\n\nA reminder. Ladoa adds a line here for each note linked to this reminder'));
   // The days: planned or finished (daily.mjs), once a day each; a new title adds a line and keeps the page.
   assert.equal(n3.pages.day('c1', 'planned'), true); assert.equal(n3.pages.day('c1', 'planned'), false, 'once');
   assert.equal(n3.pages.day('c3', 'planned'), false, 'no page: nothing');

@@ -1,4 +1,4 @@
-// Screenshots that leave Roamies out: ScreenCaptureKit with every Roamies process
+// Screenshots that leave Ladoa out: ScreenCaptureKit with every Ladoa process
 // excluded (the app that owns the overlays and these helpers, all run from the same folder). Windows in `keep` still
 // show (the pen strokes being asked about). macOS 14+; nil means the caller falls back to screencapture.
 import AppKit
@@ -10,20 +10,20 @@ import UniformTypeIdentifiers
 enum Shot {
     private static let ourDir = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent().path
 
-    /// A Roamies process: run from the same folder as this helper, or the app itself.
+    /// A Ladoa process: run from the same folder as this helper, or the app itself.
     static func isOurs(_ pid: pid_t) -> Bool {
         if pid == getpid() || pid == getppid() { return true }
-        if NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.kenkai.roamies" { return true }
+        if NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "io.github.tamagnop.ladoa" { return true }
         var buf = [CChar](repeating: 0, count: 4096)
         guard proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 else { return false }
         return URL(fileURLWithPath: String(cString: buf)).resolvingSymlinksInPath().deletingLastPathComponent().path == ourDir
     }
 
-    /// Where ScreenCaptureKit isn't available (macOS 13), the fallback (screencapture) can't leave Roamies out, so a
+    /// Where ScreenCaptureKit isn't available (macOS 13), the fallback (screencapture) can't leave Ladoa out, so a
     /// capture is refused while Mission Control is on screen (the owner, 2026-11-28 17:53).
     static let missionLine = "Mission Control is open, and on this Mac a screenshot would show it. Close Mission Control first, then ask again."
     static var canLeaveUsOut: Bool { if #available(macOS 14.0, *) { return true } else { return false } }
-    /// A Roamies window titled "Mission Control" on screen (main.rs: mission.rs's window).
+    /// A Ladoa window titled "Mission Control" on screen (main.rs: mission.rs's window).
     static func missionShown() -> Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
         return list.contains { w in

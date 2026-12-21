@@ -9,7 +9,7 @@
 //   - After the shell's restart: the page's request ended and the line said once, worded from the shell's number (120:
 //     "two minutes") or, without one, from the setting; a second within the minute waits in
 //     the quiet queue, as every line said unasked does.
-//   - A: with its loop blocked (ROAMIES_TEST_STUCK, test-only), no line comes, and the process stays: the shell's part
+//   - A: with its loop blocked (LADOA_TEST_STUCK, test-only), no line comes, and the process stays: the shell's part
 //     (ending and restarting it) is in watchdog.rs, tested by cargo test.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -27,7 +27,7 @@ const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'watchdog-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const { startModel } = await import('../bench/fake-model.mjs');
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_TEST_STUCK: '1' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1', LADOA_TEST_STUCK: '1' };
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r) });
 const P = runPlaces(home), dir = P.state, file = settingsFileOf(home, 'limits');
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });

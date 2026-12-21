@@ -36,7 +36,7 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'layingout-ru
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const record = path.join(tmp, 'hands.jsonl'), items = path.join(tmp, 'items.json');
 fs.writeFileSync(record, ''); fs.writeFileSync(items, '[]');
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: record, FIND_ITEMS: items };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1', LADOA_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: record, FIND_ITEMS: items };
 const P = runPlaces(home), dir = P.state, vault = path.join(P.vault);
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `

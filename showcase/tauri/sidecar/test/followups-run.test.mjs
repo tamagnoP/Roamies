@@ -51,7 +51,7 @@ const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin'); fs.mkdirSync(t
 // `open` would start apps on this Mac: a stand-in that knows one app, Super Productivity, and records what it opened
 const opened = path.join(tmp, 'opened.txt');
 fs.writeFileSync(path.join(bin, 'open'), `#!/bin/sh\nif [ "$1" = "-a" ] && [ "$2" = "Super Productivity" ]; then printf '%s\\n' "$2" >> '${opened}'; exit 0; fi\necho "Unable to find application named '$2'" >&2\nexit 1\n`, { mode: 0o755 });
-const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const anthropic = await standIn();
 const local = await startFakeLocal();
 const P = runPlaces(home), dir = P.state;

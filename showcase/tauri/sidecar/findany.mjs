@@ -5,16 +5,16 @@
 //   - The sentence (findAsk). "Where is <name>?" is a file search only when the name looks like a file or a folder
 //     (an extension, or a type word: file, folder, document, PDF and the like); "find the file …" and "which folder
 //     is … in?" always are. Anything else goes the usual way.
-//   - The search: Spotlight, by name only, through the hands helper (roamies-hands find, started per command, as every
+//   - The search: Spotlight, by name only, through the hands helper (ladoa-hands find, started per command, as every
 //     hands command is), in the home folder and on the local external drives. Contents are never read.
 //   - Left out (leftOut): ~/Library (iCloud Drive and the cloud folders with it), hidden parts (the Trash with them),
-//     the sandbox's blocked list, Roamies' own folders, the notes vault, what safety.mjs never reads (keys, .env…),
+//     the sandbox's blocked list, Ladoa's own folders, the notes vault, what safety.mjs never reads (keys, .env…),
 //     apps, the insides of packages, Time Machine backups, network drives, SKIPPED_FOLDERS and "findLeaveOut".
 //   - Ranked (rank): how the name matches his words, then the last opened, the last changed, the fewest folders deep,
 //     and a project folder before elsewhere.
 //   - The card shows at most limits.findMatches; what is said is the count and the first one or two names only.
 //   - His pick (pickRow): by voice in the answer window, or a click on the card until it closes or the next request.
-//     The picked file is shown in Finder, selected (roamies-hands reveal); nothing is opened.
+//     The picked file is shown in Finder, selected (ladoa-hands reveal); nothing is opened.
 //   - The log gets counts only: never what he said, a name or a folder.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -46,7 +46,7 @@ export const TYPE_WORDS = {
 export const FIND_SMALL_WORDS = ['the', 'a', 'an', 'my', 'our', 'his', 'her', 'their', 'your', 'this', 'that', 'these', 'those', 'of', 'for', 'in', 'on', 'at', 'to', 'from', 'with', 'and', 'about', 'called', 'named', 'i', 'me', 'it'];
 const SMALL = new Set(FIND_SMALL_WORDS);
 // Said around a request, never part of it: the filler words (answers.mjs) and these.
-const AROUND = new Set(['and', 'um', 'uh', 'now', 'so', 'well', 'just', 'please', 'then', 'sir', 'jarvis', 'roamies', 'hey', 'ok', 'okay', 'oh']);
+const AROUND = new Set(['and', 'um', 'uh', 'now', 'so', 'well', 'just', 'please', 'then', 'sir', 'jarvis', 'ladoa', 'hey', 'ok', 'okay', 'oh']);
 const ASKING = ['can you', 'could you', 'would you', 'will you', 'can you please', 'could you please', 'do you know', 'tell me'];
 // The frames. WHERE needs a name that looks like a file or a folder; FIND needs a type word or an extension; WHICH
 // is always a search.
@@ -237,7 +237,7 @@ export function nothingLine(q, { timedOut = false, seconds = 3, drives = true } 
   return `I found no ${what} called "${q.said}". I look by name with Spotlight in your home folder${drives ? ' and on your drives' : ''}; hidden folders, ~/Library and the folders you excluded from Spotlight (System Settings, Spotlight, Search Privacy) aren't searched, and a drive Spotlight doesn't index can't be either.`;
 }
 export const NOT_MAC = 'Finding files anywhere works on macOS only, so nothing was searched.';
-export const NO_HELPER = 'Finding files anywhere needs the Roamies app, so nothing was searched.';
+export const NO_HELPER = 'Finding files anywhere needs the Ladoa app, so nothing was searched.';
 // No name in the request: asked for with the request, so that a name said next isn't sent to the model as a reply.
 export const WHICH_FILE = 'Say its name with the request, as in "find the file budget".';
 

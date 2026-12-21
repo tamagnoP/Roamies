@@ -6,11 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { settingsDefaults } from '../pi.mjs';
-import { codeReference, createPi, describeStep, forVoice, gateTools, isAppName, isDontSend, isSend, loadSettings, messageText, PI_OWN_PROVIDER, projectProblem, REMOVED, snapshot, macVoice } from '../pi.mjs';
+import { codeReference, createPi, describeStep, forVoice, gateTools, isAppName, isHandoffRow, isResultRow, isDontSend, isSend, loadSettings, messageText, PI_OWN_PROVIDER, projectProblem, REMOVED, snapshot, macVoice } from '../pi.mjs';
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-home-')));
-const dir = path.join(home, 'Roamies', 'state');
+const dir = path.join(home, 'Ladoa', 'state');
 const work = placesIn(home).workspace; // pi's own folder: beside the settings, not the folder that holds them
 const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
 // The stand-in: records how it was called, then plays a run. The prompt decides what happens.
@@ -19,7 +19,7 @@ fs.writeFileSync(fakePi, `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv.slice(2), prompt = args[args.length - 1];
 fs.appendFileSync(${JSON.stringify(path.join(home, 'calls.log'))}, JSON.stringify({ args, cwd: process.cwd() }) + '\\n');
-// a hand-off that can edit comes with Roamies' extension (leftovers.mjs): loaded, it says it is ready in its record
+// a hand-off that can edit comes with Ladoa's extension (leftovers.mjs): loaded, it says it is ready in its record
 if (args.includes('-e')) fs.appendFileSync(JSON.parse(/const RECORD = (".*?");/.exec(fs.readFileSync(args[args.indexOf('-e') + 1], 'utf8'))[1]), 'ready\\n');
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 out({ type: 'session', version: 3, id: 'sess-1', cwd: process.cwd() });
@@ -44,7 +44,7 @@ assert.equal(messageText({ content: [{ type: 'thinking', thinking: 'hm' }, { typ
 assert.equal(forVoice('# Title\n- **one** `two`\n```js\nx\n```\n[link](http://x)'), 'Title one two (code, shown on screen) link');
 for (const n of ['read_file', 'write_file', 'run_command', 'search_files', 'list_files', 'fetch_url']) assert.ok(REMOVED.has(n));
 
-// ---- settings: none made (round 3, item 4, answer 2: Roamies never writes one); pi's workspace is the project
+// ---- settings: none made (round 3, item 4, answer 2: Ladoa never writes one); pi's workspace is the project
 const s0 = loadSettings(home);
 assert.equal(s0.project, work); assert.deepEqual(s0.projects, [{ name: 'workspace', dir: work }]);
 assert.ok(fs.statSync(work).isDirectory());
@@ -59,21 +59,21 @@ writeSettings(home, { voice: 'Samantha', voices: { jarvis: ' Jamie (Premium) ' }
 assert.equal(macVoice(home), 'Samantha', '"voices" is not read');
 writeSettings(home, { voice: '' });
 assert.equal(macVoice(home), '', 'the system voice');
-writeSettings(home, { project: '~/Roamies' });
+writeSettings(home, { project: '~/Ladoa' });
 assert.equal(macVoice(home), 'Daniel', 'a settings file without "voice" gets Daniel');
 writeSettingsText(home, 'models', '{ broken');
 assert.equal(macVoice(home), '', 'a broken file never stops the voice');
 fs.rmSync(settingsFileOf(home, 'models'));
 loadSettings(home);
 assert.equal(projectProblem(work, home), '');
-assert.match(projectProblem(dir, home), /is one of Roamies' own folders/, 'guarantee 7: not a folder inside the root');
-assert.match(projectProblem(path.join(home, 'Roamies'), home), /holds Roamies' own files/, 'nor the root');
+assert.match(projectProblem(dir, home), /is one of Ladoa's own folders/, 'guarantee 7: not a folder inside the root');
+assert.match(projectProblem(path.join(home, 'Ladoa'), home), /holds Ladoa's own files/, 'nor the root');
 assert.match(projectProblem(home, home), /whole home folder/);
 assert.match(projectProblem('/etc', home), /outside the home folder/);
 assert.match(projectProblem(path.join(home, 'nope'), home), /doesn't exist/);
 const cells = path.join(home, 'Documents', 'cells'); fs.mkdirSync(cells, { recursive: true });
 // autoSendReadOnly 0: every hand-off waits for Send, as the tests below expect (the countdown has its own test)
-writeSettings(home, { project: '~/Roamies', projects: ['~/Roamies', '~/Documents/cells'], pi: fakePi, autoSendReadOnly: 0 });
+writeSettings(home, { project: '~/Ladoa', projects: ['~/Ladoa', '~/Documents/cells'], pi: fakePi, autoSendReadOnly: 0 });
 
 // ---- a pi with a scripted user
 const said = [], told = [], asked = [];
@@ -100,7 +100,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   await assert.rejects(tool('ask_pi').execute({ prompt: 'Count the functions in segment.py', mode: 'read' }, {}), /didn't say send/);
   assert.ok(!fs.existsSync(path.join(home, 'calls.log')), 'pi was never started');
   assert.equal(records().length, 0);
-  assert.match(asked[0].placeholder, /^Send to pi\?  Read only · in ~\/Roamies\/pi\/workspace\n⚠ pi is started with: \S+\/bin\/pi\nSandboxed: pi can read 2 folders and write only in this project\.\n\nCount the functions in segment\.py$/);
+  assert.match(asked[0].placeholder, /^Send to pi\?  Read only · in ~\/Ladoa\/pi\/workspace\n⚠ pi is started with: \S+\/bin\/pi\nSandboxed: pi can read 2 folders and write only in this project\.\n\nCount the functions in segment\.py$/);
   assert.deepEqual(asked[0].choices, ['Send', "Don't send"]);
   assert.match(told[0].v, /^For pi, read only\. Count the functions in segment\.py Say send to send it\.$/);
   assert.equal(told[0].t, null, 'the prompt is read out; the bubble is the Send bubble');
@@ -108,7 +108,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
 { // Send: read only, in the project folder, the prompt passed as one argument; steps and the reply come from the app
   answer = 'yes'; told.length = 0;
   const r = await tool('ask_pi').execute({ prompt: 'Count the functions in "segment.py"; $(touch pwned) `x`', mode: 'read' }, {});
-  assert.match(r, /^Sent to pi \(read only, in ~\/Roamies\/pi\/workspace\)/);
+  assert.match(r, /^Sent to pi \(read only, in ~\/Ladoa\/pi\/workspace\)/);
   assert.ok(pi.busy());
   await assert.rejects(tool('ask_pi').execute({ prompt: 'another', mode: 'read' }, {}), /still working/);
   await settled();
@@ -121,9 +121,9 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   assert.equal(last.t, "Here's what pi came back with:\n\nIt has **3** functions.\n```py\nprint(1)\n```");
   assert.equal(last.v, 'Pi says: It has 3 functions. (code, shown on screen)');
   const rec = records()[0];
-  assert.equal(rec[0].type, 'roamies_handoff'); assert.equal(rec[0].approved_by, 'click'); assert.equal(rec[0].mode, 'read');
+  assert.equal(rec[0].type, 'ladoa_handoff'); assert.equal(rec[0].approved_by, 'click'); assert.equal(rec[0].mode, 'read');
   assert.ok(rec.some((e) => e.type === 'tool_execution_start') && !rec.some((e) => e.type === 'message_update'), 'events kept, streaming deltas left out');
-  assert.equal(rec.at(-1).type, 'roamies_result'); assert.equal(rec.at(-1).status, 'done');
+  assert.equal(rec.at(-1).type, 'ladoa_result'); assert.equal(rec.at(-1).status, 'done');
   assert.match(pi.live(), /Last pi task \(done; read only\).*<<<It has \*\*3\*\* functions/s);
 }
 { // approved by voice; pi asks back; the answer continues the same pi session, with editing allowed
@@ -136,13 +136,13 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   answer = 'yes';
   await tool('ask_pi').execute({ prompt: 'The column is called label', mode: 'edit', follow_up: true }, {});
   await settled();
-  assert.match(asked.at(-1).placeholder, /^Send to pi\?  CAN EDIT files and run commands · in ~\/Roamies\/pi\/workspace · continues the last pi task\n⚠ pi is started with: \S+\nUndo snapshot taken\.\nSandboxed: pi can read 2 folders and write only in this project\.\n\nThe column/);
-  assert.match(records().at(-1)[0].snapshot, /^refs\/roamies\/\d{4}-\d\d-\d\d_\d{6}$/);
-  assert.match(records().at(-1)[0].undo, /restore --source=refs\/roamies\//);
-  assert.match(pi.live(), /A snapshot from before pi's edits is kept as refs\/roamies\//);
+  assert.match(asked.at(-1).placeholder, /^Send to pi\?  CAN EDIT files and run commands · in ~\/Ladoa\/pi\/workspace · continues the last pi task\n⚠ pi is started with: \S+\nUndo snapshot taken\.\nSandboxed: pi can read 2 folders and write only in this project\.\n\nThe column/);
+  assert.match(records().at(-1)[0].snapshot, /^refs\/ladoa\/\d{4}-\d\d-\d\d_\d{6}$/);
+  assert.match(records().at(-1)[0].undo, /restore --source=refs\/ladoa\//);
+  assert.match(pi.live(), /A snapshot from before pi's edits is kept as refs\/ladoa\//);
   const a = calls().at(-1).args;
   assert.deepEqual([...a.slice(0, 2), ...a.slice(4)], ['--mode', 'json', '--session', 'sess-1', '--', 'The column is called label']);
-  assert.equal(a[2], '-e'); assert.match(a[3], /\/roamies-handoff-[^/]+\/roamies-leftovers\.ts$/, 'can edit: started with the extension'); assert.ok(!fs.existsSync(a[3]), 'its folder is removed after');
+  assert.equal(a[2], '-e'); assert.match(a[3], /\/ladoa-handoff-[^/]+\/ladoa-leftovers\.ts$/, 'can edit: started with the extension'); assert.ok(!fs.existsSync(a[3]), 'its folder is removed after');
   assert.equal(pi.heard('send'), false, 'no bubble open: speech is not an answer');
 }
 { // talking while the Send bubble is open: the bubble closing is not a "no"; what's said decides
@@ -235,7 +235,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   const long = 'word '.repeat(400).trim();
   await assert.rejects(tool('ask_pi').execute({ prompt: long, mode: 'read' }, {}), /didn't say send/);
   assert.ok(pendingSeen.includes(long));
-  assert.match(asked.at(-1).placeholder, /… \(the whole text is in ~\/Roamies\/pi\/pending\.txt\)$/);
+  assert.match(asked.at(-1).placeholder, /… \(the whole text is in ~\/Ladoa\/pi\/pending\.txt\)$/);
   assert.ok(!fs.existsSync(placesIn(home).pending));
   await assert.rejects(tool('ask_pi').execute({ prompt: 'x'.repeat(8001), mode: 'read' }, {}), /over 8000/);
   await assert.rejects(tool('ask_pi').execute({ prompt: '  ', mode: 'read' }, {}), /empty/);
@@ -279,15 +279,15 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   // the choice is kept in state.json; the settings files are the owner's and are left exactly as they were
   assert.equal(JSON.stringify(readSettings(home)), fileBefore);
   const state = fs.readFileSync(path.join(dir, 'state.json'), 'utf8');
-  assert.deepEqual(JSON.parse(state), { project: '~/Documents/cells', projectWas: '~/Roamies/pi/workspace' });
+  assert.deepEqual(JSON.parse(state), { project: '~/Documents/cells', projectWas: '~/Ladoa/pi/workspace' });
   const withSettings = (o) => { writeSettings(home, { pi: fakePi, autoSendReadOnly: 0, ...o }); return loadSettings(home).project; };
   const other = path.join(home, 'Documents', 'other'); fs.mkdirSync(other);
   // a choice that is no longer listed under "projects" falls back to "project" from the settings file
-  assert.equal(withSettings({ project: '~/Roamies', projects: ['~/Roamies'] }), work);
+  assert.equal(withSettings({ project: '~/Ladoa', projects: ['~/Ladoa'] }), work);
   // "project" written another way but meaning the same folder is not a change: the choice still holds
-  assert.equal(withSettings({ project: placesIn(home).workspace, projects: ['~/Roamies', '~/Documents/cells'] }), cells);
+  assert.equal(withSettings({ project: placesIn(home).workspace, projects: ['~/Ladoa', '~/Documents/cells'] }), cells);
   // the owner edits "project" by hand after the switch: their value wins, though the chosen folder is still listed
-  assert.equal(withSettings({ project: '~/Documents/other', projects: ['~/Roamies', '~/Documents/cells', '~/Documents/other'] }), other);
+  assert.equal(withSettings({ project: '~/Documents/other', projects: ['~/Ladoa', '~/Documents/cells', '~/Documents/other'] }), other);
   assert.equal(withSettings({ project: '~/Documents/other', projects: ['~/Documents/cells'] }), other);
   // ...and switching again from there is remembered against the new value
   assert.match(await tool('switch_project').execute({ name: 'cells' }, {}), /pi now works in cells/);
@@ -295,7 +295,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   assert.equal(loadSettings(home).project, cells);
   // a choice stored without the remembered value, or a broken state.json, is not used
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ project: '~/Documents/cells' }));
-  assert.equal(withSettings({ project: '~/Roamies', projects: ['~/Roamies', '~/Documents/cells'] }), work);
+  assert.equal(withSettings({ project: '~/Ladoa', projects: ['~/Ladoa', '~/Documents/cells'] }), work);
   fs.writeFileSync(path.join(dir, 'state.json'), '{ broken');
   assert.equal(loadSettings(home).project, work);
   fs.writeFileSync(path.join(dir, 'state.json'), state);
@@ -304,11 +304,11 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   assert.match(pi.live(), /pi works in: ~\/Documents\/cells\. Other projects Tiago listed: workspace\./);
   await tool('ask_pi').execute({ prompt: 'hello', mode: 'read', follow_up: true }, {});
   await settled();
-  assert.ok(!asked.at(-1).placeholder.includes('has changed since the last hand-off'), 'a switch made through Roamies is not a surprise');
+  assert.ok(!asked.at(-1).placeholder.includes('has changed since the last hand-off'), 'a switch made through Ladoa is not a surprise');
   assert.equal(calls().at(-1).cwd, cells);
   assert.ok(!calls().at(-1).args.includes('--session'), 'a new project starts a new pi session');
 }
-{ // pi not installed where the settings say; and a settings file changed behind Roamies' back is pointed out
+{ // pi not installed where the settings say; and a settings file changed behind Ladoa's back is pointed out
   writeSettings(home, { project: '~/Documents/cells', pi: 'no-such-pi-anywhere' });
   await tool('ask_pi').execute({ prompt: 'hello', mode: 'read' }, {});
   await settled();
@@ -343,12 +343,12 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   await assert.rejects(g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'button', text: 'Read more', action: { do: 'open', value: 'https://example.com' } }] }] }), /doesn't open links/);
   await assert.rejects(g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'ring' }] }, { say: 'y', marks: [{ kind: 'note', text: 'n', action: { do: 'open', value: 'https://example.com' } }] }] }), /doesn't open links/, 'on any mark, in any beat');
   assert.equal(await g('draw').execute({ beats: [{ say: 'x', marks: [{ kind: 'button', text: 'More', action: { do: 'ask', value: 'Tell me more' } }, { kind: 'button', text: 'Copy', action: { do: 'copy', value: 'abc' } }] }] }), 'drawn', 'ask and copy buttons stay');
-  // turn 3 (the owner, 2026-12-03): Mission Control is always Roamies' own window; open never starts macOS's
+  // turn 3 (the owner, 2026-12-03): Mission Control is always Ladoa's own window; open never starts macOS's
   const shown = [], n = seen.length;
   const mc = (n2) => gateTools(raw, pi, [], { missionControl: async (a) => { shown.push(a); return 'Mission Control is open.'; } }).find((t) => t.name === n2);
   for (const target of ['Mission Control', 'mission control.app', 'macOS\'s Mission Control']) assert.equal(await mc('open').execute({ target }), 'Mission Control is open.', target);
   assert.equal(shown.length, 3); assert.equal(seen.length, n, 'the open tool never ran');
-  await assert.rejects(g('open').execute({ target: 'Mission Control' }), /Roamies' own window: use open_mission_control/, 'without the hook: refused, never macOS\'s');
+  await assert.rejects(g('open').execute({ target: 'Mission Control' }), /Ladoa's own window: use open_mission_control/, 'without the hook: refused, never macOS\'s');
   assert.equal(seen.length, n);
   await mc('open').execute({ target: 'Safari' }); assert.deepEqual(seen.at(-1), ['open', { target: 'Safari' }]);
 }
@@ -372,7 +372,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   assert.equal(await gated.find((t) => t.name === 'write_note').execute({}), 'noted');
   await assert.rejects(gated.find((t) => t.name === 'take_screenshot').execute({}), /pi is working/);
   pi2.stop(); for (let i = 0; i < 400 && pi2.busy(); i++) await new Promise((r) => setTimeout(r, 10));
-  assert.equal(loadSettings(home).vault, path.join(home, 'Roamies', 'vault'));
+  assert.equal(loadSettings(home).vault, path.join(home, 'Ladoa', 'vault'));
 }
 { // read-only tasks go by themselves after the countdown; ones that can edit never do
   writeSettings(home, { pi: fakePi, autoSendReadOnly: 0.05, progressSeconds: 0.05, routines: { 'Start a research session': ['open Zotero', 'ask pi to read TODO.md'], bad: [] }, briefings: { morning: '09:00', evening: '18:30' } });
@@ -383,7 +383,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   answer = never; told.length = 0;
   await tool('ask_pi').execute({ prompt: 'auto one', mode: 'read' }, {});
   await settled();
-  assert.match(asked.at(-1).placeholder, /^Asking pi in 0\.05 s {2}Read only · in ~\/Roamies\/pi\/workspace\n/);
+  assert.match(asked.at(-1).placeholder, /^Asking pi in 0\.05 s {2}Read only · in ~\/Ladoa\/pi\/workspace\n/);
   assert.deepEqual(asked.at(-1).choices, ['Send now', "Don't send"]);
   assert.equal(told[0].v, 'Asking pi: auto one');
   assert.equal(records().at(-1)[0].approved_by, 'auto');
@@ -428,7 +428,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   assert.ok(!asked.at(-1).placeholder.includes(PI_OWN_PROVIDER));
   localNow = true; answer = 'yes';
   await tool('ask_pi').execute({ prompt: 'auto seven', mode: 'read' }, {}); await settled();
-  assert.match(asked.at(-1).placeholder, /\npi uses its own provider, which Roamies doesn't set\.\n/);
+  assert.match(asked.at(-1).placeholder, /\npi uses its own provider, which Ladoa doesn't set\.\n/);
   await tool('ask_pi').execute({ prompt: 'edit seven', mode: 'edit' }, {}); await settled();
   assert.ok(asked.at(-1).placeholder.includes(`\n${PI_OWN_PROVIDER}\n`));
   localNow = false;
@@ -459,6 +459,13 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   const today = new Date(); const evening = pi.briefing(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 19, 0));
   assert.equal(evening.kind, 'evening'); assert.match(evening.note, /write no note, and call no tool.*What pi was asked today:\n- \d\d:\d\d \(read only, done\): /s); assert.ok(!/Daily log|write_note|list_commitments/.test(evening.note), 'feature 18: the daily note replaces the "Daily log" note');
   assert.ok(pi.tasksOn(today).some((t) => t.prompt === 'auto one' && t.status === 'done'));
+  // round 5, T3: a record from before the rename, with the old type names, is still read
+  const oldRec = path.join(placesIn(home).piRecords, `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}_235900_old_read.jsonl`);
+  fs.writeFileSync(oldRec, `${JSON.stringify({ type: 'roamies_handoff', mode: 'read', prompt: 'from before the rename' })}\n${JSON.stringify({ type: 'roamies_result', status: 'done' })}\n`);
+  assert.ok(pi.tasksOn(today).some((t) => t.prompt === 'from before the rename' && t.status === 'done'), 'an old record is read');
+  fs.rmSync(oldRec);
+  assert.ok(isHandoffRow({ type: 'ladoa_handoff' }) && isHandoffRow({ type: 'roamies_handoff' }) && !isHandoffRow({ type: 'handoff' }));
+  assert.ok(isResultRow({ type: 'ladoa_result' }) && isResultRow({ type: 'roamies_result' }) && !isResultRow({ type: 'ladoa_handoff' }));
 }
 { // the undo snapshot: everything as it was, kept as a ref, with the branch, the index and the files untouched
   const repo = path.join(home, 'Documents', 'repo'); fs.mkdirSync(repo);
@@ -471,7 +478,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   fs.writeFileSync(path.join(repo, 'big.tif'), Buffer.alloc(3 * 1024 * 1024)); fs.mkdirSync(path.join(repo, 'data')); fs.writeFileSync(path.join(repo, 'data', 'raw.csv'), 'ignored\n');
   const before = git('status', '--porcelain'), head = git('rev-parse', 'HEAD');
   const { ref } = snapshot(repo, '2026-11-12_101500');
-  assert.equal(ref, 'refs/roamies/2026-11-12_101500');
+  assert.equal(ref, 'refs/ladoa/2026-11-12_101500');
   assert.equal(git('status', '--porcelain'), before); assert.equal(git('rev-parse', 'HEAD'), head);
   assert.deepEqual(git('ls-tree', '-r', '--name-only', ref).trim().split('\n'), ['.gitignore', 'a.py', 'gone.py', 'new.md'], 'changed and new files in; ignored and over-2-MB files out');
   assert.equal(git('show', `${ref}:a.py`), 'v2 (not committed)\n');
@@ -479,7 +486,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   fs.writeFileSync(path.join(repo, 'a.py'), 'broken by pi\n'); fs.rmSync(path.join(repo, 'gone.py')); fs.writeFileSync(path.join(repo, 'new.md'), 'rewritten\n');
   git('restore', `--source=${ref}`, '--worktree', '--', '.');
   assert.equal(fs.readFileSync(path.join(repo, 'a.py'), 'utf8'), 'v2 (not committed)\n'); assert.equal(fs.readFileSync(path.join(repo, 'gone.py'), 'utf8'), 'here\n'); assert.equal(fs.readFileSync(path.join(repo, 'new.md'), 'utf8'), 'untracked\n');
-  assert.ok(fs.readdirSync(path.join(repo, '.git')).every((f) => !f.startsWith('roamies-index')), 'no temporary index left behind');
+  assert.ok(fs.readdirSync(path.join(repo, '.git')).every((f) => !f.startsWith('ladoa-index')), 'no temporary index left behind');
 }
 { // old hand-off records are cleared when a new one starts
   writeSettings(home, { pi: fakePi, keepLogsDays: 7 });
@@ -496,7 +503,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   // Each button, answered as the overlay answers ('yes' for the first, nothing for the other) and, should a page
   // ever hand back the label, by the label itself: the first button's label still means the first button.
   fs.rmSync(path.join(dir, 'state.json'), { force: true });
-  const file = (auto) => writeSettings(home, { project: '~/Roamies', projects: ['~/Roamies', '~/Documents/cells'], pi: fakePi, autoSendReadOnly: auto });
+  const file = (auto) => writeSettings(home, { project: '~/Ladoa', projects: ['~/Ladoa', '~/Documents/cells'], pi: fakePi, autoSendReadOnly: auto });
   const labels = new Set();
   const pressing = (which, how) => () => { const c = asked.at(-1).choices; c.forEach((l) => labels.add(l)); lastResolve(how === 'label' ? c[which] : which === 0 ? 'yes' : null); };
   for (const [auto, mode, first] of [[0, 'read', 'Send'], [0, 'edit', 'Send'], [30, 'read', 'Send now'], [30, 'edit', 'Send']]) {
@@ -550,7 +557,7 @@ if (process.platform === 'darwin') {
   const { endGroup, watchParent, KILL_AFTER_MS, WATCH_SCRIPT } = await import('../pi.mjs');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const h = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-group-')));
-  const proj = path.join(h, 'Documents', 'proj'), d = path.join(h, 'Roamies', 'state'), bin = path.join(h, 'mytools');
+  const proj = path.join(h, 'Documents', 'proj'), d = path.join(h, 'Ladoa', 'state'), bin = path.join(h, 'mytools');
   for (const x of [proj, d, bin]) fs.mkdirSync(x, { recursive: true });
   const fake = path.join(bin, 'pi');
   fs.writeFileSync(fake, `#!/bin/sh
@@ -591,7 +598,7 @@ esac
   assert.equal(pi.c, '/usr/bin/sandbox-exec', 'inside the sandbox, as before');
   assert.deepEqual(pi.a.slice(2, 6), ['/bin/sh', '-lc', 'exec "$0" "$@"', fake], 'by the same command');
   const watch = spawns.find((x) => x.c === '/bin/sh' && x.a[1] === WATCH_SCRIPT);
-  assert.ok(watch && watch.a.length === 6 && watch.a[3] === String(process.pid) && /^\d+$/.test(watch.a[4]) && /\/roamies-handoff-[^/]+$/.test(watch.a[5]), 'a watcher with a fixed script, two numbers and the hand-off\'s folder');
+  assert.ok(watch && watch.a.length === 6 && watch.a[3] === String(process.pid) && /^\d+$/.test(watch.a[4]) && /\/ladoa-handoff-[^/]+$/.test(watch.a[5]), 'a watcher with a fixed script, two numbers and the hand-off\'s folder');
   assert.deepEqual(watch.o.env, { PATH: '/usr/bin:/bin' });
   assert.equal(spawns.length, 2, 'and nothing else is started');
   r = await run('hang', 60, async (p) => { assert.equal(await p.tools.find((t) => t.name === 'stop_pi').execute({}, {}), 'Stopping pi.'); });

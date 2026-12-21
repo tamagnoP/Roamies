@@ -53,7 +53,7 @@ export const LINES = Object.freeze({
 });
 export const statusLine = (status) => (status === 401 || status === 403 ? LINES.key : status === 402 ? LINES.credit : status === 429 ? LINES.many : `Venice answered with an error (${Number(status) || 0}), so nothing was sent elsewhere.`);
 
-/** Venice's list (GET /api/v1/models) as Roamies keeps it: its text models only, each with what the list says of it.
+/** Venice's list (GET /api/v1/models) as Ladoa keeps it: its text models only, each with what the list says of it.
  *  → [{ id, name, privacy ('private' | 'anonymized' | 'unknown'), tools, reasoning, efforts (the reasoning_effort
  *  values it takes), context, e2ee, tee, offline }], or null when it isn't a list. */
 export function modelsFrom(json) {
@@ -83,7 +83,7 @@ export function modelsFrom(json) {
 export function refusedWhy(id, models, tail = 'so nothing was sent') {
   const m = Array.isArray(models) ? models.find((x) => x.id === id) : null;
   if (!m) return `Venice's list doesn't have ${id}, ${tail}.`;
-  if (m.e2ee) return `${id} is end-to-end encrypted, and Roamies can't use those models yet (that step isn't built), ${tail}.`;
+  if (m.e2ee) return `${id} is end-to-end encrypted, and Ladoa can't use those models yet (that step isn't built), ${tail}.`;
   if (m.privacy === 'anonymized') return `Venice marks ${id} anonymized: it passes your words on to another company, ${tail}.`;
   if (m.privacy !== 'private') return `Venice doesn't mark ${id} private, ${tail}.`;
   if (!m.tools) return `${id} can't use tools on Venice, ${tail}.`;

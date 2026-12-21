@@ -25,7 +25,7 @@ assert.equal(DRAFTS.e4b.repo, 'mlx-community/gemma-4-E4B-it-assistant-bf16');
 assert.match(DRAFTS.e4b.revision, /^[0-9a-f]{40}$/); assert.match(MODELS.e4b.revision, /^[0-9a-f]{40}$/); assert.match(MODELS.e2b.revision, /^[0-9a-f]{40}$/);
 assert.equal(DRAFTS.e2b, undefined, 'none tested for E2B');
 assert.ok(snapshotDir(home, MODELS.e4b).endsWith(`/models--mlx-community--gemma-4-e4b-it-4bit/snapshots/${MODELS.e4b.revision}`));
-assert.match(filesProblem(home, MODELS.e4b), /^mlx-community\/gemma-4-e4b-it-4bit at revision 475b908 is not on this Mac \(config\.json is missing\)\. Roamies doesn't download models\.$/);
+assert.match(filesProblem(home, MODELS.e4b), /^mlx-community\/gemma-4-e4b-it-4bit at revision 475b908 is not on this Mac \(config\.json is missing\)\. Ladoa doesn't download models\.$/);
 put(MODELS.e4b);
 assert.equal(filesProblem(home, MODELS.e4b), '');
 put(MODELS.e4b, { skip: 'tokenizer.json' });

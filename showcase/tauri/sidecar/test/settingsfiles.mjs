@@ -1,4 +1,4 @@
-// Round 3, item 4: the shared settings helper for tests. The settings are 8 files in ~/Roamies/settings (paths.mjs);
+// Round 3, item 4: the shared settings helper for tests. The settings are 8 files in ~/Ladoa/settings (paths.mjs);
 // a test writes one object of settings, as it wrote settings.json before, and this puts each setting in its own file.
 // A name that isn't a setting goes in voice-and-persona.json (a test of what isn't read). Files with none of the
 // object's settings are taken out, so what is written is exactly the object, as one settings.json was.
@@ -7,8 +7,8 @@ import path from 'node:path';
 import { SETTINGS_FILES, fileKeyOf, placesOf } from '../paths.mjs';
 import { settingsDefaults } from '../pi.mjs';
 
-/** Every place in a throwaway home, its root at <home>/Roamies whatever ROAMIES_ROOT this process has. */
-export const placesIn = (home) => placesOf(home, path.join(home, 'Roamies'));
+/** Every place in a throwaway home, its root at <home>/Ladoa whatever LADOA_ROOT this process has. */
+export const placesIn = (home) => placesOf(home, path.join(home, 'Ladoa'));
 export const settingsDirOf = (home) => placesIn(home).settings;
 /** The file a setting (or a file's key: "models") is in. */
 export const settingsFileOf = (home, nameOrKey) => path.join(settingsDirOf(home), `${SETTINGS_FILES[nameOrKey] ? nameOrKey : fileKeyOf(nameOrKey) ?? 'voice-and-persona'}.json`);
@@ -43,7 +43,7 @@ export function writeSettingsText(home, nameOrKey, text) {
   fs.writeFileSync(settingsFileOf(home, nameOrKey), text);
 }
 /** The settings as they stand: the files read together, or every default when none is there (a first start: before
- *  round 3, item 4, Roamies made settings.json with every default; now no file is made, and the defaults apply). */
+ *  round 3, item 4, Ladoa made settings.json with every default; now no file is made, and the defaults apply). */
 export function currentSettings(home) {
   const dir = settingsDirOf(home);
   const any = Object.keys(SETTINGS_FILES).some((k) => fs.existsSync(path.join(dir, `${k}.json`)));

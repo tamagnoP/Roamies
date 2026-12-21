@@ -25,8 +25,8 @@ export const MAX_RATINGS = 20;
 /** "rate the local model", said alone. */
 export const rateAsk = (text, fill = SMALL_WORDS) => saidAlone(text, RATE_PHRASES, fill);
 
-/** The key a local model's rating is kept under. local: settings' "local"; own: Roamies starts the server; served:
- *  the model the server lists (a server Roamies doesn't start). → string, or null */
+/** The key a local model's rating is kept under. local: settings' "local"; own: Ladoa starts the server; served:
+ *  the model the server lists (a server Ladoa doesn't start). → string, or null */
 export function rateKey(local, own, served = '') {
   if (own) return modelOf(local?.start?.model)?.key ?? null;
   return served ? `served:${String(served).slice(0, 200)}` : null;
@@ -42,7 +42,7 @@ export function withRating(ratings, key, rating) {
   const all = { ...ratings, [key]: rating };
   return Object.fromEntries(Object.entries(all).sort((a, b) => String(b[1].at).localeCompare(String(a[1].at))).slice(0, MAX_RATINGS));
 }
-/** Whether Roamies' own local model is held back: one written out in full and not rated yet. → '' or the line */
+/** Whether Ladoa's own local model is held back: one written out in full and not rated yet. → '' or the line */
 export function heldLine(local, own, ratings) {
   if (!own) return '';
   const o = modelOf(local?.start?.model);
@@ -52,7 +52,7 @@ export function heldLine(local, own, ratings) {
 export const scoreLine = (r) => `${r.right} of ${r.of}`;
 /** What is said when a rating ends. */
 export function ratedLine(label, r) {
-  return `Rated: ${label} got ${scoreLine(r)} of the made-up tasks right. ${GEMMA.label}, which Roamies ships with, got ${scoreLine(GEMMA)}.`;
+  return `Rated: ${label} got ${scoreLine(r)} of the made-up tasks right. ${GEMMA.label}, which Ladoa ships with, got ${scoreLine(GEMMA)}.`;
 }
 
 /** The rating itself. address: local.address; fetchImpl: the guarded fetch; signal: stops it between tasks.

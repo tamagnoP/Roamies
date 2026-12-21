@@ -2,7 +2,7 @@
 // the step list) and the drawings' cards (ink.js): near-black panels, a thin line, square corners with short accent
 // corner marks, one ice blue, amber for a warning, the system's own fonts (nothing is downloaded).
 (() => {
-  const R = window.Roamie;
+  const R = window.Ladoa;
   if (!R || typeof document === 'undefined') return;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const ACC = '#62D5F8', HOT = '#F2F7FB', MID = '#3FA9CC', DEEP = '#1B4A5C', EDGE = 'rgba(6,9,15,0.7)';

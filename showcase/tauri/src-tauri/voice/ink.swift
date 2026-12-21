@@ -350,7 +350,7 @@ final class Ink {
         let pen = CGWindowID(panel.windowNumber)
         // A beat first, so windows hidden for the shot (the listening pill) are off screen.
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.06) {
-            // Without Roamies in it, but with the pen strokes (shared/shot.swift); older macOS: screencapture.
+            // Without Ladoa in it, but with the pen strokes (shared/shot.swift); older macOS: screencapture.
             var ok = Shot.capture(rect, to: file, png: true, keep: [pen]) != nil
             // macOS 13: the fallback can't leave Mission Control out, so nothing is taken while it is on screen.
             let refused = !ok && !Shot.canLeaveUsOut && Shot.missionShown()

@@ -7,39 +7,39 @@ use std::sync::Arc;
 /// Local-only build: switches that exist only for tests (CLAUDE.md: no test-only switch may be reachable in the installed app). The
 /// shell takes them out of the environment of every process it starts (the sidecar, and through it pi and the
 /// hands helper; the voice helper; the hands helper's one-shot checks), so only a test that starts the sidecar or a
-/// helper itself can set them. ROAMIES_FAKE_CLAUDE puts a module in the claude program's place (mask-cc-run);
-/// ROAMIES_COMPACT_AT folds the conversation early; ROAMIES_THINKING and ROAMIES_USAGE are for measuring (the second
-/// writes tool calls to the log); ROAMIES_VOICE_DRYRUN(_TEXT) make the voice helper "hear" a given text;
-/// ROAMIES_NET_OBSERVE logs every connection the network guard sees and ROAMIES_NET_TRY makes one to a given host
+/// helper itself can set them. LADOA_FAKE_CLAUDE puts a module in the claude program's place (mask-cc-run);
+/// LADOA_COMPACT_AT folds the conversation early; LADOA_THINKING and LADOA_USAGE are for measuring (the second
+/// writes tool calls to the log); LADOA_VOICE_DRYRUN(_TEXT) make the voice helper "hear" a given text;
+/// LADOA_NET_OBSERVE logs every connection the network guard sees and LADOA_NET_TRY makes one to a given host
 /// (netguard-run; both also compiled out of the bundled sidecar).
 pub(crate) const TEST_ONLY_ENV: &[&str] = &[
-    "ROAMIES_FAKE_CLAUDE", "ROAMIES_COMPACT_AT", "ROAMIES_THINKING", "ROAMIES_USAGE", "ROAMIES_VOICE_DRYRUN", "ROAMIES_VOICE_DRYRUN_TEXT",
-    "ROAMIES_NET_OBSERVE", "ROAMIES_NET_TRY",
+    "LADOA_FAKE_CLAUDE", "LADOA_COMPACT_AT", "LADOA_THINKING", "LADOA_USAGE", "LADOA_VOICE_DRYRUN", "LADOA_VOICE_DRYRUN_TEXT",
+    "LADOA_NET_OBSERVE", "LADOA_NET_TRY",
     // Local-only build (the owner, 2026-12-02): the port of a test's stand-in Super Productivity (never the real one).
-    "ROAMIES_SP_PORT",
+    "LADOA_SP_PORT",
     // Local-only build (the owner, 2026-12-03): makes the sidecar block its loop or lose a request (watchdog-run).
-    "ROAMIES_TEST_STUCK",
+    "LADOA_TEST_STUCK",
     // Round 3, item 3, step 4: a test's stand-in Venice on 127.0.0.1 in place of https://api.venice.ai (venice-run).
-    "ROAMIES_TEST_VENICE",
+    "LADOA_TEST_VENICE",
     // Local-only build (the owner's second queue, item 6): the bench's clock (sidecar/bench/clock.mjs, which the app never loads).
     "BENCH_NOW",
     // 2026-12-07 (the owner: run tests independent of the hour and of a busy Mac): where a run test asks that clock to jump.
     "BENCH_NOW_FILE",
 ];
 /// Cleared in release builds only: the Linux smoke test in CI runs the debug app in a throwaway data folder.
-/// ROAMIES_ROOT moves the one root, ~/Roamies, with all of Roamies' data (round 3, item 4).
-pub(crate) const RELEASE_CLEARS: &[&str] = &["ROAMIES_ROOT"];
+/// LADOA_ROOT moves the one root, ~/Ladoa, with all of Ladoa's data (round 3, item 4).
+pub(crate) const RELEASE_CLEARS: &[&str] = &["LADOA_ROOT"];
 /// Set by the shell on Linux only; elsewhere an inherited value is taken out.
-const LINUX_ONLY_ENV: &[&str] = &["ROAMIES_SESSION", "ROAMIES_LAUNCH"];
+const LINUX_ONLY_ENV: &[&str] = &["LADOA_SESSION", "LADOA_LAUNCH"];
 /// Local-only build (the owner, 2026-11-27 19:01): variables that load code, redirect or intercept traffic, or log
-/// requests, taken out for the sidecar and every helper. ROAMIES_BG turned background mode off for opening apps and
+/// requests, taken out for the sidecar and every helper. LADOA_BG turned background mode off for opening apps and
 /// the hands helpers; it had no setting, so background mode is now always on.
 pub(crate) const CLEARED_ENV: &[&str] = &[
     "NODE_OPTIONS",
     "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
     "http_proxy", "https_proxy", "all_proxy", "no_proxy",
     "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED", "SSL_CERT_FILE", "SSL_CERT_DIR",
-    "ROAMIES_BG",
+    "LADOA_BG",
 ];
 /// Every variable starting with one of these, in any case: the API keys, addresses, headers and logging the
 /// Anthropic and OpenAI libraries read.
@@ -73,11 +73,11 @@ pub(crate) fn clean_env(cmd: &mut Command) -> &mut Command {
 /// The sidecar's command: Node, the script, what the shell sets, and clean_env's variables taken out.
 fn sidecar_command(node: &std::path::Path, script: &std::path::Path, version: &str, hands: &str) -> Command {
     let mut cmd = Command::new(node);
-    // ROAMIES_SHELL: the sidecar starts only when the shell runs it, or in a throwaway home (startgate.mjs; the owner, 2026-12-08).
-    cmd.arg(script).env("ROAMIES_VERSION", version).env("ROAMIES_HANDS", hands).env("ROAMIES_SHELL", "1");
+    // LADOA_SHELL: the sidecar starts only when the shell runs it, or in a throwaway home (startgate.mjs; the owner, 2026-12-08).
+    cmd.arg(script).env("LADOA_VERSION", version).env("LADOA_HANDS", hands).env("LADOA_SHELL", "1");
     // Linux: "x11" or "wayland", for what the sidecar offers and how it words things (platform.mjs).
     #[cfg(target_os = "linux")]
-    cmd.env("ROAMIES_SESSION", crate::linux::session().name()).env("ROAMIES_LAUNCH", crate::linux::launch_command());
+    cmd.env("LADOA_SESSION", crate::linux::session().name()).env("LADOA_LAUNCH", crate::linux::launch_command());
     clean_env(&mut cmd);
     cmd
 }
@@ -85,7 +85,7 @@ fn sidecar_command(node: &std::path::Path, script: &std::path::Path, version: &s
 fn find_node() -> Option<PathBuf> {
     // Local-only build: debug builds only, another program in the sidecar's place (bench/realrun.sh starts bench/relay.mjs this way).
     #[cfg(debug_assertions)]
-    if let Ok(p) = std::env::var("ROAMIES_NODE") {
+    if let Ok(p) = std::env::var("LADOA_NODE") {
         return Some(PathBuf::from(p));
     }
     // The Node.js shipped inside the app (bundle.externalBin), so users don't need Node installed.
@@ -123,16 +123,16 @@ static RESTART_NOTE: Mutex<Option<Value>> = Mutex::new(None);
 
 pub(crate) fn spawn_sidecar(app: &AppHandle) {
     let Some(node) = find_node() else {
-        fallback_menu(app, "Roamies is missing a part; reinstall it");
+        fallback_menu(app, "Ladoa is missing a part; reinstall it");
         return;
     };
     let Some(script) = sidecar_script(app) else {
-        fallback_menu(app, "Roamies is missing a part; reinstall it");
+        fallback_menu(app, "Ladoa is missing a part; reinstall it");
         return;
     };
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     let stderr = log_stdio(LOG_SIDECAR);
-    let hands = helper_binary("roamies-hands").map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let hands = helper_binary("ladoa-hands").map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let mut cmd = sidecar_command(&node, &script, &app.package_info().version.to_string(), &hands);
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(stderr);
     if let Some(dir) = script.parent() {
@@ -141,7 +141,7 @@ pub(crate) fn spawn_sidecar(app: &AppHandle) {
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
-            fallback_menu(app, &format!("Roamies failed to start: {e}"));
+            fallback_menu(app, &format!("Ladoa failed to start: {e}"));
             return;
         }
     };
@@ -204,7 +204,7 @@ pub(crate) fn spawn_sidecar(app: &AppHandle) {
         let app2 = app.clone();
         if attempt > BACKOFF_SECS.len() {
             RESTART_NOTE.lock().unwrap().take();
-            let _ = app.run_on_main_thread(move || fallback_menu(&app2, "Roamies stopped"));
+            let _ = app.run_on_main_thread(move || fallback_menu(&app2, "Ladoa stopped"));
             return;
         }
         thread::sleep(Duration::from_secs(BACKOFF_SECS[attempt - 1]));
@@ -224,7 +224,7 @@ mod tests {
     #[test]
     fn the_shell_clears_test_switches_and_redirects_for_the_sidecar() {
         for k in TEST_ONLY_ENV.iter().chain(RELEASE_CLEARS).chain(LINUX_ONLY_ENV) {
-            std::env::set_var(k, "/tmp/roamies-test-switch.mjs");
+            std::env::set_var(k, "/tmp/ladoa-test-switch.mjs");
         }
         for k in CLEARED_ENV {
             std::env::set_var(k, "http://proxy.example:8080");
@@ -233,29 +233,29 @@ mod tests {
         for k in prefixed {
             std::env::set_var(k, "http://elsewhere.example");
         }
-        std::env::set_var("ROAMIES_SAY_VOICE", "Daniel");
-        std::env::set_var("ROAMIES_ANTHROPIC_NOTE", "kept");
+        std::env::set_var("LADOA_SAY_VOICE", "Daniel");
+        std::env::set_var("LADOA_ANTHROPIC_NOTE", "kept");
         // `env env` prints the environment it was given: the sidecar's command with env in Node's and the script's place.
         let env = std::path::Path::new("/usr/bin/env");
-        let out = sidecar_command(env, env, "9.9.9", "/x/roamies-hands").output().expect("env runs");
+        let out = sidecar_command(env, env, "9.9.9", "/x/ladoa-hands").output().expect("env runs");
         let seen = String::from_utf8_lossy(&out.stdout).into_owned();
         let has = |k: &str| seen.lines().any(|l| l.starts_with(&format!("{k}=")));
         for k in TEST_ONLY_ENV {
             assert!(!has(k), "{k} reached the sidecar");
         }
-        assert!(!has("ROAMIES_FAKE_CLAUDE"));
+        assert!(!has("LADOA_FAKE_CLAUDE"));
         for k in CLEARED_ENV.iter().chain(&prefixed) {
             assert!(!has(k), "{k} reached the sidecar");
         }
         assert!(!seen.lines().any(|l| { let u = l.to_ascii_uppercase(); u.starts_with("ANTHROPIC_") || u.starts_with("OPENAI_") }));
-        assert!(has("ROAMIES_ANTHROPIC_NOTE"), "only names that start with the prefix go");
-        assert_eq!(has("ROAMIES_ROOT"), cfg!(debug_assertions), "ROAMIES_ROOT: debug builds only");
+        assert!(has("LADOA_ANTHROPIC_NOTE"), "only names that start with the prefix go");
+        assert_eq!(has("LADOA_ROOT"), cfg!(debug_assertions), "LADOA_ROOT: debug builds only");
         for k in LINUX_ONLY_ENV {
             assert_eq!(has(k), cfg!(target_os = "linux"), "{k}: Linux only, set by the shell");
         }
-        assert!(seen.lines().any(|l| l == "ROAMIES_VERSION=9.9.9") && seen.lines().any(|l| l == "ROAMIES_HANDS=/x/roamies-hands"));
-        assert!(seen.lines().any(|l| l == "ROAMIES_SHELL=1"), "the shell marks its own start of the sidecar (startgate.mjs)");
-        assert!(seen.lines().any(|l| l == "ROAMIES_SAY_VOICE=Daniel"), "the rest passes through");
+        assert!(seen.lines().any(|l| l == "LADOA_VERSION=9.9.9") && seen.lines().any(|l| l == "LADOA_HANDS=/x/ladoa-hands"));
+        assert!(seen.lines().any(|l| l == "LADOA_SHELL=1"), "the shell marks its own start of the sidecar (startgate.mjs)");
+        assert!(seen.lines().any(|l| l == "LADOA_SAY_VOICE=Daniel"), "the rest passes through");
         // The helpers the shell starts go through the same function.
         let out = clean_env(&mut Command::new(env)).output().expect("env runs");
         let seen = String::from_utf8_lossy(&out.stdout).into_owned();
@@ -265,11 +265,11 @@ mod tests {
         for k in TEST_ONLY_ENV.iter().chain(RELEASE_CLEARS).chain(LINUX_ONLY_ENV).chain(CLEARED_ENV).chain(&prefixed) {
             std::env::remove_var(k);
         }
-        std::env::remove_var("ROAMIES_SAY_VOICE");
-        std::env::remove_var("ROAMIES_ANTHROPIC_NOTE");
+        std::env::remove_var("LADOA_SAY_VOICE");
+        std::env::remove_var("LADOA_ANTHROPIC_NOTE");
     }
 
-    // Every process the shell starts from one of Roamies' own programs goes through clean_env.
+    // Every process the shell starts from one of Ladoa's own programs goes through clean_env.
     #[test]
     fn every_helper_start_goes_through_clean_env() {
         let src = |f: &str| std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(f)).unwrap();

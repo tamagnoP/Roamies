@@ -2,7 +2,7 @@
 // the instrument style (glass.js) beside the orb (orb.js); listening, thinking, talking and tools set the orb's state.
 // API: agent.say(text) / agent.think(text) return handles with append(), end() and a `closed` promise.
 (() => {
-  const R = window.Roamie;
+  const R = window.Ladoa;
   const { clamp, lerp } = R;
 
   // ---------- dot-matrix glyphs: real font, supersampled, thresholded to two brightness levels ----------

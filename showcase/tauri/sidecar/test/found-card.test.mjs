@@ -10,7 +10,7 @@ await p.tick(0.5);
 p.host({ kind: 'size', size: 'default' }); p.host({ kind: 'home', home: 'bottom-left' }); await p.tick(2);
 const rows = (n) => Array.from({ length: n }, (_, i) => ({ n: i + 1, name: `budget-${i + 1}.xlsx`, folder: i === 1, where: '~/Documents/Finance' }));
 const press = (x, y) => { for (const f of p.listeners.pointerdown) f({ clientX: x, clientY: y, stopPropagation() {}, preventDefault() {} }); };
-const rects = () => p.win.Roamie.inkRects();
+const rects = () => p.win.Ladoa.inkRects();
 const sent = () => JSON.parse(JSON.stringify(p.sent.filter((m) => /^found_/.test(m.type)))); // out of the page's own realm
 
 p.host({ kind: 'found', id: 3, total: 12, said: 'budget', more: 4, rows: rows(8) });
@@ -28,7 +28,7 @@ assert.deepEqual(sent().at(-1), { type: 'found_closed', id: 3 }); assert.equal(r
 const small = page({ ink: true, h: 420 });
 await small.tick(0.5); small.host({ kind: 'size', size: 'default' }); await small.tick(1);
 small.host({ kind: 'found', id: 5, total: 20, said: 'budget', more: 0, rows: rows(20) }); await small.tick(2);
-const sr = small.win.Roamie.inkRects(), rowsShown = sr.filter((x) => x[3] === 42);
+const sr = small.win.Ladoa.inkRects(), rowsShown = sr.filter((x) => x[3] === 42);
 assert.ok(rowsShown.length >= 1 && rowsShown.length < 20, `${rowsShown.length} rows fit`);
 const cardBox = sr.at(-1);
 assert.ok(rowsShown.every((x) => x[1] + x[3] <= cardBox[1] + cardBox[3]), 'every clickable row is inside the card');

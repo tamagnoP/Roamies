@@ -129,8 +129,8 @@ const todo = (id, text, extra = {}) => ({ id, text, kind: 'commitment', status: 
   const ref = codeReference().layingOut;
   assert.deepEqual(ref.skipped, [...SKIP_WHY]); assert.deepEqual(ref.choices, [...SHOW_CHOICES]);
   // a note in the vault can be shown in Finder by the card's pick (safety.mjs, a second time)
-  fs.mkdirSync(path.join(home, 'Roamies', 'vault', 'Papers'), { recursive: true });
-  assert.equal(checkReveal(path.join(home, 'Roamies', 'vault', 'Papers', 'Stringer 2021.md'), home).level, SAFE);
+  fs.mkdirSync(path.join(home, 'Ladoa', 'vault', 'Papers'), { recursive: true });
+  assert.equal(checkReveal(path.join(home, 'Ladoa', 'vault', 'Papers', 'Stringer 2021.md'), home).level, SAFE);
   fs.rmSync(home, { recursive: true, force: true });
 }
 

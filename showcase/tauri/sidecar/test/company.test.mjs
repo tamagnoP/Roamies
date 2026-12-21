@@ -120,7 +120,7 @@ assert.equal(dayKey(at(29, 4), 240), '2026-11-29');
   assert.deepEqual(say(null, 'Plain again.'), ['Plain again.'], 'no company: said as it is');
 }
 
-// ---- 5. The setting: protecting, on by default; a phrase Roamies acts on can't be the stand-down phrase
+// ---- 5. The setting: protecting, on by default; a phrase Ladoa acts on can't be the stand-down phrase
 assert.deepEqual(settingsDefaults('/Users/x').company, { on: true });
 assert.ok(PROTECTING.includes('company') && protects('company.on'), 'a wrong value refuses requests');
 assert.equal(SHOULD.company, 'should be an object, in { }');
@@ -164,7 +164,7 @@ for (const p of ['we have company', "we're alone again", 'we are alone again', '
   assert.match(side, /const PAGE_SETTINGS = new Set\(\[[^\]]*'company'\]\);/, 'the mark passes while stood down');
   const flow = fs.readFileSync(new URL('../flow.mjs', import.meta.url), 'utf8');
   assert.match(flow, /speak\(brief \|\| null, 'question'\)/, 'a question');
-  const host = fs.readFileSync(new URL('../../../roamies/host.js', import.meta.url), 'utf8');
+  const host = fs.readFileSync(new URL('../../../ladoa/host.js', import.meta.url), 'utf8');
   assert.match(host, /const mark = \[marks\.private && 'private', marks\.company && 'company'\]\.filter\(Boolean\)\.join\(' · '\);/, 'COMPANY, or PRIVATE · COMPANY');
   assert.ok('private · company'.length <= 20, 'fits the orb\'s mark');
 }

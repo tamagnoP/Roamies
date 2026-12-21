@@ -1,4 +1,4 @@
-# Roamies, local-only build
+# Ladoa, local-only build
 
 This is a personal fork of [KenKaiii/Roamies](https://github.com/KenKaiii/Roamies), a desktop AI companion built with
 Tauri. All work happens on branches of `tamagnoP/Roamies`: `local-only` holds what has passed a round's live test
@@ -12,9 +12,9 @@ These are the reasons the fork exists. A change that weakens one needs the owner
 1. **Nothing leaves the Mac except the conversation with the AI provider on that list that is answering (guarantee
    12), and, while `venice.use` is true, Venice's list of models, read with the key to check that the chosen model is
    private.** No update checks, telemetry, web
-   fetches, card image lookups or cloud voices, and Roamies never downloads or installs a new version of itself: the
+   fetches, card image lookups or cloud voices, and Ladoa never downloads or installs a new version of itself: the
    owner installs each build. Do not add a network call, a new dependency, or a download. The one
-   download Roamies makes, the claude program's at the first Claude sign-in, waits for the owner's yes (guarantee 12).
+   download Ladoa makes, the claude program's at the first Claude sign-in, waits for the owner's yes (guarantee 12).
    One exception, which stays on the Mac: requests to Super Productivity's local REST API on the loopback address
    (`127.0.0.1:3876`), made only by `calendar.mjs`, only the requests listed in `SP.requests` (never `DELETE`), with
    the app's access token read from its own file for each request and kept nowhere.
@@ -39,11 +39,11 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    written to, only those fields, and a task's tags and its project are written only for a task the owner names in a
    request he typed or spoke, keeping every tag he did not ask about, and only with a tag or a project that is already
    in the app: it creates neither; no task, tag or project is ever deleted. (His yes of 2026-12-17, round 4, E6b:
-   [docs/reports/round-4/E6b-wording.md](docs/reports/round-4/E6b-wording.md).) One more field, for a task Roamies made only (the owner,
-   2026-11-29): its day (`dueDay`), read from the app's answer when Roamies makes the task and from the task when its
+   [docs/reports/round-4/E6b-wording.md](docs/reports/round-4/E6b-wording.md).) One more field, for a task Ladoa made only (the owner,
+   2026-11-29): its day (`dueDay`), read from the app's answer when Ladoa makes the task and from the task when its
    block is taken off, kept in `state.json` only as the day the app gave it, and written only as cleared, with the
    block, when it is still that day.
-2. **Roamies runs no command on the owner's behalf.** It reads files only at the owner's request, in a request he
+2. **Ladoa runs no command on the owner's behalf.** It reads files only at the owner's request, in a request he
    typed or spoke, in the current project and the folders listed under `projects` and `readOnly`, never on the
    sandbox's blocked list, and never writes, moves or deletes them (`files.mjs`); file work is handed to pi (`pi.mjs`). By
    default (`fileContents` "ask") a file's contents go to a model only when the owner's own words in that request name
@@ -64,12 +64,12 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    the reply before it answers ("Super Productivity wasn't open — I've opened it"). If the app does not answer within a
    short limit after being opened, he is told so in one line and it is not tried again in that request. It closes no
    app, and it never opens one to make a change, only to read. Otherwise it starts only its own fixed
-   helpers: the macOS voice, the hands helper (`roamies-hands`, one run per command; feature 40's `find` and `reveal`
+   helpers: the macOS voice, the hands helper (`ladoa-hands`, one run per command; feature 40's `find` and `reveal`
    take their request on stdin), and the Python named in `settings/voice-and-persona.json` (`kokoro.python`) with the voice script shipped in the app, with
    text going in on a pipe only. That Python is used only if `kokoro.python` is an absolute path to an existing
    executable; it is started directly, never through a shell, with a fixed argument list, under `sandbox-exec` with
    network denied (`kokorovoice.mjs`). The voice script never writes or logs the text it is given, and its error
-   stream never reaches Roamies' logs. To end what pi's commands leave running (`leftovers.mjs`, the owner's plan of
+   stream never reaches Ladoa's logs. To end what pi's commands leave running (`leftovers.mjs`, the owner's plan of
    2026-11-24) it starts two more, each by its full path with fixed arguments, never through a shell and never on a
    timer: `/usr/bin/chflags` to make a hand-off's record append-only and then not, and `/bin/ps -x -o
    pid=,pgid=,etime=` when pi stops, the process list only (never `-E`, the environment), read in memory to find the
@@ -82,12 +82,12 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    git's own objects, through a temporary index removed after.
    The only files it
    writes are notes inside the Obsidian vault (`notes.mjs`; the daily note too, `daily.mjs`, written by code alone), where it can create and append, and change a note the owner names, once he has seen the change and said save; it never deletes one.
-   Roamies keeps the previous version of each note it changes in its own folder, `~/Roamies/note-versions`, outside
-   the vault, and never deletes it. It writes its own files only in its one folder, `~/Roamies` (`state`, `memory`,
+   Ladoa keeps the previous version of each note it changes in its own folder, `~/Ladoa/note-versions`, outside
+   the vault, and never deletes it. It writes its own files only in its one folder, `~/Ladoa` (`state`, `memory`,
    `conversations`, `records`, `pi` with the hand-off records and `pending.txt`, `reference`, and those versions), and,
    for a hand-off that can edit, a folder in the temporary folder made for it and removed after it (pi's extension
    and its record). Questions nobody answered are kept in `state/state.json` under `pending`, never in the vault. It
-   never writes a file in `~/Roamies/settings`, and never reads `reference`.
+   never writes a file in `~/Ladoa/settings`, and never reads `reference`.
 3. **A hand-off that can edit is sent only after the owner says send, or yes to its spoken question.** Read-only
    hand-offs a model asked for may send themselves after the `autoSendReadOnly` countdown; one code made from his own
    words (round 4, E6d, `piframe.mjs`) never does, whatever its mode, on any route. The exact prompt, folder and mode are always
@@ -100,15 +100,15 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    it is never sent because it was pending, and has no countdown. A countdown stopped by stand down (feature 33) is
    never resumed: the hand-off is kept and only asked again. A read-only hand-off whose prompt holds words on the
    masking list (feature 34) has no countdown either: the Send bubble gives their count, and it waits for Send.
-4. **An undo snapshot is taken before any hand-off that can edit** (git ref under `refs/roamies/`).
+4. **An undo snapshot is taken before any hand-off that can edit** (git ref under `refs/ladoa/`).
 5. **Apps on the never-look list are never captured, read or worked in** (`guard.mjs`), and the check fails closed.
 6. **`open` takes an app name only; `act_in_app` works the front app only.** Both limits live in `gateTools`.
    Showing a file in Finder (feature 40) is not `open`: only a file from the card that the owner picked, shown
    selected in Finder and never opened (`findany.mjs`, checked again by `checkReveal` in `safety.mjs`).
-7. **pi is never started in `~/Roamies` or in any folder inside it but `~/Roamies/pi/workspace`**, or in any folder
-   containing `~/Roamies`.
+7. **pi is never started in `~/Ladoa` or in any folder inside it but `~/Ladoa/pi/workspace`**, or in any folder
+   containing `~/Ladoa`.
 8. **The microphone opens by itself only in an answer window** (`flow.mjs`): after the overlay has reported that
-   Roamies has finished speaking, for `limits.answerWindowSeconds`, closed by the voice helper's own stop, the
+   Ladoa has finished speaking, for `limits.answerWindowSeconds`, closed by the voice helper's own stop, the
    sidecar's timer, and the discarding of late phrases. When he is still speaking as that time runs out, the window
    stays open until his phrase ends, at most `limits.answerFinishSeconds` longer, and it closes at once on stand
    down. Nothing heard in a question's answer window reaches the model
@@ -118,7 +118,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    spoken, written or passed to a tool (`mask.mjs`). Not covered, and said so: pictures, what pi sends, words not on
    the list, words misheard, what was sent before a word was on the list, and the local model, which gets his words
    as they are, wherever `local.address` leads.
-10. **What Roamies says about pi's work never repeats a command, and five events are always said, as far as code can
+10. **What Ladoa says about pi's work never repeats a command, and five events are always said, as far as code can
    see them** (`piwatch.mjs`, feature 41): a package installed, a file deleted or moved, a file changed that the task
    didn't name, a command that reaches the network, and anything pushed. The updates and the closing summary are worded
    from code's digest, which never holds a command, its output or a file's text; code checks each sentence and uses
@@ -130,11 +130,11 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    or a shell function, `python -c`), what runs inside a container, and, in a project that isn't a git repository or
    in a read-only hand-off, deletions and changes made other than by the commands code recognises.
 11. **Mission Control only shows** (the owner, 2026-11-28 12:06; `mission.mjs`, `showcase/mission/`). Mission Control
-   shows only what Roamies already has on the Mac. Opening it, or any page of it, makes no request to any model, sends
+   shows only what Ladoa already has on the Mac. Opening it, or any page of it, makes no request to any model, sends
    nothing anywhere, adds no line to the ledger and writes no setting. A control in it does exactly what the existing
    bubble, phrase or tool does, with the same checks and the same ledger lines, and nothing more. Four controls are their
    own. Keep, on the monthly list of old facts, marks a fact kept so it isn't listed again for 90 days; it sends
-   nothing, makes no request and writes only Roamies' memory file (the owner, 2026-11-30). Forget, on a wording
+   nothing, makes no request and writes only Ladoa's memory file (the owner, 2026-11-30). Forget, on a wording
    Jarvis learned (Settings → Keys and wordings), takes that wording out of `state.json` after the page's confirmation; it
    sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30). Forget, on a shape Jarvis
    learned (the same tab), takes that shape out of `shapes.json` after the page's confirmation; it sends nothing, makes
@@ -147,11 +147,11 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    Private titles are
    shown only after the owner asks, only in that window, and never reach a model, the conversation, the log or the
    ledger.
-12. **Roamies talks only to the AI providers on the fixed list in `providers.mjs` (`ALLOWED`: Anthropic, and Venice.ai
+12. **Ladoa talks only to the AI providers on the fixed list in `providers.mjs` (`ALLOWED`: Anthropic, and Venice.ai
     while `venice.use` is true) and to the local model.** (the owner, 2026-11-28 16:38; Venice, 2026-12-06)
    The sidecar refuses a sign-in, a key or a model for anything not on the list, whatever message asks for it, before
    anything is stored, opened or asked. Each entry allows only its own ways in, its own models and its own addresses,
-   and the list can't be changed while Roamies runs. A stored credential is used only with no address of its own or
+   and the list can't be changed while Ladoa runs. A stored credential is used only with no address of its own or
    an address on its entry, checked before every request. The local model is reached only at `local.address` on
    127.0.0.1. Venice (feature 46) is reached by an API key only, at `https://api.venice.ai`, and only at `/api/v1/models` and
    `/api/v1/chat/completions`. The key is typed into a box the model never sees and kept in the macOS Keychain; it is
@@ -165,16 +165,16 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    from `registry.npmjs.org` at a Claude sign-in, when it isn't on the Mac yet, allowed only while that download
    runs, after the owner's yes to a bubble naming the host (`netguard.allowDownload`); it is checked against gg-core's
    pinned SHA-512 and gets a ledger line. **Not covered, and said so:** the claude program and pi, which are separate programs
-   with their own connections (pi talks to the provider in its own settings — except in private mode, where Roamies
+   with their own connections (pi talks to the provider in its own settings — except in private mode, where Ladoa
    starts pi for that one run with the local model named in `settings/pi.json` and a sandbox that allows it no
    outbound connection but that model's loopback address, and with every provider key taken out of its environment,
    and refuses pi in private mode when no such model is set or the sandbox is off; for the claude program, its machine-wide
-   policy file, `/Library/Application Support/ClaudeCode/managed-settings.json`, from which Roamies reads only four
+   policy file, `/Library/Application Support/ClaudeCode/managed-settings.json`, from which Ladoa reads only four
    values, `env.ANTHROPIC_BASE_URL` and the switches `env.CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and
    `CLAUDE_CODE_USE_FOUNDRY`, only at the self-check, to warn if one is set, and keeps and logs nothing else of that
-   file (the owner, 2026-11-29, feature 42); its other settings aren't loaded); the other programs Roamies starts (the
+   file (the owner, 2026-11-29, feature 42); its other settings aren't loaded); the other programs Ladoa starts (the
    browser for links, the Kokoro helper, the local model's server); and the app's shell and its pages; and what Venice does with a request on its own servers: "private" is Venice's
-   statement, which Roamies reads but can't check. The other
+   statement, which Ladoa reads but can't check. The other
    providers' code is still inside gg-core and gg-ai in the bundle, and the guard stops it (the owner, 2026-11-28
    17:53).
 
@@ -186,11 +186,11 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | --- | --- |
 | `showcase/tauri/sidecar/` | The Node.js sidecar: the agent, its tools and prompts. Most work happens here. |
 | `showcase/tauri/sidecar/sidekick.mjs` | Main sidecar file: prompts, turn handling, menu, voice wiring. Upstream's, with marked edits. |
-| `showcase/tauri/sidecar/pi.mjs` | Ours. Hand-off to pi, Send approval, background job, records, settings loader, `gateTools`. Round 4, E6d: `privateRun`, the private-mode run (Roamies' own agent directory, the local model for that one run, his resources by path, the allowlisted environment) and the sandbox's `privatePort`. |
+| `showcase/tauri/sidecar/pi.mjs` | Ours. Hand-off to pi, Send approval, background job, records, settings loader, `gateTools`. Round 4, E6d: `privateRun`, the private-mode run (Ladoa's own agent directory, the local model for that one run, his resources by path, the allowlisted environment) and the sandbox's `privatePort`. |
 | `showcase/tauri/sidecar/piframe.mjs` | Ours (round 4, E6d). The ask for pi, found by code in his own words, on every route: the frames, the task word for word, the mode's verb list, and the question when the frame names nothing. No tool, and no line in the local model's prompt. |
 | `showcase/tauri/sidecar/leftovers.mjs` | Ours. The extension pi is given for a hand-off that can edit, its record, and ending the process groups it records when pi stops. |
 | `showcase/tauri/sidecar/notes.mjs` | Ours. The Obsidian vault tools, the vault's one writer (`createVault`), the task pages (`createTaskPages`), and feature 14's note edits (`edit_note`, `undo_note_edit`, the previous versions). |
-| `showcase/tauri/sidecar/files.mjs` | Ours. Feature 14: Roamies' own file reading (`read_file`, `list_files`, `find_files`, `search_files`): where, when, the contents rule, all in code; nothing written, no program started. |
+| `showcase/tauri/sidecar/files.mjs` | Ours. Feature 14: Ladoa's own file reading (`read_file`, `list_files`, `find_files`, `search_files`): where, when, the contents rule, all in code; nothing written, no program started. |
 | `showcase/tauri/sidecar/daily.mjs` | Ours. Feature 18: the daily note (Plan, Log, Review, the handover's two parts), built by code; nothing of it goes to the model. |
 | `showcase/tauri/sidecar/handover.mjs` | Ours. Feature 18: the handover's part two (one model request), the open items, the fresh conversation each day. |
 | `showcase/tauri/sidecar/guard.mjs` | Ours. The never-look list. |
@@ -212,7 +212,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/meaning.mjs`, `meanings.json` | Ours. The owner's second queue, item 5 (39a): the harmless actions answered by code matched by meaning (slots, near words, the recogniser's alternatives) and the wordings he taught; the five action tools are in `sidekick.mjs`. |
 | `showcase/tauri/sidecar/welcome.mjs` | Ours. Feature 43: welcome back: one line on his return after an absence, with what pi finished, the reminders that came due and what waits; worded by code, never queued. |
 | `showcase/tauri/sidecar/layingout.mjs` | Ours. Feature 45: laying things out: one line before each of today's blocks, the linked notes' count, their titles on the card when he says show; worded by code. |
-| `showcase/tauri/sidecar/selfcheck.mjs` | Ours. Feature 42: the self-check: what is already known about Roamies' own parts in one list, the line said unasked, "is everything all right?", the claude program's policy file (four values only). |
+| `showcase/tauri/sidecar/selfcheck.mjs` | Ours. Feature 42: the self-check: what is already known about Ladoa's own parts in one list, the line said unasked, "is everything all right?", the claude program's policy file (four values only). |
 | `showcase/tauri/sidecar/watchdog.mjs` | Ours (the owner, 2026-12-03). The watchdog's sidecar half: the heartbeat to the shell (kinds, ids and times, never words), the hold before git, the lines. The shell's half is `src-tauri/src/watchdog.rs`. |
 | `showcase/tauri/sidecar/mentioned.mjs` | Ours (follow-ups, 2026-12-09). What was just mentioned: the to-dos Jarvis named, by id in memory only, for "that one", "the first one", "both", "it" and "them" in his next request (`limits.mentionedMinutes`); resolved by code before any model, on all three routes. |
 | `showcase/tauri/sidecar/catalogue.mjs`, `catalogue.json` | Ours (round 2, item 2). The tool catalogue: a row per tool and per action answered by code; the use counts (`state.json` → `toolUse`), each tool's size as sent; Mission Control's Tools page. Changes nothing that is sent. |
@@ -222,32 +222,33 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/modelchanges.mjs` | Ours (round 2, item 7). The rest of feature 39 on Claude's route: a change Claude chose to a to-do or the calendar gets the times his sentence holds (checks.mjs), a reminder its kind; two changes in one turn run neither; the wrapper and the request's end are in `sidekick.mjs`. |
 | `showcase/tauri/sidecar/checkin.mjs` | Ours. Feature 25: check-ins ("Is it done?") and deadlines at risk: when, the answers, what each does. |
 | `showcase/tauri/sidecar/store.mjs` | Upstream's storage (sessions, to-dos, memory). Marked edits of ours: `renameCommitment`, `makeCommitment`, `reminded` in `addCommitment`, and `doneAt` and `createdAt` in `listItems`. |
-| `showcase/tauri/sidecar/reference.mjs` | Ours. Writes `~/Roamies/reference` (the defaults, one file per settings file); the start-up bubble for missing or unusable settings. |
-| `showcase/tauri/sidecar/paths.mjs` | Ours (round 3, item 4). Every place Roamies reads or writes of its own, under the one root `~/Roamies`; the 8 settings files and the settings each holds; the places from before the move and the lines naming them. |
-| `showcase/tauri/sidecar/move-to-root.mjs` | Ours (round 3, item 4). The move to `~/Roamies`, a script the owner runs with Roamies quit: `--dry-run`, the archive, the move, `--restore`. Never loaded by the sidecar. |
+| `showcase/tauri/sidecar/reference.mjs` | Ours. Writes `~/Ladoa/reference` (the defaults, one file per settings file); the start-up bubble for missing or unusable settings. |
+| `showcase/tauri/sidecar/paths.mjs` | Ours (round 3, item 4). Every place Ladoa reads or writes of its own, under the one root `~/Ladoa`; the 8 settings files and the settings each holds; the places from before the move and the lines naming them. |
+| `showcase/tauri/sidecar/move-to-root.mjs` | Ours (round 3, item 4). The move to `~/Ladoa`, a script the owner runs with Ladoa quit: `--dry-run`, the archive, the move, `--restore`. Never loaded by the sidecar. |
+| `showcase/tauri/sidecar/move-to-ladoa.mjs` | Ours (round 5, T3). The move from `~/Roamies` to `~/Ladoa`, a script the owner runs with both apps quit: `--dry-run`, the archive, one rename, Venice's key copied in the Keychain; his settings and the old app are only listed. Never loaded by the sidecar. |
 | `showcase/tauri/sidecar/localvoice.mjs` | Ours. Spoken replies through `/usr/bin/say`. |
 | `showcase/tauri/sidecar/kokorovoice.mjs` | Ours. The natural voice: the Kokoro helper, its sandbox profile, the fallback to `say`. |
 | `showcase/tauri/sidecar/kokoro_server.py` | Ours. The helper's script, run with the Python named in `settings/voice-and-persona.json` (`kokoro.python`). |
 | `showcase/tauri/sidecar/persona.mjs` | Ours. The personality: a manner only, built by code from the `persona` setting. |
 | `showcase/tauri/sidecar/test/` | One test file per module, plain `node:assert`, no framework. |
-| `showcase/roamies/` | The overlay (character, bubbles), browser JavaScript drawn on a canvas. |
+| `showcase/ladoa/` | The overlay (character, bubbles), browser JavaScript drawn on a canvas. |
 | `showcase/onboarding/` | Setup guide (permissions, sign-in). The old settings panel is deleted (feature 21, part b): switches are in the tray menu. |
 | `showcase/tauri/src-tauri/` | Rust shell and the Swift helpers (voice, screen, app control). |
 
-Settings the owner edits live outside the repo, in 8 files in `~/Roamies/settings` (round 3, item 4: `paths.mjs`
-`SETTINGS_FILES` says which setting is in which file), read by `loadSettings` in `pi.mjs`. Roamies never writes one.
+Settings the owner edits live outside the repo, in 8 files in `~/Ladoa/settings` (round 3, item 4: `paths.mjs`
+`SETTINGS_FILES` says which setting is in which file), read by `loadSettings` in `pi.mjs`. Ladoa never writes one.
 Add a new setting to `DEFAULTS` and to one file in `SETTINGS_FILES`, with a default that keeps existing files working,
 and document it in `LOCAL-ONLY.md`. A line that names a setting's file goes through `settingFile` (`paths.mjs`);
-`test/paths.test.mjs` fails on a path to Roamies' own files written anywhere but `paths.mjs`.
+`test/paths.test.mjs` fails on a path to Ladoa's own files written anywhere but `paths.mjs`.
 
 **No setting has a value that lives only in code.** Every new setting goes into the reference files in the same
 commit: its default in `DEFAULTS` (or `LIMITS`, for a size, time or count) and its check in `CLEAN`, both in
 `pi.mjs`, which is all `loadSettings` and the reference file are built from. A guard or fixed fact that stays in
 code is shown under `reference` (`codeReference` in `pi.mjs`), generated from the constant itself. The sandbox's
 blocked list stays in code and no setting reaches it. `test/reference.test.mjs` fails if `loadSettings` reads a
-setting the reference files lack, or if anything reads `~/Roamies/reference`.
+setting the reference files lack, or if anything reads `~/Ladoa/reference`.
 
-**A setting that protects something** (what leaves the Mac, what pi or Roamies may read or look at, the microphone,
+**A setting that protects something** (what leaves the Mac, what pi or Ladoa may read or look at, the microphone,
 how long things are kept) goes on `PROTECTING` in `pi.mjs`, with its words in `SHOULD`: a wrong value in it refuses
 requests until it is fixed, like a file that can't be read (the owner, 2026-11-28). Never give such a setting a
 fallback that runs on. Anything that reads the settings from a timer or an event handler goes through `whenReadable`
@@ -268,16 +269,16 @@ Run from `showcase/tauri`.
 
 To install a build (ask before reinstalling):
 
-1. Quit Roamies and replace `/Applications/Roamies.app` with the built one.
+1. Quit Ladoa and replace `/Applications/Ladoa.app` with the built one.
 2. Reset its two screen permissions:
 
    ```bash
-   tccutil reset ScreenCapture com.kenkai.roamies
-   tccutil reset Accessibility com.kenkai.roamies
+   tccutil reset ScreenCapture io.github.tamagnop.ladoa
+   tccutil reset Accessibility io.github.tamagnop.ladoa
    ```
 
 3. Tell the owner to grant both again (System Settings > Privacy & Security > Screen & System Audio Recording, and
-   Accessibility) and to reopen Roamies.
+   Accessibility) and to reopen Ladoa.
 
 The app is ad-hoc signed, so a rebuilt app keeps a stale grant: macOS shows the switch as on but does not apply it.
 The reset is what makes macOS ask again.
@@ -319,7 +320,7 @@ The reset is what makes macOS ask again.
 - **No test-only switch may be reachable in the installed app** (the owner's rule, 2026-11-27). A switch that
   exists for tests (an environment variable, a file, an argument) is either taken out by the shell before it
   starts the sidecar or a helper (`TEST_ONLY_ENV` in `src-tauri/src/sidecar.rs`, with its test there), read by the
-  shell in debug builds only (`#[cfg(debug_assertions)]`), or overwritten by the shell (`ROAMIES_HANDS`). A new one
+  shell in debug builds only (`#[cfg(debug_assertions)]`), or overwritten by the shell (`LADOA_HANDS`). A new one
   goes on that list, with the test updated, in the same commit. The shell also takes out, for the sidecar and every
   helper, the variables that load code into Node, redirect or intercept traffic, or change what the Anthropic and
   OpenAI libraries send or log (`CLEARED_ENV`, `CLEARED_PREFIXES`; the owner, 2026-11-27 19:01).
@@ -361,7 +362,7 @@ The way of working from 2026-12-03 (the owner's decision; rounds replace the tes
 
 ## Do not
 
-- Read, change or delete anything in `~/Roamies` (or, before his move, `~/Documents/roamies-pi` and
+- Read, change or delete anything in `~/Ladoa` or `~/Roamies` (or, before his move, `~/Documents/roamies-pi` and
   `~/.gg/sidekick`), the notes vault, `~/.pi` or `~/.gg`, except when a test needs a throwaway copy in a temp folder.
 - Start pi with a real task, or sign in to anything, without asking.
 - Change the model's prompt rules in `sidekick.mjs` beyond what the task needs.

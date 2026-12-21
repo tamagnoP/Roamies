@@ -1,5 +1,5 @@
 // The owner, 2026-12-02 (the end-to-end pass, h): a test's stand-in Super Productivity never holds the real port
-// (127.0.0.1:3876), where his own app's API listens and his installed Roamies looks. ROAMIES_SP_PORT (test-only: on
+// (127.0.0.1:3876), where his own app's API listens and his installed Ladoa looks. LADOA_SP_PORT (test-only: on
 // TEST_ONLY_ENV in sidecar.rs, compiled out of the bundle) points the sidecar at a stand-in on a free port chosen at
 // start. The real sidecar in a throwaway home, no provider request. Run: npm run test:all.
 //   - the sidecar's calendar asks the stand-in on that port (/health, then /tasks with the throwaway token)
@@ -29,7 +29,7 @@ assert.notEqual(port, 3876, 'the stand-in is on a port of its own');
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'spport-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: String(port) };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: String(port) };
 const P = runPlaces(home), dir = P.state;
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });
 fs.mkdirSync(dir, { recursive: true });

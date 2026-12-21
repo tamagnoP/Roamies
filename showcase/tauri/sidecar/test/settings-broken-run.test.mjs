@@ -26,7 +26,7 @@ const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'settings-broken-run-')));
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp); // its own temporary folder: a killed sidecar's voice files stay here
 const { startModel } = await import('../bench/fake-model.mjs');
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r) });
 const P = runPlaces(home), dir = P.state, file = settingsFileOf(home, 'privacy'), piFile = settingsFileOf(home, 'pi'), voiceFile = settingsFileOf(home, 'voice-and-persona');
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });
@@ -45,7 +45,7 @@ const good = fs.readFileSync(file, 'utf8'), goodPi = fs.readFileSync(piFile, 'ut
 const comma = good.replace('"Messages"\n', '"Messages",\n');
 assert.notEqual(comma, good);
 const commaAt = (() => { const lines = comma.split('\n'), i = lines.findIndex((l) => l.includes('"Messages",')); return { line: i + 2, column: lines[i + 1].indexOf(']') + 1 }; })();
-const LINE = `Your settings file isn't valid JSON: line ${commaAt.line}, column ${commaAt.column}, in ~/Roamies/settings/privacy.json. There's a stray comma just before it. I won't act on requests until it's fixed. Mission Control → Settings → Files shows all of it.`; // round 4, E6 (BROKEN 19)
+const LINE = `Your settings file isn't valid JSON: line ${commaAt.line}, column ${commaAt.column}, in ~/Ladoa/settings/privacy.json. There's a stray comma just before it. I won't act on requests until it's fixed. Mission Control → Settings → Files shows all of it.`; // round 4, E6 (BROKEN 19)
 fs.writeFileSync(file, comma);
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
 const dueAt = clock.now() + 40_000; // on the fixed clock, which goes on at its normal pace; every time here is the clock's
@@ -128,7 +128,7 @@ try {
   from = out.length;
   const t1 = clock.now();
   fs.writeFileSync(file, good); fs.writeFileSync(piFile, goodPi.replace('"sandbox": true', '"sandbox": "no"'));
-  const SANDBOX = 'Your settings file has a wrong value, in ~/Roamies/settings/pi.json: sandbox should be true or false. I won\'t act on requests until it\'s fixed. Mission Control → Settings → Files shows all of it.'; // round 4, E6 (BROKEN 19)
+  const SANDBOX = 'Your settings file has a wrong value, in ~/Ladoa/settings/pi.json: sandbox should be true or false. I won\'t act on requests until it\'s fixed. Mission Control → Settings → Files shows all of it.'; // round 4, E6 (BROKEN 19)
   await waitFor(() => said(from).includes(SANDBOX), 5000, 'the line after the save');
   const watchMs = page(from).find((m) => m.kind === 'say' && m.text === SANDBOX).at - t1;
   await activity.settled();

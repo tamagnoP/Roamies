@@ -60,7 +60,7 @@ const fx = {
   privateMode: false, privateItems: { todos: 1, notes: 0 }, privateShown: null,
   masking: { setting: true, groups: maskGroups({ people: ['Alice Example', 'Bob Example'], organisations: ['Acme Example'], projects: [] }) }, sandbox: true,
   facts: [{ id: 'f1', text: 'Figures go out as PDF' }], vault: '~/Documents/vault', dailyNote: 'Daily/2026-11-27',
-  pi: { busy: false, today: [{ at: at(13, 20), task: 'Tidy the imports', mode: 'edit', status: 'done · 41 s' }], undo: { when: '13:20', command: 'git -C "/Users/x/p" restore --source=refs/roamies/2026-11-27_132000 --worktree -- .' }, project: '~/Projects/seg', projects: 3, readOnly: 2, maxMinutes: 60, docker: false, sandbox: true },
+  pi: { busy: false, today: [{ at: at(13, 20), task: 'Tidy the imports', mode: 'edit', status: 'done · 41 s' }], undo: { when: '13:20', command: 'git -C "/Users/x/p" restore --source=refs/ladoa/2026-11-27_132000 --worktree -- .' }, project: '~/Projects/seg', projects: 3, readOnly: 2, maxMinutes: 60, docker: false, sandbox: true },
   guards: { lastSnapshot: 'today, 13:20', neverLook: 6, neverLookNames: ['1Password', 'Messages'], answerWindow: 10 },
   tools: toolsSnapshot({ sizes: new Map([['open', 400], ['show_day', 800]]), toolUse: { open: { model: 2, code: 0, last: '2026-11-27' } }, wordings: [] }),
   settingsProblem: null, missing: ['mask', 'limits.findMatches'], settings: { rows: [['Working day', '09:00 to 18:00', true]] }, keys: [['Talk', 'hold ⌃⌥']], build: '0.1.34',
@@ -277,8 +277,8 @@ const quiet = { ...fx, approval: null, pending: [], selfCheck: { at: now, proble
 }
 // Footprint: Jarvis's memory by part, from the shell's reading; the reference figures at rest (the owner, 2026-12-07)
 {
-  const reading = { processes: [{ pid: 10, parent: 1, name: 'roamies', mb: 91 }, { pid: 11, parent: 10, name: 'node', mb: 135 }, { pid: 12, parent: 11, name: 'claude', mb: 127 }, { pid: 13, parent: 12, name: 'node', mb: 3 },
-    { pid: 14, parent: 10, name: 'roamies-voice', mb: 34 }, { pid: 15, parent: 11, name: 'Python', mb: 375 }, { pid: 16, parent: 11, name: 'Python', mb: 2900 }, { pid: 17, parent: 11, name: 'sh', mb: 1 }, { pid: 18, parent: 17, name: 'pi', mb: 60 }, { pid: 19, parent: 10, name: 'roamies-hands', mb: 12 }],
+  const reading = { processes: [{ pid: 10, parent: 1, name: 'ladoa', mb: 91 }, { pid: 11, parent: 10, name: 'node', mb: 135 }, { pid: 12, parent: 11, name: 'claude', mb: 127 }, { pid: 13, parent: 12, name: 'node', mb: 3 },
+    { pid: 14, parent: 10, name: 'ladoa-voice', mb: 34 }, { pid: 15, parent: 11, name: 'Python', mb: 375 }, { pid: 16, parent: 11, name: 'Python', mb: 2900 }, { pid: 17, parent: 11, name: 'sh', mb: 1 }, { pid: 18, parent: 17, name: 'pi', mb: 60 }, { pid: 19, parent: 10, name: 'ladoa-hands', mb: 12 }],
     webkit: [{ pid: 30, name: 'com.apple.WebKit.WebContent', mb: 70 }, { pid: 31, name: 'com.apple.WebKit.Networking', mb: 9 }] };
   const f = footprint(reading, { sidecar: 11, kokoro: 15, modelServer: 16 });
   assert.deepEqual(f.parts.map((p) => [p.id, p.mb]), [['shell', 91], ['sidecar', 135], ['claude', 130], ['hearing', 34], ['voice', 375], ['model', 2900], ['web', 79], ['other', 73]], 'each process in the part of its nearest known parent');
@@ -292,15 +292,15 @@ const quiet = { ...fx, approval: null, pending: [], selfCheck: { at: now, proble
   const loadedNow = { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 }, local: { ...fx.local, own: true, running: true }, localName: 'Gemma 4 E4B' };
   assert.equal(buildPage('now', loadedNow).now.tiles[2].sub, 'of which Gemma 4 E4B 2,900 MB · shell 91 · sidecar 135 · the claude program 130');
   assert.equal(nowFootprint(footprint(reading, { sidecar: 11 }), true), '3,817 MB', 'no part known for the server: the total alone');
-  assert.doesNotMatch(buildPage('now', { ...loadedNow, local: { ...fx.local, own: false, running: true } }).now.tiles[2].sub, /of which/, 'a server Roamies didn\'t start isn\'t its part'); assert.deepEqual(now2.now.tiles[2].link, { label: 'By part →', page: 'systems', tab: 'mac' });
+  assert.doesNotMatch(buildPage('now', { ...loadedNow, local: { ...fx.local, own: false, running: true } }).now.tiles[2].sub, /of which/, 'a server Ladoa didn\'t start isn\'t its part'); assert.deepEqual(now2.now.tiles[2].link, { label: 'By part →', page: 'systems', tab: 'mac' });
   const mac = buildPage('systems', { ...fx, reading, roles: { sidecar: 11, kokoro: 15, modelServer: 16 }, local: { ...fx.local, running: true, draft: true, sleepAfter: 10 } }, 'mac');
   const fp = mac.columns[0][0];
   assert.equal(fp.title, 'Footprint · 3,817 MB'); assert.deepEqual(fp.rows.map((r) => r.k), ['Shell', 'Sidecar', 'The claude program', 'Hearing helper', 'Voice helper', "The local model's server", "The pages' web content", 'Other programs it started']);
   assert.match(fp.note, /can't tell one window's share from another's/, 'said so: the web content is the app\'s, not one page\'s');
   assert.match(fp.note, /Measured by the shell from macOS.*Nothing leaves this Mac\.$/);
-  assert.equal(mac.columns[0][1].title, "The local model's server · loaded"); assert.match(mac.columns[0][1].note, /^Loaded: its memory holds the model's weights \(Gemma 4 E4B, 4-bit\), its drafter when the drafter's files are here, and the cache of your recent prompts, in memory only, never on disk\. Roamies stops it after 10 minutes without a request/);
+  assert.equal(mac.columns[0][1].title, "The local model's server · loaded"); assert.match(mac.columns[0][1].note, /^Loaded: its memory holds the model's weights \(Gemma 4 E4B, 4-bit\), its drafter when the drafter's files are here, and the cache of your recent prompts, in memory only, never on disk\. Ladoa stops it after 10 minutes without a request/);
   assert.equal(buildPage('systems', fx, 'mac').columns[0].length, 1, 'no note while it isn\'t loaded');
-  assert.match(loadedNote({ model: 'e4b', sleepAfter: 0 }), /It runs until Roamies quits/);
+  assert.match(loadedNote({ model: 'e4b', sleepAfter: 0 }), /It runs until Ladoa quits/);
   assert.match(JSON.stringify(buildPage('systems', { ...fx, reading: { processes: [], webkit: [] } }, 'mac')), /not measured: the shell reads memory on macOS only/);
   for (const bad of ['measure_memory', 'send(']) assert.ok(!src.includes(bad), 'Footprint asks for nothing: it reads what the sidecar was given');
 }
@@ -364,19 +364,19 @@ for (const t of TABS.settings) assert.doesNotMatch(JSON.stringify(buildPage('set
 { const f = buildPage('settings', { ...fx, settingsProblem: 'settings/privacy.json has a mistake on line 3, column 7.' }, 'files'); assert.equal(f.columns[0][0].title, "A file can't be used"); assert.match(f.columns[0][0].note, /line 3, column 7/); assert.deepEqual([f.tabs[0].badge, f.tabs[0].tone, f.nav[4].count], ['1 problem', 'amber', 1]); }
 // Round 3, item 4 (rule 7): one row per settings file, with Open (or its defaults when it isn't there); before the move, the command.
 { const files = ['voice-and-persona', 'listening', 'day', 'privacy', 'pi', 'models', 'limits', 'measuring'].map((key, i) => ({ key, about: 'what it covers', state: i ? 'in use' : 'not there: its settings take their defaults', there: i > 0, problem: false }));
-  const f = buildPage('settings', { ...fx, settingsFiles: files, settingsDir: '~/Roamies/settings' }, 'files'), box = f.columns[0].find((b) => b.title === 'Your settings files');
+  const f = buildPage('settings', { ...fx, settingsFiles: files, settingsDir: '~/Ladoa/settings' }, 'files'), box = f.columns[0].find((b) => b.title === 'Your settings files');
   assert.equal(box.items.length, 8); assert.deepEqual(box.items[0].actions[0], { act: 'open', label: 'Open its defaults', id: 'reference-voice-and-persona' }); assert.deepEqual(box.items[5].actions[0], { act: 'open', label: 'Open', id: 'settings-models' });
   assert.equal(box.items[5].text, 'models.json'); assert.match(box.note, /never writes one/);
   assert.deepEqual(f.columns[0].find((b) => b.title === 'The defaults').actions, [{ act: 'open', label: 'Open the defaults', id: 'reference' }]);
-  const u = buildPage('settings', { ...fx, unmoved: true, settingsProblem: 'Your Roamies files are still in ~/Documents/roamies-pi.', moveCommand: 'node move-to-root.mjs --dry-run' }, 'files').columns[0][0];
-  assert.equal(u.title, 'Before the move'); assert.match(u.note, /Quit Roamies, then in Terminal: node move-to-root\.mjs --dry-run$/); }
+  const u = buildPage('settings', { ...fx, unmoved: true, settingsProblem: 'Your Ladoa files are still in ~/Documents/roamies-pi.', moveCommand: 'node move-to-root.mjs --dry-run' }, 'files').columns[0][0];
+  assert.equal(u.title, 'Before the move'); assert.match(u.note, /Quit Ladoa, then in Terminal: node move-to-root\.mjs --dry-run$/); }
 { const { OWN_FILES } = await import('../safety.mjs'); assert.deepEqual([...OPENABLE].sort(), Object.keys(OWN_FILES).sort(), 'the page offers what safety.mjs allows, no more'); }
 assert.deepEqual(maskGroups({ people: ['a'], organisations: [], other: ['b', 'c'], junk: ['x'] }), { people: 1, other: 2 }); assert.deepEqual(maskGroups(null), {});
 
 // ---- 4. the sidecar's side
 assert.match(side, /else if \(m\.type === 'mission_act'\) \{ if \(missionOn\) missionAct\(m\)/, 'controls only while it is open');
 assert.match(side, /if \(!ACTS\.includes\(a\)\) return;/, 'only the known controls');
-assert.match(side, /else if \(a === 'open' && OPENABLE\.includes\(id\)\) missionOpenFile\(id\);/, 'opens Roamies\' own files, by name');
+assert.match(side, /else if \(a === 'open' && OPENABLE\.includes\(id\)\) missionOpenFile\(id\);/, 'opens Ladoa\'s own files, by name');
 assert.match(side, /else if \(a === 'fact_forget'\) \{ if \(m\.confirmed === true && id\) \{ const was = oldDue\(\); await forgetFact\(id\);/, 'Forget after the yes');
 assert.match(side, /if \(a === 'stand_down'\) standDownNow\('mission'\);/, 'the same as the phrase');
 assert.match(side, /else if \(a === 'pi_stop'\) \{ if \(pi\.busy\(\)\) pi\.stop\(\); \}/);
@@ -396,18 +396,18 @@ const page = fs.readFileSync(path.join(sidecar, '..', '..', 'mission', 'mission.
 assert.doesNotMatch(page, /innerHTML|outerHTML|insertAdjacentHTML|fetch\(|XMLHttpRequest|WebSocket|eval\(/);
 assert.match(html, /connect-src ipc: http:\/\/ipc\.localhost; font-src 'self'">/, 'the page may reach only the shell; its fonts are its own files (the new look)');
 assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in the page');
-// ---- 5. Roamies' own screenshots leave the Mission Control window out (the owner, 2026-11-28 12:06)
+// ---- 5. Ladoa's own screenshots leave the Mission Control window out (the owner, 2026-11-28 12:06)
 {
   const shell = path.join(sidecar, '..', 'src-tauri');
   const shot = fs.readFileSync(path.join(shell, 'shared', 'shot.swift'), 'utf8'), ink = fs.readFileSync(path.join(shell, 'voice', 'ink.swift'), 'utf8'), hands = fs.readFileSync(path.join(shell, 'hands', 'main.swift'), 'utf8');
-  assert.match(shot, /NSRunningApplication\(processIdentifier: pid\)\?\.bundleIdentifier == "com\.kenkai\.roamies"/, 'the app\'s own windows count as Roamies\'');
+  assert.match(shot, /NSRunningApplication\(processIdentifier: pid\)\?\.bundleIdentifier == "io\.github\.tamagnop\.ladoa"/, 'the app\'s own windows count as Ladoa\'s');
   assert.match(shot, /excludingApplications: content\.applications\.filter \{ isOurs\(\$0\.processID\) \}/, 'and every one of them is left out');
   // The keep list (windows shown in spite of that): only the pen's own panel, in one place.
   const keeps = [shot, ink, hands].flatMap((t) => [...t.matchAll(/keep: \[([^\]]*)\]/g)].map((m) => m[1]));
   assert.deepEqual(keeps, ['CGWindowID', 'CGWindowID', 'pen'], 'two parameter types (empty by default), and one keep list filled: [pen]');
   assert.equal((shot.match(/keep: \[CGWindowID\] = \[\]/g) ?? []).length, 2, 'empty unless a caller fills it');
   assert.match(ink, /let pen = CGWindowID\(panel\.windowNumber\)/, 'pen is the ink panel itself'); assert.equal((ink.match(/\blet pen\b/g) ?? []).length, 1);
-  assert.match(hands, /NSRunningApplication\(processIdentifier: pid\)\?\.bundleIdentifier == "com\.kenkai\.roamies"/, 'the hands helper\'s window list leaves Roamies\' windows out');
+  assert.match(hands, /NSRunningApplication\(processIdentifier: pid\)\?\.bundleIdentifier == "io\.github\.tamagnop\.ladoa"/, 'the hands helper\'s window list leaves Ladoa\'s windows out');
   assert.match(fs.readFileSync(path.join(shell, 'src', 'mission.rs'), 'utf8'), /pub\(crate\) const LABEL: &str = "mission";/);
 }
 // ---- 6. missionControl.hideFromSharing (the owner, 17:53): on by default, protecting, and claimed nowhere yet
@@ -510,7 +510,7 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
   assert.match(wave, /private let instrumentAccent = CGColor\(srgbRed: 0x62 \/ 255, green: 0xD5 \/ 255, blue: 0xF8 \/ 255, alpha: 1\)/);
   assert.match(wave, /pill\.fillColor = ground\n\s+pill\.strokeColor = instrumentAccent/); assert.match(wave, /b\.backgroundColor = instrumentAccent/);
   assert.doesNotMatch(wave, /0x78 \/ 255|0x4f \/ 255|shadowOpacity|pixelPill/, 'the old green, its glow and the pixel corners are gone');
-  // Mission Control's new look (2026-12-09) has its own colours; the pill keeps the orb's (showcase/roamies).
+  // Mission Control's new look (2026-12-09) has its own colours; the pill keeps the orb's (showcase/ladoa).
 }
 // The page: a null is never written into it as the word "null" (C: the Overview showed "null" under its heading)
 assert.doesNotMatch(page, /replaceChildren\((?!\.\.\.\[[^;]*\]\.filter\(Boolean\)\)|\.\.\.page\.nav|\.\.\.parts\)|\.\.\.tabs\.map|\.\.\.\(h\.standDown \? \[)/, 'replaceChildren is given no null');

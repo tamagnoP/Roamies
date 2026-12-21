@@ -556,7 +556,7 @@ export function checkSentence(raw, d, { pairs = new Set(), limits = {} } = {}) {
   return { text: t, ok: true, why: '', cut };
 }
 
-/** Code's own line for each event the text leaves out (all of them when text is ''). own: Roamies speaks of pi's work
+/** Code's own line for each event the text leaves out (all of them when text is ''). own: Ladoa speaks of pi's work
  *  as its own. → [line] */
 export function codeLines(toTell, text = '', { own = true, max = 3 } = {}) {
   const lines = [];

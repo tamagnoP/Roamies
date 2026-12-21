@@ -3,7 +3,7 @@
 // The sidecar sends a heartbeat every 5 s (sidecar/watchdog.mjs): {"type":"alive","within":<limits.watchdogSeconds>,
 // "doing":{...}}, and {"holdFor":<seconds>} before work that blocks its loop on purpose. Every line it sends counts as
 // alive. A sidecar that has sent nothing for `within` seconds (plus a hold, once) is frozen: a line goes in
-// ~/Roamies/records/sidecar.log, what is known is kept in ~/Roamies/records/stuck/<time>/, and after 3 s it is ended (SIGTERM, then
+// ~/Ladoa/records/sidecar.log, what is known is kept in ~/Ladoa/records/stuck/<time>/, and after 3 s it is ended (SIGTERM, then
 // SIGKILL after 3 s more). The restart that exists for a crash then starts a new one (sidecar.rs), which is told why.
 // Only time the Mac is awake counts (Instant doesn't run during sleep), with 120 s of grace after a start and 30 s
 // after a wake. 0 is off. The shell never reads the settings files: the sidecar sends the value.
@@ -137,16 +137,16 @@ pub(crate) fn end(child: &Arc<Mutex<Child>>, before_kill: Duration) {
     }
 }
 
-/// Round 3, item 4: the one root, ~/Roamies (ROAMIES_ROOT in debug builds, as the sidecar's paths.mjs has it).
+/// Round 3, item 4: the one root, ~/Ladoa (LADOA_ROOT in debug builds, as the sidecar's paths.mjs has it).
 pub(crate) fn root_dir() -> Option<PathBuf> {
     #[cfg(debug_assertions)]
-    if let Some(d) = std::env::var_os("ROAMIES_ROOT") {
+    if let Some(d) = std::env::var_os("LADOA_ROOT") {
         return Some(PathBuf::from(d));
     }
     std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(|h| PathBuf::from(h).join(ROOT_NAME))
 }
 /// The root's folder name (paths.mjs ROOT_NAME).
-pub(crate) const ROOT_NAME: &str = "Roamies";
+pub(crate) const ROOT_NAME: &str = "Ladoa";
 /// Where the records are: the activity log (activity/), the two logs the shell writes, and stuck/. Made (the root
 /// owner-only, 0700) when missing.
 pub(crate) fn data_dir() -> Option<PathBuf> {
@@ -279,7 +279,7 @@ mod tests {
 
     #[test]
     fn what_is_kept() {
-        let root = std::env::temp_dir().join(format!("roamies-watchdog-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("ladoa-watchdog-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let data = root.join("records");
         std::fs::create_dir_all(data.join("activity")).unwrap();

@@ -93,7 +93,7 @@ assert.deepEqual([...contentWords("The owner's grant was submitted on 23 Novembe
 const T = { self: 'Jarvis', tools: ['ask_pi', 'open_mission_control', 'open', 'draw', 'item_dealt_with'] };
 for (const t of [
   'The owner asked ask_pi to list the files.', 'The owner is testing Jarvis.', 'The owner tested the voice of Jarvis today.',
-  'The owner tried out Mission Control.', 'The owner is debugging Roamies.', 'The owner found a bug in the app.',
+  'The owner tried out Mission Control.', 'The owner is debugging Ladoa.', 'The owner found a bug in the app.',
   'The owner is trying out pi on a small project.', 'The owner ran a trial of the assistant.', 'The owner checked item_dealt_with.',
 ]) assert.ok(aboutTesting(t, T), `${t}: about testing`);
 for (const t of [
@@ -162,9 +162,9 @@ assert.ok(FORGET_WORDS.every((w) => w === w.toLowerCase() && !/['’]/.test(w)))
 // ---- the store: set aside, never deleted by code
 {
   const data = fs.mkdtempSync(path.join(TMP, 'facts-store-'));
-  process.env.ROAMIES_ROOT = data;
+  process.env.LADOA_ROOT = data;
   const S = await import(`../store.mjs?facts-${Date.now()}`);
-  delete process.env.ROAMIES_ROOT;
+  delete process.env.LADOA_ROOT;
   const a = await S.addFact('The grant is due Nov 23.', { until: Date.now() - 1, dateText: '23 November' });
   const b = await S.addFact('The owner must finish the slides.', { todo: 'c1' });
   const c = await S.addFact('The owner prefers short replies.');
@@ -299,7 +299,7 @@ assert.match(mission, /'fact_forget', 'fact_keep'/);
 assert.match(mission, /Old facts: keep or forget\?/);
 assert.doesNotMatch(side, /oldFacts[^\n]*(?:unasked|voiceLine|say\()/, 'Q20: the list is shown only');
 const claude = fs.readFileSync(new URL('../../../../CLAUDE.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-assert.ok(claude.includes("Four controls are their own. Keep, on the monthly list of old facts, marks a fact kept so it isn't listed again for 90 days; it sends nothing, makes no request and writes only Roamies' memory file (the owner, 2026-11-30). Forget, on a wording Jarvis learned (Settings → Keys and wordings), takes that wording out of `state.json` after the page's confirmation; it sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30)."), 'Q3 and item 5\'s Q5: guarantee 11\'s two controls, word for word (the owner, 2026-12-01; the page\'s name from round 3, item 6\'s answer 8)');
+assert.ok(claude.includes("Four controls are their own. Keep, on the monthly list of old facts, marks a fact kept so it isn't listed again for 90 days; it sends nothing, makes no request and writes only Ladoa's memory file (the owner, 2026-11-30). Forget, on a wording Jarvis learned (Settings → Keys and wordings), takes that wording out of `state.json` after the page's confirmation; it sends nothing, makes no request and writes only `state.json` (the owner, 2026-11-30)."), 'Q3 and item 5\'s Q5: guarantee 11\'s two controls, word for word (the owner, 2026-12-01; the page\'s name from round 3, item 6\'s answer 8)');
 assert.doesNotMatch(claude, /One control is its own/, 'the two sentences are merged, not both kept');
 // round 3, item 3, step 1 (the owner's yes of 2026-12-06 to the plan's section E): the chooser, the third, word for word
 assert.ok(claude.includes("The chooser, under Systems → Models (feature 48): it sets which of the models listed in `settings/models.json` (`models.choices`) answers, and its thinking level (off, low, medium or high, up to `models.thinkingCeiling`), as the menu does; it writes only `state.json`, sends nothing and makes no request, and a model not listed there can't be chosen"), 'guarantee 11, the chooser');
@@ -308,14 +308,14 @@ assert.doesNotMatch(claude, /(?:Two|Three) controls are their own/);
 // Round 3, item 3, step 4: guarantees 1 and 12 with Venice, word for word as the owner approved them (2026-12-06, section E
 // of the plan; put in with step 4, 2026-12-08)
 // Round 3, item 4 (the owner, 2026-12-07, answer 9): guarantees 2, 7 and 11 with the one root, word for word.
-assert.ok(claude.includes("Roamies keeps the previous version of each note it changes in its own folder, `~/Roamies/note-versions`, outside the vault, and never deletes it. It writes its own files only in its one folder, `~/Roamies` (`state`, `memory`, `conversations`, `records`, `pi` with the hand-off records and `pending.txt`, `reference`, and those versions), and, for a hand-off that can edit, a folder in the temporary folder made for it and removed after it (pi's extension and its record). Questions nobody answered are kept in `state/state.json` under `pending`, never in the vault. It never writes a file in `~/Roamies/settings`, and never reads `reference`."), 'guarantee 2, the files it writes');
+assert.ok(claude.includes("Ladoa keeps the previous version of each note it changes in its own folder, `~/Ladoa/note-versions`, outside the vault, and never deletes it. It writes its own files only in its one folder, `~/Ladoa` (`state`, `memory`, `conversations`, `records`, `pi` with the hand-off records and `pending.txt`, `reference`, and those versions), and, for a hand-off that can edit, a folder in the temporary folder made for it and removed after it (pi's extension and its record). Questions nobody answered are kept in `state/state.json` under `pending`, never in the vault. It never writes a file in `~/Ladoa/settings`, and never reads `reference`."), 'guarantee 2, the files it writes');
 assert.ok(claude.includes("the Python named in `settings/voice-and-persona.json` (`kokoro.python`)"), 'guarantee 2, the Python');
-assert.ok(claude.includes("7. **pi is never started in `~/Roamies` or in any folder inside it but `~/Roamies/pi/workspace`**, or in any folder containing `~/Roamies`."), 'guarantee 7');
+assert.ok(claude.includes("7. **pi is never started in `~/Ladoa` or in any folder inside it but `~/Ladoa/pi/workspace`**, or in any folder containing `~/Ladoa`."), 'guarantee 7');
 assert.ok(claude.includes("1. **Nothing leaves the Mac except the conversation with the AI provider on that list that is answering (guarantee 12), and, while `venice.use` is true, Venice's list of models, read with the key to check that the chosen model is private.**"), 'guarantee 1, with Venice');
-assert.ok(claude.includes("12. **Roamies talks only to the AI providers on the fixed list in `providers.mjs` (`ALLOWED`: Anthropic, and Venice.ai while `venice.use` is true) and to the local model.**"), 'guarantee 12, its first sentence');
+assert.ok(claude.includes("12. **Ladoa talks only to the AI providers on the fixed list in `providers.mjs` (`ALLOWED`: Anthropic, and Venice.ai while `venice.use` is true) and to the local model.**"), 'guarantee 12, its first sentence');
 assert.ok(claude.includes("Venice (feature 46) is reached by an API key only, at `https://api.venice.ai`, and only at `/api/v1/models` and `/api/v1/chat/completions`. The key is typed into a box the model never sees and kept in the macOS Keychain; it is never in a settings file, a log, the ledger, or a request other than Venice's. Only a model that Venice's own list marks private (`model_spec.privacy`) is used, checked before every request against a list read within the day; when that can't be checked, nothing is sent. Venice answers only when one of its models is the one chosen, never in place of another provider that failed, and never a request marked private, which goes to the local model alone."), 'guarantee 12, Venice');
 assert.ok(claude.includes("Anthropic's API address, Venice's API address only while `venice.use` is true, and 127.0.0.1"), 'guarantee 12, the network guard\'s list');
-assert.ok(claude.includes("what Venice does with a request on its own servers: \"private\" is Venice's statement, which Roamies reads but can't check."), 'guarantee 12, not covered');
+assert.ok(claude.includes("what Venice does with a request on its own servers: \"private\" is Venice's statement, which Ladoa reads but can't check."), 'guarantee 12, not covered');
 assert.ok(claude.includes("(the owner, 2026-11-30). Forget, on a shape Jarvis learned (the same tab), takes that shape out of `shapes.json` after the page's confirmation; it sends nothing, makes no request and writes only `shapes.json`. The chooser,"), 'guarantee 11, Forget on a shape');
 // ---- the owner, 2026-12-02 (the end-to-end pass, memory check 5): the memory pass kept "The owner is working on a grant
 // and gives talks at an institute." from "my talk at the institute is next Tuesday, and the grant is due on Friday",

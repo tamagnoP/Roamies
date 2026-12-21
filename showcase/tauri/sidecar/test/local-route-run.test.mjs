@@ -3,7 +3,7 @@
 // the shell and the page played by this test. Run: npm run test:all. Nothing leaves the Mac; clock-driven settings are
 // off (LESSONS.md).
 //   - A wording he taught works offline: by the learned wording, no request to the local model.
-//   - open naming Mission Control: Roamies' own window opens; no yes/no bubble, and macOS's is never opened.
+//   - open naming Mission Control: Ladoa's own window opens; no yes/no bubble, and macOS's is never opened.
 //   - A reply with no change asked or claimed ("the mission went well") stands, tagged "local".
 //   - A claim only the app can make, with no tool ("Mission Control is open"): replaced by its own line.
 import assert from 'node:assert/strict';
@@ -25,7 +25,7 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'local-route-
 const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin'), opened = path.join(tmp, 'opened.txt');
 fs.mkdirSync(tmp); fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, 'open'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${opened}'\n`, { mode: 0o755 });
-const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const local = await startFakeLocal();
 const P = runPlaces(home), dir = P.state, sideDir = P.records;
 fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(P.piRecords, { recursive: true });
@@ -78,12 +78,12 @@ try {
   assert.equal(local.requests.length, 0, 'no request');
   assert.equal(state().wordings[0].used, 1);
 
-  // ---- open naming Mission Control: Roamies' own window, no yes/no, macOS's never opened
+  // ---- open naming Mission Control: Ladoa's own window, no yes/no, macOS's never opened
   local.answers.push({ calls: [['open', { app: 'Mission Control' }]] });
   from = await typed('and bring up mission control');
   await waitFor(() => local.requests.length === 1, 15_000, 'the local model asked');
   assert.ok(!local.requests[0].tools.some((t) => t.function.name === 'open_mission_control'), 'the action tools are not on the local route (turn 3, measured)');
-  await waitFor(() => shell(from, 'mission_show').length === 1, 15_000, 'Roamies\' Mission Control');
+  await waitFor(() => shell(from, 'mission_show').length === 1, 15_000, 'Ladoa\'s Mission Control');
   await activity.settled();
   assert.ok(!asks(from).some((m) => /^Open /.test(m.placeholder ?? '')), 'no "Open Mission Control?" bubble');
   assert.ok(!fs.existsSync(opened), 'the open command never ran');

@@ -1,5 +1,5 @@
 // Local-only build: the settings files belong to the owner. Round 3, item 4 (answer 2): they are 8 files in
-// ~/Roamies/settings, and Roamies never writes one, not even the first time (a missing file means its defaults). Every
+// ~/Ladoa/settings, and Ladoa never writes one, not even the first time (a missing file means its defaults). Every
 // way node:fs can change a file is watched here while each part of pi.mjs, notes.mjs and guard.mjs that reads the
 // settings is run; any touch of a file in the settings folder fails the test. The source is also checked for a write
 // aimed at a settings file.
@@ -10,7 +10,7 @@ import path from 'node:path';
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'settings-home-')));
-const dir = path.join(home, 'Roamies', 'state'), file = settingsFileOf(home, 'pi'), dayFile = settingsFileOf(home, 'day'), settingsDir = placesIn(home).settings;
+const dir = path.join(home, 'Ladoa', 'state'), file = settingsFileOf(home, 'pi'), dayFile = settingsFileOf(home, 'day'), settingsDir = placesIn(home).settings;
 
 // ---- the watch: every fs call that can create, change, move or remove a file, sync, callback and promise
 const touched = [];
@@ -64,7 +64,7 @@ out({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text
 `, { mode: 0o755 });
 process.env.PATH = `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH}`;
 const cells = path.join(home, 'Documents', 'cells'); fs.mkdirSync(cells, { recursive: true });
-const owners = `{\n\n   "project":"~/Roamies/pi/workspace",  "projects": ["~/Roamies/pi/workspace","~/Documents/cells"],\n "pi": ${JSON.stringify(fakePi)}, "autoSendReadOnly": 0, "progressSeconds": 0.02,\n "mine": [1,  2]\n}`;
+const owners = `{\n\n   "project":"~/Ladoa/pi/workspace",  "projects": ["~/Ladoa/pi/workspace","~/Documents/cells"],\n "pi": ${JSON.stringify(fakePi)}, "autoSendReadOnly": 0, "progressSeconds": 0.02,\n "mine": [1,  2]\n}`;
 const ownersDay = '{ "briefings": { "morning": "09:00",   "evening": "18:30" } }';
 touched.length = 0; // the test standing in for the owner
 fs.writeFileSync(file, owners); fs.writeFileSync(dayFile, ownersDay);
@@ -106,8 +106,8 @@ assert.equal(fs.readFileSync(file, 'utf8'), owners, 'byte for byte as the owner 
 const stat1 = fs.statSync(file);
 assert.equal(stat1.mtimeMs, stat0.mtimeMs); assert.equal(stat1.ino, stat0.ino, 'not replaced by a new file either');
 const kept = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-assert.equal(kept.project, '~/Roamies/pi/workspace', 'the chosen project is in state.json');
-assert.equal(kept.projectWas, '~/Roamies/pi/workspace', 'with "project" as the settings file had it at the switch');
+assert.equal(kept.project, '~/Ladoa/pi/workspace', 'the chosen project is in state.json');
+assert.equal(kept.projectWas, '~/Ladoa/pi/workspace', 'with "project" as the settings file had it at the switch');
 assert.ok(kept.briefings.morning && kept.briefings.evening, 'beside the briefing state, which a switch leaves alone');
 
 // ---- a broken or missing-key file is reported or defaulted, not repaired

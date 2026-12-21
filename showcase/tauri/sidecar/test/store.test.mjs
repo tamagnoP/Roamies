@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'roamies-store-test-'));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ladoa-store-test-'));
 process.env.HOME = TMP; process.env.USERPROFILE = TMP;
 const STORE = new URL('../store.mjs', import.meta.url).href;
 process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
 const S = await import(STORE);
-const dir = S.DIR, CONV = path.join(TMP, 'Roamies', 'conversations'); // round 3, item 4: memory/ and conversations/
+const dir = S.DIR, CONV = path.join(TMP, 'Ladoa', 'conversations'); // round 3, item 4: memory/ and conversations/
 assert.ok(dir.startsWith(TMP), 'store must live under the test HOME: ' + dir);
 assert.ok(dir.startsWith(process.env.HOME), 'store must live under the test HOME: ' + dir);
 
@@ -208,14 +208,14 @@ console.log('store tests: all passed');
   const fsx = await import('node:fs');
   const os2 = await import('node:os');
   const path2 = await import('node:path');
-  const dir = fsx.mkdtempSync(path2.join(os2.tmpdir(), 'roamies-flush-'));
+  const dir = fsx.mkdtempSync(path2.join(os2.tmpdir(), 'ladoa-flush-'));
   const store = new URL('../store.mjs', import.meta.url).href;
   // Queue a big save, then exit the way the sidecar does on close: after flushWrites.
   const code = `const S = await import(${JSON.stringify(store)});
     const s = S.newSession('p', 'm'); s.messages = Array.from({ length: 4000 }, (_, i) => ({ role: 'user', content: 'message ' + i }));
     S.saveSession(s); S.writeJson(${JSON.stringify(path2.join(dir, 'x.json'))}, { ok: 1 });
     await S.flushWrites(); process.exit(0);`;
-  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, ROAMIES_ROOT: dir } });
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, LADOA_ROOT: dir } });
   assert.equal(r.status, 0, String(r.stderr));
   const saved = fsx.readdirSync(path2.join(dir, 'conversations'));
   assert.equal(saved.length, 1, 'session saved before exit');
@@ -278,7 +278,7 @@ console.log('store tests: all passed');
 {
   const S8 = await import('../store.mjs?fold');
   assert.equal(S8.compactTrigger(100_000, undefined), 75_000, '75 % of the request budget');
-  assert.equal(S8.compactTrigger(100_000, '3000'), 3000, 'ROAMIES_COMPACT_AT overrides');
+  assert.equal(S8.compactTrigger(100_000, '3000'), 3000, 'LADOA_COMPACT_AT overrides');
   // Local-only build (feature 24): limits.historyTokens is the fold point when it is the lower of the two.
   assert.equal(S8.compactTrigger(120_000, undefined, 40_000), 40_000, 'the setting');
   assert.equal(S8.compactTrigger(40_000, undefined, 40_000), 30_000, 'never later than 75 % of the request budget');
@@ -354,10 +354,10 @@ console.log('store tests: all passed');
 // A memory.json written by a newer app (version 2) is never overwritten by this one.
 {
   const data = fs.mkdtempSync(path.join(TMP, 'newer-'));
-  const prev = process.env.ROAMIES_ROOT;
-  process.env.ROAMIES_ROOT = data;
+  const prev = process.env.LADOA_ROOT;
+  process.env.LADOA_ROOT = data;
   const N = await import(STORE + '?newer');
-  if (prev === undefined) delete process.env.ROAMIES_ROOT; else process.env.ROAMIES_ROOT = prev;
+  if (prev === undefined) delete process.env.LADOA_ROOT; else process.env.LADOA_ROOT = prev;
   const mem = path.join(N.DIR, 'memory.json');
   fs.mkdirSync(N.DIR, { recursive: true });
   const newer = JSON.stringify({ version: 2, things: ['from the future'] });

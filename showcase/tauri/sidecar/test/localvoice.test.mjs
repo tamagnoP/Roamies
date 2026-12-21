@@ -101,7 +101,7 @@ assert.equal(spoken('[break]'), '');
 }
 assert.throws(() => wavPcm(Buffer.from('not a wav file at all')), /no audio/);
 // No temp audio left behind.
-const left = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('roamies-voice-')).flatMap((n) => fs.readdirSync(path.join(os.tmpdir(), n)));
+const left = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('ladoa-voice-')).flatMap((n) => fs.readdirSync(path.join(os.tmpdir(), n)));
 assert.deepEqual(left, []);
 
 { // the speaker, with its defaults, is the local voice: on once enabled, and a reply plays through it

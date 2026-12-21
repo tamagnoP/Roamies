@@ -7,7 +7,7 @@ import path from 'node:path';
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const here = path.dirname(new URL(import.meta.url).pathname);
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'roamies-switches-'));
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ladoa-switches-'));
 process.env.HOME = home;
 const { MOVED, REFUSED_GUIDE, REFUSED_MENU, SHORTCUT_KEYS, STRICT, applied, appliedKeys, menuHad, movedLine, shortcutsLine, spokenFor, undecided } = await import('../switches.mjs');
 const { PROTECTING, SHORTCUTS, SHOULD, codeReference, loadSettings, settingsDefaults } = await import('../pi.mjs');

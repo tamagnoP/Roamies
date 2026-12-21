@@ -1,12 +1,12 @@
-// Feature 21, part b: pi's Send bubble in the artboard's layout (roamies-design/project/InstrumentSend.dc.html).
+// Feature 21, part b: pi's Send bubble in the artboard's layout (ladoa-design/project/InstrumentSend.dc.html).
 // The same question as before, with the same buttons, keys and spoken answers (host.js's ask): only how it looks
 // changes. A header with "For pi" and the countdown as ten ticks; the question; what the hand-off may do (amber when
 // it can edit) and whether pi is sandboxed; where it works; the prompt in monospace; Send and Don't send; how to
 // answer, or what was just heard. Built from text nodes only. The overlay is click-through, so the host asks
-// Roamie.sendCardHit(x, y) whether the cursor is over it.
-// API: Roamie.sendCard.open(card, { labels, onChoose, timer, near }) → { close, focus, select, set, placeholder, waiting, closed }
+// Ladoa.sendCardHit(x, y) whether the cursor is over it.
+// API: Ladoa.sendCard.open(card, { labels, onChoose, timer, near }) → { close, focus, select, set, placeholder, waiting, closed }
 (() => {
-  const R = window.Roamie;
+  const R = window.Ladoa;
   const css = `
 .sc { --bg: #06090F; --panel: #0B1118; --ink: #F2F7FB; --ink-2: #E3ECF3; --ink-3: #C9D6E0; --ink-4: #B4C2CE; --accent: #62D5F8;
   --amber: #F7C078; --grey: #6B7B88; --tick-off: #3A444D; --line: #39434C; --ease: cubic-bezier(.2, .8, .2, 1);

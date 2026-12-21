@@ -1,4 +1,4 @@
-// Round 4, E3 (the owner's yes of 2026-12-13, guarantee 2): Roamies opens one app by itself — one named in
+// Round 4, E3 (the owner's yes of 2026-12-13, guarantee 2): Ladoa opens one app by itself — one named in
 // settings/apps.json, only to read what is kept in it, in the background, never while stood down or in company,
 // never on a timer, always said. Written before the code.
 import assert from 'node:assert/strict';

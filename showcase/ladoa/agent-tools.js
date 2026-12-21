@@ -2,7 +2,7 @@
 // the orb has no face, hands or sounds, so a tool call only times its tag; the orb shows "thinking" meanwhile. The
 // agent layer runs them via agent.tool().
 (() => {
-  const R = window.Roamie;
+  const R = window.Ladoa;
   const T = (R.agentTools = {});
   const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const thinking = () => ({ mode: 'think' });

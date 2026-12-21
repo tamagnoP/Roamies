@@ -17,7 +17,7 @@ assert.match(tools, /remember_commitment or update_commitment already show on th
 // Regression: every web search opened the card, because web answers always came as points plus sources. A quick fact
 // is just said; the card is only for answers that break down into points.
 assert.match(side, /An answer from the web is said like any other: a quick fact[^\n]*no points and no sources\. Only when the answer is genuinely a list/, 'web answers are spoken unless they are a list');
-const host = readFileSync(fileURLToPath(new URL('../../../roamies/host.js', import.meta.url)), 'utf8');
+const host = readFileSync(fileURLToPath(new URL('../../../ladoa/host.js', import.meta.url)), 'utf8');
 const webCase = host.slice(host.indexOf("if (e.anim.tool === 'web')"), host.indexOf('jobs.push', host.indexOf("if (e.anim.tool === 'web')")));
 assert.ok(webCase && !/panel\(\)\?\.open/.test(webCase), 'a web lookup does not open the card by itself');
 // Regression: "how are you? draw something" drew first and said "I'm doing great" only after it, and the drawing's

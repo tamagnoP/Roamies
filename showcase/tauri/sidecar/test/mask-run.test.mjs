@@ -35,7 +35,7 @@ import { placesIn, readSettings, runPlaces, writeSettings } from './settingsfile
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock();
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mask-run-')));
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_COMPACT_AT: '40' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1', LADOA_COMPACT_AT: '40' };
 let me = os.userInfo().username; try { me = String(execFileSync('id', ['-F'])).trim().split(/\s+/)[0] || me; } catch { /* not macOS */ }
 const WORDS = [me, 'Zorbina Quell', 'Fennick Labs', 'Halyard', 'Quellium'];
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -108,7 +108,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   const s = newSession('anthropic', 'claude-haiku-5-5'), old = ${clock.now()} - 2 * 864e5;
   s.startedAt = old; s.lastActiveAt = old;
   s.messages = [{ role: 'user', content: '[two days ago] Zorbina said the Halyard samples are late.' }, { role: 'assistant', content: [{ type: 'text', text: 'I will remember that Zorbina Quell is waiting on Fennick Labs.' }] }];
-  fs.mkdirSync(path.join(os.homedir(), 'Roamies', 'conversations'), { recursive: true }); fs.writeFileSync(path.join(os.homedir(), 'Roamies', 'conversations', s.id + '.json'), JSON.stringify(s));
+  fs.mkdirSync(path.join(os.homedir(), 'Ladoa', 'conversations'), { recursive: true }); fs.writeFileSync(path.join(os.homedir(), 'Ladoa', 'conversations', s.id + '.json'), JSON.stringify(s));
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
 // The masking list's everyday-words notice, as already given for this list: a start-up notice would hold the briefing
@@ -184,7 +184,7 @@ try {
   assert.ok(fileBody && /~\/Projects\/project 1\/notes\.txt/.test(fileBody.raw) && /Organisation 1 owns the Project 1 term 1 data/.test(fileBody.raw), 'the file\'s path and text went masked');
   assert.match(shown(from), /The file says Fennick Labs owns the Halyard data\./);
 
-  // the fold (ROAMIES_COMPACT_AT is tiny here): asked masked; its summary and facts kept in his words
+  // the fold (LADOA_COMPACT_AT is tiny here): asked masked; its summary and facts kept in his words
   await waitFor((t) => / compacted \{/.test(t), 30_000, 'the fold');
   assert.ok(bodies.some((b) => /You compress the older part/.test(b.raw) && /Person 2/.test(b.raw)), 'the fold was asked with stand-ins');
   const facts = await fileOf(() => fs.readFileSync(P.memoryFile, 'utf8'), 'memory.json').has(/works with Zorbina Quell on Halyard\./, 'the fold\'s fact');

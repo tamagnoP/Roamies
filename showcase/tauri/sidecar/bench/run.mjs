@@ -29,10 +29,10 @@ const model = await startModel({ onRequest: (r) => requests.push({ t: secs(), ..
 const home = `/tmp/lean/home-${name}`;
 fs.rmSync(home, { recursive: true, force: true });
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true });
-fs.mkdirSync(path.join(home, 'Roamies', 'state'), { recursive: true }); // round 3, item 4: the one root
+fs.mkdirSync(path.join(home, 'Ladoa', 'state'), { recursive: true }); // round 3, item 4: the one root
 fs.mkdirSync(path.join(home, '.cache'), { recursive: true });
 fs.symlinkSync(path.join(os.homedir(), '.cache', 'huggingface'), path.join(home, '.cache', 'huggingface'));
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.1.34', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.1.34', LADOA_SP_PORT: '1' };
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
   import { AuthStorage } from '@kenkaiiii/gg-core';
@@ -45,7 +45,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   if (${Number(process.env.KOKORO_SLEEP ?? -1)} >= 0) d.kokoro.sleepAfterMinutes = ${Number(process.env.KOKORO_SLEEP ?? -1)}; // KOKORO_SLEEP=<minutes>: feature 24, the helper sleeps when quiet
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-fs.writeFileSync(path.join(home, 'Roamies', 'state', 'app.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: true, allowActions: false, voice: true, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: mode === 'kokoro' || mode === 'system' ? 'voice' : 'text' }));
+fs.writeFileSync(path.join(home, 'Ladoa', 'state', 'app.json'), JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: true, allowActions: false, voice: true, onboarded: true, onboardStep: 0, filesAsked: true, muteWhileTalking: true, autoListen: false, setupVersion: 2, size: 'default', look: 'jarvis', introDone: true, replies: mode === 'kokoro' || mode === 'system' ? 'voice' : 'text' }));
 
 // ---- the overlay page
 const host = spawn(path.join(here, 'host'), [DIST, ...(PROBE ? [PROBE] : [])], { stdio: ['pipe', 'pipe', 'inherit'] });
@@ -108,7 +108,7 @@ await sleep(mode === 'kokoro' ? 30000 : 12000); // start-up: the page settles, t
 await sample('start');
 // EVERY=<seconds>: a reading on the clock as well as after each reply, so short jumps are seen
 if (process.env.EVERY) setInterval(() => { sample('tick').catch(() => {}); }, Number(process.env.EVERY) * 1000).unref();
-const playing = () => askPage('JSON.stringify(!!(window.Roamie && Roamie.voiceOut && Roamie.voiceOut.playing()))');
+const playing = () => askPage('JSON.stringify(!!(window.Ladoa && Ladoa.voiceOut && Ladoa.voiceOut.playing()))');
 // CARD=<n>: the to-do list card is put on the page before every n-th exchange and stays up through it, as it does
 // in the app when a list is asked for. Without it nothing is ever on the drawing layer, which is how the first
 // measurements missed the growth of the page.

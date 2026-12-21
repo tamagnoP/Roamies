@@ -101,9 +101,11 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
   }
   for (const { f, i, line } of found) {
     if (f === 'pi.mjs' && /spawnSync\(GIT,/.test(line)) { assert.match(line, /timeout: limits\.gitTimeoutSeconds \* 1000/, `${f}:${i}`); continue; }
-    // round 3, item 4: the move script is run by the owner with Roamies quit, never by the sidecar (no module imports it):
+    // round 3, item 4: the move script is run by the owner with Ladoa quit, never by the sidecar (no module imports it):
     // its archive may take long, so its own limit
-    if (f === 'move-to-root.mjs') { assert.match(line, /timeout: (?:TAR_MS|10_000) \}\)/, `${f}:${i}`); assert.ok(!mods.some((g) => g !== f && /from '\.\/move-to-root\.mjs'|import\('\.\/move-to-root/.test(read(g))), 'no module of the sidecar loads it'); continue; }
+    if (f === 'move-to-root.mjs') { assert.match(line, /timeout: (?:TAR_MS|10_000) \}\)/, `${f}:${i}`); assert.ok(!mods.some((g) => g !== f && g !== 'move-to-ladoa.mjs' && /from '\.\/move-to-root\.mjs'|import\('\.\/move-to-root/.test(read(g))), 'no module of the sidecar loads it (the rename\'s move script, also his, does)'); continue; }
+    // round 5, T3: the rename's move script, likewise his and never loaded by the sidecar; a minute for a Keychain prompt
+    if (f === 'move-to-ladoa.mjs') { assert.match(line, /timeout: 60_000 \}\)/, `${f}:${i}`); assert.ok(!mods.some((g) => g !== f && /from '\.\/move-to-ladoa\.mjs'|import\('\.\/move-to-ladoa/.test(read(g))), 'no module of the sidecar loads it'); continue; }
     const m = /timeout: ([\d_]+)/.exec(line);
     assert.ok(m, `${f}:${i} starts a program synchronously with no timeout: ${line.trim().slice(0, 120)}`);
     assert.ok(Number(m[1].replace(/_/g, '')) <= 10_000, `${f}:${i}: a timeout well under 60 s`);
@@ -157,12 +159,12 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
   assert.match(sk, /unasked\(\{ kind: 'notice', text: restartLine\(request, seconds\), mood: 'concerned', voice: true \}\);/);
   assert.match(sk, /watchWithin = readWithin\(\);\nwatchdog\.start\(\);/);
   assert.match(sk, /settingsSeen = now;\n\s+watchWithin = readWithin\(\);/, 'the time follows a save');
-  assert.match(sk, /const TEST_STUCK = \(typeof ROAMIES_BUNDLED === 'undefined' && process\.env\.ROAMIES_TEST_STUCK\) \|\| '';/, 'the test switch is compiled out of the bundle');
+  assert.match(sk, /const TEST_STUCK = \(typeof LADOA_BUNDLED === 'undefined' && process\.env\.LADOA_TEST_STUCK\) \|\| '';/, 'the test switch is compiled out of the bundle');
   assert.match(sk, /onEvent: \(\) => watchdog\.event\(reqNow\)/);
   assert.match(sk, /hold: \(seconds, why\) => watchdog\.hold\(seconds, why\)/);
   const rs = fs.readFileSync(path.join(SIDECAR, '..', 'src-tauri', 'src', 'sidecar.rs'), 'utf8');
   const list = rs.slice(rs.indexOf('pub(crate) const TEST_ONLY_ENV'), rs.indexOf('];', rs.indexOf('pub(crate) const TEST_ONLY_ENV')));
-  assert.ok(list.includes('"ROAMIES_TEST_STUCK"'), 'ROAMIES_TEST_STUCK is on TEST_ONLY_ENV');
+  assert.ok(list.includes('"LADOA_TEST_STUCK"'), 'LADOA_TEST_STUCK is on TEST_ONLY_ENV');
   assert.match(rs, /if beat\.lock\(\)\.unwrap\(\)\.seen\(msg\.as_ref\(\), Instant::now\(\)\) \{\n\s+continue;/, 'every line counts, a heartbeat goes no further');
   assert.match(rs, /"type": "restarted", "why": "stuck", "request": b\.request\(\), "within": b\.within/);
 }

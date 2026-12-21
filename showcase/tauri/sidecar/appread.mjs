@@ -1,13 +1,13 @@
-// Round 4, E3 (the owner, 2026-12-13): what Roamies reads of Super Productivity, by code, on every route.
+// Round 4, E3 (the owner, 2026-12-13): what Ladoa reads of Super Productivity, by code, on every route.
 //
 // The app's local REST API gives: /health, /status, /projects, /tags, /tasks (with query, projectId, tagId — "TODAY"
 // among them — and includeDone), /tasks/:id, /notes, /task-repeat-cfgs, /simple-counters, /task-control/current and
-// /focus. It gives no boards (kanban) and no planner: there is no route for them, so Roamies says so and never
+// /focus. It gives no boards (kanban) and no planner: there is no route for them, so Ladoa says so and never
 // guesses (BOARDS_NOT_GIVEN).
 //
-// One source for the matrix: the app's own two tags (SP.urgentTag, SP.importantTag), read now. Roamies' own urgent and
+// One source for the matrix: the app's own two tags (SP.urgentTag, SP.importantTag), read now. Ladoa's own urgent and
 // important marks are a mirror of those tags (calendar.mjs keeps the pair in step), so what is shown is what is sorted
-// in Super Productivity, including tasks that are not on Roamies' to-do list.
+// in Super Productivity, including tasks that are not on Ladoa's to-do list.
 //
 // Nothing of a task but these fields is ever kept or passed on: its notes, its attachments and its sub-task tree are
 // dropped as the answer is parsed, as they are in calendar.mjs.
@@ -19,7 +19,7 @@ export const BOARDS_NOT_GIVEN = "Super Productivity's API gives no boards: its r
 
 const str = (v) => String(v ?? '').trim();
 const tagsIn = (t) => (Array.isArray(t?.tagIds) ? t.tagIds.filter((x) => typeof x === 'string') : []);
-/** A task cut down to what Roamies may keep: never its notes, its attachments or its sub-tasks. */
+/** A task cut down to what Ladoa may keep: never its notes, its attachments or its sub-tasks. */
 export const safeTask = (t) => ({
   id: str(t?.id), title: str(t?.title).slice(0, 200), done: !!t?.isDone, project: str(t?.projectId) || null,
   tags: tagsIn(t), urgent: tagsIn(t).includes(SP.urgentTag), important: tagsIn(t).includes(SP.importantTag),
@@ -60,7 +60,7 @@ export const tagsOf = (tags = [], tasks = []) => tags.filter((t) => t && str(t.t
 }));
 
 // ---- Round 4, E6b (the owner's yes of 2026-12-17): a task's tags and the project it is in, written by code.
-// A tag or a project is used only when the app has it already: Roamies creates neither, and deletes neither. A name
+// A tag or a project is used only when the app has it already: Ladoa creates neither, and deletes neither. A name
 // that matches none is said as that, with the nearest one or two as a question; nothing is written without his yes.
 const plain = (s) => str(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 /** How far apart two names are, letter by letter (Levenshtein). */

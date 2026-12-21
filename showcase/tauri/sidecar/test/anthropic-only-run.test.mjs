@@ -2,7 +2,7 @@
 // throwaway home folder, signed in with an Anthropic key whose address is a stand-in server on this Mac, and the shell,
 // the old panel's messages and the setup guide on its input. Run: npm run test:all. Nothing leaves the Mac; the clock-driven settings
 // are off or far away (LESSONS.md).
-//   - sidekick.json names another provider's model: Roamies starts on Claude's default and says so once.
+//   - sidekick.json names another provider's model: Ladoa starts on Claude's default and says so once.
 //   - Hand-written sign-in, key and model messages for another provider, on every route (the tray menu's ids, the
 //     guide's sign-in and key): each refused with a line and a log entry; the old panel's key messages (the panel is
 //     deleted, feature 21 part b) do nothing at all; nothing stored (auth.json
@@ -57,7 +57,7 @@ const bin = path.join(home, 'bin'), opened = path.join(home, 'opened.txt');
 fs.mkdirSync(bin);
 // `open` and `xdg-open` stand-ins: they record what they were asked to open, and open nothing.
 for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "$@" >> ${JSON.stringify(opened)}\n`, { mode: 0o755 });
-const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const anthropic = await standIn(), elsewhere = await standIn();
 const P = runPlaces(home), dir = P.state, authFile = path.join(home, '.gg', 'auth.json'), configFile = P.appFile;
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
@@ -71,7 +71,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-// Another provider's model, as an older Roamies could have saved it.
+// Another provider's model, as an older Ladoa could have saved it.
 fs.writeFileSync(configFile, JSON.stringify({ provider: 'openai', model: 'gpt-6-luna', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
 const out = [];
@@ -91,14 +91,14 @@ async function typed(text) {
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
   return from;
 }
-const REFUSED = 'Roamies works with Anthropic and Venice only, so I didn\'t do that.';
+const REFUSED = 'Ladoa works with Anthropic and Venice only, so I didn\'t do that.';
 const SECRET = 'sk-test-not-a-real-key-0123456789';
 let timer = null;
 try {
   await started(log, tell); beat(); timer = setInterval(beat, 1000);
 
   // ---- sidekick.json named another provider's model: Claude's default, said once
-  await waitFor(() => said(0).some((t) => /^Roamies works with Anthropic only now, so I've switched to Claude Opus 5\.5(, sir)?\.$/.test(t)), 6000, 'the switch is said');
+  await waitFor(() => said(0).some((t) => /^Ladoa works with Anthropic only now, so I've switched to Claude Opus 5\.5(, sir)?\.$/.test(t)), 6000, 'the switch is said');
   await waitFor(() => !('model' in JSON.parse(fs.readFileSync(configFile, 'utf8'))), 3000, 'the other provider\'s model gone: the choice is state.json\'s now (round 3, item 3, step 1)');
   assert.ok(!('provider' in JSON.parse(fs.readFileSync(configFile, 'utf8'))), 'the saved provider is gone');
   await log.has(/ model_reset \{"signedIn":true\}/);

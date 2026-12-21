@@ -1,6 +1,6 @@
 // The owner's second queue, item 6, steps 1 and 5: the recogniser bench, through the debug bench build of the voice
 // helper (src-tauri/voice/bench.swift, built by a debug `cargo build` into
-// src-tauri/target/voice-bench/roamies-voice-bench). Audio: item 5's meaning sets and the 2026-11-28 sentences in the
+// src-tauri/target/voice-bench/ladoa-voice-bench). Audio: item 5's meaning sets and the 2026-11-28 sentences in the
 // Mac's `say` voices, and his recordings from ~/Documents/roamies-reports/my-recordings when they are there (the words
 // he said in its sentences.tsv: a file name, a tab, the words). Four ways, each over all the files:
 //   speech + ctx         SpeechTranscriber with the three words the helper had before the word list (the "before")
@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), SIDECAR = path.join(here, '..');
-const HELPER = path.join(SIDECAR, '..', 'src-tauri', 'target', 'voice-bench', 'roamies-voice-bench');
+const HELPER = path.join(SIDECAR, '..', 'src-tauri', 'target', 'voice-bench', 'ladoa-voice-bench');
 if (!fs.existsSync(HELPER)) { console.log(`No bench helper at ${HELPER}: run a debug \`cargo build\` in src-tauri first.`); process.exit(2); }
 const status = JSON.parse(execFileSync(HELPER, ['--bench-status']).toString().trim());
 console.log(JSON.stringify(status));

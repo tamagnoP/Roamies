@@ -1,12 +1,12 @@
-// Where the type-to-ask field sits beside the cursor (showcase/roamies/ask-bar.js: Roamie.askBarPlace). Run: npm test
+// Where the type-to-ask field sits beside the cursor (showcase/ladoa/ask-bar.js: Ladoa.askBarPlace). Run: npm test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
 // Without a document only the placement rule loads, which is all that's tested here.
-const window = { Roamie: {} };
-vm.runInNewContext(fs.readFileSync(new URL('../../../roamies/ask-bar.js', import.meta.url), 'utf8'), { window, Math });
-const place = (cursor, size = [320, 38], bounds = B) => Array.from(window.Roamie.askBarPlace(cursor, size, bounds));
+const window = { Ladoa: {} };
+vm.runInNewContext(fs.readFileSync(new URL('../../../ladoa/ask-bar.js', import.meta.url), 'utf8'), { window, Math });
+const place = (cursor, size = [320, 38], bounds = B) => Array.from(window.Ladoa.askBarPlace(cursor, size, bounds));
 // A 1440 x 900 screen with a menu bar on top and a Dock below, less the 8 px kept clear of every edge.
 const B = { l: 8, t: 41, r: 1432, b: 812 };
 const inside = ([x, y], [w, h] = [320, 38], b = B) => x >= b.l && y >= b.t && x + w <= b.r && y + h <= b.b;

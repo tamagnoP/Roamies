@@ -1,4 +1,4 @@
-// The owner, 2026-11-28 15:33: Roamies talks to Anthropic and to the local model only, enforced in the sidecar, and the
+// The owner, 2026-11-28 15:33: Ladoa talks to Anthropic and to the local model only, enforced in the sidecar, and the
 // other providers' code is deleted. Run: npm test.
 //   1. No other provider's name in anything the app is built from (the files no-cloud-voice reads): every provider
 //      gg-core knows but Anthropic, by id, by the words of its label and by its models' names, and a fixed list of
@@ -27,10 +27,10 @@ const walk = (dir, keep) => fs.readdirSync(dir, { withFileTypes: true }).flatMap
 const TEXT = /\.(m?js|html|css|json|py|sh|rs|swift|plist|entitlements|toml)$/;
 const shipped = [
   path.join(showcase, 'desktop.html'),
-  ...['roamies', 'onboarding', 'mission'].flatMap((d) => walk(path.join(showcase, d), (p) => TEXT.test(p))),
+  ...['ladoa', 'onboarding', 'mission'].flatMap((d) => walk(path.join(showcase, d), (p) => TEXT.test(p))),
   ...fs.readdirSync(sidecar).filter((f) => /\.mjs$|^kokoro_server\.py$|^bundle\.sh$|^package\.json$/.test(f)).map((f) => path.join(sidecar, f)),
   ...['src', 'hands', 'voice', 'shared'].flatMap((d) => walk(path.join(shell, d), (p) => TEXT.test(p))),
-  ...['tauri.conf.json', 'tauri.macos.conf.json', 'Info.plist', 'Roamies.entitlements', 'Cargo.toml', 'build.rs'].map((f) => path.join(shell, f)),
+  ...['tauri.conf.json', 'tauri.macos.conf.json', 'Info.plist', 'Ladoa.entitlements', 'Cargo.toml', 'build.rs'].map((f) => path.join(shell, f)),
 ];
 assert.ok(shipped.length > 80, `the files the app is made from (${shipped.length})`);
 for (const f of ['sidekick.mjs', 'providers.mjs', 'pi.mjs', 'safety.mjs']) assert.ok(shipped.includes(path.join(sidecar, f)), f);
@@ -61,8 +61,8 @@ const EXCEPT = {
   // pi's watch: commands that reach the network or publish (a model download, an upload, a model pulled or pushed).
   'tauri/sidecar/piwatch.mjs': [/'hf, huggingface-cli: download, upload, login', 'ollama pull, push'/g, /'hf, huggingface-cli upload'/g, /\['hf', 'huggingface-cli'\]/g, /prog === 'ollama'/g],
   // pi's sandbox: the model cache it may use, and the access tokens in it that pi may never read.
-  // Round 4, E6d: pi's own word for a compatible endpoint, in the model list Roamies writes for a private run. It
-  // names no provider Roamies talks to: the run reaches one loopback address and nothing else (the sandbox).
+  // Round 4, E6d: pi's own word for a compatible endpoint, in the model list Ladoa writes for a private run. It
+  // names no provider Ladoa talks to: the run reaches one loopback address and nothing else (the sandbox).
   'tauri/sidecar/pi.mjs': [/api: 'openai-completions'/g, /'~\/\.cache\/huggingface', /g, /\['literal', `\$\{h\}\/\.cache\/huggingface\/token`\], \['subpath', `\$\{h\}\/\.cache\/huggingface\/stored_tokens`\]/g],
   // The local model's files and the natural voice's model, read from the model cache on this Mac (never downloaded).
   'tauri/sidecar/localserver.mjs': [/path\.join\(home, '\.cache', 'huggingface', 'hub', /g],
@@ -163,8 +163,8 @@ assert.ok(!g3.addressAllowed('anthropic', 'https://api.third.example'), 'the thi
 assert.ok(g3.allows('third', 'key') && !g3.allows('third', 'sign-in'), 'the third: a key, no sign-in');
 assert.deepEqual(MODELS.filter((m) => g3.allowsModel('third', m, models3)), ['third-model'], 'the third: its own model only');
 assert.deepEqual(ADDRS.filter((a) => g3.addressAllowed('third', a)), [undefined, '', 'https://api.third.example', 'https://api.third.example/v1'], 'the third: its own address only, no loopback');
-assert.equal(g3.refused, 'Roamies works with Anthropic, Venice and Third only, so I didn\'t do that.');
-assert.equal(REFUSED, 'Roamies works with Anthropic and Venice only, so I didn\'t do that.');
+assert.equal(g3.refused, 'Ladoa works with Anthropic, Venice and Third only, so I didn\'t do that.');
+assert.equal(REFUSED, 'Ladoa works with Anthropic and Venice only, so I didn\'t do that.');
 
 // ---- 3. the gate, by its source
 const side = fs.readFileSync(path.join(sidecar, 'sidekick.mjs'), 'utf8');

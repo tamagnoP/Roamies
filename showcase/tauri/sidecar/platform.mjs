@@ -15,9 +15,9 @@ export function platformLine(platform, { macVersion = '', arch = '', session = '
   return `Platform: ${platform}.`;
 }
 
-/** Linux: "x11" or "wayland". The app says which (ROAMIES_SESSION); run without it, the same signs the app reads. */
+/** Linux: "x11" or "wayland". The app says which (LADOA_SESSION); run without it, the same signs the app reads. */
 export function linuxSession(env = process.env) {
-  if (env.ROAMIES_SESSION === 'x11' || env.ROAMIES_SESSION === 'wayland') return env.ROAMIES_SESSION;
+  if (env.LADOA_SESSION === 'x11' || env.LADOA_SESSION === 'wayland') return env.LADOA_SESSION;
   return String(env.XDG_SESSION_TYPE ?? '').toLowerCase() === 'wayland' || env.WAYLAND_DISPLAY ? 'wayland' : 'x11';
 }
 
@@ -26,7 +26,7 @@ export function linuxSession(env = process.env) {
 export const seesPointer = (platform, session) => platform !== 'linux' || session === 'x11';
 
 /** Whether the app can hold global shortcuts and watch the talk keys itself. On Wayland no app can: there the
- *  user binds keys to `roamies --summon`, `--talk` and the rest in the desktop's keyboard settings. */
+ *  user binds keys to `ladoa --summon`, `--talk` and the rest in the desktop's keyboard settings. */
 export const hasHotkeys = (platform, session) => platform !== 'linux' || session === 'x11';
 
 /** The pairs offered for the type-to-ask shortcut (a quick tap of two modifier keys), the default first. The setup
@@ -52,7 +52,7 @@ export const hasVoice = (platform) => platform === 'darwin' || platform === 'lin
 export const needsVoiceModel = (platform) => platform === 'linux';
 
 /** Whether the hands helper's tools are on: always on macOS (they explain what's missing), elsewhere when the
- *  helper is there (Roamies sets ROAMIES_HANDS to it). */
+ *  helper is there (Ladoa sets LADOA_HANDS to it). */
 export const hasHands = (platform, hands) => platform === 'darwin' || !!hands;
 
 /** Ask About an Area (the snap shortcut and menu item): the helper's area selection, on macOS.

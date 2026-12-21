@@ -43,10 +43,10 @@ assert.equal(flow.closing('what should I book'), false);
 
 // ---- the page: the reply bubble that asked is kept (no lingering close), listening leaves it as it is, release lets it go
 const src = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
-const agent = src('../../../roamies/agent.js'), host = src('../../../roamies/host.js'), ink = src('../../../roamies/ink.js');
+const agent = src('../../../ladoa/agent.js'), host = src('../../../ladoa/host.js'), ink = src('../../../ladoa/ink.js');
 assert.match(agent, /if \(!bb\.hover && !bb\.expanded && !bb\.kept && !R\.voiceOut\?\.playing\(\)\) bb\.dwell \+= dt;/, 'a kept bubble does not count down');
 assert.match(agent, /keepAsked: \(on\) => \{ if \(on\) \{ if \(b && b\.kind === 'speech' && !b\.input && !b\.closing\) b\.kept = true; \} else \{ for \(const bb of \[b, \.\.\.dying\]\) if \(bb\?\.kept\) \{ bb\.kept = false; bb\.dwell = 0; \} \} \},/);
-assert.match(host, /if \(m\.kind === 'keep'\) \{ getAgent\(\)\?\.keepAsked\?\.\(!!m\.on\); Roamie\.ink\?\.keepAsked\?\.\(!!m\.on\); return; \}/);
+assert.match(host, /if \(m\.kind === 'keep'\) \{ getAgent\(\)\?\.keepAsked\?\.\(!!m\.on\); Ladoa\.ink\?\.keepAsked\?\.\(!!m\.on\); return; \}/);
 assert.match(host, /if \(ask\?\.choices\) return;\n(?:\s*\/\/[^\n]*\n)*\s*if \(a\.keptOpen\) return;\n\s*if \(ask\) finishAsk\(null\);\n\s*endTalk\(\);/, 'listening: no step away, no listening bubble in its place');
 assert.match(ink, /function remKeep\(on\) \{ if \(!remOpen\(\)\) return; REM\.until = on \? Infinity : now\(\) \+ 2\.5; \}/, 'the list card too');
 

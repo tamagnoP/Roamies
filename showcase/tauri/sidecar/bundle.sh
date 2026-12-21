@@ -2,7 +2,7 @@
 # Bundles the sidekick brain into dist/ so the app ships one JS file instead of node_modules.
 # Optional voice deps stay external (never loaded); zstd-wasm loads its .wasm from disk, so it's copied.
 # The openai library is replaced by a stub that throws (stubs/openai.mjs): Anthropic and the local model only.
-# ROAMIES_BUNDLED: the network guard's test-only switches are compiled out of what is shipped (netguard.mjs).
+# LADOA_BUNDLED: the network guard's test-only switches are compiled out of what is shipped (netguard.mjs).
 set -euo pipefail
 cd "$(dirname "$0")"
 # esbuild: $ESBUILD, then PATH, then the one `npm ci` installs here (a devDependency).
@@ -18,11 +18,13 @@ rm -rf "$OUT" && mkdir -p "$OUT/node_modules/@bokuweb"
 "$ES" sidekick.mjs --bundle --platform=node --format=esm --target=node22 --outfile="$OUT/sidekick.mjs" \
   --external:@huggingface/transformers --external:ogg-opus-decoder --external:@bokuweb/zstd-wasm \
   --alias:openai=./stubs/openai.mjs \
-  --define:ROAMIES_BUNDLED=true \
+  --define:LADOA_BUNDLED=true \
   --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" \
   --log-level=warning
 # Round 3, item 4: the move to one root, a script the owner runs himself with the app's node (move-to-root.mjs).
 "$ES" move-to-root.mjs --bundle --platform=node --format=esm --target=node22 --outfile="$OUT/move-to-root.mjs" --log-level=warning
+# Round 5, T3: the move from ~/Roamies to ~/Ladoa, the same way (move-to-ladoa.mjs).
+"$ES" move-to-ladoa.mjs --bundle --platform=node --format=esm --target=node22 --outfile="$OUT/move-to-ladoa.mjs" --log-level=warning
 cp -R node_modules/@bokuweb/zstd-wasm "$OUT/node_modules/@bokuweb/"
 # Local-only build (feature 16): the natural voice's helper script, run with the Python named in settings/voice-and-persona.json (kokoro.python).
 cp kokoro_server.py "$OUT/"

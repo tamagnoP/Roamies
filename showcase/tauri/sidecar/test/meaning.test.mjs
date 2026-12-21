@@ -81,7 +81,7 @@ assert.equal(act('open close mission control'), null, 'two verbs');
 assert.equal(act('mission control mission control'), null, 'the target once');
 assert.deepEqual(means('bring the mission control slides'), { unsure: 'left over' }, 'not sure: the model has the tool');
 assert.equal(means('what time is it'), null, 'no target: nothing');
-assert.equal(act('what did I send today'), null, '"I": not what Roamies sent');
+assert.equal(act('what did I send today'), null, '"I": not what Ladoa sent');
 assert.equal(act('what did you send today'), 'left');
 assert.equal(act('how was your day'), null);
 
@@ -218,5 +218,9 @@ assert.match(fs.readFileSync(new URL('../../src-tauri/src/main.rs', import.meta.
 const helper = fs.readFileSync(new URL('../../src-tauri/voice/main.swift', import.meta.url), 'utf8');
 assert.match(helper, /ctx\.contextualStrings\[\.general\] = words\n\s*do \{ try await analyzer\.setContext\(ctx\) \}/);
 assert.match(helper, /if !alts\.isEmpty \{ msg\["alts"\] = alts \}/);
+// Round 5, T3, Q5: the words the app listens for take "Ladoa" in place of "Roamies" (the fixed "JARVIS" is BROKEN 42)
+assert.match(helper, /req\.contextualStrings = \["Ladoa", "JARVIS"\] \+ Context\.words/);
+for (const f of ['../answers.mjs', '../findany.mjs', '../meaning.mjs', '../facts.mjs']) { const t = fs.readFileSync(new URL(f, import.meta.url), 'utf8'); assert.ok(/'ladoa'|\|ladoa\||'Ladoa'/.test(t), f); assert.ok(!/roamie/i.test(t), `${f}: no "Roamies" left`); }
+assert.ok(!/roamie/i.test(helper), 'nor in the voice helper');
 
 console.log('understanding what he means: passed');

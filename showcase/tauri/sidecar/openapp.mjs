@@ -1,4 +1,4 @@
-// Round 4, E3 (the owner's yes of 2026-12-13): guarantee 2's one exception — Roamies opens an app by itself when the
+// Round 4, E3 (the owner's yes of 2026-12-13): guarantee 2's one exception — Ladoa opens an app by itself when the
 // app is named on the list in settings/apps.json (Super Productivity alone until he adds to it), when a request he
 // typed or spoke asks about what is kept in that app and cannot be answered without it, and the app is not already
 // running. It is opened by its name through macOS' own opener, never through a shell, in the background and without

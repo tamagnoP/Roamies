@@ -2,12 +2,12 @@
 // few seconds the sidecar is told two things and nothing else: the seconds since the last keyboard or mouse input
 // (CGEventSourceSecondsSinceLastEventType), and whether any input device is running for some process
 // (kAudioDevicePropertyDeviceIsRunningSomewhere on each device that has input streams). Neither reading needs a
-// permission: nothing is recorded or listened to, no event is watched, and no app is named. Roamies' own listening
+// permission: nothing is recorded or listened to, no event is watched, and no app is named. Ladoa's own listening
 // runs the device too; the sidecar knows when it listens and leaves that out. Elsewhere than macOS nothing is sent.
-// Round 3, item 2: and whether a process other than Roamies' own is running a microphone (kAudioHardwarePropertyProcess-
+// Round 3, item 2: and whether a process other than Ladoa's own is running a microphone (kAudioHardwarePropertyProcess-
 // ObjectList, each process's kAudioProcessPropertyPID and kAudioProcessPropertyIsRunningInput, macOS 14 and later; no
-// permission, and no app is named). Roamies' own listening is left out by its process: the shell and the voice helper.
-// It can therefore tell a call from Roamies' answer window, which the device-wide reading above can't.
+// permission, and no app is named). Ladoa's own listening is left out by its process: the shell and the voice helper.
+// It can therefore tell a call from Ladoa's answer window, which the device-wide reading above can't.
 // Feature 23: and whether the Mac has a network at all (SCNetworkReachabilityGetFlags for the default route, as the
 // system already knows it): no permission, and no request or packet is sent to find out.
 
@@ -164,7 +164,7 @@ pub fn reading(idle: Option<f64>, mic: Option<bool>, net: Option<bool>, others: 
     json!({ "type": "presence", "idle": idle.map(|s| s.floor() as u64), "mic": mic.unwrap_or(false), "net": net, "micOthers": others })
 }
 
-/// Roamies' own processes that may run a microphone: the shell and the voice helper.
+/// Ladoa's own processes that may run a microphone: the shell and the voice helper.
 #[cfg(target_os = "macos")]
 fn ours(app: &AppHandle) -> Vec<i32> {
     let mut v = vec![std::process::id() as i32];
@@ -174,7 +174,7 @@ fn ours(app: &AppHandle) -> Vec<i32> {
     v
 }
 
-/// Sends the two readings every EVERY, for as long as Roamies runs (macOS only).
+/// Sends the two readings every EVERY, for as long as Ladoa runs (macOS only).
 pub fn start(app: AppHandle) {
     #[cfg(target_os = "macos")]
     thread::spawn(move || loop {
@@ -198,8 +198,8 @@ mod tests {
     #[test]
     fn our_own_listening_is_not_another_app() {
         assert!(!others(&[], &[10, 11]), "nothing running");
-        assert!(!others(&[11], &[10, 11]), "only the voice helper: Roamies' own answer window");
-        assert!(others(&[11, 4242], &[10, 11]), "a call beside Roamies' own listening");
+        assert!(!others(&[11], &[10, 11]), "only the voice helper: Ladoa's own answer window");
+        assert!(others(&[11, 4242], &[10, 11]), "a call beside Ladoa's own listening");
         assert!(others(&[4242], &[10]), "a call alone");
     }
     #[cfg(target_os = "macos")]

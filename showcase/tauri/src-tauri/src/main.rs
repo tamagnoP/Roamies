@@ -1,4 +1,4 @@
-// Menu-bar-only shell for the roamies. One transparent, always-on-top, click-through webview per
+// Menu-bar-only shell for the ladoa. One transparent, always-on-top, click-through webview per
 // monitor; a Node sidecar (gg-agent) is the brain and owns the tray menu, settings and logins.
 // No Dock icon (LSUIElement + Accessory policy) and no taskbar entry on Linux.
 
@@ -61,7 +61,7 @@ static TYPING: AtomicBool = AtomicBool::new(false);
 static INK_WAIT: AtomicBool = AtomicBool::new(false);
 /// The type-to-ask pair as tap.rs bits (0: none, as on Wayland): a quick tap of it opens the text field by the cursor.
 static WRITE_CHORD: AtomicU8 = AtomicU8::new(0);
-/// The cursor is over something clickable in an overlay (a card, its buttons): a click there is on Roamies, not the app below.
+/// The cursor is over something clickable in an overlay (a card, its buttons): a click there is on Ladoa, not the app below.
 pub(crate) static OVERLAY_HOT: AtomicBool = AtomicBool::new(false);
 
 fn is_overlay(label: &str) -> bool {
@@ -198,7 +198,7 @@ fn rebuild_overlays(app: &AppHandle, measure: u64) {
         let mut rows = vec![json!([epoch_ms(), "rebuild", SIDEKICK_OVERLAY.lock().unwrap().clone().unwrap_or_default()])];
         for l in &old {
             if let Some(w) = app.get_webview_window(l) {
-                let _ = w.eval(format!("window.__roamieMeasure&&__roamieMeasure({})", longest.as_millis()));
+                let _ = w.eval(format!("window.__ladoaMeasure&&__ladoaMeasure({})", longest.as_millis()));
                 if let Some(f) = frame_of(&w) {
                     rows.push(json!([epoch_ms(), "old", l, f[0], f[1], f[2], f[3], f[4]]));
                 }
@@ -268,7 +268,7 @@ fn retire_old(app: &AppHandle) {
     if let Some(secs) = secs {
         for (label, w) in app.webview_windows() {
             if is_overlay(&label) {
-                let _ = w.eval(format!("window.__roamieMeasure&&__roamieMeasure({})", secs * 1000));
+                let _ = w.eval(format!("window.__ladoaMeasure&&__ladoaMeasure({})", secs * 1000));
             }
         }
     }
@@ -318,7 +318,7 @@ fn to_overlays(app: &AppHandle, msg: &Value) {
     if shows_answer(msg) {
         to_voice(app, &json!({ "cmd": "handoff" }));
     }
-    let js = format!("window.__roamieHost&&__roamieHost({msg})");
+    let js = format!("window.__ladoaHost&&__ladoaHost({msg})");
     for (label, w) in app.webview_windows() {
         if is_overlay(&label) && !retiring(&label) {
             let _ = w.eval(&js);
@@ -337,7 +337,7 @@ fn to_onboarding(app: &AppHandle, msg: &Value) {
 
 // ---------- commands called by the page ----------
 
-/// The Roamie came on screen in this overlay (on), or left it: Esc is held only meanwhile.
+/// The Ladoa came on screen in this overlay (on), or left it: Esc is held only meanwhile.
 #[tauri::command]
 fn esc_watch(app: AppHandle, window: WebviewWindow, on: bool) {
     let label = window.label().to_owned();
@@ -476,7 +476,7 @@ fn to_sidekick_buddy(app: &AppHandle, msg: &Value) {
     if msg.get("state").and_then(Value::as_str) != Some("shown") {
         BUDDY_ON.store(false, Ordering::Relaxed);
     }
-    let js = format!("window.__roamieBuddy&&__roamieBuddy({msg})");
+    let js = format!("window.__ladoaBuddy&&__ladoaBuddy({msg})");
     for (label, w) in app.webview_windows() {
         if is_overlay(&label) {
             let _ = w.eval(&js);
@@ -496,7 +496,7 @@ fn set_typing(app: AppHandle, window: WebviewWindow, on: bool) {
     let _ = window.set_focusable(on);
     if on {
         let _ = window.set_focus();
-        // Opened from a hotkey (e.g. after an area snap), Roamies isn't the active app and macOS 14+
+        // Opened from a hotkey (e.g. after an area snap), Ladoa isn't the active app and macOS 14+
         // ignores plain focus requests, so make the overlay key directly, then ask to activate.
         #[cfg(target_os = "macos")]
         if let Ok(p) = window.ns_window() {
@@ -564,11 +564,11 @@ fn diagnostics(app: &AppHandle) -> Value {
         "webview": tauri::webview_version().ok(),
         "screens": screens,
         "primary": app.primary_monitor().ok().flatten().and_then(|m| m.name().cloned()),
-        "tray_icon": app.tray_by_id("roamies").and_then(|t| t.rect().ok().flatten()).map(rect),
+        "tray_icon": app.tray_by_id("ladoa").and_then(|t| t.rect().ok().flatten()).map(rect),
         "mission_control": mission,
         "windows": app.webview_windows().keys().cloned().collect::<Vec<_>>(),
         "voice_helper": voice_binary().map(|p| p.exists()),
-        "hands_helper": helper_binary("roamies-hands").map(|p| p.exists()),
+        "hands_helper": helper_binary("ladoa-hands").map(|p| p.exists()),
         "voice_running": app.state::<Voice>().0.lock().map(|v| v.is_some()).unwrap_or(false),
         "permissions": perms,
         "microphones": mics,
@@ -577,7 +577,7 @@ fn diagnostics(app: &AppHandle) -> Value {
 
 /// Accessibility (reading and controlling other apps) is checked by the hands helper.
 fn accessibility(prompt: bool) -> &'static str {
-    let Some(bin) = helper_binary("roamies-hands") else { return "unknown" };
+    let Some(bin) = helper_binary("ladoa-hands") else { return "unknown" };
     let mut cmd = Command::new(bin);
     sidecar::clean_env(&mut cmd); // Local-only build: no test switch or traffic redirect reaches a helper (sidecar.rs)
     cmd.arg("trusted");
@@ -657,7 +657,7 @@ async fn screen_check() -> Value {
         return json!({ "unsupported": true });
     }
     tauri::async_runtime::spawn_blocking(|| {
-        let Some(bin) = helper_binary("roamies-hands") else { return json!({ "unsupported": true }) };
+        let Some(bin) = helper_binary("ladoa-hands") else { return json!({ "unsupported": true }) };
         sidecar::clean_env(&mut Command::new(bin))
             .arg("screencheck")
             .stdin(Stdio::null())
@@ -672,7 +672,7 @@ async fn screen_check() -> Value {
 }
 
 /// Shows the hands helper's panel under System Settings for one Privacy pane ("accessibility" or
-/// "screen"): Roamies' icon to drag into the list, in case macOS left it out. Any other kind just
+/// "screen"): Ladoa's icon to drag into the list, in case macOS left it out. Any other kind just
 /// closes it. The helper waits for Settings to open and leaves once its stdin (held here) closes.
 #[tauri::command]
 fn perm_guide(app: AppHandle, kind: Option<String>) {
@@ -680,8 +680,8 @@ fn perm_guide(app: AppHandle, kind: Option<String>) {
     #[cfg(target_os = "macos")]
     {
         let Some(kind) = kind.filter(|k| k == "accessibility" || k == "screen") else { return };
-        let Some(bin) = helper_binary("roamies-hands") else { return };
-        // The Roamies.app around this binary; a dev build has none, so the panel shows text only.
+        let Some(bin) = helper_binary("ladoa-hands") else { return };
+        // The Ladoa.app around this binary; a dev build has none, so the panel shows text only.
         let bundle = std::env::current_exe()
             .ok()
             .and_then(|e| e.ancestors().find(|p| p.extension().is_some_and(|x| x == "app")).map(|p| p.to_string_lossy().into_owned()))
@@ -759,7 +759,7 @@ fn onboarding_finish(app: AppHandle, text: String) {
     if let Some(w) = app.get_webview_window(ONBOARDING_LABEL) {
         let _ = w.close();
     }
-    let tray = app.tray_by_id("roamies").and_then(|t| t.rect().ok().flatten());
+    let tray = app.tray_by_id("ladoa").and_then(|t| t.rect().ok().flatten());
     let app2 = app.clone();
     // Let the guide window finish closing first, so the drop-in is the only thing moving.
     thread::spawn(move || {
@@ -787,7 +787,7 @@ fn intro_at_tray(app: &AppHandle, tray: Option<tauri::Rect>, text: &str) {
             None => size.width as f64 / scale - 120.0,
         };
         let msg = json!({ "kind": "intro", "x": x, "text": text });
-        let _ = w.eval(format!("window.__roamieHost&&__roamieHost({msg})"));
+        let _ = w.eval(format!("window.__ladoaHost&&__ladoaHost({msg})"));
         return;
     }
 }
@@ -835,7 +835,7 @@ fn tray_image() -> tauri::image::Image<'static> {
 
 // ---------- setup guide window ----------
 
-/// While the setup guide is open Roamies is a normal app (Dock icon, ⌘Tab), so it's easy to get
+/// While the setup guide is open Ladoa is a normal app (Dock icon, ⌘Tab), so it's easy to get
 /// back to after a trip to System Settings. Otherwise it lives only in the menu bar.
 fn set_dock(app: &AppHandle, visible: bool) {
     #[cfg(target_os = "macos")]
@@ -864,7 +864,7 @@ fn open_onboarding(app: &AppHandle, mode: Option<&str>) {
     }
     let url = if chat { "onboarding/index.html?mode=chat" } else { "onboarding/index.html" };
     let mut b = WebviewWindowBuilder::new(app, ONBOARDING_LABEL, WebviewUrl::App(url.into()))
-        .title(if chat { "Get to know you" } else { "Welcome to Roamies" })
+        .title(if chat { "Get to know you" } else { "Welcome to Ladoa" })
         .inner_size(780.0, 540.0)
         .resizable(false)
         .maximizable(false)
@@ -1032,7 +1032,7 @@ fn move_sidekick_to(app: &AppHandle, x: f64, y: f64) {
         let _ = w.set_size(tauri::PhysicalSize::new(mon.size().width, mon.size().height.saturating_sub(short)));
     }
     let _ = w.eval(safe_js(&mon));
-    let _ = w.eval("window.__roamieMoved&&__roamieMoved()");
+    let _ = w.eval("window.__ladoaMoved&&__ladoaMoved()");
 }
 
 fn build_overlays(app: &AppHandle) -> tauri::Result<()> {
@@ -1069,20 +1069,20 @@ fn make_overlays(app: &AppHandle, on: Option<tauri::PhysicalPosition<i32>>, meas
         let scale = mon.scale_factor();
         let pos = mon.position().to_logical::<f64>(scale);
         let size = mon.size().to_logical::<f64>(scale);
-        let init = format!("window.ROAMIE_ONLY=[{}];window.ROAMIE_UNIT=400;", mine.join(","));
+        let init = format!("window.LADOA_ONLY=[{}];window.LADOA_UNIT=400;", mine.join(","));
         // Linux: the page reports its click areas (host.js), and the window stops a pixel short of the screen:
         // window managers take an undecorated window of exactly the screen's size for a fullscreen app (GNOME
         // then hides its top bar).
         #[cfg(target_os = "linux")]
-        let (init, size) = (format!("{init}window.ROAMIE_LINUX={:?};", linux::session().name()), tauri::LogicalSize::new(size.width, size.height - 1.0));
+        let (init, size) = (format!("{init}window.LADOA_LINUX={:?};", linux::session().name()), tauri::LogicalSize::new(size.width, size.height - 1.0));
         let label = format!("overlay-{gen}-{i}");
         // Local-only build (feature 24, fix 6): the page knows its window, and measures from its first line if asked.
-        let init = if measure > 0 { format!("{init}window.ROAMIE_LABEL={label:?};window.ROAMIE_MEASURE={measure};") } else { format!("{init}window.ROAMIE_LABEL={label:?};") };
+        let init = if measure > 0 { format!("{init}window.LADOA_LABEL={label:?};window.LADOA_MEASURE={measure};") } else { format!("{init}window.LADOA_LABEL={label:?};") };
         if mine.iter().any(|id| id == "\"sidekick\"") {
             *SIDEKICK_OVERLAY.lock().unwrap() = Some(label.clone());
         }
         let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App("desktop.html".into()))
-            .title("Roamies")
+            .title("Ladoa")
             .transparent(true)
             .decorations(false)
             .shadow(false)
@@ -1166,7 +1166,7 @@ fn safe_js(mon: &tauri::Monitor) -> String {
     // origin: this screen's top-left in global points, so the page can place things given in screen
     // coordinates (like the window being captured).
     let (ox, oy) = (p.x as f64 / s, p.y as f64 / s);
-    format!("window.__roamieSafe&&__roamieSafe({{top:{top:.0},left:{left:.0},bottom:{bottom:.0},right:{right:.0},ox:{ox:.0},oy:{oy:.0}}})")
+    format!("window.__ladoaSafe&&__ladoaSafe({{top:{top:.0},left:{left:.0},bottom:{bottom:.0},right:{right:.0},ox:{ox:.0},oy:{oy:.0}}})")
 }
 
 // ~120 Hz (so a fresh position is ready for every frame, even on 120 Hz screens): hand each overlay the
@@ -1217,7 +1217,7 @@ fn pump_cursor(app: AppHandle) {
                         };
                         #[cfg(not(target_os = "macos"))]
                         let (x, y) = ((cur.0 - pos.x as f64) / scale, (cur.1 - pos.y as f64) / scale);
-                        let _ = w.eval(format!("window.__roamieClick&&__roamieClick({x:.1},{y:.1},{t:.1})"));
+                        let _ = w.eval(format!("window.__ladoaClick&&__ladoaClick({x:.1},{y:.1},{t:.1})"));
                     }
                 }
             }
@@ -1265,7 +1265,7 @@ fn pump_cursor(app: AppHandle) {
             }
             sent.insert(label.clone(), (x, y));
             let t = start.elapsed().as_secs_f64() * 1000.0;
-            let _ = w.eval(format!("window.__roamiePtr&&__roamiePtr({x:.1},{y:.1},{t:.1})"));
+            let _ = w.eval(format!("window.__ladoaPtr&&__ladoaPtr({x:.1},{y:.1},{t:.1})"));
         }
     });
 }
@@ -1297,7 +1297,7 @@ fn menu_items(app: &AppHandle, items: &[Value]) -> tauri::Result<Vec<Box<dyn IsM
 }
 
 fn set_menu(app: &AppHandle, items: &[Value]) {
-    let Some(tray) = app.tray_by_id("roamies") else { return };
+    let Some(tray) = app.tray_by_id("ladoa") else { return };
     let built = menu_items(app, items).and_then(|kids| {
         let refs: Vec<&dyn IsMenuItem<Wry>> = kids.iter().map(|b| b.as_ref()).collect();
         Menu::with_items(app, &refs)
@@ -1312,8 +1312,8 @@ fn fallback_menu(app: &AppHandle, status: &str) {
     set_menu(app, &[
         json!({ "id": "status", "label": status, "enabled": false }),
         json!({ "sep": true }),
-        json!({ "id": "restart", "label": "Restart Roamies" }),
-        json!({ "id": "quit", "label": "Quit Roamies" }),
+        json!({ "id": "restart", "label": "Restart Ladoa" }),
+        json!({ "id": "quit", "label": "Quit Ladoa" }),
     ]);
 }
 
@@ -1326,7 +1326,7 @@ fn helper_binary(name: &str) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
-/// Round 3, item 4: the logs the shell writes, in ~/Roamies/records (paths.mjs names the same files).
+/// Round 3, item 4: the logs the shell writes, in ~/Ladoa/records (paths.mjs names the same files).
 const LOG_SIDECAR: &str = "sidecar.log";
 const LOG_VOICE: &str = "voice.log";
 const LOG_GUIDE: &str = "guide.log";
@@ -1350,7 +1350,7 @@ fn login_item(app: &AppHandle, set: Option<bool>) {
     #[cfg(target_os = "macos")]
     let (supported, on, approval) = {
         use objc2_service_management::{SMAppService, SMAppServiceStatus};
-        let in_apps = exe_s.starts_with("/Applications/") || exe_s.contains("/Applications/Roamies.app/");
+        let in_apps = exe_s.starts_with("/Applications/") || exe_s.contains("/Applications/Ladoa.app/");
         if !objc2::available!(macos = 13.0) || !installed || !in_apps {
             (false, false, false)
         } else {
@@ -1480,7 +1480,7 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
             }
             to_sidecar(app, &json!({ "type": "clipboard_done", "id": msg.get("id"), "ok": msg.get("text").is_some_and(Value::is_string) }));
         }
-        // `roamies --talk` (Linux): start a take, or send the one under way.
+        // `ladoa --talk` (Linux): start a take, or send the one under way.
         Some("talk_toggle") => to_voice(app, &json!({ "cmd": "toggle" })),
         // Esc while it's listening: drop the take.
         Some("listen_cancel") => to_voice(app, &json!({ "cmd": "cancel" })),
@@ -1527,7 +1527,7 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
     }
 }
 
-/// What a second launch asks the running app to do: `roamies --summon | --list | --talk | --ask | --panel`. They're
+/// What a second launch asks the running app to do: `ladoa --summon | --list | --talk | --ask | --panel`. They're
 /// for binding to keys in the desktop's keyboard settings, the one kind of global shortcut Wayland lets every app
 /// have. None: a plain launch.
 fn cli_action(args: &[String]) -> Option<&'static str> {
@@ -1536,7 +1536,7 @@ fn cli_action(args: &[String]) -> Option<&'static str> {
 }
 
 /// A second launch quit and handed its arguments over (the single-instance plugin). A plain one summons the
-/// Roamie; --panel (kept for keys already bound on Wayland) opens Mission Control, as a plain one does.
+/// Ladoa; --panel (kept for keys already bound on Wayland) opens Mission Control, as a plain one does.
 fn second_launch(app: &AppHandle, args: &[String]) {
     match cli_action(args) {
         Some("summon") => to_overlays(app, &json!({ "kind": "summon" })),
@@ -1577,12 +1577,12 @@ fn main() {
                 app.set_menu(Menu::default(app.handle())?)?;
             }
 
-            let starting = MenuItem::with_id(app, "status", "Starting Roamies…", false, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit Roamies", true, None::<&str>)?;
+            let starting = MenuItem::with_id(app, "status", "Starting Ladoa…", false, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit Ladoa", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&starting, &quit])?;
             // Left click opens Mission Control; right click shows the menu.
-            let mut tray = TrayIconBuilder::with_id("roamies")
-                .tooltip("Roamies")
+            let mut tray = TrayIconBuilder::with_id("ladoa")
+                .tooltip("Ladoa")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, e| {
@@ -1616,7 +1616,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("failed to run Roamies")
+        .expect("failed to run Ladoa")
         .run(|app, e| match e {
             tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => sidecar::QUITTING.store(true, Ordering::SeqCst),
             // Feature 21, part b: Finder, Raycast or the Dock opening the running app again.
@@ -1679,13 +1679,13 @@ mod tests {
     #[test]
     fn a_second_launch_says_what_it_wants_with_one_flag() {
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(cli_action(&args(&["roamies"])), None, "a plain launch");
+        assert_eq!(cli_action(&args(&["ladoa"])), None, "a plain launch");
         for f in ["summon", "list", "talk", "ask", "panel"] {
-            assert_eq!(cli_action(&args(&["/usr/bin/roamies", &format!("--{f}")])), Some(f));
+            assert_eq!(cli_action(&args(&["/usr/bin/ladoa", &format!("--{f}")])), Some(f));
         }
-        assert_eq!(cli_action(&args(&["roamies", "--verbose", "--talk"])), Some("talk"), "other arguments are skipped");
-        assert_eq!(cli_action(&args(&["roamies", "talk"])), None, "only as a flag");
-        assert_eq!(cli_action(&args(&["roamies", "--talks"])), None);
+        assert_eq!(cli_action(&args(&["ladoa", "--verbose", "--talk"])), Some("talk"), "other arguments are skipped");
+        assert_eq!(cli_action(&args(&["ladoa", "talk"])), None, "only as a flag");
+        assert_eq!(cli_action(&args(&["ladoa", "--talks"])), None);
         assert_eq!(cli_action(&args(&["--talk"])), None, "the first argument is the program");
         assert_eq!(cli_action(&args(&[])), None);
     }

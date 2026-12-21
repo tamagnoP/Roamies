@@ -12,7 +12,7 @@ import { HANDOFF_ASK, SHOWN_WAIT_MS, YES_SEND_LINE, YES_WHY, createPi, loadSetti
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings as writeFiles, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'voiceyes-home-')));
-const dir = path.join(home, 'Roamies', 'state');
+const dir = path.join(home, 'Ladoa', 'state');
 const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
 const fakePi = path.join(bin, 'pi');
 fs.writeFileSync(fakePi, `#!/usr/bin/env node
@@ -181,7 +181,7 @@ for (const [why, set] of [['cut', () => { env.whole = false; }], ['company', () 
   assert.match(side, /else if \(m\.type === 'ask_shown'\) \{ const f = shownAsks\.get\(m\.id\); shownAsks\.delete\(m\.id\); f\?\.\(\); \}/);
   assert.match(side, /const micFreeSince = \(since\) => Date\.now\(\) - presence\.at < OTHERS_FRESH_MS && presence\.others === false && othersAt < since;/, 'no fresh reading, or one that can\'t tell, counts as another app');
   assert.match(side, /company: \(\) => tryv\(\(\) => company\.on\(\), true\), micFree: \(since\) => micFreeSince\(since\),/);
-  const host = fs.readFileSync(new URL('../../../roamies/host.js', import.meta.url), 'utf8');
+  const host = fs.readFileSync(new URL('../../../ladoa/host.js', import.meta.url), 'utf8');
   assert.match(host, /if \(m\.ack\) requestAnimationFrame\(\(\) => send\(\{ type: 'ask_shown', id: m\.id \}\)\);/, 'reported once the bubble has been drawn');
   const pis = src('pi.mjs');
   assert.match(pis, /if \(editYes && question\) \{ let t = null; await Promise\.race\(\[drawn, new Promise\(\(r\) => \{ t = setTimeout\(r, SHOWN_WAIT_MS\); \}\)\]\); clearTimeout\(t\); \}\n\s*askedAt = now\(\); companyAsked = editYes && !!company\(\);\n\s*window = question \?/, 'the question is said only after the bubble');

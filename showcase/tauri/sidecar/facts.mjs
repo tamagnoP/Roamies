@@ -207,14 +207,14 @@ export function corrects(fresh, old) {
 
 // ---- testing (K4)
 
-/** Whether a fact or a "Left open" line is about testing Jarvis or the app: it names one of Roamies' tools (a name
- *  with an underscore, `tools`), or it names Jarvis (`self`), Roamies, Mission Control, pi, the app, the assistant or
+/** Whether a fact or a "Left open" line is about testing Jarvis or the app: it names one of Ladoa's tools (a name
+ *  with an underscore, `tools`), or it names Jarvis (`self`), Ladoa, Mission Control, pi, the app, the assistant or
  *  the companion together with a word of TEST_WORDS. */
 export function aboutTesting(text, { self = 'Jarvis', tools = [] } = {}) {
   const t = String(text ?? '');
   const named = new Set(tools.filter((n) => /_/.test(n)));
   for (const m of t.matchAll(/\b[a-z]+(?:_[a-z]+)+\b/g)) if (named.has(m[0])) return true;
-  const who = [String(self ?? '').trim() || 'Jarvis', 'Roamies', 'Mission Control', 'the app', 'the assistant', 'the companion'].map(esc).join('|');
+  const who = [String(self ?? '').trim() || 'Jarvis', 'Ladoa', 'Mission Control', 'the app', 'the assistant', 'the companion'].map(esc).join('|');
   const ours = new RegExp(`\\b(?:${who})\\b`, 'i').test(t) || /\bpi\b/.test(t);
   return ours && new RegExp(`\\b(?:${TEST_WORDS.map((w) => w.replace(' ', '\\s+')).join('|')})\\b`, 'i').test(t);
 }

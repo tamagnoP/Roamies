@@ -3,7 +3,7 @@ import WebKit
 import Darwin
 
 // Stand-in for the Rust shell, for measuring the overlay page: the same WKWebView, the page under tauri://localhost,
-// messages handed over the way main.rs does (evaluateJavaScript of "window.__roamieHost&&__roamieHost({...})").
+// messages handed over the way main.rs does (evaluateJavaScript of "window.__ladoaHost&&__ladoaHost({...})").
 // usage: host <dist folder> [probe.js]
 let args = CommandLine.arguments
 let root = URL(fileURLWithPath: args[1])
@@ -47,8 +47,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let s = NSScreen.main!, f = s.frame, v = s.visibleFrame
         let top = f.maxY - v.maxY, bottom = v.minY - f.minY, left = v.minX - f.minX, right = f.maxX - v.maxX
-        webView.evaluateJavaScript("window.__roamieSafe&&__roamieSafe({top:\(Int(top)),left:\(Int(left)),bottom:\(Int(bottom)),right:\(Int(right)),ox:0,oy:0})")
-        webView.evaluateJavaScript("window.__roamiePtr&&__roamiePtr(\(f.width / 2),\(f.height / 2),0)")
+        webView.evaluateJavaScript("window.__ladoaSafe&&__ladoaSafe({top:\(Int(top)),left:\(Int(left)),bottom:\(Int(bottom)),right:\(Int(right)),ox:0,oy:0})")
+        webView.evaluateJavaScript("window.__ladoaPtr&&__ladoaPtr(\(f.width / 2),\(f.height / 2),0)")
         out(["ready": ["web": pid("_webProcessIdentifier"), "gpu": pid("_gpuProcessIdentifier"), "host": getpid(), "w": f.width, "h": f.height, "scale": s.backingScaleFactor]])
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { out(["terminated": true]) }
@@ -70,7 +70,7 @@ let files = Files(), bridge = Bridge()
 cfg.setURLSchemeHandler(files, forURLScheme: "tauri")
 cfg.mediaTypesRequiringUserActionForPlayback = []
 let initJS = """
-window.ROAMIE_ONLY=["sidekick"];window.ROAMIE_AUTOSOUND=true;window.ROAMIE_UNIT=400;
+window.LADOA_ONLY=["sidekick"];window.LADOA_AUTOSOUND=true;window.LADOA_UNIT=400;
 window.__TAURI__={core:{invoke:(cmd,args)=>window.webkit.messageHandlers.shell.postMessage({cmd,args:args??null})}};
 """ + probe
 cfg.userContentController.addUserScript(WKUserScript(source: initJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -95,7 +95,7 @@ input.readabilityHandler = { h in
         guard let m = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { continue }
         DispatchQueue.main.async {
             if let msg = m["host"], let j = try? JSONSerialization.data(withJSONObject: msg), let s = String(data: j, encoding: .utf8) {
-                web.evaluateJavaScript("window.__roamieHost&&__roamieHost(\(s))")
+                web.evaluateJavaScript("window.__ladoaHost&&__ladoaHost(\(s))")
             } else if let js = m["eval"] as? String {
                 web.evaluateJavaScript(js)
             } else if let js = m["ask"] as? String {

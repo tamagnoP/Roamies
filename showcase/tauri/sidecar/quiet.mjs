@@ -1,10 +1,10 @@
-// Local-only build, feature 31: the speaking budget and the quiet queue. One gate for everything Roamies would say or
+// Local-only build, feature 31: the speaking budget and the quiet queue. One gate for everything Ladoa would say or
 // show unasked: briefings, the day's review, check-ins, deadlines at risk, calendar lines and the app's notices.
 //
 //   - A kind comes only when the owner switched it on ("speaking.<kind>"), and at most "speaking.perHour" times an
 //     hour (what was given unasked in the last 60 minutes is counted, kept in state.json over a restart).
 //   - Anything else waits here, in the quiet queue: nothing is said, nothing is shown, and the character carries a
-//     small count. It waits too while Roamies is stood down (feature 33: this queue is what stand down holds), while the
+//     small count. It waits too while Ladoa is stood down (feature 33: this queue is what stand down holds), while the
 //     owner is away ("speaking.awayMinutes" without keyboard or mouse input), and while another app uses the
 //     microphone ("speaking.quietInCalls"). Why each thing waited is logged as one word: stood, off, away, call, budget,
 //     gap.

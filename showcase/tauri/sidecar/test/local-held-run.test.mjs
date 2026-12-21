@@ -69,8 +69,8 @@ async function phase(way) {
   const spDir = path.join(home, 'Library', 'Application Support', 'superProductivity'); fs.mkdirSync(spDir, { recursive: true });
   fs.writeFileSync(path.join(spDir, 'local-rest-api-token'), `${TOKEN}\n`, { mode: 0o600 });
   const record = path.join(home, 'fake-claude.jsonl');
-  const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: String(sp.port), ROAMIES_NET_TRY: 'api.anthropic.com',
-    ...(way === 'program' ? { ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record } : {}) };
+  const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: String(sp.port), LADOA_NET_TRY: 'api.anthropic.com',
+    ...(way === 'program' ? { LADOA_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record } : {}) };
   const runs = () => (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
   const reached = () => (way === 'program' ? runs().length : anthropic.hits.length);
   const sideReached = () => (way === 'program' ? runs().filter((r) => /pick out what to remember/.test(r.system)).length : anthropic.hits.filter((h) => h.side).length);

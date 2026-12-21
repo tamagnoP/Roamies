@@ -1,4 +1,4 @@
-// Local-only build, feature 42 (queue item 8b): the self-check. Roamies gathers what is already known about its own
+// Local-only build, feature 42 (queue item 8b): the self-check. Ladoa gathers what is already known about its own
 // parts into one list, a minute after it starts and every "selfCheck.everyMinutes" after that. Nothing is started, and
 // nothing is asked of a model or a server to find out: the settings, Super Productivity closed at the last sync, the
 // last Claude request failing at sign-in, the local model failing to start, the voice helper stopped for good, a
@@ -14,8 +14,8 @@
 //     the folders, the disk and the policy file read again.
 //   - The vault (the owner, 2026-11-30): the folder set in settings/day.json, whether or not Obsidian ever opened it
 //     (.obsidian is not looked at). It counts as gone when the folder, once seen, isn't there, or when it is there but
-//     what Roamies wrote in it is missing: its daily-note folder holds no daily note (YYYY-MM-DD.md) from before today,
-//     once one was seen there. Roamies writes today's note again in a vault folder made anew, so today's doesn't count.
+//     what Ladoa wrote in it is missing: its daily-note folder holds no daily note (YYYY-MM-DD.md) from before today,
+//     once one was seen there. Ladoa writes today's note again in a vault folder made anew, so today's doesn't count.
 //     An empty or brand-new vault is not a problem. The project counts as gone once it was seen; each folder in
 //     "projects" always.
 //
@@ -50,7 +50,7 @@ const count = (n) => NUMBER[n] ?? String(n);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const and = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 const gb = (bytes) => (Math.floor((bytes / GB) * 10) / 10).toFixed(1);
-const SHORTCUT_DOES = { summon: 'showing Roamies by key', snap: 'asking about an area by key', list: 'showing the list by key', stand: 'standing down by key' };
+const SHORTCUT_DOES = { summon: 'showing Ladoa by key', snap: 'asking about an area by key', list: 'showing the list by key', stand: 'standing down by key' };
 const PERM_WORDS = {
   screen: ['Screen Recording', "I can't see the screen", 'Screen Recording'],
   accessibility: ['Accessibility', "I can't read or use other apps", 'Accessibility'],
@@ -67,10 +67,10 @@ export function words(p) {
     case 'superProductivity': return w("Super Productivity isn't running", "Super Productivity isn't running, so the plan can't sync. Opening it puts that right.");
     case 'signIn': return w("Claude's sign-in has expired", `Claude's sign-in has expired, so Claude can't answer. ${p.where ?? 'Sign In… in the icon\'s menu'} renews it.`);
     case 'localModel': return w("the local model can't be started", p.text ? String(p.text) : "The local model can't be started, so the local route can't answer. Check \"local.start\" in settings/models.json.");
-    case 'voiceHelper': return w('the voice helper has stopped', "The voice helper has stopped, so I can't hear you. Quitting and reopening Roamies starts it again.");
+    case 'voiceHelper': return w('the voice helper has stopped', "The voice helper has stopped, so I can't hear you. Quitting and reopening Ladoa starts it again.");
     case 'screen': case 'accessibility': case 'microphone': case 'speech': {
       const [name, so, pane] = PERM_WORDS[p.kind];
-      return w(`${name} is no longer allowed`, `${name} is no longer allowed for Roamies, so ${so}. In System Settings, Privacy & Security, ${pane}: switch Roamies off and on again.`);
+      return w(`${name} is no longer allowed`, `${name} is no longer allowed for Ladoa, so ${so}. In System Settings, Privacy & Security, ${pane}: switch Ladoa off and on again.`);
     }
     case 'shortcut': {
       const keys = String(p.keys ?? 'a shortcut'), does = SHORTCUT_DOES[p.which] ?? 'a shortcut';
@@ -153,7 +153,7 @@ export function createSelfCheck({
   function cheap(s) {
     const out = [];
     // there: what shows it is the folder it was. The vault: the folder itself, and the daily notes before today once
-    // one was seen (Roamies makes the folders again, with today's note, when it writes it, so a vault moved away shows
+    // one was seen (Ladoa makes the folders again, with today's note, when it writes it, so a vault moved away shows
     // as those notes missing). The project: the folder itself.
     const seen = (key, p, there) => { if (fsx.exists(there)) { if (kept.seen[key] !== p) { kept.seen[key] = p; save(); } return true; } return kept.seen[key] !== p; };
     if (s.vault) {

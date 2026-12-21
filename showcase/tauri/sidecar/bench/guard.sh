@@ -6,7 +6,7 @@
 #   guard.sh <command> [args...]      guard.sh --release <pid> (used by the watcher)      guard.sh --state
 # The bench's tools that make a sound start themselves under it (guarded.mjs, and the scripts' first lines).
 set -u
-D=/tmp/roamies-bench-guard
+D=/tmp/ladoa-bench-guard
 mkdir -p "$D/holders"
 
 lock() {

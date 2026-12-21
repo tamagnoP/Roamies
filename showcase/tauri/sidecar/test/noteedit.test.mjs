@@ -10,7 +10,7 @@ import { KEEP_NOTE_WORDS, SAVE_WORDS, VERSIONS_FOLDER, createNotes } from '../no
 import { readState } from '../pi.mjs';
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'noteedit-home-')));
-const vault = path.join(home, 'Roamies', 'vault'), own = path.join(home, 'Roamies'); // round 3, item 4: note-versions is in the root
+const vault = path.join(home, 'Ladoa', 'vault'), own = path.join(home, 'Ladoa'); // round 3, item 4: note-versions is in the root
 const put = (rel, text) => { const f = path.join(vault, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
 const read = (rel) => fs.readFileSync(path.join(vault, rel), 'utf8');
 const LAB = '---\ncreated: 2026-11-20 09:00\n---\n\n# Lab plan\n\nthreshold 0.6\nimages: 40\nbook the confocal\n';

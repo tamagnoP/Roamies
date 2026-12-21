@@ -41,7 +41,7 @@ export function page({ w = 1440, h = 900, safe = { top: 33, left: 0, bottom: 80,
   const canvas = el('canvas');
   const win = {
     Math, Map, Set, Promise, JSON, Date: PageDate, Array, Object, Number, String, Symbol, Error, RegExp, Uint32Array, Uint8ClampedArray, Uint8Array, Float32Array, Int32Array, Infinity, NaN, isFinite, parseFloat, parseInt, console, URLSearchParams,
-    ROAMIE_ONLY: ['sidekick'], ROAMIE_UNIT: 400, // as the shell sets them (main.rs)
+    LADOA_ONLY: ['sidekick'], LADOA_UNIT: 400, // as the shell sets them (main.rs)
     innerWidth: w, innerHeight: h, devicePixelRatio: 2,
     performance: { now: () => clock },
     requestAnimationFrame: (f) => { rafs.push(f); return rafs.length; },
@@ -59,14 +59,14 @@ export function page({ w = 1440, h = 900, safe = { top: 33, left: 0, bottom: 80,
   };
   win.clearInterval = win.clearTimeout; win.window = win; win.globalThis = win; win.self = win;
   const ctx = vm.createContext(win);
-  const run = (f) => vm.runInContext(fs.readFileSync(new URL(`roamies/${f}`, ROOT), 'utf8'), ctx, { filename: f });
+  const run = (f) => vm.runInContext(fs.readFileSync(new URL(`ladoa/${f}`, ROOT), 'utf8'), ctx, { filename: f });
   // desktop.html's order, less what only draws cards, sounds and drawings
   for (const f of ['core.js', 'measure.js', 'glass.js', 'home.js', 'agent.js', 'agent-tools.js', 'orb.js']) run(f);
-  win.Roamie.setSafe(safe);
-  win.Roamie.bootDesktop(canvas);
+  win.Ladoa.setSafe(safe);
+  win.Ladoa.bootDesktop(canvas);
   if (ink) for (const f of ['ink3d.js', 'world.js', 'ink.js']) run(f); // the drawings and cards (feature 40's card of found files)
   run('host.js');
-  const R = win.Roamie, creature = R.tiles.find((t) => t.creature.agent).creature;
+  const R = win.Ladoa, creature = R.tiles.find((t) => t.creature.agent).creature;
   /** Lets `sec` seconds pass at 60 frames a second. Returns how many frames the page asked for and ran. */
   const tick = async (sec) => {
     const n0 = frames;
@@ -81,8 +81,8 @@ export function page({ w = 1440, h = 900, safe = { top: 33, left: 0, bottom: 80,
   const m = creature.mover, agent = creature.agent;
   return {
     win, R, agent, creature, m, tick, sent, invoked, canvas, listeners, timers, made,
-    host: (msg) => win.__roamieHost(msg),
-    ptr: (x, y) => win.__roamiePtr(x, y, clock), // the shell's cursor sample; it answers through set_hot
+    host: (msg) => win.__ladoaHost(msg),
+    ptr: (x, y) => win.__ladoaPtr(x, y, clock), // the shell's cursor sample; it answers through set_hot
     hot: () => invoked.filter(([c]) => c === 'set_hot').at(-1)?.[1].hot ?? false,
     escHeld: () => invoked.filter(([c]) => c === 'esc_watch').at(-1)?.[1].on ?? false,
     at: () => [m.x, m.y],

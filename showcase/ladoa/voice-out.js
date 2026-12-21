@@ -2,7 +2,7 @@
 // reply plays without gaps or clicks. A new reply's id replaces the old one at once; "stop" fades out fast.
 // level() is the live loudness, for the body to move with the voice.
 (() => {
-  const R = window.Roamie;
+  const R = window.Ladoa;
   const LEAD = 0.12; // cushion before a reply's first chunk, so the next chunk is never late
   let ac = null, out = null, meter = null, buf = null, id = null, endAt = 0, live = [], lv = 0;
   const all = new Set(); // local-only build: every buffer that hasn't ended yet, the ones being faded out by stop() included

@@ -68,7 +68,7 @@ function put(pin, files, { config = true, copy = false } = {}) {
   }
 }
 const pin = modelOf(full).pin;
-assert.match(filesProblem(home, pin), new RegExp(`^mlx-community/Qwen3-4B-4bit at revision aaaaaaa is not on this Mac \\(config\\.json is missing\\): it would be in ~/\\.cache/huggingface/hub/models--mlx-community--Qwen3-4B-4bit/snapshots/${REV}\\. Roamies doesn't download models\\.$`));
+assert.match(filesProblem(home, pin), new RegExp(`^mlx-community/Qwen3-4B-4bit at revision aaaaaaa is not on this Mac \\(config\\.json is missing\\): it would be in ~/\\.cache/huggingface/hub/models--mlx-community--Qwen3-4B-4bit/snapshots/${REV}\\. Ladoa doesn't download models\\.$`));
 put(pin, {});
 assert.match(filesProblem(home, pin), /model\.safetensors is missing/);
 put(pin, { 'model.safetensors': H1 });
@@ -85,7 +85,7 @@ const two = createHash('sha256').update(`model-00001-of-00002.safetensors ${H1}\
 assert.deepEqual(weightsOf(home, pin), { files: ['config.json', 'model-00001-of-00002.safetensors', 'model-00002-of-00002.safetensors'], hash: two }, 'in several files: one hash, of their lines in name order');
 assert.match(filesProblem(home, unpinned), new RegExp(two));
 put(pin, { 'model.safetensors.index.json': JSON.stringify({ weight_map: { a: '../../x.safetensors' } }) });
-assert.match(filesProblem(home, pin), /lists no weights Roamies can check/);
+assert.match(filesProblem(home, pin), /lists no weights Ladoa can check/);
 put(pin, { 'model.safetensors': H1 });
 
 // ---- before the start: the version, the files, a drafter he named (not pinned: it stops, as the model would)
@@ -132,13 +132,13 @@ assert.equal(rateKey(own, false, 'qwen'), 'served:qwen'); assert.equal(rateKey(o
 assert.equal(heldLine(own, true, {}), 'The local model (Qwen3-4B-4bit) isn\'t rated yet, so nothing was sent to it. Say "rate the local model" first.');
 assert.equal(heldLine(own, true, { [modelOf(full).key]: { right: 70, of: 87 } }), '', 'rated: used');
 assert.equal(heldLine({ ...own, start: { ...own.start, model: 'e4b' } }, true, {}), '', 'Gemma: as before');
-assert.equal(heldLine(own, false, {}), '', 'a server Roamies doesn\'t start: as before');
+assert.equal(heldLine(own, false, {}), '', 'a server Ladoa doesn\'t start: as before');
 assert.equal(heldLine({ ...own, start: { ...own.start, model: { ...full, sha256: H3 } } }, true, { [modelOf(full).key]: { right: 70, of: 87 } }), 'The local model (Qwen3-4B-4bit) isn\'t rated yet, so nothing was sent to it. Say "rate the local model" first.', 'another hash: another model, not rated');
 assert.deepEqual(ratingsFrom({ models: { ratings: { a: { right: 3, of: 87 }, b: { right: 90, of: 87 }, c: 'x' } } }), { a: { right: 3, of: 87 } });
 assert.deepEqual(ratingsFrom({}), {});
 let many = {}; for (let i = 0; i < 25; i++) many = withRating(many, `k${i}`, { right: 1, of: 87, at: `2026-12-${String(i + 1).padStart(2, '0')}` });
 assert.equal(Object.keys(many).length, 20); assert.ok(many.k24 && !many.k0, 'the newest twenty');
-assert.equal(ratedLine('Qwen3-4B-4bit', { right: 71, of: 87 }), 'Rated: Qwen3-4B-4bit got 71 of 87 of the made-up tasks right. Gemma 4 E4B, which Roamies ships with, got 80 of 87.');
+assert.equal(ratedLine('Qwen3-4B-4bit', { right: 71, of: 87 }), 'Rated: Qwen3-4B-4bit got 71 of 87 of the made-up tasks right. Gemma 4 E4B, which Ladoa ships with, got 80 of 87.');
 {
   const fake = await startFakeLocal({ model: 'qwen-standin' }), seen = [];
   try {

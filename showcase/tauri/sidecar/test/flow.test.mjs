@@ -15,7 +15,7 @@ import { LocalVoice } from '../localvoice.mjs';
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings as writeFiles, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'flow-home-')));
-const dir = path.join(home, 'Roamies', 'state'), work = placesIn(home).workspace;
+const dir = path.join(home, 'Ladoa', 'state'), work = placesIn(home).workspace;
 const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
 const fakePi = path.join(bin, 'pi');
 fs.writeFileSync(fakePi, `#!/usr/bin/env node
@@ -118,7 +118,7 @@ const pendingNow = () => readState(dir).pending ?? [];
   writeSettings({ limits: { answerFinishSeconds: 4 } }); assert.equal(loadSettings(home).limits.answerFinishSeconds, 4);
   writeSettings();
   assert.ok(d.limits.spokenQuestionChars > 0 && d.limits.heardLineChars > 0);
-  assert.deepEqual(ref.fillerWords, ['and', 'um', 'uh', 'now', 'so', 'well', 'just', 'please', 'then', 'sir', 'jarvis', 'roamies']); assert.deepEqual(ref.fillerWords, FILLER_WORDS);
+  assert.deepEqual(ref.fillerWords, ['and', 'um', 'uh', 'now', 'so', 'well', 'just', 'please', 'then', 'sir', 'jarvis', 'ladoa']); assert.deepEqual(ref.fillerWords, FILLER_WORDS);
   assert.deepEqual(ref.closingPhrases, ['thanks', 'thank you', 'thanks mate', "that's all"]); assert.deepEqual(ref.closingPhrases, CLOSING_PHRASES);
   assert.deepEqual(ref.handsFreeSendWords.edit, ['send', 'send it']); assert.deepEqual(ref.handsFreeSendWords.edit, HANDS_FREE_SEND);
   assert.equal(ref.answerWindow.judgedAfterTheEndSeconds, WINDOW.graceSeconds); assert.equal(ref.pendingQuestions.keptIn, 'state.json');
@@ -523,7 +523,7 @@ const pendingNow = () => readState(dir).pending ?? [];
   assert.equal(kept[0].at, new Date(t).toISOString()); assert.match(kept[0].brief, /^For pi, with editing allowed: Rewrite the README\./);
   assert.deepEqual(hooks, [['pending', 'handoff']], 'the daily note\'s hook: it became pending');
   assert.equal(JSON.stringify(readSettings(home)), settingsBefore, 'the settings files are untouched');
-  assert.ok(!fs.existsSync(path.join(home, 'Roamies', 'vault')), 'nothing is written to the notes vault');
+  assert.ok(!fs.existsSync(path.join(home, 'Ladoa', 'vault')), 'nothing is written to the notes vault');
   // show_pending reads the list out; the morning briefing mentions it
   assert.match(await flow.tools.find((x) => x.name === 'show_pending').execute({}), /^1 question is waiting for an answer, oldest first:\n- For pi, with editing allowed: Rewrite the README\. .*\(asked \d\d:\d\d\)$/);
   assert.match(flow.note(), /still waiting for their answer.*\n- For pi, with editing allowed: Rewrite the README\./s);
@@ -627,7 +627,7 @@ const pendingNow = () => readState(dir).pending ?? [];
 }
 { // the folder question: said, answered by a spoken yes, kept when unanswered, and dropped when it no longer applies
   const cells = path.join(home, 'Documents', 'cells'); fs.mkdirSync(cells, { recursive: true });
-  writeSettings({ projects: ['~/Roamies/pi/workspace', '~/Documents/cells'] });
+  writeSettings({ projects: ['~/Ladoa/pi/workspace', '~/Documents/cells'] });
   await exchange();
   const p = settled(tool('switch_project').execute({ name: 'cells' }, {}));
   await until(() => answers.open(), 'the folder question');
@@ -1002,10 +1002,10 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
     createBufferSource() { const s = { listeners: [], connect() {}, start() {}, stop() { s.stopped = true; }, addEventListener(_e, fn) { s.listeners.push(fn); }, end() { s.onended?.(); for (const fn of s.listeners) fn(); } }; sources.push(s); return s; }
     resume() {}
   }
-  const window = { Roamie: {} };
+  const window = { Ladoa: {} };
   const ctx = vm.createContext({ window, AudioContext: Ctx, Float32Array, Math, Set, atob: (b) => Buffer.from(b, 'base64').toString('latin1'), setTimeout: (fn, ms) => { timeouts.push({ fn, ms }); return timeouts.length; } });
-  vm.runInContext(fs.readFileSync(new URL('../../../roamies/voice-out.js', import.meta.url), 'utf8'), ctx);
-  const out = window.Roamie.voiceOut, reported = [];
+  vm.runInContext(fs.readFileSync(new URL('../../../ladoa/voice-out.js', import.meta.url), 'utf8'), ctx);
+  const out = window.Ladoa.voiceOut, reported = [];
   const cuts = [];
   out.onMark = (n, cut) => { reported.push(n); cuts.push(cut); };
   const fire = () => { for (const x of timeouts.splice(0)) x.fn(); };
@@ -1030,8 +1030,8 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
   out.handle({ id: 's3', rate: 44100, pcm }); out.handle({ mark: 'm4' }); out.handle({ stop: true }); fire(); fire();
   out.handle({ id: 's4', rate: 44100, pcm }); out.handle({ mark: 'm5' }); sources.at(-1).end(); fire();
   assert.deepEqual([reported.slice(3), cuts.slice(3)], [['m4', 'm5'], [true, false]], 'the next question, played to its end, is whole again');
-  const host = fs.readFileSync(new URL('../../../roamies/host.js', import.meta.url), 'utf8');
-  assert.match(host, /Roamie\.voiceOut\.onMark = \(mark, cut\) => send\(\{ type: 'speech_mark', mark, \.\.\.\(cut \? \{ cut: true \} : \{\}\) \}\)/);
+  const host = fs.readFileSync(new URL('../../../ladoa/host.js', import.meta.url), 'utf8');
+  assert.match(host, /Ladoa\.voiceOut\.onMark = \(mark, cut\) => send\(\{ type: 'speech_mark', mark, \.\.\.\(cut \? \{ cut: true \} : \{\}\) \}\)/);
   assert.match(host, /else if \(m\.kind === 'ask_text'\) \{ if \(ask && !ask\.bar && ask\.choices\) \{ ask\.text = m\.text; ask\.h\.placeholder\?\.\(m\.text, m\.heard\); showMore\(\); \} \}/); // MINI-1, M2: and the line saying how many wait
   assert.match(host, /if \(ask\?\.choices\) return;/, 'a window opened, or reopened, over a bubble with buttons leaves it as it is'); assert.ok(!/sfx/.test(host), 'feature 21: no listening sound from the page')
   // a question between two things: the second button answers with what the sidecar gave (SECOND), and Y is not a yes there

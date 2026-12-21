@@ -1,4 +1,4 @@
-// Round 4, E4 (the owner, 2026-12-14): the header on every note Roamies writes, the search that reads headers
+// Round 4, E4 (the owner, 2026-12-14): the header on every note Ladoa writes, the search that reads headers
 // first, the project pages, and the one offer to link a free note. Tests before the code, as always.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +8,7 @@ import { PROJECTS_FOLDER, createNotes } from '../notes.mjs';
 import { splitHeader } from '../header.mjs';
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'noteheader-')));
-const vault = path.join(home, 'Roamies', 'vault');
+const vault = path.join(home, 'Ladoa', 'vault');
 let clock = new Date(2026, 10, 25, 14, 5).getTime();
 const read = (name) => fs.readFileSync(path.join(vault, name), 'utf8');
 const todos = [{ id: 'c1', text: 'Thesis chapter 2', kind: 'commitment', status: 'open' }, { id: 'c2', text: 'Budget review', kind: 'commitment', status: 'open' }];
@@ -38,7 +38,7 @@ assert.equal(splitHeader(read('Long first line.md')).fields.about.length, 120);
 // ---- 3. A note about a to-do: task, project and day, and a project page made the first time it is needed
 assert.equal(await t('write_note').execute({ title: 'Chapter outline', content: 'Three sections.', task: 'c1', kind: 'idea', about: 'the shape of chapter 2', tags: ['thesis'] }), 'Saved the note "Chapter outline" in the vault, linked to its to-do\'s page.');
 assert.deepEqual(splitHeader(read('Chapter outline.md')).fields, { kind: 'idea', created: '2026-11-25 14:05', about: 'the shape of chapter 2', tags: ['thesis'], task: '[[Tasks/Thesis chapter 2]]', project: '[[Projects/Thesis]]', day: '[[Daily/2026-11-25]]', source: 'typed' });
-assert.equal(read(`${PROJECTS_FOLDER}/Thesis.md`), '---\nproject: Thesis\ncreated: 2026-11-25 14:05\n---\n\n# Thesis\n\nRoamies adds a line here for each note it writes about this project, and for each to-do of the project a note is linked to; links added by hand count too. The project itself lives in Super Productivity; this page is only the vault\'s side of it.\n\n- [[Daily/2026-11-25|Wednesday 25 November]]: note [[Chapter outline]] for [[Tasks/Thesis chapter 2|Thesis chapter 2]]\n');
+assert.equal(read(`${PROJECTS_FOLDER}/Thesis.md`), '---\nproject: Thesis\ncreated: 2026-11-25 14:05\n---\n\n# Thesis\n\nLadoa adds a line here for each note it writes about this project, and for each to-do of the project a note is linked to; links added by hand count too. The project itself lives in Super Productivity; this page is only the vault\'s side of it.\n\n- [[Daily/2026-11-25|Wednesday 25 November]]: note [[Chapter outline]] for [[Tasks/Thesis chapter 2|Thesis chapter 2]]\n');
 // A to-do with no project in the app: no project field, no page made.
 await t('write_note').execute({ title: 'Budget notes', content: 'Check the travel line.', task: 'c2' });
 assert.equal(splitHeader(read('Budget notes.md')).fields.project, undefined);

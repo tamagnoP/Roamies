@@ -1,5 +1,5 @@
 // The owner, 2026-12-02: a bundled sidecar in a test or bench never reaches or holds Super Productivity's real port.
-// The bundle has no test-only switch (ROAMIES_SP_PORT is compiled out), so it always syncs with 127.0.0.1:3876. This
+// The bundle has no test-only switch (LADOA_SP_PORT is compiled out), so it always syncs with 127.0.0.1:3876. This
 // module is loaded first into that process (node --import), before the bundle's own network guard: every connection
 // to port 3876 is refused there, before it is made, as a closed port is (ECONNREFUSED); listening on it is refused
 // too. Each refusal is written to the error stream as "nospport: refused …". Used by test/netguard-run.test.mjs

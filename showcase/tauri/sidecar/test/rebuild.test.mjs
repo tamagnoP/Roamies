@@ -150,7 +150,7 @@ const restsWithin = async (p, sec) => { for (let t = 0; t < sec && !lastRest(p);
   p.host({ kind: 'summon' }); await p.tick(3); assert.equal(lastRest(p), false);
   p.host({ kind: 'summon' }); assert.equal(await restsWithin(p, 15), true);
   // while it changes screens, messages wait in the page: not at rest until they are handed on
-  p.win.__roamieMoved(); await p.tick(0.2); assert.equal(lastRest(p), false);
+  p.win.__ladoaMoved(); await p.tick(0.2); assert.equal(lastRest(p), false);
 }
 
 // A new page taking over: the sidecar answers its ui_ready with the settings and "settle". It is at home at once,
@@ -192,8 +192,8 @@ const restsWithin = async (p, sec) => { for (let t = 0; t < sec && !lastRest(p);
 // at once, and stays exactly there; every position it is drawn at is that spot. Feature 21: sizes are orb.size.
 const SMALL = [94, 746]; // bottom-left, at 80 points (radius 39.2)
 const settled = async (size, more = {}) => {
-  const p = page(); p.win.ROAMIE_LABEL = 'overlay-2-0'; await p.tick(0.5);
-  p.win.__roamieMeasure(30_000);
+  const p = page(); p.win.LADOA_LABEL = 'overlay-2-0'; await p.tick(0.5);
+  p.win.__ladoaMeasure(30_000);
   for (const m of [{ kind: 'orb', size: size === 'small' ? 80 : 100 }, { kind: 'home', home: 'bottom-left' }, { kind: 'settle', spin: 1, hold: SETTLE_HOLD_SECONDS, ...more }]) p.host(m);
   return p;
 };
@@ -214,7 +214,7 @@ for (const [size, spot] of [['small', SMALL], ['default', HOME['bottom-left'].ma
   // corrections in the first seconds are made at once; after them, as before, it glides
   const p = await settled('default'), b0 = p.R.safe.bottom;
   await p.tick(1);
-  p.win.__roamieSafe({ top: 33, left: 0, bottom: b0 + 40, right: 0, ox: 0, oy: 0 }); await p.tick(1 / 60); await p.tick(1 / 60);
+  p.win.__ladoaSafe({ top: 33, left: 0, bottom: b0 + 40, right: 0, ox: 0, oy: 0 }); await p.tick(1 / 60); await p.tick(1 / 60);
   const [hx, hy] = HOME['bottom-left'].map(Math.round);
   assert.deepEqual(p.at().map(Math.round), [hx, hy - 40], 'the Dock grew in the first seconds: straight to the new spot');
   await p.tick(0.15); // rows go to the sidecar every 100 ms
@@ -223,7 +223,7 @@ for (const [size, spot] of [['small', SMALL], ['default', HOME['bottom-left'].ma
   assert.ok(rows.some((r) => r[1] === 'place' && r[4] === 'at_once'), 'and how it was applied');
   assert.ok(rows.some((r) => r[1] === 'safe' && r[4] === b0 + 40), 'with the edges the shell gave');
   await p.tick(SETTLE_HOLD_SECONDS);
-  p.win.__roamieSafe({ top: 33, left: 0, bottom: b0, right: 0, ox: 0, oy: 0 }); await p.tick(0.1);
+  p.win.__ladoaSafe({ top: 33, left: 0, bottom: b0, right: 0, ox: 0, oy: 0 }); await p.tick(0.1);
   const y = p.at()[1];
   assert.ok(y > hy - 40 && y < hy - 1, `after the first seconds it glides as before (at ${y.toFixed(1)} after 0.1 s)`);
   await p.tick(4); atSpot(p, HOME['bottom-left'], 'and gets there');
@@ -233,7 +233,7 @@ for (const [size, spot] of [['small', SMALL], ['default', HOME['bottom-left'].ma
   assert.ok(p.sent.filter((s) => s.type === 'measure').every((s) => s.label === 'overlay-2-0'), 'with the window it came from');
 }
 {
-  // measuring off (no ROAMIE_MEASURE, no __roamieMeasure): nothing is sent
+  // measuring off (no LADOA_MEASURE, no __ladoaMeasure): nothing is sent
   const p = page(); await p.tick(0.5);
   for (const m of [{ kind: 'orb', size: 80 }, { kind: 'home', home: 'bottom-left' }, { kind: 'settle' }]) p.host(m);
   await p.tick(2);

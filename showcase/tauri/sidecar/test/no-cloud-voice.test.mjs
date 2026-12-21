@@ -18,10 +18,10 @@ const walk = (dir, keep) => fs.readdirSync(dir, { withFileTypes: true }).flatMap
 const TEXT = /\.(m?js|html|css|json|py|sh|rs|swift|plist|entitlements|toml)$/;
 const shipped = [
   path.join(showcase, 'desktop.html'),
-  ...['roamies', 'onboarding', 'mission'].flatMap((d) => walk(path.join(showcase, d), (p) => TEXT.test(p))),
+  ...['ladoa', 'onboarding', 'mission'].flatMap((d) => walk(path.join(showcase, d), (p) => TEXT.test(p))),
   ...fs.readdirSync(sidecar).filter((f) => /\.mjs$|^kokoro_server\.py$|^bundle\.sh$|^package\.json$/.test(f)).map((f) => path.join(sidecar, f)),
   ...['src', 'hands', 'voice', 'shared'].flatMap((d) => walk(path.join(shell, d), (p) => TEXT.test(p))),
-  ...['tauri.conf.json', 'tauri.macos.conf.json', 'Info.plist', 'Roamies.entitlements', 'Cargo.toml', 'build.rs'].map((f) => path.join(shell, f)),
+  ...['tauri.conf.json', 'tauri.macos.conf.json', 'Info.plist', 'Ladoa.entitlements', 'Cargo.toml', 'build.rs'].map((f) => path.join(shell, f)),
 ];
 assert.ok(shipped.length > 80, `the files the app is made from (${shipped.length})`);
 for (const f of ['sidekick.mjs', 'speaker.mjs', 'localvoice.mjs', 'safety.mjs']) assert.ok(shipped.includes(path.join(sidecar, f)), f);

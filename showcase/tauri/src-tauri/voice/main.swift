@@ -1,4 +1,4 @@
-// Voice helper for Roamies (macOS). Watches ⌃⌥, captures the mic and transcribes on-device with
+// Voice helper for Ladoa (macOS). Watches ⌃⌥, captures the mic and transcribes on-device with
 // Apple's SpeechAnalyzer (macOS 26+, works with Siri and Dictation off; SFSpeechRecognizer before that).
 // A session never ends while ⌃⌥ is held: it ends on release (push-to-talk), or for hands-free
 // (quick tap) on a pause or the next press-and-release. Hold ⌃⌥ = push-to-talk (release sends). Quick tap = hands-free
@@ -37,7 +37,7 @@ enum ClickTarget {
         }
         return false
     }
-    /// The roles under a point and its app (empty when it can't be read); nil for Roamies' own windows.
+    /// The roles under a point and its app (empty when it can't be read); nil for Ladoa's own windows.
     static func at(_ p: CGPoint) -> (roles: [String], app: String)? {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.25)
@@ -62,7 +62,7 @@ func log(_ s: String) {
     FileHandle.standardError.write(Data("[voice] \(s)\n".utf8))
 }
 
-let dryRun = ProcessInfo.processInfo.environment["ROAMIES_VOICE_DRYRUN"] == "1"
+let dryRun = ProcessInfo.processInfo.environment["LADOA_VOICE_DRYRUN"] == "1"
 func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
 
 // One recognition session. Callbacks always arrive on the main queue.
@@ -253,7 +253,7 @@ final class LegacyRecognizer: Recognizer {
         if rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
         if #available(macOS 13, *) { req.addsPunctuation = true }
         req.taskHint = .dictation
-        req.contextualStrings = ["Roamies", "Roamie", "JARVIS"] + Context.words
+        req.contextualStrings = ["Ladoa", "JARVIS"] + Context.words
         task = rec.recognitionTask(with: req) { [weak self] result, error in
             DispatchQueue.main.async {
                 if let result {
@@ -346,7 +346,7 @@ final class AutoGain {
     }
 }
 
-// Local-only build: an answer window. After Roamies has asked something, the sidecar opens the microphone for a set
+// Local-only build: an answer window. After Ladoa has asked something, the sidecar opens the microphone for a set
 // time ({"cmd":"listen","seconds":n,"window":id}). This is the helper's own stop, which doesn't depend on the sidecar:
 // at the window's end the microphone closes whatever is being said, and the short tail after a phrase never runs
 // past that end. What was heard in a window is marked with its id, so the sidecar can tell it from a key press.
@@ -474,7 +474,7 @@ final class Voice {
     // whether it's on something that does something, so the drawing goes with the screen it was about. A global
     // monitor, not the button state, so a tap-to-click (shorter than a frame) isn't missed.
     private var clickMonitor: Any?
-    private let clickQueue = DispatchQueue(label: "roamies.voice.clicks")
+    private let clickQueue = DispatchQueue(label: "ladoa.voice.clicks")
     var watchClicks = false {
         didSet {
             guard watchClicks != oldValue else { return }
@@ -557,8 +557,8 @@ final class Voice {
         // The drawing layer first: starting the mic below holds this thread for a moment (longer with Bluetooth),
         // and a drag begun in that moment would otherwise land in the app underneath.
         ink.setArmed(true)
-        // ROAMIES_VOICE_DRYRUN_TEXT: what a dry run "hears", to test what goes out with the words (like pen marks).
-        if dryRun { best = ProcessInfo.processInfo.environment["ROAMIES_VOICE_DRYRUN_TEXT"] ?? ""; return }
+        // LADOA_VOICE_DRYRUN_TEXT: what a dry run "hears", to test what goes out with the words (like pen marks).
+        if dryRun { best = ProcessInfo.processInfo.environment["LADOA_VOICE_DRYRUN_TEXT"] ?? ""; return }
         // Already allowed: start the mic now so the first word isn't lost. Otherwise wait until
         // the press is clearly a talk (hold or tap), so shortcuts like ⌃⌥S never trigger a prompt.
         if authorized { startAudio() }
@@ -799,7 +799,7 @@ final class Voice {
 
 // ---------- one-shot permission modes (used by the setup guide) ----------
 // --perms prints the current state; --request <mic|speech|screen> asks, then prints the state.
-// Run as a child of Roamies, so macOS attributes the prompts and grants to Roamies.
+// Run as a child of Ladoa, so macOS attributes the prompts and grants to Ladoa.
 func permStatus() -> [String: Any] {
     func av(_ s: AVAuthorizationStatus) -> String { s == .authorized ? "granted" : s == .notDetermined ? "unknown" : "denied" }
     func sp(_ s: SFSpeechRecognizerAuthorizationStatus) -> String { s == .authorized ? "granted" : s == .notDetermined ? "unknown" : "denied" }
@@ -943,7 +943,7 @@ if args.contains("--test-alternatives") {
     check("context words: at most 100", Context.words.count == 100 && Context.words.first == "word 0" && Context.words.last == "word 99")
     exit(bad == 0 ? 0 : 1)
 }
-#if ROAMIES_BENCH
+#if LADOA_BENCH
 // Local-only build (the owner's second queue, item 6): the recogniser bench, in the debug bench build only (bench.swift).
 if args.contains("--bench-status") || args.contains("--bench-size") || args.contains("--bench") { runBench(args) }
 #endif
@@ -988,7 +988,7 @@ Thread.detachNewThread {
         default: break
         }
     }
-    // Roamies quit: never leave the Mac muted.
+    // Ladoa quit: never leave the Mac muted.
     DispatchQueue.main.sync { OutputMute.end() }
     exit(0)
 }

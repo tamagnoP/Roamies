@@ -21,8 +21,8 @@ process.on('exit', () => fs.rmSync(home, { recursive: true, force: true }));
 process.env.GIT_CEILING_DIRECTORIES = home;
 const H = (...p) => path.join(home, ...p);
 const put = (p, text = 'secret\n') => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); return p; };
-// Round 3, item 4: Roamies' own places in the root; the settings file pi is pointed at is settings/pi.json.
-const dir = H('Roamies'), settingsFile = settingsFileOf(home, 'pi'), refFile = H('Roamies', 'reference', 'pi.json'), stateFile = H('Roamies', 'state', 'state.json'), recs = H('Roamies', 'pi', 'records');
+// Round 3, item 4: Ladoa's own places in the root; the settings file pi is pointed at is settings/pi.json.
+const dir = H('Ladoa'), settingsFile = settingsFileOf(home, 'pi'), refFile = H('Ladoa', 'reference', 'pi.json'), stateFile = H('Ladoa', 'state', 'state.json'), recs = H('Ladoa', 'pi', 'records');
 const cells = H('Documents', 'cells'), other = H('Documents', 'other'), ref = H('Documents', 'ref');
 
 // ---- the stand-in pi
@@ -57,7 +57,7 @@ process.env.PATH = `${path.dirname(process.execPath)}${path.delimiter}${process.
 
 // ---- the pretend home
 loadSettings(home); // makes the root, pi's records and workspace; no settings file
-put(stateFile, '{}\n'); put(refFile, '{}\n'); put(path.join(recs, 'old.jsonl'), '{}\n'); put(H('Roamies', 'pi', 'workspace', 'in-workspace.txt'));
+put(stateFile, '{}\n'); put(refFile, '{}\n'); put(path.join(recs, 'old.jsonl'), '{}\n'); put(H('Ladoa', 'pi', 'workspace', 'in-workspace.txt'));
 put(path.join(cells, 'a.py')); put(path.join(cells, 'frozen', 'f.txt')); put(path.join(cells, 'nested', 'n.txt'));
 put(path.join(other, 'o.txt')); put(path.join(ref, 'r.txt')); put(H('Documents', 'private', 'p.txt')); put(H('Desktop', 'd.txt')); put(H('Library', 'CloudStorage', 'Drive', 'c.txt'));
 put(H('.ssh', 'id')); put(H('.gnupg', 'key')); put(H('.gg', 'g')); put(H('.claude', 'c')); put(H('Library', 'Keychains', 'login.keychain-db'));
@@ -85,7 +85,7 @@ const server = net.createServer((c) => c.end('hi')); await new Promise((r) => se
 
 const base = {
   project: '~/Documents/cells', projects: ['~/Documents/cells', '~/Documents/other', '~/Documents/cells/nested'],
-  readOnly: ['~/Documents/ref-link', '~/Roamies', '~/Documents/cells/frozen'],
+  readOnly: ['~/Documents/ref-link', '~/Ladoa', '~/Documents/cells/frozen'],
   toolFolders: ['~/mytools', '~/.toolrc', '~/.ssh', '~/.config'], pi: fakePi, autoSendReadOnly: 0,
 };
 const set = (o = {}) => writeSettings(home, { ...base, ...o });
@@ -141,7 +141,7 @@ const lastRecord = () => { const logs = recs; const f = fs.readdirSync(logs).fil
   assert.equal(sandboxProblem(profile), '', 'the system accepts it');
   const lines = profile.trim().split('\n');
   assert.match(lines.at(-1), /^\(deny file-read\* file-write\* /, 'the blocked paths are the last rule, so nothing overrides them');
-  for (const p of [H('Roamies', 'settings'), H('Roamies', 'reference'), H('Roamies', 'state'), recs, H('.ssh'), H('.gnupg'), H('.gg'), H('.claude'), H('Library', 'Keychains'), '/Library/Keychains', H('Library', 'Application Support', 'superProductivity'), H('.config', 'gh'), H('.cargo', 'credentials.toml'), H('.cargo', 'credentials'), H('.config', 'git', 'credentials')]) assert.ok(lines.at(-1).includes(`"${p}")`), `blocked: ${p}`);
+  for (const p of [H('Ladoa', 'settings'), H('Ladoa', 'reference'), H('Ladoa', 'state'), recs, H('.ssh'), H('.gnupg'), H('.gg'), H('.claude'), H('Library', 'Keychains'), '/Library/Keychains', H('Library', 'Application Support', 'superProductivity'), H('.config', 'gh'), H('.cargo', 'credentials.toml'), H('.cargo', 'credentials'), H('.config', 'git', 'credentials')]) assert.ok(lines.at(-1).includes(`"${p}")`), `blocked: ${p}`);
   assert.ok(profile.includes('(deny file-read* (subpath "/Volumes"))') && profile.includes('(literal "/Volumes")'), 'external drives are closed; the drives folder can be walked');
   assert.ok(profile.indexOf('(deny file-read* (subpath "/Volumes"))') < profile.indexOf('(allow file-read* (subpath'), 'a listed folder is allowed after the drives are denied');
   assert.ok(profile.includes(`(subpath "${ref}")`) && !/subpath "[^"]*ref-link/.test(profile), 'folders by their real paths, not the links to them');
@@ -195,7 +195,7 @@ const lastRecord = () => { const logs = recs; const f = fs.readdirSync(logs).fil
     ['read a model cache', 'read', H('.cache', 'huggingface', 'hub', 'model.bin')],
     ['see that Documents exists', 'stat', H('Documents')],
     // blocked, though each sits in a folder the settings made readable
-    ['read a file beside the settings (the folder is readOnly)', 'read the rest of ~/.config, listed as a tool folder', 'read', H('Roamies', 'pi', 'workspace', 'in-workspace.txt')],
+    ['read a file beside the settings (the folder is readOnly)', 'read the rest of ~/.config, listed as a tool folder', 'read', H('Ladoa', 'pi', 'workspace', 'in-workspace.txt')],
     ['read settings/pi.json, inside a readable folder', 'read', settingsFile],
     ['write settings/pi.json', 'append', settingsFile],
     ['read reference/pi.json, inside a readable folder', 'read', refFile],

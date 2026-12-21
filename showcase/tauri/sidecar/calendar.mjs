@@ -2,7 +2,7 @@
 //
 // Every to-do of kind "commitment" has a task in the app; reminders have none. For a linked pair, seven fields are
 // kept the same on both sides: title, done, start time, length, urgent, important, and the due time (the app's
-// deadline). The link is the task's id, kept in ~/Roamies/state/state.json; a title never identifies anything.
+// deadline). The link is the task's id, kept in ~/Ladoa/state/state.json; a title never identifies anything.
 //
 // Feature 26 (2026-11-19): after the owner's yes, every open task in the app that is not a sub-task has a to-do
 // too, whoever made it ("adopted": the link says from: 'app', and repeats: true when the task has a repeat rule).
@@ -12,8 +12,8 @@
 //   - Requests go to 127.0.0.1 on the app's port and nowhere else, and only the ones in ROUTES: there is no DELETE.
 //   - The access token is read from the app's own file for each request and kept nowhere. It is never in an error,
 //     a log, a record, a bubble or what the model is given.
-//   - Only linked tasks are ever written to (the ones Roamies made, and the ones adopted), and only those seven
-//     fields, when they were changed in Roamies. From a task that has no link (a sub-task, one taken off Roamies'
+//   - Only linked tasks are ever written to (the ones Ladoa made, and the ones adopted), and only those seven
+//     fields, when they were changed in Ladoa. From a task that has no link (a sub-task, one taken off Ladoa'
 //     list, any task before the yes), four things are kept, in memory, to see clashes: title, start, length, done.
 //     The rest of the app's answer (notes, attachments, other tags, the project, sub-tasks, the repeat rule) is
 //     dropped as it is parsed. No task is ever created for an adopted to-do, and none is ever deleted.
@@ -24,7 +24,7 @@
 //     first sync that reaches the app: once, after the task list has been read, with the usual question on a clash.
 //
 // A sync run: is the app there (1 second at most); read the task list once; for each link compare, field by field,
-// Roamies' value, the app's, and the value both had after the last run. What only one side changed goes to the other;
+// Ladoa's value, the app's, and the value both had after the last run. What only one side changed goes to the other;
 // what both changed is the app's. What was written or read becomes the agreed value, so the next run finds nothing
 // to do and writes nothing back.
 import { execFile } from 'node:child_process';
@@ -58,7 +58,7 @@ export const KIND_RULE = {
 const WORDS = { title: 'the title', done: 'whether it\'s done', start: 'the start time', minutes: 'the length', urgent: 'urgent', important: 'important', due: 'the due time', day: 'the day' };
 const HOW = 'Open Super Productivity, and check that Settings > Misc > Enable local REST API is on.';
 
-/** The app can't be reached, or won't let Roamies in. `message` is plain words for the owner. */
+/** The app can't be reached, or won't let Ladoa in. `message` is plain words for the owner. */
 export class Down extends Error {}
 /** A tool couldn't see the calendar because the app isn't answering. A block asked for then is kept for later. */
 export class Away extends Error {}
@@ -196,7 +196,7 @@ export function placeDay(items, { from, until, busy = [], gap = 0 }) {
  *  way, no reply is being made or spoken, nobody is talking, and no bubble (Send, a plan, any question) is waiting. */
 export const quiet = ({ ready, busy, queued, asking, voice, speakingUntil = 0, now = Date.now() }) => !!ready && !busy && !queued && !asking && voice === 'idle' && now >= speakingUntil;
 /** What is said of the lines a sync nobody asked for has left (takeHeld). In an exchange started by voice everything
- *  shown is said. Outside one, only the notices are: the lines that report something Roamies did or lost on the
+ *  shown is said. Outside one, only the notices are: the lines that report something Ladoa did or lost on the
  *  owner's behalf (a kept block placed or dropped, a conflict resolved), each in its one short sentence, and only
  *  while the "speakNotices" setting is on. → the text to say, '' for nothing. */
 export const noticeVoice = ({ lines = [], notices = [] } = {}, { exchange = false, speakNotices = true } = {}) => (exchange ? lines.join('\n') : speakNotices ? notices.join(' ') : '');
@@ -225,7 +225,7 @@ export function createClient({ home = os.homedir(), port = SP.port, tokenFile = 
   }
   /** → { status, body }. Throws Down when the app isn't there, is too slow, or refuses the token. */
   function request(method, target, body, ms, doing) {
-    if (!ROUTES.some(([m, p]) => m === method && p.test(target))) throw new Error(`Roamies doesn't send ${method} ${target.split('?')[0]} to Super Productivity.`);
+    if (!ROUTES.some(([m, p]) => m === method && p.test(target))) throw new Error(`Ladoa doesn't send ${method} ${target.split('?')[0]} to Super Productivity.`);
     const auth = target === '/health' ? null : token();
     const payload = body === undefined ? null : JSON.stringify(body);
     return new Promise((resolve, reject) => {
@@ -256,7 +256,7 @@ export function createClient({ home = os.homedir(), port = SP.port, tokenFile = 
 }
 
 /**
- * todos: Roamies' own list, as sidekick.mjs hands it over:
+ * todos: Ladoa's own list, as sidekick.mjs hands it over:
  *   all() → [{ id, text, due, status: 'open' | 'done', kind }]  (open ones, and those finished today)
  *   update(id, { status, dueMs }), rename(id, text), add(text) → { id }  (a new to-do of kind commitment)
  *   commit(id)  (a reminder becomes a to-do of kind commitment)
@@ -270,18 +270,18 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
   const keep = (kept, kind, brief, data) => ({ ...(kept ? { id: kept.id, at: kept.at } : {}), kind, brief, data });
   const settings = () => loadSettings(home);
   const wait = () => limitsFor(home).calendarTimeoutSeconds * 1000;
-  /** The "speakNotices" setting: what Roamies did or lost on the owner's behalf is said as well as shown. */
+  /** The "speakNotices" setting: what Ladoa did or lost on the owner's behalf is said as well as shown. */
   const noticesOn = () => { try { return settings().speakNotices !== false; } catch { return false; } };
 
   // ---- what is kept in state.json, under "calendar"
   // started: the owner said yes to putting the list in the app. links: { to-do id: { task, title, was, local, agreed } }
-  // (local: start, minutes, urgent, important, which Roamies' own list has no place for; agreed: the seven fields as
+  // (local: start, minutes, urgent, important, which Ladoa's own list has no place for; agreed: the seven fields as
   // both sides had them after the last run; was: the to-do's state when last seen). retired: links whose to-do is
   // done on both sides. intents: creates that were begun. held: lines and questions waiting to be shown. waiting:
   // to-dos whose task was deleted in the app, until the owner has said whether the to-do goes too. actions: blocks
   // asked for while the app couldn't be reached, [{ id, at, todo, title, start, minutes }], one for a to-do at most.
   // adopt: the owner said yes to having every open task of the app on the list. released: { task id: true }, tasks
-  // whose to-do was taken off Roamies' list, which are not adopted again while they stay open in the app.
+  // whose to-do was taken off Ladoa's list, which are not adopted again while they stay open in the app.
   const blank = () => ({ started: false, adopt: false, links: {}, retired: {}, released: {}, waiting: {}, intents: [], held: [], actions: [] });
   function get() {
     const c = readState(settings().dir).calendar;
@@ -308,10 +308,10 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
   };
   const other = (t) => ({ title: title(t.title), start: stamp(t.dueWithTime), minutes: minutes(t.timeEstimate), done: !!t.isDone });
   // The owner, 2026-11-29 (check A): a task's day (dueDay, "YYYY-MM-DD"), read only from a linked task and from the app's
-  // answer to a task Roamies made, and kept only as the day the app gave that task (link.madeDay). Super Productivity
+  // answer to a task Ladoa made, and kept only as the day the app gave that task (link.madeDay). Super Productivity
   // gives a new task today's day when its Today view is open, and a block's time doesn't change it, so a task whose
-  // block came off stayed in Today. When Roamies takes a block off, the day goes too, if it is still the one the app
-  // gave the task Roamies made; a day changed since (his) is left, and a task from the app is never touched.
+  // block came off stayed in Today. When Ladoa takes a block off, the day goes too, if it is still the one the app
+  // gave the task Ladoa made; a day changed since (his) is left, and a task from the app is never touched.
   const dayField = (t) => (typeof t.dueDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDay) ? t.dueDay : null);
   const dayIsOurs = (link, remote) => link.from !== 'app' && !!link.madeDay && remote?.day === link.madeDay;
   const seven = (o) => Object.fromEntries(FIELDS.map((f) => [f, o[f]]));
@@ -357,7 +357,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
   const there = async () => (await reach()).ok;
 
   // ---- writing a link's changes to the app
-  /** What taking a block off writes: its time, and its day when that is the one the app gave the task Roamies made. */
+  /** What taking a block off writes: its time, and its day when that is the one the app gave the task Ladoa made. */
   const takeOff = (link, remote) => (dayIsOurs(link, remote) ? { start: null, day: null } : { start: null });
   /** After a write that cleared the day: nothing of it is kept. */
   const dayGone = (link, remote) => { if (dayIsOurs(link, remote)) { delete link.madeDay; log('calendar_day_cleared', {}); } };
@@ -406,7 +406,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       unlinked();
       const openIds = new Set(open.map((o) => o.id)); // the app's open tasks that had no link when the list was read (and those released in this run)
 
-      // A to-do finished on both sides, then opened again in Roamies: its task is taken up again if it's still there.
+      // A to-do finished on both sides, then opened again in Ladoa: its task is taken up again if it's still there.
       for (const [id, task] of Object.entries(cal.retired)) {
         const t = byId.get(id);
         if (!t) { delete cal.retired[id]; continue; }
@@ -434,15 +434,15 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
             continue;
           }
         }
-        // Taken off Roamies' list (dropped). A task Roamies made keeps its place in the app, without a time. A task
-        // that came from the app is left exactly as it is, time included: it was the owner's before Roamies knew of
-        // it, and Roamies only forgets it. Either way it is not adopted again (released), and nothing is deleted.
-        // The owner, 2026-11-28 21:26: a task Roamies made, dropped here while it is still open in the app, stays
+        // Taken off Ladoa's list (dropped). A task Ladoa made keeps its place in the app, without a time. A task
+        // that came from the app is left exactly as it is, time included: it was the owner's before Ladoa knew of
+        // it, and Ladoa only forgets it. Either way it is not adopted again (released), and nothing is deleted.
+        // The owner, 2026-11-28 21:26: a task Ladoa made, dropped here while it is still open in the app, stays
         // reachable ("dropped here, open in Super Productivity"): the tie is kept, its time cleared once, and the app
         // asks once whether to close it there too (askCloseToo). It goes, without a word, once the task is done,
         // archived or deleted in the app.
         if (!t && link.was !== 'done' && link.droppedOpen) {
-          if (gone || remote.done) { delete cal.links[id]; save(); log('calendar_unlinked', { why: 'done in the app', from: 'roamies' }); }
+          if (gone || remote.done) { delete cal.links[id]; save(); log('calendar_unlinked', { why: 'done in the app', from: 'ladoa' }); }
           continue;
         }
         if (!t && link.was !== 'done' && link.from !== 'app' && !gone && remote.done === false) {
@@ -456,7 +456,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
           const theirs = link.from === 'app';
           if (!theirs && !gone && remote.start !== null) await writeTask(link, takeOff(link, remote), link.local);
           delete cal.links[id]; if (cal.adopt && !gone) { cal.released[link.task] = true; openIds.add(link.task); } save();
-          log('calendar_unlinked', { why: 'removed here', from: theirs ? 'app' : 'roamies' });
+          log('calendar_unlinked', { why: 'removed here', from: theirs ? 'app' : 'ladoa' });
           lines.push(theirs ? `${quote(link.title)} is off my list. Its task stays in Super Productivity as it is (I never delete there), and I won't bring it back.` : `${quote(link.title)} is off my list. Its task is still in Super Productivity, without a time: delete it there if you don't want it.${cal.adopt ? ' I won\'t bring it back.' : ''}`);
           continue;
         }
@@ -483,9 +483,9 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
           log('calendar_from_app', { fields: Object.keys(toHere) });
         }
         if (both.length) { lines.push(`${quote(link.title)}: ${both.map((f) => WORDS[f]).join(' and ')} changed both here and in Super Productivity. I kept what the app has.`); says[lines.at(-1)] = `${quote(link.title)} changed both here and in Super Productivity, and I kept what the app has.`; }
-        // Then Roamies' changes go there. An archived task takes none.
+        // Then Ladoa's changes go there. An archived task takes none.
         if (Object.keys(toApp).length && !gone) {
-          const off = toApp.start === null && dayIsOurs(link, remote); // the block comes off: its day too, if the app gave it to the task Roamies made
+          const off = toApp.start === null && dayIsOurs(link, remote); // the block comes off: its day too, if the app gave it to the task Ladoa made
           if (await writeTask(link, off ? { ...toApp, day: null } : toApp, local)) { for (const f of Object.keys(toApp)) link.agreed[f] = toApp[f]; if (off) dayGone(link, remote); save(); log('calendar_to_app', { fields: Object.keys(toApp), ...(off ? { day: true } : {}) }); }
         }
         // Urgent and important, and not on the calendar: a block is offered, once for each to-do, as a question
@@ -569,7 +569,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       } catch (e) {
         lastOk = false;
         log('calendar_error', { message: scrub(e?.message ?? e) });
-        r = { ok: false, reached: true, lines: [], asks: [], says: {}, why: `The sync stopped on an error in Roamies itself, not in Super Productivity: ${scrub(e?.message ?? e)}` };
+        r = { ok: false, reached: true, lines: [], asks: [], says: {}, why: `The sync stopped on an error in Ladoa itself, not in Super Productivity: ${scrub(e?.message ?? e)}` };
       }
       r.lines.unshift(...lost.map((l) => l.text)); for (const l of lost) { r.says[l.text] = l.say; ends[l.text] = l.until; }
       // Local-only build (the owner, 2026-11-24): the app simply closed is logged once when that starts and once when
@@ -590,7 +590,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     });
   }
 
-  /** A to-do changed in Roamies (ticked, dropped, added): its state is noted, then a sync follows. */
+  /** A to-do changed in Ladoa (ticked, dropped, added): its state is noted, then a sync follows. */
   function changed(c) {
     inTurn(() => { if (c?.id) edit((cal) => { const l = cal.links[c.id]; if (l && ['open', 'done', 'dropped'].includes(c.status)) l.was = c.status; }); }).catch(() => {});
     return sync('change');
@@ -598,7 +598,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
 
   /** A to-do's kept slot, and the question about one that overlapped, taken off. → whether there was one. */
   const unkeep = (cal, id) => { const n = cal.actions.length + cal.held.length; cal.actions = cal.actions.filter((a) => a.todo !== id); cal.held = cal.held.filter((h) => h.block?.todo !== id); return cal.actions.length + cal.held.length < n; };
-  /** What Roamies' own list has no place for (start, minutes, urgent, important), set on a linked to-do. */
+  /** What Ladoa's own list has no place for (start, minutes, urgent, important), set on a linked to-do. */
   const setLocal = (id, changes) => inTurn(() => edit((cal) => {
     const l = cal.links[id];
     if (!l) return false;
@@ -633,7 +633,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return !!yes;
   }
 
-  /** The owner, 2026-11-28 21:26: the to-dos dropped here whose tasks Roamies made are still open in the app. → [{ id, title }] */
+  /** The owner, 2026-11-28 21:26: the to-dos dropped here whose tasks Ladoa made are still open in the app. → [{ id, title }] */
   const droppedOpen = () => Object.entries(get().links).filter(([, l]) => l.droppedOpen).map(([id, l]) => ({ id, title: l.title }));
   const DROPPED_LINE = (name) => `${quote(name)} is off my list, but its task is still open in Super Productivity, without a time. "Mark it done" closes it there too.`;
   /** Closes in the app the task of a to-do dropped here (droppedOpen). → true when it was written; the tie then goes. */
@@ -642,7 +642,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     if (!link?.droppedOpen || !(await reach()).ok) return false;
     if (!(await writeTask(link, { done: true }, link.local))) return false;
     edit((cal) => { delete cal.links[id]; });
-    log('calendar_unlinked', { why: 'closed there', from: 'roamies' });
+    log('calendar_unlinked', { why: 'closed there', from: 'ladoa' });
     return true;
   });
   /** "Close it in Super Productivity too?", asked once for a to-do dropped here while its task is open there. Kept when
@@ -747,7 +747,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     if (!r.ok) throw new Away(`${r.why} So I can't ${doing}: I couldn't see what is already on the calendar.`);
     return r.text;
   }
-  /** What is on the calendar on a day: Roamies' own blocks (with their to-do), and the time other tasks take. */
+  /** What is on the calendar on a day: Ladoa's own blocks (with their to-do), and the time other tasks take. */
   function dayBlocks(day, cal = get(), list = []) {
     const from = day.getTime(), until = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
     const on = (b) => b.start !== null && b.start < until && b.start + Math.max(b.minutes, 1) * 60_000 > from;
@@ -1375,7 +1375,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
         if (was?.kind === 'reminder') { await todos.commit(rest.id); }
         const link = rest.status === 'dropped' ? get().links[rest.id] : null;
         const said = await t.execute(rest, ...a);
-        // The owner, 2026-11-28 21:26: dropping a to-do whose task Roamies made never leaves that task open in the app unsaid.
+        // The owner, 2026-11-28 21:26: dropping a to-do whose task Ladoa made never leaves that task open in the app unsaid.
         if (link && link.from !== 'app' && !link.agreed?.done) return `${said} ${TASK_STILL_OPEN}`;
         return was?.kind === 'reminder' ? `${said} ${NOW_A_TODO}` : was ? `${said} ${ALREADY_A_TODO}` : said;
       },
@@ -1420,7 +1420,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return { text: [up.line, line].filter(Boolean).join(' '), say: [up.line, line].filter(Boolean).join(' ') };
   }
 
-  /** Round 4, E4: the project a to-do of Roamies' list is in, in Super Productivity, by its title — for a note's
+  /** Round 4, E4: the project a to-do of Ladoa's list is in, in Super Productivity, by its title — for a note's
    *  header. Null when the app isn't answering, when the to-do has no task there, or when its task has no project:
    *  a note is never held up for this. */
   async function projectOf(todoId) {
@@ -1438,7 +1438,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
   }
 
   // ---- round 4, E6b (the owner's yes to guarantee 1's new wording, 2026-12-17): a task's tags and the project it
-  // is in. Only a tag or a project the app has already (Roamies creates neither, and deletes neither); only a task
+  // is in. Only a tag or a project the app has already (Ladoa creates neither, and deletes neither); only a task
   // he names himself; every tag he did not ask about is kept; and the line he hears names what was there before,
   // so the change can be undone exactly.
   const nameKey = (s) => String(s ?? '').toLowerCase().replace(/^(?:the|my|a|an)\s+/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();

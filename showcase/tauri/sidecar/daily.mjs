@@ -4,7 +4,7 @@
 //   - Plan: the to-dos planned for the day (a block on it, or due on it), the ones that need a new time (every time
 //     they had has passed), and the deadlines coming up in the next COMING_DAYS days. Written by the morning
 //     briefing, or by the first thing written in the note that day.
-//   - Log: a line when a to-do is finished (seen at each check, whether it was ticked in Roamies or in Super
+//   - Log: a line when a to-do is finished (seen at each check, whether it was ticked in Ladoa or in Super
 //     Productivity) and when a note is taken. A Log line that comes after another section starts a new "## Log"; one
 //     after the review starts "## Log (after the review)" (the owner, 2026-11-26).
 //   - Review: each planned to-do as done, missed or still open today, the missed ones again under "Needs a new
@@ -15,7 +15,7 @@
 //   - Questions: after the review, each missed to-do is asked about ("When will you do it?"), and in the morning each
 //     one that needs a new time: after the morning briefing, or at the end of the first exchange of the day when
 //     there is no briefing. "limits.reviewQuestions" at most each time, oldest first; one line says how many are
-//     left. The answer is judged here, in code (parseWhen): a day and a time, a day, "leave it" or "drop it". Roamies
+//     left. The answer is judged here, in code (parseWhen): a day and a time, a day, "leave it" or "drop it". Ladoa
 //     never picks a time. A time moves the to-do's block there, or sets its due time when it has no block; a day
 //     sets its due time; "leave it" changes nothing (it is asked again the next morning); "drop it" stops the
 //     questions about that to-do and logs "Let go", leaving the to-do exactly as it is. No answer changes nothing.
@@ -607,7 +607,7 @@ export function createDaily({ home = os.homedir(), userName = 'the user', todos 
   const logged = (lines) => logLines(today(), lines);
 
   /** Round 4, E5: the notes taken on a day, by name, read from that day's own note (its Log lines). Nothing is
-   *  counted or guessed: a note Roamies didn't write a line for isn't there. → [titles], oldest first. */
+   *  counted or guessed: a note Ladoa didn't write a line for isn't there. → [titles], oldest first. */
   function notesOn(key) {
     try {
       const s = settings(), text = vault.read(`${s.dailyFolder}/${String(key)}.md`) ?? '';

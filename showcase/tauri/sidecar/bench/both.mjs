@@ -119,6 +119,10 @@ fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 import { NOW, at, runLocal, shapesLine, todosFor } from './localrun.mjs'; // the local route's run, shared with the app's rating (round 3, item 3, step 2)
 import { createKeychain } from '../keychain.mjs';
+// Round 5, T3: the root's name and the test switches' prefix of the app code this bench runs on (Ladoa, or Roamies
+// before the rename), so a before commit from before the rename runs as it did (bench/venice-all.sh).
+import { ROOT_NAME } from '../paths.mjs';
+const SWITCH = (name) => `${ROOT_NAME.toUpperCase()}_${name}`;
 import { VENICE_ORIGIN, createVenice, veniceBody } from '../venice.mjs';
 import { ACTION_TOOLS } from './venicetools.mjs';
 import { answeredBy, modelLine, namedModel } from './named.mjs';
@@ -130,7 +134,8 @@ const MORE = process.env.TOOLS === 'actions' ? ACTION_TOOLS : [];
 async function veniceRoute() {
   const named = namedModel('venice'), id = named.model, level = process.env.THINK || 'low', max = Number(process.env.MAX ?? 40);
   const base = standIn() ? process.env.VENICE_BASE : VENICE_ORIGIN;
-  const keychain = createKeychain({ hands: process.env.HANDS || '/Applications/Roamies.app/Contents/MacOS/roamies-hands' });
+  // round 5, T3: the installed app's helper, Ladoa's, or the old app's while Ladoa isn't installed yet
+  const keychain = createKeychain({ hands: process.env.HANDS || ['/Applications/Ladoa.app/Contents/MacOS/ladoa-hands', '/Applications/Roamies.app/Contents/MacOS/roamies-hands'].find((f) => fs.existsSync(f)) || '/Applications/Ladoa.app/Contents/MacOS/ladoa-hands' });
   if (keychain.kind !== 'keychain') throw new Error('The Venice key is read from the macOS Keychain only.');
   let st = {}, requests = 0;
   const v = createVenice({ settings: () => ({ venice: { use: true, maxTokens: 1024 } }), key: () => keychain.get('venice'), readState: () => st, writeState: (x) => { st = x; }, base,
@@ -161,7 +166,7 @@ const CLAUDE_MODEL = namedModel('claude');
 const TOKEN = 'Bn'.repeat(16);
 
 /** A stand-in Super Productivity on a free port of 127.0.0.1 chosen at start, never the real one's (3876): the sidecar
- *  is pointed at it by ROAMIES_SP_PORT (test-only). Only the requests calendar.mjs makes. */
+ *  is pointed at it by LADOA_SP_PORT (test-only). Only the requests calendar.mjs makes. */
 function startSP() {
   const app = { tasks: new Map(), seq: 0 };
   const server = http.createServer((req, res) => {
@@ -226,8 +231,8 @@ const NOTES = { 'Lab meeting.md': '# Lab meeting\n\nBring the slides.\n', 'Confo
 
 function makeHome(set, modelPort, spPort) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join('/private/tmp', `both-${set}-`)));
-  const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin'), dir = path.join(home, 'Roamies', 'state'), vault = path.join(home, 'Roamies', 'vault'), project = path.join(home, 'Projects', 'thesis');
-  for (const d of [tmp, bin, dir, path.join(vault, '.obsidian'), path.join(home, '.gg'), path.join(home, 'Roamies', 'memory'), project]) fs.mkdirSync(d, { recursive: true }); // round 3, item 4: the one root
+  const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin'), dir = path.join(home, ROOT_NAME, 'state'), vault = path.join(home, ROOT_NAME, 'vault'), project = path.join(home, 'Projects', 'thesis');
+  for (const d of [tmp, bin, dir, path.join(vault, '.obsidian'), path.join(home, '.gg'), path.join(home, ROOT_NAME, 'memory'), project]) fs.mkdirSync(d, { recursive: true }); // round 3, item 4: the one root
   const spDir = path.join(home, 'Library', 'Application Support', 'superProductivity'); fs.mkdirSync(spDir, { recursive: true });
   fs.writeFileSync(path.join(spDir, 'local-rest-api-token'), `${TOKEN}\n`, { mode: 0o600 });
   // `open` would start apps on this Mac: a stand-in that only records what it was asked
@@ -235,7 +240,7 @@ function makeHome(set, modelPort, spPort) {
   fs.writeFileSync(path.join(bin, 'open'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${opened}'\n`, { mode: 0o755 });
   for (const [rel, text] of Object.entries(FILES)) { fs.mkdirSync(path.dirname(path.join(project, rel)), { recursive: true }); fs.writeFileSync(path.join(project, rel), text); }
   for (const [rel, text] of Object.entries(NOTES)) { fs.mkdirSync(path.dirname(path.join(vault, rel)), { recursive: true }); fs.writeFileSync(path.join(vault, rel), text); }
-  const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', USER: process.env.USER ?? 'bench', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: String(spPort), BENCH_NOW: String(NOW), ROAMIES_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: path.join(tmp, 'hands.jsonl'), FIND_ITEMS: path.join(tmp, 'items.json') };
+  const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', USER: process.env.USER ?? 'bench', [SWITCH('VERSION')]: '0.0.0', [SWITCH('SP_PORT')]: String(spPort), BENCH_NOW: String(NOW), [SWITCH('HANDS')]: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: path.join(tmp, 'hands.jsonl'), FIND_ITEMS: path.join(tmp, 'items.json') };
   fs.writeFileSync(env.FIND_RECORD, ''); fs.writeFileSync(env.FIND_ITEMS, '[]');
   if (REAL) {
     if (!process.env.CC_BIN || !process.env.CC_CONFIG) throw new Error('REAL=1 needs CC_BIN and CC_CONFIG');
@@ -260,7 +265,7 @@ function makeHome(set, modelPort, spPort) {
     writeSettings(os.homedir(), d);
   `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
   fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { started: true, adopt: true } }));
-  fs.writeFileSync(path.join(home, 'Roamies', 'memory', 'memory.json'), JSON.stringify({ version: 1, facts: FACTS ? benchFacts(NOW) : [], commitments: [] }));
+  fs.writeFileSync(path.join(home, ROOT_NAME, 'memory', 'memory.json'), JSON.stringify({ version: 1, facts: FACTS ? benchFacts(NOW) : [], commitments: [] }));
   fs.writeFileSync(path.join(dir, 'app.json'), JSON.stringify({ model: null, sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
   return { home, env, opened };
 }
@@ -278,12 +283,12 @@ function startSide(h) {
   });
   const S = { out, tell };
   S.page = (from = 0) => out.slice(from).filter((o) => o.type === 'ui').map((o) => o.msg);
-  S.log = () => { const d = path.join(h.home, 'Roamies', 'records', 'activity'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
+  S.log = () => { const d = path.join(h.home, ROOT_NAME, 'records', 'activity'); return fs.existsSync(d) ? fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')).join('') : ''; };
   S.lines = (kind) => S.log().split('\n').filter((l) => l.includes(` ${kind} `));
-  S.ledger = () => { const f = path.join(h.home, 'Roamies', 'records', 'ledger.jsonl'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []; };
+  S.ledger = () => { const f = path.join(h.home, ROOT_NAME, 'records', 'ledger.jsonl'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []; };
   S.requests = () => S.ledger().filter((r) => r.where === 'provider' && r.kind !== 'download' && r.kind !== 'pi').length;
-  S.memory = () => JSON.parse(fs.readFileSync(path.join(h.home, 'Roamies', 'memory', 'memory.json'), 'utf8'));
-  S.session = () => { const d = path.join(h.home, 'Roamies', 'conversations'); const f = fs.existsSync(d) ? fs.readdirSync(d).filter((n) => /^\d{8}-\d{6}-[a-z0-9]{6}\.json$/.test(n)).sort().at(-1) : null; return f ? JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')) : null; };
+  S.memory = () => JSON.parse(fs.readFileSync(path.join(h.home, ROOT_NAME, 'memory', 'memory.json'), 'utf8'));
+  S.session = () => { const d = path.join(h.home, ROOT_NAME, 'conversations'); const f = fs.existsSync(d) ? fs.readdirSync(d).filter((n) => /^\d{8}-\d{6}-[a-z0-9]{6}\.json$/.test(n)).sort().at(-1) : null; return f ? JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')) : null; };
   S.until = async (ok, ms) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await sleep(200); return !!ok(); };
   S.boot = async () => { await sleep(2500); tell({ type: 'ui_ready' }); S.timer = setInterval(() => tell({ type: 'presence', idle: 1, mic: false, net: true }), 1000); await sleep(1500); };
   S.typed = async (text) => {

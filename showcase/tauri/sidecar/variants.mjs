@@ -5,7 +5,7 @@
 // one twice running. A question whose shape isn't here is said as code words it.
 //
 // The owner's rules (2026-12-06): code's clipped form ("Book …?", "Keep it open?", "Which day?") stays the bubble's text
-// and is not said; a question about what Roamies would do is said as "Shall I …?" or "…: shall I …?" only; a question
+// and is not said; a question about what Ladoa would do is said as "Shall I …?" or "…: shall I …?" only; a question
 // code words in full ("When will you do …?") is said as it is among the others. Claude's own sentence for a change
 // (worded.mjs), when it passes code's checks, comes first.
 //
@@ -99,7 +99,7 @@ export const VARIANTS = {
   blockOrDeadline: ['Do you mean the block or the deadline?', 'Shall I change the block or the deadline?'],
   whichDone: ['Which one is done: ‹list›?', 'Which of these is done: ‹list›?'],
 };
-/** The kinds whose question is about what Roamies would do: said as "Shall I …?" or "…: shall I …?" only. */
+/** The kinds whose question is about what Ladoa would do: said as "Shall I …?" or "…: shall I …?" only. */
 export const SHALL = new Set(['book', 'move', 'unbook', 'done', 'dropped', 'open', 'due', 'remind', 'todo', 'wording', 'openItem', 'closeItem', 'overlap', 'clear', 'same', 'offer', 'closeToo', 'adopt']);
 
 /** Code's question → { kind, parts } or null for a shape that isn't here. */

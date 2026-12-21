@@ -2,7 +2,7 @@
 // stops. pi runs each bash command as the leader of a process group of its own (detached), and what the command
 // starts in the background stays in that group after the shell has gone, out of reach of pi's own group.
 //
-//   - For a hand-off that can edit (only those have bash), Roamies makes a folder for it in the temporary folder:
+//   - For a hand-off that can edit (only those have bash), Ladoa makes a folder for it in the temporary folder:
 //     an extension for pi and an empty record. pi is started with -e <extension>.
 //   - The extension replaces pi's bash tool by the same tool (pi's own createBashTool, with pi's shell settings) whose
 //     spawnHook puts one line in front of every command: the shell appends its pid ($$) and the time to the record.
@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 export const PS = '/bin/ps';
 export const PS_ARGS = ['-x', '-o', 'pid=,pgid=,etime='];
 export const CHFLAGS = '/usr/bin/chflags';
-export const RECORD = 'record', EXTENSION = 'roamies-leftovers.ts';
+export const RECORD = 'record', EXTENSION = 'ladoa-leftovers.ts';
 export const READY = 'ready';
 // A recorded shell and the process now under its pid are the same one when the process started between `before`
 // seconds before the time the shell wrote and `after` seconds after it (ps gives whole seconds of elapsed time).
@@ -35,8 +35,8 @@ export const recordLine = (record) => `{ printf '%s %s\\n' "$$" "$(/bin/date +%s
 
 /** The extension pi is started with, for this record. */
 export function extensionSource(record) {
-  return `// Roamies (feature 24): made for one hand-off and removed after it. Every bash command first appends its shell's
-// pid and the time to a record only Roamies reads, so that what the command leaves running can be ended when pi stops.
+  return `// Ladoa (feature 24): made for one hand-off and removed after it. Every bash command first appends its shell's
+// pid and the time to a record only Ladoa reads, so that what the command leaves running can be ended when pi stops.
 import { appendFileSync } from "node:fs";
 import { createBashTool, SettingsManager } from "@earendil-works/pi-coding-agent";
 const RECORD = ${JSON.stringify(record)};
@@ -46,7 +46,7 @@ export default async function (pi: any) {
   // Whether this pi hands commands to spawnHook: asked of a stand-in that runs nothing.
   let hooked = false;
   const probe = createBashTool(cwd, { spawnHook: (c: any) => { hooked = true; return c; }, operations: { exec: async () => ({ exitCode: 0 }) } } as any);
-  try { await probe.execute("roamies-probe", { command: ":" } as any); } catch { /* no spawnHook */ }
+  try { await probe.execute("ladoa-probe", { command: ":" } as any); } catch { /* no spawnHook */ }
   if (!hooked) return;
   const settings = SettingsManager.create(cwd);
   const bash = createBashTool(cwd, { shellPath: settings.getShellPath(), commandPrefix: settings.getShellCommandPrefix(), spawnHook: (c: any) => ({ ...c, command: LINE + c.command }) } as any);
@@ -84,7 +84,7 @@ export function parseRecord(text) {
 }
 /** Which recorded groups to end: Map(group → how many processes are in it). A group with nothing left is skipped;
  *  so is one whose pid now belongs to a process that started at another time (the number was reused), and the
- *  groups in `keep` (Roamies' own). */
+ *  groups in `keep` (Ladoa's own). */
 export function endable({ shells, procs, keep = [] }) {
   const byPid = new Map(procs.map((p) => [p.pid, p]));
   const members = new Map();
@@ -108,7 +108,7 @@ export function prepareLeftovers({ tmpdir = os.tmpdir(), spawnSyncImpl = spawnSy
   let dir = null;
   const unflag = (record) => { try { spawnSyncImpl(CHFLAGS, ['nouappnd', record], { stdio: 'ignore', timeout: 5000 }); } catch { /* already gone */ } };
   try {
-    dir = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir, 'roamies-handoff-')));
+    dir = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir, 'ladoa-handoff-')));
     const record = path.join(dir, RECORD), extension = path.join(dir, EXTENSION);
     if (/['"\\\n\r\0]/.test(record)) throw new Error('a temporary folder with a quote or line break in its name');
     fs.writeFileSync(record, '', { mode: 0o600 });

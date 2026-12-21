@@ -60,7 +60,7 @@ const tries = {
   undici: async () => { const { fetch: f } = await import('undici'); return f('https://api.openai.com/v1/models'); },
   ws: () => new Promise((res, rej) => { const w = new WebSocket('wss://api.openai.com/'); w.onopen = res; w.onerror = () => rej(Object.assign(new Error('ws'), { code: refused().at(-1)?.host === 'api.openai.com' ? guard.CODE : 'other' })); }),
   localhost: () => new Promise((res, rej) => net.connect(8099, res).on('error', rej)),
-  socket: () => new Promise((res, rej) => net.connect('/tmp/roamies-no-such.sock', res).on('error', rej)),
+  socket: () => new Promise((res, rej) => net.connect('/tmp/ladoa-no-such.sock', res).on('error', rej)),
 };
 for (const [name, f] of Object.entries(tries)) { const n = refused().length; assert.equal(await failsWith(f), guard.CODE, name); assert.ok(refused().length > n, `${name}: logged`); }
 assert.ok(!refused().some((e) => e.port == null && e.host === 'api.openai.com'), 'no name was looked up: refused at the connection');
@@ -145,12 +145,12 @@ for (const [provider, model, host] of [['openai', 'gpt-5.1', 'api.openai.com'], 
 // ---- 6. the test-only switch is compiled out of the bundle, and the shell takes it out of the sidecar's environment
 {
   const src = fs.readFileSync(new URL('../netguard.mjs', import.meta.url), 'utf8');
-  assert.match(src, /const OBSERVE = !BUNDLED && process\.env\.ROAMIES_NET_OBSERVE === '1';/);
+  assert.match(src, /const OBSERVE = !BUNDLED && process\.env\.LADOA_NET_OBSERVE === '1';/);
   assert.equal((src.match(/process\.env\./g) ?? []).length, 1, 'one switch, read once');
-  assert.match(fs.readFileSync(new URL('../bundle.sh', import.meta.url), 'utf8'), /^\s*--define:ROAMIES_BUNDLED=true \\$/m);
+  assert.match(fs.readFileSync(new URL('../bundle.sh', import.meta.url), 'utf8'), /^\s*--define:LADOA_BUNDLED=true \\$/m);
   const rs = fs.readFileSync(new URL('../../src-tauri/src/sidecar.rs', import.meta.url), 'utf8');
   const list = rs.slice(rs.indexOf('pub(crate) const TEST_ONLY_ENV'), rs.indexOf('];', rs.indexOf('pub(crate) const TEST_ONLY_ENV')));
-  for (const k of ['ROAMIES_NET_OBSERVE', 'ROAMIES_NET_TRY']) assert.ok(list.includes(`"${k}"`), `${k} is on TEST_ONLY_ENV`);
+  for (const k of ['LADOA_NET_OBSERVE', 'LADOA_NET_TRY']) assert.ok(list.includes(`"${k}"`), `${k} is on TEST_ONLY_ENV`);
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   assert.match(side, /^\/\/[^\n]*\n(?:\/\/[^\n]*\n)*import \* as netguard from '\.\/netguard\.mjs';/, 'the first import in sidekick.mjs');
 }

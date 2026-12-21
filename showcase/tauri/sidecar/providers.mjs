@@ -1,4 +1,4 @@
-// The owner, 2026-11-28 15:33 and 16:15: Roamies talks to the providers on ALLOWED and to the local model, and to no
+// The owner, 2026-11-28 15:33 and 16:15: Ladoa talks to the providers on ALLOWED and to the local model, and to no
 // other. The sidecar enforces it. Everything that names a provider, a model or a credential's address goes through here.
 //
 // ALLOWED is a fixed list, frozen at load. Each entry allows only what it names: its own ways in (a browser sign-in, an
@@ -86,7 +86,7 @@ export function makeGate(list) {
       if (u.protocol === 'https:' && e.origins.includes(u.origin)) return true;
       return e.loopback && u.protocol === 'http:' && u.hostname === '127.0.0.1' && /^\d{1,5}$/.test(u.port);
     },
-    refused: `Roamies works with ${labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels[0]} only, so I didn't do that.`,
+    refused: `Ladoa works with ${labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels[0]} only, so I didn't do that.`,
   };
 }
 

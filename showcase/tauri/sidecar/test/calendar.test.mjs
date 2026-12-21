@@ -8,11 +8,11 @@ import path from 'node:path';
 import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf, writeSettings, writeSettingsText } from './settingsfiles.mjs'; // round 3, item 4: the 8 settings files
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'calendar-home-')));
-const dir = path.join(home, 'Roamies', 'state');
+const dir = path.join(home, 'Ladoa', 'state');
 const stateFile = path.join(dir, 'state.json'), settingsFile = settingsFileOf(home, 'models');
 const TOKEN = 'Tk'.repeat(16), tokenFile = path.join(home, 'token');
 fs.writeFileSync(tokenFile, `${TOKEN}\n`, { mode: 0o600 });
-const SECRET = 'NOTES-OF-A-TASK-ROAMIES-DID-NOT-MAKE';
+const SECRET = 'NOTES-OF-A-TASK-LADOA-DID-NOT-MAKE';
 
 // Everything written to disk from here on is kept, to be searched at the end.
 const written = [];
@@ -75,7 +75,7 @@ const port = server.address().port;
 const writes = (from = 0) => app.log.slice(from).filter((r) => r.method !== 'GET');
 const hand = (title, extra = {}) => { const t = { id: `hand${++app.seq}`, title, isDone: false, timeEstimate: 0, tagIds: ['PERSONAL'], notes: SECRET, attachments: [{ path: SECRET }], subTaskIds: [SECRET], projectId: 'INBOX_PROJECT', ...extra }; app.tasks.set(t.id, t); return t; };
 
-// ---- Roamies' own list, stood in for
+// ---- Ladoa's own list, stood in for
 const list = [];
 let seq = 0;
 const add = (text, { due = null, kind = 'commitment' } = {}) => { const c = { id: `c${++seq}`, text, due, status: 'open', kind }; list.push(c); return c; };
@@ -187,7 +187,7 @@ await cal.changed(third);
 assert.equal(taskOf(third).title, 'Book the room'); assert.equal(app.tasks.size, 3);
 add('Drink water', { kind: 'reminder' }); await cal.sync('timer'); assert.equal(app.tasks.size, 3);
 
-// ---- 4. each field, from Roamies to the app, then nothing more
+// ---- 4. each field, from Ladoa to the app, then nothing more
 const sent = async (fn) => { const from = app.log.length; await fn(); const out = await cal.sync('timer'); return { out, w: writes(from).map((x) => x.body), all: app.log.slice(from) }; };
 const twice = async () => { const from = app.log.length; await cal.sync('timer'); assert.deepEqual(writes(from), [], 'a second run writes nothing back'); };
 let x = await sent(() => { paper.text = 'Write the paper #draft'; });
@@ -207,10 +207,10 @@ assert.deepEqual(x.w, [{ tagIds: ['PERSONAL', 'KANBAN_IN_PROGRESS', 'EM_IMPORTAN
 x = await sent(() => cal.setLocal(paper.id, { important: false }));
 assert.deepEqual(x.w, [{ tagIds: ['PERSONAL', 'KANBAN_IN_PROGRESS'] }]); await twice();
 x = await sent(() => cal.setLocal(paper.id, { start: null }));
-// the owner, 2026-11-29 (check A): the day the app gave the task Roamies made goes with the block (section 4b)
+// the owner, 2026-11-29 (check A): the day the app gave the task Ladoa made goes with the block (section 4b)
 assert.deepEqual(x.w, [{ dueWithTime: null, dueDay: null }]); assert.equal(taskOf(paper).dueDay, null); await twice();
 
-// ---- 5. each field, from the app to Roamies, and nothing written back
+// ---- 5. each field, from the app to Ladoa, and nothing written back
 const got = async (fn) => { const from = app.log.length; fn(); const out = await cal.sync('timer'); assert.deepEqual(writes(from), [], 'what was read is not written back'); return out; };
 await got(() => { taskOf(mail).title = 'Answer Ana and Rui'; }); assert.equal(mail.text, 'Answer Ana and Rui');
 await got(() => { taskOf(mail).dueWithTime = at(16, 11); taskOf(mail).timeEstimate = 45 * 60_000; });
@@ -233,7 +233,7 @@ assert.deepEqual(x.w, []); assert.equal(paper.text, 'Write the paper, the app\'s
 assert.deepEqual(x.out.lines, ['"Write the paper, the app\'s": the title changed both here and in Super Productivity. I kept what the app has.']);
 await cal.setLocal(paper.id, { start: at(15, 9) }); taskOf(paper).dueWithTime = at(15, 14); paper.due = at(21, 9);
 r = await cal.sync('timer');
-assert.equal(state().links[paper.id].local.start, at(15, 14)); assert.equal(taskOf(paper).deadlineWithTime, at(21, 9), 'the field only Roamies changed still goes over');
+assert.equal(state().links[paper.id].local.start, at(15, 14)); assert.equal(taskOf(paper).deadlineWithTime, at(21, 9), 'the field only Ladoa changed still goes over');
 assert.equal(r.lines.length, 1); assert.match(r.lines[0], /the start time changed both/);
 await twice();
 
@@ -250,13 +250,13 @@ const twinBTask = state().retired[twinB.id];
 app.tasks.get(twinBTask).title = 'changed after it was finished'; app.tasks.get(twinBTask).tagIds = ['EM_URGENT'];
 mark = app.log.length; await cal.sync('timer');
 assert.equal(twinB.text, 'Call the lab'); assert.deepEqual(writes(mark), []);
-// done in Roamies: the task is marked done, then retired
+// done in Ladoa: the task is marked done, then retired
 twinA.status = 'done'; await cal.changed(twinA);
 assert.equal(app.tasks.get(state().retired[twinA.id]).isDone, true); assert.equal(state().links[twinA.id], undefined);
-// opened again in Roamies: the same task is taken up, not a new one
+// opened again in Ladoa: the same task is taken up, not a new one
 const size = app.tasks.size; twinA.status = 'open'; await cal.changed(twinA);
 assert.equal(app.tasks.size, size); assert.equal(taskOf(twinA).isDone, false); assert.equal(state().retired[twinA.id], undefined);
-// a finished to-do that Roamies has cleared away (midnight) leaves no link behind
+// a finished to-do that Ladoa has cleared away (midnight) leaves no link behind
 list.splice(list.indexOf(twinB), 1); await cal.sync('timer'); assert.equal(state().retired[twinB.id], undefined);
 
 // ---- 8. archived by the app counts as done; deleted there drops the link and asks once
@@ -276,7 +276,7 @@ assert.deepEqual(writes(mark), [], 'until the owner answers, the to-do gets no n
 // the owner keeps it: it is a to-do without a task, so it gets a new one
 await cal.answered(gone.id); r = await cal.sync('timer'); assert.equal(taskOf(gone).title, 'Delete me'); assert.deepEqual(cal.takeHeld(), { lines: [], notices: [], items: [], asks: [], offers: [], blocks: [] });
 
-// ---- 9. taken off Roamies' list: the time is cleared; never a DELETE. The owner, 2026-11-28 21:26: a task Roamies
+// ---- 9. taken off Ladoa's list: the time is cleared; never a DELETE. The owner, 2026-11-28 21:26: a task Ladoa
 // made that is still open in the app stays reachable ("dropped here, open in Super Productivity"): the tie is kept, and
 // the app asks once, with buttons, whether to close it there too. Yes closes it there; no leaves it, with a line.
 await cal.setLocal(gone.id, { start: at(19, 10), minutes: 30 }); await cal.sync('timer');
@@ -328,7 +328,7 @@ assert.equal(state().links[dropC.id], undefined); assert.deepEqual(cal.takeHeld(
 answer = null;
 // a task that came from the app (adopted) is still only forgotten, as before (section 9 of feature 26, below)
 
-// ---- 10. tasks Roamies didn't make: read for clashes only, never written, nothing else kept
+// ---- 10. tasks Ladoa didn't make: read for clashes only, never written, nothing else kept
 const dentist = hand('Dentist', { dueWithTime: at(16, 9), timeEstimate: 60 * 60_000 });
 mark = app.log.length; await cal.sync('timer');
 assert.deepEqual(cal.others().find((o) => o.title === 'Dentist'), { title: 'Dentist', start: at(16, 9), minutes: 60, done: false }, 'title, start, length, done: nothing else');
@@ -436,7 +436,7 @@ assert.match(show, /const line = await cal\.placeKept\(b\)[^\n]*if \(line\) \{ s
 assert.match(side, /const noticesOn = \(\) => \{ try \{ return loadSettings\(HOME\)\.speakNotices; \} catch \{ return false; \} \};/);
 assert.match(side, /if \(m\.type === 'voice_state'\) \{ voiceState = /); assert.match(side, /lineUntil = Date\.now\(\) \+/);
 assert.match(side, /cal\.sync\('briefing'\)/, 'a sync before each briefing'); assert.match(side, /loadSettings\(HOME\)\.calendar\.syncSeconds/, 'the timer follows the setting');
-for (const hook of ["cal.changed(c); }, // Local-only build", 'cal.changed(after);', 'cal.changed(c); // Local-only build']) assert.ok(side.includes(hook), `a to-do changed in Roamies is told to the calendar: ${hook}`);
+for (const hook of ["cal.changed(c); }, // Local-only build", 'cal.changed(after);', 'cal.changed(c); // Local-only build']) assert.ok(side.includes(hook), `a to-do changed in Ladoa is told to the calendar: ${hook}`);
 
 
 // ================= blocks =================
@@ -511,7 +511,7 @@ answer = null; asked.length = 0; mark = app.log.length;
 await assert.rejects(T('schedule_block').execute({ todo: slow.id, date: '2026-11-23', start: '10:30', minutes: 60 }), (e) => e.message === 'That time overlaps something on the calendar. The app\'s bubble showed them what, and they declined to put it there anyway. Nothing was changed. Ask what time suits instead.' && !e.message.includes('Seminar'), 'the tool is not told what was in the way (2026-11-19)');
 assert.deepEqual(asked, ['"Made while the app was slow", 10:30 to 11:30 on Monday 23 November, overlaps "Seminar" (10:00 to 11:00). Put it there anyway?']);
 assert.deepEqual(writes(mark), []); assert.equal(linkOf(slow).local.start, null);
-await assert.rejects(T('schedule_block').execute({ todo: slow.id, date: '2026-11-23', start: '16:30', minutes: 60 }), (e) => /^That time overlaps something on the calendar\./.test(e.message) && !e.message.includes('Book room D'), 'a clash with one of Roamies\' own blocks too'); assert.match(asked.at(-1), /overlaps "Book room D" \(16:00 to 16:45\)\. Put it there anyway\?$/, 'the bubble says what');
+await assert.rejects(T('schedule_block').execute({ todo: slow.id, date: '2026-11-23', start: '16:30', minutes: 60 }), (e) => /^That time overlaps something on the calendar\./.test(e.message) && !e.message.includes('Book room D'), 'a clash with one of Ladoa\'s own blocks too'); assert.match(asked.at(-1), /overlaps "Book room D" \(16:00 to 16:45\)\. Put it there anyway\?$/, 'the bubble says what');
 answer = 'yes';
 out = await T('schedule_block').execute({ todo: slow.id, date: '2026-11-23', start: '10:30', minutes: 60 });
 assert.match(out, /10:30 to 11:30/); assert.equal(app.tasks.get(linkOf(slow).task).dueWithTime, at(23, 10, 30));
@@ -536,14 +536,14 @@ assert.deepEqual(writes(mark).map((w) => w.body), [{ dueWithTime: at(26, 14) }])
 mark = app.log.length;
 out = await T('unschedule_block').execute({ todo: third.id });
 assert.equal(out, '"Book room D" is off the calendar. It is still on the to-do list.');
-// the owner, 2026-11-29 (check A): the day the app gave the task when Roamies made it goes with the block, so the task
+// the owner, 2026-11-29 (check A): the day the app gave the task when Ladoa made it goes with the block, so the task
 // leaves Today; it is kept only as that day (madeDay) until then
 assert.deepEqual(writes(mark).map((w) => w.body), [{ dueWithTime: null, dueDay: null }]); assert.equal(third.status, 'open'); assert.ok(app.tasks.has(linkOf(third).task));
 assert.equal(app.tasks.get(linkOf(third).task).dueDay, null); assert.equal(linkOf(third).madeDay, undefined, 'nothing of the day is kept after');
 assert.ok(logged.some((l) => l.kind === 'calendar_day_cleared'));
 assert.equal(linkOf(third).local.minutes, 20, 'the length is kept');
 {
-  // a task Roamies makes: the day the app gave it is kept, and nothing else of the answer
+  // a task Ladoa makes: the day the app gave it is kept, and nothing else of the answer
   const dayA = add('Check A: one'); await cal.sync('timer');
   assert.equal(linkOf(dayA).madeDay, '2026-11-14', 'the day the stand-in app gives a new task, as its Today view does');
   assert.equal(Object.keys(linkOf(dayA)).filter((k) => !['task', 'title', 'was', 'madeDay', 'local', 'agreed'].includes(k)).length, 0);
@@ -584,7 +584,7 @@ assert.equal(nudgeOnly.due, at(26, 9)); nudgeOnly.status = 'dropped';
 const reviewTask = linkOf(review).task; review.status = 'done'; await cal.changed(review);
 assert.equal(app.tasks.get(reviewTask).isDone, true); assert.equal(app.tasks.get(reviewTask).dueWithTime, at(23, 22), 'its time stays where it was');
 
-// ---- a day read back: Roamies' blocks with their to-dos; other tasks only as taken time
+// ---- a day read back: Ladoa's blocks with their to-dos; other tasks only as taken time
 out = await T('show_day').execute({ date: '2026-11-23' });
 assert.equal(out, `Monday 23 November:\n10:00 to 11:00: taken by a task of their own in Super Productivity\n10:15 to 11:15 (60 min): Made while the app was slow [${slow.id}]`);
 assert.ok(!out.includes('Seminar'), 'what another task is called is used for clashes only');
@@ -674,7 +674,7 @@ assert.ok((await Q4('neither')).some((l) => l.startsWith(`- ${m2.id}: Matrix: ti
 let loose = (await tool('list_commitments').execute({ quadrant: 'unsorted', words: 'matrix' }));
 assert.match(loose, /^2 open to-dos with "matrix" in the title, and not sorted into the matrix yet:/);
 const every = await Q4('unsorted'); assert.ok(every.length <= 12); if (every.length === 12) assert.match(every[11], /^and \d+ more$/); assert.ok(loose.includes(`- ${m3.id}: Matrix: reply to editor`) && loose.includes(`- ${m4.id}: Matrix: order tips`) && !loose.includes('Matrix: tidy desk') && !loose.includes('Matrix: call bank'));
-for (const q of ['urgent_important', 'important', 'urgent', 'neither', 'unsorted']) { const o = (await Q4(q)).join('\n'); assert.ok(!o.includes('Stretch') && !o.includes('Seminar'), 'reminders and tasks that aren\'t Roamies\' have no place in it'); }
+for (const q of ['urgent_important', 'important', 'urgent', 'neither', 'unsorted']) { const o = (await Q4(q)).join('\n'); assert.ok(!o.includes('Stretch') && !o.includes('Seminar'), 'reminders and tasks that aren\'t Ladoa\'s have no place in it'); }
 assert.match(T('sort_tasks').description, /Call list_commitments with quadrant "unsorted" first/);
 
 // ---- sort_tasks: a proposal for the unsorted ones, shown whole, applied only after a yes
@@ -1181,7 +1181,7 @@ assert.deepEqual(tagsOf(m4), ['EM_IMPORTANT']);
   await cal.sync('timer'); await cal.sync('timer'); cal.takeHeld();
 }
 
-// ---- over everything so far: the only tags Roamies ever adds are the two matrix tags
+// ---- over everything so far: the only tags Ladoa ever adds are the two matrix tags
 for (const w of writes().filter((q) => q.body && 'tagIds' in q.body)) assert.ok(w.body.tagIds.every((id) => ['EM_URGENT', 'EM_IMPORTANT', 'PERSONAL', 'KANBAN_IN_PROGRESS'].includes(id)), JSON.stringify(w.body));
 for (const n of ['set_priority', 'sort_tasks', 'read_app']) assert.ok(codeReference().tools.allowedWhilePiWorks.includes(n), n);
 
@@ -1252,9 +1252,9 @@ for (const n of ['set_priority', 'sort_tasks', 'read_app']) assert.ok(codeRefere
     for (let i = app.log.length - 1; i >= 0; i--) if (app.log[i].host === `127.0.0.1:${p2}`) app.log.splice(i, 1); // the stand-in's other port
     assert.deepEqual(seen.at(-1), ['calendar_closed', { from: 'timer' }], 'closed again: one line again');
   }
-  // a fault in Roamies' own code is said as that
+  // a fault in Ladoa's own code is said as that
   const real = todos.all; todos.all = async () => { throw new TypeError('list is broken'); };
-  r = await cal.sync('tool'); assert.equal(r.why, 'The sync stopped on an error in Roamies itself, not in Super Productivity: list is broken');
+  r = await cal.sync('tool'); assert.equal(r.why, 'The sync stopped on an error in Ladoa itself, not in Super Productivity: list is broken');
   todos.all = real;
   // after the first yes, a failure is said even when the app has gone
   const home3 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'calendar-home3-')));
@@ -1358,7 +1358,7 @@ for (const n of ['set_priority', 'sort_tasks', 'read_app']) assert.ok(codeRefere
     async (out, before, how) => {
       assert.equal(out.value, 'The to-do list and Super Productivity are in step.', how); assert.equal(writes(before).filter((w) => w.method === 'POST').length, 2);
       // back to before the yes, for the next way of answering
-      fs.rmSync(path.join(homeV, 'Roamies', 'state', 'state.json'));
+      fs.rmSync(path.join(homeV, 'Ladoa', 'state', 'state.json'));
     },
     async (out, before) => { assert.equal(out.value, 'They didn\'t say yes, so nothing was added to Super Productivity.'); assert.deepEqual(writes(before), []); assert.equal(calV.state().started, false); });
   voiced.heard('x'); const go = settled(V('sync_todos').execute({})); await shown(); voiced.heard('yes please'); assert.match((await go).value, /in step/);
@@ -1503,7 +1503,7 @@ for (const n of ['set_priority', 'sort_tasks', 'read_app']) assert.ok(codeRefere
   assert.match(side, /const answers = createAnswers\(\{ ask, /); assert.match(side, /const cal = createCalendar\(\{\n  ask: \(opts, signal\) => askInRequest\(opts, signal\),/); assert.match(side, /function askInRequest\(opts, signal\) \{[^}]+\}[^\n]*\n\s*return answers\.ask\(limited, signal\)/);
   assert.match(side, /await cal\.askDeleted\(a\)/, 'the deleted-task bubble too');
   // Feature 22: speech.hush() where this was speech.stop(): what is playing still stops, but the reply's voice is no
-  // longer ended, so what Roamies says after the answer is spoken (flow.test.mjs checks hush against stop).
+  // longer ended, so what Ladoa says after the answer is spoken (flow.test.mjs checks hush against stop).
   assert.match(side, /if \(pi\.listening\(\) \|\| answers\.listening\(\)\) speech\.hush\(\);[^\n]*\n\s*else \{ interruptQuietly\(\);/, 'starting to talk cancels the turn only when no such bubble is open');
   assert.match(side, /update: async \(id, change\) => \{ await updateCommitment\(id, change\);[^\n]*if \(change\?\.status === 'done'\) doneInApp = true; \}/, 'feature 18: the sync notes a to-do found done in Super Productivity');
   assert.match(side, /cal\.sync\('timer'\)\.catch\(\(e\) => failed\('calendar', e\)\)\.finally\(\(\) => \{ try \{ doneLines\(\); \} catch \(e\) \{ failed\('calendar', e\); \} calTick\(\); \}\)/, 'feature 18: its Done line is written right after that sync, not at the next 30 s check');
@@ -1514,15 +1514,15 @@ for (const n of ['set_priority', 'sort_tasks', 'read_app']) assert.ok(codeRefere
   assert.match(side, /m\.state === 'idle' && \(pi\.unheard\(\) \|\| answers\.unheard\(\)\)/);
   const shell = fs.readFileSync(new URL('../../src-tauri/src/main.rs', import.meta.url), 'utf8');
   assert.match(shell.slice(shell.indexOf('fn shows_answer')), /^[^}]*Some\("summon" \| "say" \| "ask" \| "list" \| "heard"\) => true/, 'on "heard" the shell lets the listening pill go (to_overlays: handoff)');
-  const hostPage = fs.readFileSync(new URL('../../../roamies/host.js', import.meta.url), 'utf8');
+  const hostPage = fs.readFileSync(new URL('../../../ladoa/host.js', import.meta.url), 'utf8');
   assert.match(hostPage, /orb\(\)\?\.setHearing\?\.\(true, [^\n]*\);\n\s*if \(ask\?\.choices\) return;\n(?:\s*\/\/[^\n]*\n)*\s*if \(a\.keptOpen\) return;\n\s*if \(ask\) finishAsk\(null\);\n\s*endTalk\(\);/, 'the page leaves a bubble with buttons, and a kept reply (2026-11-28 20:17), as it is when listening starts: before anything is closed or hidden');
   assert.match(calV.live(), /they answer it by saying yes or no, or by clicking: don't ask them yourself as well, and never tell them they have to click\./);
 }
 
 // ---- 15. the one function added to upstream's store: a to-do's wording, changed
-process.env.ROAMIES_ROOT = path.join(home, 'Roamies'); // for store.mjs only (it reads it once, at import)
+process.env.LADOA_ROOT = path.join(home, 'Ladoa'); // for store.mjs only (it reads it once, at import)
 const store = await import('../store.mjs');
-delete process.env.ROAMIES_ROOT;
+delete process.env.LADOA_ROOT;
 const kept = await store.addCommitment('Send the figures', at(17, 10));
 const renamed = await store.renameCommitment(kept.id, `  Send the figures to Marta ${'x'.repeat(300)}`);
 assert.equal(renamed.text.length, 200); assert.ok(renamed.text.startsWith('Send the figures to Marta'));
@@ -1530,9 +1530,9 @@ assert.deepEqual([renamed.id, renamed.due, renamed.status, renamed.kind], [kept.
 assert.equal(store.openCommitments().find((c) => c.id === kept.id).text, renamed.text);
 assert.equal(await store.renameCommitment(kept.id, '   '), null); assert.equal(await store.renameCommitment('c-none', 'x'), null);
 await store.flushWrites();
-assert.ok(fs.readFileSync(path.join(home, 'Roamies', 'memory', 'memory.json'), 'utf8').includes('Send the figures to Marta'));
+assert.ok(fs.readFileSync(path.join(home, 'Ladoa', 'memory', 'memory.json'), 'utf8').includes('Send the figures to Marta'));
 
-// ---- 16. over the whole run: never a DELETE, never the three fields Roamies must not set, only the two tags added
+// ---- 16. over the whole run: never a DELETE, never the three fields Ladoa must not set, only the two tags added
 assert.ok(!app.log.some((q) => q.method === 'DELETE'), 'no DELETE was ever sent');
 assert.ok(app.log.every((q) => ['GET', 'POST', 'PATCH'].includes(q.method)));
 const bodies = writes().map((w) => w.body);
@@ -1540,14 +1540,14 @@ assert.ok(bodies.every((b) => !('deadlineRemindAt' in b) && !('notes' in b) && !
 assert.ok(writes().filter((w) => w.method === 'POST').every((w) => w.body.isIgnoreShortSyntax === true), 'every create asks for its title to be taken as written');
 assert.ok(writes().filter((w) => 'title' in w.body && w.method === 'PATCH').every((w) => Object.keys(w.body).sort().join() === 'isIgnoreShortSyntax,title'));
 // (the stand-in numbers what was made through POST sp…, and what the owner made by hand hand…)
-const madeByRoamies = new Set([...Object.values(state().links).map((l) => l.task), ...Object.values(state().retired), droppedTask, archTask, goneTask, twinBTask]);
-for (const w of writes().filter((q) => q.method === 'PATCH')) assert.ok(madeByRoamies.has(w.path.slice(7)) || /^\/tasks\/sp\d+$/.test(w.path), `only tasks Roamies made are written to: ${w.path}`);
+const madeByLadoa = new Set([...Object.values(state().links).map((l) => l.task), ...Object.values(state().retired), droppedTask, archTask, goneTask, twinBTask]);
+for (const w of writes().filter((q) => q.method === 'PATCH')) assert.ok(madeByLadoa.has(w.path.slice(7)) || /^\/tasks\/sp\d+$/.test(w.path), `only tasks Ladoa made are written to: ${w.path}`);
 assert.ok(app.log.every((q) => q.host === `127.0.0.1:${port}`));
-// ---- the token, the app's full answer and anything from a task Roamies didn't make: in no file, log line or result
+// ---- the token, the app's full answer and anything from a task Ladoa didn't make: in no file, log line or result
 assert.ok(written.length > 20);
 for (const w of written) { assert.ok(!w.data.includes(TOKEN), `the token is not in ${w.file}`); assert.ok(!w.data.includes(SECRET) && !w.data.includes('Dentist') && !w.data.includes('Seminar') && !w.data.includes('Group meeting') && !w.data.includes('INBOX_PROJECT') && !w.data.includes('"tagIds"'), `nothing of the app's answer beyond the synced fields is in ${w.file}`); }
 const said = JSON.stringify([logged, asked, told]);
-assert.ok(!said.includes(TOKEN) && !said.includes(SECRET) && !JSON.stringify(logged).includes('Seminar') && !said.includes('Dentist'), 'a task that isn\'t Roamies\' is named only to the owner, in the question about a clash');
+assert.ok(!said.includes(TOKEN) && !said.includes(SECRET) && !JSON.stringify(logged).includes('Seminar') && !said.includes('Dentist'), 'a task that isn\'t Ladoa\'s is named only to the owner, in the question about a clash');
 assert.ok(logged.length > 10 && logged.every((l) => !/title|text/.test(Object.keys(l.data).join())), 'the records say what kind of change, not what a to-do says');
 assert.equal(fs.readFileSync(settingsFile, 'utf8'), settingsBytes, 'and settings.json is as the owner left it');
 // ---- a reminder turned into a to-do ("make that a to-do") gets its task; as a reminder it had none (test/kind.test.mjs has the store's side)
@@ -1563,9 +1563,9 @@ assert.deepEqual(FIELDS, ['title', 'done', 'start', 'minutes', 'urgent', 'import
 // check A: the day is read from a linked task and the app's answer to a create only, kept as madeDay at the create only
 {
   const src = fs.readFileSync(new URL('../calendar.mjs', import.meta.url), 'utf8');
-  assert.equal((src.match(/\.\.\.\(madeDay \? \{ madeDay \} : \{\}\)/g) ?? []).length, 1, 'set in one place: the link made for a task Roamies created');
+  assert.equal((src.match(/\.\.\.\(madeDay \? \{ madeDay \} : \{\}\)/g) ?? []).length, 1, 'set in one place: the link made for a task Ladoa created');
   assert.equal((src.match(/dayField\(/g) ?? []).length, 2, 'read for a linked task and from the create\'s answer, nowhere else');
-  assert.match(codeReference().superProductivity.dayCleared, /if it is still the day the app gave the task when Roamies made it/);
+  assert.match(codeReference().superProductivity.dayCleared, /if it is still the day the app gave the task when Ladoa made it/);
 }
 assert.deepEqual(Object.keys(codeReference().superProductivity.synced).length, 7);
 

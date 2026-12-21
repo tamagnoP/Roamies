@@ -1,11 +1,11 @@
-// Local-only build, feature 14: Roamies reads files at the owner's request (the owner's answers of 2026-11-26).
+// Local-only build, feature 14: Ladoa reads files at the owner's request (the owner's answers of 2026-11-26).
 //
 // Four tools, all in code here, no program started and nothing written: read_file (a file, in parts), list_files (a
 // folder's names), find_files (files by name) and search_files (text in files). What is fixed here, in code:
 //   - Where: the current project, the folders under "projects" and "readOnly", by real path. Refused, wherever it
 //     sits: the sandbox's blocked list (pi.mjs blockedPaths, the same list), what safety.mjs checkRead refuses
-//     (secrets, other apps' data), the notes vault (notes have their own tools), Roamies' own files in
-//     ~/Roamies (pi's workspace aside), a file with more than one hard link, and a file that isn't text.
+//     (secrets, other apps' data), the notes vault (notes have their own tools), Ladoa's own files in
+//     ~/Ladoa (pi's workspace aside), a file with more than one hard link, and a file that isn't text.
 //     A path is resolved before it is checked; a listing, find or search never follows a link.
 //   - When: only in a request the owner typed or spoke (heard(): his words in that request; '' for one the app makes:
 //     a briefing, pi's summary, a system note). Names (list_files, find_files) in any such request.
@@ -90,7 +90,7 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
     const vault = real(s.vault);
     if (vault && inside(p, vault)) return 'it is in the notes vault: notes have their own tools (read_note, search_notes)';
     const own = real(s.root); // round 3, item 4: the whole root but pi's workspace (the vault is refused above)
-    if (own && inside(p, own) && !inside(p, real(s.workspace) || s.workspace)) return 'it is one of Roamies\' own files';
+    if (own && inside(p, own) && !inside(p, real(s.workspace) || s.workspace)) return 'it is one of Ladoa\'s own files';
     const c = checkRead(p, realHome());
     if (c.level === 'block') return `it ${c.reason.startsWith(p) ? c.reason.slice(p.length).trim() : c.reason}`.replace(/[.]$/, '');
     return '';

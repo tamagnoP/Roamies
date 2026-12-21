@@ -35,7 +35,7 @@ export const tail = (t, n = 8) => t.trim().split('\n').slice(-n).map((l) => l.sp
 /** How many times re (with the g flag) is in the text t. */
 export const count = (t, re) => (t.match(re) ?? []).length;
 
-/** dir: the records folder (`~/Roamies/records` in the throwaway home; round 3, item 4). */
+/** dir: the records folder (`~/Ladoa/records` in the throwaway home; round 3, item 4). */
 export function activityLog(dir) {
   const logs = path.join(dir, 'activity');
   const read = () => (fs.existsSync(logs) ? fs.readdirSync(logs).sort().map((f) => fs.readFileSync(path.join(logs, f), 'utf8')).join('') : '');

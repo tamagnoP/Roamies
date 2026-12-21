@@ -37,7 +37,7 @@ t.heard(); clock += 10; t.sent(); clock += 500; t.firstText(); t.replied();
 assert.deepEqual(t.finish({ tools: [] }), { route: 'claude', hearing: null, ready: 10, reading: 500, voice: null, toFirstSound: null, reply: 0, tools: [] });
 assert.equal(asked, 1);
 // the shell's reading, by role
-const m = { type: 'memory', processes: [{ pid: 10, parent: null, name: 'roamies', mb: 120.5 }, { pid: 20, parent: 10, name: 'node', mb: 180 }, { pid: 25, parent: 10, name: 'roamies-voice', mb: 300 }, { pid: 30, parent: 20, name: 'python3.12', mb: 900 }, { pid: 31, parent: 20, name: 'sleep', mb: null }], webkit: [{ pid: 40, name: 'com.apple.WebKit.WebContent', mb: 140 }, { pid: 41, name: 'com.apple.WebKit.GPU', mb: 60 }], pressure: 1, swapMB: 512 };
+const m = { type: 'memory', processes: [{ pid: 10, parent: null, name: 'ladoa', mb: 120.5 }, { pid: 20, parent: 10, name: 'node', mb: 180 }, { pid: 25, parent: 10, name: 'ladoa-voice', mb: 300 }, { pid: 30, parent: 20, name: 'python3.12', mb: 900 }, { pid: 31, parent: 20, name: 'sleep', mb: null }], webkit: [{ pid: 40, name: 'com.apple.WebKit.WebContent', mb: 140 }, { pid: 41, name: 'com.apple.WebKit.GPU', mb: 60 }], pressure: 1, swapMB: 512 };
 assert.deepEqual(memoryLine(m, { 20: 'sidecar', 30: 'kokoro' }), { mb: { shell: 120.5, sidecar: 180, voice: 300, kokoro: 900, webkit: 200 }, processes: 7, pressure: 1, swapMB: 512 });
 assert.deepEqual(t.memory(m).mb.kokoro, 900);
 assert.ok(lines.every(([, d]) => !JSON.stringify(d).match(/[a-z]{4,} [a-z]{4,} [a-z]{4,}/)), 'no words beyond names');

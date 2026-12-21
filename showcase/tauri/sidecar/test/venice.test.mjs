@@ -1,5 +1,5 @@
 // Round 3, item 3, step 4 (feature 46; the owner's answers of 2026-12-06 and 2026-12-08): Venice by API key. Run: npm test.
-//   1. Venice's list as Roamies keeps it (venice.mjs modelsFrom), on rows shaped like the owner's GET of 2026-12-08:
+//   1. Venice's list as Ladoa keeps it (venice.mjs modelsFrom), on rows shaped like the owner's GET of 2026-12-08:
 //      text models only, each with privacy, tools, reasoning, context, end-to-end encryption and TEE.
 //   2. Which model may be used (refusedWhy): private, with tools, not end-to-end encrypted (that step isn't built), not
 //      offline; anonymized refused outright; the line for each.
@@ -53,7 +53,7 @@ const why = (id) => refusedWhy(id, models);
 assert.equal(why('qwen-4-35b-a3b'), '');
 assert.equal(why('llama-3.3-70b'), '', 'a private model with tools and no reasoning');
 assert.equal(why('grok-4-20-multi-agent'), 'grok-4-20-multi-agent can\'t use tools on Venice, so nothing was sent.');
-assert.equal(why('e2ee-glm-5-3-p'), 'e2ee-glm-5-3-p is end-to-end encrypted, and Roamies can\'t use those models yet (that step isn\'t built), so nothing was sent.');
+assert.equal(why('e2ee-glm-5-3-p'), 'e2ee-glm-5-3-p is end-to-end encrypted, and Ladoa can\'t use those models yet (that step isn\'t built), so nothing was sent.');
 assert.match(why('e2ee-named-only'), /end-to-end encrypted/);
 assert.equal(why('made-up-anonymized'), 'Venice marks made-up-anonymized anonymized: it passes your words on to another company, so nothing was sent.');
 assert.equal(why('no-privacy-said'), 'Venice doesn\'t mark no-privacy-said private, so nothing was sent.');
@@ -213,8 +213,8 @@ assert.equal(cantOnVenice('what is the capital of Spain?'), '');
 // ---- 8. the sidecar's wiring, by its source
 const sk = read('sidekick.mjs');
 assert.match(sk, /const claudeHeld = \(\) => otherChosen\(\);/, 'nothing to Anthropic while a Venice model is chosen (guarantee 1: the provider answering)');
-assert.match(sk, /const VENICE_BASE = \(typeof ROAMIES_BUNDLED === 'undefined' && \/\^http:\\\/\\\/127\\\.0\\\.0\\\.1:\\d\{2,5\}\$\/\.test\(process\.env\.ROAMIES_TEST_VENICE \?\? ''\) && process\.env\.ROAMIES_TEST_VENICE\) \|\| VENICE_ORIGIN;/, 'the stand-in address: tests only, 127.0.0.1 only, compiled out of the bundle');
-assert.match(read('../src-tauri/src/sidecar.rs'), /"ROAMIES_TEST_VENICE",/, 'on TEST_ONLY_ENV');
+assert.match(sk, /const VENICE_BASE = \(typeof LADOA_BUNDLED === 'undefined' && \/\^http:\\\/\\\/127\\\.0\\\.0\\\.1:\\d\{2,5\}\$\/\.test\(process\.env\.LADOA_TEST_VENICE \?\? ''\) && process\.env\.LADOA_TEST_VENICE\) \|\| VENICE_ORIGIN;/, 'the stand-in address: tests only, 127.0.0.1 only, compiled out of the bundle');
+assert.match(read('../src-tauri/src/sidecar.rs'), /"LADOA_TEST_VENICE",/, 'on TEST_ONLY_ENV');
 assert.match(sk, /if \(gate\.entry\(id\)\.setting\) return veniceKeyBox\(given, via\);/, 'Venice\'s key goes to the Keychain only');
 assert.match(sk, /async function veniceKey\(\) \{\n  if \(!veniceUse\(\)\) return null;/, 'the Keychain asked only while venice.use is true');
 assert.match(sk, /if \(route === 'venice'\) \{[^\n]*return venicePrompt\(/);

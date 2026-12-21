@@ -1,11 +1,11 @@
-// Round 3, item 4 (the owner, 2026-12-07, answers 1 to 9): one root folder, ~/Roamies, and the settings in 8 files.
-// paths.mjs names every place; this test fails on a path to Roamies' own files written anywhere else, on a line that
+// Round 3, item 4 (the owner, 2026-12-07, answers 1 to 9): one root folder, ~/Ladoa, and the settings in 8 files.
+// paths.mjs names every place; this test fails on a path to Ladoa's own files written anywhere else, on a line that
 // still says "settings.json", and on a shell (src-tauri) that names other places than paths.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SETTINGS_FILES, FILE_ABOUT, ROOT_NAME, MOVE_COMMAND, blockedInRoot, bothLine, fileKeyOf, makeRoot, newPathOf, oldPathLine, oldPlaces, oldThere, placesOf, rootOf, settingAt, settingFile, spokenFiles, unmoved, unmovedLine } from '../paths.mjs';
+import { SETTINGS_FILES, FILE_ABOUT, ROOT_NAME, MOVE_COMMAND, RENAME_MOVE_COMMAND, moveCommandOf, blockedInRoot, bothLine, fileKeyOf, makeRoot, newPathOf, oldPathLine, oldPlaces, oldThere, placesOf, rootOf, settingAt, settingFile, spokenFiles, unmoved, unmovedLine } from '../paths.mjs';
 import { settingsDefaults, PROTECTING, protects, loadSettings, projectProblem, blockedPaths } from '../pi.mjs';
 import { SETTINGS_KEYS, OPENABLE } from '../mission.mjs';
 import { writeSettings, writeSettingsText, placesIn } from './settingsfiles.mjs';
@@ -14,7 +14,7 @@ const SIDECAR = new URL('..', import.meta.url).pathname, SHOWCASE = path.join(SI
 const read = (f) => fs.readFileSync(f, 'utf8');
 const TMP = fs.realpathSync(os.tmpdir());
 const fresh = (n) => fs.realpathSync(fs.mkdtempSync(path.join(TMP, `paths-${n}-`)));
-delete process.env.ROAMIES_ROOT;
+delete process.env.LADOA_ROOT;
 
 // ---- the 9 files hold every setting once (answer 3; round 4, E3 added apps.json)
 {
@@ -35,9 +35,9 @@ delete process.env.ROAMIES_ROOT;
 
 // ---- one root (answer 1), and every place in it
 {
-  assert.equal(ROOT_NAME, 'Roamies');
+  assert.equal(ROOT_NAME, 'Ladoa');
   const p = placesOf('/Users/x');
-  assert.equal(p.root, '/Users/x/Roamies'); assert.equal(rootOf('/Users/x'), '/Users/x/Roamies');
+  assert.equal(p.root, '/Users/x/Ladoa'); assert.equal(rootOf('/Users/x'), '/Users/x/Ladoa');
   const rel = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, path.relative(p.root, v)]));
   assert.deepEqual(rel, {
     root: '', settings: 'settings', reference: 'reference', vault: 'vault', versions: 'note-versions', state: 'state', stateFile: 'state/state.json', appFile: 'state/app.json', shapesFile: 'state/shapes.json',
@@ -45,13 +45,13 @@ delete process.env.ROAMIES_ROOT;
     sidecarLog: 'records/sidecar.log', voiceLog: 'records/voice.log', guideLog: 'records/guide.log', stuck: 'records/stuck', moveLog: 'records/move.log',
     pi: 'pi', piRecords: 'pi/records', pending: 'pi/pending.txt', workspace: 'pi/workspace', voiceModels: 'voice-models', reports: 'reports',
   }, 'the layout of the plan (section B)');
-  process.env.ROAMIES_ROOT = '/tmp/elsewhere';
-  assert.equal(rootOf('/Users/x'), '/tmp/elsewhere', 'ROAMIES_ROOT moves it (tests and benches)');
-  assert.deepEqual(oldThere('/Users/x'), [], 'with ROAMIES_ROOT set the old places aren\'t looked at');
-  delete process.env.ROAMIES_ROOT;
+  process.env.LADOA_ROOT = '/tmp/elsewhere';
+  assert.equal(rootOf('/Users/x'), '/tmp/elsewhere', 'LADOA_ROOT moves it (tests and benches)');
+  assert.deepEqual(oldThere('/Users/x'), [], 'with LADOA_ROOT set the old places aren\'t looked at');
+  delete process.env.LADOA_ROOT;
   const h = fresh('root'); makeRoot(h);
-  assert.equal((fs.statSync(path.join(h, 'Roamies')).mode & 0o777).toString(8), '700', 'only the owner can open it');
-  assert.deepEqual(fs.readdirSync(path.join(h, 'Roamies', 'settings')), [], 'never a settings file (answer 2)');
+  assert.equal((fs.statSync(path.join(h, 'Ladoa')).mode & 0o777).toString(8), '700', 'only the owner can open it');
+  assert.deepEqual(fs.readdirSync(path.join(h, 'Ladoa', 'settings')), [], 'never a settings file (answer 2)');
 }
 
 // ---- the sandbox blocks the root but pi's workspace and the vault; guarantee 7
@@ -62,15 +62,15 @@ delete process.env.ROAMIES_ROOT;
     assert.ok(blocked.some((b) => v === b || v.startsWith(`${b}/`)), `${k} is blocked`);
   }
   assert.ok(!blocked.some((b) => p.workspace.startsWith(b) || p.vault.startsWith(b)), 'the workspace and the vault are not');
-  const h = fresh('g7'); makeRoot(h); fs.mkdirSync(path.join(h, 'Roamies', 'pi', 'workspace', 'deep'), { recursive: true });
-  assert.match(projectProblem(path.join(h, 'Roamies'), h), /holds Roamies' own files/, 'not the root');
-  assert.match(projectProblem(h + '/Roamies/state', h), /one of Roamies' own folders/, 'not a folder inside it');
-  assert.match(projectProblem(h + '/Roamies/pi', h), /one of Roamies' own folders/, 'not pi\'s folder');
-  assert.equal(projectProblem(h + '/Roamies/pi/workspace', h), '', 'but its workspace');
-  assert.equal(projectProblem(h + '/Roamies/pi/workspace/deep', h), '', 'and a folder in it');
-  fs.mkdirSync(path.join(h, 'Roamies', 'vault'));
-  assert.match(projectProblem(h + '/Roamies/vault', h), /one of Roamies' own folders/, 'not the vault');
-  assert.ok(blockedPaths(h).some(([k, b]) => k === 'subpath' && b === fs.realpathSync(path.join(h, 'Roamies', 'state'))));
+  const h = fresh('g7'); makeRoot(h); fs.mkdirSync(path.join(h, 'Ladoa', 'pi', 'workspace', 'deep'), { recursive: true });
+  assert.match(projectProblem(path.join(h, 'Ladoa'), h), /holds Ladoa's own files/, 'not the root');
+  assert.match(projectProblem(h + '/Ladoa/state', h), /one of Ladoa's own folders/, 'not a folder inside it');
+  assert.match(projectProblem(h + '/Ladoa/pi', h), /one of Ladoa's own folders/, 'not pi\'s folder');
+  assert.equal(projectProblem(h + '/Ladoa/pi/workspace', h), '', 'but its workspace');
+  assert.equal(projectProblem(h + '/Ladoa/pi/workspace/deep', h), '', 'and a folder in it');
+  fs.mkdirSync(path.join(h, 'Ladoa', 'vault'));
+  assert.match(projectProblem(h + '/Ladoa/vault', h), /one of Ladoa's own folders/, 'not the vault');
+  assert.ok(blockedPaths(h).some(([k, b]) => k === 'subpath' && b === fs.realpathSync(path.join(h, 'Ladoa', 'state'))));
 }
 
 // ---- before the move (answer 8), both there, and old paths named with the new one
@@ -79,22 +79,41 @@ delete process.env.ROAMIES_ROOT;
   assert.equal(unmoved(h), false, 'a new Mac: nothing to move');
   fs.mkdirSync(path.join(h, 'Documents', 'roamies-pi'), { recursive: true }); fs.mkdirSync(path.join(h, '.gg', 'sidekick'), { recursive: true });
   assert.equal(unmoved(h), true);
-  assert.equal(unmovedLine(h), 'Your Roamies files are still in ~/Documents/roamies-pi and ~/.gg/sidekick. Quit Roamies and run the move (Mission Control, Settings, shows the command). Nothing is read from there.', 'the line of the plan, word for word');
+  assert.equal(unmovedLine(h), 'Your Ladoa files are still in ~/Documents/roamies-pi and ~/.gg/sidekick. Quit Ladoa and run the move (Mission Control, Settings, shows the command). Nothing is read from there.', 'the line of the plan, word for word');
   assert.throws(() => loadSettings(h), (e) => e.message === unmovedLine(h) && e.problem.kind === 'unmoved', 'requests are refused with it');
-  assert.ok(!fs.existsSync(path.join(h, 'Roamies')), 'and nothing is made in the root');
-  fs.mkdirSync(path.join(h, 'Roamies', 'records'), { recursive: true });
+  assert.ok(!fs.existsSync(path.join(h, 'Ladoa')), 'and nothing is made in the root');
+  fs.mkdirSync(path.join(h, 'Ladoa', 'records'), { recursive: true });
   assert.equal(unmoved(h), true, 'the records of a refused start don\'t count as moved');
-  fs.mkdirSync(path.join(h, 'Roamies', 'settings'));
+  fs.mkdirSync(path.join(h, 'Ladoa', 'settings'));
   assert.equal(unmoved(h), false, 'moved: the settings folder is there');
-  assert.equal(bothLine(h), '~/Documents/roamies-pi and ~/.gg/sidekick are from before the move and aren\'t read; Roamies\' files are in ~/Roamies.');
+  assert.equal(bothLine(h), '~/Documents/roamies-pi and ~/.gg/sidekick are from before the move and aren\'t read; Ladoa\'s files are in ~/Ladoa.');
   assert.equal(loadSettings(h).oldNotice, bothLine(h), 'a notice, not a refusal');
-  assert.equal(oldPathLine('~/Documents/roamies-pi/workspace', h, 'project'), 'project names ~/Documents/roamies-pi/workspace, from before the move; it is ~/Roamies/pi/workspace now.', 'the plan\'s line');
-  assert.equal(newPathOf(path.join(h, '.gg', 'sidekick', 'logs', 'a.log'), h), path.join(h, 'Roamies', 'records', 'activity', 'a.log'));
+  assert.equal(oldPathLine('~/Documents/roamies-pi/workspace', h, 'project'), 'project names ~/Documents/roamies-pi/workspace, from before the move; it is ~/Ladoa/pi/workspace now.', 'the plan\'s line');
+  assert.equal(newPathOf(path.join(h, '.gg', 'sidekick', 'logs', 'a.log'), h), path.join(h, 'Ladoa', 'records', 'activity', 'a.log'));
   assert.equal(newPathOf(path.join(h, '.gg', 'auth.json'), h), null, '~/.gg/auth.json stays (answer 7)');
   assert.equal(newPathOf(path.join(h, '.gg', 'claude-code', 'x'), h), null, '~/.gg/claude-code stays (answer 7)');
-  assert.equal(newPathOf(path.join(h, 'Documents', 'roamies-reports', 'x.md'), h), null, 'the reports folder isn\'t Roamies\' own (the owner, 2026-12-07)');
+  assert.equal(newPathOf(path.join(h, 'Documents', 'roamies-reports', 'x.md'), h), null, 'the reports folder isn\'t Ladoa\'s own (the owner, 2026-12-07)');
   for (const [p] of oldPlaces(h)) assert.ok(newPathOf(p, h), `${p}: has a new place`);
   assert.ok(MOVE_COMMAND.endsWith('move-to-root.mjs --dry-run'));
+  assert.equal(moveCommandOf(h), MOVE_COMMAND, 'without ~/Roamies, round 3\'s move');
+}
+
+// ---- round 5, T3: ~/Roamies, the root before the rename, is a place from before the move
+{
+  const h = fresh('renamed');
+  fs.mkdirSync(path.join(h, 'Roamies', 'settings'), { recursive: true }); fs.mkdirSync(path.join(h, 'Roamies', 'vault'));
+  assert.equal(unmoved(h), true, 'its settings are in ~/Roamies, not in ~/Ladoa');
+  assert.equal(unmovedLine(h), 'Your Ladoa files are still in ~/Roamies. Quit Ladoa and run the move (Mission Control, Settings, shows the command). Nothing is read from there.');
+  assert.throws(() => loadSettings(h), (e) => e.problem.kind === 'unmoved', 'requests are refused');
+  assert.equal(moveCommandOf(h), RENAME_MOVE_COMMAND);
+  assert.equal(RENAME_MOVE_COMMAND, '/Applications/Ladoa.app/Contents/MacOS/node /Applications/Ladoa.app/Contents/Resources/sidecar/move-to-ladoa.mjs --dry-run');
+  assert.equal(newPathOf(path.join(h, 'Roamies', 'vault', 'Lab.md'), h), path.join(h, 'Ladoa', 'vault', 'Lab.md'));
+  assert.equal(newPathOf(path.join(h, 'Roamies'), h), path.join(h, 'Ladoa'));
+  assert.equal(newPathOf(path.join(h, 'RoamiesOther', 'x'), h), null, 'only ~/Roamies itself');
+  assert.equal(oldPathLine('~/Roamies/vault', h, 'vault'), 'vault names ~/Roamies/vault, from before the move; it is ~/Ladoa/vault now.');
+  fs.mkdirSync(path.join(h, 'Ladoa', 'settings'), { recursive: true });
+  assert.equal(unmoved(h), false);
+  assert.equal(bothLine(h), '~/Roamies is from before the move and isn\'t read; Ladoa\'s files are in ~/Ladoa.');
 }
 
 // ---- settings, file by file: misplaced, a fault in a file that protects nothing, a protecting one, a missing file
@@ -103,36 +122,36 @@ delete process.env.ROAMIES_ROOT;
   writeSettings(h, d);
   const s = loadSettings(h);
   assert.deepEqual([s.missing, s.invalid, s.absent, s.fileNotices, s.misplaced], [[], [], [], [], []], 'the defaults, written out: nothing to say');
-  writeSettings(h, { ...d, measureRequests: undefined }); fs.writeFileSync(path.join(h, 'Roamies', 'settings', 'pi.json'), JSON.stringify({ project: d.project, persona: d.persona }));
+  writeSettings(h, { ...d, measureRequests: undefined }); fs.writeFileSync(path.join(h, 'Ladoa', 'settings', 'pi.json'), JSON.stringify({ project: d.project, persona: d.persona }));
   let t = loadSettings(h);
   assert.deepEqual(t.misplaced, [{ name: 'persona', in: 'pi', belongs: 'voice-and-persona' }], 'a setting in another file isn\'t used');
-  fs.writeFileSync(path.join(h, 'Roamies', 'settings', 'pi.json'), JSON.stringify({ allowActions: true }));
-  assert.throws(() => loadSettings(h), /in ~\/Roamies\/settings\/pi\.json: allowActions belongs in settings\/privacy\.json, so the one here isn't used\. I won't act on requests until it's fixed\./, 'a protecting one refuses requests until moved (answer 4)');
-  fs.rmSync(path.join(h, 'Roamies', 'settings', 'pi.json'));
+  fs.writeFileSync(path.join(h, 'Ladoa', 'settings', 'pi.json'), JSON.stringify({ allowActions: true }));
+  assert.throws(() => loadSettings(h), /in ~\/Ladoa\/settings\/pi\.json: allowActions belongs in settings\/privacy\.json, so the one here isn't used\. I won't act on requests until it's fixed\./, 'a protecting one refuses requests until moved (answer 4)');
+  fs.rmSync(path.join(h, 'Ladoa', 'settings', 'pi.json'));
   t = loadSettings(h);
   assert.deepEqual(t.absent, ['pi'], 'a missing file: its settings take their defaults');
   assert.equal(t.sandbox, true); assert.ok(t.lacking.includes('sandbox'), 'and they count as taken out, for the notice');
   writeSettingsText(h, 'measuring', '{ "measureRequests": tru');
   t = loadSettings(h);
-  assert.match(t.fileNotices[0], /^Your settings file isn't valid JSON: line 1, column 2\d, in ~\/Roamies\/settings\/measuring\.json\. .*Its settings take their defaults until it is fixed\.$/, 'no protecting setting in it: a notice');
+  assert.match(t.fileNotices[0], /^Your settings file isn't valid JSON: line 1, column 2\d, in ~\/Ladoa\/settings\/measuring\.json\. .*Its settings take their defaults until it is fixed\.$/, 'no protecting setting in it: a notice');
   writeSettingsText(h, 'models', '{ "models": ');
-  assert.throws(() => loadSettings(h), /isn't valid JSON: line 1, column \d+, in ~\/Roamies\/settings\/models\.json\./, 'a protecting setting in it: refused, naming the file');
+  assert.throws(() => loadSettings(h), /isn't valid JSON: line 1, column \d+, in ~\/Ladoa\/settings\/models\.json\./, 'a protecting setting in it: refused, naming the file');
   writeSettings(h, { ...d, project: '~/Documents/roamies-pi/workspace' });
   t = loadSettings(h);
-  assert.deepEqual(t.invalid.find((i) => i.name === 'project'), { name: 'project', using: '~/Roamies/pi/workspace', why: 'it names ~/Documents/roamies-pi/workspace, from before the move; it is ~/Roamies/pi/workspace now' });
+  assert.deepEqual(t.invalid.find((i) => i.name === 'project'), { name: 'project', using: '~/Ladoa/pi/workspace', why: 'it names ~/Documents/roamies-pi/workspace, from before the move; it is ~/Ladoa/pi/workspace now' });
   writeSettings(h, { ...d, readOnly: ['~/.gg/sidekick'] });
-  assert.throws(() => loadSettings(h), /readOnly names ~\/\.gg\/sidekick, from before the move; it is ~\/Roamies now/, 'in a protecting setting: refused');
-  assert.equal(d.vault, '~/Roamies/vault'); assert.equal(d.project, '~/Roamies/pi/workspace');
-  assert.equal(placesIn(h).settings, path.join(h, 'Roamies', 'settings'));
+  assert.throws(() => loadSettings(h), /readOnly names ~\/\.gg\/sidekick, from before the move; it is ~\/Ladoa now/, 'in a protecting setting: refused');
+  assert.equal(d.vault, '~/Ladoa/vault'); assert.equal(d.project, '~/Ladoa/pi/workspace');
+  assert.equal(placesIn(h).settings, path.join(h, 'Ladoa', 'settings'));
 }
 
-// ---- no path to Roamies' own files written anywhere but paths.mjs (and the move script), no "settings/privacy.json" left
+// ---- no path to Ladoa's own files written anywhere but paths.mjs (and the move script), no "settings/privacy.json" left
 {
   const own = ['paths.mjs', 'move-to-root.mjs'];
   const sources = [
     ...fs.readdirSync(SIDECAR).filter((f) => f.endsWith('.mjs') && !own.includes(f)).map((f) => path.join(SIDECAR, f)),
     ...fs.readdirSync(path.join(SHOWCASE, 'mission')).filter((f) => f.endsWith('.js')).map((f) => path.join(SHOWCASE, 'mission', f)),
-    ...fs.readdirSync(path.join(SHOWCASE, 'roamies')).filter((f) => f.endsWith('.js')).map((f) => path.join(SHOWCASE, 'roamies', f)),
+    ...fs.readdirSync(path.join(SHOWCASE, 'ladoa')).filter((f) => f.endsWith('.js')).map((f) => path.join(SHOWCASE, 'ladoa', f)),
     ...fs.readdirSync(SHELL).filter((f) => f.endsWith('.rs')).map((f) => path.join(SHELL, f)),
     path.join(SHOWCASE, 'onboarding', 'onboarding.js'), path.join(SIDECAR, 'bundle.sh'), path.join(SIDECAR, 'kokoro_server.py'),
   ];
@@ -150,12 +169,12 @@ delete process.env.ROAMIES_ROOT;
 // ---- the shell names the same places
 {
   const wd = read(path.join(SHELL, 'watchdog.rs')), main = read(path.join(SHELL, 'main.rs')), side = read(path.join(SHELL, 'sidecar.rs'));
-  assert.match(wd, /pub\(crate\) const ROOT_NAME: &str = "Roamies";/);
-  assert.match(wd, /var_os\("ROAMIES_ROOT"\)/); assert.match(wd, /root\.join\("records"\)/); assert.match(wd, /data\.join\("stuck"\)/); assert.match(wd, /data\.join\("activity"\)/);
+  assert.match(wd, /pub\(crate\) const ROOT_NAME: &str = "Ladoa";/);
+  assert.match(wd, /var_os\("LADOA_ROOT"\)/); assert.match(wd, /root\.join\("records"\)/); assert.match(wd, /data\.join\("stuck"\)/); assert.match(wd, /data\.join\("activity"\)/);
   const p = placesOf('/h');
   for (const [k, name] of [['sidecarLog', 'LOG_SIDECAR'], ['voiceLog', 'LOG_VOICE'], ['guideLog', 'LOG_GUIDE']]) assert.match(main, new RegExp(`const ${name}: &str = "${path.basename(p[k])}";`), `${k}: the same file`);
-  assert.match(side, /RELEASE_CLEARS: &\[&str\] = &\["ROAMIES_ROOT"\]/, 'ROAMIES_ROOT is cleared in release builds');
-  assert.ok(!/ROAMIES_DATA_DIR/.test(read(path.join(SIDECAR, 'sidekick.mjs')) + read(path.join(SIDECAR, 'store.mjs')) + wd + side));
+  assert.match(side, /RELEASE_CLEARS: &\[&str\] = &\["LADOA_ROOT"\]/, 'LADOA_ROOT is cleared in release builds');
+  assert.ok(!/LADOA_DATA_DIR/.test(read(path.join(SIDECAR, 'sidekick.mjs')) + read(path.join(SIDECAR, 'store.mjs')) + wd + side));
 }
 
 // ---- Mission Control opens each file by name only
@@ -169,8 +188,8 @@ delete process.env.ROAMIES_ROOT;
 {
   const said = { 'voice-and-persona': 'your voice and persona settings file', listening: 'your listening settings file', day: 'your day settings file', privacy: 'your privacy settings file', pi: 'your pi settings file', models: 'your models settings file', limits: 'your limits settings file', measuring: 'your measuring settings file', apps: 'your apps settings file' };
   for (const k of Object.keys(SETTINGS_FILES)) assert.equal(spokenFiles(`It is in settings/${k}.json.`), `It is in ${said[k]}.`, k);
-  assert.equal(spokenFiles('Your settings file has a wrong value, in ~/Roamies/settings/pi.json: allowActions belongs in settings/privacy.json, so the one here isn\'t used.'), 'Your settings file has a wrong value, in your pi settings file: allowActions belongs in your privacy settings file, so the one here isn\'t used.');
-  assert.equal(spokenFiles('In /var/folders/x/T/home/Roamies/settings/models.json, line 3.'), 'In your models settings file, line 3.', 'any root');
+  assert.equal(spokenFiles('Your settings file has a wrong value, in ~/Ladoa/settings/pi.json: allowActions belongs in settings/privacy.json, so the one here isn\'t used.'), 'Your settings file has a wrong value, in your pi settings file: allowActions belongs in your privacy settings file, so the one here isn\'t used.');
+  assert.equal(spokenFiles('In /var/folders/x/T/home/Ladoa/settings/models.json, line 3.'), 'In your models settings file, line 3.', 'any root');
   assert.equal(spokenFiles('The settings/day.json file is there. settings/limits.json too.'), 'Your day settings file is there. Your limits settings file too.');
   assert.equal(spokenFiles('Open settings/pi.json.'), 'Open your pi settings file.');
   assert.equal(spokenFiles('reference/models.json and mysettings/pi.json'), 'reference/models.json and mysettings/pi.json', 'only the settings files');

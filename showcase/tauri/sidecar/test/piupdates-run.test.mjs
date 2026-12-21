@@ -1,7 +1,7 @@
 // Feature 41, pi's updates in plain words: the real sidecar in a throwaway home folder, a stand-in pi that plays a
 // task (it really writes, changes and deletes files in a throwaway git project, and reports a pip install, a curl, a
 // push and a script that deletes a file by itself), and a stand-in for the model. Run on the API route (a stand-in
-// provider that keeps every request body) and on Claude's route (fake-claude.mjs through ROAMIES_FAKE_CLAUDE, set by
+// provider that keeps every request body) and on Claude's route (fake-claude.mjs through LADOA_FAKE_CLAUDE, set by
 // this test, which starts the sidecar itself). Run: npm run test:all. Nothing leaves the Mac; the clock-driven
 // settings are off or far away (LESSONS.md).
 //   - no command, command output or file text is in any request; the masked word is not either
@@ -61,7 +61,7 @@ async function run(route) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `piupdates-run-${route}-`)));
   const record = path.join(home, 'fake-claude.jsonl');
   const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp); // the voice's audio files of a sidecar killed at the end go with the home folder
-  const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ...(route === 'cc' ? { ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record } : {}) };
+  const env = { HOME: home, PATH: process.env.PATH, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1', ...(route === 'cc' ? { LADOA_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record } : {}) };
   // ---- the stand-in provider (API route): Anthropic's messages API, streamed; every body kept
   const bodies = [];
   const server = http.createServer((req, res) => {

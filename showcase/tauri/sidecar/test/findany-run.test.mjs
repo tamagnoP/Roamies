@@ -2,7 +2,7 @@
 // for the hands helper (fake-find-hands.mjs), one for the provider (bench/fake-model.mjs) and one for the local model
 // server (fakelocal.mjs), and the shell and the page on its input. Run: npm run test:all. Nothing leaves the Mac. The
 // clock-driven settings are off or far away (LESSONS.md).
-//   - "Find the file budget" typed: the card (Library, Trash, Roamies' folder and a network drive left out), the line
+//   - "Find the file budget" typed: the card (Library, Trash, Ladoa's folder and a network drive left out), the line
 //     with the count and the first two names; no request to either model; his words go to the helper on stdin.
 //   - A click on the card's second row: that file shown in Finder (reveal with its path only).
 //   - "Where is budget.xlsx?" said: the question is said with the count and the first two names, "the second one"
@@ -31,7 +31,7 @@ const record = path.join(home, 'hands-record.jsonl'), itemsFile = path.join(home
 process.env.DUMP_BODY = '1';
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r), answer: (t) => (/lab meeting/.test(t) ? 'It is in room 2.' : null) });
 const local = await startFakeLocal();
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: record, FIND_ITEMS: itemsFile };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1', LADOA_HANDS: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: record, FIND_ITEMS: itemsFile };
 const file = (rel, text = 'x') => { const p = path.join(home, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); return p; };
 const P = runPlaces(home);
 const finance = file('Documents/Finance/budget.xlsx'), desk = file('Desktop/budget-2026.xlsx');
@@ -40,7 +40,7 @@ const gone = path.join(home, 'Old', 'Poster drafts', 'poster-v1.pdf');
 fs.writeFileSync(itemsFile, JSON.stringify({ drives: [], items: [
   { path: finance, kind: 'file', changed: 2 }, { path: desk, kind: 'file', changed: 1 },
   { path: file('Library/CloudStorage/Dropbox/budget.xlsx'), kind: 'file', changed: 9 }, { path: file('.Trash/budget.xlsx'), kind: 'file', changed: 9 },
-  { path: file('Roamies/pi/budget-notes.txt'), kind: 'file', changed: 9 }, { path: '/Volumes/Office/budget.xlsx', kind: 'file', changed: 9 },
+  { path: file('Ladoa/pi/budget-notes.txt'), kind: 'file', changed: 9 }, { path: '/Volumes/Office/budget.xlsx', kind: 'file', changed: 9 },
   { path: poster, kind: 'folder', changed: 5 }, { path: gone, kind: 'file', changed: 1 },
 ] }));
 execFileSync(process.execPath, ['--input-type=module', '-e', `
@@ -91,7 +91,7 @@ try {
   await typed('Find the file budget');
   await waitFor(() => card(from), 10_000, 'the card');
   let c = card(from);
-  assert.deepEqual(c.rows.map((r) => [r.n, r.name, r.folder, r.where]), [[1, 'budget.xlsx', false, '~/Documents/Finance'], [2, 'budget-2026.xlsx', false, '~/Desktop']], 'Library, the Trash, Roamies\' folder and a network drive left out');
+  assert.deepEqual(c.rows.map((r) => [r.n, r.name, r.folder, r.where]), [[1, 'budget.xlsx', false, '~/Documents/Finance'], [2, 'budget-2026.xlsx', false, '~/Desktop']], 'Library, the Trash, Ladoa\'s folder and a network drive left out');
   assert.deepEqual([c.total, c.more, c.said], [2, 0, 'budget']); assert.ok(!JSON.stringify(c).includes(home), 'the page gets no full path');
   await waitFor(() => said(from, /^I found 2/), 5000, 'the line');
   assert.match(said(from, /^I found 2/).text, /^I found 2: budget\.xlsx and budget-2026\.xlsx\. Click one to show it in Finder(, sir)?\.$/); // the form of address is the persona's (feature 21a)

@@ -25,7 +25,7 @@ import { runPlaces } from './settingsfiles.mjs'; // round 3, item 4: the shared 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'local-run-')));
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 process.env.DUMP_BODY = '1'; // the stand-in keeps what each request held, to check no private word is in it
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r), answer: (t) => (/What is open today\?/.test(t) ? 'Two to-dos are open, sir, none of them due today.' : /How is the weather\?/.test(t) ? 'Mild and dry.' : null) });
 const local = await startFakeLocal();
@@ -97,7 +97,7 @@ try {
   // measuring is on: a timing line for it (numbers and tool names), and the shell is asked for memory
   await waitFor((t) => /timing \{"route":"local"/.test(t), 15_000, 'the timing line');
   assert.ok(out.some((o) => o.m.type === 'measure_memory'), 'the shell is asked');
-  tell({ type: 'memory', processes: [{ pid: 1, parent: null, name: 'roamies', mb: 100 }], webkit: [], pressure: 1, swapMB: 0 });
+  tell({ type: 'memory', processes: [{ pid: 1, parent: null, name: 'ladoa', mb: 100 }], webkit: [], pressure: 1, swapMB: 0 });
   await waitFor((t) => / memory \{"mb":\{"shell":100\}/.test(t), 5000, 'the memory line');
   // a second local reply: no switch line again
   from = out.length; local.answers.push({ content: 'You are welcome.' });

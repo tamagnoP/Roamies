@@ -3661,7 +3661,7 @@ request fails with a network error before any reply; and in private mode. A slow
   messages it sent, and what it had streamed back (the owner, 2026-12-03). Its ledger line keeps the estimated part
   apart (`estimate: {calls, new, out}`), the activity log has `estimated_usage` (numbers only), and "What left the Mac
   today?" says how many of the tokens are an estimate ("Of the tokens sent and answered, 5,120 are an estimate
-  (characters ÷ 4), for 1 model call stopped before the provider reported its count."). Not counted, because Roamies can't
+  (characters ÷ 4), for 1 model call stopped before the provider reported its count."). Not counted, because Ladoa can't
   see them: what the claude program sends to Anthropic by itself without reporting it (it connects when it starts,
   and makes small checks such as counting tokens), and pi's own requests.
 - **The activity log's tool lines** (the owner, 2026-11-26): `tool` has the tool's name and each argument's length

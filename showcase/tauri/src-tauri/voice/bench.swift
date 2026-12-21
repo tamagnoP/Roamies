@@ -1,18 +1,18 @@
 // Local-only build (the owner's second queue, item 6, steps 1 and 5, his yes of 2026-12-01): the recogniser bench,
-// compiled only into the debug bench build of the voice helper (build.rs: -D ROAMIES_BENCH, debug builds only, written
+// compiled only into the debug bench build of the voice helper (build.rs: -D LADOA_BENCH, debug builds only, written
 // to target/voice-bench, never to binaries/). The app's helper, debug or release, has none of this.
-//   roamies-voice-bench --bench-status                      the models' status for this process, as JSON; asks nothing
-//   roamies-voice-bench --bench-size [speech|dictation]     for the owner's run only: what macOS would download for that
+//   ladoa-voice-bench --bench-status                      the models' status for this process, as JSON; asks nothing
+//   ladoa-voice-bench --bench-size [speech|dictation]     for the owner's run only: what macOS would download for that
 //                                                           engine and how large, read from the install request's
 //                                                           progress; it never starts the download (no downloadAndInstall)
-//   roamies-voice-bench --bench <words> <engine> <file>...  one JSON line per file: the top text, the alternatives, and
+//   ladoa-voice-bench --bench <words> <engine> <file>...  one JSON line per file: the top text, the alternatives, and
 //                                                           the time from the end of the audio to the final text.
 //     words:  none, ctx (the three words the helper had before the word list), or a JSON file holding a list of strings
 //     engine: speech (SpeechTranscriber, the helper's preset), dictation (DictationTranscriber, progressive short
 //             dictation), dictation-lm (the same with a language model made on the Mac from the words)
 // --bench-status and --bench never ask for a model: no install request and no reservation. While the engine's model
 // doesn't count as installed for this process, --bench prints the status and exits 3, transcribing nothing.
-#if ROAMIES_BENCH
+#if LADOA_BENCH
 import AVFoundation
 import Foundation
 import Speech
@@ -55,9 +55,9 @@ enum Bench {
 
     /// A language model made on the Mac from the words (each phrase counted as often as the others), for dictation-lm.
     static func languageModel(_ words: [String], locale: Locale) async throws -> SFSpeechLanguageModel.Configuration {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("roamies-voice-bench-lm-\(ProcessInfo.processInfo.processIdentifier)")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ladoa-voice-bench-lm-\(ProcessInfo.processInfo.processIdentifier)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let data = SFCustomLanguageModelData(locale: locale, identifier: "roamies.bench", version: "1")
+        let data = SFCustomLanguageModelData(locale: locale, identifier: "ladoa.bench", version: "1")
         for w in words { data.insert(phraseCount: .init(phrase: w, count: 10)) }
         let asset = dir.appendingPathComponent("data.bin")
         try await data.export(to: asset)

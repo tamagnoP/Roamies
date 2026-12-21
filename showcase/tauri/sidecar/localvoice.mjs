@@ -5,8 +5,8 @@
 // audio had been made).
 // Each sentence is made by one `say` run, in order: the text goes in on stdin (never on the command line), the
 // audio comes back as a WAV file in a private temp folder that's read and deleted straight away.
-// The voice is the one named in ~/Roamies/settings/voice-and-persona.json ("voice"), else the one
-// in ROAMIES_SAY_VOICE, else the system voice (System Settings > Accessibility > Spoken Content > System voice).
+// The voice is the one named in ~/Ladoa/settings/voice-and-persona.json ("voice"), else the one
+// in LADOA_SAY_VOICE, else the system voice (System Settings > Accessibility > Spoken Content > System voice).
 // Names are those `say -v '?'` lists. A voice that isn't installed is skipped: the system voice speaks instead.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,7 +23,7 @@ const missing = new Set(); // voices `say` didn't have: not tried again until th
 const named = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 function tmpDir() {
   if (!dir) {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roamies-voice-')); // mkdtemp: owner-only (0700)
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ladoa-voice-')); // mkdtemp: owner-only (0700)
     process.once('exit', () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ } });
   }
   return dir;
@@ -90,7 +90,7 @@ export function wavPcm(buf) {
 }
 
 export class LocalVoice {
-  constructor({ onAudio, onEnd, onError, voice, sayBin = SAY, spawnImpl = spawn, voiceName = named(voice) ?? named(process.env.ROAMIES_SAY_VOICE), platform = process.platform, timeout = 30_000 } = {}) {
+  constructor({ onAudio, onEnd, onError, voice, sayBin = SAY, spawnImpl = spawn, voiceName = named(voice) ?? named(process.env.LADOA_SAY_VOICE), platform = process.platform, timeout = 30_000 } = {}) {
     Object.assign(this, { onAudio, onEnd, onError, sayBin, spawnImpl, voiceName, platform, timeout });
     this.queue = []; // sentences waiting their turn (and marks: functions called when everything before them has been handed over)
     this.gen = 0; // goes up when what was waiting is cut: audio still being made for it is dropped

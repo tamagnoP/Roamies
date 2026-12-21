@@ -122,7 +122,7 @@ export function countDays(toolDays, names, calls, day) {
 
 /** The core set's review (the catalogue plan, 1a): once REVIEW_DAYS of Claude's route are counted, a rare tool used in
  *  more than 1 model call in 20 is suggested for the core, and a core tool the model didn't call in that time out of it.
- *  Roamies only proposes; tools.core is his to change (the owner, 2026-12-01). → { ready, into: [{ name, uses }],
+ *  Ladoa only proposes; tools.core is his to change (the owner, 2026-12-01). → { ready, into: [{ name, uses }],
  *  out: [name], core: the list with both applied } */
 export function reviewCore({ toolDays = {}, since = null, core = [], claude = [], today }) {
   const days = Object.values(toolDays ?? {});

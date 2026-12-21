@@ -529,7 +529,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.deepEqual(app('What is on my kanban board?'), { what: 'boards', name: '' });
   assert.deepEqual(app('Show me my boards in Super Productivity.'), { what: 'boards', name: '' });
   // the owner, 2026-12-14: one source for the matrix — the tags in Super Productivity, read now, so every matrix
-  // question is a read of the app (show_matrix, over Roamies' mirror, is retired)
+  // question is a read of the app (show_matrix, over Ladoa's mirror, is retired)
   assert.deepEqual(app('Show me the matrix.'), { what: 'matrix', name: '' });
   assert.deepEqual(app('How do my to-dos sort in the matrix?'), { what: 'matrix', name: '' });
   assert.deepEqual(app('how many to-dos in each quadrant'), { what: 'matrix', name: '' });

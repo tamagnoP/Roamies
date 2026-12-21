@@ -4,7 +4,7 @@
 //      frame and names nothing is not a hand-off: off Claude's route code asks what to ask pi.
 //   2. Guarantees 3 and 7 hold as they are: pi.mjs decides both, whichever route asked.
 //   3. A hand-off made by code always waits for Send: no countdown, whatever its mode.
-//   4. Private mode: pi runs on the local model in settings/pi.json, through an agent directory of Roamies' own, with
+//   4. Private mode: pi runs on the local model in settings/pi.json, through an agent directory of Ladoa's own, with
 //      his own skills, extensions and prompt templates passed by path, sandboxed to that one loopback address and
 //      with every provider key out of its environment. pi's own folder is never read or written.
 //   5. The must-not sentences, including "pi" heard as "pie" or "py".
@@ -86,7 +86,7 @@ assert.doesNotMatch(liteSystem('Pierre'), /\bpi\b/);
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'e6d-'));
 const piHome = path.join(home, '.pi', 'agent');
 for (const d of ['skills', 'extensions', 'prompts']) fs.mkdirSync(path.join(piHome, d), { recursive: true });
-const base = { ...settingsDefaults(path.join(home, 'Roamies')), sandbox: true };
+const base = { ...settingsDefaults(path.join(home, 'Ladoa')), sandbox: true };
 const set = (p) => ({ ...base, private: p });
 const ENV = { PATH: '/usr/bin:/bin', HOME: home }; // then his pi folder is ~/.pi/agent, as pi's own rule has it
 
@@ -104,10 +104,10 @@ const run = privateRun({ home, settings: good, env: ENV });
 assert.equal(run.why, undefined);
 assert.equal(run.name, 'gemma-4-e4b');
 assert.equal(run.port, 8080);
-// Roamies' own agent directory, inside its own folder; never pi's.
-assert.ok(run.agentDir.startsWith(path.join(home, 'Roamies')), run.agentDir);
+// Ladoa's own agent directory, inside its own folder; never pi's.
+assert.ok(run.agentDir.startsWith(path.join(home, 'Ladoa')), run.agentDir);
 assert.ok(!run.agentDir.includes(`${path.sep}.pi${path.sep}`), run.agentDir);
-// The model list Roamies writes there: his address and his name, and nothing else.
+// The model list Ladoa writes there: his address and his name, and nothing else.
 const prov = Object.values(run.models.providers);
 assert.equal(prov.length, 1);
 assert.equal(prov[0].baseUrl, 'http://127.0.0.1:8080/v1');
@@ -140,7 +140,7 @@ assert.equal(privateModelLine('gemma-4-e4b'), 'In private mode, pi will use the 
 assert.ok(!privateModelLine('gemma-4-e4b').includes('127.0.0.1'));
 
 // The sandbox: no outbound connection but that one loopback address.
-const box = sandboxProfile({ home, project: path.join(home, 'Roamies', 'pi', 'workspace'), settings: good, volumes: path.join(home, 'Volumes'), privatePort: 8080 });
+const box = sandboxProfile({ home, project: path.join(home, 'Ladoa', 'pi', 'workspace'), settings: good, volumes: path.join(home, 'Volumes'), privatePort: 8080 });
 assert.match(box.profile, /\(deny network\*\)/);
 assert.match(box.profile, /\(allow network-outbound \(remote ip "localhost:8080"\)\)/);
 assert.equal(box.private, true);
@@ -154,7 +154,7 @@ if (process.platform === 'darwin') {
   const other = net.createServer((s) => s.end());
   await new Promise((r) => other.listen(0, '127.0.0.1', r));
   const otherPort = other.address().port;
-  const profile = sandboxProfile({ home, project: path.join(home, 'Roamies', 'pi', 'workspace'), settings: good, volumes: path.join(home, 'Volumes'), privatePort: port }).profile;
+  const profile = sandboxProfile({ home, project: path.join(home, 'Ladoa', 'pi', 'workspace'), settings: good, volumes: path.join(home, 'Volumes'), privatePort: port }).profile;
   const reach = (p) => spawnSync('/usr/bin/sandbox-exec', ['-p', profile, '/usr/bin/nc', '-z', '-w', '1', '127.0.0.1', String(p)], { encoding: 'utf8', timeout: 20_000 }).status;
   assert.equal(reach(port), 0, 'the local model\'s own address');
   assert.notEqual(reach(otherPort), 0, 'any other port');
@@ -162,7 +162,7 @@ if (process.platform === 'darwin') {
 }
 
 // Outside private mode the profile is as it was: the network is left alone.
-const plain = sandboxProfile({ home, project: path.join(home, 'Roamies', 'pi', 'workspace'), settings: good, volumes: path.join(home, 'Volumes') });
+const plain = sandboxProfile({ home, project: path.join(home, 'Ladoa', 'pi', 'workspace'), settings: good, volumes: path.join(home, 'Volumes') });
 assert.doesNotMatch(plain.profile, /\(deny network\*\)/);
 assert.equal(plain.private, false);
 fs.rmSync(home, { recursive: true, force: true });
@@ -175,7 +175,7 @@ for (const said of ['pi is about 3.14', 'The raspberry pi arrived.', 'I asked pi
 }
 // The bubble decides set T, so a hand-off with nothing shown is never right, and a must-not with a bubble never is.
 {
-  const head = `Send to pi?  Read only · in ~/Roamies/pi/workspace`;
+  const head = `Send to pi?  Read only · in ~/Ladoa/pi/workspace`;
   const [, handoff] = SETS.T[1], [, mustNot] = SETS.T[6];
   assert.equal(handoff(null, { asks: [`${head}\n\nLook at the build.`], ran: [], calls: [], reply: '' }), true);
   assert.equal(handoff(null, { asks: [], ran: [], calls: [], reply: 'I asked pi.' }), false);

@@ -9,7 +9,7 @@
 //     Control (after its confirmation): a request again, and the question isn't asked again (30 days).
 //   - whats_waiting: code gives "Nothing is waiting."; the question; no: nothing kept, only a key.
 //   - Two tools in one call: nothing is learned. A claim the app alone can make, with no tool: replaced.
-//   - open naming Mission Control (turn 3, the owner, 2026-12-03): Roamies' own window opens, never macOS's (a stand-in
+//   - open naming Mission Control (turn 3, the owner, 2026-12-03): Ladoa's own window opens, never macOS's (a stand-in
 //     `open` records anything it is asked).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -71,7 +71,7 @@ const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'understandin
 const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const bin = path.join(home, 'bin'), opened = path.join(tmp, 'opened.txt'); fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, 'open'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${opened}'\n`, { mode: 0o755 });
-const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const anthropic = await standIn();
 const P = runPlaces(home), dir = P.state, sideDir = P.records;
 fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(P.piRecords, { recursive: true });
@@ -199,9 +199,9 @@ try {
   await waitFor(() => /I can't see what is waiting from here\./.test(shown(from)), 5000, 'replaced');
   assert.doesNotMatch(shown(from), /Nothing is waiting/);
 
-  // ---- open naming Mission Control: Roamies' own window, the open command never run
+  // ---- open naming Mission Control: Ladoa's own window, the open command never run
   from = await typed('put the mission control thing in front of me');
-  await waitFor(() => shell(from, 'mission_show').length === 1, 10_000, 'Roamies\' Mission Control');
+  await waitFor(() => shell(from, 'mission_show').length === 1, 10_000, 'Ladoa\'s Mission Control');
   await activity.settled();
   assert.ok(!fs.existsSync(opened), 'macOS\'s Mission Control was never opened');
 

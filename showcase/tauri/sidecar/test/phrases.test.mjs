@@ -27,7 +27,7 @@ assert.deepEqual(fill, [...SMALL_WORDS, 'jarvis', 'sir']);
 assert.deepEqual(smallFill({ name: 'Friday', address: "ma'am" }), [...SMALL_WORDS, 'friday', 'maam']);
 assert.ok(saidAlone('Hey Jarvis, can you stand down now, please', ['stand down'], fill));
 for (const t of ['So, Jarvis, stand down', 'so stand down', 'well, stand down', 'just stand down, please']) assert.ok(saidAlone(t, ['stand down'], fill), `the owner, 2026-11-29: ${t}`);
-for (const t of ['can stand down', 'you stand down', 'could stand down', 'stand down you', 'and stand down', 'then stand down', 'stand down Roamies']) assert.ok(!saidAlone(t, ['stand down'], fill), `not: ${t}`);
+for (const t of ['can stand down', 'you stand down', 'could stand down', 'stand down you', 'and stand down', 'then stand down', 'stand down Ladoa']) assert.ok(!saidAlone(t, ['stand down'], fill), `not: ${t}`);
 assert.ok(!saidAlone('please', ['stand down'], fill) && !saidAlone('', ['stand down'], fill) && !saidAlone('can you', ['stand down'], fill), 'small words alone are nothing');
 assert.ok(!saidAlone('wake up wake up', [['wake', 'up']], fill), 'once, unless the phrase may repeat');
 assert.ok(saidAlone('thanks, thank you', CLOSING_PHRASES, fill, { repeat: true }));

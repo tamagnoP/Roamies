@@ -1,11 +1,11 @@
-// Local-only build, feature 22: conversation flow. When Roamies asks something, the owner answers by just speaking.
+// Local-only build, feature 22: conversation flow. When Ladoa asks something, the owner answers by just speaking.
 //
 // Three things live here, and nothing else decides them:
 //   - The exchange. It opens when a request is made by voice and ends on a closing phrase said alone ("thanks") or
-//     after a quiet time following Roamies' last reply. While it is open, what Roamies shows it also says.
+//     after a quiet time following Ladoa's last reply. While it is open, what Ladoa shows it also says.
 //   - The answer window. After a question has been said, the microphone opens by itself for a set time. It opens
 //     only when the overlay has reported that the question has finished playing (a mark, speaker.mjs and
-//     voice-out.js): never on an estimate, so Roamies doesn't hear itself. What is heard in the window is judged in
+//     voice-out.js): never on an estimate, so Ladoa doesn't hear itself. What is heard in the window is judged in
 //     code: an answer settles the question; anything else is logged by its shape and dropped. It is never a request,
 //     so it never reaches the model, the session or the activity record. The window stays open until it runs out.
 //   - Pending questions. A question whose window ran out with no answer is closed and kept in state.json under
@@ -257,7 +257,7 @@ export function createFlow({ home = os.homedir(), settings = () => loadSettings(
     ex.gen++;
     timers.clear(ex.timer); ex.timer = null;
   }
-  /** Roamies has said its piece (done: resolves when it has finished playing): the quiet time starts then. */
+  /** Ladoa has said its piece (done: resolves when it has finished playing): the quiet time starts then. */
   function settle(done = null) {
     if (!ex) return;
     const mine = ++ex.gen;

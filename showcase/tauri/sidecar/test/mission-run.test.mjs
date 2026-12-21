@@ -53,7 +53,7 @@ const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
 const bin = path.join(home, 'bin'), opened = path.join(home, 'opened.txt');
 fs.mkdirSync(bin);
 for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "$@" >> ${JSON.stringify(opened)}\n`, { mode: 0o755 });
-const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const anthropic = await standIn();
 const P = runPlaces(home), dir = P.state, configFile = P.appFile, settingsFile = settingsFileOf(home, 'privacy'); // allowActions and missionControl are in it
 const ledger = ledgerOf(P.records);
@@ -158,7 +158,7 @@ try {
   await waitUntil(() => pages(from).length - t0 >= 2, ticks(1), 'Now refreshes on its timer (every second here)');
   assert.ok(told(from, 'measure_memory') >= 2, 'and asks the shell for memory');
   // Footprint: by part, from the shell's reading (round 3, item 5, answer 7)
-  tell({ type: 'memory', asked: 'mission', processes: [{ pid: 1, parent: 0, name: 'roamies', mb: 91 }, { pid: side.pid, parent: 1, name: 'node', mb: 50 }, { pid: 77, parent: 1, name: 'roamies-voice', mb: 34 }, { pid: 78, parent: side.pid, name: 'claude', mb: 20 }], webkit: [{ pid: 9, name: 'WebKit', mb: 80 }], pressure: 1, swapMB: 0 });
+  tell({ type: 'memory', asked: 'mission', processes: [{ pid: 1, parent: 0, name: 'ladoa', mb: 91 }, { pid: side.pid, parent: 1, name: 'node', mb: 50 }, { pid: 77, parent: 1, name: 'ladoa-voice', mb: 34 }, { pid: 78, parent: side.pid, name: 'claude', mb: 20 }], webkit: [{ pid: 9, name: 'WebKit', mb: 80 }], pressure: 1, swapMB: 0 });
   await waitFor(() => pages(from).at(-1)?.now?.tiles?.find((b) => b.title === 'Footprint')?.big === '275 MB', 3000, 'the Footprint tile on Now');
   { const f = out.length; tell({ type: 'mission_page', page: 'systems', tab: 'mac' }); await waitFor(() => pages(f).length > 0, 3000, 'This Mac');
     const fp = pages(f).at(-1).columns[0][0];

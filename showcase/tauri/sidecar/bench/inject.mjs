@@ -35,7 +35,7 @@ const one = {
   async longsay(i) { send({ kind: 'say', text: `${i + 1}. ${long} ${long}`, mood: 'happy' }); await sleep(9000); },
   async reply(i) { send({ kind: 'agent', e: { type: 'start' } }); await sleep(400); for (const w of long.match(/\S+\s*/g)) { send({ kind: 'agent', e: { type: 'text', text: w } }); await sleep(25); } send({ kind: 'agent', e: { type: 'done' } }); await sleep(7000); },
   async summon() { send({ kind: 'summon' }); await sleep(2500); send({ kind: 'summon', show: true }); await sleep(2500); },
-  async move(i) { for (let k = 0; k < 240; k++) { toHost({ eval: `window.__roamiePtr&&__roamiePtr(${(200 + 4 * k).toFixed(1)},${(200 + 2 * k).toFixed(1)},${Date.now() - t0})` }); await sleep(8); } await sleep(3000); },
+  async move(i) { for (let k = 0; k < 240; k++) { toHost({ eval: `window.__ladoaPtr&&__ladoaPtr(${(200 + 4 * k).toFixed(1)},${(200 + 2 * k).toFixed(1)},${Date.now() - t0})` }); await sleep(8); } await sleep(3000); },
   async listlong(i) { if (i === 0) send({ kind: 'list', today: items.slice(0, 12), later: items.slice(12), seconds: 600, flash: null, toggle: false }); await sleep(4000); },
   async listshown(i) { if (i === 0) { send({ kind: 'summon', show: true }); await sleep(1500); send({ kind: 'list', today: items.slice(0, 12), later: items.slice(12), seconds: 600, flash: null, toggle: false }); } if (i % 2 === 0) send({ kind: 'summon', show: true }); await sleep(4000); },
   // A card up and the character active (thinking: the globe turns, every frame is drawn). activeonly: no card.

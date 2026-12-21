@@ -74,7 +74,7 @@ pub(crate) fn show(app: &AppHandle) {
     }
 }
 
-/// macOS: Roamies lives in the menu bar (an accessory app), and a window minimised there is not brought back by
+/// macOS: Ladoa lives in the menu bar (an accessory app), and a window minimised there is not brought back by
 /// tao's unminimize while the app isn't active. On the main thread, in this order: the app made active, the window
 /// taken out of the Dock if it is in it (deminiaturize), then made key and put in front of every other app's windows.
 /// The page's ground (`--ground` in mission.css), read when the shell is built, so the window's colour follows the

@@ -73,7 +73,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const port = server.address().port;
 const theirs = (title, extra = {}) => { const t = { id: `their${++app.seq}`, title, isDone: false, timeEstimate: 0, tagIds: [], projectId: 'INBOX_PROJECT', ...extra }; app.tasks.set(t.id, t); return t; };
 
-// ---- Roamies' own list, stood in for
+// ---- Ladoa's own list, stood in for
 const list = [];
 let seq = 0;
 const add = (text, { kind = 'commitment', priv = false } = {}) => { const c = { id: `c${++seq}`, text, due: null, status: 'open', kind, ...(priv ? { private: true } : {}) }; list.push(c); return c; };

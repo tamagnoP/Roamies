@@ -23,7 +23,7 @@ export const totalBytes = (model = MODEL) => model.files.reduce((n, f) => n + f.
 export const sizeLabel = (model = MODEL) => `${Math.round(totalBytes(model) / 1e6)} MB`;
 
 export function modelDir(model = MODEL) {
-  return path.join(placesOf(os.homedir()).voiceModels, model.id); // round 3, item 4: ~/Roamies/voice-models
+  return path.join(placesOf(os.homedir()).voiceModels, model.id); // round 3, item 4: ~/Ladoa/voice-models
 }
 
 const READY = 'ready.json';

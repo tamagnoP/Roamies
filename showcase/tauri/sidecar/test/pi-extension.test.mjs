@@ -1,4 +1,4 @@
-// Feature 24: the extension Roamies gives pi (leftovers.mjs), with the real pi installed on this Mac and no model: a
+// Feature 24: the extension Ladoa gives pi (leftovers.mjs), with the real pi installed on this Mac and no model: a
 // second extension, for this test only, stands in for the model with pi's own scripted provider ("faux"). Through the
 // real createPi and the real sandbox. Skipped where pi isn't installed (CI).
 //   - "Can edit": pi's bash tool is the extension's, and the model is told nothing new (same tools, same description,
@@ -21,7 +21,7 @@ import { changeSettings, currentSettings, placesIn, readSettings, settingsFileOf
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-ext-')));
 process.on('exit', () => fs.rmSync(h, { recursive: true, force: true }));
-const proj = path.join(h, 'Documents', 'proj'), d = path.join(h, 'Roamies', 'state'), bin = path.join(h, 'mytools'), agent = path.join(h, '.pi', 'agent');
+const proj = path.join(h, 'Documents', 'proj'), d = path.join(h, 'Ladoa', 'state'), bin = path.join(h, 'mytools'), agent = path.join(h, '.pi', 'agent');
 for (const x of [proj, d, bin, agent]) fs.mkdirSync(x, { recursive: true });
 const model = path.join(bin, 'model.ts');
 fs.writeFileSync(model, `import fs from "node:fs";
@@ -60,16 +60,16 @@ const e = await run('edit', 'edit');
 assert.equal(e.r?.status, 'done', `pi ran (${e.r?.problem ?? 'no result'})`);
 assert.deepEqual(e.start.active, ['read', 'bash', 'edit', 'write'], 'the same tools');
 const bash = e.start.all.filter((t) => t.name === 'bash');
-assert.equal(bash.length, 1); assert.match(bash[0].from, /\/roamies-handoff-[^/]+\/roamies-leftovers\.ts$/, 'bash is the extension\'s');
+assert.equal(bash.length, 1); assert.match(bash[0].from, /\/ladoa-handoff-[^/]+\/ladoa-leftovers\.ts$/, 'bash is the extension\'s');
 const child = Number(read(path.join(proj, 'child.pid')));
 assert.ok(child > 0, 'the command ran'); assert.ok(!alive(child), 'its background job was ended');
 assert.match(e.r.shown, /\n\nPi's commands had left 1 process running\. I ended it\.$/);
 assert.ok(!e.logs.some(([k]) => k === 'pi_leftovers_off'), 'the extension loaded and found spawnHook, inside the sandbox');
 assert.match(e.context, /"text":"started\\n"/, 'the command\'s output, as it was');
-const said = [e.context, read(path.join(placesIn(h).piRecords, fs.readdirSync(placesIn(h).piRecords).find((f) => f.endsWith('_edit.jsonl')))).split('\n').filter((l) => !l.includes('"type":"roamies_')).join('\n')];
+const said = [e.context, read(path.join(placesIn(h).piRecords, fs.readdirSync(placesIn(h).piRecords).find((f) => f.endsWith('_edit.jsonl')))).split('\n').filter((l) => !l.includes('"type":"ladoa_')).join('\n')];
 for (const dir of fs.readdirSync(path.join(agent, 'sessions'))) for (const f of fs.readdirSync(path.join(agent, 'sessions', dir))) said.push(read(path.join(agent, 'sessions', dir, f)));
 assert.ok(said.length >= 3, 'the model\'s context, pi\'s events and its session file');
-for (const text of said) assert.ok(!/printf|roamies-handoff-|\$\$/.test(text), 'the line and the record appear in nothing pi shows or keeps');
+for (const text of said) assert.ok(!/printf|ladoa-handoff-|\$\$/.test(text), 'the line and the record appear in nothing pi shows or keeps');
 assert.match(said.at(-1), /"command":"sleep 300 & echo \$! > child\.pid; echo started"/, 'pi keeps the command as the model wrote it');
 
 // the same pi without the extension: what the model is given is the same
@@ -88,6 +88,6 @@ assert.equal(r.r?.status, 'done');
 assert.deepEqual(r.start.active, ['read', 'grep', 'find', 'ls'], 'read only: exactly these');
 assert.ok(!r.start.all.some((t) => t.name === 'bash'), 'and no bash at all');
 assert.ok(!r.logs.some(([k]) => /^pi_leftovers/.test(k)), 'no extension');
-assert.equal(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('roamies-handoff-')).length, 0, 'no hand-off folder left');
+assert.equal(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('ladoa-handoff-')).length, 0, 'no hand-off folder left');
 
 console.log('pi extension tests: passed');

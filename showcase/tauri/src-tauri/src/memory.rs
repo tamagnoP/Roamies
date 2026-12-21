@@ -1,6 +1,6 @@
 // Local-only build (feature 23, stage 5): memory, read by the shell when the sidecar asks (only while
 // "measureRequests" is on). For this process, every process it started and theirs (the sidecar, the voice helper,
-// Kokoro, a model server Roamies started), and the overlay's WebKit processes (those macOS holds this app responsible
+// Kokoro, a model server Ladoa started), and the overlay's WebKit processes (those macOS holds this app responsible
 // for): each one's memory footprint (proc_pid_rusage, as Activity Monitor's "Memory"). For the Mac: the memory
 // pressure level and the swap in use (sysctl). Numbers and process names only; nothing needs a permission, and
 // nothing is sent anywhere but to the sidecar. Elsewhere than macOS the answer is empty.

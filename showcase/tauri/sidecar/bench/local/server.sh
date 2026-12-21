@@ -1,5 +1,5 @@
 #!/bin/bash
-# Feature 23: starts mlx_vlm.server for the bench exactly as Roamies would (serverCommand in localserver.mjs: the
+# Feature 23: starts mlx_vlm.server for the bench exactly as Ladoa would (serverCommand in localserver.mjs: the
 # pinned files by path, 127.0.0.1 only, offline, the prefix cache in memory with 6 checkpoints), under /usr/bin/time.
 # server.sh <e4b|e2b> <port> <log> [draft]   (APC_CHECKPOINT_ENTRIES=<n> overrides the 6, and DRAFT_BLOCK_SIZE=<n>
 # the drafter's block size, for a comparison only)
@@ -20,7 +20,7 @@ CMD=$(cd "$here" && node --input-type=module -e "
 ")
 IFS=$'\n' read -r -d '' -a PARTS <<< "$CMD" || true
 ENVS=(); while [[ "${PARTS[0]}" == *=* ]]; do ENVS+=("${PARTS[0]}"); PARTS=("${PARTS[@]:1}"); done
-# As Roamies starts it (modelserver.mjs): its own temporary folder, so the server lists only the pinned model and not
+# As Ladoa starts it (modelserver.mjs): its own temporary folder, so the server lists only the pinned model and not
 # every model in the Hugging Face cache.
-T=$(mktemp -d "${TMPDIR:-/tmp}/roamies-bench-model-XXXXXX"); ENVS+=("TMPDIR=$T" "HF_HOME=$T/hf" "XDG_CACHE_HOME=$T")
+T=$(mktemp -d "${TMPDIR:-/tmp}/ladoa-bench-model-XXXXXX"); ENVS+=("TMPDIR=$T" "HF_HOME=$T/hf" "XDG_CACHE_HOME=$T")
 exec env -i "${ENVS[@]}" /usr/bin/time -l "${PARTS[@]}" > "$3" 2>&1

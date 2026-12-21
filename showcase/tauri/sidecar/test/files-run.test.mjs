@@ -1,4 +1,4 @@
-// Feature 14, Roamies reads files at the owner's request: the real sidecar, in a throwaway home folder, with a
+// Feature 14, Ladoa reads files at the owner's request: the real sidecar, in a throwaway home folder, with a
 // stand-in for the provider (bench/fake-model.mjs) that answers each request by calling the next file tool in TOOLS,
 // and the shell and the page on its input. Run: npm run test:all. Nothing leaves the Mac. The clock-driven settings
 // are off or far away (LESSONS.md), but the evening briefing, which is due all day here.
@@ -27,7 +27,7 @@ const dump = fs.mkdtempSync(path.join(os.tmpdir(), 'files-run-dump-'));
 process.env.DUMP = dump; process.env.DRAW = '1';
 process.env.TOOLS = JSON.stringify([['read_file', { path: 'segment.py' }], ['read_file', { path: 'segment.py' }], ['read_file', { path: 'src/dataLoader.py' }], ['read_file', { path: 'src/dataLoader.py' }]]);
 const { startModel } = await import('../bench/fake-model.mjs');
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
 const provider = []; const model = await startModel({ onRequest: (r) => provider.push(r) });
 const P = runPlaces(home);
 fs.mkdirSync(path.join(home, 'Projects', 'thesis', 'src'), { recursive: true });

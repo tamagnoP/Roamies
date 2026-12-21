@@ -155,7 +155,7 @@ for (const bad of ['python', path.join(dir, 'nothing', 'python')]) { // anything
   assert.equal(opts.shell, false, 'never through a shell'); assert.equal(opts.detached, false);
   assert.deepEqual(opts.stdio, ['pipe', 'pipe', 'ignore'], 'its own pipes; its error stream goes nowhere');
   assert.ok(!args.some((a) => /--port|--host|:\d{2,5}$|localhost|127\.0\.0\.1/.test(a) && !a.startsWith('(version 1)')), 'no port and no address');
-  // the environment: only what is listed, with the offline switches; nothing of Roamies' own
+  // the environment: only what is listed, with the offline switches; nothing of Ladoa's own
   assert.deepEqual(Object.keys(opts.env).sort(), ['DO_NOT_TRACK', 'HF_DATASETS_OFFLINE', 'HF_HUB_CACHE', 'HF_HUB_DISABLE_IMPLICIT_TOKEN', 'HF_HUB_DISABLE_TELEMETRY', 'HF_HUB_OFFLINE', 'HOME', 'LANG', 'NO_PROXY', 'PATH', 'PYTHONDONTWRITEBYTECODE', 'PYTHONNOUSERSITE', 'TMPDIR', 'TRANSFORMERS_OFFLINE']);
   for (const k of ['HF_HUB_OFFLINE', 'TRANSFORMERS_OFFLINE', 'HF_DATASETS_OFFLINE', 'HF_HUB_DISABLE_TELEMETRY']) { assert.equal(opts.env[k], '1'); assert.equal(OFFLINE[k], '1'); }
   assert.ok(!Object.keys(opts.env).some((k) => /proxy/i.test(k) && k !== 'NO_PROXY'), 'no proxy setting is passed on');
@@ -604,9 +604,9 @@ assert.equal(splitLong('Well, it is done and I will say no more about it at all 
   // "system" starts nothing; anything else than a Mac starts nothing
   const side = fs.readFileSync(path.join(here, '..', 'sidekick.mjs'), 'utf8');
   assert.match(side, /function startKokoro\(\) \{ if \(MAC\) \{ try \{ if \(settingsNow\(\)\.voiceEngine === 'kokoro'\) kokoro\.start\(\); \}/);
-  assert.match(side, /^startKokoro\(\);$/m, 'at start-up'); assert.ok(!/startWith/.test(side), 'the owner, 14:09: kokoro.startWith taken out again; the helper always starts with Roamies');
+  assert.match(side, /^startKokoro\(\);$/m, 'at start-up'); assert.ok(!/startWith/.test(side), 'the owner, 14:09: kokoro.startWith taken out again; the helper always starts with Ladoa');
   assert.equal((side.match(/kokoro\.start\(\)/g) ?? []).length, 1, 'the one place the helper is started');
-  assert.match(side, /else if \(id === 'quit'\) \{ pi\.stopAll\(\); kokoro\.stop\(\);/, 'it is stopped when Roamies quits');
+  assert.match(side, /else if \(id === 'quit'\) \{ pi\.stopAll\(\); kokoro\.stop\(\);/, 'it is stopped when Ladoa quits');
   assert.match(side, /pickVoice: \(o\) => replyVoice\(o\),/);
   assert.match(side, /function replyVoice\(o\) \{\n\s*if \(trouble\(\)\) return null;\n\s*return kokoro\.ready \|\| \(o\?\.reply && kokoro\.loadingAtStart\) \? KokoroReplyVoice : null;/, 'feature 24 and 2026-11-28: the natural voice for a reply if its helper is ready, or loading at start (it waits)');
   const sp = fs.readFileSync(path.join(here, '..', 'speaker.mjs'), 'utf8');

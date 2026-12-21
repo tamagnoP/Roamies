@@ -1,5 +1,5 @@
 // Local-only build: no setting has a value the owner can't see (reference.mjs, and the settings part of pi.mjs).
-//   1. ~/Roamies/reference holds every setting loadSettings reads, with its default (one file per settings file), and
+//   1. ~/Ladoa/reference holds every setting loadSettings reads, with its default (one file per settings file), and
 //      what stays in code (fixed-in-the-app.json). Round 3, item 4.
 //   2. A setting a settings file lacks, or has a value for that can't be used, is named in the start-up notice, and
 //      the default is used. A wrong value in a setting that protects something (PROTECTING) refuses requests instead,
@@ -47,7 +47,7 @@ wrote.length = 0; read.length = 0;
 const { LIMITS, codeReference, createPi, limitsFor, loadSettings, sandboxProfile, settingsDefaults, TOOL_FOLDERS, NEVER_LOOK, PROTECTING, SHOULD, protects } = await import('../pi.mjs');
 const { isSettingsProblem, WHERE } = await import('../settingsproblem.mjs');
 const { MOVED } = await import('../switches.mjs');
-const LINE = (names) => `Your settings file has ${names.length === 1 ? 'a wrong value' : 'wrong values'}, in ~/Roamies/settings/${fileKeyOf(names[0])}.json: ${names.map((n) => `${n} ${SHOULD[n]}`).join('; ')}. I won't act on requests until it's fixed. ${WHERE}`; // round 4, E6: where it is fixed
+const LINE = (names) => `Your settings file has ${names.length === 1 ? 'a wrong value' : 'wrong values'}, in ~/Ladoa/settings/${fileKeyOf(names[0])}.json: ${names.map((n) => `${n} ${SHOULD[n]}`).join('; ')}. I won't act on requests until it's fixed. ${WHERE}`; // round 4, E6: where it is fixed
 const refused = (names, what) => { assert.throws(() => loadSettings(home), (e) => isSettingsProblem(e) && e.problem.kind === 'value' && e.message === LINE(names) && !e.spoken.includes('settings/'), what); assert.equal(settingsNotice(home), LINE(names), what); };
 const { heldNotice, settingsNotice, settingsReference, startupSettings, writeReference } = await import('../reference.mjs');
 const { createNotes } = await import('../notes.mjs');
@@ -90,7 +90,7 @@ const profile = profileFor(false), last = profile.trim().split('\n').at(-1);
 const inLast = [...last.matchAll(/\((subpath|literal) "([^"]+)"\)/g)].map((m) => [m[1], m[2]]);
 assert.deepEqual(inLast.filter(([k]) => k === 'subpath').map(([, p]) => p), reference.sandbox.blockedFolders.map(tildeOut), 'the blocked folders are the profile\'s, all of them');
 assert.deepEqual(inLast.filter(([k]) => k === 'literal').map(([, p]) => p), reference.sandbox.blockedFiles.map(tildeOut), 'and the blocked files');
-assert.ok(reference.sandbox.blockedFolders.includes('~/Roamies/reference') && reference.sandbox.blockedFolders.includes('~/Roamies/settings'), 'pi can read neither the settings nor the defaults');
+assert.ok(reference.sandbox.blockedFolders.includes('~/Ladoa/reference') && reference.sandbox.blockedFolders.includes('~/Ladoa/settings'), 'pi can read neither the settings nor the defaults');
 for (const p of reference.sandbox.startupFilesReadable) assert.ok(profile.includes(`(subpath "${tildeOut(p)}")`), `start-up file: ${p}`);
 for (const p of reference.sandbox.piMayWriteInItsOwnFolder) assert.ok(profile.includes(`(${p.endsWith('/') ? 'subpath' : 'literal'} "${tildeOut(p.replace(/\/$/, ''))}")`), `pi may write: ${p}`);
 for (const p of reference.sandbox.programsPiCannotRun) assert.ok(profile.includes(`(literal "${p}")`), `cannot run: ${p}`);
@@ -106,12 +106,12 @@ assert.deepEqual(reference.tools.removed, [...REMOVED]); assert.deepEqual(refere
 assert.ok(reference.tools.allowedWhilePiWorks.includes('stop_pi'));
 for (const w of reference.sendWords) assert.ok(isSend(w) && isSend(`  ${w.toUpperCase()}, please`), `"${w}" counts as send`);
 for (const w of ['no', 'sender', 'don\'t send', 'gone', '']) assert.ok(!isSend(w), `"${w}" does not`);
-const window = {}; vm.runInNewContext(fs.readFileSync(path.join(src, '..', '..', 'roamies', 'home.js'), 'utf8'), { window, Math, Number });
-assert.deepEqual(reference.home.corners, [...window.Roamie.homeFacts.corners], 'the corner names are the overlay\'s');
-assert.deepEqual(reference.home.cornerMargins, { ...window.Roamie.homeFacts.corner }); assert.deepEqual(reference.home.pointMargins, { ...window.Roamie.homeFacts.edge });
-assert.equal(reference.paths.root, '~/Roamies'); assert.equal(reference.paths.settings, '~/Roamies/settings'); assert.equal(reference.paths.workspace, '~/Roamies/pi/workspace'); assert.equal(reference.paths.pending, '~/Roamies/pi/pending.txt');
+const window = {}; vm.runInNewContext(fs.readFileSync(path.join(src, '..', '..', 'ladoa', 'home.js'), 'utf8'), { window, Math, Number });
+assert.deepEqual(reference.home.corners, [...window.Ladoa.homeFacts.corners], 'the corner names are the overlay\'s');
+assert.deepEqual(reference.home.cornerMargins, { ...window.Ladoa.homeFacts.corner }); assert.deepEqual(reference.home.pointMargins, { ...window.Ladoa.homeFacts.edge });
+assert.equal(reference.paths.root, '~/Ladoa'); assert.equal(reference.paths.settings, '~/Ladoa/settings'); assert.equal(reference.paths.workspace, '~/Ladoa/pi/workspace'); assert.equal(reference.paths.pending, '~/Ladoa/pi/pending.txt');
 const voice = await import('../localvoice.mjs');
-assert.deepEqual(reference.voice, { program: voice.SAY, sampleRate: voice.RATE, fallbackVoiceVariable: 'ROAMIES_SAY_VOICE' });
+assert.deepEqual(reference.voice, { program: voice.SAY, sampleRate: voice.RATE, fallbackVoiceVariable: 'LADOA_SAY_VOICE' });
 assert.deepEqual(Object.keys(codeReference()).sort(), Object.keys(reference).filter((k) => k !== 'about' && k !== 'voice').sort());
 // written afresh each start, whatever was there, owner-only, and never read on the way
 fs.writeFileSync(refFile, '{"maxMinutes": 1, "sandbox": false}\n', { mode: 0o644 }); fs.chmodSync(refFile, 0o644);
@@ -141,7 +141,7 @@ for (const name of Object.keys(made)) {
   assert.match(settingsNotice(home), new RegExp(`^settings/${fileKeyOf(name)}\\.json has a value I can't use for: ${name}\\. `));
 }
 // several at once: one line for what's missing, then one line for each value that can't be used
-put({ project: '~/Roamies/pi/workspace', progressSeconds: -1, vault: '', pi: '' });
+put({ project: '~/Ladoa/pi/workspace', progressSeconds: -1, vault: '', pi: '' });
 const othersMissing = Object.keys(made).filter((k) => !['project', 'progressSeconds', 'vault', 'pi', ...MOVED, 'shortcuts'].includes(k));
 assert.deepEqual(settingsNotice(home).split('\n'), [
   ...Object.keys(SETTINGS_FILES).map((key) => [key, othersMissing.filter((n) => fileKeyOf(n) === key)]).filter(([, l]) => l.length).map(([key, l]) => `settings/${key}.json doesn't have: ${l.join(', ')}. I'm using the values in reference/${key}.json until you add them.`),
@@ -149,12 +149,12 @@ assert.deepEqual(settingsNotice(home).split('\n'), [
   'Your shortcuts moved to settings/listening.json ("shortcuts"). Until you add them, the ones you set before are used.',
   'settings/pi.json has a value I can\'t use for: pi. I\'m using "pi".',
   'settings/pi.json has a value I can\'t use for: progressSeconds. I\'m using 90.',
-  'settings/day.json has a value I can\'t use for: vault. I\'m using "~/Roamies/vault".',
+  'settings/day.json has a value I can\'t use for: vault. I\'m using "~/Ladoa/vault".',
 ]);
 // two that protect something: both named, in the order of the file's settings
 assert.ok(loadSettings(home).missing.includes('limits') && !loadSettings(home).missing.some((n) => n.startsWith('limits.')), 'no "limits" at all is one missing setting, not fifteen');
 assert.equal(loadSettings(home).maxMinutes, 60, 'a missing setting that protects something takes its default, as before');
-put({ project: '~/Roamies/pi/workspace', maxMinutes: 0, keepLogsDays: 'soon' });
+put({ project: '~/Ladoa/pi/workspace', maxMinutes: 0, keepLogsDays: 'soon' });
 refused(['maxMinutes', 'keepLogsDays'], 'maxMinutes and keepLogsDays');
 // the safety settings: a wrong value refuses the file (the owner, 2026-11-28)
 for (const v of ['false', 'off', 0, null, [], {}]) { put({ ...made, sandbox: v }); refused(['sandbox'], `sandbox: ${JSON.stringify(v)}`); }
@@ -206,7 +206,7 @@ for (const [key, bad] of [['python', 'python3'], ['model', 'e9b'], ['port', 80],
 // more than three: three named, then how many more; and the list in the reference
 put({ ...made, sandbox: 'x', files: 'x', findDrives: 'x', masking: 'x', findAnywhere: 'x' });
 assert.throws(() => loadSettings(home), (e) => /; and 1 more\. I won't act/.test(e.message), 'the first file in order with wrong values: privacy.json, with four');
-assert.match(settingsNotice(home), /^Your settings file has wrong values, in ~\/Roamies\/settings\/privacy\.json: \w+ should be true or false; \w+ should be true or false; \w+ should be true or false; and 1 more\. I won't act on requests until it's fixed\. Mission Control → Settings → Files shows all of it\.$/);
+assert.match(settingsNotice(home), /^Your settings file has wrong values, in ~\/Ladoa\/settings\/privacy\.json: \w+ should be true or false; \w+ should be true or false; \w+ should be true or false; and 1 more\. I won't act on requests until it's fixed\. Mission Control → Settings → Files shows all of it\.$/);
 assert.ok(codeReference().refusedWhenWrong.settings.slice(0, PROTECTING.length).every((n, i) => n === PROTECTING[i]));
 for (const name of PROTECTING) assert.ok(SHOULD[name], `${name} has its words`);
 for (const n of ['mask', 'masking', 'neverLook', 'sandbox', 'readOnly', 'toolFoldersOff', 'findLeaveOut', 'files', 'fileContents', 'findAnywhere', 'findDrives', 'autoSendReadOnly', 'local', 'standDown']) assert.ok(PROTECTING.includes(n), `the owner's list: ${n}`);

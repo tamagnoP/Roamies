@@ -1,14 +1,14 @@
 // The network guard with the real sidecar (the owner, 2026-11-28 17:53). Run: npm run test:all. Nothing leaves the
 // Mac; the clock-driven settings are off or far away (LESSONS.md).
-//   1. The observing run (ROAMIES_NET_OBSERVE, test-only): every connection and name lookup the sidecar tries is
+//   1. The observing run (LADOA_NET_OBSERVE, test-only): every connection and name lookup the sidecar tries is
 //      logged with its route, and everything off 127.0.0.1 is refused, Anthropic's real address included. The real
 //      routes: a chat that calls see_photo and draws a card with sources (favicons) and a photo; the fold (a side
-//      call, ROAMIES_COMPACT_AT); then the chat and the fold to Anthropic's real address (no stand-in), the local model
+//      call, LADOA_COMPACT_AT); then the chat and the fold to Anthropic's real address (no stand-in), the local model
 //      when Claude can't be reached and in private mode, a link, the start of a Claude sign-in with the claude program
 //      not installed. The addresses tried are printed (for the report) and must be: Anthropic's API on 443, 127.0.0.1,
 //      and the npm registry during the claude program's download, only after a yes to the bubble naming it (the owner,
 //      2026-11-28 19:24; in this mode it is refused too, so nothing is fetched).
-//   2. The guard as shipped, without the observing switch: a connection to another host (ROAMIES_NET_TRY, test-only)
+//   2. The guard as shipped, without the observing switch: a connection to another host (LADOA_NET_TRY, test-only)
 //      is refused, logged with its route and host (never a path), and said once; a second is logged, not said again.
 //   3. The bundled sidecar (bundle.sh into a folder of its own): both test-only switches do nothing.
 import assert from 'node:assert/strict';
@@ -85,7 +85,7 @@ function makeHome(anthropicPort, localPort) {
   fs.mkdirSync(tmp); fs.mkdirSync(bin);
   for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "$@" >> ${JSON.stringify(path.join(home, 'opened.txt'))}\n`, { mode: 0o755 });
   const P = runPlaces(home), dir = P.state;
-  const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1' };
+  const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
     import { AuthStorage } from '@kenkaiiii/gg-core';
@@ -127,7 +127,7 @@ try {
   // ---- 1. the observing run
   {
     const { home, env } = makeHome(anthropic.port, local.port); homes.push(home);
-    const s = start(home, { ...env, ROAMIES_NET_OBSERVE: '1', ROAMIES_COMPACT_AT: '40' });
+    const s = start(home, { ...env, LADOA_NET_OBSERVE: '1', LADOA_COMPACT_AT: '40' });
     let timer;
     try {
       await started(s.log, s.tell); s.beat(); timer = setInterval(s.beat, 1000); await s.log.settled();
@@ -205,7 +205,7 @@ try {
   // ---- 2. as shipped (no observing): another host refused, logged, said once
   {
     const { home, env } = makeHome(anthropic.port, local.port); homes.push(home);
-    const s = start(home, { ...env, ROAMIES_NET_TRY: 'example.org' });
+    const s = start(home, { ...env, LADOA_NET_TRY: 'example.org' });
     let timer;
     try {
       await started(s.log, s.tell); s.beat(); timer = setInterval(s.beat, 1000); await s.log.settled();
@@ -218,7 +218,7 @@ try {
       s.tell({ type: 'net_try' });
       await s.waitFor((t) => kinds(t, 'net_refused').length === 1, 5000, 'refused and logged');
       assert.deepEqual(kinds(await s.log.settled(), 'net_refused'), [{ route: 'test', host: 'example.org', port: 443 }]);
-      const line = 'I stopped a connection to example.org that Roamies isn\'t allowed to make. Nothing was sent.';
+      const line = 'I stopped a connection to example.org that Ladoa isn\'t allowed to make. Nothing was sent.';
       await s.waitFor(() => s.page(from).some((m) => (m.kind === 'notice' || m.kind === 'say') && String(m.text).startsWith(line.slice(0, -1))), 8000, 'said once');
       s.tell({ type: 'net_try' });
       await s.waitFor((t) => kinds(t, 'net_refused').length === 2, 5000, 'the second, logged');
@@ -233,17 +233,17 @@ try {
     const { home, env } = makeHome(anthropic.port, local.port); homes.push(home);
     const outDir = path.join(home, 'bundle');
     execFileSync('bash', [path.join(SIDECAR, 'bundle.sh')], { cwd: SIDECAR, env: { ...process.env, OUT: outDir }, stdio: ['ignore', 'ignore', 'inherit'] });
-    assert.ok(!fs.readFileSync(path.join(outDir, 'sidekick.mjs'), 'utf8').includes('ROAMIES_SP_PORT'), 'ROAMIES_SP_PORT is compiled out of the bundle'); // the owner, 2026-12-02
-    // the bundle ignores ROAMIES_SP_PORT: test/nospport.mjs, loaded first, refuses its connections to 127.0.0.1:3876
-    const s = start(home, { ...env, ROAMIES_NET_OBSERVE: '1', ROAMIES_NET_TRY: 'example.org' }, path.join(outDir, 'sidekick.mjs'), outDir, ['--import', NO_SP_PORT]);
+    assert.ok(!fs.readFileSync(path.join(outDir, 'sidekick.mjs'), 'utf8').includes('LADOA_SP_PORT'), 'LADOA_SP_PORT is compiled out of the bundle'); // the owner, 2026-12-02
+    // the bundle ignores LADOA_SP_PORT: test/nospport.mjs, loaded first, refuses its connections to 127.0.0.1:3876
+    const s = start(home, { ...env, LADOA_NET_OBSERVE: '1', LADOA_NET_TRY: 'example.org' }, path.join(outDir, 'sidekick.mjs'), outDir, ['--import', NO_SP_PORT]);
     let timer;
     try {
       await started(s.log, s.tell); s.beat(); timer = setInterval(s.beat, 1000); await s.log.settled();
       const from = await s.typed('Hello from the bundle');
       await s.waitFor(() => s.done(from), 20_000, 'the bundled sidecar answers through the stand-in');
       s.tell({ type: 'net_try' }); await s.log.settled();
-      assert.deepEqual(kinds(await s.log.settled(), 'net_seen'), [], 'ROAMIES_NET_OBSERVE does nothing in the bundle');
-      assert.deepEqual(kinds(await s.log.settled(), 'net_refused'), [], 'ROAMIES_NET_TRY does nothing in the bundle');
+      assert.deepEqual(kinds(await s.log.settled(), 'net_seen'), [], 'LADOA_NET_OBSERVE does nothing in the bundle');
+      assert.deepEqual(kinds(await s.log.settled(), 'net_refused'), [], 'LADOA_NET_TRY does nothing in the bundle');
       await s.waitFor(() => errText().includes('nospport: refused a connection to port 3876'), 20_000, 'the bundle\'s sync with 127.0.0.1:3876 is refused before it is made');
       assert.doesNotMatch(await s.log.settled(), /calendar_failed \{[^}]*"reached":true/, 'nothing answered it');
     } finally { clearInterval(timer); await stopSidecar(s.side); }

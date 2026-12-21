@@ -1,8 +1,8 @@
 // Local-only build: the character's home on the desktop. In its default and small sizes it rests at one fixed spot
-// (the "home" setting in ~/Roamies/settings/voice-and-persona.json) instead of popping up beside the pointer; agent.js asks
+// (the "home" setting in ~/Ladoa/settings/voice-and-persona.json) instead of popping up beside the pointer; agent.js asks
 // here where that spot is. Only the rule lives in this file, so it can be tested without a screen (home.test.mjs).
 (() => {
-  const R = (window.Roamie ??= {});
+  const R = (window.Ladoa ??= {});
   const CORNERS = ['bottom-left', 'bottom-right', 'top-left', 'top-right'];
   // How far the body's centre keeps from each edge of the visible screen, in body radii. Corners: room for its
   // hands, ears and glow. EDGE: the closest a home given as coordinates may come (the body stays whole).

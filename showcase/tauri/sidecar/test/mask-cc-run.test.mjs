@@ -1,5 +1,5 @@
 // Feature 34, masking, on Claude's route ("Sign in with Claude"): the real sidecar in a throwaway home folder, with a
-// stand-in for the claude program (fake-claude.mjs, through ROAMIES_FAKE_CLAUDE) that gets what the program would:
+// stand-in for the claude program (fake-claude.mjs, through LADOA_FAKE_CLAUDE) that gets what the program would:
 // the instructions, our tools over the MCP bridge, each request, the earlier conversation when a session starts fresh,
 // the tool results; and that keeps a transcript per session under CLAUDE_CONFIG_DIR/projects/ as the program does.
 // Run: npm run test:all. Nothing leaves the Mac; the clock-driven settings are off or far away (LESSONS.md).
@@ -23,7 +23,7 @@ const SIDECAR = new URL('..', import.meta.url).pathname;
 const clock = fixedClock(); // the sidecar's clock: Wednesday 25 November 2026, 14:05 (test/runclock.mjs)
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mask-cc-run-')));
 const record = path.join(home, 'fake-claude.jsonl');
-const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', ROAMIES_VERSION: '0.0.0', ROAMIES_SP_PORT: '1', ROAMIES_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record };
+const env = { HOME: home, PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1', LADOA_FAKE_CLAUDE: path.join(SIDECAR, 'test', 'fake-claude.mjs'), FAKE_CLAUDE_RECORD: record };
 let me = os.userInfo().username; try { me = String(execFileSync('id', ['-F'])).trim().split(/\s+/)[0] || me; } catch { /* not macOS */ }
 const WORDS = [me, 'Zorbina Quell', 'Fennick Labs', 'Halyard', 'Quellium'];
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

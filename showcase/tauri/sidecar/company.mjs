@@ -1,5 +1,5 @@
 // Local-only build, feature 44 (queue item 8a): company. "Jarvis, we have company", said or typed alone, is matched by
-// code and never sent to a model. Until "we're alone again", Roamies still works and answers, but only neutral lines are
+// code and never sent to a model. Until "we're alone again", Ladoa still works and answers, but only neutral lines are
 // spoken; what would have been said is shown in its bubble as usual. A line of the persona's beats is said as it is.
 // It never ends by itself: it is kept in state.json under "company" across a restart and the day turn, and at the first
 // request of a new day one line says it is still on. The switch for the whole feature is "company.on" in settings/listening.json.

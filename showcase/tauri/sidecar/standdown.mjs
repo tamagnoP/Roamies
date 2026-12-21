@@ -1,5 +1,5 @@
 // Local-only build, feature 33: stand down. The owner says the phrase ("standDown.phrase") or presses the shortcut
-// ("standDown.shortcut"), and everything Roamies is doing stops at once: speech, the microphone and any answer window,
+// ("standDown.shortcut"), and everything Ladoa is doing stops at once: speech, the microphone and any answer window,
 // the request to the model, pi and what pi started, and what is on screen. Code decides it; the model is never asked.
 //
 // The phrase counts only when it is all that was said, small words around it aside (STAND_FILL, the table every
