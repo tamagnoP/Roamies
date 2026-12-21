@@ -89,7 +89,7 @@ Stop: chat reviews first, after the proposal in 2 and again after the build.
 
 ### T5. The repository
 
-Status: plan revised (2026-12-20) after his review, documents only: the rewritten history goes to a new repository, `tamagnoP/Ladoa`, not a fork (`main` and the tag `roamies-original` only); the fork is left untouched until T6 is accepted. His answers Q1 to Q23 recorded; new questions N1 to N4. Nothing rewritten, created or pushed anywhere but `round-2`; the build needs T4 merged. Report: [reports/round-5/T5.md](reports/round-5/T5.md).
+Status: plan accepted (2026-12-20), with his answers Q1 to Q23 and N1 to N4 in the report: a new repository `tamagnoP/Ladoa`, not a fork (`main` and the tag `roamies-original` only); the fork left untouched until T6 is accepted. Not built: T5 comes after T3 and T4. Report: [reports/round-5/T5.md](reports/round-5/T5.md).
 
 1. One main branch that is always the current build. Propose the name and how `round-2`, `next` and `local-only` end (as tags).
 2. The merged branches, listed, and removed from the owner's fork only after his yes to the list. Never a branch of the original project.
