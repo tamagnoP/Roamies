@@ -143,8 +143,13 @@ try {
   { const st = state(), day = new Date(clock.now()).toLocaleDateString('en-CA');
     assert.equal(st.toolUse.show_pending.model, 1); assert.equal(st.toolUse.more_tools.model, 1); assert.equal(st.toolUse.use_tool, undefined, 'counted as its tool');
     assert.deepEqual(st.toolDays[day], { calls: 2, tools: { more_tools: 1, show_pending: 1 } }); assert.equal(st.toolSince, day); }
-  const sessionFile = () => { const d = P.conversations; return JSON.parse(fs.readFileSync(path.join(d, fs.readdirSync(d).filter((n) => /^\d{8}-\d{6}-[a-z0-9]{6}\.json$/.test(n)).sort().at(-1)), 'utf8')); };
-  assert.deepEqual(sessionFile().core, [...CORE, 'web_search'], 'the conversation keeps its core set');
+  // The conversation is saved as a .tmp, then renamed: wait for `n` finished files and no .tmp before reading the newest.
+  const sessionFile = async (n) => {
+    const d = P.conversations, done = () => fs.readdirSync(d).filter((x) => /^\d{8}-\d{6}-[a-z0-9]{6}\.json$/.test(x)).sort();
+    await waitUntil(() => done().length === n && !fs.readdirSync(d).some((x) => x.endsWith('.tmp')), 10_000, `${n} saved conversation(s), none half-written`);
+    return JSON.parse(fs.readFileSync(path.join(d, done().at(-1)), 'utf8'));
+  };
+  assert.deepEqual((await sessionFile(1)).core, [...CORE, 'web_search'], 'the conversation keeps its core set');
 
   // ---- wrong arguments: the tool's own check, nothing run; a core tool is never run through it
   let n = anthropic.bodies.length;
@@ -170,7 +175,7 @@ try {
   const now = toolsOf(anthropic.bodies.at(-1));
   assert.ok(now.includes('draw') && !now.some((x) => /^web_search/.test(x)), 'the new core set: draw sent, web search off (not in it)');
   assert.doesNotMatch(descOf(anthropic.bodies.at(-1), 'more_tools'), /draw \(/);
-  assert.deepEqual(sessionFile().core, [...CORE, 'draw']);
+  assert.deepEqual((await sessionFile(2)).core, [...CORE, 'draw']);
   // what was sent, on the Tools page
   tell({ type: 'mission_open', page: 'systems', tab: 'tools' }); await log.settled(); // round 3, item 5: Systems → Tools
   const tp = out.filter((o) => o.type === 'mission' && o.msg?.kind === 'page' && o.msg.page?.tab === 'tools').at(-1)?.msg.page;
