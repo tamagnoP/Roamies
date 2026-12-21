@@ -89,7 +89,7 @@ Stop: chat reviews first, after the proposal in 2 and again after the build.
 
 ### T5. The repository
 
-Status: open. Needs T4 merged.
+Status: plan written (2026-12-20), documents only, for the chat's review: the clean `main` with his commits on the no-reply address, the branches, the archive, the README, uninstall and PRIVACY.md (BROKEN 38 and 39), the rename, both Macs afterwards, what can't be undone or reached; his decisions are Q1 to Q23. Nothing rewritten, removed, renamed or force-pushed; the build needs T4 merged. Report: [reports/round-5/T5.md](reports/round-5/T5.md).
 
 1. One main branch that is always the current build. Propose the name and how `round-2`, `next` and `local-only` end (as tags).
 2. The merged branches, listed, and removed from the owner's fork only after his yes to the list. Never a branch of the original project.
