@@ -139,3 +139,5 @@ Round 5, after T3's proposal (2026-12-20): **41** fixed (`c384234`); his answer 
 Round 5, the mini's merge (2026-12-20, `8663c00`) brought M1 to M10 from the mini's branch (M2 and M8 fixed there) and added **43** (a test that reads a conversation's file before it is saved), found in `test:all`'s third run and present before the merge. Report: [reports/round-5/merge-mini.md](reports/round-5/merge-mini.md).
 
 Round 5, before T3 (2026-12-20): **43** fixed, in the test only. No app code reads a conversation while it may be half-saved: the one reader, `loadLatestSession` in `store.mjs`, runs once when the sidecar starts, before this sidecar saves anything, and requests wait for it; the last sidecar's writes are flushed when it quits. Report: [reports/round-5/T3.md](reports/round-5/T3.md).
+
+Round 5, T3 (2026-12-21) added no entry: the rename to Ladoa (`f17a426`). Report: [reports/round-5/T3.md](reports/round-5/T3.md).
