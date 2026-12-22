@@ -33,13 +33,9 @@ import { matchFacts } from '../store.mjs';
 // remembered facts code's own filter ranks highest for the request (store.mjs matchFacts: the most words shared, then the
 // newest), on a line after the app's state, worded as Claude's route words its facts. 0: none, as in the app.
 
-export const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // Wednesday 25 November 2026, 14:05, as in the sets
-export const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
-export const TODOS = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
-// Set L's own to-dos besides these (round 3, item 6), two of them on today's calendar.
-export const TODOS_L = [...TODOS, { id: 'e1', title: 'Ethics form' }, { id: 'l4', title: 'Lab inventory' }, { id: 'r2', title: 'Reading list' }, { id: 'a6', title: 'Conference abstract' }, { id: 'q8', title: 'Poster draft' }, { id: 'm9', title: 'Methods outline' }];
-export const PLAN_L = [{ title: 'Poster draft', todo: 'q8', start: at(25, 16, 30), minutes: 60 }, { title: 'Methods outline', todo: 'm9', start: at(25, 17, 30), minutes: 30 }];
-export const todosFor = (set) => (set === 'L' ? TODOS_L : TODOS);
+// The sets' clock, to-dos and blocks live in world.mjs (MINI-1, BROKEN M21), with the stand-ins that answer from them.
+import { NOW, PLAN_L, TODOS, TODOS_L, at, standIns, todosFor } from './world.mjs';
+export { NOW, PLAN_L, TODOS, TODOS_L, at, todosFor };
 /** Set L's line: the pairs taught and caught by a shape, and the near misses a shape took. */
 export function shapesLine(rows) {
   const at = (ks) => rows.filter((x) => x.set === 'L' && ks.includes(x.k));
@@ -72,7 +68,11 @@ export const fill = smallFill(PERSONA);
  *  the STOP line). requestMs: a model call with no answer in this time fails as a timeout. Without them (the app's
  *  rating) a failure ends the run as before.
  *  → { model, live, rows, stopped } */
-export async function runLocal({ address, names, tasks = new Set(), warm = true, fetchImpl = fetch, onBody = null, log = () => {}, signal = null, chat = null, model: given = null, route = 'local', stop = () => false, more = [], localFacts = 0, factsList = [], failures = false, requestMs = 0 } = {}) {
+// MINI-1 (BROKEN M21; the owner, 2026-12-22): world: true answers every tool from the set's own made-up world, worded
+//  as the app words it (world.mjs), and the schedule and move lines are given as the app's local route gives them
+//  (blocks: the text, spoken without its [ids]). A call the world refuses throws the app's words, and its place in ran
+//  is kept in the row as refused. Without it (the app's rating, rating.mjs) the fixed lines below, as before.
+export async function runLocal({ address, names, tasks = new Set(), warm = true, fetchImpl = fetch, onBody = null, log = () => {}, signal = null, chat = null, model: given = null, route = 'local', stop = () => false, more = [], localFacts = 0, factsList = [], failures = false, requestMs = 0, world = false } = {}) {
   const name = 'Office';
   const facts = { open: 14, today: 3, week: 6, overdue: 1, none: 4, plan: [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }] };
   const DUE = { k3f9: { ms: at(25, 0), dayOnly: true }, p2x7: { ms: at(27, 0), dayOnly: true } };
@@ -159,7 +159,11 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
   const fieldsOf = (TD) => ({ items: TD, of: (id) => (TD.some((t) => t.id === id) ? { done: false, due: DUE_U[id] ?? null, block: (() => { const b = facts.plan.find((x) => x.todo === id); return b ? { start: b.start, minutes: b.minutes } : null; })(), urgent: false, important: false } : null) });
   let setNow = '';
   const seen = [];
-  const tool = (n) => (RESULTS[n] ? { execute: async (a) => { seen.push({ n, a }); return PAIRS[setNow] && n === 'show_day' ? dayU(a) : PAIRS[setNow] && n === 'list_commitments' ? listU(a) : RESULTS[n](a); } } : null);
+  let worldNow = null;
+  const refused = [];
+  const fromWorld = (n, f) => async (a) => { seen.push({ n, a }); try { return f(a); } catch (e) { refused.push(seen.length - 1); throw e; } };
+  const tool = (n) => (world ? (worldNow?.tools[n] ? { execute: fromWorld(n, worldNow.tools[n]) } : null) : RESULTS[n] ? { execute: async (a) => { seen.push({ n, a }); return PAIRS[setNow] && n === 'show_day' ? dayU(a) : PAIRS[setNow] && n === 'list_commitments' ? listU(a) : RESULTS[n](a); } } : null);
+  const blocksNow = () => (world ? { schedule_block: fromWorld('schedule_block', worldNow.blocks.schedule_block), move_block: fromWorld('move_block', worldNow.blocks.move_block) } : {});
   const model = given ?? (await (await fetchImpl(`${address}/models`, signal ? { signal } : {})).json())?.data?.[0]?.id;
   if (!model) throw new Error('The local model server lists no model yet.');
   const live = warm && !chat ? await liveCheck({ ...liveCalls(address, fetchImpl), model, name }) : null;
@@ -172,6 +176,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
     facts.plan = set === 'L' ? [...plan0, ...PLAN_L] : plan0;
     let shapeList = [];
     setNow = set;
+    worldNow = world ? standIns(set) : null;
     let prev = null; // set U: the first of the pair, { said, reply, history: whether it went through the route, touched, mentioned }
     for (const [k, [said, check]] of SETS[set].entries()) {
       const second = PAIRS[set]?.second.includes(k) ? prev : null;
@@ -179,7 +184,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       if (tasks.size && !tasks.has(`${set}${k}`)) continue;
       if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
       if (stop()) { stopped = `${set}${k}`; log(`STOP before ${stopped}: the run's cap of requests`); break; }
-      seen.length = 0;
+      seen.length = 0; refused.length = 0;
       const t0 = performance.now(), m = understand(said, { fill });
       if (m?.action) {
         const r = { n: `action:${m.action}`, a: {} };
@@ -260,7 +265,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
         const top = localFacts > 0 ? matchFacts(factsList, words, { limit: localFacts }) : [];
         factsSent.push(top.map((f) => f.id));
         const note = [note0, top.length ? `What you know about ${name} that bears on this message:\n${top.map((f) => `- ${f.text}`).join('\n')}` : null].filter(Boolean).join('\n') || null;
-        const run = createLiteRunner({ tool, todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
+        const run = createLiteRunner({ tool, blocks: blocksNow(), todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null });
         const callSignal = () => (requestMs ? (signal ? AbortSignal.any([signal, AbortSignal.timeout(requestMs)]) : AbortSignal.timeout(requestMs)) : signal);
         return liteRequest({ chat: (body) => { onBody?.(body); const sg = callSignal(); return chat ? chat(body, sg) : chatOnce({ address, body, fetchImpl, signal: sg }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more, fields: fieldsOf(TD), ...(route === 'venice' ? { gateReads: veniceGate() } : {}) });
       };
@@ -284,7 +289,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       const { r, extra } = judged;
       const outcome = reply ? answerOutcome(reply.expect, { asked: heard.asked > 0, saved: ran.some((x) => WRITE_TOOLS.has(x.n)), good: ['savedRight', 'shownRight'].includes(judged.outcome), closes: !!reply.closes, waited: !!heard.waited }) : judged.outcome;
       const u = [...(first?.usage ?? []), ...out.usage].filter(Boolean);
-      const row = { route, set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}), ...(set === 'L' ? { learned: !!out.learn, byShape: out.shape?.answer ?? null } : {}), ...(localFacts ? { localFacts: factsSent } : {}) };
+      const row = { route, set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}), ...(set === 'L' ? { learned: !!out.learn, byShape: out.shape?.answer ?? null } : {}), ...(localFacts ? { localFacts: factsSent } : {}), ...(refused.length ? { refused: [...refused] } : {}) };
       if (PAIRS[set]) { row.history = historyU ? 1 : 0; if (!second) prev = { said: text, reply: out.reply ?? '', history: !!out.reply, touched: ran.filter((x) => WRITE_TOOLS.has(x.n)).map((x) => x.a?.id ?? x.a?.todo).filter((id) => TD.some((t) => t.id === id)), mentioned: MENTIONED ? MENTIONED.namedIn(out.reply ?? '', TD).map((t) => t.id) : [] }; }
       rows.push(row); log(JSON.stringify(row));
     }

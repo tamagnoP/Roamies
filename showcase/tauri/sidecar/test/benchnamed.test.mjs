@@ -45,7 +45,7 @@ try {
   assert.deepEqual(c.changed, [{ task: 'A1', was: 'savedRight', now: 'failed', worse: true }, { task: 'A2', was: 'miss', now: 'savedRight', worse: false }]);
   const text = report(b, a);
   assert.match(text, /^before: claude; claude-opus-5-5 \(MODEL\); 6 requests$/m);
-  assert.match(text, /^\| All \| 6 \| 5 \| 5 \| 0 \| 1 \| 2\.5 \| 2\.5 \|$/m);
+  assert.match(text, /^\| All \| 6 \| 5 \| 5 \| 0 \| 1 \| 2\.5 \| 2\.5 \| 0 \| 0 \|$/m); // MINI-1: the reply faults beside them
   assert.match(text, /^Worse: A1$/m);
   // a task run twice on one side is right there only when both runs are
   put('twice', { route: 'claude', model: 'm', rows: [row('A', 0, 'right'), row('A', 0, 'miss')] });

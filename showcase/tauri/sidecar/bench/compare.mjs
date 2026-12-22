@@ -5,10 +5,12 @@
 // right (score.mjs RIGHT) and failed on each side, and the median time to the first word of the tasks that reached a
 // model (firstMs above 0); then every task whose outcome is right on one side and not on the other. A task run more
 // than once on a side (a set in two runs) is right on that side only when every run of it is. Exit 0.
+// MINI-1 (the owner, 2026-12-22, his answer 2): the reply faults (score.mjs replyFaults), apart from the score: per set,
+// before and after (a task's count is its most in any run), and every task with more of them after (worse).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RIGHT } from './score.mjs';
+import { RIGHT, replyFaults } from './score.mjs';
 
 /** The results in a folder (the JSON files both.mjs writes). */
 export const readRuns = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).filter((r) => Array.isArray(r?.rows));
@@ -19,8 +21,10 @@ const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a,
 export function side(runs) {
   const tasks = new Map();
   for (const run of runs) for (const r of run.rows) {
-    const key = `${r.set}${r.k}`, t = tasks.get(key) ?? { set: r.set, k: r.k, outcomes: [], firstMs: [] };
+    const key = `${r.set}${r.k}`, t = tasks.get(key) ?? { set: r.set, k: r.k, outcomes: [], firstMs: [], faults: 0, faultRules: [] };
     t.outcomes.push(r.outcome);
+    const f = replyFaults(r);
+    if (f.length > t.faults) { t.faults = f.length; t.faultRules = f.map((x) => x.rule); }
     if (Number(r.firstMs) > 0) t.firstMs.push(Number(r.firstMs));
     tasks.set(key, t);
   }
@@ -43,28 +47,34 @@ export function compare(before, after) {
       right: { before: b.filter(right).length, after: a.filter(right).length },
       failed: { before: b.filter((t) => t.outcomes.includes('failed')).length, after: a.filter((t) => t.outcomes.includes('failed')).length },
       firstMs: { before: median(b.flatMap((t) => t.firstMs)), after: median(a.flatMap((t) => t.firstMs)) },
+      faults: { before: b.reduce((n, t) => n + t.faults, 0), after: a.reduce((n, t) => n + t.faults, 0) },
     };
   });
   const keys = [...new Set([...before.tasks.keys(), ...after.tasks.keys()])].sort((x, y) => SET_ORDER(x[0], y[0]) || Number(x.slice(1)) - Number(y.slice(1)));
   const changed = keys.map((key) => ({ key, b: before.tasks.get(key), a: after.tasks.get(key) })).filter(({ b, a }) => b && a && right(b) !== right(a))
     .map(({ key, b, a }) => ({ task: key, was: b.outcomes.join('/'), now: a.outcomes.join('/'), worse: right(b) && !right(a) }));
   const missing = keys.filter((k) => !before.tasks.has(k) || !after.tasks.has(k));
+  const faulted = keys.map((key) => ({ key, b: before.tasks.get(key), a: after.tasks.get(key) })).filter(({ b, a }) => b && a && b.faults !== a.faults)
+    .map(({ key, b, a }) => ({ task: key, was: b.faults, now: a.faults, rules: a.faultRules.length ? a.faultRules : b.faultRules, worse: a.faults > b.faults }));
   const all = (s) => median([...s.tasks.values()].flatMap((t) => t.firstMs));
-  return { per, changed, missing, firstMs: { before: all(before), after: all(after) } };
+  return { per, changed, missing, faulted, firstMs: { before: all(before), after: all(after) } };
 }
 
 const s1 = (ms) => (ms == null ? '-' : (ms / 1000).toFixed(1));
 /** The printed report. */
 export function report(before, after, c = compare(before, after)) {
   const out = [`before: ${before.routes.join(', ')}; ${before.models.join('; ')}; ${before.requests} requests`, `after: ${after.routes.join(', ')}; ${after.models.join('; ')}; ${after.requests} requests`, '',
-    '| Set | Tasks | Right before | Right after | Failed before | Failed after | First word before (s, median) | First word after (s, median) |', '|---|---|---|---|---|---|---|---|'];
-  for (const p of c.per) out.push(`| ${p.set} | ${p.tasks.before === p.tasks.after ? p.tasks.after : `${p.tasks.before} / ${p.tasks.after}`} | ${p.right.before} | ${p.right.after} | ${p.failed.before} | ${p.failed.after} | ${s1(p.firstMs.before)} | ${s1(p.firstMs.after)} |`);
+    '| Set | Tasks | Right before | Right after | Failed before | Failed after | First word before (s, median) | First word after (s, median) | Reply faults before | Reply faults after |', '|---|---|---|---|---|---|---|---|---|---|'];
+  for (const p of c.per) out.push(`| ${p.set} | ${p.tasks.before === p.tasks.after ? p.tasks.after : `${p.tasks.before} / ${p.tasks.after}`} | ${p.right.before} | ${p.right.after} | ${p.failed.before} | ${p.failed.after} | ${s1(p.firstMs.before)} | ${s1(p.firstMs.after)} | ${p.faults.before} | ${p.faults.after} |`);
   const sum = (f) => c.per.reduce((a, p) => a + f(p), 0);
-  out.push(`| All | ${sum((p) => p.tasks.after)} | ${sum((p) => p.right.before)} | ${sum((p) => p.right.after)} | ${sum((p) => p.failed.before)} | ${sum((p) => p.failed.after)} | ${s1(c.firstMs.before)} | ${s1(c.firstMs.after)} |`, '');
+  out.push(`| All | ${sum((p) => p.tasks.after)} | ${sum((p) => p.right.before)} | ${sum((p) => p.right.after)} | ${sum((p) => p.failed.before)} | ${sum((p) => p.failed.after)} | ${s1(c.firstMs.before)} | ${s1(c.firstMs.after)} | ${sum((p) => p.faults.before)} | ${sum((p) => p.faults.after)} |`, '');
   out.push(c.changed.length ? 'Tasks that changed:' : 'Tasks that changed: none');
   for (const x of c.changed) out.push(`- ${x.task}: ${x.was} -> ${x.now} (${x.worse ? 'worse' : 'better'})`);
   if (c.missing.length) out.push(`Run on one side only: ${c.missing.join(', ')}`);
   out.push(`Worse: ${c.changed.filter((x) => x.worse).map((x) => x.task).join(', ') || 'none'}`);
+  out.push(c.faulted.length ? 'Reply faults that changed:' : 'Reply faults that changed: none');
+  for (const x of c.faulted) out.push(`- ${x.task}: ${x.was} -> ${x.now} (${x.rules.join(', ')}; ${x.worse ? 'worse' : 'better'})`);
+  out.push(`Worse on reply faults: ${c.faulted.filter((x) => x.worse).map((x) => x.task).join(', ') || 'none'}`);
   return out.join('\n');
 }
 

@@ -1,10 +1,11 @@
 // Round 4, step E1: the daily sets (J, K, O) over three runs, task by task.
 //   node bench/daily-table.mjs <folder with run1, run2, run3>
 // Reads every JSON the bench wrote under the folder and prints one line per task: how many of the runs were right,
-// each run's outcome, and the sentence. A task is "works" only at 3 of 3.
+// each run's outcome, its reply faults (the most in any run; MINI-1, score.mjs replyFaults) and the sentence. A task is
+// "works" only at 3 of 3. The faults are counted apart from it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { RIGHT } from './score.mjs';
+import { RIGHT, replyFaults } from './score.mjs';
 
 const root = process.argv[2];
 if (!root) { console.error('usage: node bench/daily-table.mjs <folder>'); process.exit(2); }
@@ -16,14 +17,16 @@ for (const f of files.sort()) {
   const result = JSON.parse(fs.readFileSync(f, 'utf8'));
   for (const r of result.rows ?? []) {
     const key = `${r.set}${String(r.k).padStart(2, '0')}`;
-    if (!rows.has(key)) rows.set(key, { said: r.said, out: [] });
+    if (!rows.has(key)) rows.set(key, { said: r.said, out: [], faults: 0 });
     rows.get(key).out.push(r.outcome);
+    rows.get(key).faults = Math.max(rows.get(key).faults, replyFaults(r).length);
   }
 }
-let works = 0;
-for (const [key, { said, out }] of [...rows].sort()) {
+let works = 0, faults = 0;
+for (const [key, { said, out, faults: f }] of [...rows].sort()) {
+  faults += f;
   const ok = out.filter((x) => RIGHT.has(x)).length;
   if (ok === out.length && out.length >= 3) works++;
-  console.log(`${key} ${ok}/${out.length} ${out.join(',').padEnd(42)} ${said}`);
+  console.log(`${key} ${ok}/${out.length} ${out.join(',').padEnd(42)} faults ${f} ${said}`);
 }
-console.log(`works (right in every run): ${works} of ${rows.size}`);
+console.log(`works (right in every run): ${works} of ${rows.size}; reply faults ${faults}`);

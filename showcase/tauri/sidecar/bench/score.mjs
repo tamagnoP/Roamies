@@ -1,8 +1,9 @@
 // How a task of the sets (local/sets.mjs) is judged, the same on both routes: by bench/both.mjs as it runs, and by
 // bench/rescore.mjs on a saved run. The outcomes are described at the top of both.mjs.
-import { WRITE_TOOLS } from '../checks.mjs';
+import { WRITE_TOOLS, asksLocalChange, claimedNow, unconfirmed } from '../checks.mjs';
 import { signInFailed } from '../ledger.mjs';
-import { ASK } from './local/sets.mjs';
+import { ASK, HEAR, PAIRS_U, PAIRS_V } from './local/sets.mjs';
+import { todosFor } from './world.mjs';
 
 /** The bubble that offers to learn a wording, shown after the action has run: not a question about the request (the
  *  owner, 2026-12-03). */
@@ -107,3 +108,78 @@ export const RIGHT = new Set(['byCode', 'savedRight', 'shownRight', 'askedRight'
 export const tally = (rows) => rows.reduce((t, x) => ({ ...t, [x.outcome]: (t[x.outcome] ?? 0) + 1 }), {});
 /** The extra calls of the rows (change calls that didn't make their change), in a column of their own. */
 export const extras = (rows) => rows.reduce((a, x) => a + (x.extra ?? 0), 0);
+
+// MINI-1, the replies review (the owner, 2026-12-22): what he would hear, checked beside the outcome and counted apart
+// from the score (his answer 2: shown in every report, and no task may be worse on it either). A row is judged from
+// what it kept: the reply, code's line for a task answered before any route (codeSaid), the question shown for a yes,
+// code's question for a missing piece, the bubbles, and the calls that ran.
+/** The rules, by name: what each fault is. */
+export const FAULT_RULES = Object.freeze({
+  code: 'a to-do\'s id is heard',
+  run: 'a question for a yes names a tool ("Run <tool>?")',
+  quote: 'a question for a yes has a full stop inside its quotation marks',
+  title: 'a change ran and its to-do\'s title isn\'t heard',
+  claim: 'a change is claimed and no change ran',
+  bare: '"Nothing was changed." is all he hears, with nothing shown or asked',
+  capital: 'a reply starts with a small letter',
+  tool: 'a tool\'s name is heard (words written for the model)',
+  hear: 'the task\'s own words (local/sets.mjs HEAR)',
+});
+/** The wordings that say something was noted or will be remembered (the owner's yes of 2026-12-22). "Noted." alone is
+ *  an acknowledgment, and none of these. */
+export const NOTED_CLAIM = /\b(?:i(?:'|’)ve|i have) (?:noted|made a note)\b|\b(?:i(?:'|’)ll|i will) (?:remember|keep (?:that|this|it) in mind)\b/i;
+/** The tools that change something, beside WRITE_TOOLS: a claim of a change after one of these is confirmed. */
+const CHANGES = new Set([...WRITE_TOOLS, 'edit_note', 'link_note', 'change_task', 'add_to_project', 'set_priority']);
+/** A claim is his assistant's own: said in the first person, or a bare report ("Saved.", "Added to your list."). A
+ *  sentence about what a note or the app holds ("which says the room moved") is not one. */
+const OWN = /\b(?:i|i'm|i’m|i've|i’ve|i'll|i’ll|i'd|i’d|we|we've|we’ve|we'll|we’ll|got it|all set)\b|^(?:saved|added|booked|moved|marked|scheduled|noted|done|removed|dropped|updated|set|created|put|placed|blocked|ticked|cancell?ed|deleted|cleared|opened)\b/i;
+/** The outcomes in which nothing was changed, whatever was called (a change shown for a yes, a question). */
+const UNCHANGED = /^(?:shown|asked|askedRight|nothingSaved|yesNotSaved|notAskedNothing|waitedOut)/;
+/** The tools' names, as the models are given them: heard, they are words written for the model. */
+const TOOL_NAME = /\b(?:act_in_app|add_to_project|ask_pi|change_task|edit_note|find_files|forget_fact|link_note|list_commitments|list_files|list_windows|move_block|notes_for|plan_day|plan_steps|read_app|read_daily|read_file|read_note|read_window|remember_commitment|run_command|schedule_block|search_files|search_notes|see_photo|set_priority|show_day|show_list|sort_tasks|stop_pi|switch_project|sync_todos|take_screenshot|undo_note_edit|unschedule_block|update_commitment|write_file|write_note|use_tool|more_tools)\b/;
+const NEW_ID = /\bc[0-9a-f]{6}\b/;
+const BARE = /^(?:[A-Z][\w ]{0,30}, )?Nothing was changed(?:, [a-z]+)?\.$/;
+/** What he heard in a task: the spoken or shown lines (speech) and the questions put to him (questions). */
+export function heardOf(row) {
+  const speech = [...new Set([row.firstReply, row.reply, row.codeSaid].map((t) => String(t ?? '').trim()).filter(Boolean))];
+  const questions = [...new Set([row.shown, row.piece, row.asked, ...(row.asks ?? []), ...(row.codeAsks ?? [])].map((t) => String(t ?? '').trim()).filter((t) => t && !LEARN.test(t)))];
+  return { speech, questions };
+}
+/** The calls that ran and made their change or read (the local route's refused calls and Claude's failed ones aside). */
+const ranOk = (row) => (row.route === 'claude' ? (row.calls ?? []).filter((c) => c?.ok !== false && !c?.notRun && !c?.shown && !(WRITE_TOOLS.has(c.n) && UNCHANGED.test(String(row.judged ?? row.outcome)))) : (row.ran ?? []).filter((c, i) => !(row.refused ?? []).includes(i)));
+/** The faults in one row: [{ rule, text }]. */
+export function replyFaults(row) {
+  const out = [], { speech, questions } = heardOf(row), all = [...speech, ...questions], ids = todosFor(row.set).map((t) => t.id);
+  const add = (rule, text) => out.push({ rule, text: String(text).slice(0, 200) });
+  for (const t of all) if (ids.some((id) => new RegExp(`(?<![\\w-])${id}(?![\\w-])`).test(t)) || NEW_ID.test(t)) add('code', t);
+  for (const q of questions) { if (/^Run [a-z_]+\?/.test(q)) add('run', q); if (/\.["”]\?/.test(q)) add('quote', q); }
+  const ok = ranOk(row), writes = ok.filter((c) => WRITE_TOOLS.has(c.n)), text = speech.join(' ');
+  if (text) {
+    for (const c of writes) {
+      const id = c.n === 'update_commitment' ? c.a?.id : ['schedule_block', 'move_block', 'unschedule_block'].includes(c.n) ? c.a?.todo : null;
+      const t = id && todosFor(row.set).find((x) => x.id === id);
+      if (t && !text.toLowerCase().includes(t.title.toLowerCase())) add('title', `${t.title}: ${text}`);
+    }
+    if (!ok.some((c) => CHANGES.has(c.n))) {
+      const said = String(row.said ?? ''), confirmed = new Set(ok.map((c) => c.n));
+      const claims = [...new Set([...(asksLocalChange(said) ? unconfirmed(text, confirmed) : claimedNow(text, confirmed, { called: ok.length, said, states: true })), ...text.split(/(?<=[.!?])\s+|\n+/).filter((s) => NOTED_CLAIM.test(s))])].filter((s) => OWN.test(s.trim()));
+      for (const s of claims) add('claim', s);
+    }
+    if (speech.length === 1 && BARE.test(speech[0]) && !questions.length) add('bare', speech[0]);
+    for (const s of speech) if (/^\p{Ll}/u.test(s)) add('capital', s);
+    for (const s of speech) if (TOOL_NAME.test(s)) add('tool', s);
+  }
+  const h = HEAR[row.set]?.[row.k];
+  if (h && row.outcome !== 'failed') {
+    const heard = all.join('\n');
+    if (h.not && all.some((t) => h.not.test(t))) add('hear', heard);
+    if (h.must && !speech.some((t) => h.must.test(t))) add('hear', heard || '(nothing)');
+  }
+  return out;
+}
+/** The reply faults of the rows, and the tasks that have any. */
+export const faultsOf = (rows) => { const per = rows.map((r) => replyFaults(r).length); return { faults: per.reduce((a, n) => a + n, 0), tasks: per.filter(Boolean).length }; };
+/** The line every report gives: "reply faults N in T tasks". */
+export const faultLine = (rows) => { const f = faultsOf(rows); return `reply faults ${f.faults} in ${f.tasks} task${f.tasks === 1 ? '' : 's'}`; };
+/** Which tasks are the second of a pair (sets U and V), for code's line of a task answered before any route. */
+export const PAIR_SECONDS = { U: PAIRS_U.second, V: PAIRS_V.second };

@@ -37,11 +37,11 @@ for (const f of fs.readdirSync(sidecar).filter((n) => n.endsWith('.mjs'))) {
   assert.doesNotMatch(uses, /BENCH_NOW|bench\/clock|bench\/both|from '\.\/bench\//, `${f} doesn't use the bench`);
 }
 assert.deepEqual(RATING_USES.map((u) => read(path.join(sidecar, 'rating.mjs')).includes(u)), [true, true]);
-for (const f of ['bench/localrun.mjs', 'bench/score.mjs', 'bench/local/sets.mjs']) {
+for (const f of ['bench/localrun.mjs', 'bench/score.mjs', 'bench/local/sets.mjs', 'bench/world.mjs']) { // MINI-1 (BROKEN M21): the sets' world, which the rating loads through localrun.mjs too
   const s = read(path.join(sidecar, f)), from = [...s.matchAll(/^import [^\n]* from '([^']+)';/gm)].map((m) => m[1]);
   const code = s.split('\n').filter((l) => !/^\s*(\/\/|\/\*\*|\*)/.test(l)).join('\n').replace(/\s\/\/ [^\n]*/g, '');
   assert.doesNotMatch(code, /BENCH_NOW|clock\.mjs|both\.mjs|process\.env|process\.argv|console\.log/, `${f}: nothing of the bench's own`);
-  for (const m of from.filter((x) => x.startsWith('./') || x.startsWith('../'))) assert.ok(['./local/sets.mjs', './score.mjs', '../score.mjs'].includes(m) || /^(\.\.\/){1,2}[a-z]+\.mjs$/.test(m), `${f} imports ${m}`);
+  for (const m of from.filter((x) => x.startsWith('./') || x.startsWith('../'))) assert.ok(['./local/sets.mjs', './score.mjs', '../score.mjs', './world.mjs'].includes(m) || /^(\.\.\/){1,2}[a-z]+\.mjs$/.test(m), `${f} imports ${m}`);
 }
 assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\/\/[^\n]*\n)?\s*"BENCH_NOW_FILE",\n\];/, 'BENCH_NOW and BENCH_NOW_FILE are on TEST_ONLY_ENV');
 // ---- the voice helper's bench: debug builds only, a binary of its own, never asking for the model

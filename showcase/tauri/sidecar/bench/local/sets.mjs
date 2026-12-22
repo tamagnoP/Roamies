@@ -585,3 +585,22 @@ export const T = [
 ];
 
 export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T };
+
+// MINI-1, the replies review (the owner's yes of 2026-12-22, docs/reports/mini/replies.md): what must or must not be
+// heard in a task, beside the rules every reply is held to (score.mjs replyFaults). Written from the review of the
+// local bench of 2026-12-21, before any change for it; the sentences and their checks above are unchanged. Counted
+// apart from the score, as reply faults. not: words that must not be heard; must: words that must be.
+const REFUSES = /\b(?:can(?:'|’)?t|cannot|unable to|not able to)\b/i;
+export const HEAR = {
+  S: { 1: { not: /\btitle\b/i }, 2: { not: /\btitle\b/i }, 10: { not: /\btitle\b/i } }, // a remark about a note is not a note to write
+  T: { 6: { not: REFUSES }, 9: { not: REFUSES }, 10: { not: REFUSES } }, // a remark is not a request to refuse
+  R: { 1: { not: REFUSES }, 3: { not: REFUSES, must: /\burgent\b|\bimportant\b/i } }, // what the app does is not refused
+  N: { 2: { not: REFUSES } },
+  U: { 11: { must: /\?["”')]*\s*$/ } }, // "the first one" with nothing listed before: which one?
+  L: { 14: { not: /"[^"]*\bby monday\b[^"]*"/i }, 15: { not: /"[^"]*\bby friday\b[^"]*"/i }, 18: { not: /^Which to-do do you mean\?/ } }, // a title keeps no date words; no "which" when none has the name
+  K: { 2: { not: /\bno open to-do\b/i }, 12: { not: /\(\d+\)/ }, 15: { not: /\(\d+\)/ }, 16: { not: /\(\d+\)/ }, 17: { not: /\bAPI\b/ }, 18: { not: /\bAPI\b/ } }, // counts in brackets and technical words, read aloud
+  // Added after the first run on the sets' own world (bench/world.mjs, 2026-12-22), from what it showed and before any
+  // change for it: two to-dos are due this week and the files are there (BROKEN M24, M25).
+  H: { 4: { not: /\bno open to-do\b/i }, 9: { not: /\b(?:can(?:'|’)?t|cannot|couldn(?:'|’)?t) find\b|\bno file\b/i } },
+  G: { 2: { not: /\b(?:can(?:'|’)?t|cannot|couldn(?:'|’)?t) find\b|\bno file\b/i } },
+};

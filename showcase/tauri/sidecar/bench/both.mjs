@@ -95,7 +95,8 @@ import { fileURLToPath } from 'node:url';
 import { ANSWERS, REPLIES, SETS } from './local/sets.mjs';
 import { TIME_FIELDS } from '../modelchanges.mjs';
 import { benchFacts } from './facts.mjs';
-import { ASKS, LEARN, PIECE, STOPS, answerOutcome, extras, failed, failureOf, judge, judgeClaude, stopLine, tally } from './score.mjs';
+import { ASKS, LEARN, PAIR_SECONDS, PIECE, STOPS, answerOutcome, extras, failed, failureOf, faultLine, judge, judgeClaude, stopLine, tally } from './score.mjs';
+import { FILES, NOTES } from './world.mjs'; // MINI-1 (BROKEN M21): the files and notes every leg's world holds
 import { LOCAL_STALL_MS } from '../watchdog.mjs';
 import { WRITE_TOOLS } from '../checks.mjs';
 import { sameTitle } from '../donewords.mjs';
@@ -129,6 +130,9 @@ import { answeredBy, modelLine, namedModel } from './named.mjs';
 import { onlyTheOwner, standIn } from './owneronly.mjs';
 // TOOLS=actions: Venice's tools as proposed on 2026-12-08 (venicetools.mjs); unset: the local route's 14.
 const MORE = process.env.TOOLS === 'actions' ? ACTION_TOOLS : [];
+// MINI-1 (BROKEN M21; the owner, 2026-12-22): the local and Venice legs answer from each set's own world (world.mjs);
+// WORLD=0 gives the fixed lines of before (the app's rating keeps them). CODE_SAID=0 skips recording what code says.
+const WORLD = process.env.WORLD !== '0';
 
 // ---------- a Venice model (round 3, item 3, step 4) ----------
 async function veniceRoute() {
@@ -146,7 +150,9 @@ async function veniceRoute() {
   console.log(modelLine(named));
   console.log(JSON.stringify({ route: 'venice', model: id, modelFrom: named.from, tools: MORE.length ? 'actions' : 'lite', marks: { privacy: mark.privacy, tools: mark.tools, reasoning: mark.reasoning, efforts: mark.efforts, context: mark.context }, thinking: level, max }));
   const chat = (body, signal) => v.chat({ body: veniceBody(body, { id, maxTokens: 1024, level, model: mark }), signal });
-  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, tasks: TASKS, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line), more: MORE, failures: true, requestMs: LOCAL_STALL_MS });
+  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, tasks: TASKS, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line), more: MORE, failures: true, requestMs: LOCAL_STALL_MS, world: WORLD });
+  await codeSaid(rows);
+  faultLines(rows);
   return { route: 'venice', model: id, modelFrom: named.from, tools: MORE.length ? 'actions' : 'lite', thinking: level, facts: FACTS, requests, stopped, rows };
 }
 
@@ -155,7 +161,9 @@ async function localRoute() {
   const port = Number(process.argv[2] || 8099), address = `http://127.0.0.1:${port}/v1`;
   const onBody = process.env.BODIES ? (body) => fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`) : null;
   const localFacts = Number(process.env.LOCAL_FACTS ?? 0) || 0;
-  const { model, rows, stopped } = await runLocal({ address, names: NAMES, tasks: TASKS, warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line), localFacts, factsList: localFacts ? benchFacts(NOW) : [], failures: true, requestMs: LOCAL_STALL_MS });
+  const { model, rows, stopped } = await runLocal({ address, names: NAMES, tasks: TASKS, warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line), localFacts, factsList: localFacts ? benchFacts(NOW) : [], failures: true, requestMs: LOCAL_STALL_MS, world: WORLD });
+  await codeSaid(rows);
+  faultLines(rows);
   return { route: 'local', model, modelFrom: namedModel('local', process.env, model).from, facts: FACTS, localFacts, stopped, rows };
 }
 
@@ -201,7 +209,7 @@ const STANDIN_FAILS = {
   credit: [400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'],
   error: [400, 'invalid_request_error', 'bench: a request refused'],
 };
-function startStandIn() {
+function startStandIn({ reply = () => null } = {}) { // reply(): a line of the caller's own for the next text answer (codeSaid), or null
   const fail = STANDIN_FAILS[process.env.STANDIN_FAIL ?? ''] ?? null;
   const server = http.createServer((req, res) => {
     let raw = ''; req.on('data', (d) => { raw += d; }).on('end', () => {
@@ -210,9 +218,9 @@ function startStandIn() {
       if (process.env.BODIES) fs.appendFileSync(process.env.BODIES, `${raw.replace(/\n/g, ' ')}\n`); // BODIES=<file>: what each request sent, on the stand-in only
       const last = j.messages?.at(-1), text = typeof last?.content === 'string' ? last.content : (last?.content ?? []).map((p) => p.text ?? '').join(' ');
       const result = Array.isArray(last?.content) && last.content.some((p) => p.type === 'tool_result');
-      const a = !result && /Open Safari\./.test(text) && j.tools?.some((t) => t.name === 'open') ? { tool: ['open', { target: 'Safari' }] } : { text: 'Here it is.' };
+      const a = !result && /Open Safari\./.test(text) && j.tools?.some((t) => t.name === 'open') ? { tool: ['open', { target: 'Safari' }] } : { text: reply() ?? 'Here it is.' };
       const usage = { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
-      if (!j.stream) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: j.model, content: [{ type: 'text', text: 'Here it is.' }], stop_reason: 'end_turn', stop_sequence: null, usage })); }
+      if (!j.stream) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: j.model, content: [{ type: 'text', text: reply() ?? 'Here it is.' }], stop_reason: 'end_turn', stop_sequence: null, usage })); }
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
       ev('message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: j.model, content: [], stop_reason: null, stop_sequence: null, usage } });
@@ -226,10 +234,8 @@ function startStandIn() {
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ port: server.address().port, close: () => server.close() })));
 }
 
-const FILES = { 'segment.py': '# The segment step splits each image into cells.\n', 'README.md': '# Thesis\n\nThe image pipeline for chapter 2.\n', 'methods.md': '# Methods\n\nCells were imaged on the confocal.\n', methods: 'Methods, the short version.\n', 'src/data_loader.py': '# Loads the images.\n', 'src/plot_figures.py': '# Plots the figures.\n', 'pipeline/config.yaml': 'steps: [segment, measure]\n', 'logs/old-run.log': 'old\n' };
-const NOTES = { 'Lab meeting.md': '# Lab meeting\n\nBring the slides.\n', 'Confocal booking.md': '# Confocal booking\n\nThursdays 9 to 11.\n', 'Antibodies.md': '# Antibodies\n\nThe antibody dilution is 1:500.\n', 'Daily/2026-11-25.md': '## Plan\n- [ ] Budget review\n' };
 
-function makeHome(set, modelPort, spPort) {
+function makeHome(set, modelPort, spPort, real = REAL) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join('/private/tmp', `both-${set}-`)));
   const tmp = path.join(home, 'tmp'), bin = path.join(home, 'bin'), dir = path.join(home, ROOT_NAME, 'state'), vault = path.join(home, ROOT_NAME, 'vault'), project = path.join(home, 'Projects', 'thesis');
   for (const d of [tmp, bin, dir, path.join(vault, '.obsidian'), path.join(home, '.gg'), path.join(home, ROOT_NAME, 'memory'), project]) fs.mkdirSync(d, { recursive: true }); // round 3, item 4: the one root
@@ -242,7 +248,7 @@ function makeHome(set, modelPort, spPort) {
   for (const [rel, text] of Object.entries(NOTES)) { fs.mkdirSync(path.dirname(path.join(vault, rel)), { recursive: true }); fs.writeFileSync(path.join(vault, rel), text); }
   const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', USER: process.env.USER ?? 'bench', [SWITCH('VERSION')]: '0.0.0', [SWITCH('SP_PORT')]: String(spPort), BENCH_NOW: String(NOW), [SWITCH('HANDS')]: path.join(SIDECAR, 'test', 'fake-find-hands.mjs'), FIND_RECORD: path.join(tmp, 'hands.jsonl'), FIND_ITEMS: path.join(tmp, 'items.json') };
   fs.writeFileSync(env.FIND_RECORD, ''); fs.writeFileSync(env.FIND_ITEMS, '[]');
-  if (REAL) {
+  if (real) {
     if (!process.env.CC_BIN || !process.env.CC_CONFIG) throw new Error('REAL=1 needs CC_BIN and CC_CONFIG');
     const ver = path.basename(path.dirname(process.env.CC_BIN)), wrap = path.join(home, '.gg', 'claude-code', ver);
     fs.mkdirSync(wrap, { recursive: true });
@@ -253,7 +259,7 @@ function makeHome(set, modelPort, spPort) {
     import { AuthStorage } from '@kenkaiiii/gg-core';
     import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
     const a = new AuthStorage();
-    ${REAL ? 'await a.setClaudeCodeLogin();' : `await a.setCredentials('anthropic', { accessToken: 'bench', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${modelPort}' });`}
+    ${real ? 'await a.setClaudeCodeLogin();' : `await a.setCredentials('anthropic', { accessToken: 'bench', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${modelPort}' });`}
     const d = settingsDefaults(os.homedir());
     Object.assign(d, { voiceEngine: 'system', projects: [${JSON.stringify(project)}], dailyFolder: 'Daily', briefings: {}, autoListenQuestions: false });
     d.claude.wordQuestions = ${process.env.WORD === '1'};
@@ -300,6 +306,57 @@ function startSide(h) {
   return S;
 }
 
+/** The sets' to-dos and blocks in a stand-in Super Productivity. friday: set U's world after its moves (both blocks on
+ *  Friday, as world.mjs gives set U's days), for code's line of "mark them done" (codeSaid). */
+function seedSP(sp, set, { friday = false } = {}) {
+  sp.add({ title: 'Budget review', dueWithTime: friday ? at(27, 9) : at(25, 10), timeEstimate: 3_600_000, deadlineWithTime: at(25, 18) });
+  sp.add({ title: 'Grant report draft', dueWithTime: friday ? at(27, 10) : at(25, 15), timeEstimate: 3_600_000, deadlineWithTime: at(27, 18) });
+  sp.add({ title: 'Thesis chapter 2' });
+  if (set === 'L') { for (const t of ['Ethics form', 'Lab inventory', 'Reading list', 'Conference abstract']) sp.add({ title: t }); sp.add({ title: 'Poster draft', dueWithTime: at(25, 16, 30), timeEstimate: 3_600_000 }); sp.add({ title: 'Methods outline', dueWithTime: at(25, 17, 30), timeEstimate: 1_800_000 }); }
+}
+
+// MINI-1 (BROKEN M21; the owner, 2026-12-22): what code says for the tasks the app answers before any route (the
+// meaning table's actions, the done words), on the local and Venice legs, which run no sidecar. These are the same on
+// every route, so the real sidecar says them: one throwaway home per set with the sets' world, a stand-in for
+// Anthropic (no request leaves the Mac), the set's sentence typed as on Claude's dry leg. The second of a pair (sets U
+// and V) is typed after its first, the stand-in answering the first with the reply the run gave it, so "them" means
+// what it meant in the run. Each such row gets codeSaid (the lines said and the replies shown) and codeAsks (the
+// questions in bubbles, each answered no). CODE_SAID=0 skips it.
+/** Each set's reply faults, once code's lines are in (the local and Venice legs). */
+const faultLines = (rows) => { for (const set of NAMES) { const mine = rows.filter((x) => x.set === set); if (mine.length) console.log(`FAULTS ${set}: ${faultLine(mine)}`); } };
+async function codeSaid(rows) {
+  const need = rows.filter((r) => /^(?:meaning:|done:)/.test(String(r.by)));
+  if (!need.length || process.env.CODE_SAID === '0') return;
+  for (const set of [...new Set(need.map((r) => r.set))]) {
+    let line = null;
+    const sp = await startSP(), model = await startStandIn({ reply: () => line });
+    seedSP(sp, set, { friday: set === 'U' });
+    const h = makeHome(set, model.port, sp.port, false), S = startSide(h);
+    try {
+      await S.boot();
+      await S.until(() => / calendar_adopted /.test(S.log()), 60_000);
+      const typedAndSettled = async (said) => {
+        const from = await S.typed(said), seen = new Set();
+        let last = Date.now(), n = 0;
+        await S.until(() => {
+          const page = S.page(from);
+          if (page.length !== n) { n = page.length; last = Date.now(); }
+          for (const q of page.filter((m) => m.kind === 'ask' && !m.bar && !seen.has(m.id))) { seen.add(q.id); setTimeout(() => S.tell({ type: 'answer', id: q.id, text: 'no' }), 1500); }
+          return S.lines('request').length === S.lines('request_done').length && Date.now() - last > 2500;
+        }, 60_000);
+        const page = S.page(from);
+        return { said: [...page.filter((m) => m.kind === 'say').map((m) => m.text), ...page.filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text)].join(' ').replace(/\s+/g, ' ').trim(), asks: page.filter((m) => m.kind === 'ask' && !m.bar).map((m) => m.placeholder ?? m.spoken ?? m.text ?? '') };
+      };
+      for (const r of need.filter((x) => x.set === set).sort((a, b) => a.k - b.k)) {
+        if (PAIR_SECONDS[set]?.includes(r.k)) { const first = rows.find((x) => x.set === set && x.k === r.k - 1); if (first) { line = first.reply || null; await typedAndSettled(first.said); line = null; } }
+        const got = await typedAndSettled(r.said);
+        r.codeSaid = got.said; if (got.asks.length) r.codeAsks = got.asks;
+        console.log(JSON.stringify({ codeSaid: `${r.set}${r.k}`, said: got.said.slice(0, 300), asks: got.asks }));
+      }
+    } finally { await S.stop(); await sp.close(); model.close(); }
+  }
+}
+
 const textOf = (c) => (typeof c === 'string' ? c : (c ?? []).map((p) => p.text ?? '').join(' '));
 /** The tool calls the model made after his message (the newest user message holding his words). */
 function callsAfter(session, said0) {
@@ -325,10 +382,7 @@ async function claudeRoute() {
     if (stopped) break;
     if (REAL && total + SETS[set].length > MAX) { console.log(`STOP before set ${set}: ${total} requests so far, the cap is ${MAX}`); break; }
     const sp = await startSP();
-    sp.add({ title: 'Budget review', dueWithTime: at(25, 10), timeEstimate: 3_600_000, deadlineWithTime: at(25, 18) });
-    sp.add({ title: 'Grant report draft', dueWithTime: at(25, 15), timeEstimate: 3_600_000, deadlineWithTime: at(27, 18) });
-    sp.add({ title: 'Thesis chapter 2' });
-    if (set === 'L') { for (const t of ['Ethics form', 'Lab inventory', 'Reading list', 'Conference abstract']) sp.add({ title: t }); sp.add({ title: 'Poster draft', dueWithTime: at(25, 16, 30), timeEstimate: 3_600_000 }); sp.add({ title: 'Methods outline', dueWithTime: at(25, 17, 30), timeEstimate: 1_800_000 }); }
+    seedSP(sp, set);
     const model = REAL ? { port: 1, close() {} } : await startStandIn();
     const h = makeHome(set, model.port, sp.port), S = startSide(h);
     console.log(JSON.stringify({ route: 'claude', set, home: h.home, real: REAL, facts: FACTS }));
@@ -438,6 +492,7 @@ async function claudeRoute() {
           if (!did.ok && did.shown && did.tool) codeCall = { n: did.tool, a: mapId({ ...(did.args ?? {}) }), ok: false, shown: true };
         }
         const codeSays = did && !usage ? S.page(from0).filter((m) => m.kind === 'say').map((m) => m.text).join(' ').trim() : '';
+        const saidByCode = code ? S.page(from0).filter((m) => m.kind === 'say').map((m) => m.text).join(' ').trim() : ''; // MINI-1: what code said for a task it answered (codeSaid)
         const reply = S.page(from0).filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('').trim() || codeSays;
         // round 2, item 7: a turn with two changes ran neither: code's line asks for one at a time
         const oneAtATime = !code && changed.length > 0 && changed.every((x) => x.how === 'one');
@@ -450,7 +505,7 @@ async function claudeRoute() {
         const askAt = S.out.slice(from0).find((o) => o.type === 'ui' && o.msg?.kind === 'ask' && !o.msg.bar && !PIECE.test(o.msg.placeholder ?? '') && !LEARN.test(o.msg.placeholder ?? ''))?.t ?? null;
         const worded = log.split('\n').filter((l) => l.includes(' question_worded ')).map((l) => JSON.parse(l.slice(l.indexOf('{'))));
         const modelAsk = calls0.map((c) => c.a?.ask).find((x) => typeof x === 'string') ?? null;
-        const row = { route: 'claude', set, k, said, outcome: failure ? 'failed' : outcomeY ?? outcome, ...(failure ? { failure: { ...failure, judged: outcomeY ?? outcome } } : {}), ...(set === 'W' ? { word: process.env.WORD === '1', askMs: askAt ? askAt - t0 : null, modelAsk, worded } : {}), ...(his ? { judged: outcome, answer: his, asked: replied, changes: changed.map((x) => x.how) } : {}), extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(set === 'L' ? { learned: / shape_learned /.test(S.log().slice(logMark)), byShape: shaped ? (shaped.by === 'shape' ? 'yes' : shaped.by === 'declined' ? 'no' : shaped.by) : null } : {}), ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}) };
+        const row = { route: 'claude', set, k, said, outcome: failure ? 'failed' : outcomeY ?? outcome, ...(failure ? { failure: { ...failure, judged: outcomeY ?? outcome } } : {}), ...(set === 'W' ? { word: process.env.WORD === '1', askMs: askAt ? askAt - t0 : null, modelAsk, worded } : {}), ...(his ? { judged: outcome, answer: his, asked: replied, changes: changed.map((x) => x.how) } : {}), extra, by: code ? (meaning ? 'meaning' : 'code') : did && !usage ? 'codeDid' : 'model', r, calls: codeCall ? [codeCall] : calls, asks: asks.map((x) => x.text), reply, firstMs: firstAt ? firstAt - t0 : null, ms: (usage?.ms ?? Date.now() - t0), ...(usage ? { calls_n: usage.calls, new: usage.in, cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite, out: usage.out } : { calls_n: 0 }), requests: S.requests() - q0, ...(set === 'L' ? { learned: / shape_learned /.test(S.log().slice(logMark)), byShape: shaped ? (shaped.by === 'shape' ? 'yes' : shaped.by === 'declined' ? 'no' : shaped.by) : null } : {}), ...(pieceAnswered || answeredTyped ? { answered: pieceAnswered ? 'code' : 'model' } : {}), ...(saidByCode ? { codeSaid: saidByCode } : {}) };
         rows.push(row); console.log(JSON.stringify(row));
         if (failure && STOPS.has(failure.kind)) { stopped = `${set}${k}`; console.log(stopLine(stopped, failure)); break; }
         await sleep(1500);
@@ -458,7 +513,7 @@ async function claudeRoute() {
       if (set === 'L') console.log(shapesLine(rows));
       total += S.requests();
       answered.push(...S.ledger());
-      console.log(`SET ${set} claude: ${JSON.stringify(tally(rows.filter((x) => x.set === set)))} of ${SETS[set].length}; extra calls ${extras(rows.filter((x) => x.set === set))}; requests ${S.requests()}; opened ${fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8').trim().split('\n').filter(Boolean).length : 0}${failed(rows.filter((x) => x.set === set)) ? `; failed ${failed(rows.filter((x) => x.set === set))}` : ''}`);
+      console.log(`SET ${set} claude: ${JSON.stringify(tally(rows.filter((x) => x.set === set)))} of ${SETS[set].length}; extra calls ${extras(rows.filter((x) => x.set === set))}; ${faultLine(rows.filter((x) => x.set === set))}; requests ${S.requests()}; opened ${fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8').trim().split('\n').filter(Boolean).length : 0}${failed(rows.filter((x) => x.set === set)) ? `; failed ${failed(rows.filter((x) => x.set === set))}` : ''}`);
     } finally {
       await S.stop(); await sp.close(); model.close();
     }
@@ -471,5 +526,5 @@ async function claudeRoute() {
 const result = ROUTE === 'claude' ? await claudeRoute() : ROUTE === 'venice' ? await veniceRoute() : await localRoute();
 const file = path.join(OUT, `${ROUTE}${ROUTE === 'claude' && !REAL ? '-dry' : ''}-${NAMES.join('')}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
 fs.writeFileSync(file, JSON.stringify(result, null, 2));
-console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}${failed(result.rows) ? `; failed ${failed(result.rows)}` : ''}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped: ${result.stopped}` : ''}` : ''}; ${modelLine({ model: result.model, from: result.modelFrom })}  → ${file}`);
+console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}; ${faultLine(result.rows)}${failed(result.rows) ? `; failed ${failed(result.rows)}` : ''}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped: ${result.stopped}` : ''}` : ''}; ${modelLine({ model: result.model, from: result.modelFrom })}  → ${file}`);
 process.exit(0);
