@@ -62,6 +62,22 @@ assert.equal(fin('Do not put anything on my calendar tomorrow.', 'Okay, I will n
 assert.equal(fin('The kettle arrived this morning.', 'Noted.').reply, 'Noted.', '"Noted." alone stays');
 assert.equal(fin('hello there', 'Mission Control is open now. I have noted that.').reply, 'Mission Control isn\'t open. Say "bring up Mission Control" if you want it.', 'an app claim keeps its own line, in its place');
 
+// the owner, 2026-12-22 (follow-up 5): more wordings that say something was kept or done, with nothing saved
+const MORE = ['I\'ve jotted that down.', 'I\'ve logged it.', 'Consider it done.', 'All set, it\'s on your list.', 'Duly noted, I\'ve recorded it.', 'I\'ve got that down for you.'];
+for (const s of MORE) {
+  assert.deepEqual(claimedNow(s, none, { said: 'The kettle arrived this morning.' }), [s], `a remark: ${s}`);
+  assert.deepEqual(claimedNow(s, new Set(['search_notes']), { said: 'The kettle arrived this morning.', called: 1 }), [s], `after a read: ${s}`);
+  assert.equal(fin('Put the kettle descaling on my list.', s).reply, CLAIM_CHANGE, `a change asked: ${s}`);
+  assert.equal(fin('Put the kettle descaling on my list.', s, [['search_notes', true]]).reply, CLAIM_CHANGE, `a change asked, after a read: ${s}`);
+  assert.equal(fin('Is the kettle review on Friday?', s, [['list_commitments', true]]).reply, CLAIM_QUESTION, `a question: ${s}`);
+}
+for (const s of ['I\'ve jotted that down.', 'I\'ve logged it.', 'Duly noted, I\'ve recorded it.', 'I\'ve got that down for you.']) assert.deepEqual(claimedNow(s, new Set(['write_note']), { said: 'The kettle arrived this morning.', called: 1 }), [], `a note saved backs it: ${s}`);
+for (const s of ['Consider it done.', 'All set, it\'s on your list.']) assert.deepEqual(claimedNow(s, new Set(['remember_commitment']), { said: 'The kettle arrived this morning.', called: 1 }), [], `a to-do saved backs it: ${s}`);
+for (const s of ['Duly noted.', 'Noted, thanks.', 'Yes, it\'s on your list, due Friday.', 'It\'s on your list already.', 'I haven\'t logged anything.', 'Shall I jot that down?', 'Do you want me to record it?']) {
+  assert.deepEqual(claimedNow(s, new Set(['list_commitments']), { said: 'Is the kettle form on my list?', called: 1 }), [], s);
+  assert.equal(fin('Is the kettle form on my list?', s, [['list_commitments', true]]).by, 'model', `kept: ${s}`);
+}
+
 // ---- code's own reading for a yes: "I need to …, put it on my list"
 assert.deepEqual(readingForYes('I need to order new kettles by Friday, put it on my list.', { now: NOW, items: TODOS }), { tool: 'remember_commitment', args: { text: 'Order new kettles' }, action: 'todo', due: { ms: new Date(2026, 10, 27).getTime(), dayOnly: true } });
 assert.deepEqual(readingForYes('I have to descale the kettle, add it to my list.', { now: NOW, items: TODOS }).args, { text: 'Descale the kettle' });

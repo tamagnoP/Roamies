@@ -108,6 +108,24 @@ export const CLAIM_RULE = 'I can\'t keep a rule like that. Nothing was changed.'
 const QUESTION_START = /^(?:how|what|whats|when|where|which|who|whom|whose|why|is|are|am|was|were|do|does|did|can|could|will|would|should|shall|have|has|had|may|might|any|anything)\b(?! not\b)/;
 /** Whether his words ask a question: a question mark, or a question's first word. */
 export const asksQuestion = (said) => /\?\s*$/.test(String(said ?? '').trim()) || QUESTION_START.test(words(said));
+// BROKEN M12 (the owner, 2026-12-22) and follow-up 5: the wordings that say something was kept ("I have noted", "I'll
+// remember", "I've jotted that down", "I've logged it", "I've recorded it", "I've got that down") or done ("Consider it
+// done.", "All set, it's on your list."). "Noted." and "Duly noted." alone stay acknowledgments; "it's on your list"
+// alone says how things are.
+const KEPT_SAID = /\b(?:i have|ive) (?:just |now |also )?(?:noted|made (?:a )?note|taken (?:a )?note)\b|\b(?:i have|ive|i) (?:just |now |also )?(?:jotted (?:\w+ )?down|logged|recorded|written (?:\w+ )?down|got (?:that|it|this|them) (?:down|noted))\b|\b(?:ill|i will) (?:remember|keep (?:that|this|it|them|those) in mind)\b/;
+const DONE_SAID = /\bconsider (?:it|that|this) done\b|\b(?:all set|done|sorted|there you go|there we go)\b.{0,20}\b(?:its|thats|it is|that is) (?:now )?on (?:your|the) (?:to ?do )?list\b|\b(?:its|thats|it is|that is) now on (?:your|the) (?:to ?do )?list\b/;
+const NOT_KEPT = /\b(?:shall i|should i|do you want|would you like|want me to|if you)\b/;
+/** The tools whose result backs each kind of kept claim: 'noted' a note or a to-do saved, 'doneSaid' any change. */
+export const KEPT_BY = Object.freeze({
+  noted: new Set(['write_note', 'remember_commitment', 'edit_note']),
+  doneSaid: new Set([...CONFIRMS.todo, 'write_note', 'edit_note', 'link_note', 'change_task', 'add_to_project', 'open']),
+});
+/** What a sentence says was kept: 'noted', 'doneSaid', or null (a question, a negated sentence or an offer: none). */
+export function keptClaimOf(sentence) {
+  const raw = String(sentence ?? '').trim(), s = words(raw);
+  if (!s || /\?\s*$/.test(raw) || NOT.test(s) || NOT_KEPT.test(s)) return null;
+  return KEPT_SAID.test(s) ? 'noted' : DONE_SAID.test(s) ? 'doneSaid' : null;
+}
 /** Which line takes a claim's place, from his words: 'change', 'rule', 'question' or 'remark'. more: more change words. */
 export function claimLineFor(said, more = null) {
   if (asksChangeIn(said, more)) return 'change';

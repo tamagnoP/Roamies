@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksChange, asksChangeIn, asksEarlier, asksQuestion, claimOf, forbidsChange as forbidsLocal, namesEarlier, saysNow, statesHowThingsAre } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksChange, asksChangeIn, asksEarlier, asksQuestion, claimOf, forbidsChange as forbidsLocal, KEPT_BY, keptClaimOf, namesEarlier, saysNow, statesHowThingsAre } from './claims.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
@@ -169,15 +169,16 @@ export const NOTHING_CHANGED = 'Nothing was changed.';
 // BROKEN M12 (the owner, 2026-12-22): "I have noted", "I've made a note", "I'll remember" and "I'll keep that in mind"
 // claim something was kept; with no note or to-do saved in the request they are claims. "Noted." alone stays an
 // acknowledgment.
-const NOTED_CLAIM = /\b(?:i have|i've|ive) (?:just )?(?:noted|made (?:a )?note|taken (?:a )?note)\b|\b(?:i'll|i will|ill) (?:remember|keep (?:that|this|it|them|those) in mind)\b/;
-const NOTED_BACKED = ['write_note', 'remember_commitment', 'edit_note'];
-/** The sentences of a reply that say something was noted or will be remembered, with nothing saved to back them. */
+// Follow-up 5: and the wordings of claims.mjs keptClaimOf ("I've jotted that down", "Consider it done." …), the same on
+// every route.
+/** The sentences of a reply that say something was noted, kept or done, with nothing saved to back them. */
 export function notedClaims(reply, confirmed) {
-  if (NOTED_BACKED.some((n) => confirmed.has(n))) return [];
   const out = [];
   for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
     const t = normal(s) + (/\?\s*$/.test(s) ? '?' : '');
-    if (t && !NOT_A_CLAIM.test(t) && NOTED_CLAIM.test(t)) out.push(s.trim());
+    if (!t || NOT_A_CLAIM.test(t)) continue;
+    const kind = keptClaimOf(s);
+    if (kind && ![...KEPT_BY[kind], ...(kind === 'doneSaid' ? WRITE_TOOLS : [])].some((n) => confirmed.has(n))) out.push(s.trim());
   }
   return out;
 }
