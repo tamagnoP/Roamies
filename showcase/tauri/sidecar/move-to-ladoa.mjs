@@ -152,6 +152,7 @@ async function askLine(q) {
   try { return await new Promise((r) => rl.question(q, r)); } finally { rl.close(); }
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+// BROKEN 44: only when this file is the one started; inside another script's bundle, import.meta.url is that bundle's.
+if (process.argv[1] && path.basename(process.argv[1]) === 'move-to-ladoa.mjs' && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   process.exit(await move({ dryRun: process.argv.slice(2).includes('--dry-run') }));
 }
