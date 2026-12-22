@@ -72,6 +72,25 @@ const words = (t) => flat(t).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, '
 /** Whether his words ask for a change: a change word, in a request rather than a question about how things are.
  *  more: more change words (the local route's tools: remind, save, note; checks.mjs). */
 export function asksChange(asked, more = null) { const s = words(asked); return (CHANGE_ASK.test(s) || !!more?.test(s)) && (POLITE_ASK.test(s) || !ABOUT_ASK.test(s)); }
+// The owner, 2026-12-22 (follow-up 3): a sentence with a clause that asks for a change is a change, whatever comes
+// before it ("Never mind the budget review, drop it."). A clause that tells the app not to do something asks for none
+// ("Do not put anything on my calendar"), except "don't (let me) forget" and "never mind"; stopping a reminder is a
+// change ("Stop reminding me about the plants.", "Don't remind me about the plants any more.").
+const NEG_START = /^(?:(?:please|and|so|but|just|oh|ok|okay)\s+)*(?:do not|dont|never|no need to)\b/;
+const NOT_NEG = /^(?:(?:please|and|so|but|just|oh|ok|okay)\s+)*(?:(?:do not|dont) (?:let (?:me|us) )?forget|never mind)\b/;
+const STOP_CHANGE = /\b(?:stop|quit) (?:reminding|nudging|pinging) me\b|\bno more reminders\b|\b(?:do not|dont) (?:remind|nudge|ping) me\b.*\b(?:any ?more|again|any longer)\b|\bno longer (?:remind|nudge) me\b/;
+const CLAUSE_SPLIT = /[,;:.!?]+|\s(?:and then|then|but|and)\s/;
+/** His sentence's clauses, each as words(). */
+export const clausesOf = (said) => flat(said).split(CLAUSE_SPLIT).map(words).filter(Boolean);
+const forbids = (c) => NEG_START.test(c) && !NOT_NEG.test(c);
+/** Whether his words ask for a change, clause by clause: a clause with a change word, in a request rather than a
+ *  question about how things are, that doesn't tell the app not to do something. more: more change words. */
+export function asksChangeIn(said, more = null) {
+  const s = words(said);
+  if (ABOUT_ASK.test(s) && !POLITE_ASK.test(s)) return false;
+  if (STOP_CHANGE.test(s)) return true;
+  return clausesOf(said).some((c) => !forbids(c) && (CHANGE_ASK.test(c) || !!more?.test(c)) && (POLITE_ASK.test(c) || !ABOUT_ASK.test(c)));
+}
 /** Whether his words ask about yesterday or an earlier request ("what did you just do?"). */
 export const asksEarlier = (asked) => EARLIER_ASK.test(words(asked));
 /** Whether a sentence recounts an earlier time: it names one, or it is in the past alone; never one that says "now",

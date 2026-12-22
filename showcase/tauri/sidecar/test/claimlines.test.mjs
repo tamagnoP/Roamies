@@ -38,6 +38,9 @@ assert.equal(asksLocalChange('Don\'t forget to remind me at 5 to call home.'), t
 assert.equal(asksLocalChange('Put the kettle descaling on my list.'), true);
 for (const x of ['The kettle review should go to Friday at 10 instead.', 'The kettle review needs an hour at 15:00 today.', 'Can we have the kettle review on Friday at 2 instead?']) assert.equal(asksLocalChange(x), true, x);
 for (const x of ['The kettle arrived this morning.', 'How long will the kettle review take?', 'Is the kettle review on Friday?']) assert.equal(asksLocalChange(x), false, x);
+// the owner, 2026-12-22 (follow-up 3): a sentence with a clause that asks for a change is a change, whatever comes before it
+for (const x of ['Don\'t let me forget the ethics form, put it on my list.', 'Never mind the budget review, drop it.', 'Stop reminding me about the plants.', 'Don\'t remind me about the plants any more.', 'Please don\'t forget the kettle; add it to my list.', 'Never mind that, remind me at 5 to water the plants.', 'No need to ask, just book the kettle review for Friday at 10.']) assert.equal(asksLocalChange(x), true, x);
+for (const x of ['Never mind.', 'Never mind, the plants are fine.', 'Don\'t book anything on Friday and Monday.', 'Don\'t move the kettle review, leave it where it is.', 'Do not put anything on my calendar tomorrow, I need a rest.']) assert.equal(asksLocalChange(x), false, x);
 
 // ---- M13: the three lines, through the check
 const fin = (said, reply, tools = []) => { const c = createRequestCheck({ said, now: NOW, items: TODOS }); for (const [n, ok] of tools) c.result(n, { ok, text: `ran ${n}` }); return c.finish(reply); };
