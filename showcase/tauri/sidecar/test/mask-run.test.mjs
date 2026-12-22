@@ -161,7 +161,7 @@ try {
   let from = out.length;
   await typed('Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday.');
   await waitFor(() => replied(from), 20_000, 'the reply after the note');
-  const note = await fileOf(() => fs.readFileSync(path.join(vault, 'Zorbina Quell figures.md'), 'utf8'), 'the note').has(/Halyard quellium figures/, 'the note written');
+  const note = await fileOf(() => fs.readFileSync(path.join(vault, 'Notes', 'Zorbina Quell figures.md'), 'utf8'), 'the note').has(/Halyard quellium figures/, 'the note written');
   assert.match(note, /Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./); assert.doesNotMatch(note, /Person|Organisation 1|Project 1|Term 1/);
   assert.match(shown(from), /Saved the note "Zorbina Quell figures"(?:, sir)?\./, 'the line worded by code after the note (the owner\'s second queue, item 4), from the result in his words'); assert.doesNotMatch(shown(from), /Person 2|Project 1|Organisation 1/);
   assert.ok(page(from).some((m) => m.kind === 'agent' && m.e?.type === 'tool'), 'the tool tag');

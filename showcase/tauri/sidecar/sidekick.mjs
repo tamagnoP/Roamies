@@ -81,7 +81,7 @@ const spokenForm = (brief) => { const max = limitsFor(HOME).spokenQuestionChars,
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
 import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spokenFor, undecided } from './switches.mjs'; // Local-only build (queue item 5): the switches that protect something, and the shortcuts, in settings/listening.json
 import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: the reference files and the start-up notice
-import { createNotes } from './notes.mjs';
+import { NOTES_FOLDER, createNotes, createVault } from './notes.mjs';
 import { createFiles } from './files.mjs'; // Local-only build (feature 14): Ladoa reads files at the owner's request
 import { createDaily, isReviewAsk as reviewPhrase } from './daily.mjs'; // Local-only build (feature 18): the daily note
 import { PART_TWO_SECONDS, createHandover, handoverInput, handoverPrompt, isHandover, oneMoment, parsePartTwo } from './handover.mjs'; // and the handover
@@ -3152,8 +3152,12 @@ async function liftPrivate(title, byVoice, said = '') {
   if (!yes) { aloud(late ? NO_ANSWER : 'Nothing was changed.', 'happy'); return; }
   if (found.kind === 'todo') await setCommitmentPrivate(found.id, false);
   else {
-    const s = settingsNow(), file = path.join(s.vault, `${found.title}.md`);
-    try { await fs.writeFile(file, unmarkNote(await fs.readFile(file, 'utf8'))); } catch (e) { console.error('private note', e); }
+    // Round 5, T4: through the vault's one writer, as a change he said yes to; in Notes, or where an older one is.
+    try {
+      const box = createVault({ home: HOME, userName }), rel = [`${NOTES_FOLDER}/${found.title}.md`, `${found.title}.md`].find((r) => box.read(r) !== null);
+      const was = rel ? box.read(rel) : null;
+      if (was != null && unmarkNote(was) !== was) box.replace(rel, was, unmarkNote(was), { saved: true });
+    } catch (e) { console.error('private note', e); }
     setPrivateNotes(privateNotes().filter((t) => t !== found.title));
   }
   logLine('private_lifted', { kind: found.kind });

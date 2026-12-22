@@ -3,6 +3,10 @@
 // ~/Ladoa/settings/day.json says otherwise. Obsidian opens that folder as a vault; it doesn't have to be
 // running, and nothing here talks to it.
 //
+// Round 5, T4 (the owner's Q4 and Q5): free notes go in "Notes"; Ladoa makes and adds to files only in its four
+// folders (the daily notes' folder, Tasks, Projects and Notes). The rest of the vault is his: read and searched, never
+// made in or added to. Notes already in the vault stay where they are.
+//
 // What the tools can do: make a note, add to the end of one, search the notes, read one, and (feature 14) change a
 // note the owner names in that request, once he has seen the change and said save, keeping the previous version in
 // Ladoa's own folder outside the vault (~/Ladoa/note-versions), never deleted. Nothing deletes or
@@ -32,6 +36,7 @@ import { dayWords } from './when.mjs'; // the owner, 2026-12-02: one wording for
 export const NOTE_TOOLS = ['write_note', 'search_notes', 'read_note', 'link_note', 'notes_for', 'edit_note', 'undo_note_edit']; // the last two: feature 14
 export const TASKS_FOLDER = 'Tasks'; // feature 18: where the task pages are
 export const PROJECTS_FOLDER = 'Projects'; // round 4, E4: a page per project, made the first time a note needs one
+export const NOTES_FOLDER = 'Notes'; // round 5, T4 (the owner's Q4): the free notes
 export const KEEP_PAGES = 500; // the to-do → page entries kept in state.json, the newest
 // Feature 14: a note's edit. The folder, in Ladoa's own, where the previous version of each edited note is kept
 // (never deleted); the words that save an edit, said alone with the filler words (FILLER_WORDS) and the persona's name
@@ -54,9 +59,14 @@ const stamp = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDat
 const tilde = (p, home) => (p.startsWith(home + path.sep) ? `~${p.slice(home.length)}` : p);
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const oneLine = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+/** Where a note is, as the tools say it: nothing for the top of the vault and for Ladoa's Notes folder (round 5, T4). */
+const shownIn = (rel) => { const d = path.dirname(rel); return d === '.' || d === 'Notes' ? '' : ` (in ${d})`; };
 
 /** Feature 18: the one way anything is written in the vault (notes, daily notes, task pages). A file is made, or
- *  added to at its end; nothing is ever written over, renamed or deleted. A link is never followed, in a folder on
+ *  added to at its end; nothing is ever written over, renamed or deleted. Round 5, T4 (the owner's Q4 and Q5): a
+ *  file is made or added to only inside Ladoa's four folders (the daily notes' folder, Tasks, Projects and Notes);
+ *  the rest of the vault is his, read and searched only. A note's whole text is put in its place anywhere only for
+ *  a change he named and said save to (replace with { saved: true }); inside the four folders otherwise. A link is never followed, in a folder on
  *  the way or as the file itself, and nothing is written outside the vault. rel: a path inside the vault,
  *  "Folder/Name.md"; no part of it may be empty, start with a dot, or hold a slash. */
 export class VaultRefused extends Error {}
@@ -88,15 +98,23 @@ export function createVault({ home = os.homedir(), userName = 'the user' } = {})
     if (!fs.realpathSync(dir).startsWith(top)) throw new VaultRefused(`"${rel}" is outside the vault.`);
     return path.join(dir, parts.at(-1));
   }
+  /** Inside one of Ladoa's four folders (round 5, T4). */
+  function ours(rel) {
+    const parts = String(rel ?? '').split('/');
+    return parts.length > 1 && [loadSettings(home).dailyFolder, TASKS_FOLDER, PROJECTS_FOLDER, NOTES_FOLDER].includes(parts[0]);
+  }
+  const onlyOurs = (rel) => { if (!ours(rel)) throw new VaultRefused(`"${rel}" is ${userName}'s own part of the vault: Ladoa makes and adds to notes only in its folders (${loadSettings(home).dailyFolder}, ${TASKS_FOLDER}, ${PROJECTS_FOLDER} and ${NOTES_FOLDER}).`); };
   return {
-    root, place,
+    root, place, ours,
     /** Makes a file that isn't there. → false when something by that name is already there (it is left alone). */
     create(rel, text) {
+      onlyOurs(rel);
       const file = place(rel);
       try { fs.writeFileSync(file, text, { flag: 'wx' }); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; }
     },
     /** Adds to the end of a file that is there, on a line of its own. → false when it isn't there. */
     append(rel, text) {
+      onlyOurs(rel);
       const file = place(rel);
       let st;
       try { st = fs.lstatSync(file); } catch { return false; }
@@ -108,7 +126,8 @@ export function createVault({ home = os.homedir(), userName = 'the user' } = {})
     /** Feature 14: a note's whole text, put in its place at once (a temporary file beside it, then renamed over it),
      *  only when it still holds exactly `was`. → false when it doesn't (nothing written). Refused: a link, a file
      *  with more than one name, a folder, an empty text. Never deletes or renames a note. */
-    replace(rel, was, text) {
+    replace(rel, was, text, { saved = false } = {}) {
+      if (!saved) onlyOurs(rel);
       const file = place(rel, { make: false });
       if (!file) throw new VaultRefused(`"${rel}" isn't in the vault.`);
       let st;
@@ -362,7 +381,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
       let may = false;
       try { may = mayOffer() !== false; } catch { may = false; }
       if (!may) return false;
-      const here = `${title}.md`;
+      const here = `${NOTES_FOLDER}/${title}.md`; // round 5, T4
       let best = null;
       for (const n of all(vault())) {
         if (kept(n) || n.rel === here || privateFile(n.file) !== priv) continue;
@@ -398,7 +417,9 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         if (body.length > most) throw new Error(`That's over ${most} characters. Split it into a few notes that link to each other.`);
         const todoId = checkTask(task);
         const dir = vault(), when = stamp(new Date(now()));
-        const there = all(dir).find((n) => n.title.toLowerCase() === name.toLowerCase() && !kept(n));
+        const same = all(dir).filter((n) => n.title.toLowerCase() === name.toLowerCase() && !kept(n));
+        const there = same.find((n) => box.ours(relOf(n))) ?? null; // round 5, T4 (Q4): only a note in Ladoa's folders is added to
+        if (!there && same.length) throw new Error(`A note called "${same[0].title}" is already in ${userName}'s own part of the vault, where Ladoa never adds to a note. Pick another title.`);
         if (there) {
           if (!append) throw new Error(`A note called "${there.title}" already exists. Add to it with append true, or pick another title.`);
           // Feature 23: private text goes only into a private note; Claude never adds to one.
@@ -429,7 +450,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
           day: page ? pages.dayLink().replace(/\|[^\]]*\]\]$/, ']]') : null, links: linksIn(body),
           private: priv, source: cleanSource(),
         });
-        if (!box.create(`${name}.md`, `${header}\n${body}\n`)) throw new Error(`Something called "${name}.md" is already in the vault and isn't a note I can add to. Pick another title.`);
+        if (!box.create(`${NOTES_FOLDER}/${name}.md`, `${header}\n${body}\n`)) throw new Error(`Something called "${name}.md" is already in the vault and isn't a note I can add to. Pick another title.`);
         log('note_new', { chars: body.length, ...(priv ? { private: true } : {}) });
         if (priv) onPrivate(name);
         told(name, todoId);
@@ -478,7 +499,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         const head = full.length ? '' : `No note has all of those words; these have some:\n`;
         noteText(ctx, shown.reduce((a, x) => a + x.lines.join('\n').length, 0)); // feature 14: the lines quoted
         log('note_search', { notes: notes.length, opened, shown: shown.length, chars: shown.reduce((a, x) => a + x.lines.join('\n').length, 0) });
-        return `${head}${shown.map((s) => `- ${s.n.title}${path.dirname(s.n.rel) === '.' ? '' : ` (in ${path.dirname(s.n.rel)})`} (${day(s.n.mtime)})${s.lines.length ? `\n${s.lines.join('\n')}` : ''}`).join('\n')}${pool.length > most ? `\n…and ${pool.length - most} more.` : ''}${unseen}`;
+        return `${head}${shown.map((s) => `- ${s.n.title}${shownIn(s.n.rel)} (${day(s.n.mtime)})${s.lines.length ? `\n${s.lines.join('\n')}` : ''}`).join('\n')}${pool.length > most ? `\n…and ${pool.length - most} more.` : ''}${unseen}`;
       },
     },
     {
@@ -520,7 +541,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         const list = linkedNotes(todoId, { seePrivate: !!ctx?.seePrivate });
         log('notes_for', { notes: list.length });
         if (!list.length) return 'No note is linked to that to-do yet.';
-        return `${list.length} note${list.length === 1 ? '' : 's'} about that to-do:\n${list.slice(0, 20).map((n) => `- ${n.title}${path.dirname(n.rel) === '.' ? '' : ` (in ${path.dirname(n.rel)})`}`).join('\n')}${list.length > 20 ? `\n…and ${list.length - 20} more.` : ''}`;
+        return `${list.length} note${list.length === 1 ? '' : 's'} about that to-do:\n${list.slice(0, 20).map((n) => `- ${n.title}${shownIn(n.rel)}`).join('\n')}${list.length > 20 ? `\n…and ${list.length - 20} more.` : ''}`;
       },
     },
   ];
@@ -587,7 +608,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
   function save(note, was, next, title, how, remember = true) {
     const rel = relOf(note), version = keepVersion(rel, title, was);
     let done;
-    try { done = box.replace(rel, was, next); } catch (e) { if (e instanceof VaultRefused) throw new Error(e.message); throw e; }
+    try { done = box.replace(rel, was, next, { saved: true }); } catch (e) { if (e instanceof VaultRefused) throw new Error(e.message); throw e; } // round 5, T4 (Q5): anywhere, after his save
     if (!done) { log('note_edit', { answer: 'save', changed: false }); return 'The note changed since I showed the change, so nothing was saved.'; }
     if (remember) setEdits([...edits(), { rel, title, version, at: now() }]);
     log('note_edit', { answer: 'save', how, chars: next.length });
