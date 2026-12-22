@@ -198,7 +198,7 @@ P, Q, S and T, local Gemma 4 E4B. Baseline: step 1, `mini-runs/world` (245 of 26
 Step 2 touches Venice's route: `veniceroute.mjs`, and `lite.mjs`, which it runs through. Yours to run, from the
 repository root:
 
-`bash showcase/tauri/sidecar/bench/venice-all.sh 9b033d3 <the commit of this report>`
+`bash showcase/tauri/sidecar/bench/venice-all.sh 9b033d3 1da1f71`
 
 ## 5. Checks
 
