@@ -3643,7 +3643,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // The owner, 2026-11-28 21:26 (claims.mjs): a sentence saying a to-do or the calendar was changed, that Ladoa
     // stood down or that Mission Control is open waits until a tool in this request has done it; never done, it is
     // replaced by the app's own line when the request ends.
-    const claims = claimGateNow = createClaimGate({ emit: (t) => reply.push(t), titles: () => doneItems().map((i) => i.title), log: (kind, data) => logLine(kind, data), asked: text });
+    const claims = claimGateNow = createClaimGate({ emit: (t) => reply.push(t), titles: () => doneItems().map((i) => i.title), ids: () => doneItems().map((i) => i.id), log: (kind, data) => logLine(kind, data), asked: text }); // BROKEN M29: no to-do's code is said
     const toScreen = (raw) => { const t = echo.push(raw); claims.push(t); if (fresh) { lastReply = ''; fresh = false; } lastReply += t; };
     const heldBack = () => { const t = unText?.flush(); if (t) toScreen(t); };
     lastReply = ''; lastFailed = false; lastInput = null;

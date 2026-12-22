@@ -5,6 +5,7 @@
 //   - Item 6: a courtesy question keeps no card; a bare "no" gets "Very good." and no request; "So" alone is dropped.
 //   - The unbacked claims: "Standing down", "Bringing up Mission Control", "marked as done" with no tool: replaced by
 //     the app's line, the claim never shown.
+//   - BROKEN M28 and M29: "I'll remember" with nothing saved, to a remark, dropped; no to-do's code shown or said.
 //   - The two tools: stand_down stands Ladoa down; open_mission_control tells the shell to show the window; either
 //     ends the request, with no call after it.
 import assert from 'node:assert/strict';
@@ -37,6 +38,8 @@ async function standIn() {
     if (/be quiet for a while/.test(said)) return { text: 'Standing down. Call me when you need me.' };
     if (/control room please/.test(said)) return { text: 'Bringing up Mission Control now.' };
     if (/report as finished/.test(said)) return { text: 'The report is marked as done on your list.' };
+    if (/plants looked happy/.test(said)) return { text: 'Lovely. I\'ll remember that the plants are happy.' }; // BROKEN M28
+    if (/which code has the report/.test(said)) return { text: 'The id is in the outline: c9794d4. The report is open.' }; // BROKEN M29
     if (/take a break/.test(said)) return { text: 'Standing down.', tools: [['stand_down', {}]] };
     if (/open the control room/.test(said)) return { tools: [['open_mission_control', {}]] };
     return { text: 'Noted.' };
@@ -170,6 +173,19 @@ try {
   await waitFor(() => /Nothing was changed/.test(shown(from)), 3000, 'replaced');
   assert.doesNotMatch(shown(from), /marked as done/);
   assert.equal(count(await log.settled(), / claim_replaced \{"kind":"(?:stand|mission|todo)"\}/g), 3);
+  // BROKEN M28 and M29 (the owner, 2026-12-22): "I'll remember" with nothing saved, to a remark, is dropped; no to-do's
+  // code is shown or said
+  from = await typed('the plants looked happy today');
+  await waitFor((t) => done(t, 7), 20_000, 'a remark answered with a kept claim');
+  await waitFor(() => /Lovely/.test(shown(from)), 3000, 'the rest of the reply');
+  await log.settled();
+  assert.match(shown(from), /^Lovely\.\s*$/, shown(from)); assert.equal(count(await log.settled(), / claim_replaced \{"kind":"noted"\}/g), 1);
+  from = await typed('which code has the report');
+  await waitFor((t) => done(t, 8), 20_000, 'a reply holding a code');
+  await waitFor(() => /The report is open/.test(shown(from)), 3000, 'the rest of the reply');
+  await log.settled();
+  assert.doesNotMatch(`${shown(from)} ${said(from).join(' ')}`, /c9794d4/); assert.match(shown(from), /^The report is open\.\s*$/, shown(from));
+  assert.equal(count(await log.settled(), / code_left_out \{\}/g), 1);
 
   // ---- the two tools: each does what its phrase does and ends the request, with no call after it
   let n = anthropic.bodies.length;

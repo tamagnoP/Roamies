@@ -1,5 +1,5 @@
 // BROKEN M22 and M27 (the owner, 2026-12-22, replies step 2): no spoken line holds a to-do's code, a tool's name or
-// text written for the model.
+// text written for the model. BROKEN M29 (his yes after step 2): on Claude's route too, no line holds a to-do's code.
 //   M22: a new block's line on the local and Venice routes is the calendar's line for him (its say), never its text
 //        for the model ("…, and on the to-do list as c4e21d0").
 //   M27: an empty answer after a read is the read worded for him: no ids, no tool's name, no instructions to the model.
@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { createLocalRoute } from '../localroute.mjs';
 import { createVeniceRoute } from '../veniceroute.mjs';
 import { createLiteRunner, heardText, liteRequest, liteState } from '../lite.mjs';
+import { createClaimGate } from '../claims.mjs';
 import { settingsDefaults } from '../pi.mjs';
 import { NOW, NEW_ID, PLAN, TODOS, TODOS_L, standIns } from '../bench/world.mjs';
 import { startFakeLocal } from './fakelocal.mjs';
@@ -92,5 +93,28 @@ const blockTool = (name) => ({ execute: async (a, ctx) => { if (name === 'schedu
   });
   const out = await route.request('Put the kettle descaling on my calendar tomorrow from 9 to 10.', { id: 'qwen' });
   assert.equal(out.reply, SAY, 'Venice\'s route');
+}
+// ---- M29: Claude's route. A bracketed code goes; a sentence that still holds one is not said
+{
+  const claude = (reply, ids = ['k3f9', 'p2x7', 'c9794d4'], chunks = 0) => {
+    let out = '';
+    const g = createClaimGate({ emit: (t) => { out += t; }, titles: () => ['Budget review', 'Grant report draft'], ids: () => ids, asked: 'Drop the grant report draft, I am not doing it.' });
+    if (chunks) for (let i = 0; i < reply.length; i += chunks) g.push(reply.slice(i, i + chunks)); else g.push(reply);
+    g.end();
+    return out;
+  };
+  for (const [reply, heard] of [
+    ['The id is in the outline: c9794d4.\n\nNothing was changed.', 'Nothing was changed.'],
+    ['Budget review (k3f9) is due today.', 'Budget review is due today.'],
+    ['Budget review [k3f9] is due today. Grant report draft (id: p2x7) is due Friday.', 'Budget review is due today. Grant report draft is due Friday.'],
+    ['Your to-do k3f9 is due today. Anything else?', 'Anything else?'],
+    ['The new one is c4e21d0. It is due Friday.', 'It is due Friday.'],
+    ['Room B2 is free, and Thesis chapter 2 is open. segment.py ran at 10:00.', 'Room B2 is free, and Thesis chapter 2 is open. segment.py ran at 10:00.'],
+  ]) for (const n of [0, 3]) {
+    const got = claude(reply, undefined, n);
+    assert.equal(got.trim(), heard, `claude, "${reply}"${n ? ' in pieces' : ''}`);
+    for (const id of ['k3f9', 'p2x7', 'c9794d4', 'c4e21d0']) assert.doesNotMatch(got, new RegExp(`(?:^|[^\\w-])${id}(?![\\w-])`), `claude: no to-do's code in "${got}"`);
+    assert.doesNotMatch(got, /^\s/, `claude: nothing blank before the first words of "${got}"`);
+  }
 }
 console.log('spoken ok');

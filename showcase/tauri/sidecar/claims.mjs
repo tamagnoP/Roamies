@@ -195,7 +195,18 @@ export function claimOf(sentence, titles = [], { context = false } = {}) {
  *   push: text as it streams; tool: a tool's result in this request (ok: it didn't fail); flush: the end of a turn
  *   (a sentence still open goes on); end: the request ended normally: what is still held is replaced, one line a kind.
  */
-export function createClaimGate({ emit, titles = () => [], log = () => {}, asked = '' }) {
+// BROKEN M29 (the owner, 2026-12-22): no line he hears on Claude's route holds a to-do's code. A code in brackets goes
+// from its sentence; a sentence that still holds one is not said. ids(): the open to-dos' codes; beside them, any code
+// of the app's own shape ("c" and six hex digits, one a digit).
+const CODE_LIKE = String.raw`c(?=[0-9a-f]{0,5}[0-9])[0-9a-f]{6}`;
+const esc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A sentence without the to-dos' codes: '' when one is left in it outside brackets. */
+export function withoutIds(sentence, ids = []) {
+  const one = `(?:${[...ids.filter((id) => String(id ?? '').length >= 2).map(esc), CODE_LIKE].join('|')})`;
+  const t = String(sentence ?? '').replace(new RegExp(String.raw`\s*[(\[]\s*(?:(?:id|code)\s*:?\s*)?${one}\s*[)\]]`, 'g'), '');
+  return new RegExp(String.raw`(?<![\w-])${one}(?![\w-])`).test(t) ? '' : t;
+}
+export function createClaimGate({ emit, titles = () => [], log = () => {}, asked = '', ids = () => [] }) {
   let buf = '';
   const queue = []; // [{ text, kind }]: the sentences not yet gone on, in order; kind: an unbacked claim's, or null
   const done = new Set(); // the kinds confirmed in this request
@@ -212,7 +223,12 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
   const recount = !changeAsked && (() => { try { return asksEarlier(asked); } catch { return false; } })();
   /** What can go on goes, in order: everything up to the first claim nothing has backed yet. */
   const drain = () => { while (queue.length && (!queue[0].kind || done.has(queue[0].kind))) out(queue.shift().text); };
+  let blank = false; // a sentence was not said for its code: the blank lines after it go too, until words come
   function sentence(text) {
+    { let t = text; try { t = withoutIds(text, ids()); } catch { t = text; }
+      if (!t.trim() && text.trim()) { log('code_left_out', {}); blank = true; return; }
+      if (blank && !t.trim()) return;
+      blank = false; text = t; }
     let kind = null;
     try { const t = titles(); kind = claimOf(text, t, { context: about }); about ||= aboutList(text, t); } catch { kind = null; }
     if (kind && CHANGE_KINDS.has(kind) && !changeAsked && (recount || recounts(text))) { log('claim_left', { kind, why: recount ? 'asked about earlier' : 'recounts' }); kind = null; }
