@@ -12,7 +12,7 @@
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
-import { BLOCK_OR_DEADLINE, NOT_SAVED, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, newBlockTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOT_SAVED, readingForYes, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, newBlockTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
@@ -421,7 +421,7 @@ export async function liteRequest(o) {
   if (holder.learnt && c.length === 1 && c[0].ok && c[0].by === 'model' && c[0].shown && c[0].answer === 'yes' && c[0].name === holder.learnt.tool) out.learn = holder.learnt;
   return out;
 }
-async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [], named = null, fields = null, gateReads = null }) { // gateReads: round 4, A2a, the kinds gated on Venice's route (readsask.mjs gatedKinds); null on the local route // fields: what code holds of each to-do (item 2) // named: the one to-do code resolved, put in front of a reply that leaves it out (the owner, 2026-12-10, answer b) // persona: its name, which may come before "remind me" and the other frames
+async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [], named = null, fields = null, gateReads = null, afterClaim = 'code' }) { // afterClaim (BROKEN M13): 'code', 'both' (and a second model turn where code has no reading) or 'off' // gateReads: round 4, A2a, the kinds gated on Venice's route (readsask.mjs gatedKinds); null on the local route // fields: what code holds of each to-do (item 2) // named: the one to-do code resolved, put in front of a reply that leaves it out (the owner, 2026-12-10, answer b) // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history, note });
   // Venice's tools, proposed (2026-12-08), measured by the bench only (TOOLS=actions): more, tools with no arguments
   // that end the request as an action code does, as open naming Mission Control does. Nothing passes more in the app.
@@ -452,6 +452,8 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     messages.push({ role: 'assistant', content: null, tool_calls: [{ id: 'code_read_file', type: 'function', function: { name: 'read_file', arguments: JSON.stringify({ file: check.decided.file }) } }] }, { role: 'tool', tool_call_id: 'code_read_file', content: res.text });
     seeded = true;
   }
+  let retried = false;
+  turns: for (;;) { // BROKEN M13: one more model turn at most, after a claim with no tool run (afterClaim 'both')
   for (let step = 0; step <= maxSteps; step++) {
     const r = await chat(step === 0 && !seeded ? liteBody(model, [system], { transient_context: newest, ...withMore }) : liteBody(model, messages, withMore));
     out.usage.push(r.usage ?? null); out.noStreamRetries += r.noStreamRetries ?? 0;
@@ -535,8 +537,33 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
   // An empty answer after a read: the result itself, without its ids.
   const empty = !out.reply && lastRead;
   const f = check.finish(empty ? plainResult(lastRead) : out.reply);
+  // BROKEN M13 (the owner, 2026-12-22): a change asked, a claim and no change tool called: code's own reading shown
+  // for a yes first; where code has none, with afterClaim 'both', the model gets one more turn, told what happened.
+  if (f.replaced && f.changeClaimed && check.changeAsked && !out.calls.some((c) => check.changes(c.name)) && afterClaim !== 'off' && !retried) {
+    const reading = confirmChanges ? readingForYes(said, { items, now, ...hours, name: persona }) : null;
+    if (reading) {
+      out.afterClaim = 'code';
+      const res = await run(reading.tool, reading.args, () => ({ action: reading.action, places: reading.due ? { due: reading.due } : {} }), undefined, { confirm });
+      if (res.declined) {
+        out.calls.push({ name: reading.tool, args: reading.args, ok: false, by: 'code', shown: true, answer: res.declined });
+        out.shown = { tool: res.tool, args: res.args, question: res.question };
+        return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED);
+      }
+      out.calls.push({ name: reading.tool, args: reading.args, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : { shown: true, answer: 'yes' }) });
+      if (res.ask) return done('ask', res.ask);
+      if (res.ok) { check.result(reading.tool, res); return done('code', check.lines.join(' ')); }
+      return done('code', `That didn't work: ${String(res.text || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
+    }
+    if (afterClaim === 'both') {
+      retried = true; out.afterClaim = 'model';
+      messages.push({ role: 'assistant', content: out.reply || '' }, { role: 'user', content: `(From the app, not said by ${name}: no tool ran, so nothing was changed. Call the tool for what ${name} asked, or say in one short sentence that you can't.)` });
+      seeded = true; out.reply = '';
+      continue turns;
+    }
+  }
   if (f.replaced) { out.replaced = f.replaced; out.changeClaimed = !!f.changeClaimed; } // the owner, 2026-12-05: logged, never the words
   let final = f.reply;
   if (named && f.by === 'model' && !empty) { final = withName(f.reply, named); if (final !== f.reply) out.named = true; }
   return done(f.by === 'model' && empty ? 'empty' : f.by, final);
+  }
 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { WHICH_ONE, createMentions, nameNote, namedIn, referTo, thirdLevel, withName } from '../mentioned.mjs';
 import { liteMessage, liteRequest, liteState } from '../lite.mjs';
-import { NOTHING_CHANGED } from '../checks.mjs';
+import { CLAIM_QUESTION } from '../checks.mjs';
 import { createLocalRoute } from '../localroute.mjs';
 import { createVeniceRoute } from '../veniceroute.mjs';
 import { wordList } from '../hearing.mjs';
@@ -148,7 +148,7 @@ assert.deepEqual([LIMITS.mentionedMinutes.default, LIMITS.mentionedMinutes.min, 
   out = await ask('Grant report draft is not urgent.', 'Grant report draft');
   assert.deepEqual([out.reply, out.named], ['Grant report draft is not urgent.', undefined], 'named by the model: as it is');
   out = await ask("I've moved it to Friday.", 'Grant report draft');
-  assert.deepEqual([out.by, out.reply], ['replaced', NOTHING_CHANGED], 'a replaced reply: no name put in front');
+  assert.deepEqual([out.by, out.reply], ['replaced', CLAIM_QUESTION], 'a replaced reply: no name put in front (BROKEN M13: a question asked, the owner\'s line)');
   const lite = fs.readFileSync(new URL('../lite.mjs', import.meta.url), 'utf8');
   assert.match(lite, /if \(named && f\.by === 'model' && !empty\) \{ final = withName\(f\.reply, named\);/);
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');

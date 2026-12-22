@@ -5,7 +5,9 @@
 // side by side; each runs on Claude's route (claims.mjs, the gate) and the local route (checks.mjs, finish).
 import assert from 'node:assert/strict';
 import { CLAIM_LINES, createClaimGate, statesHowThingsAre } from '../claims.mjs';
-import { NOTHING_CHANGED, createRequestCheck } from '../checks.mjs';
+import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, NOTHING_CHANGED, createRequestCheck } from '../checks.mjs';
+/** What the local route says in place of a claim (BROKEN M13, the owner's lines of 2026-12-22). */
+export const LOCAL_LINES = [CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, NOTHING_CHANGED];
 
 const TITLES = ['Grant report draft', 'Budget review', 'Thesis chapter 2'];
 const ITEMS = TITLES.map((title, i) => ({ id: `t${i}`, title }));
@@ -29,7 +31,7 @@ function local(asked, reply, tools = []) {
 const kept = (route, asked, reply, tools) => assert.equal((route === 'claude' ? claude : local)(asked, reply, tools), reply.trim(), `${route} keeps, to "${asked}": ${reply}`);
 const replaced = (route, asked, reply, tools) => {
   const got = (route === 'claude' ? claude : local)(asked, reply, tools);
-  assert.ok(got.includes(route === 'claude' ? CLAIM_LINES.todo : NOTHING_CHANGED) && !got.includes(reply.trim()), `${route} replaces, to "${asked}": ${reply} → ${got}`);
+  assert.ok((route === 'claude' ? got.includes(CLAIM_LINES.todo) : LOCAL_LINES.some((l) => got.includes(l))) && !got.includes(reply.trim()), `${route} replaces, to "${asked}": ${reply} → ${got}`);
 };
 
 // ---- the state sentences: kept, to a request that asked for no change, no change tool called

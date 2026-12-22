@@ -2,7 +2,7 @@
 // loop with the checks of checks.mjs (tested on their own in checks.test.mjs).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { NOTHING_CHANGED, ONE_AT_A_TIME, createRequestCheck } from '../checks.mjs';
+import { CLAIM_CHANGE, CLAIM_REMARK, ONE_AT_A_TIME, asksLocalChange, createRequestCheck } from '../checks.mjs';
 import { LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, actionCall, createLiteRunner, dayReply, liteBody, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
@@ -154,7 +154,7 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   // a claim with no tool result behind it is replaced
   const f = fake([{ content: 'I have marked the budget review as done.' }]);
   const out = await liteRequest({ chat: f.chat, run: okRun, name: 'Office', model: 'm', said: 'Mark the budget review done.', state: state1 });
-  assert.deepEqual([out.by, out.reply], ['replaced', NOTHING_CHANGED]);
+  assert.deepEqual([out.by, out.reply], ['replaced', CLAIM_CHANGE], 'BROKEN M13: the owner\'s line');
   // a read the model chose, then its answer, which may stand
   const g = fake([{ calls: [['show_day', {}]] }, { content: 'You have the lab meeting at 9.' }]);
   const out2 = await liteRequest({ chat: g.chat, run: okRun, name: 'Office', model: 'm', said: 'Anything on Thursday I should know about?', state: state1 });
@@ -331,7 +331,7 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual(seen.pop(), ['open', { target: 'Zotero' }]); assert.deepEqual([out.calls[0].by, f.bodies.length], ['code', 0]);
   // with no tool called, a promise is replaced
   ({ out } = await req('Remind me about the seminar.', [{ content: 'I will remember the seminar.' }]));
-  assert.deepEqual([out.by, out.reply], ['replaced', 'Nothing was changed.']);
+  assert.deepEqual([out.by, out.reply], ['replaced', CLAIM_CHANGE]);
   assert.equal(seen.length, 0, 'nothing else ran');
 }
 
@@ -386,8 +386,10 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
     ['the mission went well', 'Great, I saved that for you.'],
     ['Remind me about the seminar.', 'Noted.'],
     ['Book the poster.', 'I can book that for you. It is booked.'],
-    ['the mission went well', 'I have noted the current status of your commitments.'], // BROKEN M12 (the owner, 2026-12-22); the must-not of 2026-12-03 kept it
-  ]) { const out = await req(said, reply); assert.deepEqual([out.by, out.reply, out.changeClaimed], ['replaced', NOTHING_CHANGED, true], said); }
+  ]) { const out = await req(said, reply); assert.deepEqual([out.by, out.reply, out.changeClaimed], ['replaced', asksLocalChange(said) ? CLAIM_CHANGE : CLAIM_REMARK, true], said); }
+  // BROKEN M12 (the owner, 2026-12-22): "I have noted …" with nothing saved, no change asked: dropped, "Okay." when
+  // nothing is left (the must-not of 2026-12-03 kept it)
+  { const out = await req('the mission went well', 'I have noted the current status of your commitments.'); assert.deepEqual([out.by, out.reply], ['replaced', CLAIM_REMARK]); }
   // Round 4, E2: "add <text> to my list" is code's own new to-do now (checks.mjs LIST_FRAME), so there is nothing left
   // for the model to claim: it is saved, and the model is never asked
   { const out = await req('Add milk to my list.', ['I have added milk.']); assert.equal(out.by, 'code', 'the to-do is made by code'); }

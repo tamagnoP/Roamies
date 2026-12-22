@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {
   bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion,
-  ACTION_OF, DECIDED, NOTHING_CHANGED, ONE_AT_A_TIME, PLACES, asksNewTodo, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle, newBlockTitle,
+  ACTION_OF, CLAIM_CHANGE, DECIDED, ONE_AT_A_TIME, PLACES, asksNewTodo, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle, newBlockTitle,
   oneChange, placeTimes, promised, readPlaces, readTimes, reminderByCode, reminderLine, startSaid, todoByCode, timesIn, titleIn, unconfirmed, updateLine, whenLine, whenSaid,
   appClaims, asksLocalChange, claimedNow, partIn,
 } from '../checks.mjs';
@@ -204,7 +204,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 }
 {
   const c = createRequestCheck({ said: 'Mark the budget review done.', now: NOW });
-  assert.deepEqual(c.finish('I have marked the budget review as done.'), { reply: NOTHING_CHANGED, by: 'replaced', replaced: 1, changeClaimed: true }, 'a claim with no result behind it');
+  assert.deepEqual(c.finish('I have marked the budget review as done.'), { reply: CLAIM_CHANGE, by: 'replaced', replaced: 1, changeClaimed: true }, 'a claim with no result behind it (BROKEN M13: the owner\'s line, 2026-12-22)');
   const d = createRequestCheck({ said: 'What is on Thursday?', now: NOW });
   assert.equal(d.result('show_day', { ok: true, text: 'Thursday: lab meeting' }), '', 'a read is no change');
   assert.deepEqual(d.finish('You have the lab meeting at 9.'), { reply: 'You have the lab meeting at 9.', by: 'model', replaced: 0 });
@@ -373,7 +373,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.deepEqual(promised('I have no way to do that here.'), [], 'a negative sentence promises nothing');
   assert.deepEqual(promised('Shall I put it on the calendar?'), []);
   const c = createRequestCheck({ said: 'Remind me at half past four to pick up the parcel.', now: NOW });
-  assert.deepEqual(c.finish('I will remember to pick up the parcel at half past four.'), { reply: NOTHING_CHANGED, by: 'replaced', replaced: 1, changeClaimed: true });
+  assert.deepEqual(c.finish('I will remember to pick up the parcel at half past four.'), { reply: CLAIM_CHANGE, by: 'replaced', replaced: 1, changeClaimed: true });
   const r = createRequestCheck({ said: 'What is on today?', now: NOW });
   r.result('show_day', { ok: true, text: 'Today: lab meeting' });
   assert.deepEqual(r.finish('You have the lab meeting; I\'ll keep an eye on it.').by, 'model', 'after a read, a promise is not checked: only claims are');

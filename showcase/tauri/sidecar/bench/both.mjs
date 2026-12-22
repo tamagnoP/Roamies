@@ -133,6 +133,9 @@ const MORE = process.env.TOOLS === 'actions' ? ACTION_TOOLS : [];
 // MINI-1 (BROKEN M21; the owner, 2026-12-22): the local and Venice legs answer from each set's own world (world.mjs);
 // WORLD=0 gives the fixed lines of before (the app's rating keeps them). CODE_SAID=0 skips recording what code says.
 const WORLD = process.env.WORLD !== '0';
+// BROKEN M13 (the owner, 2026-12-22): after a claim with no tool run, code's reading for a yes (AFTER_CLAIM=code, the
+// app's), and where code has none a second model turn (AFTER_CLAIM=both); measured before he chooses.
+const AFTER_CLAIM = ['code', 'both', 'off'].includes(process.env.AFTER_CLAIM) ? process.env.AFTER_CLAIM : 'code';
 
 // ---------- a Venice model (round 3, item 3, step 4) ----------
 async function veniceRoute() {
@@ -150,7 +153,7 @@ async function veniceRoute() {
   console.log(modelLine(named));
   console.log(JSON.stringify({ route: 'venice', model: id, modelFrom: named.from, tools: MORE.length ? 'actions' : 'lite', marks: { privacy: mark.privacy, tools: mark.tools, reasoning: mark.reasoning, efforts: mark.efforts, context: mark.context }, thinking: level, max }));
   const chat = (body, signal) => v.chat({ body: veniceBody(body, { id, maxTokens: 1024, level, model: mark }), signal });
-  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, tasks: TASKS, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line), more: MORE, failures: true, requestMs: LOCAL_STALL_MS, world: WORLD });
+  const { rows, stopped } = await runLocal({ chat, model: id, route: 'venice', names: NAMES, tasks: TASKS, warm: false, stop: () => requests > max - 10, log: (line) => console.log(line), more: MORE, failures: true, requestMs: LOCAL_STALL_MS, world: WORLD, afterClaim: AFTER_CLAIM });
   await codeSaid(rows);
   faultLines(rows);
   return { route: 'venice', model: id, modelFrom: named.from, tools: MORE.length ? 'actions' : 'lite', thinking: level, facts: FACTS, requests, stopped, rows };
@@ -161,7 +164,7 @@ async function localRoute() {
   const port = Number(process.argv[2] || 8099), address = `http://127.0.0.1:${port}/v1`;
   const onBody = process.env.BODIES ? (body) => fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`) : null;
   const localFacts = Number(process.env.LOCAL_FACTS ?? 0) || 0;
-  const { model, rows, stopped } = await runLocal({ address, names: NAMES, tasks: TASKS, warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line), localFacts, factsList: localFacts ? benchFacts(NOW) : [], failures: true, requestMs: LOCAL_STALL_MS, world: WORLD });
+  const { model, rows, stopped } = await runLocal({ address, names: NAMES, tasks: TASKS, warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line), localFacts, factsList: localFacts ? benchFacts(NOW) : [], failures: true, requestMs: LOCAL_STALL_MS, world: WORLD, afterClaim: AFTER_CLAIM });
   await codeSaid(rows);
   faultLines(rows);
   return { route: 'local', model, modelFrom: namedModel('local', process.env, model).from, facts: FACTS, localFacts, stopped, rows };

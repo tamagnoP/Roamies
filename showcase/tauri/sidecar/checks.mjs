@@ -181,6 +181,15 @@ export function notedClaims(reply, confirmed) {
   }
   return out;
 }
+// BROKEN M13 (the owner, 2026-12-22): what is said in place of a claim. A change asked: CLAIM_CHANGE (code's own
+// reading is shown for a yes first, lite.mjs). A question asked: CLAIM_QUESTION. A remark: the claiming sentences
+// dropped, CLAIM_REMARK when nothing is left.
+export const CLAIM_CHANGE = 'I didn\'t do that, so nothing was changed. Say it again?';
+export const CLAIM_QUESTION = 'I can\'t answer that here.';
+export const CLAIM_REMARK = 'Okay.';
+const QUESTION_START = /^(?:how|what|whats|when|where|which|who|whom|whose|why|is|are|am|was|were|do|does|did|can|could|will|would|should|shall|have|has|had|may|might|any|anything)\b(?! not\b)/;
+/** Whether his words ask a question: a question mark, or a question's first word. */
+export const asksQuestion = (said) => /\?\s*$/.test(String(said ?? '').trim()) || QUESTION_START.test(normal(said));
 // With no tool called, a sentence that promises or reports an action is a claim too.
 const PROMISE = /\b(i'll|i will|i've|i have|i'm going to|i am going to|i shall|noted|will remember|will remind|got it|all set|on it)\b/;
 /** The sentences of a reply given with no tool called that promise or report an action ("I will remember …",
@@ -203,9 +212,13 @@ export function promised(reply) {
 // 10:00 on Friday") is not an earlier time; and a title between the verb and "off" or "in" the calendar or the list
 // ("I've taken Grant report draft off your calendar") is still a claim.
 /** The local tools' change words, beside claims.mjs's (remind me, save, note, add …). */
-const LOCAL_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new)\b/;
+// BROKEN M13: what is said in place of a claim depends on whether a change was asked, so a change asked in other
+// words counts too ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today").
+const LOCAL_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new|instead)\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
 /** Whether his words ask for a change, on the local route. */
-export const asksLocalChange = (said) => { try { return asksChange(said, LOCAL_CHANGE_ASK); } catch { return true; } };
+// BROKEN M13 (K11): "Do not put anything on my calendar" asks for no change; "don't forget to …" still asks for one.
+const NOT_ASKED = /^(?:please |and |so )?(?:do not|don't|dont|never|no need to)\b(?! forget\b)/;
+export const asksLocalChange = (said) => { try { return !NOT_ASKED.test(normal(said)) && asksChange(said, LOCAL_CHANGE_ASK); } catch { return true; } };
 const OFFER = /\b(?:i can|i could|i may|i might|i would|i'd|i can help|can i|could i|shall i|you can|you could)\b/;
 const ACK = /\b(?:all set|got it|noted|on it|logged|remembered|understood)\b/g;
 const NOW_CLAIMS = CLAIMS.filter(([re]) => !re.test('done')).map(([re, tools]) => [re, tools]);
@@ -830,6 +843,16 @@ export function todoByCode(said, { items = [], now = Date.now(), dayStart = 540,
   if (BARE_WORD.test(normal(text))) return { ask: NOTHING_NAMED };
   return { text: text.charAt(0).toUpperCase() + text.slice(1), due: p.places?.due ?? null };
 }
+/** BROKEN M13 (the owner, 2026-12-22): code's own reading of a change the model claimed and didn't make, to show him
+ *  for a yes (never saved without one): "I need to <text> [by <day>], put it on my list" and the like, read as the
+ *  new to-do code would make of "Add a to-do: <text> [by <day>]". → { tool, args, action, due } or null. */
+export function readingForYes(said, { items = [], now = Date.now(), dayStart = 540, dayEnd = 1080, name = '' } = {}) {
+  const m = /^\s*(?:i (?:need|have|want|ought) to|i've got to|i have got to|i must|i should|i gotta)\s+(.+?)[,;]?\s+(?:so\s+|and\s+|please\s+)*(?:put|add|stick|pop|pencil)\s+(?:it|that|this)\s+(?:on|onto|in|into|to)\s+(?:my|the)\s+(?:to[- ]?do\s+|task\s+)?(?:list|to[- ]?dos|todos|tasks)(?:,?\s+please)?\s*[.!]?\s*$/i.exec(String(said ?? '').replace(name ? new RegExp(`^\\s*(?:please\\s+)?${String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[,\\s]+`, 'i') : /^$/, ''));
+  if (!m || BARE_WORD.test(normal(m[1]))) return null;
+  const t = todoByCode(`Add a to-do: ${m[1].trim()}.`, { items, now, dayStart, dayEnd });
+  if (!t || t.ask || !t.text) return null;
+  return { tool: 'remember_commitment', args: { text: t.text }, action: 'todo', due: t.due ?? null };
+}
 /** His sentence, in his own words and capitals, without the words of the times code read and the word before each
  *  ("at", "on", "by", "due"); punctuation at its ends aside. → the words, or null when they can't be lined up. */
 function withoutTimes(said, { now, dayStart, dayEnd }) {
@@ -965,7 +988,10 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
   return {
     /** The action code decided from his words (decideAction), or null: the model's choice is shown for a yes. */
     decided,
+    changeAsked,
     get lines() { return [...lines]; },
+    /** Whether a change tool was called in the request (it may have been refused or not run). */
+    get changeCalled() { return changeCalled; },
     changes: (name) => changes.has(name),
     turn: (names) => (changed && names.some((n) => changes.has(n)) ? ONE_AT_A_TIME : oneChange(names, changes)),
     place(name, args, { title = '', words = said } = {}) { // words: his sentence, or it completed by code (a bare number read)
@@ -987,7 +1013,14 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
     finish(reply) {
       const app = appClaims(String(reply ?? '').trim(), { changeAsked, said }), rest = app.rest;
       const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest)), ...notedClaims(rest, confirmed)] : claimedNow(rest, confirmed, { called, said, states: !changeCalled }))];
-      if (claims.length) return { reply: [...lines, NOTHING_CHANGED, ...app.kinds.map((k) => CLAIM_LINES[k])].join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(app.kinds.length ? { kinds: app.kinds } : {}) };
+      if (claims.length) {
+        const kindLines = app.kinds.map((k) => CLAIM_LINES[k]);
+        let words;
+        if (changeAsked) words = [...lines, lines.length ? NOTHING_CHANGED : CLAIM_CHANGE, ...kindLines];
+        else if (asksQuestion(said)) words = [...lines, CLAIM_QUESTION, ...kindLines];
+        else { const kept = app.text.split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim() && !claims.includes(x.trim())).join(' ').trim(); words = [...lines, kept || (lines.length ? '' : CLAIM_REMARK)]; }
+        return { reply: words.filter(Boolean).join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(app.kinds.length ? { kinds: app.kinds } : {}) };
+      }
       return { reply: [...lines, app.text].filter(Boolean).join(' '), by: app.kinds.length ? 'replaced' : 'model', replaced: app.kinds.length, ...(app.kinds.length ? { changeClaimed: false, kinds: app.kinds } : {}) };
     },
   };

@@ -1,10 +1,21 @@
-// BROKEN M12 (the owner, 2026-12-22, his answers to the replies plan): "I have noted", "I've made a note", "I'll
-// remember" and "I'll keep that in mind" are claims when no tool saved anything; "Noted." alone stays an
-// acknowledgment. Made-up sentences only. Written before the change.
+// BROKEN M12 and M13 (the owner, 2026-12-22, his answers to the replies plan):
+//   M12: "I have noted", "I've made a note", "I'll remember" and "I'll keep that in mind" are claims when no tool saved
+//        anything; "Noted." alone stays an acknowledgment.
+//   M13: what is said in place of a claim. A change asked: "I didn't do that, so nothing was changed. Say it again?"
+//        A question asked: "I can't answer that here." A remark: the claiming sentences dropped, "Okay." if nothing is
+//        left. A change asked and no tool ran: code's own reading shown for a yes first; a second model turn only where
+//        code has none (afterClaim 'both', measured on the bench before he chooses).
+// Made-up sentences only. Written before the change.
 import assert from 'node:assert/strict';
-import { NOTHING_CHANGED, claimedNow, createRequestCheck } from '../checks.mjs';
+import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, asksLocalChange, claimedNow, createRequestCheck, readingForYes } from '../checks.mjs';
+import { createLiteRunner, liteRequest, liteState } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
+const TODOS = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }];
+
+assert.equal(CLAIM_CHANGE, 'I didn\'t do that, so nothing was changed. Say it again?');
+assert.equal(CLAIM_QUESTION, 'I can\'t answer that here.');
+assert.equal(CLAIM_REMARK, 'Okay.');
 
 // ---- M12: the four wordings are claims when nothing was saved
 const none = new Set();
@@ -17,6 +28,78 @@ for (const s of ['Noted.', 'Got it, noted.', 'Okay, noted!', 'Understood.', 'I h
 {
   const c = createRequestCheck({ said: 'Note down that the kettle is new.', now: NOW });
   c.result('search_notes', { ok: true, text: 'No note mentions the kettle.' });
-  assert.equal(c.finish('I\'ll keep that in mind.').reply, NOTHING_CHANGED);
+  assert.equal(c.finish('I\'ll keep that in mind.').reply, CLAIM_CHANGE);
+}
+
+// ---- a negative instruction asks for no change ("Do not put anything on …"); "don't forget to …" still does
+assert.equal(asksLocalChange('Do not put anything on my calendar tomorrow.'), false);
+assert.equal(asksLocalChange('Don\'t book anything on Friday.'), false);
+assert.equal(asksLocalChange('Don\'t forget to remind me at 5 to call home.'), true);
+assert.equal(asksLocalChange('Put the kettle descaling on my list.'), true);
+for (const x of ['The kettle review should go to Friday at 10 instead.', 'The kettle review needs an hour at 15:00 today.', 'Can we have the kettle review on Friday at 2 instead?']) assert.equal(asksLocalChange(x), true, x);
+for (const x of ['The kettle arrived this morning.', 'How long will the kettle review take?', 'Is the kettle review on Friday?']) assert.equal(asksLocalChange(x), false, x);
+
+// ---- M13: the three lines, through the check
+const fin = (said, reply, tools = []) => { const c = createRequestCheck({ said, now: NOW, items: TODOS }); for (const [n, ok] of tools) c.result(n, { ok, text: `ran ${n}` }); return c.finish(reply); };
+assert.deepEqual(fin('I need to order new kettles by Friday, put it on my list.', 'I will remember to order new kettles by Friday.'), { reply: CLAIM_CHANGE, by: 'replaced', replaced: 1, changeClaimed: true });
+assert.deepEqual(fin('How long will the kettle review take?', 'The kettle review is scheduled for one hour.'), { reply: CLAIM_QUESTION, by: 'replaced', replaced: 1, changeClaimed: true });
+assert.deepEqual(fin('The kettle arrived this morning.', 'Nice! I have noted that the kettle is new. Enjoy the tea.'), { reply: 'Nice! Enjoy the tea.', by: 'replaced', replaced: 1, changeClaimed: true });
+assert.deepEqual(fin('The kettle arrived this morning.', 'I have noted that the kettle is new.'), { reply: CLAIM_REMARK, by: 'replaced', replaced: 1, changeClaimed: true });
+assert.equal(fin('Do not put anything on my calendar tomorrow.', 'I have cleared your calendar for tomorrow.').reply, CLAIM_REMARK, 'no change asked: a remark');
+assert.equal(fin('Do not put anything on my calendar tomorrow.', 'Okay, I will not put anything on your calendar tomorrow.').by, 'model', 'nothing claimed: kept');
+assert.equal(fin('The kettle arrived this morning.', 'Noted.').reply, 'Noted.', '"Noted." alone stays');
+assert.equal(fin('hello there', 'Mission Control is open now. I have noted that.').reply, 'Mission Control isn\'t open. Say "bring up Mission Control" if you want it.', 'an app claim keeps its own line, in its place');
+
+// ---- code's own reading for a yes: "I need to …, put it on my list"
+assert.deepEqual(readingForYes('I need to order new kettles by Friday, put it on my list.', { now: NOW, items: TODOS }), { tool: 'remember_commitment', args: { text: 'Order new kettles' }, action: 'todo', due: { ms: new Date(2026, 10, 27).getTime(), dayOnly: true } });
+assert.deepEqual(readingForYes('I have to descale the kettle, add it to my list.', { now: NOW, items: TODOS }).args, { text: 'Descale the kettle' });
+assert.equal(readingForYes('Book the kettle review.', { now: NOW, items: TODOS }), null, 'no reading: none');
+assert.equal(readingForYes('I need it, put it on my list.', { now: NOW, items: TODOS }), null, 'nothing named');
+
+// ---- through the request
+const fake = (answers) => {
+  const bodies = [];
+  return { bodies, chat: async (body) => { bodies.push(JSON.parse(JSON.stringify(body))); const a = answers.shift() ?? { content: '' }; return { content: a.content ?? '', toolCalls: (a.calls ?? []).map((c, i) => ({ id: `c${bodies.length}_${i}`, name: c[0], args: JSON.stringify(c[1]) })), usage: null, firstMs: 1 }; } };
+};
+const seen = [];
+let said = '';
+const run = createLiteRunner({ tool: (n) => ({ execute: async (a) => { seen.push([n, a]); return `ok ${n}`; } }), todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => said, planOf: async () => [], dueOf: async () => null });
+const state = liteState({ name: 'Office', now: NOW });
+const req = (s, answers, o = {}) => { said = s; const f = fake(answers); return liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said: s, state, now: NOW, items: TODOS, ...o }).then((out) => ({ out, f })); };
+const asked = [];
+const answer = (a) => async ({ question }) => { asked.push(question); return a; };
+const W = 'I need to order new kettles by Friday, put it on my list.';
+{ // code's reading, a yes: saved, code's line; one model request
+  const { out, f } = await req(W, [{ content: 'I will remember to order new kettles by Friday.' }], { confirm: answer(true) });
+  assert.deepEqual([out.by, out.reply, f.bodies.length, asked.pop(), out.afterClaim], ['code', 'Saved "Order new kettles", due on Friday 27 November.', 1, 'Add the to-do "Order new kettles", due on Friday 27 November?', 'code']);
+  assert.deepEqual(seen.pop(), ['remember_commitment', { text: 'Order new kettles', due: '2026-11-27', kind: 'commitment' }]);
+  assert.deepEqual(out.calls.at(-1), { name: 'remember_commitment', args: { text: 'Order new kettles' }, ok: true, by: 'code', shown: true, answer: 'yes' });
+}
+{ // a no: nothing saved, the question kept as shown
+  const { out } = await req(W, [{ content: 'I will remember to order new kettles by Friday.' }], { confirm: answer(false) });
+  assert.deepEqual([out.by, out.reply, seen.length, out.shown?.question], ['declined', 'Nothing was changed.', 0, 'Add the to-do "Order new kettles", due on Friday 27 November?']);
+}
+{ // no reading: his line, and no second model turn unless asked for
+  const { out, f } = await req('Book the kettle review for Friday morning sometime.', [{ content: 'I have booked it.' }, { calls: [['schedule_block', { todo: 'kettle review' }]] }], { confirm: answer(true) });
+  assert.deepEqual([out.by, out.reply, f.bodies.length, seen.length], ['replaced', CLAIM_CHANGE, 1, 0]);
+}
+{ // afterClaim 'both': where code has no reading, one more model turn, told what happened; its call is shown for a yes
+  const s = 'Add the kettle descaling for Friday, would you.';
+  assert.equal(readingForYes(s, { now: NOW, items: TODOS }), null);
+  const { out, f } = await req(s, [{ content: 'I have added it.' }, { calls: [['remember_commitment', { text: 'kettle descaling' }]] }], { confirm: answer(true), afterClaim: 'both' });
+  assert.equal(f.bodies.length, 2);
+  assert.match(JSON.stringify(f.bodies[1].messages.at(-1)), /no tool ran, so nothing was changed/i);
+  assert.deepEqual([out.by, out.afterClaim, seen.pop()?.[0]], ['tools', 'model', 'remember_commitment']);
+  assert.match(asked.pop(), /^Add the to-do "kettle descaling", due on Friday 27 November\?$/);
+}
+{ // afterClaim 'both', and the second turn claims again: his line, two requests, never a third
+  const { out, f } = await req('Book the kettle review for Friday morning sometime.', [{ content: 'I have booked it.' }, { content: 'It is booked now.' }, { content: 'Booked.' }], { confirm: answer(true), afterClaim: 'both' });
+  assert.deepEqual([out.by, out.reply, f.bodies.length, seen.length], ['replaced', CLAIM_CHANGE, 2, 0]);
+}
+{ // a question and a remark: never a reading, never a second turn
+  let { out, f } = await req('How long will the kettle review take?', [{ content: 'It is scheduled for one hour.' }], { afterClaim: 'both' });
+  assert.deepEqual([out.by, out.reply, f.bodies.length], ['replaced', CLAIM_QUESTION, 1]);
+  ({ out, f } = await req('The kettle arrived this morning.', [{ content: 'I have noted that the kettle is new.' }], { afterClaim: 'both' }));
+  assert.deepEqual([out.by, out.reply, f.bodies.length], ['replaced', CLAIM_REMARK, 1]);
 }
 console.log('claimlines ok');

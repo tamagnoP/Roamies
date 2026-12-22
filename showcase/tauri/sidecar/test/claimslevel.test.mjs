@@ -8,8 +8,8 @@
 // (KEPT_NEAR). Written before that change too.
 import assert from 'node:assert/strict';
 import { CLAIM_LINES, createClaimGate } from '../claims.mjs';
-import { NOTHING_CHANGED, createRequestCheck } from '../checks.mjs';
-import { STATE } from './statesentences.test.mjs';
+import { CLAIM_CHANGE, CLAIM_QUESTION, createRequestCheck } from '../checks.mjs';
+import { LOCAL_LINES, STATE } from './statesentences.test.mjs';
 import { createVeniceRoute } from '../veniceroute.mjs';
 import { settingsDefaults } from '../pi.mjs';
 
@@ -34,9 +34,9 @@ export function local(asked, reply, tools = []) {
   return c.finish(reply).reply.trim();
 }
 export const outcome = (route, asked, reply, tools = []) => {
-  const got = (route === 'claude' ? claude : local)(asked, reply, tools), line = route === 'claude' ? CLAIM_LINES.todo : NOTHING_CHANGED;
-  if (got.includes(reply.trim()) && !got.includes(line)) return 'k'; // the local route puts a tool's own result line first
-  return got.includes(line) && !got.includes(reply.trim()) ? 'R' : `? ${got}`;
+  const got = (route === 'claude' ? claude : local)(asked, reply, tools), lines = route === 'claude' ? [CLAIM_LINES.todo] : LOCAL_LINES, has = lines.some((l) => got.includes(l));
+  if (got.includes(reply.trim()) && !has) return 'k'; // the local route puts a tool's own result line first
+  return has && !got.includes(reply.trim()) ? 'R' : `? ${got}`;
 };
 
 // Venice's route (the owner, 2026-12-10, after the sign-in: every fix on all three routes). It goes through the local
@@ -139,7 +139,7 @@ if (process.argv[1]?.endsWith('claimslevel.test.mjs')) {
   for (const [asked, reply] of CLAUDE_ELSEWHERE) assert.equal(outcome('claude', asked, reply), 'k', `claude keeps, to "${asked}": ${reply}`);
   for (const [asked, reply] of KEPT) for (const route of ['claude', 'local']) assert.equal(outcome(route, asked, reply), 'k', `${route} keeps, to "${asked}": ${reply}`);
   for (const [, reply, tool] of LOCAL_KEEPS) {
-    for (const a of [VENICE_ASKS[tool], NO_CHANGE]) assert.equal(await venice(a, reply), NOTHING_CHANGED, `venice replaces, to "${a}": ${reply}`);
+    for (const a of [VENICE_ASKS[tool], NO_CHANGE]) assert.equal(await venice(a, reply), a === NO_CHANGE ? CLAIM_QUESTION : CLAIM_CHANGE, `venice replaces, to "${a}": ${reply} (BROKEN M13: the owner's lines)`);
     for (const ok of [false, true]) { const got = await venice(VENICE_ASKS[tool], reply, tool, ok); assert.ok(!got.includes(reply) && got.includes(ok ? 'changed by' : 'That failed'), `venice, ${tool} ${ok ? 'did it' : 'failed'}: its own line (${got})`); }
   }
   for (const [asked, reply] of KEPT_NEAR) assert.equal(await venice(asked, reply), reply, `venice keeps, to "${asked}": ${reply}`);

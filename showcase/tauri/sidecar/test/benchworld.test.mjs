@@ -126,8 +126,9 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
 // ---- 5. the bench wires it: both.mjs gives the world to the local and Venice legs, records code's lines, and prints the faults
 {
   const both = fs.readFileSync(new URL('../bench/both.mjs', import.meta.url), 'utf8');
-  assert.equal(both.match(/world: WORLD \}\);\n {2}await codeSaid\(rows\);\n {2}faultLines\(rows\);/g)?.length, 2, 'the local and Venice legs');
+  assert.equal(both.match(/world: WORLD, afterClaim: AFTER_CLAIM \}\);\n {2}await codeSaid\(rows\);\n {2}faultLines\(rows\);/g)?.length, 2, 'the local and Venice legs');
   assert.match(both, /const WORLD = process\.env\.WORLD !== '0';/);
+  assert.match(both, /const AFTER_CLAIM = \['code', 'both', 'off'\]\.includes\(process\.env\.AFTER_CLAIM\) \? process\.env\.AFTER_CLAIM : 'code';/, 'BROKEN M13: the app\'s way by default, the second model turn on asking');
   assert.match(both, /TOTAL \$\{ROUTE\}: [^\n]*\$\{faultLine\(result\.rows\)\}/, 'the total line');
   assert.match(both, /SET \$\{set\} claude: [^\n]*\$\{faultLine\(rows\.filter\(\(x\) => x\.set === set\)\)\}/, 'Claude\'s set lines');
   assert.match(both, /const h = makeHome\(set, model\.port, sp\.port, false\), S = startSide\(h\);/, 'code\'s lines are recorded on a dry sidecar, never signed in');
