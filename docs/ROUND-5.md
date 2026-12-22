@@ -76,7 +76,7 @@ Stop: owner's yes for the page, then chat reviews first.
 
 ### T4. The compact install
 
-Status: ongoing (2026-12-21): the build started (`df1609b`, `978276b`, the parts that need no guarantee change); the guarantee sentences wait for the owner's yes. Plan accepted (2026-12-20), his answers Q1 to Q18 in the report. Report: [reports/round-5/T4.md](reports/round-5/T4.md).
+Status: ongoing (2026-12-21): built and measured (`df1609b`, `978276b`, `80364ec`, `427165e`, `3022c83`; BROKEN 44 `421f460`); guarantee 1's sentence (it names GitHub) and guarantee 2's list of folders wait for the owner's yes, and the setup doesn't make the Python environment until then. Plan accepted (2026-12-20), his answers Q1 to Q18 in the report. Report: [reports/round-5/T4.md](reports/round-5/T4.md).
 
 1. **One package and one setup step.** The built app plus a setup script. The script makes the root folder from nothing and asks before every download.
 2. **What a clean install creates:** the settings files with their defaults; a vault for notes, ready to open in Obsidian; the memory, in its own folder apart from the notes; the conversations, the records and the state; pi's workspace. Propose first, for the chat's review: the vault's layout from the start (the day's notes, projects, task pages, free notes); how the part that is his, and never written to, is kept apart from the part Ladoa writes; and whether one or two ready-made Obsidian views (Bases) are placed in the vault. Every note written from then on has the header of round 4.
