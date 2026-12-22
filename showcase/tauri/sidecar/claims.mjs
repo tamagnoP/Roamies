@@ -126,6 +126,11 @@ export function keptClaimOf(sentence) {
   if (!s || /\?\s*$/.test(raw) || NOT.test(s) || NOT_KEPT.test(s)) return null;
   return KEPT_SAID.test(s) ? 'noted' : DONE_SAID.test(s) ? 'doneSaid' : null;
 }
+/** The local tools' change words, beside CHANGE_ASK (remind me, save, note, add …); BROKEN M13: a change asked in other
+ *  words counts too ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today"). */
+export const MORE_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new|instead)\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
+const KEPT_KINDS = new Set(['noted', 'doneSaid']);
+const KEPT_LINES = { change: CLAIM_CHANGE, rule: CLAIM_RULE, question: CLAIM_QUESTION, remark: '' };
 /** Which line takes a claim's place, from his words: 'change', 'rule', 'question' or 'remark'. more: more change words. */
 export function claimLineFor(said, more = null) {
   if (asksChangeIn(said, more)) return 'change';
@@ -212,6 +217,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
     try { const t = titles(); kind = claimOf(text, t, { context: about }); about ||= aboutList(text, t); } catch { kind = null; }
     if (kind && CHANGE_KINDS.has(kind) && !changeAsked && (recount || recounts(text))) { log('claim_left', { kind, why: recount ? 'asked about earlier' : 'recounts' }); kind = null; }
     if (kind === 'todo' && !changeAsked && !changeCalled && statesHowThingsAre(text)) { log('claim_left', { kind, why: 'how things are' }); kind = null; }
+    if (!kind) { try { kind = keptClaimOf(text); } catch { kind = null; } } // BROKEN M28: "I'll remember", "I've logged it" …
     queue.push({ text, kind });
     drain();
   }
@@ -231,6 +237,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
     if (CONFIRMS.todo.has(name)) changeCalled = true;
     if (!ok) return;
     for (const [kind, set] of Object.entries(CONFIRMS)) if (set.has(name)) done.add(kind);
+    for (const [kind, set] of Object.entries(KEPT_BY)) if (set.has(name)) done.add(kind);
     drain();
   }
   function flush() { const t = buf; buf = ''; if (t) sentence(t); }
@@ -238,14 +245,26 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
   function end() {
     flush();
     const kinds = [];
+    // BROKEN M28 (the owner, 2026-12-22): a kept claim nothing backed gives way to his line for what he said, once; to
+    // a remark it is only dropped ("Okay." when nothing else is said); beside another claim's line, it is dropped.
+    const other = queue.some((q) => q.kind && !KEPT_KINDS.has(q.kind) && !done.has(q.kind));
+    let keptLine = null, dropped = false;
     while (queue.length) {
       const q = queue.shift();
       if (!q.kind || done.has(q.kind)) { out(q.text); continue; }
+      if (KEPT_KINDS.has(q.kind)) {
+        if (!kinds.includes(q.kind)) { kinds.push(q.kind); log('claim_replaced', { kind: q.kind }); }
+        keptLine ??= other ? '' : KEPT_LINES[claimLineFor(asked, MORE_CHANGE_ASK)];
+        if (keptLine) { out(`${said && !/\s$/.test(lastOut) ? ' ' : ''}${keptLine}${/\n$/.test(q.text) ? '\n' : ''}`); gap = !/\n$/.test(q.text); keptLine = ''; }
+        dropped = true;
+        continue;
+      }
       if (kinds.includes(q.kind)) continue;
       kinds.push(q.kind);
       log('claim_replaced', { kind: q.kind });
       out(`${said && !/\s$/.test(lastOut) ? ' ' : ''}${CLAIM_LINES[q.kind]}${/\n$/.test(q.text) ? '\n' : ''}`); gap = !/\n$/.test(q.text);
     }
+    if (dropped && !said) out(CLAIM_REMARK);
     return kinds;
   }
   return { push, tool, flush, end, held: () => queue.filter((q) => q.kind && !done.has(q.kind)).map((q) => q.kind) };

@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksChange, asksChangeIn, asksEarlier, asksQuestion, claimOf, forbidsChange as forbidsLocal, KEPT_BY, keptClaimOf, namesEarlier, saysNow, statesHowThingsAre } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksChange, asksChangeIn, asksEarlier, asksQuestion, claimOf, forbidsChange as forbidsLocal, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, saysNow, statesHowThingsAre } from './claims.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
@@ -208,7 +208,7 @@ export function promised(reply) {
 /** The local tools' change words, beside claims.mjs's (remind me, save, note, add …). */
 // BROKEN M13: what is said in place of a claim depends on whether a change was asked, so a change asked in other
 // words counts too ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today").
-const LOCAL_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new|instead)\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
+const LOCAL_CHANGE_ASK = MORE_CHANGE_ASK; // claims.mjs: Claude's route chooses its line with the same words (BROKEN M28)
 /** Whether his words ask for a change, on the local route. */
 // BROKEN M13 (K11): "Do not put anything on my calendar" asks for no change; "don't forget to …" still asks for one.
 // The owner, 2026-12-22 (follow-up 3): clause by clause (claims.mjs asksChangeIn).
