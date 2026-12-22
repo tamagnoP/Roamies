@@ -420,7 +420,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
   const out = { reply: '', by: 'model', calls: [], noStreamRetries: 0, usage: [], firstMs: null };
   const check = createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
   const place = (n, a, o) => check.place(n, a, o);
-  let lastRead = '', seeded = false;
+  let lastRead = '', seeded = false, failedChange = ''; // failedChange: the last change the tool refused (round 5, T4)
   const done = (by, reply) => { out.by = by; out.reply = reply; return out; };
   // Round 2, item 6: what code does alone, with no model call (codeRequest).
   const coded = await codeRequest({ said, run, now, hours, items, persona, blocked, hasDue, confirm, check, fields });
@@ -514,6 +514,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
       }
       out.calls.push({ name: callName, args: callArgs, ok: !!res.ok, by, ...(d ? { model: { name: c.name, args } } : {}), ...(ask ? { shown: true, answer: 'yes' } : {}) });
       check.result(callName, res);
+      if (!res.ok && check.changes(callName)) failedChange = String(res.text || 'it failed');
       if (!(res.ok && check.changes(callName))) { again = true; if (res.ok) lastRead = res.text; }
       messages.push({ role: 'tool', tool_call_id: c.id, content: res.text || (res.ok ? 'Done.' : 'Failed.') });
     }
@@ -526,6 +527,8 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
   const empty = !out.reply && lastRead;
   const f = check.finish(empty ? plainResult(lastRead) : out.reply);
   if (f.replaced) { out.replaced = f.replaced; out.changeClaimed = !!f.changeClaimed; } // the owner, 2026-12-05: logged, never the words
+  // Round 5, T4: a change the tool refused, and nothing from the model after it: the refusal, in code's words
+  if (!f.reply && failedChange) return done('code', /^Nothing was (?:saved|changed)\b/.test(failedChange) ? failedChange : `That didn't work: ${failedChange.replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
   let final = f.reply;
   if (named && f.by === 'model' && !empty) { final = withName(f.reply, named); if (final !== f.reply) out.named = true; }
   return done(f.by === 'model' && empty ? 'empty' : f.by, final);
