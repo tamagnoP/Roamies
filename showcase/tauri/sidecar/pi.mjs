@@ -16,7 +16,7 @@
 // between listed projects, after a yes; that choice is kept beside it, in state.json.
 // While pi is working, Ladoa's other tools are refused (gateTools): it can talk, keep the to-do list, or stop pi.
 import { BARE_NO_LINE, BARE_NO_PHRASES, CLOSING_PHRASES, DISMISS_PHRASES, FILLER_ONLY_WORDS, FILLER_WORDS, MOVE_WORDS, NEW_WORDS, NO_WORDS, SECOND_WORDS, THAT_WORDS, UNCLEAR_LINE, UNCLEAR_OTHER, Unanswered, YES_WORDS, firstButton, heardLine, heardShape, isFillerOnly, only, plain, spokenAnswer, unfilled } from './answers.mjs';
-import { WAKE_BEFORE_BRIEFING_MINUTES, voiceNames, voiceProblem } from './kokorovoice.mjs'; // feature 24: shown in the reference files; the owner, 2026-11-29: a blend of two voices
+import { TESTED_VOICE, WAKE_BEFORE_BRIEFING_MINUTES, voiceNames, voiceProblem } from './kokorovoice.mjs'; // feature 24: shown in the reference files; the owner, 2026-11-29: a blend of two voices
 import { MEASURE_SECONDS, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // feature 24, fix 6: shown in the reference files
 import { CHFLAGS, EXTENSION, PS, PS_ARGS, RECORD, START_SLACK, endedNotice, offNotice, prepareLeftovers } from './leftovers.mjs'; // feature 24
 import { COMING_DAYS, DROP_WORDS, KEEP_DAYS, LEAVE_WORDS, REVIEW_PHRASES } from './daily.mjs';
@@ -439,10 +439,10 @@ export const FILE_CONTENTS = ['ask', 'free'];
 export const VOICE_ENGINES = ['kokoro', 'system'];
 const text = (max) => (v) => typeof v === 'string' && !!v.trim() && v.length <= max && !/[\0\n\r]/.test(v);
 /** The parts of "kokoro". python: the Python that has mlx_audio (used only if it is a full path to a program that
- *  exists); model: its name as downloaded, or a folder; voice: one that ships with the model; lang: the model's
+ *  exists, with the versions tested, TESTED_VOICE; "" by default, round 5, T4); model: its name as downloaded, or a folder; voice: one that ships with the model; lang: the model's
  *  language letter; speed: 1 is the voice's own pace. */
 export const KOKORO = {
-  python: { default: '/opt/homebrew/anaconda3/envs/localai/bin/python', ok: text(1000) },
+  python: { default: '', ok: (v) => v === '' || text(1000)(v) }, // round 5, T4 (Q13): off until the setup or he names one
   model: { default: 'mlx-community/Kokoro-82M-bf16', ok: (v) => text(300)(v) && (/^[\w.-]+\/[\w.-]+$/.test(v) || v.startsWith('/') || v.startsWith('~/')) },
   // One voice, or two of one language joined by a comma, blended equally (the owner, 2026-11-29); why: the plain line.
   voice: { default: 'bm_george', ok: (v) => !voiceProblem(v), why: voiceProblem },
@@ -1683,7 +1683,7 @@ export function codeReference() {
   return {
     refusedWhenWrong: { settings: [...PROTECTING, 'limits (when it isn\'t an object)', 'an entry on the masking list that would leave a word unmasked (while masking is on)'], what: 'a wrong value in one of these is treated like a file that can\'t be read: every request gets one line saying which setting and what it should be, and nothing else, until it is fixed; a wrong value in any other setting gets a notice and its default' },
     limitRanges: Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, { min: v.min, max: v.max, ...(v.whole ? { wholeNumber: true } : {}), ...(v.zero ? { zero: v.zero } : {}) }])),
-    kokoroRanges: { python: 'a full path to a program that exists; started directly, never through a shell', model: 'a name as downloaded ("owner/name"), or a folder', voice: 'a voice that ships with the model, such as bm_george, or two of one language joined by a comma, blended equally, such as "bm_george,bm_daniel"', lang: 'one letter', speed: { min: KOKORO.speed.min, max: KOKORO.speed.max }, cacheMB: { min: KOKORO.cacheMB.min, max: KOKORO.cacheMB.max, wholeNumber: true, zero: 'MLX keeps no freed memory for reuse' }, memoryMB: { min: KOKORO.memoryMB.min, max: KOKORO.memoryMB.max, wholeNumber: true }, memory: 'read when the helper starts', sleepAfterMinutes: { min: KOKORO.sleepAfterMinutes.min, max: KOKORO.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps', wakes: `on the talk key, an answer window, a spoken request, and ${WAKE_BEFORE_BRIEFING_MINUTES} minutes before a briefing; meanwhile the Mac's voice speaks` } },
+    kokoroRanges: { python: '"" (off: the macOS voice speaks), or a full path to a program that exists, with the versions tested (pythonTested); started directly, never through a shell', pythonTested: { ...TESTED_VOICE }, model: 'a name as downloaded ("owner/name"), or a folder', voice: 'a voice that ships with the model, such as bm_george, or two of one language joined by a comma, blended equally, such as "bm_george,bm_daniel"', lang: 'one letter', speed: { min: KOKORO.speed.min, max: KOKORO.speed.max }, cacheMB: { min: KOKORO.cacheMB.min, max: KOKORO.cacheMB.max, wholeNumber: true, zero: 'MLX keeps no freed memory for reuse' }, memoryMB: { min: KOKORO.memoryMB.min, max: KOKORO.memoryMB.max, wholeNumber: true }, memory: 'read when the helper starts', sleepAfterMinutes: { min: KOKORO.sleepAfterMinutes.min, max: KOKORO.sleepAfterMinutes.max, wholeNumber: true, zero: 'it never sleeps', wakes: `on the talk key, an answer window, a spoken request, and ${WAKE_BEFORE_BRIEFING_MINUTES} minutes before a briefing; meanwhile the Mac's voice speaks` } },
     personaRanges: { name: 'up to 40 characters', address: 'up to 30 letters, or "" for none', manner: 'up to 200 characters', humour: 'up to 100 characters', maxSentences: { min: PERSONA.maxSentences.min, max: PERSONA.maxSentences.max, wholeNumber: true }, beats: 'one to forty short lines', addressEverySeconds: { min: PERSONA.addressEverySeconds.min, max: PERSONA.addressEverySeconds.max, wholeNumber: true, zero: 'the form of address is used every time' }, rule: 'the persona changes how Ladoa speaks and nothing about what it may do' },
     voiceEngines: [...VOICE_ENGINES],
     // Feature 21: the orb's design, fixed in the app (orb.js, which test/orb.test.mjs checks against this); only its
