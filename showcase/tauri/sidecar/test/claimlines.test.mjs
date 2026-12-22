@@ -7,7 +7,7 @@
 //        code has none (afterClaim 'both', measured on the bench before he chooses).
 // Made-up sentences only. Written before the change.
 import assert from 'node:assert/strict';
-import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, asksLocalChange, claimedNow, createRequestCheck, readingForYes } from '../checks.mjs';
+import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksLocalChange, forbidsChange, claimedNow, createRequestCheck, readingForYes } from '../checks.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
@@ -16,6 +16,7 @@ const TODOS = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Gra
 assert.equal(CLAIM_CHANGE, 'I didn\'t do that, so nothing was changed. Say it again?');
 assert.equal(CLAIM_QUESTION, 'I can\'t answer that here.');
 assert.equal(CLAIM_REMARK, 'Okay.');
+assert.equal(CLAIM_RULE, 'I can\'t keep a rule like that. Nothing was changed.');
 
 // ---- M12: the four wordings are claims when nothing was saved
 const none = new Set();
@@ -48,7 +49,15 @@ assert.deepEqual(fin('I need to order new kettles by Friday, put it on my list.'
 assert.deepEqual(fin('How long will the kettle review take?', 'The kettle review is scheduled for one hour.'), { reply: CLAIM_QUESTION, by: 'replaced', replaced: 1, changeClaimed: true });
 assert.deepEqual(fin('The kettle arrived this morning.', 'Nice! I have noted that the kettle is new. Enjoy the tea.'), { reply: 'Nice! Enjoy the tea.', by: 'replaced', replaced: 1, changeClaimed: true });
 assert.deepEqual(fin('The kettle arrived this morning.', 'I have noted that the kettle is new.'), { reply: CLAIM_REMARK, by: 'replaced', replaced: 1, changeClaimed: true });
-assert.equal(fin('Do not put anything on my calendar tomorrow.', 'I have cleared your calendar for tomorrow.').reply, CLAIM_REMARK, 'no change asked: a remark');
+// the owner, 2026-12-22 (follow-up 4): an instruction not to do something is no remark: "Okay." would promise a rule
+// the app can't keep
+assert.equal(fin('Do not put anything on my calendar tomorrow.', 'I have cleared your calendar for tomorrow.').reply, CLAIM_RULE, 'an instruction not to: the rule line');
+assert.equal(fin('Don\'t tag anything for now.', 'I have noted the current status of your to-dos.').reply, CLAIM_RULE);
+assert.equal(fin('No need to remind me about the kettle.', 'Sure, I\'ll keep that in mind.').reply, CLAIM_RULE);
+for (const x of ['Do not put anything on my calendar tomorrow.', 'Don\'t book anything on Friday.', 'Never schedule meetings before 10.', 'Please don\'t tag anything for now.']) assert.equal(forbidsChange(x), true, x);
+for (const x of ['The kettle arrived this morning.', 'Don\'t worry, the kettle is fine.', 'Never been better.', 'Don\'t you think the kettle is loud?', 'Never mind.', 'Never mind the budget review, drop it.', 'Don\'t let me forget the ethics form, put it on my list.', 'Don\'t remind me about the plants any more.']) assert.equal(forbidsChange(x), false, x);
+assert.equal(fin('Don\'t worry, the kettle is fine.', 'I have noted that the kettle is fine.').reply, CLAIM_REMARK, 'a plain remark keeps "Okay."');
+assert.equal(fin('Never been better.', 'I\'ll remember that.').reply, CLAIM_REMARK);
 assert.equal(fin('Do not put anything on my calendar tomorrow.', 'Okay, I will not put anything on your calendar tomorrow.').by, 'model', 'nothing claimed: kept');
 assert.equal(fin('The kettle arrived this morning.', 'Noted.').reply, 'Noted.', '"Noted." alone stays');
 assert.equal(fin('hello there', 'Mission Control is open now. I have noted that.').reply, 'Mission Control isn\'t open. Say "bring up Mission Control" if you want it.', 'an app claim keeps its own line, in its place');

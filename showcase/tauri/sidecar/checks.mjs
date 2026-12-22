@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_LINES, asksChange, asksChangeIn, asksEarlier, claimOf, namesEarlier, saysNow, statesHowThingsAre } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksChange, asksChangeIn, asksEarlier, asksQuestion, claimOf, forbidsChange as forbidsLocal, namesEarlier, saysNow, statesHowThingsAre } from './claims.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
@@ -181,15 +181,8 @@ export function notedClaims(reply, confirmed) {
   }
   return out;
 }
-// BROKEN M13 (the owner, 2026-12-22): what is said in place of a claim. A change asked: CLAIM_CHANGE (code's own
-// reading is shown for a yes first, lite.mjs). A question asked: CLAIM_QUESTION. A remark: the claiming sentences
-// dropped, CLAIM_REMARK when nothing is left.
-export const CLAIM_CHANGE = 'I didn\'t do that, so nothing was changed. Say it again?';
-export const CLAIM_QUESTION = 'I can\'t answer that here.';
-export const CLAIM_REMARK = 'Okay.';
-const QUESTION_START = /^(?:how|what|whats|when|where|which|who|whom|whose|why|is|are|am|was|were|do|does|did|can|could|will|would|should|shall|have|has|had|may|might|any|anything)\b(?! not\b)/;
-/** Whether his words ask a question: a question mark, or a question's first word. */
-export const asksQuestion = (said) => /\?\s*$/.test(String(said ?? '').trim()) || QUESTION_START.test(normal(said));
+// BROKEN M13 and follow-up 4: the lines said in place of a claim, and which one (claims.mjs, for every route).
+export { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksQuestion };
 // With no tool called, a sentence that promises or reports an action is a claim too.
 const PROMISE = /\b(i'll|i will|i've|i have|i'm going to|i am going to|i shall|noted|will remember|will remind|got it|all set|on it)\b/;
 /** The sentences of a reply given with no tool called that promise or report an action ("I will remember …",
@@ -219,6 +212,8 @@ const LOCAL_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|creat
 // BROKEN M13 (K11): "Do not put anything on my calendar" asks for no change; "don't forget to …" still asks for one.
 // The owner, 2026-12-22 (follow-up 3): clause by clause (claims.mjs asksChangeIn).
 export const asksLocalChange = (said) => { try { return asksChangeIn(said, LOCAL_CHANGE_ASK); } catch { return true; } };
+/** Whether his words tell the app not to do something, on the local route (follow-up 4). */
+export const forbidsChange = (said) => { try { return forbidsLocal(said, LOCAL_CHANGE_ASK); } catch { return false; } };
 const OFFER = /\b(?:i can|i could|i may|i might|i would|i'd|i can help|can i|could i|shall i|you can|you could)\b/;
 const ACK = /\b(?:all set|got it|noted|on it|logged|remembered|understood)\b/g;
 const NOW_CLAIMS = CLAIMS.filter(([re]) => !re.test('done')).map(([re, tools]) => [re, tools]);
@@ -1036,6 +1031,7 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
         const kindLines = app.kinds.map((k) => CLAIM_LINES[k]);
         let words;
         if (changeAsked) words = [...lines, lines.length ? NOTHING_CHANGED : CLAIM_CHANGE, ...kindLines];
+        else if (forbidsChange(said)) words = [...lines, CLAIM_RULE, ...kindLines];
         else if (asksQuestion(said)) words = [...lines, CLAIM_QUESTION, ...kindLines];
         else { const kept = app.text.split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim() && !claims.includes(x.trim())).join(' ').trim(); words = [...lines, kept || (lines.length ? '' : CLAIM_REMARK)]; }
         return { reply: words.filter(Boolean).join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(app.kinds.length ? { kinds: app.kinds } : {}) };

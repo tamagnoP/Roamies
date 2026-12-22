@@ -5,9 +5,9 @@
 // side by side; each runs on Claude's route (claims.mjs, the gate) and the local route (checks.mjs, finish).
 import assert from 'node:assert/strict';
 import { CLAIM_LINES, createClaimGate, statesHowThingsAre } from '../claims.mjs';
-import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, NOTHING_CHANGED, createRequestCheck } from '../checks.mjs';
+import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, NOTHING_CHANGED, createRequestCheck } from '../checks.mjs';
 /** What the local route says in place of a claim (BROKEN M13, the owner's lines of 2026-12-22). */
-export const LOCAL_LINES = [CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, NOTHING_CHANGED];
+export const LOCAL_LINES = [CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, NOTHING_CHANGED];
 
 const TITLES = ['Grant report draft', 'Budget review', 'Thesis chapter 2'];
 const ITEMS = TITLES.map((title, i) => ({ id: `t${i}`, title }));

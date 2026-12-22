@@ -76,7 +76,7 @@ export function asksChange(asked, more = null) { const s = words(asked); return 
 // before it ("Never mind the budget review, drop it."). A clause that tells the app not to do something asks for none
 // ("Do not put anything on my calendar"), except "don't (let me) forget" and "never mind"; stopping a reminder is a
 // change ("Stop reminding me about the plants.", "Don't remind me about the plants any more.").
-const NEG_START = /^(?:(?:please|and|so|but|just|oh|ok|okay)\s+)*(?:do not|dont|never|no need to)\b/;
+const NEG_START = /^(?:(?:please|and|so|but|just|oh|ok|okay)\s+)*(?:do not|dont|never|no need to)\b(?! (?:you|i|we|been|ever|worry)\b)/;
 const NOT_NEG = /^(?:(?:please|and|so|but|just|oh|ok|okay)\s+)*(?:(?:do not|dont) (?:let (?:me|us) )?forget|never mind)\b/;
 const STOP_CHANGE = /\b(?:stop|quit) (?:reminding|nudging|pinging) me\b|\bno more reminders\b|\b(?:do not|dont) (?:remind|nudge|ping) me\b.*\b(?:any ?more|again|any longer)\b|\bno longer (?:remind|nudge) me\b/;
 const CLAUSE_SPLIT = /[,;:.!?]+|\s(?:and then|then|but|and)\s/;
@@ -90,6 +90,29 @@ export function asksChangeIn(said, more = null) {
   if (ABOUT_ASK.test(s) && !POLITE_ASK.test(s)) return false;
   if (STOP_CHANGE.test(s)) return true;
   return clausesOf(said).some((c) => !forbids(c) && (CHANGE_ASK.test(c) || !!more?.test(c)) && (POLITE_ASK.test(c) || !ABOUT_ASK.test(c)));
+}
+/** The owner, 2026-12-22 (follow-up 4): whether his words tell the app not to do something ("Do not put anything on my
+ *  calendar tomorrow."), with no clause asking for a change and no question. */
+export function forbidsChange(said, more = null) {
+  if (/\?\s*$/.test(String(said ?? '').trim())) return false;
+  return !asksChangeIn(said, more) && clausesOf(said).some(forbids);
+}
+// BROKEN M13 (the owner, 2026-12-22): what is said in place of a claim. A change asked: CLAIM_CHANGE (code's own
+// reading is shown for a yes first, lite.mjs). A question asked: CLAIM_QUESTION. A remark: the claiming sentences
+// dropped, CLAIM_REMARK when nothing is left. Follow-up 4: an instruction not to do something: CLAIM_RULE ("Okay."
+// would promise a rule the app can't keep). On every route (BROKEN M28).
+export const CLAIM_CHANGE = 'I didn\'t do that, so nothing was changed. Say it again?';
+export const CLAIM_QUESTION = 'I can\'t answer that here.';
+export const CLAIM_REMARK = 'Okay.';
+export const CLAIM_RULE = 'I can\'t keep a rule like that. Nothing was changed.';
+const QUESTION_START = /^(?:how|what|whats|when|where|which|who|whom|whose|why|is|are|am|was|were|do|does|did|can|could|will|would|should|shall|have|has|had|may|might|any|anything)\b(?! not\b)/;
+/** Whether his words ask a question: a question mark, or a question's first word. */
+export const asksQuestion = (said) => /\?\s*$/.test(String(said ?? '').trim()) || QUESTION_START.test(words(said));
+/** Which line takes a claim's place, from his words: 'change', 'rule', 'question' or 'remark'. more: more change words. */
+export function claimLineFor(said, more = null) {
+  if (asksChangeIn(said, more)) return 'change';
+  if (forbidsChange(said, more)) return 'rule';
+  return asksQuestion(said) ? 'question' : 'remark';
 }
 /** Whether his words ask about yesterday or an earlier request ("what did you just do?"). */
 export const asksEarlier = (asked) => EARLIER_ASK.test(words(asked));
