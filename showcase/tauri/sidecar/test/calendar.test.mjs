@@ -487,8 +487,10 @@ assert.match(out, /16:00 to 16:45 \(moved from where it was\)/, 'the length it h
 assert.deepEqual(writes(mark).map((w) => [w.method, w.path, w.body]), [['PATCH', `/tasks/${linkOf(third).task}`, { dueWithTime: at(23, 16) }]]);
 // a title that is something new: a to-do first (kind commitment), its task, then its block
 mark = app.log.length; const before = list.length;
-out = await T('schedule_block').execute({ title: 'Review Ines\'s draft @home', date: '2026-11-23', start: '22:00', minutes: 30 });
+let heardSay = ''; // BROKEN M22: the line for him reaches a route that runs the tool itself (onSay), without the id
+out = await T('schedule_block').execute({ title: 'Review Ines\'s draft @home', date: '2026-11-23', start: '22:00', minutes: 30 }, { onSay: (l) => { heardSay = l; } });
 const review = list.at(-1);
+assert.equal(heardSay, '"Review Ines\'s draft @home" is on the calendar Monday 23 November, 22:00 to 22:30.');
 assert.equal(list.length, before + 1); assert.deepEqual([review.text, review.kind, review.status], ['Review Ines\'s draft @home', 'commitment', 'open'], 'every block has a to-do behind it');
 assert.match(out, new RegExp(`22:00 to 22:30, and on the to-do list as ${review.id}\\.$`), 'outside the working day is fine for a block they dictate');
 assert.deepEqual(writes(mark).map((w) => [w.method, w.body]), [['POST', { title: 'Review Ines\'s draft @home', isIgnoreShortSyntax: true }], ['PATCH', { dueWithTime: at(23, 22), timeEstimate: 30 * M }]]);

@@ -1,12 +1,18 @@
-// BROKEN M27 (the owner, 2026-12-22, replies step 2): no spoken line holds a to-do's code, a tool's name or text
-// written for the model.
+// BROKEN M22 and M27 (the owner, 2026-12-22, replies step 2): no spoken line holds a to-do's code, a tool's name or
+// text written for the model.
+//   M22: a new block's line on the local and Venice routes is the calendar's line for him (its say), never its text
+//        for the model ("…, and on the to-do list as c4e21d0").
 //   M27: an empty answer after a read is the read worded for him: no ids, no tool's name, no instructions to the model.
 // Every read and change the local route can make runs here against the sets' own made-up world (bench/world.mjs, worded
 // as the app's tools word theirs), with the model giving no words of its own after a read.
 // Made-up sentences only. Written before the change.
 import assert from 'node:assert/strict';
+import { createLocalRoute } from '../localroute.mjs';
+import { createVeniceRoute } from '../veniceroute.mjs';
 import { createLiteRunner, heardText, liteRequest, liteState } from '../lite.mjs';
+import { settingsDefaults } from '../pi.mjs';
 import { NOW, NEW_ID, PLAN, TODOS, TODOS_L, standIns } from '../bench/world.mjs';
+import { startFakeLocal } from './fakelocal.mjs';
 
 const IDS = [...new Set([...TODOS, ...TODOS_L].map((t) => t.id)), NEW_ID, 'c12', 'x1'];
 const TOOL_NAME = /\b[a-z]+_[a-z_]+\b/;
@@ -53,6 +59,7 @@ for (const set of ['A', 'L', 'U']) {
     ['Where would the loader file be?', [['find_files', { name: 'loader' }]]],
     ['Where would the kettle file be?', [['find_files', { name: 'kettle' }]]],
     ['Anything in today\'s note?', [['read_daily', {}]]],
+    ['Put the poster printing on my calendar tomorrow from 9 to 10.', [['schedule_block', { todo: 'poster printing' }]]],
     ['Book an hour for the budget review tomorrow at 11.', [['schedule_block', { todo: 'budget review' }]]],
     ['Move the grant report draft block to 5 pm.', [['move_block', { todo: 'grant report draft' }]]],
     ['Move the thesis chapter block to Friday at 10.', [['move_block', { todo: 'thesis chapter' }]]],
@@ -64,4 +71,26 @@ for (const set of ['A', 'L', 'U']) {
   }
 }
 
+// ---- M22 on the real routes: the calendar's line for him, never its text for the model
+const SAY = '"Kettle descaling" is on the calendar Thursday 26 November, 09:00 to 10:00.';
+const TEXT = `"Kettle descaling" is on the calendar Thursday 26 November, 09:00 to 10:00, and on the to-do list as ${NEW_ID}.`;
+const blockTool = (name) => ({ execute: async (a, ctx) => { if (name === 'schedule_block') { ctx?.onSay?.(SAY); return TEXT; } return `done ${name}`; } });
+{
+  const fake = await startFakeLocal();
+  const d = settingsDefaults('/tmp/x'), s = { ...d, calendar: { ...d.calendar, dayStart: 540, dayEnd: 1080 }, local: { ...d.local, address: fake.address } };
+  const route = createLocalRoute({ settings: () => s, userName: 'Office', tool: blockTool, todos: () => [], blocks: () => ({}), confirm: async () => true, now: () => NOW });
+  fake.answers.push({ calls: [['schedule_block', { todo: 'kettle descaling' }]] });
+  const out = await route.request('Put the kettle descaling on my calendar tomorrow from 9 to 10.');
+  assert.equal(out.reply, SAY, 'the local route');
+  await fake.close();
+}
+{
+  let n = 0;
+  const route = createVeniceRoute({
+    venice: { check: async () => null, markOf: () => ({ privacy: 'private', tools: true }), chat: async () => (n++ === 0 ? { content: '', toolCalls: [{ id: 'c1', name: 'schedule_block', args: JSON.stringify({ todo: 'kettle descaling' }) }], usage: null } : { content: '', toolCalls: [], usage: null }) },
+    settings: () => settingsDefaults('/tmp/x'), todos: () => [], blocks: () => ({}), now: () => NOW, confirm: async () => true, tool: blockTool,
+  });
+  const out = await route.request('Put the kettle descaling on my calendar tomorrow from 9 to 10.', { id: 'qwen' });
+  assert.equal(out.reply, SAY, 'Venice\'s route');
+}
 console.log('spoken ok');

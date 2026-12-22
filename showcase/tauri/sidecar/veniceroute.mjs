@@ -12,7 +12,7 @@
 //   - A ledger line per model call, provider "venice", with its tokens, its swaps and the level it thought at.
 import { stallWatch } from './agentstream.mjs';
 import { dayFrom } from './calendar.mjs';
-import { createLiteRunner, liteRequest, liteState } from './lite.mjs';
+import { createLiteRunner, heardText, liteRequest, liteState } from './lite.mjs';
 import { liteFacts } from './localroute.mjs';
 import { gatedKinds } from './readsask.mjs'; // round 4, A2a: the reads his words must ask for
 import { LINES, thoughtAt, veniceBody } from './venice.mjs';
@@ -69,7 +69,8 @@ export function createVeniceRoute({ venice, settings, userName = 'the user', too
     // No seePrivate: the tools leave private items out, as they do for Claude; what they give back is hidden again. A
     // file's text: the local route's smaller part (local: limits.localFileChars), the less sent the better.
     const call = (name) => { const t = tool(name); return t ? { execute: async (a, ctx) => hideResult(await paused(() => t.execute(a, { ...ctx, signal, local: true, heard: said, turn, count }))) } : null; };
-    const blockLine = (name) => async (a) => { const text = hide(String(await paused(() => tool(name).execute(a, { signal })) ?? '')); return { text, say: plain(text) }; };
+    // BROKEN M22: the calendar's line for him (onSay), never its text for the model ("…, and on the to-do list as c12").
+    const blockLine = (name) => async (a) => { let said = ''; const text = hide(String(await paused(() => tool(name).execute(a, { signal, onSay: (l) => { said = String(l ?? ''); } })) ?? '')); return { text, say: said ? hide(said) : heardText(text) || plain(text) }; };
     const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => hide(await readDaily()), now, said: () => said, planOf, dueOf, choose: choose ? (q) => paused(() => choose(q)) : null });
     const hours = { dayStart: s.calendar.dayStart, dayEnd: s.calendar.dayEnd };
     const t0 = now();

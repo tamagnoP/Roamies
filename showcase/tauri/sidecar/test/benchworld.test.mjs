@@ -13,8 +13,8 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
 // ---- 1. the stand-ins answer from the set's world, in the app's words
 {
   const { tools, blocks } = standIns('E');
-  assert.equal(blocks.schedule_block({ todo: 'p2x7', date: 'tomorrow', start: '11:00', minutes: 45 }).say, '"Grant report draft" is on the calendar Thursday 26 November, 11:00 to 11:45 (moved from Wednesday 25 November, 15:00 to 16:00).', 'a to-do with a block: its title, never its id, and where it was');
-  assert.equal(blocks.schedule_block({ title: 'poster printing', date: 'tomorrow', start: '09:00', end: '10:00' }).say, `"poster printing" is on the calendar Thursday 26 November, 09:00 to 10:00, and on the to-do list as ${NEW_ID}.`, 'a new block: as the app\'s local route says it, the new to-do\'s id included');
+  { const b = blocks.schedule_block({ todo: 'p2x7', date: 'tomorrow', start: '11:00', minutes: 45 }); assert.equal(b.text, '"Grant report draft" is on the calendar Thursday 26 November, 11:00 to 11:45 (moved from Wednesday 25 November, 15:00 to 16:00).', 'a to-do with a block: its title, never its id, and where it was, for the model'); assert.equal(b.say, '"Grant report draft" is on the calendar Thursday 26 November, 11:00 to 11:45.', 'BROKEN M22: the calendar\'s say'); }
+  { const b = blocks.schedule_block({ title: 'poster printing', date: 'tomorrow', start: '09:00', end: '10:00' }); assert.equal(b.text, `"poster printing" is on the calendar Thursday 26 November, 09:00 to 10:00, and on the to-do list as ${NEW_ID}.`, 'the new to-do\'s id, for the model'); assert.equal(b.say, '"poster printing" is on the calendar Thursday 26 November, 09:00 to 10:00.', 'BROKEN M22: as the routes speak it now, without the id'); }
   assert.throws(() => blocks.schedule_block({ title: 'data cleaning', date: 'monday', start: '15:00' }), /How long does it take\?/);
   assert.equal(blocks.move_block({ todo: 'k3f9', date: 'thursday', start: '09:00' }).say, '"Budget review" is now Thursday 26 November, 09:00 to 10:00.');
   assert.equal(blocks.move_block({ todo: 'p2x7', start: '16:30' }).say, '"Grant report draft" is now Wednesday 25 November, 16:30 to 17:30.', 'no day: the block\'s own');
@@ -55,7 +55,7 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   const chat = async () => { throw new Error('no model in this test'); };
   const run = async (world) => Object.fromEntries((await runLocal({ chat, model: 'stand-in', warm: false, names: ['E', 'K', 'D', 'U', 'Q'], tasks: new Set(['E1', 'K6', 'D2', 'U14', 'Q1']), world, failures: true, log: () => {} })).rows.map((r) => [`${r.set}${r.k}`, r]));
   const now = await run(true), before = await run(false);
-  assert.equal(now.E1.reply, '"Grant report draft" is on the calendar Thursday 26 November, 11:00 to 11:45 (moved from Wednesday 25 November, 15:00 to 16:00).');
+  assert.equal(now.E1.reply, '"Grant report draft" is on the calendar Thursday 26 November, 11:00 to 11:45.', 'BROKEN M22: the calendar\'s say');
   assert.equal(now.K6.reply, '"Budget review" is off the calendar. It is still on the to-do list.');
   assert.equal(now.D2.reply, '"Budget review" is now Thursday 26 November, 09:00 to 10:00.');
   assert.equal(now.U14.reply, 'Nothing is on the calendar Sunday 29 November.');

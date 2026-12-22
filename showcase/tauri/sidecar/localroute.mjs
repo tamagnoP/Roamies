@@ -13,7 +13,7 @@ import { chat as chatOnce, localAddress, probe } from './local.mjs';
 import { stallWatch } from './agentstream.mjs';
 import { LOCAL_STALL_LINE, LOCAL_STALL_MS } from './watchdog.mjs';
 import { withoutThinking } from './think.mjs'; // MINI-1, M3
-import { createLiteRunner, liteRequest, liteState } from './lite.mjs';
+import { createLiteRunner, heardText, liteRequest, liteState } from './lite.mjs';
 import { liveCalls, liveCheck, modelLabel } from './localserver.mjs';
 import { dayFrom } from './calendar.mjs';
 
@@ -89,7 +89,8 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     const count = (kind, chars) => { if (kind === 'file' || kind === 'note') { texts[`${kind}Texts`]++; texts[`${kind}Chars`] += Math.max(0, Math.round(chars) || 0); } };
     const taken = () => { const t = { ...texts }; for (const k of Object.keys(texts)) texts[k] = 0; return t; };
     const call = (name) => { const t = tool(name); return t ? { execute: (a, ctx) => paused(() => t.execute(a, { ...ctx, signal, seePrivate: true, local: true, heard: said, turn, count })) } : null; };
-    const blockLine = (name) => async (a) => { const text = String(await paused(() => tool(name).execute(a, { signal, seePrivate: true })) ?? ''); return { text, say: plain(text) }; };
+    // BROKEN M22: the calendar's line for him (onSay), never its text for the model ("…, and on the to-do list as c12").
+    const blockLine = (name) => async (a) => { let said = ''; const text = String(await paused(() => tool(name).execute(a, { signal, seePrivate: true, onSay: (l) => { said = String(l ?? ''); } })) ?? ''); return { text, say: said || heardText(text) || plain(text) }; };
     const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily, now, said: () => said, planOf, dueOf, choose: choose ? (q) => paused(() => choose(q)) : null }); // the owner, 2026-12-05: a bare number
     const hours = { dayStart: s.calendar.dayStart, dayEnd: s.calendar.dayEnd };
     const t0 = now();

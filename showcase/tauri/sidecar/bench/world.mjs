@@ -55,7 +55,7 @@ const nameWords = (t) => sameName(t).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().spl
 const DAY_HOW = 'date is "today", "tomorrow", a weekday or YYYY-MM-DD.';
 
 /** The stand-in tools of one set: { tools: { name: (args) => text }, blocks: { schedule_block, move_block: (args) =>
- *  { text, say } } }, as the local route's runner takes them (localroute.mjs: say is the text without its [ids]). */
+ *  { text, say } } }, as the local route's runner takes them (localroute.mjs: say is the calendar's line for him). */
 export function standIns(set) {
   const items = todosFor(set), plan = planFor(set), days = ['U', 'V'].includes(set) ? DAYS_U : { 25: plan };
   const todo = (id) => { const t = items.find((x) => x.id === id); if (!t) throw new Error(`No to-do with id ${id}.`); return t; };
@@ -63,7 +63,6 @@ export function standIns(set) {
   const dayOf = (date) => { const d = dayFrom(String(date ?? ''), NOW); if (!d) throw new Error(DAY_HOW); return d; };
   const startOf = (d, start) => { const c = clock(start); if (c === null) throw new Error('start is a time, HH:MM.'); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, c).getTime(); };
   const lengthOf = (a) => (Number.isFinite(a.minutes) ? a.minutes : a.start && a.end ? minutesBetween(a.start, a.end) : null);
-  const plain = (t) => t.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim();
 
   const schedule = (a) => {
     const known = a.todo ? todo(a.todo) : null, name = known ? known.title : String(a.title ?? a.todo ?? '').trim().slice(0, 200).trim();
@@ -71,7 +70,7 @@ export function standIns(set) {
     if (!length) throw new Error(known ? `How long does ${quote(name)} take? Ask, then give minutes.` : 'How long does it take? Ask, then give minutes.');
     const start = startOf(dayOf(a.date), a.start), where = `${quote(name)} is on the calendar ${dayWords(start)}, ${span({ start, minutes: length })}`;
     const text = `${where}${had ? ` (moved from ${slot(had)})` : ''}${known ? '' : `, and on the to-do list as ${NEW_ID}`}.`;
-    return { text, say: plain(text) };
+    return { text, say: `${where}.` }; // BROKEN M22: the calendar's say, as the routes speak it now
   };
   const move = (a) => {
     const t = todo(a.todo), b = blockOf(t.id);

@@ -1116,7 +1116,9 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
   }
   // The owner's second queue, item 4 (one call, onecall.mjs): the line a tool made for the owner, by its call's id.
   const saidFor = new Map();
-  const keepSaid = (ctx, line) => { if (!ctx?.toolCallId || !line) return; saidFor.set(ctx.toolCallId, line); if (saidFor.size > 20) saidFor.delete(saidFor.keys().next().value); };
+  // BROKEN M22: ctx.onSay(line) hands the line for him to a route that runs the tool itself (the local and Venice
+  // routes), as said(toolCallId) does for Claude's.
+  const keepSaid = (ctx, line) => { if (line && typeof ctx?.onSay === 'function') ctx.onSay(line); if (!ctx?.toolCallId || !line) return; saidFor.set(ctx.toolCallId, line); if (saidFor.size > 20) saidFor.delete(saidFor.keys().next().value); };
   /** show_day's result as one line for the owner: a private to-do's title is never in it. */
   const dayLine = (day, mine, theirs, list) => {
     const d0 = dayStart(now()), when = day.getTime() === d0 ? 'today' : day.getTime() === dayStart(now(), 1) ? 'tomorrow' : `on ${dayName(day)}`;
