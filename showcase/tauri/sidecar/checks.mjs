@@ -166,6 +166,21 @@ export function unconfirmed(reply, confirmed) {
   return out;
 }
 export const NOTHING_CHANGED = 'Nothing was changed.';
+// BROKEN M12 (the owner, 2026-12-22): "I have noted", "I've made a note", "I'll remember" and "I'll keep that in mind"
+// claim something was kept; with no note or to-do saved in the request they are claims. "Noted." alone stays an
+// acknowledgment.
+const NOTED_CLAIM = /\b(?:i have|i've|ive) (?:just )?(?:noted|made (?:a )?note|taken (?:a )?note)\b|\b(?:i'll|i will|ill) (?:remember|keep (?:that|this|it|them|those) in mind)\b/;
+const NOTED_BACKED = ['write_note', 'remember_commitment', 'edit_note'];
+/** The sentences of a reply that say something was noted or will be remembered, with nothing saved to back them. */
+export function notedClaims(reply, confirmed) {
+  if (NOTED_BACKED.some((n) => confirmed.has(n))) return [];
+  const out = [];
+  for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
+    const t = normal(s) + (/\?\s*$/.test(s) ? '?' : '');
+    if (t && !NOT_A_CLAIM.test(t) && NOTED_CLAIM.test(t)) out.push(s.trim());
+  }
+  return out;
+}
 // With no tool called, a sentence that promises or reports an action is a claim too.
 const PROMISE = /\b(i'll|i will|i've|i have|i'm going to|i am going to|i shall|noted|will remember|will remind|got it|all set|on it)\b/;
 /** The sentences of a reply given with no tool called that promise or report an action ("I will remember …",
@@ -198,8 +213,9 @@ const PROMISE_CHANGE = /\b(?:i'll|i will|i'm going to|i am going to|i shall|let 
 /** With no change asked: the sentences that say a change was made now (a tool's result in the request may confirm it)
  *  or, with no tool called, promise one. */
 export function claimedNow(reply, confirmed, { called = 0, said = '', states = false } = {}) { // states: a sentence about how things are isn't one (no change tool called; the owner, 2026-12-10)
-  const out = [], earlier = asksEarlier(said);
+  const out = [], earlier = asksEarlier(said), noted = new Set(notedClaims(reply, confirmed));
   for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
+    if (noted.has(s.trim())) { out.push(s.trim()); continue; }
     const t = normal(s).replace(ACK, ' ').replace(/\s+/g, ' ').trim() + (/\?\s*$/.test(s) ? '?' : '');
     if (!t || t === '?' || NOT_A_CLAIM.test(t) || OFFER.test(t) || earlier || (namesEarlier(s) && !saysNow(s)) || (states && statesHowThingsAre(s))) continue;
     if (NOW_CLAIMS.some(([re, tools]) => re.test(t) && !tools.some((n) => confirmed.has(n))) || (!called && PROMISE_CHANGE.test(t))) out.push(s.trim());
@@ -970,7 +986,7 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
     called: () => { called++; },
     finish(reply) {
       const app = appClaims(String(reply ?? '').trim(), { changeAsked, said }), rest = app.rest;
-      const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest))] : claimedNow(rest, confirmed, { called, said, states: !changeCalled }))];
+      const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest)), ...notedClaims(rest, confirmed)] : claimedNow(rest, confirmed, { called, said, states: !changeCalled }))];
       if (claims.length) return { reply: [...lines, NOTHING_CHANGED, ...app.kinds.map((k) => CLAIM_LINES[k])].join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(app.kinds.length ? { kinds: app.kinds } : {}) };
       return { reply: [...lines, app.text].filter(Boolean).join(' '), by: app.kinds.length ? 'replaced' : 'model', replaced: app.kinds.length, ...(app.kinds.length ? { changeClaimed: false, kinds: app.kinds } : {}) };
     },

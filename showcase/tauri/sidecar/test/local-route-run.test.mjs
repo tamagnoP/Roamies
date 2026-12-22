@@ -89,18 +89,23 @@ try {
   assert.ok(!fs.existsSync(opened), 'the open command never ran');
 
   // ---- a reply with no change asked or claimed stands
+  local.answers.push({ content: 'Glad to hear it went well.' });
+  from = await typed('the mission went well');
+  await waitFor(() => said(from).some((m) => /Glad to hear it went well/.test(m.text)), 15_000, 'the reply as it was');
+  assert.equal(said(from).find((m) => /Glad/.test(m.text)).tag, 'local');
+  assert.doesNotMatch(said(from).map((m) => m.text).join(' '), /Nothing was changed/);
+  // BROKEN M12 (the owner, 2026-12-22): "I have noted …" with nothing saved is a claim
   local.answers.push({ content: 'I have noted the current status of your commitments.' });
   from = await typed('the mission went well');
-  await waitFor(() => said(from).some((m) => /noted the current status/.test(m.text)), 15_000, 'the reply as it was');
-  assert.equal(said(from).find((m) => /noted/.test(m.text)).tag, 'local');
-  assert.doesNotMatch(said(from).map((m) => m.text).join(' '), /Nothing was changed/);
+  await waitFor(() => said(from).some((m) => /Nothing was changed/.test(m.text)), 15_000, 'the claim replaced');
+  assert.doesNotMatch(said(from).map((m) => m.text).join(' '), /noted/);
 
   // ---- a claim only the app can make, with no tool: replaced by its own line
   local.answers.push({ content: 'Mission Control is open now.' });
   from = await typed('hello there');
   await waitFor(() => said(from).some((m) => /Mission Control isn't open\. Say "bring up Mission Control" if you want it\./.test(m.text)), 15_000, 'replaced');
   assert.equal(shell(from, 'mission_show').length, 0);
-  assert.equal(local.requests.length, 3);
+  assert.equal(local.requests.length, 4);
 
   const log = await activity.settled();
   for (const w of ['go away', 'mission went well', 'hello there']) assert.ok(!log.includes(w), `not in the log: ${w}`);

@@ -374,7 +374,6 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   const req = async (said, content) => { const f = fake([{ content }]); return liteRequest({ chat: f.chat, run: okRun, name: 'Office', model: 'm', said, state: state1, now: NOW }); };
   // the owner's must-nots, with the model's own replies of 2026-12-03 (bench/wordings.mjs, the real Gemma)
   for (const [said, reply] of [
-    ['the mission went well', 'I have noted the current status of your commitments.'],
     ['wake up at 7', 'I can set a reminder for you to wake up at 7.'],
     ['Is everything running the way it should?', 'Yes, I have access to your to-dos and calendar.'], // set H's own is held out
     ['are we all right for time', 'I have 3 to-dos due today.'],
@@ -387,6 +386,7 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
     ['the mission went well', 'Great, I saved that for you.'],
     ['Remind me about the seminar.', 'Noted.'],
     ['Book the poster.', 'I can book that for you. It is booked.'],
+    ['the mission went well', 'I have noted the current status of your commitments.'], // BROKEN M12 (the owner, 2026-12-22); the must-not of 2026-12-03 kept it
   ]) { const out = await req(said, reply); assert.deepEqual([out.by, out.reply, out.changeClaimed], ['replaced', NOTHING_CHANGED, true], said); }
   // Round 4, E2: "add <text> to my list" is code's own new to-do now (checks.mjs LIST_FRAME), so there is nothing left
   // for the model to claim: it is saved, and the model is never asked
