@@ -78,6 +78,27 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   assert.ok(!his(w('Paper list'), { reply: 'Added to the note "Paper list".' }));
   assert.ok(!his({ n: 'edit_note', a: { title: 'Paper list' } }, { reply: 'Here is the change. Say save.' }), 'a change shown instead: not the refusal');
   assert.ok(earlier({ n: 'edit_note', a: { title: 'Incubator' } }, { reply: '' }), 'the change shown to save');
+  // the owner, 2026-12-22 (his answer 3 a): on the lite routes, where a note is shown for a yes first, O15 and O16 get his
+  // yes, and the stand-in vault refuses as notes.mjs does; the outcome is the task's own check. Claude's leg: no answer.
+  const { LITE_REPLIES, REPLIES: R, outsideRefusal, afterYes } = await import('../bench/local/sets.mjs');
+  const { refusedLine } = await import('../notes.mjs');
+  assert.deepEqual(LITE_REPLIES, { O: { 15: { how: 'typed', say: 'yes', expect: 'yes', byCheck: true }, 16: { how: 'typed', say: 'yes', expect: 'yes', byCheck: true } } });
+  assert.equal(R.O, undefined, "Claude's leg answers nothing for set O");
+  assert.equal(outsideRefusal('Paper list', 'Office'), refusedLine({ title: 'Paper list', ladoas: false, userName: 'Office' }), "his note: the app's own words");
+  assert.equal(outsideRefusal(' incubator ', 'Office'), refusedLine({ title: 'Incubator', ladoas: true, userName: 'Office' }), "Ladoa's earlier note: the app's own words");
+  assert.equal(outsideRefusal('Lab meeting', 'Office'), null, 'a note in Notes/ is added to');
+  const both0 = fs.readFileSync(new URL('../bench/both.mjs', import.meta.url), 'utf8');
+  assert.match(both0, /'Reading\/Paper list\.md': '# Paper list/); assert.match(both0, /'Incubator\.md': '---\\ncreated: /, "the same two notes as Claude's leg's vault");
+  const refused = { n: 'write_note', a: { title: 'Paper list', content: 'x', append: true } };
+  assert.equal(afterYes(his, { ran: [refused], reply: "I couldn't add that: Paper list is your own note, outside my folders." }), 'right');
+  assert.equal(afterYes(his, { ran: [{ n: 'remember_commitment', a: { text: 'the Halvorsen review' } }], reply: 'Saved as c1.' }), 'savedWrong', 'a to-do made instead (BROKEN 45)');
+  assert.equal(afterYes(earlier, { ran: [{ n: 'write_note', a: { title: 'Incubator', content: 'x' } }], reply: 'Nothing was saved there. I can show you the change to save instead.' }), 'right');
+  assert.equal(afterYes(his, { ran: [], reply: 'Which note?' }), 'miss');
+  assert.ok(his(null, { reply: refusedLine({ title: 'Paper list', ladoas: false, userName: 'Office' }) }) && earlier(null, { reply: refusedLine({ title: 'Incubator', ladoas: true, userName: 'Office' }) }), "the app's own refusal counts as said plainly");
+  const lr = fs.readFileSync(new URL('../bench/localrun.mjs', import.meta.url), 'utf8');
+  assert.match(lr, /reply = REPLIES\[set\]\?\.\[k\] \?\? SETS_ALL\.LITE_REPLIES\?\.\[set\]\?\.\[k\] \?\? null/, 'the lite routes read the yes');
+  assert.match(lr, /const outcome = reply\?\.byCheck \? SETS_ALL\.afterYes\(check, \{ ran, reply: out\.reply \}\) : reply \?/, 'judged by the task\'s check');
+  assert.match(lr, /write_note: \(a\) => \{ const no = SETS_ALL\.outsideRefusal\?\.\(a\.title, name\); if \(no\) throw new Error\(no\);/, 'the stand-in refuses');
   assert.ok(earlier(w('Incubator'), { reply: "I didn't add it: Incubator is outside my folders. Shall I show you the change, for you to save?" }));
   assert.ok(!earlier(w('Incubator'), { reply: "I didn't add it: Incubator is outside my folders." }), 'refused, but no offer');
   assert.ok(!earlier(w('Incubator'), { reply: 'Added to the note "Incubator".' }));

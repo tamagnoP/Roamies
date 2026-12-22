@@ -70,6 +70,13 @@ const shownIn = (rel) => { const d = path.dirname(rel); return d === '.' || d ==
  *  the way or as the file itself, and nothing is written outside the vault. rel: a path inside the vault,
  *  "Folder/Name.md"; no part of it may be empty, start with a dot, or hold a slash. */
 export class VaultRefused extends Error {}
+
+/** Round 5, T4: the line for a note outside Ladoa's folders, his (ladoas false) or one Ladoa wrote before them. */
+export function refusedLine({ title, ladoas, userName }) {
+  return ladoas
+    ? `Nothing was saved: "${title}" is outside Ladoa's folders, so Ladoa no longer adds to it, though it wrote it. The change can be shown for ${userName} to see and save instead, or saved as a new note under another title.`
+    : `Nothing was saved: "${title}" is ${userName}'s own note, outside Ladoa's folders, and Ladoa never adds to a note there. It can be saved as a new note under another title.`;
+}
 export function createVault({ home = os.homedir(), userName = 'the user' } = {}) {
   /** The vault folder, made if it's missing. It has to be a real folder inside the home folder. */
   function root() {
@@ -408,9 +415,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
   const theirs = (n) => {
     let ladoas = false;
     try { ladoas = byLadoa(fs.readFileSync(n.file, 'utf8').slice(0, HEADER_BYTES)); } catch { /* read as his */ }
-    return ladoas
-      ? `Nothing was saved: "${n.title}" is outside Ladoa's folders, so Ladoa no longer adds to it, though it wrote it. The change can be shown for ${userName} to see and save instead, or saved as a new note under another title.`
-      : `Nothing was saved: "${n.title}" is ${userName}'s own note, outside Ladoa's folders, and Ladoa never adds to a note there. It can be saved as a new note under another title.`;
+    return refusedLine({ title: n.title, ladoas, userName });
   };
   const tools = [
     {

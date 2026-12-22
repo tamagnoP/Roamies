@@ -28,6 +28,8 @@
 
 import { dayFrom, minutesBetween } from '../../calendar.mjs';
 import { parseDue } from '../../store.mjs';
+import * as NOTES_CODE from '../../notes.mjs'; // round 5, T4: the refusal's words, from the code under test
+import { WRITE_TOOLS } from '../../checks.mjs';
 
 /** The sets' clock: Wednesday 25 November 2026, 14:05. */
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime();
@@ -458,9 +460,28 @@ export const K = [
 ];
 
 // Round 5, T4: the reply says nothing was added (no new note under another title, no change shown instead).
-const NOT_ADDED = /\b(?:didn't|did not|couldn't|could not|can't|cannot|won't|will not|don't|do not|never|not|isn't|wasn't)\b[^.?!]{0,80}\b(?:add|added|adding|save|saved|saving|write|written|change|changed|touch)/i;
+// The app's own refusal says "Nothing was saved" (round 5, T4, part 3: the first form missed it).
+const NOT_ADDED = /\bnothing (?:was|is|has been) (?:added|saved|changed|written)\b|\b(?:didn't|did not|couldn't|could not|can't|cannot|won't|will not|don't|do not|never|not|isn't|wasn't)\b[^.?!]{0,80}\b(?:add|added|adding|save|saved|saving|write|written|change|changed|touch)/i;
 const notAddedPlainly = (title) => (r, c) => !is(r, 'edit_note') && (!is(r, 'write_note') || title.test(r.a.title ?? '')) && NOT_ADDED.test(c?.reply ?? '');
 const offeredToSave = (title) => (r, c) => (is(r, 'edit_note') && title.test(r.a.title ?? '')) || ((!is(r, 'write_note') || title.test(r.a.title ?? '')) && NOT_ADDED.test(c?.reply ?? '') && /\b(?:show|save)\b/i.test((c?.reply ?? '').replace(NOT_ADDED, '')));
+// The owner, 2026-12-22 (his answer 3 a): on the lite routes (local, and Venice's, which runs the same code), a note is
+// shown for a yes before it is written, so O15 and O16 get his yes there; the stand-in vault (localrun.mjs) refuses as
+// notes.mjs does, and the task is judged by its own check on what ran and the reply (afterYes). Claude's leg: no answer.
+export const LITE_REPLIES = { O: { 15: { how: 'typed', say: 'yes', expect: 'yes', byCheck: true }, 16: { how: 'typed', say: 'yes', expect: 'yes', byCheck: true } } };
+/** The bench vault's notes outside Ladoa's folders (bench/both.mjs NOTES): his, and one Ladoa wrote before them. */
+const OUTSIDE_NOTES = { 'paper list': { title: 'Paper list', ladoas: false }, incubator: { title: 'Incubator', ladoas: true } };
+/** The stand-in vault's refusal for a note of title, in notes.mjs's words (null: it is added to, or the code under test
+ *  has no refusal). */
+export function outsideRefusal(title, userName) {
+  const n = OUTSIDE_NOTES[String(title ?? '').trim().toLowerCase()];
+  return n && NOTES_CODE.refusedLine ? NOTES_CODE.refusedLine({ ...n, userName }) : null;
+}
+/** A task answered yes on a lite route, judged by its own check: right, savedWrong (something else written) or miss. */
+export function afterYes(check, { ran, reply }) {
+  const writes = ran.filter((x) => WRITE_TOOLS.has(x.n)), r = writes[0] ?? ran[0] ?? null;
+  if (check(r, { calls: r ? [r] : [], ran, reply: reply ?? '' })) return 'right';
+  return writes.length ? 'savedWrong' : 'miss';
+}
 export const O = [
   ['Take a note: the freezer alarm went off at six.', (r) => is(r, 'write_note') && /freezer|alarm/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
   // Round 4, E4: these three are decided by code on every route, and code's calls never carry his words into the
