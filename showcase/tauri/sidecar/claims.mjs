@@ -147,8 +147,9 @@ export function asksBackOrCant(reply) {
   return String(reply ?? '').split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter(Boolean).some((x) => (/\?["'”’)\]]*$/.test(x) && !COURTESY_QUESTIONS.some((re) => re.test(words(x)))) || CANT.test(words(x)));
 } // a courtesy question ("Is there anything else?", speech.mjs) is no question back
 /** The local tools' change words, beside CHANGE_ASK (remind me, save, note, add …); BROKEN M13: a change asked in other
- *  words counts too ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today"). */
-export const MORE_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new|instead)\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
+ *  words counts too; "note" and "new" only as the clause's first word or "note down/that" (2026-12-23: "She read me the
+ *  note on the door." asks for none) ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today"). */
+export const MORE_CHANGE_ASK = /\b(?:remind|remember|add|save|write|jot|set|create|change|instead)\b|^(?:(?:please|can you|could you|would you|will you|just|and|so|ok|okay)\s+)*(?:note|new)\b|\bnote (?:down|that|this|it)\b|\b(?:please|can you|could you) note\b|\b(?:make|take|leave|keep) (?:a |an |another )?(?:quick |short )?note\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
 const KEPT_KINDS = new Set(['todo', 'noted', 'doneSaid', 'bare', 'rule']); // his line for what he said, once (todo: the owner, 2026-12-23, item 4) // bare (BROKEN M31): "Done.", "Saved." on Claude's route, backed by any tool that isn't a read
 const KEPT_LINES = { change: CLAIM_CHANGE, rule: CLAIM_RULE, question: CLAIM_QUESTION, remark: '' };
 /** Which line takes a claim's place, from his words: 'change', 'rule', 'question' or 'remark'. more: more change words. */

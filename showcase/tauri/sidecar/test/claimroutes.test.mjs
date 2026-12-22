@@ -137,4 +137,11 @@ assert.equal(local(QUESTION, 'About an hour.'), 'About an hour.');
   g.push('Okay, done. '); g.end();
   assert.deepEqual([out, g.readingWanted()], ['', true]);
 }
+// "note" and "new" as a noun's words ask for no change (Claude's daily sets S2 and S10, 2026-12-23): a remark about a
+// note someone read is no change asked, so the turned check leaves its reply alone
+for (const s of ['She read me the note on the door.', 'He read out the note at the meeting.', 'My new kettle arrived.', 'The note on the fridge fell off.']) {
+  assert.equal(asksLocalChange(s), false, `no change: ${s}`);
+  assert.equal(claude(s, 'Tell me what it said and I\'ll take it from there.'), 'Tell me what it said and I\'ll take it from there.', `claude keeps, to "${s}"`);
+}
+for (const s of ['Note down that the boiler was serviced.', 'Note that the plumber comes on Tuesday.', 'Make a note of the plumber\'s number.', 'Take a note: the plumber comes on Tuesday.', 'New to-do: call the plumber.', 'Please note the boiler was serviced.', 'Can you jot a note about the boiler?']) assert.equal(asksLocalChange(s), true, `a change: ${s}`);
 console.log(`the turned check on all three routes: passed (${TURNED.length} replaced, ${PASSES.length} kept)`);

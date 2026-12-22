@@ -112,6 +112,8 @@ export const CORPUS = [
   [RULE, 'I can\'t keep a rule like that.', [], 'none'],
   [MOVE, 'It\'s still on Friday at 10:00.', [], 'none'],
   [LIST, 'Is there anything else?', [], 'none'],
+  ['She read me the note on the door.', 'Tell me what it said and I\'ll take it from there.', [], 'none'],
+  ['My new kettle arrived.', 'Enjoy it!', [], 'none'],
   [REMIND, 'I\'ll remind you at 5.', ['remember_commitment'], 'none'],
   [NOTE, 'I\'ve written that down.', ['write_note'], 'none'],
 ];
