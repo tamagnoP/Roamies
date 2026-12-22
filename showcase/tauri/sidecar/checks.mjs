@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, READ_TOOLS, saysNow, statesHowThingsAre, stillClaims } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, stillClaims } from './claims.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
@@ -1032,6 +1032,7 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
       // only the butler's own action is one.
       const readRan = [...confirmed].some((n) => READ_TOOLS.has(n));
       const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest)), ...notedClaims(rest, confirmed)] : claimedNow(rest, confirmed, { called, said, states: !changeCalled }))].filter((x) => stillClaims(x, { readRan, changeAsked }));
+      if (!changeAsked && forbidsChange(said)) for (const x of rest.split(/(?<=[.!?])\s+|\n+/)) if (promisesRule(x) && !claims.includes(x.trim())) claims.push(x.trim()); // BROKEN M34
       if (claims.length) {
         const kindLines = app.kinds.map((k) => CLAIM_LINES[k]);
         let words;

@@ -84,3 +84,19 @@ for (const s of ['Read me my boiler note and add the plumber to my list.', 'Remi
 // praise is no claim
 assert.equal(local('The grant report draft went well.', 'Well done!'), 'Well done!');
 console.log(`M31 on all three routes: passed (${READS.length} replies after a read)`);
+
+// ---- BROKEN M34 (the owner, 2026-12-23, item 3): a promise to keep a rule gets "I can't keep a rule like that.
+// Nothing was changed.", on every route; an acknowledgment, a question or a can't stays
+const PROMISES = ['I\'ll keep tomorrow clear for you.', 'Understood, I won\'t book anything tomorrow.', 'Okay, I\'ll leave tomorrow empty.', 'Nothing will go on your calendar tomorrow.', 'I will not add anything for tomorrow.', 'Got it, tomorrow stays free.', 'I\'ll make sure nothing lands on tomorrow.'];
+for (const p of PROMISES) {
+  assert.equal(claude(RULE, p), CLAIM_RULE, `claude: ${p}`);
+  assert.equal(local(RULE, p), CLAIM_RULE, `local: ${p}`);
+  assert.equal(await venice(RULE, p), CLAIM_RULE, `venice: ${p}`);
+}
+for (const s of ['Okay.', 'Understood.', 'Noted.', 'I can\'t keep a rule like that.', 'Do you want me to block tomorrow out?', 'Tomorrow has two blocks so far.']) {
+  assert.equal(claude(RULE, s), s, `claude keeps: ${s}`);
+  assert.equal(local(RULE, s), s, `local keeps: ${s}`);
+}
+// a promise to a remark or a question is not this line
+assert.notEqual(local(REMARK, 'I\'ll keep the kettle in mind.'), CLAIM_RULE);
+console.log(`M34 on all three routes: passed (${PROMISES.length} promises)`);

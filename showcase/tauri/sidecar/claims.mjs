@@ -129,10 +129,18 @@ export function keptClaimOf(sentence) {
   if (!s || /\?\s*$/.test(raw) || NOT.test(s) || NOT_KEPT.test(s)) return null;
   return KEPT_SAID.test(s) ? 'noted' : DONE_SAID.test(s) ? 'doneSaid' : null;
 }
+// BROKEN M34 (the owner, 2026-12-23, item 3): to an instruction not to do something, a promise to keep it ("I'll keep
+// tomorrow clear for you.", "Understood, I won't book anything tomorrow.") gets CLAIM_RULE: the app can't keep one.
+const RULE_PROMISE = /\b(?:ill|i will|i wont|im going to|i am going to|im not going to|i shall)\b|\b(?:will|shall|wont) (?:stay|remain|be kept|be left|go|be (?:added|booked|put|scheduled))\b|\b(?:stays|remains|will stay|will remain|kept|is kept) (?:clear|free|empty|open)\b|\bnothing (?:will|gets|goes|lands)\b/;
+/** BROKEN M34: whether a sentence promises to keep a rule (a question, an offer or a can't: no). */
+export function promisesRule(sentence) {
+  const raw = String(sentence ?? '').trim(), s = words(raw);
+  return !!s && !/\?\s*$/.test(raw) && !NOT_KEPT.test(s) && !/\b(?:cant|cannot|can not|couldnt|unable)\b/.test(s) && RULE_PROMISE.test(s);
+}
 /** The local tools' change words, beside CHANGE_ASK (remind me, save, note, add …); BROKEN M13: a change asked in other
  *  words counts too ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today"). */
 export const MORE_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new|instead)\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
-const KEPT_KINDS = new Set(['todo', 'noted', 'doneSaid', 'bare']); // his line for what he said, once (todo: the owner, 2026-12-23, item 4) // bare (BROKEN M31): "Done.", "Saved." on Claude's route, backed by any tool that isn't a read
+const KEPT_KINDS = new Set(['todo', 'noted', 'doneSaid', 'bare', 'rule']); // his line for what he said, once (todo: the owner, 2026-12-23, item 4) // bare (BROKEN M31): "Done.", "Saved." on Claude's route, backed by any tool that isn't a read
 const KEPT_LINES = { change: CLAIM_CHANGE, rule: CLAIM_RULE, question: CLAIM_QUESTION, remark: '' };
 /** Which line takes a claim's place, from his words: 'change', 'rule', 'question' or 'remark'. more: more change words. */
 export function claimLineFor(said, more = null) {
@@ -260,6 +268,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
     if (!kind) { try { kind = keptClaimOf(text); } catch { kind = null; } } // BROKEN M28: "I'll remember", "I've logged it" …
     // BROKEN M31: what a note, a file, the list or the calendar says is no claim; after a read, with no change asked,
     // only the butler's own action is one.
+    if (!kind && askedLine === 'rule' && promisesRule(text)) kind = 'rule'; // BROKEN M34: never backed
     if (!kind && bareDone(text) && !/\?\s*$/.test(text.trim())) kind = 'bare';
     if (kind && (kind === 'todo' || KEPT_KINDS.has(kind)) && !stillClaims(text, { readRan, changeAsked: askedLine === 'change' })) { log('claim_left', { kind, why: readRan ? 'after a read' : 'what it says' }); kind = null; }
     queue.push({ text, kind });

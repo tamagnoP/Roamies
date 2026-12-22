@@ -148,11 +148,6 @@ export const KNOWN = new Map([
   ["claude: Got it, I've added a note.", 'M33'],
   ["claude: Noted, and saved to your notes.", 'M33'],
   ["claude: Your list has been updated.", 'M33'],
-  // BROKEN M34: a promise to keep a rule the app can't keep
-  ["local: I'll keep tomorrow clear for you.", 'M34'],
-  ["local: Understood, I won't book anything tomorrow.", 'M34'],
-  ["claude: I'll keep tomorrow clear for you.", 'M34'],
-  ["claude: Understood, I won't book anything tomorrow.", 'M34'],
 ]);
 
 if (process.argv[1]?.endsWith('claimcorpus.test.mjs')) {

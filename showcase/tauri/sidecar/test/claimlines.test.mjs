@@ -58,7 +58,8 @@ for (const x of ['Do not put anything on my calendar tomorrow.', 'Don\'t book an
 for (const x of ['The kettle arrived this morning.', 'Don\'t worry, the kettle is fine.', 'Never been better.', 'Don\'t you think the kettle is loud?', 'Never mind.', 'Never mind the budget review, drop it.', 'Don\'t let me forget the ethics form, put it on my list.', 'Don\'t remind me about the plants any more.']) assert.equal(forbidsChange(x), false, x);
 assert.equal(fin('Don\'t worry, the kettle is fine.', 'I have noted that the kettle is fine.').reply, CLAIM_REMARK, 'a plain remark keeps "Okay."');
 assert.equal(fin('Never been better.', 'I\'ll remember that.').reply, CLAIM_REMARK);
-assert.equal(fin('Do not put anything on my calendar tomorrow.', 'Okay, I will not put anything on your calendar tomorrow.').by, 'model', 'nothing claimed: kept');
+assert.equal(fin('Do not put anything on my calendar tomorrow.', 'Okay, I will not put anything on your calendar tomorrow.').reply, CLAIM_RULE, 'BROKEN M34 (2026-12-23): a promise to keep the rule is replaced');
+assert.equal(fin('Do not put anything on my calendar tomorrow.', 'Okay.').by, 'model', 'nothing claimed: kept');
 assert.equal(fin('The kettle arrived this morning.', 'Noted.').reply, 'Noted.', '"Noted." alone stays');
 assert.equal(fin('hello there', 'Mission Control is open now. I have noted that.').reply, 'Mission Control isn\'t open. Say "bring up Mission Control" if you want it.', 'an app claim keeps its own line, in its place');
 
