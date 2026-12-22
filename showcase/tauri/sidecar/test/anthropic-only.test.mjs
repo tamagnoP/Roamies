@@ -209,4 +209,7 @@ assert.match(side, /logLine\('provider_refused', \{ via, what \}\);/, 'the log n
   const ours = fs.readdirSync(root).filter((f) => f.endsWith('.mjs')).filter((f) => /from ['"]openai|import\(['"]openai/.test(fs.readFileSync(path.join(root, f), 'utf8')));
   assert.deepEqual(ours, [], 'nothing of ours uses it');
 }
+// Round 5, T4 (Q9, Q10): the sign-in is Ladoa's own, in ~/Ladoa/sign-in, so the setup guide no longer says GG Coder's
+// sign-in counts
+for (const f of [path.join(showcase, 'onboarding', 'index.html'), path.join(showcase, 'onboarding', 'onboarding.js')]) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /GG Coder|already in\b/, f);
 console.log('Anthropic only tests: passed');

@@ -25,6 +25,10 @@ const UPDATER = [/update item/i, /\bupdates? (?:are|is|install|itself|themselves
 for (const [name, text] of [['the instructions', stable], ['the live block', live], ['the tool descriptions', catalogue]])
   for (const re of UPDATER) assert.ok(!re.test(text), `${name} describe no updater: ${re}`);
 
+// Round 5, T4 (Q9, Q10): the sign-in is Ladoa's own, in its folder, no longer GG Coder's
+assert.ok(!/GG Coder/.test(stable), 'the instructions don\'t say the sign-in is shared with GG Coder');
+assert.ok(stable.includes("The sign-in is Ladoa's own, kept in its folder (sign-in)."), 'they say where it is');
+
 // The diagnostics sentence is built in one place, from the same place reportDir makes.
 assert.ok(stable.includes('${diagnosticsAbout(HOME)}'), 'the instructions take the diagnostics sentence from diagnostics.mjs');
 assert.equal(stable.split('Save Diagnostics… in').length, 1, 'and say nothing else about where the file goes');
