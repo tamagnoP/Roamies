@@ -67,7 +67,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    helpers: the macOS voice, the hands helper (`ladoa-hands`, one run per command; feature 40's `find` and `reveal`
    take their request on stdin), and the Python named in `settings/voice-and-persona.json` (`kokoro.python`) with the voice script shipped in the app, with
    text going in on a pipe only. That Python is used only if `kokoro.python` is an absolute path to an existing
-   executable; it is started directly, never through a shell, with a fixed argument list, under `sandbox-exec` with
+   executable with the versions of `mlx_audio` and `mlx` the voice was tested with; it is started directly, never through a shell, with a fixed argument list, under `sandbox-exec` with
    network denied (`kokorovoice.mjs`). The voice script never writes or logs the text it is given, and its error
    stream never reaches Ladoa's logs. To end what pi's commands leave running (`leftovers.mjs`, the owner's plan of
    2026-11-24) it starts two more, each by its full path with fixed arguments, never through a shell and never on a
@@ -81,13 +81,13 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    object ids vary, file names go in on stdin, and the comparison writes no branch, ref, index or working file, only
    git's own objects, through a temporary index removed after.
    The only files it
-   writes are notes inside the Obsidian vault (`notes.mjs`; the daily note too, `daily.mjs`, written by code alone), where it can create and append, and change a note the owner names, once he has seen the change and said save; it never deletes one.
+   writes are notes inside the Obsidian vault (`notes.mjs`; the daily note too, `daily.mjs`, written by code alone), where it can create and append only inside its four folders, the daily notes' folder, `Tasks`, `Projects` and `Notes`, never to a note of his elsewhere, and change a note the owner names anywhere in the vault, once he has seen the change and said save; it never deletes one.
    Ladoa keeps the previous version of each note it changes in its own folder, `~/Ladoa/note-versions`, outside
    the vault, and never deletes it. It writes its own files only in its one folder, `~/Ladoa` (`state`, `memory`,
-   `conversations`, `records`, `pi` with the hand-off records and `pending.txt`, `reference`, and those versions), and,
+   `conversations`, `records`, `pi` with the hand-off records and `pending.txt`, `reference`, `sign-in` with the sign-in and the claude program, and those versions), and,
    for a hand-off that can edit, a folder in the temporary folder made for it and removed after it (pi's extension
    and its record). Questions nobody answered are kept in `state/state.json` under `pending`, never in the vault. It
-   never writes a file in `~/Ladoa/settings`, and never reads `reference`.
+   never writes a file in `~/Ladoa/settings`, and never reads `reference`. The setup script (`setup.mjs`), which he runs himself from Terminal, writes only where nothing is there yet: the root's folders, each settings file with its defaults (and, when the Python environment is made, its path in `kokoro.python` and `local.start.python`), an empty memory, the vault's four folders and its two Bases (`Tasks.base`, `Notes.base`), and, after his yes, the Python environment in `~/Ladoa/python`.
 3. **A hand-off that can edit is sent only after the owner says send, or yes to its spoken question.** Read-only
    hand-offs a model asked for may send themselves after the `autoSendReadOnly` countdown; one code made from his own
    words (round 4, E6d, `piframe.mjs`) never does, whatever its mode, on any route. The exact prompt, folder and mode are always
@@ -162,7 +162,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    sidecar process (`netguard.mjs`) checks every connection the sidecar opens, whichever library opens it, against a
    fixed list: Anthropic's API address, Venice's API address only while `venice.use` is true, and 127.0.0.1. Anything else is refused before its name is looked up, logged
    with its route and said once. One exception (the owner, 2026-11-28 19:24): the claude program's one-time download
-   from `registry.npmjs.org` at a Claude sign-in, when it isn't on the Mac yet, allowed only while that download
+   from `registry.npmjs.org` at a Claude sign-in, when it isn't in `~/Ladoa/sign-in` yet, allowed only while that download
    runs, after the owner's yes to a bubble naming the host (`netguard.allowDownload`); it is checked against gg-core's
    pinned SHA-512 and gets a ledger line. **Not covered, and said so:** the claude program and pi, which are separate programs
    with their own connections (pi talks to the provider in its own settings — except in private mode, where Ladoa
@@ -226,6 +226,10 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/paths.mjs` | Ours (round 3, item 4). Every place Ladoa reads or writes of its own, under the one root `~/Ladoa`; the 8 settings files and the settings each holds; the places from before the move and the lines naming them. |
 | `showcase/tauri/sidecar/move-to-root.mjs` | Ours (round 3, item 4). The move to `~/Ladoa`, a script the owner runs with Ladoa quit: `--dry-run`, the archive, the move, `--restore`. Never loaded by the sidecar. |
 | `showcase/tauri/sidecar/move-to-ladoa.mjs` | Ours (round 5, T3). The move from `~/Roamies` to `~/Ladoa`, a script the owner runs with both apps quit: `--dry-run`, the archive, one rename, Venice's key copied in the Keychain; his settings and the old app are only listed. Never loaded by the sidecar. |
+| `showcase/tauri/sidecar/setup.mjs` | Ours (round 5, T4). The compact install's setup, a script the owner runs from Terminal with the app's node, once per Mac: `--dry-run`, then after his yes only what is missing (the root's folders, the settings files with their defaults, an empty memory, the vault's four folders and two Bases); the Python environment from `python-lock.json` after a second yes. Never loaded by the sidecar. |
+| `showcase/tauri/sidecar/python-lock.json` | Ours (round 5, T4, B1). Every package of `~/Ladoa/python`, each file pinned with its hash, at the versions tested, for the Pythons it covers. |
+| `showcase/tauri/sidecar/uninstall.mjs` | Ours (round 5, T4). Taking Ladoa off a Mac, a script the owner runs with Ladoa quit: `--dry-run`, then after he types remove; never the vault, the memory, his settings, the note versions or pi's workspace. Never loaded by the sidecar. |
+| `showcase/tauri/sidecar/pyversion.mjs` | Ours (round 5, T4). A Python package's installed version, read from its files: the local model's server and the natural voice check theirs before starting. |
 | `showcase/tauri/sidecar/localvoice.mjs` | Ours. Spoken replies through `/usr/bin/say`. |
 | `showcase/tauri/sidecar/kokorovoice.mjs` | Ours. The natural voice: the Kokoro helper, its sandbox profile, the fallback to `say`. |
 | `showcase/tauri/sidecar/kokoro_server.py` | Ours. The helper's script, run with the Python named in `settings/voice-and-persona.json` (`kokoro.python`). |
