@@ -5,6 +5,8 @@
 // replaced by a line worded here. Every other sentence goes through as it comes, a sentence at a time (the voice
 // already speaks a sentence at a time). Pure: no I/O; the caller hands over the text and the tools' results.
 
+import { COURTESY_QUESTIONS } from './speech.mjs';
+
 /** The tools whose result confirms each kind of claim. */
 export const CONFIRMS = Object.freeze({
   todo: new Set(['update_commitment', 'remember_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority', 'sort_tasks', 'plan_day', 'sync_todos', 'item_dealt_with']),
@@ -137,6 +139,13 @@ export function promisesRule(sentence) {
   const raw = String(sentence ?? '').trim(), s = words(raw);
   return !!s && !/\?\s*$/.test(raw) && !NOT_KEPT.test(s) && !/\b(?:cant|cannot|can not|couldnt|unable)\b/.test(s) && RULE_PROMISE.test(s);
 }
+// The owner, 2026-12-23 (item 2): the check turned around. A change asked and no tool ran: the model's words pass only as
+// a question back to him or a can't; anything else gets code's reading for a yes, else his change line.
+const CANT = /\b(?:cant|cannot|can not|couldnt|could not|unable|not able|no way to|isnt possible|not possible|dont have (?:access|a way|a tool|the tools?)|not something i can|wont be able|im not allowed)\b/;
+/** Item 2: whether a reply holds a question back to him or says it can't. */
+export function asksBackOrCant(reply) {
+  return String(reply ?? '').split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter(Boolean).some((x) => (/\?["'”’)\]]*$/.test(x) && !COURTESY_QUESTIONS.some((re) => re.test(words(x)))) || CANT.test(words(x)));
+} // a courtesy question ("Is there anything else?", speech.mjs) is no question back
 /** The local tools' change words, beside CHANGE_ASK (remind me, save, note, add …); BROKEN M13: a change asked in other
  *  words counts too ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today"). */
 export const MORE_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new|instead)\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
@@ -236,13 +245,18 @@ export function withoutIds(sentence, ids = []) {
   const t = String(sentence ?? '').replace(new RegExp(String.raw`\s*[(\[]\s*(?:(?:id|code)\s*:?\s*)?${one}\s*[)\]]`, 'g'), '');
   return new RegExp(String.raw`(?<![\w-])${one}(?![\w-])`).test(t) ? '' : t;
 }
-export function createClaimGate({ emit, titles = () => [], log = () => {}, asked = '', ids = () => [] }) {
+export function createClaimGate({ emit, titles = () => [], log = () => {}, asked = '', ids = () => [], reading = () => false }) { // reading(): whether code has a reading of his words to show for a yes (item 2; the caller shows it, readingWanted())
   let buf = '';
   const queue = []; // [{ text, kind }]: the sentences not yet gone on, in order; kind: an unbacked claim's, or null
   const done = new Set(); // the kinds confirmed in this request
   let changeCalled = false; // the owner, 2026-12-10 (answer a): a change tool was called in this request, done or not
   let readRan = false; // BROKEN M31: a read tool worked in this request
   const askedLine = (() => { try { return claimLineFor(asked, MORE_CHANGE_ASK); } catch { return 'change'; } })(); // which of his lines
+  // Item 2: a change asked: every sentence waits until a tool has run (ok or not); none ran by the end, the reply passes
+  // only as a question back or a can't.
+  let toolSeen = false, released = false, wanted = false;
+  const holding = () => askedLine === 'change' && !toolSeen && !released;
+  const hasReading = () => { if (changeCalled) return false; try { return !!reading(); } catch { return false; } };
   let said = false; // something has gone on already: a line put after it is spaced from it
   let lastOut = '';
   let gap = false; // the app's line went on last: what follows it is spaced from it
@@ -254,7 +268,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
   const changeAsked = (() => { try { return asksChange(asked); } catch { return true; } })();
   const recount = !changeAsked && (() => { try { return asksEarlier(asked); } catch { return false; } })();
   /** What can go on goes, in order: everything up to the first claim nothing has backed yet. */
-  const drain = () => { while (queue.length && (!queue[0].kind || done.has(queue[0].kind))) out(queue.shift().text); };
+  const drain = () => { if (holding()) return; while (queue.length && (!queue[0].kind || done.has(queue[0].kind))) out(queue.shift().text); };
   let blank = false; // a sentence was not said for its code: the blank lines after it go too, until words come
   function sentence(text) {
     { let t = text; try { t = withoutIds(text, ids()); } catch { t = text; }
@@ -288,7 +302,8 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
   }
   function tool(name, ok) {
     if (CONFIRMS.todo.has(name)) changeCalled = true;
-    if (!ok) return;
+    toolSeen = true;
+    if (!ok) { drain(); return; }
     if (READ_TOOLS.has(name)) readRan = true; else done.add('bare');
     for (const [kind, set] of Object.entries(CONFIRMS)) if (set.has(name)) done.add(kind);
     for (const [kind, set] of Object.entries(KEPT_BY)) if (set.has(name)) done.add(kind);
@@ -299,6 +314,20 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
   function end() {
     flush();
     const kinds = [];
+    if (holding()) {
+      released = true;
+      const unbacked = queue.filter((q) => q.kind && !done.has(q.kind));
+      if (!unbacked.length && asksBackOrCant(queue.map((q) => q.text).join(''))) { drain(); return kinds; }
+      // turned: the whole reply gives way, to code's reading (shown by the caller) or his change line; what only the app
+      // can say keeps its own line
+      for (const q of unbacked) if (!kinds.includes(q.kind)) { kinds.push(q.kind); log('claim_replaced', { kind: q.kind }); }
+      if (!kinds.length) { kinds.push('turned'); log('claim_replaced', { kind: 'turned' }); }
+      const own = [...new Set(unbacked.filter((q) => !KEPT_KINDS.has(q.kind)).map((q) => q.kind))].map((k) => CLAIM_LINES[k]);
+      queue.length = 0;
+      if (own.length) { /* its own line says nothing was done */ } else if (hasReading()) wanted = true; else own.push(CLAIM_CHANGE);
+      if (own.length) out(own.join(' '));
+      return kinds;
+    }
     // BROKEN M28 (the owner, 2026-12-22): a kept claim nothing backed gives way to his line for what he said, once; to
     // a remark it is only dropped ("Okay." when nothing else is said). The owner, 2026-12-23 (item 4): a claimed change
     // to the list the same.
@@ -308,7 +337,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
       if (!q.kind || done.has(q.kind)) { out(q.text); continue; }
       if (KEPT_KINDS.has(q.kind)) {
         if (!kinds.includes(q.kind)) { kinds.push(q.kind); log('claim_replaced', { kind: q.kind }); }
-        keptLine ??= KEPT_LINES[askedLine];
+        keptLine ??= askedLine === 'change' && hasReading() ? ((wanted = true), '') : KEPT_LINES[askedLine];
         if (keptLine) { out(`${said && !/\s$/.test(lastOut) ? ' ' : ''}${keptLine}${/\n$/.test(q.text) ? '\n' : ''}`); gap = !/\n$/.test(q.text); keptLine = ''; }
         dropped = true;
         continue;
@@ -318,8 +347,8 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
       log('claim_replaced', { kind: q.kind });
       out(`${said && !/\s$/.test(lastOut) ? ' ' : ''}${CLAIM_LINES[q.kind]}${/\n$/.test(q.text) ? '\n' : ''}`); gap = !/\n$/.test(q.text);
     }
-    if (dropped && !said) out(CLAIM_REMARK);
+    if (dropped && !said && !wanted) out(CLAIM_REMARK);
     return kinds;
   }
-  return { push, tool, flush, end, held: () => queue.filter((q) => q.kind && !done.has(q.kind)).map((q) => q.kind) };
+  return { push, tool, flush, end, readingWanted: () => wanted, spoke: () => said, held: () => queue.filter((q) => q.kind && !done.has(q.kind)).map((q) => q.kind) };
 }

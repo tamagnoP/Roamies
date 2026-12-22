@@ -30,7 +30,7 @@ import {
 } from './store.mjs';
 import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
-import { alreadyLine, bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion, changeQuestion, kindFor, matchTitle, sameNamed, updateLine } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
+import { CLAIM_CHANGE, alreadyLine, bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion, changeQuestion, kindFor, matchTitle, readingForYes, reminderLine, sameNamed, updateLine } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { createLiveBlocks, stripLive } from './live.mjs';
 import { foldInput, foldPrompt, memoryInput, memoryPrompt, oneShot, parseBrain, transcript } from './brain.mjs';
@@ -1349,6 +1349,29 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   if (learnt && askNow) { askNow.shape = askNow.shape === undefined ? learnt : null; } // a second change in the request: none
   return result;
 } })));
+/** The owner, 2026-12-23 (item 2), as on the local route (lite.mjs): a change asked, and Claude's words neither did it
+ *  nor asked back nor said it can't: code's own reading of his words, shown for a yes. → { reading, args, title } or null. */
+function claimReading(said) {
+  const items = tryv(() => openCommitments().filter((c) => !c.private).map((c) => ({ id: c.id, title: c.text })), []);
+  const c = tryv(() => settingsNow().calendar, null);
+  const r = tryv(() => readingForYes(said, { items, now: Date.now(), dayStart: c?.dayStart ?? 540, dayEnd: c?.dayEnd ?? 1080, name: personaName() }), null);
+  if (!r) return null;
+  const pad = (n) => String(n).padStart(2, '0'), at = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const due = r.due ? (r.due.dayOnly ? at(r.due.ms) : `${at(r.due.ms)}T${pad(new Date(r.due.ms).getHours())}:${pad(new Date(r.due.ms).getMinutes())}:00`) : undefined;
+  if (r.tool === 'update_commitment') { const same = sameNamed(r.args?.todo, items); return same && due ? { reading: r, args: { id: same.id, due }, title: same.title } : null; }
+  return r.tool === 'remember_commitment' ? { reading: r, args: { text: r.args.text, kind: 'commitment', ...(due ? { due } : {}) }, title: '' } : null;
+}
+async function readingAfterClaim(said, emit) {
+  const k = claimReading(said);
+  if (!k) { emit(CLAIM_CHANGE); return; }
+  const { reading: r, args, title } = k;
+  let yes = tryv(() => settingsNow().claude?.confirmChanges, true) === false, late = false;
+  if (!yes) { try { yes = (await answers.ask({ placeholder: changeQuestion({ tool: r.tool, args, title, now: Date.now() }), spoken: null, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; } }
+  logLine('claim_reading', { tool: r.tool, how: yes ? 'run' : late ? 'timedOut' : 'declined' });
+  if (!yes) { emit(late ? NO_ANSWER : NOT_SAVED); return; }
+  try { await tools.find((x) => x.name === r.tool).execute(args, { signal: controller?.signal }); } catch { emit(`That didn't work. ${NOT_SAVED}`); return; }
+  emit(r.tool === 'update_commitment' ? updateLine({ title, ms: r.due.ms, dayOnly: !!r.due.dayOnly, now: Date.now() }) : reminderLine({ text: args.text, kind: 'commitment', ms: r.due?.ms ?? null, dayOnly: !!r.due?.dayOnly, now: Date.now() }));
+}
 /** Item 5: the one open to-do (never a private one) named as these words, for a new to-do (not a reminder), or null. */
 function existingTodo(text, kind) {
   if (kind === 'reminder' || kindFor(askNow?.text ?? '') === 'reminder') return null;
@@ -3669,7 +3692,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     // The owner, 2026-11-28 21:26 (claims.mjs): a sentence saying a to-do or the calendar was changed, that Ladoa
     // stood down or that Mission Control is open waits until a tool in this request has done it; never done, it is
     // replaced by the app's own line when the request ends.
-    const claims = claimGateNow = createClaimGate({ emit: (t) => reply.push(t), titles: () => doneItems().map((i) => i.title), ids: () => doneItems().map((i) => i.id), log: (kind, data) => logLine(kind, data), asked: text }); // BROKEN M29: no to-do's code is said
+    const claims = claimGateNow = createClaimGate({ emit: (t) => reply.push(t), titles: () => doneItems().map((i) => i.title), ids: () => doneItems().map((i) => i.id), log: (kind, data) => logLine(kind, data), asked: text, reading: () => !!claimReading(text) }); // the owner, 2026-12-23 (item 2): code's reading, shown for a yes // BROKEN M29: no to-do's code is said
     const toScreen = (raw) => { const t = echo.push(raw); claims.push(t); if (fresh) { lastReply = ''; fresh = false; } lastReply += t; };
     const heldBack = () => { const t = unText?.flush(); if (t) toScreen(t); };
     lastReply = ''; lastFailed = false; lastInput = null;
@@ -3760,6 +3783,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     heldBack();
     { const t = echo.flush(); claims.push(t); lastReply += t; }
     claims.end(); claimGateNow = null;
+    if (claims.readingWanted() && !controller.signal.aborted) await readingAfterClaim(text, (line) => { reply.push(`${claims.spoke() ? ' ' : ''}${line}`); lastReply = line; });
     // The owner's second queue, item 4 (onecall.mjs): the request ended after a tool with a fixed-shape result; its line,
     // worded by code, is the reply ('' when the tool said it already). Not after a stall.
     const ended = stalled ? null : oneCall.line(), cut = controller.signal.aborted && ended === null;

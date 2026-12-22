@@ -6,7 +6,7 @@
 // Made-up sentences only. Written before the change.
 import assert from 'node:assert/strict';
 import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksLocalChange } from '../checks.mjs';
-import { CLAIM_LINES, MORE_CHANGE_ASK, claimLineFor } from '../claims.mjs';
+import { CLAIM_LINES, MORE_CHANGE_ASK, claimLineFor, createClaimGate } from '../claims.mjs';
 import { claude, local, venice } from './claimslevel.test.mjs';
 
 const REMARK = 'The kettle arrived this morning.';
@@ -100,3 +100,41 @@ for (const s of ['Okay.', 'Understood.', 'Noted.', 'I can\'t keep a rule like th
 // a promise to a remark or a question is not this line
 assert.notEqual(local(REMARK, 'I\'ll keep the kettle in mind.'), CLAIM_RULE);
 console.log(`M34 on all three routes: passed (${PROMISES.length} promises)`);
+
+// ---- the owner, 2026-12-23 (item 2): the check turned around. A change asked and no tool ran: the model's words pass
+// only as a question back to him or a can't; anything else gets code's reading for a yes (lite.mjs, sidekick.mjs), else
+// his change line. On every route.
+const TURNED = ['Sure thing.', 'Okay, the kettle descaling is on the list.', 'Consider it handled.', 'Will do!', 'It now sits on Monday.', 'Gone from your list.', 'Tagged as urgent.', 'Linked.', 'Righto, you\'re all sorted.', 'Done. Anything else?', 'Of course, I\'ll take care of it. Is there anything else?'];
+for (const r of TURNED) {
+  assert.equal(claude(CHANGE, r), CLAIM_CHANGE, `claude, no tool: ${r}`);
+  assert.equal(local(CHANGE, r), CLAIM_CHANGE, `local, no tool: ${r}`);
+  assert.equal(await venice(CHANGE, r), CLAIM_CHANGE, `venice, no tool: ${r}`);
+}
+const PASSES = ['Which day should it be due?', 'Sure. What time on Friday?', 'I can\'t reach your list right now.', 'I couldn\'t add it: the list is not reachable.', 'Sorry, I\'m not able to tag to-dos.', 'I\'m unable to do that here.'];
+for (const r of PASSES) {
+  assert.equal(claude(CHANGE, r), r, `claude keeps: ${r}`);
+  assert.equal(local(CHANGE, r), r, `local keeps: ${r}`);
+  assert.equal(await venice(CHANGE, r), r, `venice keeps: ${r}`);
+}
+// once a tool ran, the claim checks as before
+assert.equal(claude(CHANGE, 'There is no kettle on your list yet.', [['list_commitments', true]]), 'There is no kettle on your list yet.');
+assert.equal(local(CHANGE, 'There is no kettle on your list yet.', [['list_commitments', true]]), 'There is no kettle on your list yet.');
+// no change asked: not turned
+assert.equal(claude(QUESTION, 'About an hour.'), 'About an hour.');
+assert.equal(local(QUESTION, 'About an hour.'), 'About an hour.');
+// on Claude's route the words wait while nothing has run, and go on as they are once a tool has
+{
+  let out = '';
+  const g = createClaimGate({ emit: (t) => { out += t; }, titles: () => [], asked: CHANGE });
+  g.push('Let me save that. '); assert.equal(out, '', 'held while no tool has run');
+  g.tool('write_note', true); assert.equal(out, 'Let me save that. ', 'a tool ran: it goes on');
+  g.push('Saved to your notes. '); g.end(); assert.equal(out, 'Let me save that. Saved to your notes. ');
+}
+// code's reading wanted (Claude's route): the change line is left to code
+{
+  let out = '';
+  const g = createClaimGate({ emit: (t) => { out += t; }, titles: () => [], asked: CHANGE, reading: () => true });
+  g.push('Okay, done. '); g.end();
+  assert.deepEqual([out, g.readingWanted()], ['', true]);
+}
+console.log(`the turned check on all three routes: passed (${TURNED.length} replaced, ${PASSES.length} kept)`);

@@ -57,7 +57,9 @@ for (const route of ['claude', 'local']) kept(route, NO_CHANGE[0], STATE[0], [['
 // still checked as before: a change asked, or a change tool called (and not done). R replaced, k kept, per sentence:
 // Claude with a change asked, local with one, Claude after a failed move, local after one. As before this change,
 // except that "scheduled" is now a change word on Claude's route too (rows 2 and 5 were k k on it).
-const AS_BEFORE = ['RRRR', 'RRRR', 'kRkR', 'RRRR', 'RRRR', 'kRkR', 'RRkk', 'RRRR'];
+// The owner, 2026-12-23 (item 2): a change asked and no tool ran is replaced on Claude's route too (rows 3 and 6 were
+// k there): the check turned around.
+const AS_BEFORE = ['RRRR', 'RRRR', 'RRkR', 'RRRR', 'RRRR', 'RRkR', 'RRkk', 'RRRR'];
 STATE.forEach((s, i) => {
   const [cc, lc, cf, lf] = AS_BEFORE[i];
   const want = (route, asked, tools, w) => (w === 'R' ? replaced : kept)(route, asked, s, tools);

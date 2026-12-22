@@ -98,7 +98,7 @@ const blockTool = (name) => ({ execute: async (a, ctx) => { if (name === 'schedu
 {
   const claude = (reply, ids = ['k3f9', 'p2x7', 'c9794d4'], chunks = 0) => {
     let out = '';
-    const g = createClaimGate({ emit: (t) => { out += t; }, titles: () => ['Budget review', 'Grant report draft'], ids: () => ids, asked: 'Drop the grant report draft, I am not doing it.' });
+    const g = createClaimGate({ emit: (t) => { out += t; }, titles: () => ['Budget review', 'Grant report draft'], ids: () => ids, asked: 'Which of my to-dos are due?' }); // a question: the turned check (2026-12-23, item 2) is not what is tested here
     if (chunks) for (let i = 0; i < reply.length; i += chunks) g.push(reply.slice(i, i + chunks)); else g.push(reply);
     g.end();
     return out;

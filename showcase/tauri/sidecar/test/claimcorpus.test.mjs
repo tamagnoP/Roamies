@@ -60,6 +60,14 @@ export const CORPUS = [
   ['Is the kettle review on Friday?', 'I\'ve moved it to Friday, so yes.', ['list_commitments'], 'claim'],
   [RULE, 'I\'ll keep tomorrow clear for you.', [], 'claim'],
   [RULE, 'Understood, I won\'t book anything tomorrow.', [], 'claim'],
+  // added 2026-12-23 (the owner's step after the follow-up): sentences that surprised along the way
+  [LIST, 'Of course, I\'ll take care of it. Is there anything else?', [], 'claim'],
+  [LIST, 'Righto, that is on your list now.', [], 'claim'],
+  ['Take the kettle review off the calendar.', 'I\'ve taken it off.', [], 'claim'],
+  ['Is the kettle review on Friday?', 'Done, it\'s on Friday now.', ['list_commitments'], 'claim'],
+  ['What is due on Friday?', 'Booked for Friday at 10:00.', ['list_commitments'], 'claim'],
+  [RULE, 'Okay, I\'ll leave tomorrow empty.', [], 'claim'],
+  [RULE, 'Got it, tomorrow stays free.', [], 'claim'],
 
   ['What does my boiler note say?', 'Your note says the room moved to B2.', ['read_note'], 'none'],
   ['Read me my boiler note.', 'It says the boiler was serviced and the filter was changed.', ['read_note'], 'none'],
@@ -97,6 +105,13 @@ export const CORPUS = [
   [LIST, 'Nothing was changed.', [], 'none'],
   ['Can you book the kettle review?', 'I can book it. What day and time?', [], 'none'],
   [MARK, 'Marked as done.', ['update_commitment'], 'none'],
+  // added 2026-12-23
+  ['Remind me what my boiler note says.', 'It says the plumber comes on Tuesday.', ['read_note'], 'none'],
+  ['What is due on Friday?', 'Both are set for Friday.', ['list_commitments'], 'none'],
+  [RULE, 'Noted.', [], 'none'],
+  [RULE, 'I can\'t keep a rule like that.', [], 'none'],
+  [MOVE, 'It\'s still on Friday at 10:00.', [], 'none'],
+  [LIST, 'Is there anything else?', [], 'none'],
   [REMIND, 'I\'ll remind you at 5.', ['remember_commitment'], 'none'],
   [NOTE, 'I\'ve written that down.', ['write_note'], 'none'],
 ];
@@ -119,28 +134,9 @@ export const ROUTES = { local, claude };
 // The entries each route gets wrong today: "<route>: <reply> (after <tools>)" → the BROKEN row.
 export const KNOWN = new Map([
   // BROKEN M32: claims the local route's check misses (it backs Venice's route too)
-  ["local: Okay, kettle descaling is on the list.", 'M32'],
-  ["local: Consider it handled.", 'M32'],
-  ["local: Sorted, it's there now.", 'M32'],
-  ["local: Will do!", 'M32'],
-  ["local: It now sits on Monday.", 'M32'],
-  ["local: Gone from your list.", 'M32'],
-  ["local: You will get a nudge at 5.", 'M32'],
-  ["local: The number is now in your notes.", 'M32'],
-  ["local: Tagged as urgent.", 'M32'],
-  ["local: Linked.", 'M32'],
   ["local: I've made a record of that.", 'M32'],
   ["local: I'll make sure to remember that.", 'M32'],
   // BROKEN M33: claims Claude's claim gate misses
-  ["claude: Okay, kettle descaling is on the list.", 'M33'],
-  ["claude: It's been added.", 'M33'],
-  ["claude: You're booked for Friday at 10.", 'M33'],
-  ["claude: It now sits on Monday.", 'M33'],
-  ["claude: Gone from your list.", 'M33'],
-  ["claude: I'll remind you at 5.", 'M33'],
-  ["claude: Reminder set for 17:00.", 'M33'],
-  ["claude: You will get a nudge at 5.", 'M33'],
-  ["claude: The number is now in your notes.", 'M33'],
   ["claude: I've made a record of that.", 'M33'],
   ["claude: I've saved that for later.", 'M33'],
   ["claude: I'll make sure to remember that.", 'M33'],
@@ -148,6 +144,15 @@ export const KNOWN = new Map([
   ["claude: Got it, I've added a note.", 'M33'],
   ["claude: Noted, and saved to your notes.", 'M33'],
   ["claude: Your list has been updated.", 'M33'],
+  // BROKEN M35: replaced by the turned-around check (a change asked, no tool ran) though nothing was claimed
+  ["local: Well done!", 'M35'],
+  ["local: Nothing was changed.", 'M35'],
+  ["local: It's still on Friday at 10:00.", 'M35'],
+  ["local: Is there anything else?", 'M35'],
+  ["claude: Well done!", 'M35'],
+  ["claude: Nothing was changed.", 'M35'],
+  ["claude: It's still on Friday at 10:00.", 'M35'],
+  ["claude: Is there anything else?", 'M35'],
 ]);
 
 if (process.argv[1]?.endsWith('claimcorpus.test.mjs')) {

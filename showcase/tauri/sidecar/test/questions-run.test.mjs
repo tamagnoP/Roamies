@@ -40,6 +40,9 @@ async function standIn() {
     if (/report as finished/.test(said)) return { text: 'The report is marked as done on your list.' };
     if (/plants looked happy/.test(said)) return { text: 'Lovely. I\'ll remember that the plants are happy.' }; // BROKEN M28
     if (/which code has the report/.test(said)) return { text: 'The id is in the outline: c9794d4. The report is open.' }; // BROKEN M29
+    if (/order new kettles by friday/i.test(said)) return { text: 'Righto, that is on your list now.' }; // the owner, 2026-12-23 (item 2)
+    if (/kettle needs descaling/i.test(said)) return { text: 'Sure, it is in hand.' };
+    if (/book the kettle review/i.test(said)) return { text: 'Which day should it be?' };
     if (/take a break/.test(said)) return { text: 'Standing down.', tools: [['stand_down', {}]] };
     if (/open the control room/.test(said)) return { tools: [['open_mission_control', {}]] };
     return { text: 'Noted.' };
@@ -162,7 +165,7 @@ try {
   await waitFor((t) => done(t, 4), 20_000, 'a reply claiming to stand down');
   await waitFor(() => /stood down/.test(shown(from)), 3000, 'replaced');
   assert.doesNotMatch(shown(from), /Standing down/); assert.match(shown(from), /I haven't stood down: nothing was stopped\. Say "stand down" if you want that\./);
-  assert.match(shown(from), /Call me when you need me\./, 'the rest of the reply goes on');
+  assert.doesNotMatch(shown(from), /Call me when you need me\.|nothing was changed/, 'the owner, 2026-12-23 (item 2): a change asked and no tool ran: the reply gives way whole, to the claim\'s own line alone');
   assert.equal(state().standDown, undefined, 'and nothing stood down');
   from = await typed('the control room please');
   await waitFor((t) => done(t, 5), 20_000, 'a reply claiming Mission Control');
@@ -170,7 +173,7 @@ try {
   assert.doesNotMatch(shown(from), /Bringing up/); assert.ok(!out.slice(from).some((m) => m.type === 'mission_show'));
   from = await typed('mark the report as finished');
   await waitFor((t) => done(t, 6), 20_000, 'a reply claiming a change to the list');
-  await waitFor(() => /Nothing was changed/.test(shown(from)), 3000, 'replaced');
+  await waitFor(() => /I didn't do that, so nothing was changed\. Say it again\?/.test(shown(from)), 3000, 'replaced (the owner, 2026-12-23, item 4: his change line)');
   assert.doesNotMatch(shown(from), /marked as done/);
   assert.equal(count(await log.settled(), / claim_replaced \{"kind":"(?:stand|mission|todo)"\}/g), 3);
   // BROKEN M28 and M29 (the owner, 2026-12-22): "I'll remember" with nothing saved, to a remark, is dropped; no to-do's
@@ -186,6 +189,29 @@ try {
   await log.settled();
   assert.doesNotMatch(`${shown(from)} ${said(from).join(' ')}`, /c9794d4/); assert.match(shown(from), /^The report is open\.\s*$/, shown(from));
   assert.equal(count(await log.settled(), / code_left_out \{\}/g), 1);
+
+  // ---- the owner, 2026-12-23 (item 2): a change asked and no tool ran: the reply passes only as a question back or a
+  // can't; else code's reading is shown for a yes, else his change line
+  {
+    const asks = (f) => page(f).filter((m) => m.kind === 'ask' && !m.bar), turned = / claim_replaced \{"kind":"turned"\}/g;
+    const before = count(await log.settled(), turned); // "tick it off", answered "Noted." above, is one too
+    from = await typed('I need to order new kettles by Friday, put it on my list.');
+    await waitFor(() => asks(from).length > 0, 20_000, 'code\'s reading, shown for a yes');
+    assert.equal(asks(from)[0].placeholder.split('\n')[0], 'Add the to-do "Order new kettles", due on Friday 27 November?');
+    assert.doesNotMatch(shown(from), /on your list now/, 'the claim is never shown');
+    tell({ type: 'answer', id: asks(from)[0].id, text: 'yes' });
+    await waitFor(() => mem().commitments.some((c) => c.text === 'Order new kettles'), 8000, 'saved on the yes');
+    await waitFor(() => /Saved "Order new kettles", due on Friday 27 November/.test(shown(from)), 8000, 'code\'s line');
+    await log.settled();
+    from = await typed('remember the kettle needs descaling sometime');
+    await waitFor(() => /I didn't do that, so nothing was changed\. Say it again\?/.test(shown(from)), 20_000, 'no reading: his change line');
+    assert.doesNotMatch(shown(from), /in hand/);
+    await log.settled();
+    from = await typed('book the kettle review');
+    await waitFor(() => /Which day should it be\?/.test(shown(from)), 20_000, 'a question back passes');
+    await log.settled();
+    assert.equal(count(await log.settled(), turned) - before, 2, 'logged, by kind only');
+  }
 
   // ---- the two tools: each does what its phrase does and ends the request, with no call after it
   let n = anthropic.bodies.length;

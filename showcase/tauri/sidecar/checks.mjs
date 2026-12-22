@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, stillClaims } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, stillClaims } from './claims.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
@@ -1042,6 +1042,10 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
       // only the butler's own action is one.
       const readRan = [...confirmed].some((n) => READ_TOOLS.has(n));
       const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest)), ...notedClaims(rest, confirmed)] : claimedNow(rest, confirmed, { called, said, states: !changeCalled }))].filter((x) => stillClaims(x, { readRan, changeAsked }));
+      // The owner, 2026-12-23 (item 2): a change asked and no tool ran: the reply passes only as a question back or a
+      // can't; anything else is replaced (code's reading for a yes first, lite.mjs).
+      const turned = changeAsked && !called && !claims.length && !asksBackOrCant(rest);
+      if (turned) claims.push(rest || '(nothing)');
       if (!changeAsked && forbidsChange(said)) for (const x of rest.split(/(?<=[.!?])\s+|\n+/)) if (promisesRule(x) && !claims.includes(x.trim())) claims.push(x.trim()); // BROKEN M34
       if (claims.length) {
         const kindLines = app.kinds.map((k) => CLAIM_LINES[k]);
@@ -1050,7 +1054,7 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
         else if (forbidsChange(said)) words = [...lines, CLAIM_RULE, ...kindLines];
         else if (asksQuestion(said)) words = [...lines, CLAIM_QUESTION, ...kindLines];
         else { const kept = app.text.split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim() && !claims.includes(x.trim())).join(' ').trim(); words = [...lines, kept || (lines.length ? '' : CLAIM_REMARK)]; }
-        return { reply: words.filter(Boolean).join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(app.kinds.length ? { kinds: app.kinds } : {}) };
+        return { reply: words.filter(Boolean).join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(turned ? { turned: true } : {}), ...(app.kinds.length ? { kinds: app.kinds } : {}) };
       }
       return { reply: [...lines, app.text].filter(Boolean).join(' '), by: app.kinds.length ? 'replaced' : 'model', replaced: app.kinds.length, ...(app.kinds.length ? { changeClaimed: false, kinds: app.kinds } : {}) };
     },
