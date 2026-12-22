@@ -180,10 +180,10 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   const outA2 = await liteRequest({ chat: ap2.chat, run: async (n, a) => { apRan2.push([n, a]); return { ok: true, text: 'Thesis: 3 open, Grant report draft, Thesis chapter 2, Budget review.' }; }, name: 'Office', model: 'm', said: 'What tasks are in my thesis project?', state: state1 });
   assert.deepEqual([outA2.by, apRan2, ap2.bodies.length], ['code', [['read_app', { what: 'project', name: 'thesis' }]], 0]);
   assert.equal(dayReply('Friday 28 November:\n09:00 to 10:00 (60 min): Lab meeting [m1]\nThe sync with Super Productivity is late.'), 'Friday 28 November: 09:00 to 10:00, Lab meeting. The sync with Super Productivity is late.');
-  // an empty answer after a read the model chose: the result itself, without its ids
+  // an empty answer after a read the model chose: the result worded for him (BROKEN M27): a day as code words it
   const h = fake([{ calls: [['show_day', {}]] }, { content: '' }]);
   const out3 = await liteRequest({ chat: h.chat, run: async () => ({ ok: true, text: 'Thursday:\n09:00 to 10:00 (60 min): Lab meeting [m1]' }), name: 'Office', model: 'm', said: 'Anything on Thursday I should know about?', state: state1 });
-  assert.equal(out3.reply, 'Thursday:\n09:00 to 10:00 (60 min): Lab meeting');
+  assert.equal(out3.reply, 'Thursday: 09:00 to 10:00, Lab meeting.');
 }
 {
   // a tool that isn't in the lite set is refused

@@ -219,6 +219,29 @@ export function liteMessage({ name, said, state, history = [], note = null }) { 
   return `${earlier}${state}${note ? `\n${note}` : ''}\n\n${name}: ${said}`;
 }
 const plainResult = (t) => String(t ?? '').replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim();
+/** BROKEN M27 and M22 (the owner, 2026-12-22): a tool's text as he hears it: no [ids], no "- id: " before a to-do's
+ *  title, and no sentence written for the model (one naming a tool, the outline's note to the model, "Ask, then …").
+ *  A list's lines follow its heading, joined with semicolons. */
+const MODEL_LINE = /^This outline is all you are given\b/; // calendar.mjs outline(): its last line, to the model, whole
+const FOR_MODEL = /\b[a-z]+_[a-z_]+\b|^Ask, then\b|^Give (?:either|its|todo)\b|\(an id\)/;
+export function heardText(text) {
+  const keep = (line) => line.split(/(?<=[.!?])\s+/).filter((x) => x.trim() && !FOR_MODEL.test(x.trim())).join(' ').trim();
+  const out = [];
+  let head = null, items = [];
+  const flush = () => { if (head !== null) out.push(items.length ? `${head} ${items.join('; ')}.` : head); else out.push(...items); head = null; items = []; };
+  for (const raw of String(text ?? '').split('\n')) {
+    if (MODEL_LINE.test(raw.trim())) continue;
+    const l = keep(plainResult(raw));
+    if (!l) continue;
+    const b = /^-\s+(?:(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]+:\s+)?(.+)$/.exec(l);
+    if (b && head !== null) { items.push(b[1].replace(/[.;]+$/, '')); continue; }
+    flush();
+    if (/:$/.test(l) && !b) { head = l; continue; }
+    out.push(b && b[0] !== `- ${b[1]}` ? b[1] : l);
+  }
+  flush();
+  return out.join(' ').replace(/\s+/g, ' ').trim();
+}
 
 /** A day as show_day gives it, worded by code for him: "Friday 28 November: 09:00 to 10:00, Lab meeting; 15:00 to
  *  16:00, Grant report draft." (ids and lengths aside); a line that isn't a block (the sync's notice) after it. */
@@ -297,7 +320,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   const place = (n, a, o) => c.place(n, a, o);
   const calls = [];
   const done = (by, reply, more = {}) => ({ by, reply, calls, ...more });
-  const failed = (res, what) => `That didn't work: ${String(res.text || what).replace(/[.\s]+$/, '')}. ${NOT_SAVED}`;
+  const failed = (res, what) => `That didn't work: ${(heardText(res.text) || what).replace(/[.\s]+$/, '')}. ${NOT_SAVED}`; // BROKEN M22: no tool's name in what he hears
   // The owner, 2026-12-10 (item 2): a question about a to-do's own fields, answered from what code holds.
   const fa = fields ? (() => { try { return fieldAnswer(said, { items: fields.items ?? items, of: fields.of, now }); } catch { return null; } })() : null;
   if (fa) return done('code', fa.reply, { fields: fa.field });
@@ -341,7 +364,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   }
   calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}), ...(d0.partial ? { shown: true, answer: 'yes' } : {}) });
   if (res.ask) return done('ask', res.ask);
-  if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${String(res.text || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));
+  if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));
   if (d0.action === 'show') return done('code', dayReply(res.text) || 'Nothing is on the calendar that day.');
   if (d0.action === 'app') return done('code', String(res.text ?? '').trim() || 'I couldn\'t read that from Super Productivity.');
   if (d0.action === 'readnote') return done('code', String(res.text ?? '').trim() || 'That note is empty.'); // round 4, E4: the note as it is, in his own words
@@ -405,7 +428,7 @@ export async function shapeRequest({ said, run, shapes, now = Date.now(), hours 
   const call = { name: s.tool, args, by: 'shape' };
   if (res.declined) return { by: res.declined === 'no' ? 'declined' : 'unanswered', reply: NOT_SAVED, calls: [{ ...call, ok: false, shown: true, answer: res.declined }], shown: { tool: res.tool, args: res.args, question: res.question }, shape: s, answer: res.declined };
   if (res.ask) return { by: 'ask', reply: res.ask, calls: [{ ...call, ok: false, asked: true }], shape: s, answer: null };
-  if (!res.ok) return { by: 'code', reply: `That didn't work: ${String(res.text || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`, calls: [{ ...call, ok: false, shown: true, answer: 'yes' }], shape: s, answer: 'yes' };
+  if (!res.ok) return { by: 'code', reply: `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`, calls: [{ ...call, ok: false, shown: true, answer: 'yes' }], shape: s, answer: 'yes' };
   c.result(s.tool, res);
   return { by: 'shape', reply: c.lines.join(' ') || res.say || 'Done.', calls: [{ ...call, ok: true, shown: true, answer: 'yes' }], shape: s, answer: 'yes' };
 }
@@ -430,7 +453,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
   const out = { reply: '', by: 'model', calls: [], noStreamRetries: 0, usage: [], firstMs: null };
   const check = createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
   const place = (n, a, o) => check.place(n, a, o);
-  let lastRead = '', seeded = false;
+  let lastRead = '', lastReadName = '', seeded = false;
   const done = (by, reply) => { out.by = by; out.reply = reply; return out; };
   // Round 2, item 6: what code does alone, with no model call (codeRequest).
   const coded = await codeRequest({ said, run, now, hours, items, persona, blocked, hasDue, confirm, check, fields });
@@ -446,9 +469,9 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
   if (check.decided?.action === 'read') {
     const res = await run('read_file', { file: check.decided.file }, place);
     out.calls.push({ name: 'read_file', args: { file: check.decided.file }, ok: !!res.ok, by: 'code' });
-    if (!res.ok) return done('code', res.text || 'That file couldn\'t be read.');
+    if (!res.ok) return done('code', heardText(res.text) || 'That file couldn\'t be read.'); // BROKEN M22: never "find_files finds …"
     check.result('read_file', res);
-    lastRead = res.text;
+    lastRead = res.text; lastReadName = 'read_file';
     messages.push({ role: 'assistant', content: null, tool_calls: [{ id: 'code_read_file', type: 'function', function: { name: 'read_file', arguments: JSON.stringify({ file: check.decided.file }) } }] }, { role: 'tool', tool_call_id: 'code_read_file', content: res.text });
     seeded = true;
   }
@@ -526,7 +549,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
       }
       out.calls.push({ name: callName, args: callArgs, ok: !!res.ok, by, ...(d ? { model: { name: c.name, args } } : {}), ...(ask ? { shown: true, answer: 'yes' } : {}) });
       check.result(callName, res);
-      if (!(res.ok && check.changes(callName))) { again = true; if (res.ok) lastRead = res.text; }
+      if (!(res.ok && check.changes(callName))) { again = true; if (res.ok) { lastRead = res.text; lastReadName = callName; } }
       messages.push({ role: 'tool', tool_call_id: c.id, content: res.text || (res.ok ? 'Done.' : 'Failed.') });
     }
     if (stop) return done(stop.by, [...check.lines, stop.reply].join(' '));
@@ -536,7 +559,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
   if (writtenCall(out.reply)) { out.written = true; return done('written', check.lines.length ? [...check.lines, WRITTEN_CALL_AFTER].join(' ') : WRITTEN_CALL); }
   // An empty answer after a read: the result itself, without its ids.
   const empty = !out.reply && lastRead;
-  const f = check.finish(empty ? plainResult(lastRead) : out.reply);
+  const f = check.finish(empty ? (lastReadName === 'show_day' ? dayReply(lastRead) : heardText(lastRead)) : out.reply); // BROKEN M27: worded for him
   // BROKEN M13 (the owner, 2026-12-22): a change asked, a claim and no change tool called: code's own reading shown
   // for a yes first; where code has none, with afterClaim 'both', the model gets one more turn, told what happened.
   if (f.replaced && f.changeClaimed && check.changeAsked && !out.calls.some((c) => check.changes(c.name)) && afterClaim !== 'off' && !retried) {
@@ -552,7 +575,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
       out.calls.push({ name: reading.tool, args: reading.args, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : { shown: true, answer: 'yes' }) });
       if (res.ask) return done('ask', res.ask);
       if (res.ok) { check.result(reading.tool, res); return done('code', check.lines.join(' ')); }
-      return done('code', `That didn't work: ${String(res.text || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
+      return done('code', `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
     }
     if (afterClaim === 'both') {
       retried = true; out.afterClaim = 'model';
