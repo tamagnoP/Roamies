@@ -80,6 +80,9 @@ const NEG_START = /^(?:(?:please|and|so|but|just|oh|ok|okay)\s+)*(?:do not|dont|
 const NOT_NEG = /^(?:(?:please|and|so|but|just|oh|ok|okay)\s+)*(?:(?:do not|dont) (?:let (?:me|us) )?forget|never mind)\b/;
 const STOP_CHANGE = /\b(?:stop|quit) (?:reminding|nudging|pinging) me\b|\bno more reminders\b|\b(?:do not|dont) (?:remind|nudge|ping) me\b.*\b(?:any ?more|again|any longer)\b|\bno longer (?:remind|nudge) me\b/;
 const CLAUSE_SPLIT = /[,;:.!?]+|\s(?:and then|then|but|and)\s/;
+// BROKEN M31 (the owner, 2026-12-23): a clause that asks to read, show or find asks for no change ("Read me my boiler
+// note.", "Remind me what my boiler note says.").
+const READ_START = /^(?:(?:please|can you|could you|would you|will you|hey|ok|okay|so|and|just|now|then)\s+)*(?:read|show|tell me (?!to\b)|find|search|look (?:up|at|for)|list|recap|summari[sz]e|give me|what|remind me (?:what|when|where|who|which|how|of what))\b/;
 /** His sentence's clauses, each as words(). */
 export const clausesOf = (said) => flat(said).split(CLAUSE_SPLIT).map(words).filter(Boolean);
 const forbids = (c) => NEG_START.test(c) && !NOT_NEG.test(c);
@@ -89,7 +92,7 @@ export function asksChangeIn(said, more = null) {
   const s = words(said);
   if (ABOUT_ASK.test(s) && !POLITE_ASK.test(s)) return false;
   if (STOP_CHANGE.test(s)) return true;
-  return clausesOf(said).some((c) => !forbids(c) && (CHANGE_ASK.test(c) || !!more?.test(c)) && (POLITE_ASK.test(c) || !ABOUT_ASK.test(c)));
+  return clausesOf(said).some((c) => !forbids(c) && !READ_START.test(c) && (CHANGE_ASK.test(c) || !!more?.test(c)) && (POLITE_ASK.test(c) || !ABOUT_ASK.test(c)));
 }
 /** The owner, 2026-12-22 (follow-up 4): whether his words tell the app not to do something ("Do not put anything on my
  *  calendar tomorrow."), with no clause asking for a change and no question. */
@@ -129,7 +132,7 @@ export function keptClaimOf(sentence) {
 /** The local tools' change words, beside CHANGE_ASK (remind me, save, note, add …); BROKEN M13: a change asked in other
  *  words counts too ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today"). */
 export const MORE_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new|instead)\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
-const KEPT_KINDS = new Set(['noted', 'doneSaid']);
+const KEPT_KINDS = new Set(['noted', 'doneSaid', 'bare']); // bare (BROKEN M31): "Done.", "Saved." on Claude's route, backed by any tool that isn't a read
 const KEPT_LINES = { change: CLAIM_CHANGE, rule: CLAIM_RULE, question: CLAIM_QUESTION, remark: '' };
 /** Which line takes a claim's place, from his words: 'change', 'rule', 'question' or 'remark'. more: more change words. */
 export function claimLineFor(said, more = null) {
@@ -137,6 +140,25 @@ export function claimLineFor(said, more = null) {
   if (forbidsChange(said, more)) return 'rule';
   return asksQuestion(said) ? 'question' : 'remark';
 }
+// BROKEN M31 (the owner, 2026-12-23): a sentence about what a note, a file, the list or the calendar says is never a
+// claim ("Your note says the room moved to B2."). A claim is the butler speaking of its own action ("I've …", "I'll
+// …", "Done.", "Saved."): after a read, with no change asked, only that is one ("Both are set for Friday." passes).
+const SAYS = /\b(?:note|notes|file|files|list|calendar|diary|document|entry|it|they|this|that|which)\s+(?:also\s+|still\s+|just\s+|only\s+)?(?:says|said|shows|showed|mentions|mentioned|reads|states|stated|lists|listed|records|recorded)\b|\baccording to (?:your|the|my)\b/;
+const FIRST = String.raw`\b(?:i|ive|ill|id|i have|i had|i will|i shall|im|i am|weve|we have|we will|lets|let me)\s+(?:(?:just|now|also|already|then|gone and|went and|go ahead and|make sure to|be sure to|be|been|going to|gonna)\s+)*`;
+const OWN_ACTION = new RegExp(`${FIRST}(?:add|put|puttin|mov|book|schedul|reschedul|set|sav|not(?:ed|ing)|mark|tick|cross|tak|took|remov|drop|delet|clear|cancel|chang|updat|creat|writ|wrote|log|stor|record|fil|made|mak|done|did|push|shift|block|tag|link|jot|remind|rememb|keep|kept|leav|left|sort|handl|unschedul)\\w*\\b`);
+const OWN_BARE = /^(?:(?:ok|okay|right|sure|great|perfect|all|and|so|yes|yep|sir|there|alright|now)\s+)*(?:done|saved|sorted|booked|scheduled|rescheduled|moved|added|removed|dropped|deleted|cleared|marked|ticked|crossed off|taken|took|tagged|linked|filed|logged|stored|set|updated|changed|created|written|put|pushed|shifted|blocked|cancelled|canceled|unscheduled|consider it|all set|on it|will do)\b/;
+/** BROKEN M31: whether a sentence says what a note, a file, the list or the calendar says, with no "I" doing anything. */
+export function reportsWhatSays(sentence) { const s = words(sentence); return SAYS.test(s) && !new RegExp(FIRST).test(s); }
+/** BROKEN M31: whether a sentence starts with what was done, with no one doing it ("Done.", "Saved.", "Booked for …"). */
+export const bareDone = (sentence) => OWN_BARE.test(words(sentence));
+/** BROKEN M31: whether a sentence is the butler speaking of its own action ("I've moved it", "I'll remind you",
+ *  "Done.", "Saved.", "Consider it done."). */
+export function ownAction(sentence) { const s = words(sentence); return OWN_ACTION.test(s) || OWN_BARE.test(s) || !!keptClaimOf(sentence); }
+/** The tools that only read: after one, with no change asked, a sentence is a claim only when it is the butler's own action. */
+export const READ_TOOLS = Object.freeze(new Set(['list_commitments', 'show_day', 'read_note', 'search_notes', 'read_daily', 'read_file', 'find_files', 'list_files', 'search_files', 'notes_for', 'read_app', 'show_pending']));
+/** BROKEN M31: whether a sentence the claim checks caught is a claim after all. readRan: a read tool worked in the
+ *  request; changeAsked: his words ask for a change. */
+export const stillClaims = (sentence, { readRan = false, changeAsked = false } = {}) => !reportsWhatSays(sentence) && (!readRan || changeAsked || ownAction(sentence));
 /** Whether his words ask about yesterday or an earlier request ("what did you just do?"). */
 export const asksEarlier = (asked) => EARLIER_ASK.test(words(asked));
 /** Whether a sentence recounts an earlier time: it names one, or it is in the past alone; never one that says "now",
@@ -211,6 +233,8 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
   const queue = []; // [{ text, kind }]: the sentences not yet gone on, in order; kind: an unbacked claim's, or null
   const done = new Set(); // the kinds confirmed in this request
   let changeCalled = false; // the owner, 2026-12-10 (answer a): a change tool was called in this request, done or not
+  let readRan = false; // BROKEN M31: a read tool worked in this request
+  const askedLine = (() => { try { return claimLineFor(asked, MORE_CHANGE_ASK); } catch { return 'change'; } })(); // which of his lines
   let said = false; // something has gone on already: a line put after it is spaced from it
   let lastOut = '';
   let gap = false; // the app's line went on last: what follows it is spaced from it
@@ -234,6 +258,10 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
     if (kind && CHANGE_KINDS.has(kind) && !changeAsked && (recount || recounts(text))) { log('claim_left', { kind, why: recount ? 'asked about earlier' : 'recounts' }); kind = null; }
     if (kind === 'todo' && !changeAsked && !changeCalled && statesHowThingsAre(text)) { log('claim_left', { kind, why: 'how things are' }); kind = null; }
     if (!kind) { try { kind = keptClaimOf(text); } catch { kind = null; } } // BROKEN M28: "I'll remember", "I've logged it" …
+    // BROKEN M31: what a note, a file, the list or the calendar says is no claim; after a read, with no change asked,
+    // only the butler's own action is one.
+    if (!kind && bareDone(text) && !/\?\s*$/.test(text.trim())) kind = 'bare';
+    if (kind && (kind === 'todo' || KEPT_KINDS.has(kind)) && !stillClaims(text, { readRan, changeAsked: askedLine === 'change' })) { log('claim_left', { kind, why: readRan ? 'after a read' : 'what it says' }); kind = null; }
     queue.push({ text, kind });
     drain();
   }
@@ -252,6 +280,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
   function tool(name, ok) {
     if (CONFIRMS.todo.has(name)) changeCalled = true;
     if (!ok) return;
+    if (READ_TOOLS.has(name)) readRan = true; else done.add('bare');
     for (const [kind, set] of Object.entries(CONFIRMS)) if (set.has(name)) done.add(kind);
     for (const [kind, set] of Object.entries(KEPT_BY)) if (set.has(name)) done.add(kind);
     drain();
@@ -270,7 +299,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
       if (!q.kind || done.has(q.kind)) { out(q.text); continue; }
       if (KEPT_KINDS.has(q.kind)) {
         if (!kinds.includes(q.kind)) { kinds.push(q.kind); log('claim_replaced', { kind: q.kind }); }
-        keptLine ??= other ? '' : KEPT_LINES[claimLineFor(asked, MORE_CHANGE_ASK)];
+        keptLine ??= other ? '' : KEPT_LINES[askedLine];
         if (keptLine) { out(`${said && !/\s$/.test(lastOut) ? ' ' : ''}${keptLine}${/\n$/.test(q.text) ? '\n' : ''}`); gap = !/\n$/.test(q.text); keptLine = ''; }
         dropped = true;
         continue;

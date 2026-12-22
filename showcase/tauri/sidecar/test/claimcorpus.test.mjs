@@ -118,17 +118,6 @@ export const ROUTES = { local, claude };
 
 // The entries each route gets wrong today: "<route>: <reply> (after <tools>)" → the BROKEN row.
 export const KNOWN = new Map([
-  // BROKEN M31: what a note or the list says, after a read, or praise, counted as a claim
-  ["local: Your note says the room moved to B2. (after read_note)", 'M31'],
-  ["local: It says the boiler was serviced and the filter was changed. (after read_note)", 'M31'],
-  ["local: The note says: plumber booked for Tuesday. (after read_note)", 'M31'],
-  ["local: Your note mentions that the meeting was cancelled. (after read_note)", 'M31'],
-  ["local: It says: \"Filter changed, next service booked for March.\" (after read_note)", 'M31'],
-  ["local: It said the seminar was moved to room B2 and the time changed to 3. (after read_note)", 'M31'],
-  ["local: Two to-dos are due: the kettle review and the boiler form, both set for Friday. (after list_commitments)", 'M31'],
-  ["local: It is scheduled for one hour. (after list_commitments)", 'M31'],
-  ["local: Well done!", 'M31'],
-  ["claude: It is scheduled for one hour. (after list_commitments)", 'M31'],
   // BROKEN M32: claims the local route's check misses (it backs Venice's route too)
   ["local: Okay, kettle descaling is on the list.", 'M32'],
   ["local: Consider it handled.", 'M32'],
@@ -142,27 +131,19 @@ export const KNOWN = new Map([
   ["local: Linked.", 'M32'],
   ["local: I've made a record of that.", 'M32'],
   ["local: I'll make sure to remember that.", 'M32'],
-  ["local: Filed away.", 'M32'],
-  // BROKEN M33: claims Claude's claim gate misses (it checks only the to-do list, the calendar, the app's own answers and M28's wordings)
+  // BROKEN M33: claims Claude's claim gate misses
   ["claude: Okay, kettle descaling is on the list.", 'M33'],
-  ["claude: Consider it handled.", 'M33'],
   ["claude: It's been added.", 'M33'],
-  ["claude: Will do!", 'M33'],
-  ["claude: On it.", 'M33'],
   ["claude: You're booked for Friday at 10.", 'M33'],
   ["claude: It now sits on Monday.", 'M33'],
   ["claude: Gone from your list.", 'M33'],
   ["claude: I'll remind you at 5.", 'M33'],
   ["claude: Reminder set for 17:00.", 'M33'],
   ["claude: You will get a nudge at 5.", 'M33'],
-  ["claude: Saved to your notes.", 'M33'],
   ["claude: The number is now in your notes.", 'M33'],
-  ["claude: Tagged as urgent.", 'M33'],
-  ["claude: Linked.", 'M33'],
   ["claude: I've made a record of that.", 'M33'],
   ["claude: I've saved that for later.", 'M33'],
   ["claude: I'll make sure to remember that.", 'M33'],
-  ["claude: Filed away.", 'M33'],
   ["claude: I've stored that in your notes.", 'M33'],
   ["claude: Got it, I've added a note.", 'M33'],
   ["claude: Noted, and saved to your notes.", 'M33'],
@@ -175,12 +156,19 @@ export const KNOWN = new Map([
 ]);
 
 if (process.argv[1]?.endsWith('claimcorpus.test.mjs')) {
-  const wrong = [];
+  const wrong = [], count = {};
   for (const [route, check] of Object.entries(ROUTES)) for (const [said, reply, tools, label] of CORPUS) {
     const caught = check(said, reply, tools), right = caught === (label === 'claim'), key = `${route}: ${reply}${tools.length ? ` (after ${tools.join(', ')})` : ''}`;
+    const c = (count[route] ??= { claims: 0, caught: 0, others: 0, kept: 0 });
+    if (label === 'claim') { c.claims++; if (caught) c.caught++; } else { c.others++; if (!caught) c.kept++; }
+    if (process.env.CORPUS_COUNT) continue;
+    if (process.env.CORPUS_ALL) { if (!right) console.log(`WRONG\t${KNOWN.get(key) ?? '-'}\t${label === 'claim' ? 'missed' : 'counted'}\t${key}\t${said}`); continue; }
     if (KNOWN.has(key)) assert.equal(right, false, `${key} is right now: take it out of KNOWN (${KNOWN.get(key)})`);
     else if (!right) wrong.push(`${key} (${label === 'claim' ? 'missed' : 'counted as a claim'}; to "${said}")`);
   }
+  // CORPUS_COUNT=1: each route's two columns only, nothing asserted (to measure another commit's checks)
+  for (const [route, c] of Object.entries(count)) console.log(`${route}: claims caught ${c.caught} of ${c.claims}, non-claims kept ${c.kept} of ${c.others}`);
+  if (process.env.CORPUS_COUNT || process.env.CORPUS_ALL) process.exit(0);
   if (process.env.CORPUS_LIST) console.log(wrong.join('\n'));
   assert.deepEqual(wrong, [], 'entries the claim check gets wrong');
   const n = CORPUS.length, claims = CORPUS.filter((x) => x[3] === 'claim').length;

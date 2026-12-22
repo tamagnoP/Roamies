@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksChange, asksChangeIn, asksEarlier, asksQuestion, claimOf, forbidsChange as forbidsLocal, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, saysNow, statesHowThingsAre } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, READ_TOOLS, saysNow, statesHowThingsAre, stillClaims } from './claims.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
@@ -153,14 +153,15 @@ const CLAIMS = [
   [/\b(saved|added|noted|created|written|wrote|set|stored|remembered|logged)\b|\b(?:i'll|i will|will) remind\b/, ['remember_commitment', 'write_note', 'update_commitment', 'schedule_block']],
   [/\b(opened|opening)\b/, ['open']],
 ];
+const PRAISE = /\b(?:well|nicely|good|great) done\b/g; // BROKEN M31: praise ("Well done!") is no claim
 const NOT_A_CLAIM = /\?\s*$|\b(not|no|nothing|never|cannot|can't|couldn't|won't|wasn't|isn't|didn't|unable|shall i|should i|do you want|would you like|want me to|if you)\b|n't\b/;
 /** The sentences of a reply that claim something no tool result in the request confirms. `confirmed`: the names of
  *  the tools that succeeded. → the claiming sentences ([] when the reply may stand). */
 export function unconfirmed(reply, confirmed) {
   const out = [];
   for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
-    const t = normal(s) + (/\?\s*$/.test(s) ? '?' : '');
-    if (!t || NOT_A_CLAIM.test(t)) continue;
+    const t = normal(s).replace(PRAISE, ' ') + (/\?\s*$/.test(s) ? '?' : '');
+    if (!t.trim() || NOT_A_CLAIM.test(t)) continue;
     for (const [re, tools] of CLAIMS) if (re.test(t) && !tools.some((n) => confirmed.has(n))) { out.push(s.trim()); break; }
   }
   return out;
@@ -225,9 +226,9 @@ export function claimedNow(reply, confirmed, { called = 0, said = '', states = f
   const out = [], earlier = asksEarlier(said), noted = new Set(notedClaims(reply, confirmed));
   for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
     if (noted.has(s.trim())) { out.push(s.trim()); continue; }
-    const t = normal(s).replace(ACK, ' ').replace(/\s+/g, ' ').trim() + (/\?\s*$/.test(s) ? '?' : '');
+    const t = normal(s).replace(ACK, ' ').replace(PRAISE, ' ').replace(/\s+/g, ' ').trim() + (/\?\s*$/.test(s) ? '?' : '');
     if (!t || t === '?' || NOT_A_CLAIM.test(t) || OFFER.test(t) || earlier || (namesEarlier(s) && !saysNow(s)) || (states && statesHowThingsAre(s))) continue;
-    if (NOW_CLAIMS.some(([re, tools]) => re.test(t) && !tools.some((n) => confirmed.has(n))) || (!called && PROMISE_CHANGE.test(t))) out.push(s.trim());
+    if (NOW_CLAIMS.some(([re, tools]) => re.test(t) && !tools.some((n) => confirmed.has(n))) || (!called && PROMISE_CHANGE.test(t)) || (bareDone(s) && ![...WRITE_TOOLS].some((n) => confirmed.has(n)))) out.push(s.trim()); // BROKEN M31: "Done." is the butler's own action
   }
   return out;
 }
@@ -1027,7 +1028,10 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
     called: () => { called++; },
     finish(reply) {
       const app = appClaims(String(reply ?? '').trim(), { changeAsked, said }), rest = app.rest;
-      const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest)), ...notedClaims(rest, confirmed)] : claimedNow(rest, confirmed, { called, said, states: !changeCalled }))];
+      // BROKEN M31: what a note, a file, the list or the calendar says is no claim; after a read, with no change asked,
+      // only the butler's own action is one.
+      const readRan = [...confirmed].some((n) => READ_TOOLS.has(n));
+      const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest)), ...notedClaims(rest, confirmed)] : claimedNow(rest, confirmed, { called, said, states: !changeCalled }))].filter((x) => stillClaims(x, { readRan, changeAsked }));
       if (claims.length) {
         const kindLines = app.kinds.map((k) => CLAIM_LINES[k]);
         let words;

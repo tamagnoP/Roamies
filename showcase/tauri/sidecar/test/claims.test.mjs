@@ -3,7 +3,7 @@
 // request to have done it; never done, it is replaced by the app's line. The replies seen on 28 November among them.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CLAIM_LINES, CONFIRMS, aboutList, asksChange, asksEarlier, claimOf, createClaimGate, namesEarlier, recounts } from '../claims.mjs';
+import { CLAIM_CHANGE, CLAIM_LINES, CONFIRMS, aboutList, asksChange, asksEarlier, claimOf, createClaimGate, namesEarlier, recounts } from '../claims.mjs';
 
 const T = ['Test number one', 'Report'];
 // ---- 1. what is a claim
@@ -54,8 +54,10 @@ function gate(asked = '') { const out = [], logs = []; const g = createClaimGate
   g.push('Done.'); g.end(); assert.equal(text(), CLAIM_LINES.todo, 'asked to change the list: "Done." with no tool is a claim');
 }
 {
+  // BROKEN M31 (2026-12-23): "Done." is the butler's own action: it goes on once a tool did something, never with none
   const { g, text } = gate('open Zotero');
-  g.push('Done.'); g.end(); assert.equal(text(), 'Done.', 'asked something else: "Done." goes on');
+  g.tool('open', true); g.push('Done.'); g.end(); assert.equal(text(), 'Done.', 'asked something else: "Done." goes on after its tool');
+  const n = gate('open Zotero'); n.g.push('Done.'); n.g.end(); assert.equal(n.text(), CLAIM_CHANGE, 'no tool ran: "Done." is a claim');
 }
 {
   const { g, text } = gate();

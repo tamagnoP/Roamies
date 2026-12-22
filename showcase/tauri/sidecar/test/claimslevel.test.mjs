@@ -136,7 +136,9 @@ if (process.argv[1]?.endsWith('claimslevel.test.mjs')) {
     assert.equal(outcome(route, asked, reply, [[tool, true]]), 'k', `${route} keeps after ${tool} did it: ${reply}`);
   }
   for (const [asked, reply] of KEPT_NEAR) for (const route of ['claude', 'local']) assert.equal(outcome(route, asked, reply), 'k', `${route} keeps, to "${asked}": ${reply}`);
-  for (const [asked, reply] of CLAUDE_ELSEWHERE) assert.equal(outcome('claude', asked, reply), 'k', `claude keeps, to "${asked}": ${reply}`);
+  // BROKEN M31 (2026-12-23): "Added to …" with no tool run at all is the butler's own action, a claim; once a tool that
+  // writes ran (pi's), a note or a file is no claim about the list
+  for (const [asked, reply] of CLAUDE_ELSEWHERE) assert.equal(outcome('claude', asked, reply, [['ask_pi', true]]), 'k', `claude keeps, to "${asked}": ${reply}`);
   for (const [asked, reply] of KEPT) for (const route of ['claude', 'local']) assert.equal(outcome(route, asked, reply), 'k', `${route} keeps, to "${asked}": ${reply}`);
   for (const [, reply, tool] of LOCAL_KEEPS) {
     for (const a of [VENICE_ASKS[tool], NO_CHANGE]) assert.equal(await venice(a, reply), a === NO_CHANGE ? CLAIM_QUESTION : CLAIM_CHANGE, `venice replaces, to "${a}": ${reply} (BROKEN M13: the owner's lines)`);

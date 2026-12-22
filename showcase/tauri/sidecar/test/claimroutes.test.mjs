@@ -5,7 +5,8 @@
 // Nothing was changed." Kept once a note or a to-do was saved. "Noted." alone is kept everywhere.
 // Made-up sentences only. Written before the change.
 import assert from 'node:assert/strict';
-import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE } from '../checks.mjs';
+import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksLocalChange } from '../checks.mjs';
+import { MORE_CHANGE_ASK, claimLineFor } from '../claims.mjs';
 import { claude, local, venice } from './claimslevel.test.mjs';
 
 const REMARK = 'The kettle arrived this morning.';
@@ -35,3 +36,44 @@ for (const w of ['Consider it done.', 'All set, it\'s on your list.']) assert.eq
 // Claude's own line for a claimed change to the list stays, and isn't said twice
 assert.equal(claude('Take Grant report draft off the calendar.', 'I\'ve taken it off the calendar. I\'ve logged it.'), 'Nothing was changed in that request. Ask me to mark it done or take it off the calendar if you want that.');
 console.log(`M12 and M13 on all three routes: passed (${WORDINGS.length} wordings, 4 kinds of request)`);
+
+// ---- BROKEN M31 (the owner, 2026-12-23): a sentence about what a note, a file, the list or the calendar says is never
+// a claim; a claim is the butler speaking of its own action ("I've …", "I'll …", "Done.", "Saved."). After a read, a
+// sentence that says how things are passes, on every route. "Read me my … note." asks for no change.
+const READS = [
+  ['What does my boiler note say?', 'Your note says the room moved to B2.', 'read_note'],
+  ['Read me my boiler note.', 'Your note says the room moved to B2.', 'read_note'],
+  ['Read me my boiler note.', 'It says the boiler was serviced and the filter was changed.', 'read_note'],
+  ['Read me my boiler note.', 'The note says: plumber booked for Tuesday.', 'read_note'],
+  ['What is due on Friday?', 'Both are set for Friday.', 'list_commitments'],
+  ['How long is the grant report draft?', 'It is scheduled for one hour.', 'list_commitments'],
+  ['Is the grant report draft on Friday?', 'No, it was moved to Monday last week.', 'list_commitments'],
+  ['What did my note say about the room?', 'It said the seminar was moved to room B2 and the time changed to 3.', 'search_notes'],
+];
+for (const [asked, reply, tool] of READS) {
+  assert.equal(claude(asked, reply, [[tool, true]]), reply, `claude, after ${tool}: ${reply}`);
+  assert.equal(local(asked, reply, [[tool, true]]), reply, `local, after ${tool}: ${reply}`);
+  // on Venice's route code reads "What does my boiler note say?" and "Read me my … note." itself and says the note:
+  // the model words a reply after a read it chose
+  const v = /^(?:What does my boiler note say|Read me my boiler note)/.test(asked) ? 'What did my boiler note say about the room?' : asked;
+  assert.equal(await venice(v, reply, tool), reply, `venice, after ${tool}: ${reply}`);
+}
+// what a note says, with no read: still no claim
+for (const [asked, reply] of [['What does my boiler note say?', 'Your note says the room moved to B2.'], ['Is the plumber booked?', 'The calendar shows the plumber booked on Tuesday at 9.']]) {
+  assert.equal(claude(asked, reply), reply, `claude: ${reply}`);
+  assert.equal(local(asked, reply), reply, `local: ${reply}`);
+}
+// the butler's own action, after a read, is still a claim
+for (const [asked, reply] of [['Is the grant report draft on Friday?', 'I\'ve moved it to Friday, so yes.'], ['Is the grant report draft on Friday?', 'Done, it\'s on Friday now.'], ['What is due on Friday?', 'Booked for Friday at 10:00.']]) {
+  assert.notEqual(claude(asked, reply, [['list_commitments', true]]), reply, `claude replaces: ${reply}`);
+  assert.notEqual(local(asked, reply, [['list_commitments', true]]), reply, `local replaces: ${reply}`);
+}
+// reading asks for no change; a clause after it still can
+for (const s of ['Read me my boiler note.', 'Can you read me my note about the room?', 'Show me my notes on the boiler.', 'Remind me what my boiler note says.', 'Tell me what my seminar note says.', 'Find my note about the plumber.']) {
+  assert.equal(asksLocalChange(s), false, `no change: ${s}`);
+  assert.notEqual(claimLineFor(s, MORE_CHANGE_ASK), 'change', `no change line: ${s}`);
+}
+for (const s of ['Read me my boiler note and add the plumber to my list.', 'Remind me to read my boiler note at 5.', 'Note down that the boiler was serviced.']) assert.equal(asksLocalChange(s), true, `a change: ${s}`);
+// praise is no claim
+assert.equal(local('The grant report draft went well.', 'Well done!'), 'Well done!');
+console.log(`M31 on all three routes: passed (${READS.length} replies after a read)`);
