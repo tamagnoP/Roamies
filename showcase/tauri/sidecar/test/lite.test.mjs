@@ -265,7 +265,17 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual([out.by, f.bodies.length, seen.length, asked.pop()], ['declined', 0, 0, 'Move the block for "Grant report draft" to 17:00?']);
   // the model's own words in a call (list_commitments' words) are never taken for a title's
   ({ out } = await req('Do I have any to-dos due tomorrow?', [{ calls: [['list_commitments', { words: 'tomorrow' }]] }, { content: 'One.' }]));
-  assert.deepEqual(seen.pop(), ['list_commitments', { words: 'tomorrow', due: 'tomorrow' }]);
+  assert.deepEqual(seen.pop(), ['list_commitments', { due: 'tomorrow' }], 'BROKEN M25: the day he asked by is the due, never title words too');
+  ({ out } = await req('What\'s due this week?', [{ calls: [['list_commitments', { words: 'this week' }]] }, { content: 'Two.' }]));
+  assert.deepEqual(seen.pop(), ['list_commitments', { due: 'this week' }]);
+  ({ out } = await req('What is on this week?', [{ calls: [['list_commitments', { words: 'due this week' }]] }, { content: 'Two.' }]));
+  assert.deepEqual(seen.pop(), ['list_commitments', { due: 'this week' }]);
+  ({ out } = await req('Is anything about the thesis due on Friday?', [{ calls: [['list_commitments', { words: 'thesis Friday' }]] }, { content: 'One.' }]));
+  assert.deepEqual(seen.pop(), ['list_commitments', { words: 'thesis', due: 'friday' }], 'his other words stay');
+  ({ out } = await req('Is Thesis chapter 2 due this week?', [{ calls: [['list_commitments', { words: 'Thesis chapter 2' }]] }, { content: 'No.' }]));
+  assert.deepEqual(seen.pop(), ['list_commitments', { words: 'Thesis chapter 2', due: 'this week' }], 'a number in a title stays');
+  ({ out } = await req('Which to-dos mention the thesis?', [{ calls: [['list_commitments', { words: 'thesis' }]] }, { content: 'One.' }]));
+  assert.deepEqual(seen.pop(), ['list_commitments', { words: 'thesis' }]);
   // "change <title> to <time>": only a block, a move by code; only a due time, a due time by code; both, asked
   ({ out, f } = await req('Change the budget review to tomorrow at 10.', [{ content: 'x' }], { blocked: (id) => id === 'k3f9' }));
   assert.deepEqual([out.by, f.bodies.length, seen.pop()], ['code', 0, ['move_block', { todo: 'k3f9', date: 'tomorrow', start: '10:00' }]]);

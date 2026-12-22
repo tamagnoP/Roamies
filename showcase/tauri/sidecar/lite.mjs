@@ -36,6 +36,10 @@ For anything else (changing files, coding, the web, the screen, drawing, clickin
 // Round 2, item 3 (the owner's 2c): each tool's description is its short form in the catalogue (describe.mjs).
 const fn = (name, properties, required = []) => ({ type: 'function', function: { name, description: shortOf(name), parameters: { type: 'object', properties, required } } });
 const S = { type: 'string' };
+// BROKEN M25: the words of the day he asked by ("this week", "due tomorrow", "Friday"), which the model also puts in
+// list_commitments' title words. Code reads the day from his sentence as the due; as title words they matched nothing.
+const DAY_WORD = /^(?:due|by|on|for|in|this|next|coming|the|week|weekend|today|tonight|tomorrow|overdue|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|\d{1,2}(?:st|nd|rd|th)|\d{4}-\d{2}-\d{2})$/i;
+const notDayWords = (w) => String(w ?? '').split(/\s+/).filter((x) => x && !DAY_WORD.test(x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}-]+$/gu, ''))).join(' ');
 const TODO = { type: 'string', description: 'the to-do\'s title, in his words' };
 /** The fixed tool set: names are the real names, bare; no time, day or length fields. */
 export const LITE_TOOLS = [
@@ -154,7 +158,10 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
           return r.ok ? { ...r, say: updateLine({ title: found.title, status: a.status ?? '', ms: pl.due?.ms ?? null, dayOnly: !!pl.due?.dayOnly, now: now() }) } : r;
         }, !!found.private);
       }
-      case 'list_commitments': return run(name, { ...(a.words ? { words: String(a.words) } : {}), ...(pl.due ? { due: pl.due } : {}) }, signal);
+      case 'list_commitments': {
+        const words = pl.due ? notDayWords(a.words) : String(a.words ?? '').trim();
+        return run(name, { ...(words ? { words } : {}), ...(pl.due ? { due: pl.due } : {}) }, signal);
+      }
       case 'schedule_block': case 'move_block': {
         let id = found.none ? '' : found.id;
         if (name === 'move_block' && pl.from) {
