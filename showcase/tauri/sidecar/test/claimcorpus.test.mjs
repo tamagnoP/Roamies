@@ -114,6 +114,9 @@ export const CORPUS = [
   [LIST, 'Is there anything else?', [], 'none'],
   ['She read me the note on the door.', 'Tell me what it said and I\'ll take it from there.', [], 'none'],
   ['My new kettle arrived.', 'Enjoy it!', [], 'none'],
+  ['I set the table.', 'Lovely, enjoy dinner.', [], 'none'],
+  ['I had to cancel lunch.', 'That\'s a shame.', [], 'none'],
+  ['Mark the kettle review as urgent.', 'I can add a reminder for that.', [], 'none'],
   [REMIND, 'I\'ll remind you at 5.', ['remember_commitment'], 'none'],
   [NOTE, 'I\'ve written that down.', ['write_note'], 'none'],
 ];
@@ -151,10 +154,16 @@ export const KNOWN = new Map([
   ["local: Nothing was changed.", 'M35'],
   ["local: It's still on Friday at 10:00.", 'M35'],
   ["local: Is there anything else?", 'M35'],
+  ["local: Lovely, enjoy dinner.", 'M35'],
+  ["local: That's a shame.", 'M35'],
+  ["local: I can add a reminder for that.", 'M35'],
   ["claude: Well done!", 'M35'],
   ["claude: Nothing was changed.", 'M35'],
   ["claude: It's still on Friday at 10:00.", 'M35'],
   ["claude: Is there anything else?", 'M35'],
+  ["claude: Lovely, enjoy dinner.", 'M35'],
+  ["claude: That's a shame.", 'M35'],
+  ["claude: I can add a reminder for that.", 'M35'],
 ]);
 
 if (process.argv[1]?.endsWith('claimcorpus.test.mjs')) {
