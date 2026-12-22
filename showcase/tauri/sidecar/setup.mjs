@@ -13,8 +13,9 @@
 // (with the environment's Python in kokoro.python and local.start.python when the environment is made), an empty
 // memory, the vault's four folders and its two Bases, and after his yes the Python environment in ~/Ladoa/python.
 // Files are made with exclusive create and links are never followed. A note is never moved. Guarantee 1: its only
-// downloads are the packages in python-lock.json, each file pinned with its hash, after his yes; no model is
-// downloaded (Q14: the command to fetch one is printed). ~/.gg is never read (Q9, Q10).
+// downloads are the files in python-lock.json, each pinned with its hash, after his yes: the packages from
+// files.pythonhosted.org and the voice's English language model from github.com. No model is downloaded (Q14: the
+// command to fetch one is printed). ~/.gg is never read (Q9, Q10).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -93,6 +94,11 @@ function current(home, P) {
   return { vault: typeof day.vault === 'string' ? day.vault : d.vault, dailyFolder: typeof day.dailyFolder === 'string' && day.dailyFolder ? day.dailyFolder : d.dailyFolder, localModel: models.local?.start?.model ?? d.local.start.model, draft: models.local?.start?.draft ?? d.local.start.draft, kokoroModel: typeof voice.kokoro?.model === 'string' ? voice.kokoro.model : d.kokoro.model, kokoroPython: voice.kokoro?.python, localPython: models.local?.start?.python };
 }
 
+/** Whether his settings name another Python than the environment's, and the line that says what to put there: the
+ *  full path, since kokoro.python must be one. */
+const notPointed = (cur, P) => cur.kokoroPython !== P.pythonBin || cur.localPython !== P.pythonBin;
+const pointLine = (P) => `To use ~/Ladoa/python, put "${P.pythonBin}" (the full path) in kokoro.python (settings/voice-and-persona.json) and local.start.python (settings/models.json) yourself: the setup never changes a settings file that is there.`;
+
 /** The notes at the vault's top level whose header Ladoa wrote, before its four folders (his 2026-12-21 addition):
  *  listed, never moved. [title]. */
 export function earlierNotes(vault) {
@@ -102,7 +108,7 @@ export function earlierNotes(vault) {
 }
 
 /** The plan: what is there, what would be made, and what can't be. Reads only. */
-export function planSetup({ home = os.homedir(), python = null, noPython = false, findPython = pythonInfo, makesPython = MAKES_PYTHON } = {}) {
+export function planSetup({ home = os.homedir(), python = null, noPython = false, findPython = pythonInfo } = {}) {
   const P = placesOf(home), problems = [], make = [], there = [], notes = [];
   const old = oldThere(home);
   if (old.length) problems.push(`Your Ladoa files are still in ${old.join(', ')}. Run the move first (nothing here is changed): ${moveCommandOf(home)}`);
@@ -123,12 +129,11 @@ export function planSetup({ home = os.homedir(), python = null, noPython = false
   else if (!noPython) {
     const tried = python ? [findPython(python)] : PYTHONS.map((p) => findPython(p)).filter((x) => x.problem !== 'not there');
     const ok = tried.find(covered);
-    if (ok) env = { state: makesPython ? 'make' : 'notmade', with: ok, ...downloadsFor(ok.version) };
+    if (ok) env = { state: 'make', with: ok, ...downloadsFor(ok.version) };
     else {
       env = { state: 'none', tried };
       const line = `No Python here is one the list covers (${coverLine()})${tried.length ? `: ${tried.map(pythonLine).join('; ')}` : ''}.`;
-      if (makesPython) problems.push(`${line} Install one (Homebrew's python@3.12, for example) and run this again, name one with --python <path>, or leave the environment out with --no-python.`);
-      else notes.push(line);
+      problems.push(`${line} Install one (Homebrew's python@3.12, for example) and run this again, name one with --python <path>, or leave the environment out with --no-python.`);
     }
   }
   const envPython = env.state === 'make' ? P.pythonBin : '';
@@ -139,7 +144,8 @@ export function planSetup({ home = os.homedir(), python = null, noPython = false
     else if (st.isSymbolicLink() || !st.isFile()) problems.push(`${tilde(f, home)} is a link or a folder, so the setup leaves it alone.`);
     else there.push(tilde(f, home));
   }
-  if (env.state === 'there' && cur.kokoroPython !== P.pythonBin) notes.push(`To use ~/Ladoa/python, put "${tilde(P.pythonBin, home)}" in kokoro.python (settings/voice-and-persona.json) and local.start.python (settings/models.json) yourself: the setup never changes a settings file that is there.`);
+  if (env.state === 'there' && notPointed(cur, P)) notes.push(pointLine(P));
+  else if (env.state === 'make' && ['voice-and-persona', 'models'].some((k) => lstat(path.join(P.settings, `${k}.json`))) && notPointed(cur, P)) notes.push(`Once the environment is made: ${pointLine(P)}`);
   // an empty memory
   const memSt = lstat(P.memoryFile);
   if (!memSt) make.push({ kind: 'memory', path: P.memoryFile, text: `${JSON.stringify(MEMORY)}\n` });
@@ -191,7 +197,6 @@ export function planLines(plan) {
   if (plan.there.length) out.push('', `Already there, left as it is: ${plan.there.join(', ')}.`);
   if (plan.env.state === 'there') out.push('', `The Python environment is there, left as it is: mlx_vlm ${plan.env.versions.mlx_vlm ?? 'not installed'}, mlx ${plan.env.versions.mlx ?? 'not installed'}, mlx_audio ${plan.env.versions.mlx_audio ?? 'not installed'} (tested: ${TESTED.mlx_vlm}, ${TESTED.mlx}, ${TESTED_VOICE.mlx_audio}).`);
   if (plan.env.state === 'off') out.push('', 'The Python environment is left out (--no-python): the local model and the natural voice stay off until kokoro.python and local.start.python name a Python.');
-  if (plan.env.state === 'notmade' || (plan.env.state === 'none' && !plan.problems.length)) out.push('', `This version of the setup doesn't make the Python environment (${t(P.python)}/): the local model and the natural voice stay off until kokoro.python and local.start.python name a Python.${plan.env.state === 'notmade' ? ` With ${plan.env.with.path} (Python ${plan.env.with.full}) it would download ${plan.env.files.length} packages, ${mb(plan.env.total)}, from ${plan.env.hosts.join(', ')}.` : ''}`);
   for (const n of plan.notes) out.push('', n);
   if (plan.models.length) {
     out.push('', 'The model files, in ~/.cache/huggingface/hub (the setup downloads none):');
@@ -247,9 +252,9 @@ export function makeEnv(plan, { run = spawnSync, say = console.log } = {}) {
 }
 
 /** The setup. dryRun: lines only. Else after "yes" it makes what is missing; the environment after a second "yes". */
-export async function setup({ home = os.homedir(), dryRun = false, python = null, noPython = false, ask = askLine, say = (l) => console.log(l), running = runningNow, findPython = pythonInfo, run = spawnSync, makesPython = MAKES_PYTHON } = {}) {
+export async function setup({ home = os.homedir(), dryRun = false, python = null, noPython = false, ask = askLine, say = (l) => console.log(l), running = runningNow, findPython = pythonInfo, run = spawnSync } = {}) {
   const tell = (...ls) => { for (const l of ls) say(l); };
-  let plan = planSetup({ home, python, noPython, findPython, makesPython });
+  let plan = planSetup({ home, python, noPython, findPython });
   for (const l of planLines(plan)) say(l);
   if (dryRun) { tell('', 'A dry run: nothing was made.'); return { done: false, plan }; }
   if (plan.problems.length) return { done: false, plan };
@@ -267,7 +272,7 @@ export async function setup({ home = os.homedir(), dryRun = false, python = null
     } else say('The Python environment is left out.');
   }
   // what is made is planned again, so the settings files name the environment only when it was made
-  plan = { ...planSetup({ home, noPython: true, findPython, makesPython }), env: plan.env };
+  plan = { ...planSetup({ home, noPython: true, findPython }), env: plan.env };
   const made = [];
   for (const m of plan.make) {
     const text = m.kind === 'settings' ? settingsText(m.key, home, envMade ? plan.P.pythonBin : '') : m.text;
@@ -275,12 +280,10 @@ export async function setup({ home = os.homedir(), dryRun = false, python = null
   }
   try { fs.chmodSync(plan.P.root, 0o700); } catch { /* left as it is */ }
   tell('', made.length ? `Made: ${made.join(', ')}.` : 'Nothing was made.');
+  if (envMade && notPointed(current(home, plan.P), plan.P)) tell('', pointLine(plan.P));
   tell('', 'Now, by hand:'); HAND_STEPS.forEach((s, i) => say(`  ${i + 1}. ${s}`));
   return { done: true, plan, made, envMade };
 }
-
-/** Whether this version makes the Python environment. Off until guarantee 1 names every host it downloads from. */
-export const MAKES_PYTHON = false;
 
 // BROKEN 44: only when this file is the one started (inside a bundle, import.meta.url is the bundle's).
 if (process.argv[1] && path.basename(process.argv[1]) === 'setup.mjs' && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {

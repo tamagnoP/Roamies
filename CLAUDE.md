@@ -14,7 +14,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    private.** No update checks, telemetry, web
    fetches, card image lookups or cloud voices, and Ladoa never downloads or installs a new version of itself: the
    owner installs each build. Do not add a network call, a new dependency, or a download. The one
-   download Ladoa makes, the claude program's at the first Claude sign-in, waits for the owner's yes (guarantee 12).
+   download Ladoa makes, the claude program's at the first Claude sign-in, waits for the owner's yes (guarantee 12). The setup script, which he runs himself, downloads only what it lists, after his yes: the Python packages at the versions tested, each file pinned with its hash, from PyPI's file host (`files.pythonhosted.org`), and the natural voice's English language model (`en_core_web_sm` 3.8.0, pinned the same way) from GitHub (`github.com`, which hands the file over from `release-assets.githubusercontent.com`).
    One exception, which stays on the Mac: requests to Super Productivity's local REST API on the loopback address
    (`127.0.0.1:3876`), made only by `calendar.mjs`, only the requests listed in `SP.requests` (never `DELETE`), with
    the app's access token read from its own file for each request and kept nowhere.
@@ -84,7 +84,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    writes are notes inside the Obsidian vault (`notes.mjs`; the daily note too, `daily.mjs`, written by code alone), where it can create and append only inside its four folders, the daily notes' folder, `Tasks`, `Projects` and `Notes`, never to a note of his elsewhere, and change a note the owner names anywhere in the vault, once he has seen the change and said save; it never deletes one.
    Ladoa keeps the previous version of each note it changes in its own folder, `~/Ladoa/note-versions`, outside
    the vault, and never deletes it. It writes its own files only in its one folder, `~/Ladoa` (`state`, `memory`,
-   `conversations`, `records`, `pi` with the hand-off records and `pending.txt`, `reference`, `sign-in` with the sign-in and the claude program, and those versions), and,
+   `conversations`, `records`, `reports` with the diagnostics files he saves, `pi` with the hand-off records and `pending.txt`, `reference`, `sign-in` with the sign-in and the claude program, `voice-models` with the speech model on Linux after his yes, and those versions), and,
    for a hand-off that can edit, a folder in the temporary folder made for it and removed after it (pi's extension
    and its record). Questions nobody answered are kept in `state/state.json` under `pending`, never in the vault. It
    never writes a file in `~/Ladoa/settings`, and never reads `reference`. The setup script (`setup.mjs`), which he runs himself from Terminal, writes only where nothing is there yet: the root's folders, each settings file with its defaults (and, when the Python environment is made, its path in `kokoro.python` and `local.start.python`), an empty memory, the vault's four folders and its two Bases (`Tasks.base`, `Notes.base`), and, after his yes, the Python environment in `~/Ladoa/python`.
