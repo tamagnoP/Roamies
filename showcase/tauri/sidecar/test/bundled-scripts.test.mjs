@@ -17,7 +17,8 @@ try {
   fs.mkdirSync(path.join(home, 'Roamies', 'settings'), { recursive: true });
   const run = (script) => {
     const r = spawnSync(process.execPath, [path.join(out, script), '--dry-run'], { cwd: TMP, encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH, TMPDIR: TMP, LANG: 'en_US.UTF-8' }, timeout: 60_000 });
-    return { first: r.stdout.split('\n')[0], all: r.stdout, status: r.status, err: r.stderr };
+    // a dry run of a move may start with a line saying what it waits for (Ladoa, pi or a test run going): passed over
+    return { first: r.stdout.split('\n').find((l) => l && !l.startsWith('Before the move: ')) ?? '', all: r.stdout, status: r.status, err: r.stderr };
   };
   const firsts = {
     'move-to-root.mjs': /^The move to ~\/Ladoa, as a dry run: nothing has been written\.$/,
