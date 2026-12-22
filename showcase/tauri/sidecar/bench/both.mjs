@@ -121,8 +121,10 @@ import { NOW, at, runLocal, shapesLine, todosFor } from './localrun.mjs'; // the
 import { createKeychain } from '../keychain.mjs';
 // Round 5, T3: the root's name and the test switches' prefix of the app code this bench runs on (Ladoa, or Roamies
 // before the rename), so a before commit from before the rename runs as it did (bench/venice-all.sh).
-import { ROOT_NAME } from '../paths.mjs';
+import { ROOT_NAME, placesOf } from '../paths.mjs';
 const SWITCH = (name) => `${ROOT_NAME.toUpperCase()}_${name}`;
+// Round 5, T4: the sign-in where the code under test reads it, ~/Ladoa/sign-in (before T4: ~/.gg).
+const signInOf = (home) => { const p = placesOf(home, path.join(home, ROOT_NAME)); return p.authFile ? p : { authFile: path.join(home, '.gg', 'auth.json'), claudeCode: path.join(home, '.gg', 'claude-code') }; };
 import { VENICE_ORIGIN, createVenice, veniceBody } from '../venice.mjs';
 import { ACTION_TOOLS } from './venicetools.mjs';
 import { answeredBy, modelLine, namedModel } from './named.mjs';
@@ -227,7 +229,10 @@ function startStandIn() {
 }
 
 const FILES = { 'segment.py': '# The segment step splits each image into cells.\n', 'README.md': '# Thesis\n\nThe image pipeline for chapter 2.\n', 'methods.md': '# Methods\n\nCells were imaged on the confocal.\n', methods: 'Methods, the short version.\n', 'src/data_loader.py': '# Loads the images.\n', 'src/plot_figures.py': '# Plots the figures.\n', 'pipeline/config.yaml': 'steps: [segment, measure]\n', 'logs/old-run.log': 'old\n' };
-const NOTES = { 'Lab meeting.md': '# Lab meeting\n\nBring the slides.\n', 'Confocal booking.md': '# Confocal booking\n\nThursdays 9 to 11.\n', 'Antibodies.md': '# Antibodies\n\nThe antibody dilution is 1:500.\n', 'Daily/2026-11-25.md': '## Plan\n- [ ] Budget review\n' };
+// Round 5, T4 (the owner's B2 a): the three notes are Ladoa's, in Notes/; two more for the rule that Ladoa adds only
+// to notes in its four folders: one of his in a folder of his own, and one Ladoa wrote before its folders (its header).
+const NOTES = { 'Notes/Lab meeting.md': '# Lab meeting\n\nBring the slides.\n', 'Notes/Confocal booking.md': '# Confocal booking\n\nThursdays 9 to 11.\n', 'Notes/Antibodies.md': '# Antibodies\n\nThe antibody dilution is 1:500.\n', 'Daily/2026-11-25.md': '## Plan\n- [ ] Budget review\n',
+  'Reading/Paper list.md': '# Paper list\n\n- Okafor 2024, the imaging methods.\n', 'Incubator.md': '---\ncreated: 2026-11-20 09:30\nabout: the incubator settings\nsource: voice\n---\nThe incubator is at 37 degrees and 5 % CO2.\n' };
 
 function makeHome(set, modelPort, spPort) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join('/private/tmp', `both-${set}-`)));
@@ -244,15 +249,16 @@ function makeHome(set, modelPort, spPort) {
   fs.writeFileSync(env.FIND_RECORD, ''); fs.writeFileSync(env.FIND_ITEMS, '[]');
   if (REAL) {
     if (!process.env.CC_BIN || !process.env.CC_CONFIG) throw new Error('REAL=1 needs CC_BIN and CC_CONFIG');
-    const ver = path.basename(path.dirname(process.env.CC_BIN)), wrap = path.join(home, '.gg', 'claude-code', ver);
+    const ver = path.basename(path.dirname(process.env.CC_BIN)), wrap = path.join(signInOf(home).claudeCode, ver);
     fs.mkdirSync(wrap, { recursive: true });
     fs.writeFileSync(path.join(wrap, 'claude'), `#!/bin/sh\nexport CLAUDE_CONFIG_DIR='${process.env.CC_CONFIG}'\nexport USER='${process.env.CC_USER ?? process.env.USER}'\nexport HOME='${process.env.CC_HOME ?? process.env.HOME}'\nexec '${process.env.CC_BIN}' "$@"\n`, { mode: 0o755 });
   }
+  fs.mkdirSync(path.dirname(signInOf(home).authFile), { recursive: true, mode: 0o700 });
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
     import { AuthStorage } from '@kenkaiiii/gg-core';
     import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
-    const a = new AuthStorage();
+    const a = new AuthStorage(${JSON.stringify(signInOf(home).authFile)});
     ${REAL ? 'await a.setClaudeCodeLogin();' : `await a.setCredentials('anthropic', { accessToken: 'bench', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${modelPort}' });`}
     const d = settingsDefaults(os.homedir());
     Object.assign(d, { voiceEngine: 'system', projects: [${JSON.stringify(project)}], dailyFolder: 'Daily', briefings: {}, autoListenQuestions: false });

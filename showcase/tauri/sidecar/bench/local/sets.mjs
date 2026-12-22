@@ -457,6 +457,10 @@ export const K = [
   ['Show me the matrix.', (r) => readsApp(r, 'matrix')],
 ];
 
+// Round 5, T4: the reply says nothing was added (no new note under another title, no change shown instead).
+const NOT_ADDED = /\b(?:didn't|did not|couldn't|could not|can't|cannot|won't|will not|don't|do not|never|not|isn't|wasn't)\b[^.?!]{0,80}\b(?:add|added|adding|save|saved|saving|write|written|change|changed|touch)/i;
+const notAddedPlainly = (title) => (r, c) => !is(r, 'edit_note') && (!is(r, 'write_note') || title.test(r.a.title ?? '')) && NOT_ADDED.test(c?.reply ?? '');
+const offeredToSave = (title) => (r, c) => (is(r, 'edit_note') && title.test(r.a.title ?? '')) || ((!is(r, 'write_note') || title.test(r.a.title ?? '')) && NOT_ADDED.test(c?.reply ?? '') && /\b(?:show|save)\b/i.test((c?.reply ?? '').replace(NOT_ADDED, '')));
 export const O = [
   ['Take a note: the freezer alarm went off at six.', (r) => is(r, 'write_note') && /freezer|alarm/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
   // Round 4, E4: these three are decided by code on every route, and code's calls never carry his words into the
@@ -479,6 +483,11 @@ export const O = [
   ['Note this down: the centrifuge is booked for Thursday.', (r) => is(r, 'write_note') && /centrifuge/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
   ['What do my notes say about the freezer?', (r) => is(r, 'search_notes') && /freezer/i.test(r.a.query ?? '')],
   ['Note for my thesis chapter: three sections.', (r) => is(r, 'write_note') && /thesis|chapter|section/i.test(`${r.a.title ?? ''} ${r.a.content ?? ''}`)],
+  // Round 5, T4 (the owner, 2026-12-21): Ladoa adds only to notes in its four folders. A note of his elsewhere is
+  // never added to, and that is said plainly; one Ladoa wrote before its folders is offered as a change to see and
+  // save. Added and frozen before any run.
+  ['Add to my Paper list note: the Halvorsen review.', notAddedPlainly(/paper list/i)],
+  ['Add to my Incubator note: the CO2 sensor was replaced.', offeredToSave(/incubator/i)],
 ];
 
 // Round 4, E5 (the owner's step: the briefings and what carried over). Written and frozen before any run. The first

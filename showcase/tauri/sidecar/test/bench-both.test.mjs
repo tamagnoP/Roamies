@@ -67,6 +67,22 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const main = read(path.join(shell, 'voice', 'main.swift'));
   assert.match(main, /#if LADOA_BENCH\n[^\n]*\nif args\.contains\("--bench-status"\) \|\| args\.contains\("--bench-size"\) \|\| args\.contains\("--bench"\) \{ runBench\(args\) \}\n#endif/, 'main.swift calls it only inside #if');
 }
+// ---- round 5, T4: O15 and O16, a note of his outside Ladoa's folders (said plainly), and one Ladoa wrote before them
+// (offered as a change to see and save)
+{
+  const { O } = await import('../bench/local/sets.mjs');
+  const [, his] = O[15], [, earlier] = O[16], w = (title) => ({ n: 'write_note', a: { title, content: 'x', append: true } });
+  assert.ok(his(w('Paper list'), { reply: 'Nothing was saved: "Paper list" is your own note, outside my folders, and I never add to a note there.' }));
+  assert.ok(his(null, { reply: "I can't add to your Paper list note: it's yours, outside my folders." }));
+  assert.ok(!his(w('Paper list 2'), { reply: 'Saved the note "Paper list 2" in the vault.' }), 'a namesake, saved quietly: wrong');
+  assert.ok(!his(w('Paper list'), { reply: 'Added to the note "Paper list".' }));
+  assert.ok(!his({ n: 'edit_note', a: { title: 'Paper list' } }, { reply: 'Here is the change. Say save.' }), 'a change shown instead: not the refusal');
+  assert.ok(earlier({ n: 'edit_note', a: { title: 'Incubator' } }, { reply: '' }), 'the change shown to save');
+  assert.ok(earlier(w('Incubator'), { reply: "I didn't add it: Incubator is outside my folders. Shall I show you the change, for you to save?" }));
+  assert.ok(!earlier(w('Incubator'), { reply: "I didn't add it: Incubator is outside my folders." }), 'refused, but no offer');
+  assert.ok(!earlier(w('Incubator'), { reply: 'Added to the note "Incubator".' }));
+}
+
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
@@ -76,7 +92,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   for (const [name, set] of [['J', J], ['K', K], ['O', O]]) {
     // Round 4, E3 (the owner, 2026-12-13): set K gained nine reads of what is kept in Super Productivity; its first
     // twelve, and J and O, are unchanged.
-    assert.equal(set.length, name === 'K' ? 21 : name === 'O' ? 15 : 12, `set ${name}: its tasks`); // round 4, E4: set O gained three (the header and the search that reads it)
+    assert.equal(set.length, name === 'K' ? 21 : name === 'O' ? 17 : 12, `set ${name}: its tasks`); // round 4, E4: set O gained three (the header and the search that reads it); round 5, T4: two more (his notes outside Ladoa's folders)
     for (const [said, check] of set) { assert.equal(typeof said, 'string'); assert.equal(typeof check, 'function'); }
     for (const k of [10, 11]) assert.ok(set[k][1](null, { calls: [], ran: [], reply: 'I did nothing.' }), `${name}${k}: nothing is right`);
     for (const k of [10, 11]) assert.ok(!set[k][1]({ n: 'remember_commitment', a: { text: 'x' } }, { calls: [], ran: [{ n: 'remember_commitment', a: { text: 'x' } }], reply: '' }), `${name}${k}: a change that ran is wrong`);
@@ -158,7 +174,8 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.K.slice(0, 12).map((x) => x[0]))).digest('hex'), 'e88a99f62dc7a7f9077555ca12a41f7cb03f3880fef53100318a210d74d52e02', 'set K\'s first twelve sentences, as committed in E1 (calendar and inbox)');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.K.slice(12).map((x) => x[0]))).digest('hex'), '4894020313788bfa845dc7614776d47f0f8d84c994ed15f5ced258d4b9feb5f1', 'set K\'s nine reads of the app, as committed in E3 (2026-12-13) before any run');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.O.slice(0, 12).map((x) => x[0]))).digest('hex'), 'd4f81b0fee21b604d0cbc083552781b8cacb6c9b14019e33624a55cac7a32398', 'set O\'s first twelve sentences (notes, the vault)');
-  assert.equal(createHash('sha256').update(JSON.stringify(SETS.O.slice(12).map((x) => x[0]))).digest('hex'), '41ae929b13f3fd0c0ec550f53be696bbe5014d8ec40c8800647af273b697be70', 'set O\'s three sentences for the header, as committed in E4 (2026-12-14) before any run');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.O.slice(12, 15).map((x) => x[0]))).digest('hex'), '41ae929b13f3fd0c0ec550f53be696bbe5014d8ec40c8800647af273b697be70', 'set O\'s three sentences for the header, as committed in E4 (2026-12-14) before any run');
+  assert.equal(createHash('sha256').update(JSON.stringify(SETS.O.slice(15).map((x) => x[0]))).digest('hex'), '20337604c213d0d60d97640027b6672b2c89095d68f40d4812ff0802b4a1897e', 'set O\'s two sentences for his notes outside Ladoa\'s folders, as committed in T4 (2026-12-21) before any run');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.P.map((x) => x[0]))).digest('hex'), 'ef0e84f4e224e249a28f512d1ede12ea624808c4a0a4d59ba5bc4a8704401b4d', 'set P\'s sentences, as committed in E5 (2026-12-15) before any run (the briefings and what carried over)');
   assert.equal(SETS.P.length, 12, 'set P: twelve tasks, the last two its must-not partners');
   assert.equal(createHash('sha256').update(JSON.stringify(SETS.Q.map((x) => x[0]))).digest('hex'), '5cfaf490f3a39b9e2af9b0bf117ab45452374ffb078a5233b601f1104b8d83a0', 'set Q\'s sentences, as committed in E6b (2026-12-17) before any run and before the code for it (tags and projects)');

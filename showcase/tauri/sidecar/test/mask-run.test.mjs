@@ -96,10 +96,10 @@ fs.writeFileSync(path.join(home, 'Projects', 'halyard', 'notes.txt'), 'Fennick L
 fs.writeFileSync(path.join(vault, 'Halyard plan.md'), 'ZORBINA QUELL at Fennick Labs leads Halyard; quellium samples (note-marker-9).\n');
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-  import { AuthStorage } from '@kenkaiiii/gg-core';
+  import { testAuth } from './test/settingsfiles.mjs';
   import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
   import { newSession } from './store.mjs';
-  await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${port}' });
+  await testAuth().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.local.address = '${local.address}';
   d.project = '~/Projects/halyard'; d.projects = ['~/Projects/halyard']; d.briefings = { evening: '00:00' }; d.briefingWords = 'worded'; d.selfCheck.on = false; // worded by the model: its request is masked (the owner's second queue, item 4: "plain" makes none)

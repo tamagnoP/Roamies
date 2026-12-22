@@ -2,7 +2,7 @@
 // Pure functions so every rule is tested (test/safety.test.mjs). When unsure, ask; never guess "safe".
 import fs from 'node:fs';
 import nodePath from 'node:path';
-import { SETTINGS_FILES, oldPathLine } from './paths.mjs'; // round 3, item 4: places from before the move
+import { ROOT_NAME, SETTINGS_FILES, oldPathLine } from './paths.mjs'; // round 3, item 4: places from before the move
 // Rules work on forward-slash paths everywhere, so a Windows path (C:\Users\ken\.ssh) meets the same checks.
 const path = nodePath.posix;
 const slash = (p) => String(p ?? '').replace(/\\/g, '/');
@@ -23,6 +23,8 @@ const SECRET = [
   // Linux: GNOME's keyring and KDE's wallet, pass, the NSS certificate store and Firefox's saved logins and cookies.
   /(^|\/)\.local\/share\/(keyrings|kwalletd)(\/|$)/, /(^|\/)\.password-store(\/|$)/, /(^|\/)\.pki(\/|$)/,
   /(^|\/)\.mozilla\/.*\/(cookies\.sqlite|logins\.json|key4\.db|cert9\.db)$/,
+  // Round 5, T4: Ladoa's own sign-in, the claude program and its settings (no longer in ~/.gg).
+  new RegExp(`(^|\\/)${ROOT_NAME}\\/sign-in(\\/|$)`),
 ];
 // Other apps' private data and synced libraries: reading these sets off macOS privacy prompts.
 const PRIVATE = [
@@ -34,7 +36,7 @@ const PRIVATE = [
 const NO_WRITE = [
   /(^|\/)\.(zshrc|zprofile|zshenv|zlogin|bashrc|bash_profile|profile|login|inputrc)$/, /(^|\/)\.config\/fish(\/|$)/,
   /(^|\/)Library\/(LaunchAgents|LaunchDaemons|StartupItems|Preferences|Keychains|Application Support\/com\.apple)(\/|$)/,
-  /(^|\/)\.gitconfig$/, /(^|\/)\.ssh(\/|$)/, /(^|\/)\.gg(\/|$)/, /(^|\/)\.tauri(\/|$)/, /\.app(\/|$)/, /(^|\/)crontab$/,
+  /(^|\/)\.gitconfig$/, /(^|\/)\.ssh(\/|$)/, /(^|\/)\.gg(\/|$)/, new RegExp(`(^|\\/)${ROOT_NAME}\\/(sign-in|python)(\\/|$)`), /(^|\/)\.tauri(\/|$)/, /\.app(\/|$)/, /(^|\/)crontab$/,
   /\/Start Menu\/Programs\/Startup(\/|$)/i, /(^|\/)Documents\/(Windows)?PowerShell\/.*profile\.ps1$/i, /^[a-z]:\/(Windows|Program Files( \(x86\))?|ProgramData)(\/|$)/i,
   // Linux: what starts at login (autostart entries, systemd user units, session environment), app launchers and
   // D-Bus services (each names a program the desktop runs), and the X session's startup files.

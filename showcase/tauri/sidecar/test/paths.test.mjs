@@ -44,7 +44,8 @@ delete process.env.LADOA_ROOT;
     memory: 'memory', memoryFile: 'memory/memory.json', conversations: 'conversations', records: 'records', activity: 'records/activity', ledger: 'records/ledger.jsonl', usage: 'records/usage.jsonl',
     sidecarLog: 'records/sidecar.log', voiceLog: 'records/voice.log', guideLog: 'records/guide.log', stuck: 'records/stuck', moveLog: 'records/move.log',
     pi: 'pi', piRecords: 'pi/records', pending: 'pi/pending.txt', workspace: 'pi/workspace', voiceModels: 'voice-models', reports: 'reports',
-  }, 'the layout of the plan (section B)');
+    signIn: 'sign-in', authFile: 'sign-in/auth.json', claudeCode: 'sign-in/claude-code', python: 'python', pythonBin: 'python/bin/python',
+  }, 'the layout of the plan (section B; round 5, T4: sign-in and python)');
   process.env.LADOA_ROOT = '/tmp/elsewhere';
   assert.equal(rootOf('/Users/x'), '/tmp/elsewhere', 'LADOA_ROOT moves it (tests and benches)');
   assert.deepEqual(oldThere('/Users/x'), [], 'with LADOA_ROOT set the old places aren\'t looked at');

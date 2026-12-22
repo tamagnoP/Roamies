@@ -30,8 +30,8 @@
 export const PAGES = Object.freeze(['now', 'day', 'systems', 'privacy', 'settings']);
 export const TITLES = Object.freeze({ now: 'Now', day: 'Day', systems: 'Systems', privacy: 'Privacy', settings: 'Settings' });
 /** Each entry's tabs, in order; Now has none. A tab's id is unique across the entries. */
-export const TABS = Object.freeze({ now: Object.freeze([]), day: Object.freeze(['plan', 'items', 'handover', 'remembered']), systems: Object.freeze(['models', 'voice', 'pi', 'tools', 'mac']), privacy: Object.freeze(['today', 'modes', 'guarantees']), settings: Object.freeze(['files', 'values', 'keys', 'about']) });
-export const TAB_TITLES = Object.freeze({ plan: 'Plan', items: 'Open items', handover: 'Handover', remembered: 'Remembered', models: 'Models', voice: 'Voice and hearing', pi: 'Pi', tools: 'Tools', mac: 'This Mac', today: 'Today', modes: 'Private, company, masking', guarantees: 'Guarantees', files: 'Files', values: 'As they are now', keys: 'Keys and wordings', about: 'About' });
+export const TABS = Object.freeze({ now: Object.freeze([]), day: Object.freeze(['plan', 'items', 'handover', 'remembered']), systems: Object.freeze(['models', 'voice', 'pi', 'tools', 'mac']), privacy: Object.freeze(['today', 'modes', 'guarantees', 'places']), settings: Object.freeze(['files', 'values', 'keys', 'about']) });
+export const TAB_TITLES = Object.freeze({ plan: 'Plan', items: 'Open items', handover: 'Handover', remembered: 'Remembered', models: 'Models', voice: 'Voice and hearing', pi: 'Pi', tools: 'Tools', mac: 'This Mac', today: 'Today', modes: 'Private, company, masking', guarantees: 'Guarantees', places: 'Places', files: 'Files', values: 'As they are now', keys: 'Keys and wordings', about: 'About' });
 const LEADS = Object.freeze({ day: "What you're doing today, and what is carried from one day to the next.", systems: 'Who answers, who speaks, who does the work, and with what.', privacy: 'What left this Mac today, what never does, and the guarantees.', settings: 'Yours alone. Jarvis reads the settings files and never writes one, so nothing here is a switch.' });
 /** The entry and tab a page is: "now", or "day/plan". */
 export const pageKey = (id, tab) => (tab ? `${id}/${tab}` : id);
@@ -463,6 +463,19 @@ function privacyGuarantees(s) {
   };
 }
 
+/** Round 5, T4 (Q17): every place Ladoa touches, inside its folder and outside it (paths.mjs: ROOT_PLACES and
+ *  OUTSIDE, kept true by test/places.test.mjs), read-only. */
+function privacyPlaces(s) {
+  const p = s.places ?? {};
+  return {
+    lead: 'Every place Ladoa reads or writes, and nothing else. Shown only.',
+    columns: [
+      [{ title: `In ${p.root ?? '~/Ladoa'}`, note: 'Only you can open this folder.', items: (p.inside ?? []).map((x) => ({ text: x.place, sub: `${x.what} · ${x.how}` })) }],
+      [{ title: 'Outside it', items: (p.outside ?? []).map((x) => ({ text: x.place, sub: `${x.what} · ${x.how}` })) }],
+    ],
+  };
+}
+
 // ---- Settings
 function settingsFiles(s) {
   const missing = s.missing ?? [];
@@ -772,7 +785,7 @@ export function needsYou(s) {
 }
 const BADGE = { pi: (n) => `${num(n)} waiting`, files: () => '1 problem', mac: (n) => `${num(n)} to look at` };
 
-const BUILDERS = { now: { '': nowPage }, day: { plan: dayPlan, items: dayItems, handover: dayHandover, remembered: dayRemembered }, systems: { models: systemsModels, voice: systemsVoice, pi: systemsPi, tools: systemsTools, mac: systemsMac }, privacy: { today: privacyToday, modes: privacyModes, guarantees: privacyGuarantees }, settings: { files: settingsFiles, values: settingsValues, keys: settingsKeys, about: settingsAbout } };
+const BUILDERS = { now: { '': nowPage }, day: { plan: dayPlan, items: dayItems, handover: dayHandover, remembered: dayRemembered }, systems: { models: systemsModels, voice: systemsVoice, pi: systemsPi, tools: systemsTools, mac: systemsMac }, privacy: { today: privacyToday, modes: privacyModes, guarantees: privacyGuarantees, places: privacyPlaces }, settings: { files: settingsFiles, values: settingsValues, keys: settingsKeys, about: settingsAbout } };
 
 /** One page: an entry of the sidebar and one of its tabs (its first when none or an unknown one is asked), from the
  *  snapshot `s`. Never throws: a part that fails says so on the page. */

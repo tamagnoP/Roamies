@@ -67,6 +67,11 @@ const EXCEPT = {
   // The local model's files and the natural voice's model, read from the model cache on this Mac (never downloaded).
   'tauri/sidecar/localserver.mjs': [/path\.join\(home, '\.cache', 'huggingface', 'hub', /g],
   'tauri/sidecar/kokorovoice.mjs': [/path\.join\(home, '\.cache', 'huggingface', 'hub'\)/g],
+  // Round 5, T4: the model cache named as a place (the list of places, the setup that checks it and downloads nothing,
+  // the uninstall that never touches it). No provider: the files are read on this Mac.
+  'tauri/sidecar/paths.mjs': [/\{ place: '~\/\.cache\/huggingface\/hub'/g, /match: \['~\/\.cache\/huggingface'\]/g],
+  'tauri/sidecar/setup.mjs': [/The model files, in ~\/\.cache\/huggingface\/hub \(the setup downloads none\)/g],
+  'tauri/sidecar/uninstall.mjs': [/'~\/\.cache\/huggingface\/hub \(the models; shared with your other tools\)'/g],
   // Windows and Linux only (never on macOS): the speech-recognition model, pinned by commit and checked by SHA-256.
   'tauri/sidecar/voicemodel.mjs': [/huggingface\.co\/istupakov\/parakeet-tdt-0\.6b-v3-onnx/g],
   // A package gg-core depends on: pinned, kept out of the bundle and never loaded.

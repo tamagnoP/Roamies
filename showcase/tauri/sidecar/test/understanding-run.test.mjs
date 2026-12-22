@@ -77,9 +77,9 @@ const P = runPlaces(home), dir = P.state, sideDir = P.records;
 fs.mkdirSync(sideDir, { recursive: true }); fs.mkdirSync(P.piRecords, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-  import { AuthStorage } from '@kenkaiiii/gg-core';
+  import { testAuth } from './test/settingsfiles.mjs';
   import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
-  await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
+  await testAuth().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.talkKeys = false; d.briefings = {}; // clock-driven, off (LESSONS.md)
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false;

@@ -88,9 +88,9 @@ function makeHome(anthropicPort, localPort) {
   const env = { HOME: home, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, LANG: 'en_US.UTF-8', LADOA_VERSION: '0.0.0', LADOA_SP_PORT: '1' };
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-    import { AuthStorage } from '@kenkaiiii/gg-core';
+    import { testAuth } from './test/settingsfiles.mjs';
     import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
-    await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropicPort}' });
+    await testAuth().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropicPort}' });
     const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
     d.tools.core.push('see_photo', 'draw'); /* round 2, item 3: the stand-in calls them directly */ d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false;
     d.local.address = 'http://127.0.0.1:${localPort}/v1'; d.local.model = 'stand-in'; d.local.whenOffline = true; d.local.confirmChanges = false;
@@ -144,8 +144,8 @@ try {
       await s.waitFor(() => s.done(from), 30_000, 'a second request (the fold before it)');
       // Anthropic's real address: no stand-in in the credential
       execFileSync(process.execPath, ['--input-type=module', '-e', `
-        import { AuthStorage } from '@kenkaiiii/gg-core';
-        await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8 });
+        import { testAuth } from './test/settingsfiles.mjs';
+        await testAuth().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8 });
       `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
       const before = anthropic.bodies.length;
       from = await s.typed('Hello again, what time is it?');
@@ -165,13 +165,15 @@ try {
         s.tell({ type: 'menu', id: 'login:anthropic' });
         await s.waitFor(() => s.page(f).some((m) => m.kind === 'ask' && /registry\.npmjs\.org/.test(m.placeholder ?? '')), 10_000, 'the bubble naming the host');
         const q = s.page(f).find((m) => m.kind === 'ask' && /registry\.npmjs\.org/.test(m.placeholder ?? ''));
-        assert.match(q.placeholder, /^Signing in to Claude needs the claude program, which isn't on this Mac yet\. Download it once from registry\.npmjs\.org(, sir)?\? Nothing else is fetched from there\.$/);
+        assert.match(q.placeholder, /^Signing in to Claude needs the claude program, which isn't in Ladoa's folder yet\. Download it once from registry\.npmjs\.org(, sir)?\? Nothing else is fetched from there\.$/);
         assert.deepEqual(q.choices, ['Download', "Don't download"]);
         await s.log.settled();
         assert.deepEqual(await npmSeen(), [], 'nothing tried before the answer');
         s.tell({ type: 'answer', id: q.id, text: answer });
         await s.log.settled();
       };
+      // round 5, T4 (Q9, Q10): a claude program in ~/.gg is GG Coder's and doesn't count; only ~/Ladoa/sign-in is looked in
+      { const { CLAUDE_CODE_MANIFEST: m, claudeCodePlatformKey: k } = await import('@kenkaiiii/gg-core'); const gg = path.join(home, '.gg', 'claude-code', m.claudeCodeVersion); fs.mkdirSync(gg, { recursive: true }); fs.writeFileSync(path.join(gg, m.platforms[k()].bin), '#!/bin/sh\nexit 9\n', { mode: 0o755 }); }
       await askDl(null);
       assert.deepEqual(await npmSeen(), [], "Don't download: nothing tried");
       assert.deepEqual(kinds(await s.log.settled(), 'download_answer'), [{ host: 'registry.npmjs.org', yes: false }]);

@@ -90,9 +90,9 @@ fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory
 const H = 'claude-haiku-5-5', CHOICES = [H, 'local', 'venice:qwen-4-35b-a3b', 'venice:e2ee-glm-5-3-p', 'venice:made-up-anonymized', 'venice:grok-4-20-multi-agent'];
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-  import { AuthStorage } from '@kenkaiiii/gg-core';
+  import { testAuth } from './test/settingsfiles.mjs';
   import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
-  await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
+  await testAuth().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.sandbox = false; Object.assign(d.calendar, { syncSeconds: 3600, reviewAt: '', lunch: [] });
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
@@ -162,7 +162,7 @@ try {
   tell({ type: 'ob_apikey', provider: 'venice', key: KEY });
   await until(() => /Venice is off/.test(said(from)), 5000, 'the guide\'s key box refused too');
   assert.ok(!fs.existsSync(store), 'nothing kept');
-  assert.ok(!fs.readFileSync(path.join(home, '.gg', 'auth.json'), 'utf8').includes(KEY), 'nor in auth.json');
+  assert.ok(!fs.readFileSync(P.authFile, 'utf8').includes(KEY), 'nor in auth.json');
 
   // ---- venice.use on: no key yet, so nothing is sent; the key into the Keychain; the list read with it, once
   await save((d) => { d.venice.use = true; d.models.choices = CHOICES; d.models.default = H; });

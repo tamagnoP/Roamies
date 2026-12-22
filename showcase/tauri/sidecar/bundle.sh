@@ -25,6 +25,14 @@ rm -rf "$OUT" && mkdir -p "$OUT/node_modules/@bokuweb"
 "$ES" move-to-root.mjs --bundle --platform=node --format=esm --target=node22 --outfile="$OUT/move-to-root.mjs" --log-level=warning
 # Round 5, T3: the move from ~/Roamies to ~/Ladoa, the same way (move-to-ladoa.mjs).
 "$ES" move-to-ladoa.mjs --bundle --platform=node --format=esm --target=node22 --outfile="$OUT/move-to-ladoa.mjs" --log-level=warning
+# Round 5, T4: the setup and the uninstall, scripts the owner runs himself with the app's node, and the setup's list of
+# Python packages (python-lock.json, read beside it).
+for s in setup uninstall; do
+  "$ES" "$s.mjs" --bundle --platform=node --format=esm --target=node22 --outfile="$OUT/$s.mjs" \
+    --external:@huggingface/transformers --external:ogg-opus-decoder --external:@bokuweb/zstd-wasm --alias:openai=./stubs/openai.mjs \
+    --define:LADOA_BUNDLED=true --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" --log-level=warning
+done
+cp python-lock.json "$OUT/"
 cp -R node_modules/@bokuweb/zstd-wasm "$OUT/node_modules/@bokuweb/"
 # Local-only build (feature 16): the natural voice's helper script, run with the Python named in settings/voice-and-persona.json (kokoro.python).
 cp kokoro_server.py "$OUT/"

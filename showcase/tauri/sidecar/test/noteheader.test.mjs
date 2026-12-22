@@ -117,3 +117,16 @@ mayOffer = true;
 
 fs.rmSync(home, { recursive: true, force: true });
 console.log('the note header, its search and the link offer: passed');
+
+// Round 5, T4: a note whose header Ladoa wrote (the setup lists those at the vault's top level; write_note offers a
+// change to save for them), told from a note of his.
+{
+  const { byLadoa } = await import('../header.mjs');
+  assert.equal(byLadoa('---\ncreated: 2026-11-25 14:05\nabout: the freezer\nsource: voice\n---\nx\n'), true);
+  assert.equal(byLadoa('---\nkind: idea\ncreated: 2026-11-25 14:05\nabout: a\ntags: [a]\nprivate: true\n---\n'), true);
+  assert.equal(byLadoa('No header.\n'), false);
+  assert.equal(byLadoa('---\ncreated: 2026-11-25\n---\nx'), false, 'no about');
+  assert.equal(byLadoa('---\ncreated: 2026-11-25\nabout: a\nauthor: him\n---\nx'), false, 'a field of his own');
+  assert.equal(byLadoa('---\ncreated: 2026-11-25\nabout: a\n'), false, 'not closed');
+  console.log('round 5, T4: a header Ladoa wrote: passed');
+}

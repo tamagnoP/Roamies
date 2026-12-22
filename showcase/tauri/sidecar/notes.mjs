@@ -18,7 +18,7 @@
 // and the day. notes_for finds the notes from both sides (the page's links, and the notes that link to the page),
 // so links added by hand count too. Which page is which to-do's is kept in state.json ("taskPages"). Two to-dos with
 // one title get "Title (2)"; a new title adds a line, since nothing is renamed in the vault.
-import { HEADER_BYTES, cleanAbout, cleanKind, cleanTags, firstLine, headerMatch, headerText, linksIn, splitHeader, withLinks } from './header.mjs'; // round 4, E4: the header on every note
+import { HEADER_BYTES, byLadoa, cleanAbout, cleanKind, cleanTags, firstLine, headerMatch, headerText, linksIn, splitHeader, withLinks } from './header.mjs'; // round 4, E4: the header on every note
 import { privateFile } from './privacy.mjs'; // feature 23: the private mark on notes
 import { FILLER_WORDS, firstButton, only, unfilled } from './answers.mjs'; // feature 14: the words that save a note's edit
 import { namedIn } from './files.mjs'; // feature 14: a note named in his words
@@ -402,10 +402,20 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     } catch (e) { if (e instanceof VaultRefused) return false; console.error('note link offer', e); return false; }
   }
 
+  /** Round 5, T4: the refusal for a note outside Ladoa's folders: nothing saved, said plainly, in words that can be
+   *  shown to him as they are. A note Ladoa wrote before its folders (its header says so) is offered as a change for
+   *  him to see and save (edit_note shows one). */
+  const theirs = (n) => {
+    let ladoas = false;
+    try { ladoas = byLadoa(fs.readFileSync(n.file, 'utf8').slice(0, HEADER_BYTES)); } catch { /* read as his */ }
+    return ladoas
+      ? `Nothing was saved: "${n.title}" is outside Ladoa's folders, so Ladoa no longer adds to it, though it wrote it. The change can be shown for ${userName} to see and save instead, or saved as a new note under another title.`
+      : `Nothing was saved: "${n.title}" is ${userName}'s own note, outside Ladoa's folders, and Ladoa never adds to a note there. It can be saved as a new note under another title.`;
+  };
   const tools = [
     {
       name: 'write_note',
-      description: `Save a note in ${userName}'s Obsidian vault as a Markdown file, only when they ask to note, write down or save an idea. title is the note's name (a few plain words, no folders). content is Markdown in ${userName}'s own words and meaning: tidy it, don't pad it or add ideas of your own. Link to related notes with [[Their Title]], using titles search_notes found (or a new title worth a note of its own). A new title makes a new note. append true adds to the end of an existing note under the date; without it an existing note is never touched. task: the id of the to-do or reminder the note is about (from today's plan or list_commitments), only when ${userName} says it is about it; the note is then linked to its page in the vault. A note is changed only with edit_note, and never deleted. With it, when they are plain from what was said: kind (note, meeting, idea, reading, log, decision or experiment), about (one line, at most 120 characters) and tags (at most five, one or two words each), for the note's header.`,
+      description: `Save a note in ${userName}'s Obsidian vault as a Markdown file, only when they ask to note, write down or save an idea. title is the note's name (a few plain words, no folders). content is Markdown in ${userName}'s own words and meaning: tidy it, don't pad it or add ideas of your own. Link to related notes with [[Their Title]], using titles search_notes found (or a new title worth a note of its own). A new title makes a new note. append true adds to the end of an existing note under the date, only one Ladoa made (its notes, daily notes, task and project pages); a note of ${userName}'s own is never added to; without append an existing note is never touched. task: the id of the to-do or reminder the note is about (from today's plan or list_commitments), only when ${userName} says it is about it; the note is then linked to its page in the vault. A note is changed only with edit_note, and never deleted. With it, when they are plain from what was said: kind (note, meeting, idea, reading, log, decision or experiment), about (one line, at most 120 characters) and tags (at most five, one or two words each), for the note's header.`,
       parameters: z.object({ title: z.string(), content: z.string(), append: z.boolean().optional(), task: z.string().optional(), kind: z.string().optional(), about: z.string().optional(), tags: z.array(z.string()).optional() }),
       executionMode: 'sequential',
       execute: async ({ title, content, append, task, kind, about, tags }, ctx) => {
@@ -419,7 +429,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         const dir = vault(), when = stamp(new Date(now()));
         const same = all(dir).filter((n) => n.title.toLowerCase() === name.toLowerCase() && !kept(n));
         const there = same.find((n) => box.ours(relOf(n))) ?? null; // round 5, T4 (Q4): only a note in Ladoa's folders is added to
-        if (!there && same.length) throw new Error(`A note called "${same[0].title}" is already in ${userName}'s own part of the vault, where Ladoa never adds to a note. Pick another title.`);
+        if (!there && same.length) throw new Error(theirs(same[0])); // round 5, T4: said plainly; nothing saved
         if (there) {
           if (!append) throw new Error(`A note called "${there.title}" already exists. Add to it with append true, or pick another title.`);
           // Feature 23: private text goes only into a private note; Claude never adds to one.

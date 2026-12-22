@@ -1,6 +1,6 @@
 // Sidekick brain: a gg-agent Agent with tools whose calls drive the sidekick's animations.
 // Talks to the Tauri shell over stdio, one JSON object per line. stdout is the protocol, so all
-// logging goes to stderr. Auth is GG Coder's ~/.gg/auth.json, shared with the app and CLI.
+// logging goes to stderr. The sign-in is Ladoa's own, ~/Ladoa/sign-in (round 5, T4); ~/.gg is never read.
 //
 // in:  {type:'menu', id} {type:'answer', id, text} {type:'ui_ready'}
 // out: {type:'menu', items} {type:'ui', msg} {type:'overlays', ids}
@@ -47,7 +47,7 @@ import { coming as trackComing, createTrack, doneWords, trackLine } from './trac
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
 import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, holdWrites, limitsFor, loadSettings, settingsDefaults, stateFolder, settingsProblem, referenceFile, macVoice } from './pi.mjs';
-import { FILE_ABOUT, SETTINGS_FILES, moveCommandOf, placesOf, settingFile, settingsFileOf, spokenFiles, unmoved } from './paths.mjs'; // round 3, item 4: one root
+import { FILE_ABOUT, OUTSIDE, ROOT_PLACES, SETTINGS_FILES, moveCommandOf, placesOf, settingFile, settingsFileOf, spokenFiles, unmoved } from './paths.mjs'; // round 3, item 4: one root
 import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: the settings files that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
 import { leanTools } from './lean.mjs';
@@ -210,25 +210,27 @@ const sayOut = say;
 
 const VERSION = process.env.LADOA_VERSION || '0.0.0';
 const HOME = os.homedir();
-// Round 3, item 4: every place is paths.mjs's (~/Ladoa; LADOA_ROOT in tests and benches). Sign-in stays in ~/.gg.
+// Round 3, item 4: every place is paths.mjs's (~/Ladoa; LADOA_ROOT in tests and benches). Round 5, T4 (Q9, Q10): the
+// sign-in, the claude program and its own settings are in ~/Ladoa/sign-in; ~/.gg is never read, copied or removed.
 const PLACES = placesOf(HOME);
+const CC = Object.freeze({ home: PLACES.claudeCode });
 const CONFIG_PATH = PLACES.appFile; // the app's own choices (state/app.json)
 // The owner, 2026-11-28 15:33: one provider, Anthropic (providers.mjs), and the local model (localroute.mjs). The
 // sign-in is Claude's, through Claude Code (downloaded once, about 140 MB; it keeps the token, auth.json a marker), or
 // an Anthropic API key. A sign-in, a key or a model for any other provider is refused (refuseOther).
-// The claude program's download (the owner, 2026-11-28 19:24): when it isn't on this Mac, a bubble names the host
+// The claude program's download (the owner, 2026-11-28 19:24): when it isn't in ~/Ladoa/sign-in, a bubble names the host
 // first; only after a yes is the network guard opened to that host, and only while the download runs
 // (netguard.allowDownload). The file is checked against gg-core's pinned SHA-512; the ledger gets one line.
 async function signInClaude(cb, signal) {
-  if (!resolveClaudeCodeBinary()) await claudeDownload(cb, signal);
-  return signInWithClaudeCode(auth, cb, { signal });
+  if (!resolveClaudeCodeBinary(CC)) await claudeDownload(cb, signal);
+  return signInWithClaudeCode(auth, cb, { ...CC, signal });
 }
-const DOWNLOAD_ASK = `Signing in to Claude needs the claude program, which isn't on this Mac yet. Download it once from ${netguard.DOWNLOAD_HOST}? Nothing else is fetched from there.`;
+const DOWNLOAD_ASK = `Signing in to Claude needs the claude program, which isn't in Ladoa's folder yet. Download it once from ${netguard.DOWNLOAD_HOST}? Nothing else is fetched from there.`;
 async function claudeDownload(cb, signal) {
   const host = netguard.DOWNLOAD_HOST;
   let asset = null;
   try { asset = CLAUDE_CODE_MANIFEST.platforms[claudeCodePlatformKey()] ?? null; } catch { asset = null; }
-  if (!asset || new URL(asset.url).hostname !== host || !/^sha512-/.test(asset.integrity ?? '')) throw new Error("The claude program isn't on this Mac, and there's no download for it that Ladoa allows.");
+  if (!asset || new URL(asset.url).hostname !== host || !/^sha512-/.test(asset.integrity ?? '')) throw new Error("The claude program isn't in Ladoa's folder, and there's no download for it that Ladoa allows.");
   logLine('download_ask', { host });
   const release = onboarding ? () => {} : await answers.turn(signal); // MINI-1, M2: a question in the overlay waits its turn
   if (release === null) throw new Error("Not downloaded, so Claude isn't signed in. Ask again when you want it.");
@@ -239,7 +241,7 @@ async function claudeDownload(cb, signal) {
   const t0 = Date.now();
   let bytes = 0;
   try {
-    await netguard.withRoute('download', () => netguard.allowDownload(host, () => ensureClaudeCodeBinary({ signal, onProgress: (pr) => { if (pr.receivedBytes) bytes = pr.receivedBytes; cb.onStatus(formatClaudeCodeInstallProgress(pr)); } })));
+    await netguard.withRoute('download', () => netguard.allowDownload(host, () => ensureClaudeCodeBinary({ ...CC, signal, onProgress: (pr) => { if (pr.receivedBytes) bytes = pr.receivedBytes; cb.onStatus(formatClaudeCodeInstallProgress(pr)); } })));
   } catch (err) {
     logLine('download_done', { host, ok: false, ms: Date.now() - t0, bytes });
     throw err;
@@ -477,9 +479,9 @@ const MODEL_AT = `the Model list in ${MENU_AT}`;
 const LAUNCH = process.env.LADOA_LAUNCH || 'ladoa';
 const BIND = Object.fromEntries(['summon', 'talk', 'ask', 'list', 'panel'].map((k) => [k, `${LAUNCH} --${k}`]));
 
-const auth = new AuthStorage();
+const auth = new AuthStorage(PLACES.authFile);
 // Anthropic's sign-in: signed in at all (Claude or a key), with Claude through Claude Code, with an API key. Nothing
-// of any other provider's is read from auth.json (shared with GG Coder, which may hold others).
+// of any other provider's is read from auth.json (round 5, T4: Ladoa's own, in ~/Ladoa/sign-in).
 let signedIn = false, claudeOn = false, keyOn = false;
 async function refreshAuth() {
   signedIn = await auth.hasProviderAuth(PROVIDER).catch(() => false);
@@ -863,7 +865,7 @@ function dropTranscript(id) {
   if (!/^[\w-]{8,80}$/.test(String(id ?? ''))) return false;
   let gone = false;
   try {
-    const root = path.join(claudeCodeEnv().CLAUDE_CONFIG_DIR, 'projects');
+    const root = path.join(claudeCodeEnv(CC).CLAUDE_CONFIG_DIR, 'projects');
     for (const d of readdirSync(root)) { const f = path.join(root, d, `${id}.jsonl`); if (existsSync(f)) { rmSync(f, { force: true }); gone = true; } }
   } catch { /* none kept */ }
   return gone;
@@ -2190,11 +2192,11 @@ let ccResume = null;
 let fakeClaude = null;
 async function claudeCodeRoute() {
   if (claudeHeld()) throw heldError();
-  if (process.env.LADOA_FAKE_CLAUDE?.endsWith('.mjs')) { fakeClaude ??= await import(pathToFileURL(process.env.LADOA_FAKE_CLAUDE).href); return { executable: 'fake-claude', env: claudeCodeEnv(), query: fakeClaude.query }; }
+  if (process.env.LADOA_FAKE_CLAUDE?.endsWith('.mjs')) { fakeClaude ??= await import(pathToFileURL(process.env.LADOA_FAKE_CLAUDE).href); return { executable: 'fake-claude', env: claudeCodeEnv(CC), query: fakeClaude.query }; }
   if (!(await auth.hasClaudeCodeLogin().catch(() => false))) return null;
-  const executable = resolveClaudeCodeBinary();
+  const executable = resolveClaudeCodeBinary(CC);
   if (!executable) throw new Error(`Claude Code isn't installed anymore. Sign in with Claude again in ${SIGN_IN_AT}.`);
-  return { executable, env: claudeCodeEnv() };
+  return { executable, env: claudeCodeEnv(CC) };
 }
 let agentRoute = null;
 // The chat's thinking level (null: off); side calls never think harder than the everyday one. Round 3, item 3, step 1:
@@ -4225,6 +4227,7 @@ function missionSource() {
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
     settingsProblem: problem, missing: (set?.missing ?? []).filter((n) => !spokenFor(n)), // queue item 5: the moved ones are noted in their own box
     unmoved: unmoved(HOME), moveCommand: moveCommandOf(HOME), settingsDir: tildeOf(PLACES.settings), settingsFiles: settingsFilesNow(set), // round 3, item 4 (rule 7)
+    places: { root: tildeOf(PLACES.root), inside: ROOT_PLACES.map(([k, what, how]) => ({ place: `${path.basename(PLACES[k])}/`, what, how })), outside: OUTSIDE.map(({ place, what, how }) => ({ place, what, how })) }, // round 5, T4 (Q17)
     settings: { rows: set ? [['Name and address', `${set.persona?.name ?? ''} · "${set.persona?.address ?? ''}"`], ['Home on screen', String(config.home ?? 'bottom left').replace('-', ' ')], ['Working day', workingDay(set.calendar), true], ['Speaks unasked', `${set.speaking?.perHour} an hour`], ['File contents', String(set.fileContents ?? '')], ['Never looked at', `${set.neverLook?.length ?? 0} apps`], ['Sandbox', set.sandbox !== false ? 'on' : 'off'], ['Mission Control refresh', `every ${lim.missionRefreshSeconds} s`, true]] : [] },
     switches: switches(),
     keys: [['Talk', `hold ${talkSymbols()}`], ['Stand down', standSettings().shortcut ?? ''], ['Mission Control', 'the tray icon, or say "bring up Mission Control"'], ['Close it', 'Esc']],

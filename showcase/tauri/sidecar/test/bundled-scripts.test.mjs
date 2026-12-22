@@ -22,6 +22,8 @@ try {
   const firsts = {
     'move-to-root.mjs': /^The move to ~\/Ladoa, as a dry run: nothing has been written\.$/,
     'move-to-ladoa.mjs': /^The move from ~\/Roamies to ~\/Ladoa, as a dry run: nothing has been written, and the Keychain wasn't asked\.$/,
+    'setup.mjs': /^Ladoa's setup, in ~\/Ladoa\.$/, // round 5, T4
+    'uninstall.mjs': /^Taking Ladoa off this Mac\.$/,
   };
   for (const [script, first] of Object.entries(firsts)) {
     const r = run(script);

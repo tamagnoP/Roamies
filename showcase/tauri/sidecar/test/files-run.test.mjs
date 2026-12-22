@@ -35,9 +35,9 @@ fs.writeFileSync(path.join(home, 'Projects', 'thesis', 'segment.py'), 'def segme
 fs.writeFileSync(path.join(home, 'Projects', 'thesis', 'src', 'dataLoader.py'), 'def load(path):\n    return open(path).read()  # loader-marker-42\n');
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-  import { AuthStorage } from '@kenkaiiii/gg-core';
+  import { testAuth } from './test/settingsfiles.mjs';
   import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
-  await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${model.port}' });
+  await testAuth().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${model.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = '';
   d.project = '~/Projects/thesis'; d.projects = ['~/Projects/thesis']; d.briefings = { evening: '00:00' }; d.briefingWords = 'worded'; // worded by the model: a request the app makes (the owner's second queue, item 4: "plain" makes none)

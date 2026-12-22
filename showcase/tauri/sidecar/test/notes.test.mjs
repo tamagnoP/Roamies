@@ -96,8 +96,8 @@ assert.equal(await tool('write_note').execute({ title: 'Far', content: 'x', appe
 assert.ok(fs.existsSync(path.join(vault, 'Notes', 'Far.md')));
 assert.equal(fs.readFileSync(path.join(home, 'elsewhere', 'Sub', 'Far.md'), 'utf8'), 'far');
 fs.mkdirSync(path.join(vault, 'Papers', 'Deep'), { recursive: true }); fs.writeFileSync(path.join(vault, 'Papers', 'Deep', 'Inner.md'), 'inner');
-await assert.rejects(tool('write_note').execute({ title: 'Inner', content: 'more', append: true }), /Tiago's own part of the vault, where Ladoa never adds to a note\. Pick another title/, 'round 5, T4 (Q4): a note of his is never added to');
-await assert.rejects(tool('write_note').execute({ title: 'Inner', content: 'more' }), /own part of the vault/, 'nor given a namesake');
+await assert.rejects(tool('write_note').execute({ title: 'Inner', content: 'more', append: true }), /Nothing was saved: "Inner" is Tiago's own note, outside Ladoa's folders, and Ladoa never adds to a note there\. It can be saved as a new note under another title\.$/, 'round 5, T4 (Q4): a note of his is never added to, said plainly');
+await assert.rejects(tool('write_note').execute({ title: 'Inner', content: 'more' }), /Tiago's own note/, 'nor given a namesake');
 assert.equal(read('Papers/Deep/Inner.md'), 'inner');
 
 // Feature 18: each note made or added to is told to the daily note, by its title.
@@ -201,11 +201,18 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   assert.equal(await w({ title: 'Fresh idea', content: 'one' }), 'Saved the note "Fresh idea" in the vault.');
   assert.ok(read('Notes/Fresh idea.md').endsWith('\none\n') && !fs.existsSync(path.join(vault, 'Fresh idea.md')));
   assert.equal(await w({ title: 'fresh IDEA', content: 'two', append: true }), 'Added to the note "Fresh idea".');
-  await assert.rejects(w({ title: 'Mine', content: 'more', append: true }), /own part of the vault/); assert.equal(read('Mine.md'), 'changed after his save\n');
-  await assert.rejects(w({ title: 'Deep', content: 'more' }), /own part of the vault/); assert.ok(!fs.existsSync(path.join(vault, 'Notes', 'Deep.md')));
+  await assert.rejects(w({ title: 'Mine', content: 'more', append: true }), /Tiago's own note/); assert.equal(read('Mine.md'), 'changed after his save\n');
+  await assert.rejects(w({ title: 'Deep', content: 'more' }), /Tiago's own note/); assert.ok(!fs.existsSync(path.join(vault, 'Notes', 'Deep.md')));
   fs.writeFileSync(path.join(vault, 'Notes', 'Both.md'), 'ours\n'); fs.writeFileSync(path.join(vault, 'Both.md'), 'his\n');
   assert.equal(await w({ title: 'Both', content: 'added', append: true }), 'Added to the note "Both".', 'with one of each, the one in Notes');
   assert.equal(read('Both.md'), 'his\n'); assert.match(read('Notes/Both.md'), /added\n$/);
+  // a note Ladoa wrote before its folders (its header says so), at the top level: not added to, and offered as a
+  // change for him to see and save; one with a header of his own is his
+  const old = '---\ncreated: 2026-11-30 10:00\nabout: the freezer alarm\nsource: voice\n---\nIt went off.\n';
+  fs.writeFileSync(path.join(vault, 'Freezer.md'), old); fs.writeFileSync(path.join(vault, 'Recipe.md'), '---\ncreated: 2026-11-30\nabout: soup\nserves: 4\n---\nLeeks.\n');
+  await assert.rejects(w({ title: 'Freezer', content: 'It was the door.', append: true }), (e) => e.message === 'Nothing was saved: "Freezer" is outside Ladoa\'s folders, so Ladoa no longer adds to it, though it wrote it. The change can be shown for Tiago to see and save instead, or saved as a new note under another title.');
+  assert.equal(read('Freezer.md'), old);
+  await assert.rejects(w({ title: 'Recipe', content: 'x', append: true }), /Tiago's own note/, 'a field that isn\'t one of the ten: his');
   // shown without the Notes folder, as before
   assert.match(await n.tools.find((t) => t.name === 'search_notes').execute({ query: 'fresh' }), /^- Fresh idea \(\d{4}/);
 }

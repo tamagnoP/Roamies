@@ -103,7 +103,7 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
     if (f === 'pi.mjs' && /spawnSync\(GIT,/.test(line)) { assert.match(line, /timeout: limits\.gitTimeoutSeconds \* 1000/, `${f}:${i}`); continue; }
     // round 3, item 4: the move script is run by the owner with Ladoa quit, never by the sidecar (no module imports it):
     // its archive may take long, so its own limit
-    if (f === 'move-to-root.mjs') { assert.match(line, /timeout: (?:TAR_MS|10_000) \}\)/, `${f}:${i}`); assert.ok(!mods.some((g) => g !== f && g !== 'move-to-ladoa.mjs' && /from '\.\/move-to-root\.mjs'|import\('\.\/move-to-root/.test(read(g))), 'no module of the sidecar loads it (the rename\'s move script, also his, does)'); continue; }
+    if (f === 'move-to-root.mjs') { assert.match(line, /timeout: (?:TAR_MS|10_000) \}\)/, `${f}:${i}`); assert.ok(!mods.some((g) => g !== f && !['move-to-ladoa.mjs', 'setup.mjs', 'uninstall.mjs'].includes(g) && /from '\.\/move-to-root\.mjs'|import\('\.\/move-to-root/.test(read(g))), 'no module of the sidecar loads it (the rename\'s move script, the setup and the uninstall, also his, do)'); continue; }
     // round 5, T3: the rename's move script, likewise his and never loaded by the sidecar; a minute for a Keychain prompt
     if (f === 'move-to-ladoa.mjs') { assert.match(line, /timeout: 60_000 \}\)/, `${f}:${i}`); assert.ok(!mods.some((g) => g !== f && /from '\.\/move-to-ladoa\.mjs'|import\('\.\/move-to-ladoa/.test(read(g))), 'no module of the sidecar loads it'); continue; }
     const m = /timeout: ([\d_]+)/.exec(line);
@@ -111,6 +111,8 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
     assert.ok(Number(m[1].replace(/_/g, '')) <= 10_000, `${f}:${i}: a timeout well under 60 s`);
   }
   assert.ok(found.length >= 6, `the known ones are found (${found.length})`);
+  // round 5, T4: the setup and the uninstall, his scripts too, are never loaded by the sidecar
+  for (const script of ['setup', 'uninstall']) assert.ok(!mods.some((g) => new RegExp(`from '\\./${script}\\.mjs'|import\\('\\./${script}\\.mjs`).test(read(g))), `no module of the sidecar loads ${script}.mjs`);
   const pi = read('pi.mjs');
   const fnText = (name) => { const a = pi.indexOf(`export function ${name}(`); return pi.slice(a, pi.indexOf('\n}\n', a)); };
   const gitCalls = (name) => (fnText(name).match(/\bgit\(\[/g) ?? []).length;

@@ -60,9 +60,9 @@ const ledger = ledgerOf(P.records);
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-  import { AuthStorage } from '@kenkaiiii/gg-core';
+  import { testAuth } from './test/settingsfiles.mjs';
   import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
-  await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
+  await testAuth().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${anthropic.port}' });
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = ''; d.sandbox = false; d.limits.missionRefreshSeconds = 1; d.talkKeys = false;
   d.mask = { people: ['Alice Example'], organisations: [], projects: ['Project Zebra'], other: [] }; d.masking = true;
@@ -94,7 +94,7 @@ const pages = (from = 0) => out.slice(from).filter((o) => o.type === 'mission' &
 const told = (from, type) => out.slice(from).filter((o) => o.type === type).length;
 /** A save of a settings file, made and seen by the sidecar (its settings_seen line). */
 const saveSeen = async (write) => { const n = ((await log.settled()).match(/ settings_seen \{/g) ?? []).length; write(); await waitFor((t) => (t.match(/ settings_seen \{/g) ?? []).length > n, 10_000, 'the save seen'); };
-const files = () => [configFile, settingsFile, path.join(home, '.gg', 'auth.json')].map((f) => (fs.existsSync(f) ? `${f}:${fs.statSync(f).mtimeMs}:${fs.readFileSync(f, 'utf8').length}` : `${f}:none`)).join('|');
+const files = () => [configFile, settingsFile, P.authFile].map((f) => (fs.existsSync(f) ? `${f}:${fs.statSync(f).mtimeMs}:${fs.readFileSync(f, 'utf8').length}` : `${f}:none`)).join('|');
 let timer = null;
 try {
   await started(log, tell); beat(); timer = setInterval(beat, 1000);
