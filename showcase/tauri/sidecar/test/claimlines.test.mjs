@@ -55,6 +55,17 @@ assert.deepEqual(readingForYes('I need to order new kettles by Friday, put it on
 assert.deepEqual(readingForYes('I have to descale the kettle, add it to my list.', { now: NOW, items: TODOS }).args, { text: 'Descale the kettle' });
 assert.equal(readingForYes('Book the kettle review.', { now: NOW, items: TODOS }), null, 'no reading: none');
 assert.equal(readingForYes('I need it, put it on my list.', { now: NOW, items: TODOS }), null, 'nothing named');
+// the owner, 2026-12-22 (follow-up 1): a to-do already on the list is offered its due date, never a second to-do of the same name
+{
+  const L = [...TODOS, { id: 'e1', title: 'Kettle form' }];
+  const fri = { ms: new Date(2026, 10, 27).getTime(), dayOnly: true };
+  assert.deepEqual(readingForYes('Put the kettle form on my list for Friday.', { now: NOW, items: L }), { tool: 'update_commitment', args: { todo: 'Kettle form' }, action: 'due', due: fri });
+  assert.deepEqual(readingForYes('Add the kettle form to my list by Friday, please.', { now: NOW, items: L }), { tool: 'update_commitment', args: { todo: 'Kettle form' }, action: 'due', due: fri });
+  assert.deepEqual(readingForYes('I need to kettle form by Friday, put it on my list.', { now: NOW, items: L })?.tool, 'update_commitment', 'the same name in the other frame');
+  assert.equal(readingForYes('Put the kettle form on my list.', { now: NOW, items: L }), null, 'already there, no day: nothing to offer');
+  assert.deepEqual(readingForYes('I need to renew the kettle form by Friday, put it on my list.', { now: NOW, items: L })?.args, { text: 'Renew the kettle form' }, 'another name: a new to-do');
+  assert.equal(readingForYes('Put the kettle stand on my list for Friday.', { now: NOW, items: L }), null, 'the list frame offers only a to-do already there');
+}
 
 // ---- through the request
 const fake = (answers) => {
@@ -78,6 +89,19 @@ const W = 'I need to order new kettles by Friday, put it on my list.';
 { // a no: nothing saved, the question kept as shown
   const { out } = await req(W, [{ content: 'I will remember to order new kettles by Friday.' }], { confirm: answer(false) });
   assert.deepEqual([out.by, out.reply, seen.length, out.shown?.question], ['declined', 'Nothing was changed.', 0, 'Add the to-do "Order new kettles", due on Friday 27 November?']);
+}
+{ // a to-do already on the list: its due date shown for a yes; a no saves nothing, never a second to-do
+  const L = [...TODOS, { id: 'e1', title: 'Kettle form' }];
+  said = 'Put the kettle form on my list for Friday.';
+  const runL = createLiteRunner({ tool: (n) => ({ execute: async (a) => { seen.push([n, a]); return `ok ${n}`; } }), todos: async () => L, readDaily: async () => '', now: () => NOW, said: () => said, planOf: async () => [], dueOf: async () => null });
+  const f = fake([{ content: 'I have added the kettle form for Friday.' }]);
+  const out = await liteRequest({ chat: f.chat, run: runL, name: 'Office', model: 'm', said, state, now: NOW, items: L, confirm: answer(false) });
+  assert.deepEqual([out.by, out.reply, seen.length, asked.pop(), out.afterClaim], ['declined', 'Nothing was changed.', 0, 'Make "Kettle form" due on Friday 27 November?', 'code']);
+  const f2 = fake([{ content: 'I have added the kettle form for Friday.' }]);
+  const yes = await liteRequest({ chat: f2.chat, run: runL, name: 'Office', model: 'm', said, state, now: NOW, items: L, confirm: answer(true) });
+  assert.equal(yes.by, 'code');
+  assert.deepEqual(seen.pop(), ['update_commitment', { id: 'e1', due: '2026-11-27' }]);
+  asked.pop();
 }
 { // no reading: his line, and no second model turn unless asked for
   const { out, f } = await req('Book the kettle review for Friday morning sometime.', [{ content: 'I have booked it.' }, { calls: [['schedule_block', { todo: 'kettle review' }]] }], { confirm: answer(true) });

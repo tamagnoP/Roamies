@@ -847,11 +847,30 @@ export function todoByCode(said, { items = [], now = Date.now(), dayStart = 540,
  *  for a yes (never saved without one): "I need to <text> [by <day>], put it on my list" and the like, read as the
  *  new to-do code would make of "Add a to-do: <text> [by <day>]". → { tool, args, action, due } or null. */
 export function readingForYes(said, { items = [], now = Date.now(), dayStart = 540, dayEnd = 1080, name = '' } = {}) {
-  const m = /^\s*(?:i (?:need|have|want|ought) to|i've got to|i have got to|i must|i should|i gotta)\s+(.+?)[,;]?\s+(?:so\s+|and\s+|please\s+)*(?:put|add|stick|pop|pencil)\s+(?:it|that|this)\s+(?:on|onto|in|into|to)\s+(?:my|the)\s+(?:to[- ]?do\s+|task\s+)?(?:list|to[- ]?dos|todos|tasks)(?:,?\s+please)?\s*[.!]?\s*$/i.exec(String(said ?? '').replace(name ? new RegExp(`^\\s*(?:please\\s+)?${String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[,\\s]+`, 'i') : /^$/, ''));
-  if (!m || BARE_WORD.test(normal(m[1]))) return null;
-  const t = todoByCode(`Add a to-do: ${m[1].trim()}.`, { items, now, dayStart, dayEnd });
-  if (!t || t.ask || !t.text) return null;
-  return { tool: 'remember_commitment', args: { text: t.text }, action: 'todo', due: t.due ?? null };
+  const s = String(said ?? '').replace(name ? new RegExp(`^\\s*(?:please\\s+)?${String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[,\\s]+`, 'i') : /^$/, '');
+  // The owner, 2026-12-22 (follow-up 1): a to-do of the same name already on the list is offered its due date, never
+  // made again; with no day in his words there is nothing to offer. → the reading, null, or undefined (no such to-do).
+  const key = (x) => normal(x).replace(/^(?:the|my|a|an)\s+/, '');
+  const existing = (text, due) => {
+    const hit = items.filter((i) => i.title && key(i.title) === key(text));
+    if (hit.length !== 1) return undefined;
+    return due ? { tool: 'update_commitment', args: { todo: hit[0].title }, action: 'due', due } : null;
+  };
+  const m = /^\s*(?:i (?:need|have|want|ought) to|i've got to|i have got to|i must|i should|i gotta)\s+(.+?)[,;]?\s+(?:so\s+|and\s+|please\s+)*(?:put|add|stick|pop|pencil)\s+(?:it|that|this)\s+(?:on|onto|in|into|to)\s+(?:my|the)\s+(?:to[- ]?do\s+|task\s+)?(?:list|to[- ]?dos|todos|tasks)(?:,?\s+please)?\s*[.!]?\s*$/i.exec(s);
+  if (m) {
+    if (BARE_WORD.test(normal(m[1]))) return null;
+    const t = todoByCode(`Add a to-do: ${m[1].trim()}.`, { items, now, dayStart, dayEnd });
+    if (!t || t.ask || !t.text) return null;
+    const ex = existing(t.text, t.due);
+    if (ex !== undefined) return ex;
+    return { tool: 'remember_commitment', args: { text: t.text }, action: 'todo', due: t.due ?? null };
+  }
+  // "Put <a to-do already there> on my list [for <day>]": only that to-do's due date is offered.
+  const words = withoutTimes(s, { now, dayStart, dayEnd });
+  const l = words == null ? null : /^(.*?)\b(?:put|add|stick|pop|chuck|throw|pencil)\s+(.+?)\s+(?:on|onto|in|into|to)\s+(?:my|the)\s+(?:to[- ]?do\s|todo\s|task\s)?(?:list|lists|to[- ]?dos|todos|tasks)\s*[.!]?$/i.exec(words.replace(/(?:[\s,]+(?:please|thanks|thank you|cheers))+$/i, ''));
+  if (!l || !POLITE.test(nameAside(normal(l[1]) ? `${normal(l[1])} ` : '', name))) return null;
+  const p = placeTimes('todo', s, { now, dayStart, dayEnd });
+  return existing(l[2], p.ask ? null : p.places?.due ?? null) ?? null;
 }
 /** His sentence, in his own words and capitals, without the words of the times code read and the word before each
  *  ("at", "on", "by", "due"); punctuation at its ends aside. → the words, or null when they can't be lined up. */
