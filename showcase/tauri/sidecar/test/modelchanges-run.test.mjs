@@ -58,6 +58,9 @@ async function standIn() {
     if (last?.role === 'user' && Array.isArray(last.content) && last.content.some((p) => p.type === 'tool_result')) return { text: 'All done.' };
     if (/find an hour tomorrow at 3 for the grant report draft/i.test(u)) return { tools: [['schedule_block', { todo: 'c_gr', date: 'tomorrow', start: '14:00', minutes: 90 }]] };
     if (/the thesis chapter 2 and the budget review/i.test(u)) return { tools: [['schedule_block', { todo: 'c_th', date: 'tomorrow', start: '09:00', minutes: 60 }], ['schedule_block', { todo: 'c_bu', date: 'tomorrow', start: '10:00', minutes: 60 }]] };
+    // the owner, 2026-12-23 (item 5): a new to-do Claude makes with a name already on the list
+    if (/the thesis chapter 2 thing on my list for friday/i.test(u)) return { tools: [['remember_commitment', { text: 'Thesis chapter 2', due: '2030-01-11' }]] };
+    if (/the thesis chapter 2 thing on my list, ta/i.test(u)) return { tools: [['remember_commitment', { text: 'the thesis chapter 2' }]] };
     if (/I need to call the bank/i.test(u)) return { tools: [['remember_commitment', { text: 'Call the bank', due: '2030-01-01T09:00:00' }]] };
     if (/find two hours on Friday at 10 for the thesis chapter 2/i.test(u)) return { tools: [['schedule_block', { todo: 'c_th', date: 'friday', start: '11:00', minutes: 60 }]] };
     if (/make that budget thing a proper to-do/i.test(u)) return { tools: [['update_commitment', { id: 'c_bu', kind: 'commitment' }]] };
@@ -179,6 +182,26 @@ try {
   await yesWhileAsked(from, async () => (await mem()).commitments.some((c) => /bank/i.test(c.text)), 10_000);
   { const c = (await mem()).commitments.find((x) => /bank/i.test(x.text)); assert.equal(c.kind, 'reminder'); assert.equal(hm(c.due), '16:00'); assert.ok(c.due > clock.now() && c.due - clock.now() < 864e5, 'the next 16:00, not the model\'s 2030'); }
   await log.settled();
+
+  // ---- the owner, 2026-12-23 (item 5): a new to-do Claude makes with a name already on the list: code offers the
+  // existing one (its due date, shown for a yes), never a second; with no day, he is told it is there
+  {
+    const count = async () => (await mem()).commitments.filter((c) => /thesis chapter 2/i.test(c.text)).length;
+    from = await typed('Pop the thesis chapter 2 thing on my list for Friday.');
+    await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
+    assert.equal(asks(from)[0].placeholder.split('\n')[0], 'Make "Thesis chapter 2" due on Friday 27 November?', 'the existing to-do, with code\'s day');
+    await yesWhileAsked(from, async () => (await mem()).commitments.find((c) => c.id === 'c_th')?.due != null, 10_000);
+    assert.equal(new Date((await mem()).commitments.find((c) => c.id === 'c_th').due).getDate(), 27, 'its due date set');
+    assert.equal(await count(), 1, 'no second to-do');
+    await waitFor((t) => / one_call \{"tool":"remember_commitment","ended":true\}/.test(t), 8000, 'ended by code\'s line');
+    await log.has(/ model_change \{"tool":"remember_commitment","how":"existing"/);
+    await log.settled();
+    from = await typed('Pop the thesis chapter 2 thing on my list, ta.');
+    await waitFor(() => /"Thesis chapter 2" is already on your list\. Nothing was changed\./.test(shownText(from)), 10_000, 'told it is there');
+    assert.equal(asks(from).length, 0, 'nothing shown for a yes');
+    assert.equal(await count(), 1, 'still one');
+    await log.settled();
+  }
 
   // ---- two changes in one turn: neither runs; code's line
   const n3 = anthropic.bodies.length;

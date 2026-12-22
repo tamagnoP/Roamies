@@ -30,7 +30,7 @@ import {
 } from './store.mjs';
 import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
-import { bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion, changeQuestion, matchTitle } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
+import { alreadyLine, bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion, changeQuestion, kindFor, matchTitle, sameNamed, updateLine } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { createLiveBlocks, stripLive } from './live.mjs';
 import { foldInput, foldPrompt, memoryInput, memoryPrompt, oneShot, parseBrain, transcript } from './brain.mjs';
@@ -1301,13 +1301,15 @@ tools.splice(0, tools.length, ...tools.map((t) => (!READ_KIND[t.name] ? t : { ..
 // one at a time; endsHere ends the request); the times, days and lengths his sentence holds are code's, read and placed
 // as on the local route, in place of Claude's. Logged as model_change with the tool, how and the fields (times and
 // ids only, never words). Runs inside the title-to-id wrapper below, so it sees ids.
+const beneath = new Map(tools.map((x) => [x.name, x])); // the owner, 2026-12-23 (item 5): the tools under this check
 tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? t : { ...t, execute: async (args0, ctx, ...rest) => {
   const { ask: modelAsk, ...args } = args0 ?? {}; // round 3, item 2: the model's wording of the question, never part of the call
   if (!ctx?.toolCallId || ctx?.seePrivate || !askNow?.own) return t.execute(args, ctx, ...rest);
   const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content', 'note', 'notes'].includes(k)));
   const turnCalls = await oneCall.turnCalls(ctx.toolCallId);
   if (twoChanges(turnCalls ? turnCalls.map((c) => c.name) : await oneCall.turnNames(ctx.toolCallId))) {
-    const g = t.name === 'remember_commitment' ? newEntries(turnCalls) : null; // the owner, 2026-12-05: new entries together
+    let g = t.name === 'remember_commitment' ? newEntries(turnCalls) : null; // the owner, 2026-12-05: new entries together
+    if (g?.some((c) => existingTodo(c.args?.text, c.args?.kind))) g = null; // item 5: one with a name already on the list: one at a time, never a second
     if (!g) { logLine('model_change', { tool: t.name, how: 'one' }); return ONE_CHANGE_RESULT; }
     return entriesRun(g, t, ctx, rest);
   }
@@ -1324,6 +1326,9 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
       try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: bareFilled(askNow.text, n, how), now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: tt }); } catch { /* as it was */ }
     }
   }
+  // The owner, 2026-12-23 (item 5): a new to-do Claude makes with a name already on the list: code offers the existing
+  // one (its due date, shown for a yes), never a second; with no day, he is told it is there and nothing is saved.
+  if (t.name === 'remember_commitment') { const same = existingTodo(p.args?.text, p.args?.kind); if (same) return existingRun(same, p.args, ctx, rest); }
   const known = (v) => (typeof v === 'string' && titleOf(v) != null ? v : 'unknown'); // an id the model gave that is no to-do's may be words
   const logged = Object.fromEntries(Object.entries(shown(p.args)).filter(([k]) => [...(TIME_FIELDS[t.name] ?? []), 'id', 'todo', 'kind', 'status'].includes(k)).map(([k, v]) => [k, k === 'id' || k === 'todo' ? known(v) : v]));
   // A change Claude chose is shown first for a yes, as on the local route: code's question from the call as it would
@@ -1344,6 +1349,27 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   if (learnt && askNow) { askNow.shape = askNow.shape === undefined ? learnt : null; } // a second change in the request: none
   return result;
 } })));
+/** Item 5: the one open to-do (never a private one) named as these words, for a new to-do (not a reminder), or null. */
+function existingTodo(text, kind) {
+  if (kind === 'reminder' || kindFor(askNow?.text ?? '') === 'reminder') return null;
+  return sameNamed(String(text ?? ''), tryv(() => openCommitments().filter((c) => !c.private).map((c) => ({ id: c.id, title: c.text })), []));
+}
+async function existingRun(same, args, ctx, rest) {
+  const due = typeof args?.due === 'string' ? args.due : null;
+  logLine('model_change', { tool: 'remember_commitment', how: 'existing', due: !!due });
+  if (!due) { const line = alreadyLine(same.title); entryLines.set(ctx.toolCallId, line); return `Not saved: a to-do of that name is already on the list, so no second one was made. Nothing was changed. The app has told them: "${line}"`; }
+  const up = { id: same.id, due }, m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(due);
+  if (tryv(() => settingsNow().claude?.confirmChanges, true) !== false) {
+    const question = changeQuestion({ tool: 'update_commitment', args: up, title: same.title, now: Date.now() });
+    let yes = null, late = false;
+    try { yes = (await answers.ask({ placeholder: question, spoken: null, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
+    if (yes !== true) { logLine('model_change', { tool: 'update_commitment', how: yes === false ? 'declined' : late ? 'timedOut' : 'unanswered', existing: true }); return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
+  }
+  logLine('model_change', { tool: 'update_commitment', how: 'run', existing: true });
+  const raw = await beneath.get('update_commitment').execute(up, ctx, ...rest);
+  if (m) entryLines.set(ctx.toolCallId, updateLine({ title: same.title, ms: new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0)).getTime(), dayOnly: !m[4], now: Date.now() }));
+  return raw;
+}
 // Round 3, item 2 (the owner, 2026-12-06): with "claude.wordQuestions" on, the change tools take the field ask (the
 // model's wording of the question for a yes, wordQuestionTools), and that sentence is said in place of code's when
 // worded.mjs's checks pass; the bubble keeps code's question, and a yes runs code's call. Logged as question_worded with

@@ -12,7 +12,7 @@
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
-import { BLOCK_OR_DEADLINE, NOT_SAVED, readingForYes, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, newBlockTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOT_SAVED, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, newBlockTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
@@ -144,6 +144,17 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
     switch (name) {
       case 'remember_commitment': {
         const kind = kindFor(said()), text = String(a.text ?? '').trim(), args = { text, ...(pl.due ? { due: dueArg(pl.due) } : {}), kind };
+        // The owner, 2026-12-23 (item 5): a to-do the model makes with a name already on the list: code offers the
+        // existing one (its due date, shown for a yes), never a second; with no day there is nothing to change.
+        const same = kind === 'reminder' ? null : sameNamed(text, await todos());
+        if (same && !pl.due) return { ask: alreadyLine(same.title, !!same.private) };
+        if (same) {
+          const up = { id: same.id, due: dueArg(pl.due) };
+          return commit('update_commitment', up, same.private ? '' : same.title, async () => {
+            const r = await run('update_commitment', up, signal);
+            return r.ok ? { ...r, say: updateLine({ title: same.title, ms: pl.due.ms, dayOnly: !!pl.due.dayOnly, now: now() }) } : r;
+          }, !!same.private);
+        }
         return commit(name, args, text, async () => {
           const r = await run(name, args, signal);
           return r.ok ? { ...r, say: reminderLine({ text, kind, ms: pl.due?.ms ?? null, dayOnly: !!pl.due?.dayOnly, now: now() }) } : r;

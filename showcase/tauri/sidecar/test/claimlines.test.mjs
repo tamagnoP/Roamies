@@ -7,7 +7,7 @@
 //        code has none (afterClaim 'both', measured on the bench before he chooses).
 // Made-up sentences only. Written before the change.
 import assert from 'node:assert/strict';
-import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksLocalChange, forbidsChange, claimedNow, createRequestCheck, readingForYes } from '../checks.mjs';
+import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksLocalChange, forbidsChange, claimedNow, createRequestCheck, readingForYes, sameNamed } from '../checks.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
@@ -154,5 +154,28 @@ const W = 'I need to order new kettles by Friday, put it on my list.';
   assert.deepEqual([out.by, out.reply, f.bodies.length], ['replaced', CLAIM_QUESTION, 1]);
   ({ out, f } = await req('The kettle arrived this morning.', [{ content: 'I have noted that the kettle is new.' }], { afterClaim: 'both' }));
   assert.deepEqual([out.by, out.reply, f.bodies.length], ['replaced', CLAIM_REMARK, 1]);
+}
+// ---- the owner, 2026-12-23 (item 5): a to-do the model itself makes with a name already on the list: code offers the
+// existing one, never a second; with no day there is nothing to offer, and he is told it is there
+{
+  const L = [...TODOS, { id: 'e1', title: 'Kettle form' }];
+  assert.deepEqual(sameNamed('the kettle form', L), { id: 'e1', title: 'Kettle form' });
+  assert.equal(sameNamed('kettle form renewal', L), null);
+  assert.equal(sameNamed('Kettle form', [...L, { id: 'e2', title: 'kettle form' }]), null, 'two of the name: none chosen');
+  const runL = createLiteRunner({ tool: (n) => ({ execute: async (a) => { seen.push([n, a]); return `ok ${n}`; } }), todos: async () => L, readDaily: async () => '', now: () => NOW, said: () => said, planOf: async () => [], dueOf: async () => null });
+  const ask = (s, calls, a) => { said = s; const f = fake([{ calls }, { content: 'Done.' }]); return liteRequest({ chat: f.chat, run: runL, name: 'Office', model: 'm', said: s, state, now: NOW, items: L, confirm: a }); };
+  let out = await ask('Add the kettle form thing for Friday, would you.', [['remember_commitment', { text: 'kettle form' }]], answer(true));
+  assert.equal(asked.pop(), 'Make "Kettle form" due on Friday 27 November?', 'the existing to-do, shown for a yes');
+  assert.deepEqual(seen.pop(), ['update_commitment', { id: 'e1', due: '2026-11-27' }], 'its due date set, no second to-do');
+  assert.equal(seen.length, 0);
+  out = await ask('Add the kettle form thing for Friday, would you.', [['remember_commitment', { text: 'Kettle form' }]], answer(false));
+  assert.deepEqual([out.by, out.reply, seen.length, out.shown?.tool], ['declined', 'Nothing was changed.', 0, 'update_commitment']);
+  asked.pop();
+  const n0 = asked.length;
+  out = await ask('Add the kettle form thing, would you.', [['remember_commitment', { text: 'the kettle form' }]], answer(true));
+  assert.deepEqual([out.by, out.reply, seen.length, asked.length], ['ask', '"Kettle form" is already on your list. Nothing was changed.', 0, n0], 'no day: nothing shown, nothing saved');
+  out = await ask('Add the kettle form renewal thing for Friday, would you.', [['remember_commitment', { text: 'kettle form renewal' }]], answer(true));
+  assert.equal(seen.pop()?.[0], 'remember_commitment', 'another name: a new to-do');
+  asked.pop();
 }
 console.log('claimlines ok');

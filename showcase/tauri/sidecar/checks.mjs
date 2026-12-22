@@ -840,6 +840,17 @@ export function todoByCode(said, { items = [], now = Date.now(), dayStart = 540,
   if (BARE_WORD.test(normal(text))) return { ask: NOTHING_NAMED };
   return { text: text.charAt(0).toUpperCase() + text.slice(1), due: p.places?.due ?? null };
 }
+/** The owner, 2026-12-22 (follow-up 1) and 2026-12-23 (item 5): the one open to-do whose title is these words ("the",
+ *  "my", "a" or "an" in front aside), or null (none, or more than one). items: [{ id, title }]. */
+export function sameNamed(text, items = []) {
+  const key = (x) => normal(x).replace(/^(?:the|my|a|an)\s+/, '');
+  if (!key(text)) return null;
+  const hit = items.filter((i) => i?.title && key(i.title) === key(text));
+  return hit.length === 1 ? hit[0] : null;
+}
+/** Item 5: what he hears when the model makes a to-do already on the list and there is nothing to change. */
+export const alreadyLine = (title, priv = false) => `${priv ? 'That to-do' : quoted(title)} is already on your list. ${NOT_SAVED_LINE}`;
+const NOT_SAVED_LINE = 'Nothing was changed.';
 /** BROKEN M13 (the owner, 2026-12-22): code's own reading of a change the model claimed and didn't make, to show him
  *  for a yes (never saved without one): "I need to <text> [by <day>], put it on my list" and the like, read as the
  *  new to-do code would make of "Add a to-do: <text> [by <day>]". → { tool, args, action, due } or null. */
@@ -847,11 +858,10 @@ export function readingForYes(said, { items = [], now = Date.now(), dayStart = 5
   const s = String(said ?? '').replace(name ? new RegExp(`^\\s*(?:please\\s+)?${String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[,\\s]+`, 'i') : /^$/, '');
   // The owner, 2026-12-22 (follow-up 1): a to-do of the same name already on the list is offered its due date, never
   // made again; with no day in his words there is nothing to offer. → the reading, null, or undefined (no such to-do).
-  const key = (x) => normal(x).replace(/^(?:the|my|a|an)\s+/, '');
   const existing = (text, due) => {
-    const hit = items.filter((i) => i.title && key(i.title) === key(text));
-    if (hit.length !== 1) return undefined;
-    return due ? { tool: 'update_commitment', args: { todo: hit[0].title }, action: 'due', due } : null;
+    const hit = sameNamed(text, items);
+    if (!hit) return undefined;
+    return due ? { tool: 'update_commitment', args: { todo: hit.title }, action: 'due', due } : null;
   };
   const m = /^\s*(?:i (?:need|have|want|ought) to|i've got to|i have got to|i must|i should|i gotta)\s+(.+?)[,;]?\s+(?:so\s+|and\s+|please\s+)*(?:put|add|stick|pop|pencil)\s+(?:it|that|this)\s+(?:on|onto|in|into|to)\s+(?:my|the)\s+(?:to[- ]?do\s+|task\s+)?(?:list|to[- ]?dos|todos|tasks)(?:,?\s+please)?\s*[.!]?\s*$/i.exec(s);
   if (m) {
