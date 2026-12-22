@@ -271,6 +271,10 @@ Run from `showcase/tauri`.
 ./build.sh                      # full app build, output in src-tauri/target/release/bundle/macos
 ```
 
+`build.sh` signs the app and its two helpers with the local identity named in `signing-identity` (one line, the
+certificate's name; never committed) when there is one, and as before when there isn't: the first Developer ID
+certificate in the keychain, else ad hoc (`signing-identity.sh`). A certificate named there but missing stops the build.
+
 To install a build (ask before reinstalling):
 
 1. Quit Ladoa and replace `/Applications/Ladoa.app` with the built one.
@@ -284,8 +288,9 @@ To install a build (ask before reinstalling):
 3. Tell the owner to grant both again (System Settings > Privacy & Security > Screen & System Audio Recording, and
    Accessibility) and to reopen Ladoa.
 
-The app is ad-hoc signed, so a rebuilt app keeps a stale grant: macOS shows the switch as on but does not apply it.
-The reset is what makes macOS ask again.
+Steps 2 and 3 are for an ad-hoc signed build: a rebuilt one keeps a stale grant (macOS shows the switch as on but
+does not apply it), and the reset is what makes macOS ask again. A build signed with the local identity keeps its
+grants across rebuilds, so it needs neither.
 
 ## How to make a change
 

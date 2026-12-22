@@ -24,7 +24,8 @@ cd showcase/tauri/sidecar && npm ci     # install sidecar deps
 npm test                                # sidecar tests (reply stream, storage, pointing, safety, voice model download)
 npm run build                           # bundle the sidecar into dist/
 cd .. && ./build.sh dev                 # web files + sidecar + debug `cargo build`
-./build.sh                              # release bundle for this OS (signs on macOS if a Developer ID is in the keychain)
+./build.sh                              # release bundle for this OS (on macOS signed with the local identity named in
+                                        # signing-identity, else a Developer ID in the keychain, else ad hoc)
 ```
 
 There is no linter configured yet.
