@@ -838,13 +838,18 @@ const dueMs = (due) => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))
  *  title, the action and the times as code read them. tool: the real tool; args: its arguments; title: the to-do's
  *  title (for a call by id). → the question. */
 export function changeQuestion({ tool, args = {}, title = '', now = Date.now(), private: priv = false }) {
-  const name = priv ? 'a private to-do' : quoted(title || args.title || args.text || args.todo || '');
+  const idLike = (v) => /^[\w-]+$/.test(String(v ?? '')) && /\d/.test(String(v)); // BROKEN M11: a to-do's id is never said
+  const given = title || args.title || args.text || (idLike(args.todo) ? '' : args.todo) || '';
+  const said = (t) => quoted(String(t ?? '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '')); // his words, without their full stop
+  const name = priv ? 'a private to-do' : given ? said(given) : 'the to-do';
+  const plain = (t) => String(t ?? '').trim().replace(/[.!?]+$/, '');
+  const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   const dated = (d) => /\d [A-Z][a-z]+$/.test(d); // the owner, 2026-12-02: after a date, the time follows a comma ("Friday 4 December, 09:00")
   const at = (a) => { const d = a.date ? dayWords(a.date, now).replace(/^on /, '') : ''; return !a.start ? d : !d ? a.start : `${d}${dated(d) ? ',' : ' at'} ${a.start}`; };
   switch (tool) {
     case 'remember_commitment': {
       const when = args.due ? whenOf(args.due, now) : '';
-      return args.kind === 'reminder' && when && !/^\d{4}-\d{2}-\d{2}$/.test(args.due) ? `Remind you to ${String(args.text).replace(/[.!]+$/, '')} ${when}?` : `Add the to-do ${quoted(args.text)}${when ? `, due ${when}` : ''}?`;
+      return args.kind === 'reminder' && when && !/^\d{4}-\d{2}-\d{2}$/.test(args.due) ? `Remind you to ${String(args.text).replace(/[.!]+$/, '')} ${when}?` : `Add the to-do ${said(args.text)}${when ? `, due ${when}` : ''}?`;
     }
     case 'update_commitment': return args.status ? `Mark ${name} as ${args.status}?` : args.due ? `Make ${name} due ${whenOf(args.due, now)}?` : `Change ${name}?`;
     case 'schedule_block': {
@@ -858,9 +863,67 @@ export function changeQuestion({ tool, args = {}, title = '', now = Date.now(), 
       return `Move the block for ${name}${to ? ` to ${to}` : ''}${more ? ` ${more}` : ''}?`;
     }
     case 'unschedule_block': return `Take the block for ${name} off the calendar?`;
-    case 'write_note': { const c = String(args.content ?? '').replace(/\s+/g, ' ').trim(); return `${args.append ? 'Add to' : 'Save'} the note ${quoted(args.title ?? '')}: "${c.length > 140 ? `${c.slice(0, 139)}…` : c}"?`; }
-    case 'open': return `Open ${String(args.target ?? '').trim()}?`;
-    default: return `Run ${tool}?`;
+    case 'write_note': { const c = String(args.content ?? '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, ''); return `${args.append ? 'Add to' : 'Save'} the note ${quoted(args.title ?? '')}: "${c.length > 140 ? `${c.slice(0, 139)}…` : c}"?`; }
+    case 'open': return plain(args.target) ? `Open ${plain(args.target)}?` : 'Open that?';
+    // BROKEN M11 (the owner, 2026-12-22): a worded question for every tool, never "Run <tool>?".
+    case 'link_note': return `Link ${args.title ? `the note ${said(args.title)}` : 'the note'} to ${priv ? name : title ? said(title) : 'the to-do'}?`;
+    case 'edit_note': {
+      const note = args.title ? ` the note ${said(args.title)}` : ' a note', ch = Array.isArray(args.changes) ? args.changes : [];
+      if (ch.length === 1) return `Change ${said(ch[0].find)} to ${said(ch[0].replace)} in${note}?`;
+      if (ch.length > 1) return `Make ${count(ch.length, 'change')} to${note}?`;
+      return `Rewrite${note}?`;
+    }
+    case 'undo_note_edit': return `Undo the last change to ${args.title ? `the note ${said(args.title)}` : 'a note'}?`;
+    case 'change_task': {
+      if (args.tag && args.off) return `Take the tag ${plain(args.tag)} off ${name}?`;
+      if (args.tag) return `Tag ${name} ${plain(args.tag)}?`;
+      if (args.project) return `Put ${name} in the project ${plain(args.project)}?`;
+      return `Change ${name} in Super Productivity?`;
+    }
+    case 'add_to_project': return `Add the to-do ${said(args.text)}${args.project ? ` to the project ${plain(args.project)}` : ''}?`;
+    case 'set_priority': {
+      const parts = [args.urgent === true ? 'urgent' : args.urgent === false ? 'not urgent' : '', args.important === true ? 'important' : args.important === false ? 'not important' : ''].filter(Boolean);
+      return parts.length ? `Mark ${name} as ${parts.join(' and ')}?` : `Change how urgent and important ${name} is?`;
+    }
+    case 'sort_tasks': { const n = Array.isArray(args.proposals) ? args.proposals.length : 0; return n ? `Sort ${count(n, 'to-do')} into the matrix?` : 'Sort the to-dos into the matrix?'; }
+    case 'plan_day': { const n = Array.isArray(args.items) ? args.items.length : 0; const day = args.date ? dayWords(args.date, now) : 'today'; return `Plan ${n ? count(n, 'to-do') : 'the to-dos'} ${day}?`; }
+    case 'sync_todos': return 'Sync the to-do list with Super Productivity now?';
+    case 'forget_fact': return 'Forget that?';
+    case 'write_file': { const f = String(args.path ?? '').split('/').filter(Boolean).pop(); return f ? `Write the file ${said(f)}?` : 'Write that file?'; }
+    case 'run_command': return args.command ? `Start the command ${said(args.command)} in your home folder?` : 'Start a command in your home folder?';
+    case 'act_in_app': { const n = Array.isArray(args.steps) ? args.steps.length : 0; return `Do ${n ? count(n, 'step') : 'that'} in ${plain(args.target) || 'the app'}?`; }
+    case 'ask_pi': return `${args.mode === 'edit' ? 'Have pi change files' : 'Ask pi'}${args.prompt ? `: ${said(args.prompt)}` : ''}?`;
+    case 'stop_pi': return 'Stop pi?';
+    case 'switch_project': return args.name ? `Switch pi to the project ${said(args.name)}?` : 'Switch pi to another project?';
+    case 'draw': return 'Draw on the screen?';
+    case 'plan_steps': return 'Show the steps?';
+    case 'list_commitments': return 'Look at the to-do list?';
+    case 'show_list': return 'Show the to-do list?';
+    case 'show_day': return `Look at the calendar ${args.date ? dayWords(args.date, now) : 'today'}?`;
+    case 'search_notes': return args.query ? `Search your notes for ${said(args.query)}?` : 'Search your notes?';
+    case 'read_note': return args.title ? `Read the note ${said(args.title)}?` : 'Read the note?';
+    case 'read_daily': return 'Read today\'s note?';
+    case 'notes_for': return `Find the notes for ${priv ? name : title ? said(title) : 'the to-do'}?`;
+    case 'read_file': { const f = String(args.path ?? args.file ?? '').split('/').filter(Boolean).pop(); return f ? `Read the file ${said(f)}?` : 'Read the file?'; }
+    case 'find_files': return args.name ? `Look for the file ${said(args.name)}?` : 'Look for the file?';
+    case 'list_files': return args.dir ? `List the files in ${said(args.dir)}?` : 'List your files?';
+    case 'search_files': return args.text ? `Search your files for ${said(args.text)}?` : 'Search your files?';
+    case 'read_app': return 'Read Super Productivity?';
+    case 'list_windows': return 'Look at the open windows?';
+    case 'read_window': return `Read ${plain(args.target) ? `the window of ${plain(args.target)}` : 'the window'}?`;
+    case 'take_screenshot': return 'Take a screenshot?';
+    case 'see_photo': return args.query ? `Look up a photo of ${said(args.query)}?` : 'Look at the photo?';
+    case 'open_mission_control': return 'Open Mission Control?';
+    case 'close_mission_control': return 'Close Mission Control?';
+    case 'give_briefing': return 'Give the briefing now?';
+    case 'item_dealt_with': return 'Mark that as dealt with?';
+    case 'review_day': return 'Review the day now?';
+    case 'self_check': return 'Check that everything works?';
+    case 'show_pending': case 'whats_waiting': return 'Say what is waiting?';
+    case 'stand_down': return 'Stand down?';
+    case 'what_carried_over': return 'Say what carried over from yesterday?';
+    case 'what_left': return 'Say what left the Mac today?';
+    default: return 'Go ahead with that?';
   }
 }
 export const NOT_SAVED = 'Nothing was changed.';

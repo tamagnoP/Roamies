@@ -74,6 +74,13 @@ const PLAN = [{ todo: 'k3f9', title: 'Budget review', start: at(25, 10), minutes
   await go('Do I have any to-dos due tomorrow?', 'list_commitments', {}); assert.deepEqual(seen.pop(), ['list_commitments', { due: 'tomorrow' }]);
   await go('Note: the seminar is on Friday at 3.', 'write_note', { title: 'Seminar', content: 'The seminar is on Friday at 3.' }); assert.deepEqual(seen.pop(), ['write_note', { title: 'Seminar', content: 'The seminar is on Friday at 3.' }], 'times in a note stay in its text');
   await go('Open Zotero.', 'open', { app: 'Zotero' }); assert.deepEqual(seen.pop(), ['open', { target: 'Zotero' }]);
+  { // BROKEN M11 (O6): a link is asked with the note's and the to-do's titles, never "Run link_note?" or an id
+    const asked = [];
+    said = 'Link my Lab meeting note to the thesis chapter.'; const c = createRequestCheck({ said, now: NOW });
+    const r = await run('link_note', { title: 'Lab meeting', task: 't5' }, (n, a, o) => c.place(n, a, o), undefined, { confirm: async ({ question }) => { asked.push(question); return false; } });
+    assert.deepEqual([r.declined, asked], ['no', ['Link the note "Lab meeting" to "Thesis chapter 2"?']]);
+    assert.ok(!seen.some(([n]) => n === 'link_note'), 'nothing linked without a yes');
+  }
   assert.deepEqual(await go('Read my daily note.', 'read_daily', {}), { ok: true, text: '## Plan' });
   // feature 14: the file tools read; no time is placed for them, even with a day in his words
   await go('Read the notes from Friday in segment.py.', 'read_file', { file: 'segment.py' }); assert.deepEqual(seen.pop(), ['read_file', { path: 'segment.py' }]);

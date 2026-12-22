@@ -190,7 +190,10 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
       // Round 4, E4: edit_note shows the change itself and keeps the previous version, so it is run as it is;
       // link_note adds a line to a note and its to-do's page, so it is shown for a yes like the other changes.
       case 'edit_note': return run(name, { title: String(a.title ?? ''), ...(Array.isArray(a.changes) ? { changes: a.changes.map((c) => ({ find: String(c?.find ?? ''), replace: String(c?.replace ?? '') })) } : {}), ...(typeof a.text === 'string' ? { text: a.text } : {}) }, signal);
-      case 'link_note': { const args = { title: String(a.title ?? ''), task: String(a.task ?? '') }; return commit(name, args, args.title, async () => changed(await run(name, args, signal))); }
+      case 'link_note': { // BROKEN M11: asked with the to-do's title, never its id
+        const args = { title: String(a.title ?? ''), task: String(a.task ?? '') }, t = (await todos()).find((x) => x.id === args.task);
+        return commit(name, args, t && !t.private ? t.title : '', async () => changed(await run(name, args, signal)), !!t?.private);
+      }
       case 'read_daily': try { return { ok: true, text: String(await readDaily() ?? '') || 'Today\'s daily note is empty.' }; } catch (e) { return fail(e); }
       case 'open': { const args = { target: String(a.app ?? '') }; return commit(name, args, args.target, async () => changed(await run(name, args, signal))); }
       default: return { ok: false, text: `No tool ${name}.` };

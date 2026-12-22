@@ -361,7 +361,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.equal(Q('update_commitment', { id: 'k3f9', due: '2026-11-26T10:00:00' }, 'Budget review'), 'Make "Budget review" due tomorrow at 10:00?');
   assert.equal(Q('update_commitment', { id: 'k3f9', status: 'dropped' }, 'Budget review'), 'Mark "Budget review" as dropped?');
   assert.equal(Q('unschedule_block', { todo: 'p2x7' }, 'Grant report draft'), 'Take the block for "Grant report draft" off the calendar?');
-  assert.equal(Q('write_note', { title: 'Seminar', content: 'Bring the HDMI adapter.' }), 'Save the note "Seminar": "Bring the HDMI adapter."?');
+  assert.equal(Q('write_note', { title: 'Seminar', content: 'Bring the HDMI adapter.' }), 'Save the note "Seminar": "Bring the HDMI adapter"?', 'BROKEN M11: no full stop inside the quotation marks');
   assert.equal(Q('open', { target: 'Zotero' }), 'Open Zotero?');
 
   // with no tool called, a reply may not promise or report an action
