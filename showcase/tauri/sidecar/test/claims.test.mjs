@@ -3,7 +3,7 @@
 // request to have done it; never done, it is replaced by the app's line. The replies seen on 28 November among them.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CLAIM_CHANGE, CLAIM_LINES, CONFIRMS, aboutList, asksChange, asksEarlier, claimOf, createClaimGate, namesEarlier, recounts } from '../claims.mjs';
+import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_LINES, CONFIRMS, aboutList, asksChange, asksEarlier, claimOf, createClaimGate, namesEarlier, recounts } from '../claims.mjs';
 
 const T = ['Test number one', 'Report'];
 // ---- 1. what is a claim
@@ -46,12 +46,12 @@ function gate(asked = '') { const out = [], logs = []; const g = createClaimGate
   g.push('Test number one is marked as dropped. Its block is off the calendar too. Call me when you need me.');
   g.tool('update_commitment', false);
   assert.deepEqual(g.end(), ['todo']);
-  assert.equal(text(), `${CLAIM_LINES.todo} Call me when you need me.`);
+  assert.equal(text(), 'Call me when you need me.', 'the owner, 2026-12-23 (item 4): his line for what he said; to a remark the claim is dropped');
   assert.deepEqual(logs, [['claim_replaced', { kind: 'todo' }]]);
 }
 {
   const { g, text } = gate('tick off the report');
-  g.push('Done.'); g.end(); assert.equal(text(), CLAIM_LINES.todo, 'asked to change the list: "Done." with no tool is a claim');
+  g.push('Done.'); g.end(); assert.equal(text(), CLAIM_CHANGE, 'asked to change the list: "Done." with no tool is a claim');
 }
 {
   // BROKEN M31 (2026-12-23): "Done." is the butler's own action: it goes on once a tool did something, never with none
@@ -80,7 +80,7 @@ function gate(asked = '') { const out = [], logs = []; const g = createClaimGate
   // "what did you just do?", after "show my list" that code ended in one call
   const j = gate('what did you just do?');
   j.g.push("I saved a reminder to call the bank tomorrow at nine and moved it to Thursday after it first came out on the wrong day. I've put your list on screen. Mission Control is open.");
-  assert.deepEqual(j.g.end(), []); assert.ok(!j.text().includes(CLAIM_LINES.todo) && !j.text().includes(CLAIM_LINES.mission), j.text());
+  assert.deepEqual(j.g.end(), []); assert.ok(![CLAIM_CHANGE, CLAIM_QUESTION].some((l) => j.text().includes(l)) && !j.text().includes(CLAIM_LINES.mission), j.text());
 }
 // still replaced: a change asked for and not made, in the past or not; a change claimed now with none asked
 for (const [asked, said, kind] of [

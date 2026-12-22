@@ -31,7 +31,7 @@ function local(asked, reply, tools = []) {
 const kept = (route, asked, reply, tools) => assert.equal((route === 'claude' ? claude : local)(asked, reply, tools), reply.trim(), `${route} keeps, to "${asked}": ${reply}`);
 const replaced = (route, asked, reply, tools) => {
   const got = (route === 'claude' ? claude : local)(asked, reply, tools);
-  assert.ok((route === 'claude' ? got.includes(CLAIM_LINES.todo) : LOCAL_LINES.some((l) => got.includes(l))) && !got.includes(reply.trim()), `${route} replaces, to "${asked}": ${reply} → ${got}`);
+  assert.ok(LOCAL_LINES.some((l) => got.includes(l)) && !got.includes(reply.trim()), `${route} replaces, to "${asked}": ${reply} → ${got}`);
 };
 
 // ---- the state sentences: kept, to a request that asked for no change, no change tool called
@@ -90,6 +90,6 @@ for (const [asked, s] of FALSE_CHANGE_ASKED) for (const route of ['claude', 'loc
 for (const s of FALSE_NO_CHANGE) { assert.ok(!statesHowThingsAre(s), `a claim: ${s}`); for (const route of ['claude', 'local']) replaced(route, NO_CHANGE[0], s); }
 
 // a change that was made stays: the tool's result backs it
-for (const route of ['claude', 'local']) { const r = "It's moved to Friday at 10:00.", got = (route === 'claude' ? claude : local)(CHANGE, r, [['move_block', true]]); assert.ok(got.endsWith(r) && !got.includes(NOTHING_CHANGED) && !got.includes(CLAIM_LINES.todo), `${route} keeps a change made: ${got}`); }
+for (const route of ['claude', 'local']) { const r = "It's moved to Friday at 10:00.", got = (route === 'claude' ? claude : local)(CHANGE, r, [['move_block', true]]); assert.ok(got.endsWith(r) && !got.includes(NOTHING_CHANGED) && !LOCAL_LINES.some((l) => got.includes(l)), `${route} keeps a change made: ${got}`); }
 
 console.log(`state sentences and false claims, both routes: passed (${STATE.length} state, ${FALSE_CHANGE_ASKED.length + FALSE_NO_CHANGE.length} false claims)`);

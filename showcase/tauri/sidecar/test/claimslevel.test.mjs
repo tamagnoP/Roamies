@@ -34,7 +34,7 @@ export function local(asked, reply, tools = []) {
   return c.finish(reply).reply.trim();
 }
 export const outcome = (route, asked, reply, tools = []) => {
-  const got = (route === 'claude' ? claude : local)(asked, reply, tools), lines = route === 'claude' ? [CLAIM_LINES.todo] : LOCAL_LINES, has = lines.some((l) => got.includes(l));
+  const got = (route === 'claude' ? claude : local)(asked, reply, tools), lines = LOCAL_LINES, has = lines.some((l) => got.includes(l)); // the owner, 2026-12-23 (item 4): his lines on Claude's route too
   if (got.includes(reply.trim()) && !has) return 'k'; // the local route puts a tool's own result line first
   return has && !got.includes(reply.trim()) ? 'R' : `? ${got}`;
 };

@@ -6,7 +6,7 @@
 // Made-up sentences only. Written before the change.
 import assert from 'node:assert/strict';
 import { CLAIM_CHANGE, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksLocalChange } from '../checks.mjs';
-import { MORE_CHANGE_ASK, claimLineFor } from '../claims.mjs';
+import { CLAIM_LINES, MORE_CHANGE_ASK, claimLineFor } from '../claims.mjs';
 import { claude, local, venice } from './claimslevel.test.mjs';
 
 const REMARK = 'The kettle arrived this morning.';
@@ -33,8 +33,15 @@ for (const w of WORDINGS) {
   assert.equal(claude(CHANGE, w, [['write_note', false]]), CLAIM_CHANGE, `claude, after a failed note: ${w}`);
 }
 for (const w of ['Consider it done.', 'All set, it\'s on your list.']) assert.equal(claude(CHANGE, w, [['remember_commitment', true]]), w, `claude keeps after a to-do was saved: ${w}`);
-// Claude's own line for a claimed change to the list stays, and isn't said twice
-assert.equal(claude('Take Grant report draft off the calendar.', 'I\'ve taken it off the calendar. I\'ve logged it.'), 'Nothing was changed in that request. Ask me to mark it done or take it off the calendar if you want that.');
+// the owner, 2026-12-23 (item 4): Claude's own line for a claimed change to the list becomes his four lines, chosen
+// from his words as on the other routes, and said once
+assert.equal(claude('Take Grant report draft off the calendar.', 'I\'ve taken it off the calendar. I\'ve logged it.'), CLAIM_CHANGE);
+for (const [asked, line] of [['Take Grant report draft off the calendar.', CLAIM_CHANGE], ['Is Grant report draft on the calendar?', CLAIM_QUESTION], ['Do not touch Grant report draft tomorrow.', CLAIM_RULE], ['Grant report draft went well.', CLAIM_REMARK]]) {
+  assert.equal(claude(asked, 'I\'ve taken Grant report draft off the calendar.'), line, `claude, to "${asked}"`);
+  assert.equal(local(asked, 'I\'ve taken Grant report draft off the calendar.'), line, `local, to "${asked}"`);
+}
+assert.equal(claude('Grant report draft went well.', 'Great news. I\'ve taken Grant report draft off the calendar.'), 'Great news.', 'a remark: the claim dropped, the rest kept');
+assert.ok(!Object.hasOwn(CLAIM_LINES, 'todo'), 'the old line is gone');
 console.log(`M12 and M13 on all three routes: passed (${WORDINGS.length} wordings, 4 kinds of request)`);
 
 // ---- BROKEN M31 (the owner, 2026-12-23): a sentence about what a note, a file, the list or the calendar says is never

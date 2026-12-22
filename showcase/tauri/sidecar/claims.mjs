@@ -19,9 +19,9 @@ export const CONFIRMS = Object.freeze({
   brief: new Set(['give_briefing']), // round 4, E5
   carried: new Set(['what_carried_over']),
 });
-/** The line that takes the place of a claim nothing in the request backed, one per kind. */
+/** The line that takes the place of a claim nothing in the request backed, one per kind. A claimed change to the list
+ *  (todo) takes his line for what he said instead (the owner, 2026-12-23, item 4: KEPT_LINES). */
 export const CLAIM_LINES = Object.freeze({
-  todo: 'Nothing was changed in that request. Ask me to mark it done or take it off the calendar if you want that.',
   stand: 'I haven\'t stood down: nothing was stopped. Say "stand down" if you want that.',
   mission: 'Mission Control isn\'t open. Say "bring up Mission Control" if you want it.',
   missionClosed: 'Mission Control wasn\'t closed. Say "close Mission Control" if you want that.',
@@ -60,7 +60,7 @@ const ASKED_CHANGE = /\b(?:tick|mark|cross|check off|done|remove|clear|drop|unsc
 // says something was changed in this request; a reply that recounts yesterday or an earlier request is left alone.
 // The kinds of claim that say something was changed (the other three are answers only the app can give: checked always).
 export const CHANGE_KINDS = Object.freeze(new Set(['todo', 'stand', 'mission', 'missionClosed', 'review']));
-const CHANGE_ASK = /\b(?:tick|mark|cross|check off|done|remove|clear|drop|unschedule|book|schedule|move|reschedule|cancel|delete|finish|finished|complete|completed|sorted|close|open|bring up|hide|put away|stand down|quiet|review|take (?:it |that |this )?off|put)\b/;
+const CHANGE_ASK = /\b(?:tick|mark|cross|check off|done|remove|clear|drop|unschedule|book|schedule|move|reschedule|cancel|delete|finish|finished|complete|completed|sorted|close|open|bring up|hide|put away|stand down|quiet|review|take (?:it |that |this )?off|take (?:[\p{L}\p{N}]+ ){1,6}?off|put)\b/u;
 const ABOUT_ASK = /^(?:is|are|was|were|did|does|do (?:i|you|we)|has|have|had|what|whats|which|when|where|why|how|who|anything|any)\b/; // a question about how things are
 const POLITE_ASK = /^(?:(?:can|could|would|will) you|please|would you mind|(?:is|would) it (?:be )?possible)\b/; // a request put as a question
 const EARLIER_ASK = /\b(?:yesterday|earlier|before|last (?:time|night|week|request|one)|this morning|so far|what did you|what have you done|did you|have you|what was|what were|was (?:anything|it|there)|were (?:any|they|there))\b/;
@@ -132,7 +132,7 @@ export function keptClaimOf(sentence) {
 /** The local tools' change words, beside CHANGE_ASK (remind me, save, note, add …); BROKEN M13: a change asked in other
  *  words counts too ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today"). */
 export const MORE_CHANGE_ASK = /\b(?:remind|remember|add|save|note|write|jot|set|create|change|new|instead)\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
-const KEPT_KINDS = new Set(['noted', 'doneSaid', 'bare']); // bare (BROKEN M31): "Done.", "Saved." on Claude's route, backed by any tool that isn't a read
+const KEPT_KINDS = new Set(['todo', 'noted', 'doneSaid', 'bare']); // his line for what he said, once (todo: the owner, 2026-12-23, item 4) // bare (BROKEN M31): "Done.", "Saved." on Claude's route, backed by any tool that isn't a read
 const KEPT_LINES = { change: CLAIM_CHANGE, rule: CLAIM_RULE, question: CLAIM_QUESTION, remark: '' };
 /** Which line takes a claim's place, from his words: 'change', 'rule', 'question' or 'remark'. more: more change words. */
 export function claimLineFor(said, more = null) {
@@ -291,15 +291,15 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
     flush();
     const kinds = [];
     // BROKEN M28 (the owner, 2026-12-22): a kept claim nothing backed gives way to his line for what he said, once; to
-    // a remark it is only dropped ("Okay." when nothing else is said); beside another claim's line, it is dropped.
-    const other = queue.some((q) => q.kind && !KEPT_KINDS.has(q.kind) && !done.has(q.kind));
+    // a remark it is only dropped ("Okay." when nothing else is said). The owner, 2026-12-23 (item 4): a claimed change
+    // to the list the same.
     let keptLine = null, dropped = false;
     while (queue.length) {
       const q = queue.shift();
       if (!q.kind || done.has(q.kind)) { out(q.text); continue; }
       if (KEPT_KINDS.has(q.kind)) {
         if (!kinds.includes(q.kind)) { kinds.push(q.kind); log('claim_replaced', { kind: q.kind }); }
-        keptLine ??= other ? '' : KEPT_LINES[askedLine];
+        keptLine ??= KEPT_LINES[askedLine];
         if (keptLine) { out(`${said && !/\s$/.test(lastOut) ? ' ' : ''}${keptLine}${/\n$/.test(q.text) ? '\n' : ''}`); gap = !/\n$/.test(q.text); keptLine = ''; }
         dropped = true;
         continue;
