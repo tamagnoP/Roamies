@@ -76,7 +76,7 @@ Stop: owner's yes for the page, then chat reviews first.
 
 ### T4. The compact install
 
-Status: ongoing (2026-12-21): built and measured (`df1609b`, `978276b`, `80364ec`, `427165e`, `3022c83`; BROKEN 44 `421f460`); guarantee 1's sentence (it names GitHub) and guarantee 2's list of folders wait for the owner's yes, and the setup doesn't make the Python environment until then. Plan accepted (2026-12-20), his answers Q1 to Q18 in the report. Report: [reports/round-5/T4.md](reports/round-5/T4.md).
+Status: done (2026-12-22), the chat reviews before he installs: guarantee 1's sentence and guarantee 2's list of folders written with the owner's yes (`2d0865f`), and the setup makes the Python environment; O15 and O16 answered on the lite routes (`6a9d809`), BROKEN 45 open; a refused change said on the lite routes (`1142c8e`); the sign-in no longer called GG Coder's (`bd2bea2`); the build's local signing identity (`c5a822d`); the steps for his own Mac in [reports/round-5/T4-his-mac.md](reports/round-5/T4-his-mac.md). Earlier: `df1609b`, `978276b`, `80364ec`, `427165e`, `3022c83`; BROKEN 44 `421f460`. Plan accepted (2026-12-20), his answers Q1 to Q18 in the report. Report: [reports/round-5/T4.md](reports/round-5/T4.md).
 
 1. **One package and one setup step.** The built app plus a setup script. The script makes the root folder from nothing and asks before every download.
 2. **What a clean install creates:** the settings files with their defaults; a vault for notes, ready to open in Obsidian; the memory, in its own folder apart from the notes; the conversations, the records and the state; pi's workspace. Propose first, for the chat's review: the vault's layout from the start (the day's notes, projects, task pages, free notes); how the part that is his, and never written to, is kept apart from the part Ladoa writes; and whether one or two ready-made Obsidian views (Bases) are placed in the vault. Every note written from then on has the header of round 4.
@@ -118,3 +118,5 @@ Stop: owner's yes.
 ## Not in this file
 
 After this round: the parked steps of round 4, and the Mac mini's building steps (M2 to M5), on the clean, renamed code.
+
+After T6 (the owner, 2026-12-22): the setup guide's restyle, the "side by side" look of his T1 answer. It waits until T6 is done.
