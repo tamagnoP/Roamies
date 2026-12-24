@@ -562,3 +562,14 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   as ours does.
 - **Do differently:** **the installed app on this Mac and its helpers are never run or probed, also for a check that
   reads nothing real.** What it has is read from our own code or from a copy built from this repository.
+
+## No AppleScript, osascript or System Events without asking (the owner's standing rule, 2026-12-24)
+
+- **What went wrong:** on the Air, a session asked System Events whether the old app was an Open at Login item. The call timed out
+  and gave no answer (`docs/reports/round-5/handover-air.md`, section 4).
+- **Why:** it was taken for one more read-only check. But these reach into other apps and the system's settings, and nobody had
+  asked the owner.
+- **Do differently:** on this Mac, **never run AppleScript, `osascript` or anything through System Events without asking him first**,
+  also when it only reads. If only they can give a fact, ask him, and he looks it up. This covers the bench tools that call
+  `osascript` themselves: `bench/guard.sh` and all that starts through it (`run.mjs`, `inject.mjs`, `replay.mjs`, `heapcheck.sh`,
+  `realrun.sh`, `batch.sh`, `rate.sh`). `test/sandbox.test.mjs`, in `npm test`, only checks that the sandbox refuses to start it.
