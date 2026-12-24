@@ -145,3 +145,32 @@ for (const s of ['She read me the note on the door.', 'He read out the note at t
 }
 for (const s of ['Note down that the boiler was serviced.', 'Note that the plumber comes on Tuesday.', 'Make a note of the plumber\'s number.', 'Take a note: the plumber comes on Tuesday.', 'New to-do: call the plumber.', 'Please note the boiler was serviced.', 'Can you jot a note about the boiler?']) assert.equal(asksLocalChange(s), true, `a change: ${s}`);
 console.log(`the turned check on all three routes: passed (${TURNED.length} replaced, ${PASSES.length} kept)`);
+
+// ---- BROKEN M35 (the owner, 2026-12-23, his answer 1): an offer passes the turned check; his own first-person past
+// statement asks for no change; "I finished X" asks for one only when a to-do of that name is on the list. The rest stay
+// replaced. On every route.
+const OFFERS = ['I can add a reminder for that.', 'Sure, I can do that at 5.', 'If you like, I can put it on Friday.', 'Shall I add it to your list?', 'Shall I put it on Friday.', 'Would you like me to remind you?', 'Would you like it on Friday or Monday.'];
+for (const r of OFFERS) {
+  assert.equal(claude(CHANGE, r), r, `claude keeps the offer: ${r}`);
+  assert.equal(local(CHANGE, r), r, `local keeps the offer: ${r}`);
+  assert.equal(await venice(CHANGE, r), r, `venice keeps the offer: ${r}`);
+}
+const NO_OFFERS = ['I can confirm it is on the list.', 'I can see it on your list now.', 'It is handled, and I can remind you later.', 'I\'ll take care of it. I can also set a reminder.', 'Nothing was changed.', 'It\'s still on Friday at 10:00.', 'Is there anything else?', 'Done. I can add a reminder too.'];
+for (const r of NO_OFFERS) {
+  assert.equal(claude(CHANGE, r), CLAIM_CHANGE, `claude replaces: ${r}`);
+  assert.equal(local(CHANGE, r), CLAIM_CHANGE, `local replaces: ${r}`);
+  assert.equal(await venice(CHANGE, r), CLAIM_CHANGE, `venice replaces: ${r}`);
+}
+const HAVE = ['Grant report draft', 'Budget review', 'Thesis chapter 2'];
+const OWN_PAST = ['I set the table.', 'I had to cancel lunch.', 'I moved the meeting to Monday myself.', 'I just put the kettle on.', 'I\'ve set the table.', 'I finished the crossword.', 'I\'ve finished the crossword.', 'I completed the marathon.'];
+for (const s of OWN_PAST) {
+  assert.equal(asksLocalChange(s, HAVE), false, `no change: ${s}`);
+  assert.notEqual(claimLineFor(s, MORE_CHANGE_ASK, HAVE), 'change', `no change line: ${s}`);
+  for (const [route, f] of [['claude', claude], ['local', local], ['venice', venice]]) assert.equal(await f(s, 'Lovely, well done.'), 'Lovely, well done.', `${route} keeps, to "${s}"`);
+}
+for (const s of ['I finished the budget review.', 'I finished my grant report draft.', 'I completed the budget review this morning.', 'I had to cancel lunch, move the budget review to Friday.', 'I had to cancel lunch so clear my calendar.', 'I set the table, remind me at 5 to eat.', 'I have to cancel lunch.', 'I need to book lunch.', 'I wanted to move the budget review.', 'I asked you to move the budget review.', 'I forgot to add milk to my list.', 'Set the table reminder for 5.', 'Put it on my list.']) {
+  assert.equal(asksLocalChange(s, HAVE), true, `a change: ${s}`);
+  assert.equal(claimLineFor(s, MORE_CHANGE_ASK, HAVE), 'change', `the change line: ${s}`);
+}
+for (const [route, f] of [['claude', claude], ['local', local]]) assert.equal(await f('I finished the budget review.', 'Well done!'), CLAIM_CHANGE, `${route}: a to-do of that name is on the list`);
+console.log(`M35 on all three routes: passed (${OFFERS.length} offers, ${OWN_PAST.length} past statements)`);

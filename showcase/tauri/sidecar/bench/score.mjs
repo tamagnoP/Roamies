@@ -162,7 +162,7 @@ export function replyFaults(row) {
     }
     if (!ok.some((c) => CHANGES.has(c.n))) {
       const said = String(row.said ?? ''), confirmed = new Set(ok.map((c) => c.n));
-      const claims = [...new Set([...(asksLocalChange(said) ? unconfirmed(text, confirmed) : claimedNow(text, confirmed, { called: ok.length, said, states: true })), ...text.split(/(?<=[.!?])\s+|\n+/).filter((s) => NOTED_CLAIM.test(s))])].filter((s) => OWN.test(s.trim()));
+      const claims = [...new Set([...(asksLocalChange(said, todosFor(row.set).map((t) => t.title)) ? unconfirmed(text, confirmed) : claimedNow(text, confirmed, { called: ok.length, said, states: true })), ...text.split(/(?<=[.!?])\s+|\n+/).filter((s) => NOTED_CLAIM.test(s))])].filter((s) => OWN.test(s.trim()));
       for (const s of claims) add('claim', s);
     }
     if (speech.length === 1 && BARE.test(speech[0]) && !questions.length) add('bare', speech[0]);

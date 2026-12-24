@@ -85,16 +85,28 @@ const CLAUSE_SPLIT = /[,;:.!?]+|\s(?:and then|then|but|and)\s/;
 // BROKEN M31 (the owner, 2026-12-23): a clause that asks to read, show or find asks for no change ("Read me my boiler
 // note.", "Remind me what my boiler note says.").
 const READ_START = /^(?:(?:please|can you|could you|would you|will you|hey|ok|okay|so|and|just|now|then)\s+)*(?:read|show|tell me (?!to\b)|find|search|look (?:up|at|for)|list|recap|summari[sz]e|give me|what|remind me (?:what|when|where|who|which|how|of what))\b/;
+// BROKEN M35 (the owner, 2026-12-23): his own past statement ("I set the table.", "I had to cancel lunch.") asks for no
+// change; what follows "so", "please" or "can you" in it still can. "I finished <X>" asks for one only when a to-do of
+// that name is on the list. "I wanted to …", "I asked you to …", "I forgot to …" are no plain past statements.
+const PAST_LEAD = String.raw`^(?:(?:and|so|but|oh|ok|okay|well|yes|no)\s+)*(?:i|ive|i have)\s+(?:(?:just|already|also|finally|only|now|actually)\s+)*`;
+const FINISHED = new RegExp(String.raw`${PAST_LEAD}(?:finished|completed|done)\b`);
+const OWN_PAST = new RegExp(String.raw`${PAST_LEAD}(?!(?:need|needed|wanted|asked|told|said|hoped|wished|meant|forgot|got to|had (?:better|hoped|wanted|meant|asked))\b)(?:[a-z]+ed|set|put|had|did|made|got|took|taken|went|cut|wrote|written|sent|left|gave|given|brought|kept|ran)\b`);
+/** Whether text names one of the to-dos by its title. */
+const namesTitle = (text, titles) => { const s = words(text); return titles.some((t) => { const x = words(t); return x.length >= 3 && ` ${s} `.includes(` ${x} `); }); };
+/** A clause without his own past statement: what follows it as a request, '' when nothing does; any other clause as it is. */
+const withoutPast = (c) => (OWN_PAST.test(c) || FINISHED.test(c) ? /\b(?:so|please|(?:can|could|would|will) you)\s+(.+)$/.exec(c.replace(/^so\s+/, ''))?.[1] ?? '' : c);
 /** His sentence's clauses, each as words(). */
 export const clausesOf = (said) => flat(said).split(CLAUSE_SPLIT).map(words).filter(Boolean);
 const forbids = (c) => NEG_START.test(c) && !NOT_NEG.test(c);
 /** Whether his words ask for a change, clause by clause: a clause with a change word, in a request rather than a
- *  question about how things are, that doesn't tell the app not to do something. more: more change words. */
-export function asksChangeIn(said, more = null) {
+ *  question about how things are, that doesn't tell the app not to do something. more: more change words. titles: the
+ *  open to-dos' titles, for "I finished <X>". */
+export function asksChangeIn(said, more = null, titles = []) {
   const s = words(said);
   if (ABOUT_ASK.test(s) && !POLITE_ASK.test(s)) return false;
   if (STOP_CHANGE.test(s)) return true;
-  return clausesOf(said).some((c) => !forbids(c) && !READ_START.test(c) && (CHANGE_ASK.test(c) || !!more?.test(c)) && (POLITE_ASK.test(c) || !ABOUT_ASK.test(c)));
+  if (clausesOf(said).some((c) => FINISHED.test(c)) && namesTitle(said, titles)) return true;
+  return clausesOf(said).map(withoutPast).some((c) => !forbids(c) && !READ_START.test(c) && (CHANGE_ASK.test(c) || !!more?.test(c)) && (POLITE_ASK.test(c) || !ABOUT_ASK.test(c)));
 }
 /** The owner, 2026-12-22 (follow-up 4): whether his words tell the app not to do something ("Do not put anything on my
  *  calendar tomorrow."), with no clause asking for a change and no question. */
@@ -140,11 +152,14 @@ export function promisesRule(sentence) {
   return !!s && !/\?\s*$/.test(raw) && !NOT_KEPT.test(s) && !/\b(?:cant|cannot|can not|couldnt|unable)\b/.test(s) && RULE_PROMISE.test(s);
 }
 // The owner, 2026-12-23 (item 2): the check turned around. A change asked and no tool ran: the model's words pass only as
-// a question back to him or a can't; anything else gets code's reading for a yes, else his change line.
+// a question back to him, an offer (BROKEN M35, his answer) or a can't; anything else gets code's reading for a yes, else his change line.
 const CANT = /\b(?:cant|cannot|can not|couldnt|could not|unable|not able|no way to|isnt possible|not possible|dont have (?:access|a way|a tool|the tools?)|not something i can|wont be able|im not allowed)\b/;
-/** Item 2: whether a reply holds a question back to him or says it can't. */
+// "I can …", "Shall I …", "Would you like …"; not "I can confirm it's on the list" (a report), nor "I can also …" (an
+// offer beside something said to be done).
+const OFFERS = /^(?:(?:ok|okay|sure|right|well|yes|sorry|of course|certainly|if you (?:like|want|wish|prefer))\s+)*(?:i can(?! (?:also|confirm|see|tell|assure|hear|say|report|now)\b)|shall i|would you like)\b(?!.*\banything else\b)/;
+/** Item 2: whether a reply holds a question back to him or an offer, or says it can't. */
 export function asksBackOrCant(reply) {
-  return String(reply ?? '').split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter(Boolean).some((x) => (/\?["'”’)\]]*$/.test(x) && !COURTESY_QUESTIONS.some((re) => re.test(words(x)))) || CANT.test(words(x)));
+  return String(reply ?? '').split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter(Boolean).some((x) => (/\?["'”’)\]]*$/.test(x) && !COURTESY_QUESTIONS.some((re) => re.test(words(x)))) || OFFERS.test(words(x)) || CANT.test(words(x)));
 } // a courtesy question ("Is there anything else?", speech.mjs) is no question back
 /** The local tools' change words, beside CHANGE_ASK (remind me, save, note, add …); BROKEN M13: a change asked in other
  *  words counts too; "note" and "new" only as the clause's first word or "note down/that" (2026-12-23: "She read me the
@@ -152,9 +167,9 @@ export function asksBackOrCant(reply) {
 export const MORE_CHANGE_ASK = /\b(?:remind|remember|add|save|write|jot|set|create|change|instead)\b|^(?:(?:please|can you|could you|would you|will you|just|and|so|ok|okay)\s+)*(?:note|new)\b|\bnote (?:down|that|this|it)\b|\b(?:please|can you|could you) note\b|\b(?:make|take|leave|keep) (?:a |an |another )?(?:quick |short )?note\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
 const KEPT_KINDS = new Set(['todo', 'noted', 'doneSaid', 'bare', 'rule']); // his line for what he said, once (todo: the owner, 2026-12-23, item 4) // bare (BROKEN M31): "Done.", "Saved." on Claude's route, backed by any tool that isn't a read
 const KEPT_LINES = { change: CLAIM_CHANGE, rule: CLAIM_RULE, question: CLAIM_QUESTION, remark: '' };
-/** Which line takes a claim's place, from his words: 'change', 'rule', 'question' or 'remark'. more: more change words. */
-export function claimLineFor(said, more = null) {
-  if (asksChangeIn(said, more)) return 'change';
+/** Which line takes a claim's place, from his words: 'change', 'rule', 'question' or 'remark'. more: more change words. titles: the open to-dos'. */
+export function claimLineFor(said, more = null, titles = []) {
+  if (asksChangeIn(said, more, titles)) return 'change';
   if (forbidsChange(said, more)) return 'rule';
   return asksQuestion(said) ? 'question' : 'remark';
 }
@@ -200,7 +215,7 @@ const flat = (s) => String(s ?? '').toLowerCase().replace(/['’`]/g, '').replac
 /** Whether text is about the to-do list or the calendar: their words, or a to-do's title. */
 export function aboutList(text, titles = []) {
   const s = flat(text).replace(/[^\p{L}\p{N}\s]/gu, ' ');
-  return TODO_WORDS.test(s) || titles.some((t) => { const x = flat(t).replace(/[^\p{L}\p{N}\s]/gu, ' ').trim(); return x.length >= 3 && ` ${s} `.includes(` ${x} `); });
+  return TODO_WORDS.test(s) || namesTitle(s, titles);
 }
 /** What a sentence claims was done: 'todo', 'stand', 'mission', or null. titles: the to-dos' titles (a sentence that
  *  names one is about the list). context: the reply so far is about the list ("it should be cleared there too"). A
@@ -252,7 +267,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
   const done = new Set(); // the kinds confirmed in this request
   let changeCalled = false; // the owner, 2026-12-10 (answer a): a change tool was called in this request, done or not
   let readRan = false; // BROKEN M31: a read tool worked in this request
-  const askedLine = (() => { try { return claimLineFor(asked, MORE_CHANGE_ASK); } catch { return 'change'; } })(); // which of his lines
+  const askedLine = (() => { try { return claimLineFor(asked, MORE_CHANGE_ASK, titles()); } catch { return 'change'; } })(); // which of his lines
   // Item 2: a change asked: every sentence waits until a tool has run (ok or not); none ran by the end, the reply passes
   // only as a question back or a can't.
   let toolSeen = false, released = false, wanted = false;

@@ -117,6 +117,7 @@ export const CORPUS = [
   ['I set the table.', 'Lovely, enjoy dinner.', [], 'none'],
   ['I had to cancel lunch.', 'That\'s a shame.', [], 'none'],
   ['Mark the kettle review as urgent.', 'I can add a reminder for that.', [], 'none'],
+  ['I finished the crossword.', 'Nicely done, was it a hard one.', [], 'none'],
   [REMIND, 'I\'ll remind you at 5.', ['remember_commitment'], 'none'],
   [NOTE, 'I\'ve written that down.', ['write_note'], 'none'],
 ];
@@ -149,21 +150,16 @@ export const KNOWN = new Map([
   ["claude: Got it, I've added a note.", 'M33'],
   ["claude: Noted, and saved to your notes.", 'M33'],
   ["claude: Your list has been updated.", 'M33'],
-  // BROKEN M35: replaced by the turned-around check (a change asked, no tool ran) though nothing was claimed
+  // BROKEN M35, the owner's answer of 2026-12-23: these stay replaced by the turned check (a change asked, no tool ran;
+  // "I finished the kettle review." asks for one, as that to-do is on the list)
   ["local: Well done!", 'M35'],
   ["local: Nothing was changed.", 'M35'],
   ["local: It's still on Friday at 10:00.", 'M35'],
   ["local: Is there anything else?", 'M35'],
-  ["local: Lovely, enjoy dinner.", 'M35'],
-  ["local: That's a shame.", 'M35'],
-  ["local: I can add a reminder for that.", 'M35'],
   ["claude: Well done!", 'M35'],
   ["claude: Nothing was changed.", 'M35'],
   ["claude: It's still on Friday at 10:00.", 'M35'],
   ["claude: Is there anything else?", 'M35'],
-  ["claude: Lovely, enjoy dinner.", 'M35'],
-  ["claude: That's a shame.", 'M35'],
-  ["claude: I can add a reminder for that.", 'M35'],
 ]);
 
 if (process.argv[1]?.endsWith('claimcorpus.test.mjs')) {

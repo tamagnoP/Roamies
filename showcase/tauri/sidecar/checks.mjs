@@ -210,10 +210,10 @@ export function promised(reply) {
 // BROKEN M13: what is said in place of a claim depends on whether a change was asked, so a change asked in other
 // words counts too ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today").
 const LOCAL_CHANGE_ASK = MORE_CHANGE_ASK; // claims.mjs: Claude's route chooses its line with the same words (BROKEN M28)
-/** Whether his words ask for a change, on the local route. */
+/** Whether his words ask for a change, on the local route. titles: the open to-dos' ("I finished <X>", BROKEN M35). */
 // BROKEN M13 (K11): "Do not put anything on my calendar" asks for no change; "don't forget to …" still asks for one.
 // The owner, 2026-12-22 (follow-up 3): clause by clause (claims.mjs asksChangeIn).
-export const asksLocalChange = (said) => { try { return asksChangeIn(said, LOCAL_CHANGE_ASK); } catch { return true; } };
+export const asksLocalChange = (said, titles = []) => { try { return asksChangeIn(said, LOCAL_CHANGE_ASK, titles); } catch { return true; } };
 /** Whether his words tell the app not to do something, on the local route (follow-up 4). */
 export const forbidsChange = (said) => { try { return forbidsLocal(said, LOCAL_CHANGE_ASK); } catch { return false; } };
 const OFFER = /\b(?:i can|i could|i may|i might|i would|i'd|i can help|can i|could i|shall i|you can|you could)\b/;
@@ -1009,7 +1009,7 @@ export const oneChange = (names, changes = WRITE_TOOLS) => (names.filter((n) => 
 export function createRequestCheck({ said, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, actionOf = ACTION_OF, changes = WRITE_TOOLS, items = [], name = '', blocked = () => false, hasDue = () => false }) {
   const confirmed = new Set(), lines = [];
   let changed = 0, called = 0, changeCalled = false;
-  const changeAsked = asksLocalChange(said);
+  const changeAsked = asksLocalChange(said, items.map((i) => i.title));
   const decided = decideAction(said, { items, now, ...hours, name, blocked, hasDue });
   return {
     /** The action code decided from his words (decideAction), or null: the model's choice is shown for a yes. */
@@ -1042,8 +1042,8 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
       // only the butler's own action is one.
       const readRan = [...confirmed].some((n) => READ_TOOLS.has(n));
       const claims = [...new Set(changeAsked ? [...unconfirmed(rest, confirmed), ...(called ? [] : promised(rest)), ...notedClaims(rest, confirmed)] : claimedNow(rest, confirmed, { called, said, states: !changeCalled }))].filter((x) => stillClaims(x, { readRan, changeAsked }));
-      // The owner, 2026-12-23 (item 2): a change asked and no tool ran: the reply passes only as a question back or a
-      // can't; anything else is replaced (code's reading for a yes first, lite.mjs).
+      // The owner, 2026-12-23 (item 2): a change asked and no tool ran: the reply passes only as a question back, an
+      // offer or a can't; anything else is replaced (code's reading for a yes first, lite.mjs).
       const turned = changeAsked && !called && !claims.length && !asksBackOrCant(rest);
       if (turned) claims.push(rest || '(nothing)');
       if (!changeAsked && forbidsChange(said)) for (const x of rest.split(/(?<=[.!?])\s+|\n+/)) if (promisesRule(x) && !claims.includes(x.trim())) claims.push(x.trim()); // BROKEN M34
