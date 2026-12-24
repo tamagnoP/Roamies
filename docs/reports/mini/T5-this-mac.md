@@ -1,6 +1,9 @@
 # T5 on this Mac: what changes in the accepted plan
 
-2026-12-24, branch `mini`. **Plan only.** Nothing is rewritten, created, downloaded, moved or pushed anywhere but `mini`.
+2026-12-24, branch `mini`. **Accepted the same day**, with his answers (section 8) and one change: the fork no longer waits for T6.
+
+**Done so far:** the backup's first copy (section 2) and the download of `git filter-repo` (section 3). Nothing is rewritten, created
+or pushed anywhere but `mini`.
 
 The accepted plan is [T5.md](../round-5/T5.md), with the owner's answers Q1 to Q23 and N1 to N4. They hold, except where this
 page says otherwise. What is new: everything is built on this Mac (the Mac mini). The Air only installs, from the install document
@@ -21,8 +24,8 @@ alone.
 | `INSTALL.md` | followed by a session on the mini | followed by him on the Air |
 | Guarantee wording | proposed by the Air only | proposed by this Mac |
 
-**Not changed:** the new repository `tamagnoP/Ladoa`, only `main` and the tag `roamies-original` pushed, the fork left alone until T6
-is accepted, the archive, the short documents, and old and new shown before `CLAUDE.md`, Q13 and Q18 are touched.
+**Not changed:** the new repository `tamagnoP/Ladoa`, only `main` and the tag `roamies-original` pushed, the fork left untouched until it is deleted
+(section 7, step 11), the archive, the short documents, and old and new shown before `CLAUDE.md`, Q13 and Q18 are touched.
 
 ## 2. The backup
 
@@ -31,10 +34,17 @@ is accepted, the archive, the short documents, and old and new shown before `CLA
   - Not in `~/Documents`: this Mac has Google Drive, OneDrive and iCloud, and any of them can be set to copy that folder. The
     backup holds his real address in its commits.
   - Not in `~/Ladoa`: that is the app's folder.
-- **Size:** about 50 MB. The disk has 48 GB free.
-- **Its weak point:** this Mac has no Time Machine disk. Until T6 is accepted, the untouched fork on GitHub is the second copy.
+- **Made 2026-12-24:** 30 MB, all 109 branches at the same commits as on GitHub, `git fsck` clean. Its push address is dead, so
+  it can't change the fork.
+- **Refreshed once,** after the Air's last push and the last merge into `mini` (section 7, step 3). After that it doesn't change.
+- **Its weak point:** this Mac has no Time Machine disk. The fork on GitHub is the second copy until it is deleted, so he copies the
+  folder to a second place himself before that.
+- **When he copies it:** when I say the refresh is done, not before. A copy made today would miss the Air's last commits.
+- **How he checks the copy:** `SHA256SUMS` in the folder lists every file. In Terminal, in the copy's folder:
+  `shasum -a 256 -c --quiet SHA256SUMS && echo "The copy is good"`. Anything but `The copy is good` alone means: copy it again.
 - **What it doesn't hold:** anything that is only on the Air and was never pushed (section 6).
-- **When it goes:** when T6 is accepted (Q9), with the fork.
+- **When it goes:** when T6 is accepted (Q9), both copies. From the fork's deletion until then they are the only full copies of the old
+  history, and they hold his real address.
 
 ## 3. The rewrite: four corrections
 
@@ -56,6 +66,9 @@ Found while checking the plan against the repository today.
    | named "Tamagno P" (in either group) | 50 |
 
 His real address is in no message and no file on `mini`, as before.
+
+**The tool:** `git filter-repo` 2.47.0, from Homebrew, one formula with nothing else installed or upgraded. Tried on a throwaway
+repository: it works.
 
 **The rest of the plan's step 6 holds:** every check passes before a push, and the new `main` must have exactly the same files as
 `mini`.
@@ -102,7 +115,8 @@ Each comes with a check first, so what is already there is skipped.
 
 **Two ways in, chosen on the first page:**
 - **A. Nothing of Roamies on the Mac:** build, install, setup, sign in, permissions.
-- **B. `~/Roamies` is there:** the same, with the move before the setup. The setup refuses to run while `~/Roamies` is there.
+- **B. `~/Roamies` is there:** the setup refuses to run while it is. Either it is moved into `~/Ladoa` before the setup, or (his
+  choice for the Air) it is renamed aside, never deleted, and Ladoa starts empty.
 
 **Different from `T4-his-mac.md`:**
 - The setup makes the Python environment in the first install on way A. On way B it stays a later step, as he had it.
@@ -111,7 +125,7 @@ Each comes with a check first, so what is already there is skipped.
 
 **Tried here first.** No release build has been made in this folder. Before the Air starts, this Mac would follow the document
 through the signed build, and run the setup and the uninstall in a made-up home folder. It would not install or open Ladoa. What
-only the Air can show: the permissions, the sign-in, the move and the spoken checks.
+only the Air can show: the permissions, the sign-in and the spoken checks. The move is only tried in the made-up home.
 
 ## 6. The signing certificate
 
@@ -130,40 +144,46 @@ only the Air can show: the permissions, the sign-in, the move and the spoken che
 1. He says the hand-over note is pushed. This Mac merges `round-2` into `mini`, reads the note, and runs the tests. If app code
    came with it, the bench too.
 2. The Air pushes nothing more.
-3. The backup.
-4. `git filter-repo` is downloaded, after his yes.
+3. The backup is refreshed and its checksums written again.
+4. He copies the backup to a second place and checks it (section 2). `git filter-repo` is already here.
 5. The rewrite in a separate clone, and every check.
 6. He creates `tamagnoP/Ladoa`. This Mac pushes `main` and `roamies-original`.
 7. This Mac switches to `~/Documents/Ladoa`.
 8. He is shown old and new for `CLAUDE.md`, Q13 and the Q18 list. After his yes, the documents commits.
 9. The trial of `INSTALL.md` here, and its fixes. Then `test:all` three times and the benches.
-10. T6: he installs on the Air from the document alone.
-11. When T6 is accepted: he deletes the fork and writes to GitHub Support; the backup is deleted.
-
-Step 3 of the replies starts after step 9, in the new folder, unless he wants T6 done first.
+10. The check before the fork goes. All five must hold, and I show him each:
+    - `tamagnoP/Ladoa` is up, with `main` and `roamies-original` as checked here;
+    - the trial of `INSTALL.md` has passed;
+    - `test:all` is green three times;
+    - the benches are unchanged: local 249 of 263 with 20 reply faults, Claude's daily sets 94 of 96 with 5;
+    - his copy of the backup is made and checked.
+11. He deletes the fork and writes to GitHub Support.
+12. Step 3 of the replies, and more features, in the new folder.
+13. T6, later: he installs on the Air from the document alone. When it is accepted, both copies of the backup are deleted.
 
 ## 8. What is needed from him
 
-**Answers**
+**His answers (2026-12-24)**
 
-| | Question | Proposed |
+| | Question | Answer |
 |---|---|---|
-| A1 | What does "a fresh install" of the Air mean? (a) Ladoa starts empty there. (b) His `~/Roamies` (vault, memory, settings) moves to `~/Ladoa` first. (c) The whole Mac is erased. | (b): it keeps his notes and memory. With (c), `~/Roamies` has to be copied off the Air first |
-| A2 | This Mac's work: on `mini`, merged into `main` on his word (Q8), or straight on `main`? | `mini`: then `main` only ever holds what he accepted, and that is what the Air installs |
-| A3 | May this Mac make the signed trial build? It is not installed or opened. | Yes |
-| A4 | Is Ladoa also to be installed on this Mac one day? `MINI-1.md` says no app is installed here. | Not in T5 |
-| A5 | May I download `git filter-repo`? One Python script, from its GitHub repository or Homebrew. | Yes |
+| A1 | What "a fresh install" of the Air means | (a) Ladoa starts empty. `~/Roamies` there is renamed aside first, never deleted, and he brings across by hand what he wants. `INSTALL.md` still covers both ways |
+| A2 | Work on `mini`, merged into `main` on his word | Yes |
+| A3 | The signed trial build here, not installed or opened | Yes |
+| A4 | Ladoa installed on this Mac | Not now |
+| A5 | `git filter-repo` | Yes, through Homebrew |
 
 **Things only he can do**
 
 | When | What |
 |---|---|
-| Now | Have the Air's hand-over note cover the list below, push it, and say so |
+| Now | Have the Air's hand-over note (being written) cover the list below, push it, and say so |
 | Order, step 6 | Create `tamagnoP/Ladoa` in the browser: public, empty (no README, licence or `.gitignore`), not a fork, the description from Q21, no homepage. Then Issues, Wiki and Projects off, in its Settings |
 | Order, step 8 | Yes or no to the old and new texts, and to the Q18 list |
 | Order, step 9 (if A3 is yes) | Make the `Ladoa Local` certificate on this Mac, and press Always Allow at the build |
-| T6 | The install on the Air, with its own certificate |
-| After T6 | Delete the fork, and write to GitHub Support |
+| Order, step 4 | Copy `~/Ladoa-T5-backup` to a second place, and check the copy |
+| Order, step 11 | Delete the fork, and write to GitHub Support |
+| T6, later | The install on the Air, with its own certificate |
 
 **What the hand-over note should say**, since this Mac can't see the Air:
 - whether anything there is committed but not pushed;
