@@ -14,6 +14,8 @@
 //     pi/                      records/, pending.txt, workspace/
 //     voice-models/            Parakeet (Linux)
 //     reports/                 diagnostics reports
+//     sign-in/                 auth.json, the claude program and its config (round 5, T4: no longer ~/.gg)
+//     python/                  the Python environment, made by the setup script after his yes (never by the app)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -81,6 +83,7 @@ export function placesOf(home = os.homedir(), root = rootOf(home)) {
     sidecarLog: at('records', 'sidecar.log'), voiceLog: at('records', 'voice.log'), guideLog: at('records', 'guide.log'), stuck: at('records', 'stuck'), moveLog: at('records', 'move.log'),
     pi: at('pi'), piRecords: at('pi', 'records'), pending: at('pi', 'pending.txt'), workspace: at('pi', 'workspace'),
     voiceModels: at('voice-models'), reports: at('reports'),
+    signIn: at('sign-in'), authFile: at('sign-in', 'auth.json'), claudeCode: at('sign-in', 'claude-code'), python: at('python'), pythonBin: at('python', 'bin', 'python'),
   };
 }
 /** The settings file, by key. */
@@ -93,8 +96,48 @@ export function blockedInRoot(home = os.homedir()) {
   return [
     ['subpath', p.settings], ['subpath', p.reference], ['subpath', p.versions], ['subpath', p.state], ['subpath', p.memory],
     ['subpath', p.conversations], ['subpath', p.records], ['subpath', p.piRecords], ['literal', p.pending], ['subpath', p.voiceModels], ['subpath', p.reports],
+    ['subpath', p.signIn], ['subpath', p.python],
   ];
 }
+
+/** Round 5, T4 (5.1, Q17): the root's folders, as Mission Control's Places tab shows them. [key, what, written]. */
+export const ROOT_PLACES = Object.freeze([
+  ['settings', 'your settings, one file per part', 'never by the app; the setup writes a file only where none is there'],
+  ['reference', 'the defaults, one file per settings file', 'written at each start, never read'],
+  ['vault', 'the notes: daily notes, task and project pages, free notes', 'made and added to only in its four folders; a note you name is changed after you say save'],
+  ['versions', 'the previous version of each note Ladoa changed', 'written, never deleted'],
+  ['memory', 'memory.json and its backups', 'written'],
+  ['state', 'state.json, app.json, shapes.json', 'written'],
+  ['conversations', 'Claude\'s conversations', 'written'],
+  ['records', 'the activity log, the ledger, the usage, the error output', 'written'],
+  ['pi', 'pi\'s records, the questions waiting, pi\'s workspace', 'written'],
+  ['reports', 'diagnostics files', 'written when you choose Save Diagnostics…'],
+  ['signIn', 'the sign-in, the claude program and its own settings', 'written by gg-core and the claude program'],
+  ['python', 'the Python environment for the local model and the natural voice', 'never by the app; made by the setup after your yes'],
+  ['voiceModels', 'Parakeet (Linux only, not supported yet)', 'written after your yes'],
+]);
+
+/** Round 5, T4 (5.2, 5.3): every place outside the root that Ladoa or its scripts read or write. test/places.test.mjs
+ *  fails on a place named in the code that is on neither list. `match`: how the code names it. */
+export const OUTSIDE = Object.freeze([
+  { place: '/Applications/Ladoa.app', what: 'the app: shell, Node, the helpers, the sidecar, LOCAL-ONLY.md, the setup and uninstall scripts', how: 'read', match: ['/Applications/Ladoa.app'] },
+  { place: 'Keychain: io.github.tamagnop.ladoa, venice', what: 'the Venice key', how: 'written when you add a Venice key; removed by the uninstall', match: [] },
+  { place: '~/Library/WebKit/io.github.tamagnop.ladoa, ~/Library/Caches/io.github.tamagnop.ladoa', what: 'the window\'s storage and cache, by the app\'s identifier', how: 'written by WebKit; removed by the uninstall', match: ['~/Library/WebKit/io.github.tamagnop.ladoa', '~/Library/Caches/io.github.tamagnop.ladoa'] },
+  { place: 'macOS privacy permissions', what: 'Screen Recording, Accessibility, Microphone, Speech Recognition, by identifier', how: 'granted by you; reset by the uninstall', match: [] },
+  { place: 'Open at Login', what: 'the login item (Linux: ~/.config/autostart/ladoa.desktop)', how: 'when you switch it on in the menu', match: ['~/.config/autostart'] },
+  { place: '~/Library/Application Support/superProductivity/local-rest-api-token', what: 'Super Productivity\'s token, for each request to 127.0.0.1:3876', how: 'read only', match: ['~/Library/Application Support/superProductivity'] },
+  { place: '~/.cache/huggingface/hub', what: 'the local model\'s and the natural voice\'s files, at pinned revisions', how: 'read only; the setup checks them and downloads none', match: ['~/.cache/huggingface'] },
+  { place: '~/.pi/agent', what: 'pi\'s own folder', how: 'read by pi, never by Ladoa', match: ['~/.pi'] },
+  { place: 'your project folders', what: 'pi\'s edits after Send; undo snapshots under refs/ladoa/ (refs/roamies/ still listed and restored); a temporary ladoa-index-* in .git', how: 'written at your hand-off', match: ['ladoa-index-'] },
+  { place: 'the system temporary folder', what: 'ladoa-voice-*, ladoa-model-*, ladoa-kokoro-*, ladoa-handoff-*, ladoa-watchdog-*, ladoa-setup-*; screenshots ladoa-look-*, ladoa-screencheck-*, sidekick-*, sidekick-area-*, sidekick-marked-*', how: 'written, removed after use', match: ['ladoa-voice-', 'ladoa-model-', 'ladoa-kokoro-', 'ladoa-handoff-', 'ladoa-watchdog-', 'ladoa-setup-', 'ladoa-look-', 'ladoa-screencheck-', 'sidekick-', 'sidekick-area-', 'sidekick-marked-'] },
+  { place: '/Library/Application Support/ClaudeCode/managed-settings.json', what: 'four settings of the claude program, if the file exists', how: 'read only', match: ['/Library/Application Support/ClaudeCode/managed-settings.json'] },
+  { place: '/Applications, /System/Applications, ~/Applications', what: 'the names of installed apps (Linux: ~/.local/share and Flatpak\'s)', how: 'read only', match: ['/Applications', '/Applications/Utilities', '/System/Applications', '~/Applications', '~/.local/share'] },
+  { place: '/Applications/Roamies.app', what: 'the app before the rename: its hands helper, run by the move script to carry the Venice key across', how: 'run once, by the move script only', match: ['/Applications/Roamies.app'] },
+  { place: 'Spotlight', what: 'find_files, by name, when you ask', how: 'read only', match: [] },
+  { place: 'a Python already on the Mac', what: 'the Python the setup makes the environment with', how: 'run by the setup script only, to make ~/Ladoa/python', match: ['/opt/homebrew/bin', '/usr/local/bin'] },
+  { place: '~/.gg', what: 'GG Coder\'s folder', how: 'never read, copied or removed; on the blocked lists', match: ['~/.gg'] },
+  { place: '~/Roamies, ~/Documents/roamies-pi, ~/Documents/roamies-vault, ~/.gg/sidekick*', what: 'places from before the moves', how: 'checked for existence, to say a move is still to be done; read only by the move scripts', match: ['~/Roamies', '~/Documents/roamies-pi', '~/Documents/roamies-vault'] },
+]);
 
 /** The places from before the move (they hold nothing Ladoa reads now). [path, what it is]. */
 export function oldPlaces(home = os.homedir()) {
@@ -165,6 +208,6 @@ export function makeRoot(home = os.homedir()) {
   const p = placesOf(home);
   fs.mkdirSync(p.root, { recursive: true, mode: 0o700 });
   try { fs.chmodSync(p.root, 0o700); } catch { /* not ours to change */ }
-  for (const d of [p.settings, p.reference, p.state, p.memory, p.conversations, p.activity, p.piRecords, p.workspace]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
+  for (const d of [p.settings, p.reference, p.state, p.memory, p.conversations, p.activity, p.piRecords, p.workspace, p.signIn]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
   return p;
 }

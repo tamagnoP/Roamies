@@ -30,16 +30,16 @@ const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const leaks = (text, words) => words.filter((w) => fold(text).includes(fold(w)));
 
 const P = runPlaces(home), dir = P.state, vault = path.join(P.vault);
-const transcripts = path.join(home, '.gg', 'claude-code', 'config', 'projects');
+const transcripts = path.join(P.claudeCode, 'config', 'projects'); // round 5, T4: ~/Ladoa/sign-in
 fs.mkdirSync(path.join(home, '.gg'), { recursive: true }); fs.mkdirSync(P.memory, { recursive: true }); fs.mkdirSync(P.state, { recursive: true });
 fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(vault, { recursive: true });
 fs.mkdirSync(path.join(home, 'Projects', 'halyard'), { recursive: true });
 fs.writeFileSync(path.join(home, 'Projects', 'halyard', 'notes.txt'), 'Fennick Labs owns the Halyard quellium data (file-marker-7).\n');
 execFileSync(process.execPath, ['--input-type=module', '-e', `
   import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-  import { AuthStorage } from '@kenkaiiii/gg-core';
+  import { testAuth } from './test/settingsfiles.mjs';
   import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
-  await new AuthStorage().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:9' }); // never used: the route is the stand-in program
+  await testAuth().setCredentials('anthropic', { accessToken: 'test', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:9' }); // never used: the route is the stand-in program
   const d = JSON.parse(JSON.stringify(settingsDefaults(os.homedir())));
   d.voiceEngine = 'system'; d.calendar.syncSeconds = 3600; d.calendar.reviewAt = '';
   d.project = '~/Projects/halyard'; d.projects = ['~/Projects/halyard'];
@@ -84,7 +84,7 @@ try {
 
   // typed: a note written through the bridge, with the words back in its arguments; the reply in his words
   const noted = await typed('Note that Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday.');
-  assert.match(fs.readFileSync(path.join(vault, 'Zorbina Quell figures.md'), 'utf8'), /Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./);
+  assert.match(fs.readFileSync(path.join(vault, 'Notes', 'Zorbina Quell figures.md'), 'utf8'), /Zorbina Quell from Fennick Labs wants the Halyard quellium figures by Friday\./);
   assert.match(shown(noted.from), /Saved the note "Zorbina Quell figures"(?:, sir)?\./, 'the line worded by code (the owner\'s second queue, item 4), from the result in his words'); assert.doesNotMatch(shown(noted.from), /Noted:/, 'the request ended after the tool'); assert.doesNotMatch(shown(noted.from), /Person 2|Project 1/);
   assert.equal(noted.run.resume, null, 'the first request: a session of its own');
   assert.match(noted.run.input.map((b) => b.text).join('\n'), /Note that Person 2 from Organisation 1 wants the Project 1 term 1 figures by Friday\./);

@@ -95,6 +95,15 @@ export function splitHeader(text) {
   return { block, fields, body: s.slice(end + 5) };
 }
 
+/** Round 5, T4: a note whose header Ladoa wrote: every field one of the ten, with created and about (about is always
+ *  written, from the first line when no model gave one). A note of his, or one Ladoa wrote before the header, is not. */
+export function byLadoa(text) {
+  const { block, fields } = splitHeader(text);
+  if (!block) return false;
+  const keys = [...block.slice(4, -5).split('\n')].map((l) => /^([a-z][a-z_]*):/.exec(l.trim())?.[1]).filter(Boolean);
+  return !!fields.created && !!fields.about && keys.length > 0 && keys.every((k) => FIELDS.includes(k));
+}
+
 /** An append's one change: links, taken from the note's text as it is now. Everything else stays as written. */
 export function withLinks(text) {
   const { block, fields, body } = splitHeader(text);

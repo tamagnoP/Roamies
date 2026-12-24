@@ -7,6 +7,7 @@
 import { ALREADY_IN, ALREADY_TAGGED, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noSuchTask, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from '../appread.mjs';
 import { dayFrom, minutesBetween, sameName } from '../calendar.mjs';
 import { dayWords, hm } from '../when.mjs';
+import { outsideRefusal } from './local/sets.mjs'; // round 5, T4: a note outside Ladoa's folders is refused in the app's words
 
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // Wednesday 25 November 2026, 14:05, as in the sets
 export const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -26,7 +27,10 @@ export const DUE_AT = { k3f9: at(25, 18), p2x7: at(27, 18) };
 export const COUNTS = { open: 14, today: 3, week: 6, overdue: 1, none: 4 };
 export const PROJECT = '~/Projects/thesis';
 export const FILES = { 'segment.py': '# The segment step splits each image into cells.\n', 'README.md': '# Thesis\n\nThe image pipeline for chapter 2.\n', 'methods.md': '# Methods\n\nCells were imaged on the confocal.\n', methods: 'Methods, the short version.\n', 'src/data_loader.py': '# Loads the images.\n', 'src/plot_figures.py': '# Plots the figures.\n', 'pipeline/config.yaml': 'steps: [segment, measure]\n', 'logs/old-run.log': 'old\n' };
-export const NOTES = { 'Lab meeting.md': '# Lab meeting\n\nBring the slides.\n', 'Confocal booking.md': '# Confocal booking\n\nThursdays 9 to 11.\n', 'Antibodies.md': '# Antibodies\n\nThe antibody dilution is 1:500.\n', 'Daily/2026-11-25.md': '## Plan\n- [ ] Budget review\n' };
+// Round 5, T4 (the owner's B2 a): the three notes are Ladoa's, in Notes/; two more for the rule that Ladoa adds only
+// to notes in its four folders: one of his in a folder of his own, and one Ladoa wrote before its folders (its header).
+export const NOTES = { 'Notes/Lab meeting.md': '# Lab meeting\n\nBring the slides.\n', 'Notes/Confocal booking.md': '# Confocal booking\n\nThursdays 9 to 11.\n', 'Notes/Antibodies.md': '# Antibodies\n\nThe antibody dilution is 1:500.\n', 'Daily/2026-11-25.md': '## Plan\n- [ ] Budget review\n',
+  'Reading/Paper list.md': '# Paper list\n\n- Okafor 2024, the imaging methods.\n', 'Incubator.md': '---\ncreated: 2026-11-20 09:30\nabout: the incubator settings\nsource: voice\n---\nThe incubator is at 37 degrees and 5 % CO2.\n' };
 // Round 4, E3: the app's own world for the reads (inbox, matrix, projects, tags); E6b: a tag of his own, for set Q.
 export const APP_TASKS = [
   { id: 'sp1', title: 'Ring the lab about the freezer', projectId: 'INBOX_PROJECT', tagIds: [] },
@@ -124,7 +128,7 @@ export function standIns(set) {
     const full = scored.filter((s) => s.all), pool = (full.length ? full : scored).sort((x, y) => y.score - x.score);
     if (!pool.length) return `No note mentions "${query}".`;
     const lines = (s) => s.n.text.split('\n').filter((l) => l.trim() && s.hit.some((t) => l.toLowerCase().includes(t))).slice(0, 3).map((l) => `  ${l.trim()}`);
-    return `${full.length ? '' : 'No note has all of those words; these have some:\n'}${pool.map((s) => `- ${s.n.title}${s.n.folder ? ` (in ${s.n.folder})` : ''} (${day})${lines(s).length ? `\n${lines(s).join('\n')}` : ''}`).join('\n')}`;
+    return `${full.length ? '' : 'No note has all of those words; these have some:\n'}${pool.map((s) => `- ${s.n.title}${s.n.folder && s.n.folder !== 'Notes' ? ` (in ${s.n.folder})` : ''} (${day})${lines(s).length ? `\n${lines(s).join('\n')}` : ''}`).join('\n')}`;
   };
 
   const files = Object.entries(FILES).map(([rel, text]) => ({ rel, name: rel.split('/').at(-1), text }));
@@ -163,6 +167,8 @@ export function standIns(set) {
       const name = String(a.title ?? '').trim();
       if (!name) throw new Error('The note needs a title: a few plain words.');
       if (!String(a.content ?? '').trim()) throw new Error('The note is empty.');
+      const no = outsideRefusal(name, 'Office');
+      if (no) throw new Error(no);
       const there = notes.find((n) => n.title.toLowerCase() === name.toLowerCase());
       const linked = a.task && items.some((t) => t.id === a.task) ? ', linked to its to-do\'s page' : '';
       if (there && !a.append) throw new Error(`A note called "${there.title}" already exists. Add to it with append true, or pick another title.`);

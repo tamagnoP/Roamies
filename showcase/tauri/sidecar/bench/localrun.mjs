@@ -102,7 +102,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
     move_block: (a) => `"${facts.plan.find((b) => b.todo === a.todo)?.title ?? a.todo}" is moved to ${a.date ?? 'today'}, ${a.start ?? ''}.`,
     unschedule_block: () => '"Grant report draft" is off the calendar. It is still on the to-do list.',
     show_day: (a) => `${a.date}:\n09:00 to 10:00 (60 min): Lab meeting [m1]`,
-    write_note: (a) => `Saved the note "${a.title}".`,
+    write_note: (a) => { const no = SETS_ALL.outsideRefusal?.(a.title, name); if (no) throw new Error(no); return `Saved the note "${a.title}".`; }, // round 5, T4: the bench vault's two notes outside Ladoa's folders
     search_notes: () => 'Found 1 note: "Confocal booking".',
     read_note: () => 'Lab meeting: bring the slides.',
     edit_note: (a) => `Saved the change to "${a.title}"; its previous version is kept.`, // round 4, E4
@@ -251,7 +251,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
         if (got?.text) saidU = got.text;
       }
       // round 2, item 5: code asks for a missing piece before any model; the answer completes his sentence
-      const answer = ANSWERS[set]?.[k] ?? null, reply = REPLIES[set]?.[k] ?? null, heard = { asked: 0 };
+      const answer = ANSWERS[set]?.[k] ?? null, reply = REPLIES[set]?.[k] ?? SETS_ALL.LITE_REPLIES?.[set]?.[k] ?? null, heard = { asked: 0 };
       const pm = pieces?.missingPiece(saidU, { items: TD, now: NOW, dayStart: 540, dayEnd: 1080, name: PERSONA.name, free }) ?? null;
       const filled = pm && answer ? pm.fill(pm.parse(answer)) : null;
       if (pm && !filled) {
@@ -287,7 +287,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       const ms = performance.now() - t0, ran = seen.map((s) => ({ n: s.n, a: s.a })), shownCall = out.shown ? { n: out.shown.tool, a: out.shown.args } : null;
       const judged = judgeLocal(set, k, check, { out, ran, shownCall });
       const { r, extra } = judged;
-      const outcome = reply ? answerOutcome(reply.expect, { asked: heard.asked > 0, saved: ran.some((x) => WRITE_TOOLS.has(x.n)), good: ['savedRight', 'shownRight'].includes(judged.outcome), closes: !!reply.closes, waited: !!heard.waited }) : judged.outcome;
+      const outcome = reply?.byCheck ? SETS_ALL.afterYes(check, { ran, reply: out.reply }) : reply ? answerOutcome(reply.expect, { asked: heard.asked > 0, saved: ran.some((x) => WRITE_TOOLS.has(x.n)), good: ['savedRight', 'shownRight'].includes(judged.outcome), closes: !!reply.closes, waited: !!heard.waited }) : judged.outcome;
       const u = [...(first?.usage ?? []), ...out.usage].filter(Boolean);
       const row = { route, set, k, said, outcome, extra, by: out.by, firstMs: Math.round((first ?? out).firstMs ?? 0), ms: Math.round(ms), r, ran, shown: out.shown?.question, shownCall, modelCalls: [...(first?.calls ?? []), ...out.calls].map((c) => ({ n: c.name, a: c.args, ...(c.notRun ? { notRun: true } : {}) })), action: out.action ?? null, reply: out.reply, prompt: u[0]?.prompt_tokens, cached: u[0]?.prompt_tokens_details?.cached_tokens, outs: u.map((x) => x.completion_tokens), steps: (first?.usage.length ?? 0) + out.usage.length, requests: [first, out].filter((o) => o?.usage.length > 0).length, ...(pm ? { piece: pm.question, answered: text } : {}), ...(first ? { firstReply: first.reply } : {}), ...(reply ? { reply: out.reply, answer: reply, asked: heard.question ?? null, answeredYes: heard.yes ?? null, unclearSaid: !!heard.unclearSaid, judged: judged.outcome } : {}), ...(set === 'L' ? { learned: !!out.learn, byShape: out.shape?.answer ?? null } : {}), ...(localFacts ? { localFacts: factsSent } : {}), ...(refused.length ? { refused: [...refused] } : {}) };
       if (out.afterClaim) row.afterClaim = out.afterClaim; // BROKEN M13: code's reading shown, or a second model turn

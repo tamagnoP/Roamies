@@ -67,6 +67,11 @@ const EXCEPT = {
   // The local model's files and the natural voice's model, read from the model cache on this Mac (never downloaded).
   'tauri/sidecar/localserver.mjs': [/path\.join\(home, '\.cache', 'huggingface', 'hub', /g],
   'tauri/sidecar/kokorovoice.mjs': [/path\.join\(home, '\.cache', 'huggingface', 'hub'\)/g],
+  // Round 5, T4: the model cache named as a place (the list of places, the setup that checks it and downloads nothing,
+  // the uninstall that never touches it). No provider: the files are read on this Mac.
+  'tauri/sidecar/paths.mjs': [/\{ place: '~\/\.cache\/huggingface\/hub'/g, /match: \['~\/\.cache\/huggingface'\]/g],
+  'tauri/sidecar/setup.mjs': [/The model files, in ~\/\.cache\/huggingface\/hub \(the setup downloads none\)/g],
+  'tauri/sidecar/uninstall.mjs': [/'~\/\.cache\/huggingface\/hub \(the models; shared with your other tools\)'/g],
   // Windows and Linux only (never on macOS): the speech-recognition model, pinned by commit and checked by SHA-256.
   'tauri/sidecar/voicemodel.mjs': [/huggingface\.co\/istupakov\/parakeet-tdt-0\.6b-v3-onnx/g],
   // A package gg-core depends on: pinned, kept out of the bundle and never loaded.
@@ -204,4 +209,7 @@ assert.match(side, /logLine\('provider_refused', \{ via, what \}\);/, 'the log n
   const ours = fs.readdirSync(root).filter((f) => f.endsWith('.mjs')).filter((f) => /from ['"]openai|import\(['"]openai/.test(fs.readFileSync(path.join(root, f), 'utf8')));
   assert.deepEqual(ours, [], 'nothing of ours uses it');
 }
+// Round 5, T4 (Q9, Q10): the sign-in is Ladoa's own, in ~/Ladoa/sign-in, so the setup guide no longer says GG Coder's
+// sign-in counts
+for (const f of [path.join(showcase, 'onboarding', 'index.html'), path.join(showcase, 'onboarding', 'onboarding.js')]) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /GG Coder|already in\b/, f);
 console.log('Anthropic only tests: passed');

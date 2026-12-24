@@ -10,7 +10,7 @@ import { splitHeader } from '../header.mjs';
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'noteheader-')));
 const vault = path.join(home, 'Ladoa', 'vault');
 let clock = new Date(2026, 10, 25, 14, 5).getTime();
-const read = (name) => fs.readFileSync(path.join(vault, name), 'utf8');
+const read = (name) => { const ours = path.join(vault, 'Notes', name); return fs.readFileSync(fs.existsSync(ours) ? ours : path.join(vault, name), 'utf8'); }; // round 5, T4: free notes are in Notes
 const todos = [{ id: 'c1', text: 'Thesis chapter 2', kind: 'commitment', status: 'open' }, { id: 'c2', text: 'Budget review', kind: 'commitment', status: 'open' }];
 let source = 'voice', project = 'Thesis', asked = [], answer = null, mayOffer = true;
 const notes = createNotes({
@@ -56,7 +56,8 @@ const after = splitHeader(read('Freezer alarm.md'));
 assert.deepEqual(after.fields, { kind: 'log', created: '2026-11-25 14:05', about: 'the freezer alarm going off overnight', tags: ['freezer', 'lab'], links: ['[[Cold room]]', '[[Cold room log]]'], source: 'voice' });
 assert.ok(after.body.includes('## 2026-11-26 09:00\n\nIt was the door.'), 'the text is added under the date');
 // A note of his own, without a header, is never given one.
-fs.writeFileSync(path.join(vault, 'His own.md'), 'Written in Obsidian. The centrifuge is booked for Thursday.\n');
+fs.writeFileSync(path.join(vault, 'Notes', 'His own.md'), // round 5, T4: in Ladoa's folder (outside it, it is never added to at all)
+  'Written in Obsidian. The centrifuge is booked for Thursday.\n');
 await t('write_note').execute({ title: 'His own', content: 'added', append: true });
 assert.ok(read('His own.md').startsWith('Written in Obsidian.'), 'no header is put on a note of his');
 
@@ -116,3 +117,16 @@ mayOffer = true;
 
 fs.rmSync(home, { recursive: true, force: true });
 console.log('the note header, its search and the link offer: passed');
+
+// Round 5, T4: a note whose header Ladoa wrote (the setup lists those at the vault's top level; write_note offers a
+// change to save for them), told from a note of his.
+{
+  const { byLadoa } = await import('../header.mjs');
+  assert.equal(byLadoa('---\ncreated: 2026-11-25 14:05\nabout: the freezer\nsource: voice\n---\nx\n'), true);
+  assert.equal(byLadoa('---\nkind: idea\ncreated: 2026-11-25 14:05\nabout: a\ntags: [a]\nprivate: true\n---\n'), true);
+  assert.equal(byLadoa('No header.\n'), false);
+  assert.equal(byLadoa('---\ncreated: 2026-11-25\n---\nx'), false, 'no about');
+  assert.equal(byLadoa('---\ncreated: 2026-11-25\nabout: a\nauthor: him\n---\nx'), false, 'a field of his own');
+  assert.equal(byLadoa('---\ncreated: 2026-11-25\nabout: a\n'), false, 'not closed');
+  console.log('round 5, T4: a header Ladoa wrote: passed');
+}

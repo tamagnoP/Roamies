@@ -67,9 +67,9 @@ const fx = {
 };
 const ALL = PAGES.flatMap((id) => (TABS[id].length ? TABS[id].map((t) => [id, t]) : [[id, null]]));
 assert.deepEqual(PAGES, ['now', 'day', 'systems', 'privacy', 'settings'], 'round 3, item 5: five entries, ⌘1 to ⌘5 (the owner, 2026-12-07: "Systems", not "Helpers")');
-assert.deepEqual(TABS, { now: [], day: ['plan', 'items', 'handover', 'remembered'], systems: ['models', 'voice', 'pi', 'tools', 'mac'], privacy: ['today', 'modes', 'guarantees'], settings: ['files', 'values', 'keys', 'about'] });
+assert.deepEqual(TABS, { now: [], day: ['plan', 'items', 'handover', 'remembered'], systems: ['models', 'voice', 'pi', 'tools', 'mac'], privacy: ['today', 'modes', 'guarantees', 'places'], settings: ['files', 'values', 'keys', 'about'] });
 assert.equal(new Set(Object.values(TABS).flat()).size, Object.values(TABS).flat().length, 'a tab\'s id is unique');
-assert.deepEqual(Object.values(TABS).flat().map((t) => TAB_TITLES[t]), ['Plan', 'Open items', 'Handover', 'Remembered', 'Models', 'Voice and hearing', 'Pi', 'Tools', 'This Mac', 'Today', 'Private, company, masking', 'Guarantees', 'Files', 'As they are now', 'Keys and wordings', 'About']);
+assert.deepEqual(Object.values(TABS).flat().map((t) => TAB_TITLES[t]), ['Plan', 'Open items', 'Handover', 'Remembered', 'Models', 'Voice and hearing', 'Pi', 'Tools', 'This Mac', 'Today', 'Private, company, masking', 'Guarantees', 'Places', 'Files', 'As they are now', 'Keys and wordings', 'About']);
 for (const [id, tab] of ALL) {
   const p = buildPage(id, fx, tab), k = pageKey(id, tab);
   assert.equal(p.id, id); assert.equal(p.tab, tab); assert.equal(p.title, TITLES[id]);
@@ -514,4 +514,15 @@ assert.doesNotMatch(html, /https?:\/\/(?!ipc\.localhost)/, 'no web address in th
 }
 // The page: a null is never written into it as the word "null" (C: the Overview showed "null" under its heading)
 assert.doesNotMatch(page, /replaceChildren\((?!\.\.\.\[[^;]*\]\.filter\(Boolean\)\)|\.\.\.page\.nav|\.\.\.parts\)|\.\.\.tabs\.map|\.\.\.\(h\.standDown \? \[)/, 'replaceChildren is given no null');
+// Round 5, T4 (Q17): Privacy, Places: both lists of paths.mjs, as the snapshot gives them, shown only
+{
+  const { OUTSIDE, ROOT_PLACES } = await import('../paths.mjs');
+  const places = { root: '~/Ladoa', inside: ROOT_PLACES.map(([k, what, how]) => ({ place: `${k}/`, what, how })), outside: OUTSIDE.map(({ place, what, how }) => ({ place, what, how })) };
+  const p = buildPage('privacy', { ...fx, places }, 'places');
+  assert.equal(p.tabs.find((t) => t.id === 'places').title, 'Places');
+  assert.equal(p.columns[0][0].title, 'In ~/Ladoa'); assert.equal(p.columns[0][0].items.length, ROOT_PLACES.length);
+  assert.equal(p.columns[1][0].title, 'Outside it'); assert.equal(p.columns[1][0].items.length, OUTSIDE.length);
+  assert.ok(p.columns[1][0].items.some((i) => i.text === '~/.gg' && /never read, copied or removed/.test(i.sub)));
+  assert.ok(!JSON.stringify(p.columns).includes('"actions"'), 'nothing to press');
+}
 console.log('Mission Control tests: passed');

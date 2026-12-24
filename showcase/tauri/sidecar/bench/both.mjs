@@ -122,8 +122,10 @@ import { NOW, at, runLocal, shapesLine, todosFor } from './localrun.mjs'; // the
 import { createKeychain } from '../keychain.mjs';
 // Round 5, T3: the root's name and the test switches' prefix of the app code this bench runs on (Ladoa, or Roamies
 // before the rename), so a before commit from before the rename runs as it did (bench/venice-all.sh).
-import { ROOT_NAME } from '../paths.mjs';
+import { ROOT_NAME, placesOf } from '../paths.mjs';
 const SWITCH = (name) => `${ROOT_NAME.toUpperCase()}_${name}`;
+// Round 5, T4: the sign-in where the code under test reads it, ~/Ladoa/sign-in (before T4: ~/.gg).
+const signInOf = (home) => { const p = placesOf(home, path.join(home, ROOT_NAME)); return p.authFile ? p : { authFile: path.join(home, '.gg', 'auth.json'), claudeCode: path.join(home, '.gg', 'claude-code') }; };
 import { VENICE_ORIGIN, createVenice, veniceBody } from '../venice.mjs';
 import { ACTION_TOOLS } from './venicetools.mjs';
 import { answeredBy, modelLine, namedModel } from './named.mjs';
@@ -253,15 +255,16 @@ function makeHome(set, modelPort, spPort, real = REAL) {
   fs.writeFileSync(env.FIND_RECORD, ''); fs.writeFileSync(env.FIND_ITEMS, '[]');
   if (real) {
     if (!process.env.CC_BIN || !process.env.CC_CONFIG) throw new Error('REAL=1 needs CC_BIN and CC_CONFIG');
-    const ver = path.basename(path.dirname(process.env.CC_BIN)), wrap = path.join(home, '.gg', 'claude-code', ver);
+    const ver = path.basename(path.dirname(process.env.CC_BIN)), wrap = path.join(signInOf(home).claudeCode, ver);
     fs.mkdirSync(wrap, { recursive: true });
     fs.writeFileSync(path.join(wrap, 'claude'), `#!/bin/sh\nexport CLAUDE_CONFIG_DIR='${process.env.CC_CONFIG}'\nexport USER='${process.env.CC_USER ?? process.env.USER}'\nexport HOME='${process.env.CC_HOME ?? process.env.HOME}'\nexec '${process.env.CC_BIN}' "$@"\n`, { mode: 0o755 });
   }
+  fs.mkdirSync(path.dirname(signInOf(home).authFile), { recursive: true, mode: 0o700 });
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
     import { AuthStorage } from '@kenkaiiii/gg-core';
     import { settingsDefaults } from './pi.mjs'; import { writeSettings } from './test/settingsfiles.mjs';
-    const a = new AuthStorage();
+    const a = new AuthStorage(${JSON.stringify(signInOf(home).authFile)});
     ${real ? 'await a.setClaudeCodeLogin();' : `await a.setCredentials('anthropic', { accessToken: 'bench', refreshToken: '', expiresAt: Date.now() + 864e8, baseUrl: 'http://127.0.0.1:${modelPort}' });`}
     const d = settingsDefaults(os.homedir());
     Object.assign(d, { voiceEngine: 'system', projects: [${JSON.stringify(project)}], dailyFolder: 'Daily', briefings: {}, autoListenQuestions: false });

@@ -22,6 +22,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { liteBody, liteSystem, warmBody } from './lite.mjs';
 import { guardedFetch, isFullModel, localAddress } from './local.mjs';
+import { installedVersion } from './pyversion.mjs'; // round 5, T4: shared with the natural voice's check
+export { installedVersion };
 
 /** What was tested (2026-11-25 and 26): mlx-vlm and mlx in the `localai` env. */
 export const TESTED = Object.freeze({ mlx_vlm: '0.8.0', mlx: '0.32.4' });
@@ -98,25 +100,6 @@ export function filesProblem(home, pin, what = 'local.start.model') {
   return '';
 }
 
-/** The version of an installed Python package, read from its files in the env of `python`. → string or null */
-export function installedVersion(python, pkg) {
-  const env = path.dirname(path.dirname(String(python ?? '')));
-  let libs = [];
-  try { libs = fs.readdirSync(path.join(env, 'lib')).filter((d) => /^python3\.\d+$/.test(d)); } catch { return null; }
-  for (const lib of libs) {
-    const site = path.join(env, 'lib', lib, 'site-packages');
-    let dirs = [];
-    try { dirs = fs.readdirSync(site); } catch { continue; }
-    const name = pkg.replace(/_/g, '[-_]');
-    const info = dirs.find((d) => new RegExp(`^${name}-[^-]+\\.dist-info$`, 'i').test(d));
-    if (!info) continue;
-    try {
-      const m = /^Version:\s*(\S+)/m.exec(fs.readFileSync(path.join(site, info, 'METADATA'), 'utf8'));
-      if (m) return m[1];
-    } catch { /* unreadable */ }
-  }
-  return null;
-}
 /** Why the server's installed version is not the one tested, or ''. */
 export function versionProblem(python) {
   for (const [pkg, want] of Object.entries(TESTED)) {

@@ -1,6 +1,6 @@
 // Sidekick brain: a gg-agent Agent with tools whose calls drive the sidekick's animations.
 // Talks to the Tauri shell over stdio, one JSON object per line. stdout is the protocol, so all
-// logging goes to stderr. Auth is GG Coder's ~/.gg/auth.json, shared with the app and CLI.
+// logging goes to stderr. The sign-in is Ladoa's own, ~/Ladoa/sign-in (round 5, T4); ~/.gg is never read.
 //
 // in:  {type:'menu', id} {type:'answer', id, text} {type:'ui_ready'}
 // out: {type:'menu', items} {type:'ui', msg} {type:'overlays', ids}
@@ -47,7 +47,7 @@ import { coming as trackComing, createTrack, doneWords, trackLine } from './trac
 import { canCircle, canSnap, hasHands, hasHotkeys, hasVoice, linuxSession, micTrouble, needsVoiceModel, platformLine, samePair, seesPointer, writeChord, writeChords } from './platform.mjs';
 import { LABEL, PROVIDER, REFUSED, addressAllowed, gate, isModel, keyCards, pickModel, signInCards } from './providers.mjs'; // the owner, 2026-11-28 15:33 and 16:15: the providers on ALLOWED and the local model only
 import { SHORTCUTS, createPi, tellResult, forVoice, gateTools, homeFor, holdWrites, limitsFor, loadSettings, settingsDefaults, stateFolder, settingsProblem, referenceFile, macVoice } from './pi.mjs';
-import { FILE_ABOUT, SETTINGS_FILES, moveCommandOf, placesOf, settingFile, settingsFileOf, spokenFiles, unmoved } from './paths.mjs'; // round 3, item 4: one root
+import { FILE_ABOUT, OUTSIDE, ROOT_PLACES, SETTINGS_FILES, moveCommandOf, placesOf, settingFile, settingsFileOf, spokenFiles, unmoved } from './paths.mjs'; // round 3, item 4: one root
 import { READABLE_AGAIN, isSettingsProblem } from './settingsproblem.mjs'; // the owner, 2026-11-28: the settings files that can't be used
 import { OUT_TOKENS, codeLines, compose, digestText, updatePrompt } from './piwatch.mjs'; // Local-only build (feature 41)
 import { leanTools } from './lean.mjs';
@@ -81,7 +81,7 @@ const spokenForm = (brief) => { const max = limitsFor(HOME).spokenQuestionChars,
 import { createFlow } from './flow.mjs'; // Local-only build (feature 22): the exchange, the answer window, pending questions
 import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spokenFor, undecided } from './switches.mjs'; // Local-only build (queue item 5): the switches that protect something, and the shortcuts, in settings/listening.json
 import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: the reference files and the start-up notice
-import { createNotes } from './notes.mjs';
+import { NOTES_FOLDER, createNotes, createVault } from './notes.mjs';
 import { createFiles } from './files.mjs'; // Local-only build (feature 14): Ladoa reads files at the owner's request
 import { createDaily, isReviewAsk as reviewPhrase } from './daily.mjs'; // Local-only build (feature 18): the daily note
 import { PART_TWO_SECONDS, createHandover, handoverInput, handoverPrompt, isHandover, oneMoment, parsePartTwo } from './handover.mjs'; // and the handover
@@ -210,25 +210,27 @@ const sayOut = say;
 
 const VERSION = process.env.LADOA_VERSION || '0.0.0';
 const HOME = os.homedir();
-// Round 3, item 4: every place is paths.mjs's (~/Ladoa; LADOA_ROOT in tests and benches). Sign-in stays in ~/.gg.
+// Round 3, item 4: every place is paths.mjs's (~/Ladoa; LADOA_ROOT in tests and benches). Round 5, T4 (Q9, Q10): the
+// sign-in, the claude program and its own settings are in ~/Ladoa/sign-in; ~/.gg is never read, copied or removed.
 const PLACES = placesOf(HOME);
+const CC = Object.freeze({ home: PLACES.claudeCode });
 const CONFIG_PATH = PLACES.appFile; // the app's own choices (state/app.json)
 // The owner, 2026-11-28 15:33: one provider, Anthropic (providers.mjs), and the local model (localroute.mjs). The
 // sign-in is Claude's, through Claude Code (downloaded once, about 140 MB; it keeps the token, auth.json a marker), or
 // an Anthropic API key. A sign-in, a key or a model for any other provider is refused (refuseOther).
-// The claude program's download (the owner, 2026-11-28 19:24): when it isn't on this Mac, a bubble names the host
+// The claude program's download (the owner, 2026-11-28 19:24): when it isn't in ~/Ladoa/sign-in, a bubble names the host
 // first; only after a yes is the network guard opened to that host, and only while the download runs
 // (netguard.allowDownload). The file is checked against gg-core's pinned SHA-512; the ledger gets one line.
 async function signInClaude(cb, signal) {
-  if (!resolveClaudeCodeBinary()) await claudeDownload(cb, signal);
-  return signInWithClaudeCode(auth, cb, { signal });
+  if (!resolveClaudeCodeBinary(CC)) await claudeDownload(cb, signal);
+  return signInWithClaudeCode(auth, cb, { ...CC, signal });
 }
-const DOWNLOAD_ASK = `Signing in to Claude needs the claude program, which isn't on this Mac yet. Download it once from ${netguard.DOWNLOAD_HOST}? Nothing else is fetched from there.`;
+const DOWNLOAD_ASK = `Signing in to Claude needs the claude program, which isn't in Ladoa's folder yet. Download it once from ${netguard.DOWNLOAD_HOST}? Nothing else is fetched from there.`;
 async function claudeDownload(cb, signal) {
   const host = netguard.DOWNLOAD_HOST;
   let asset = null;
   try { asset = CLAUDE_CODE_MANIFEST.platforms[claudeCodePlatformKey()] ?? null; } catch { asset = null; }
-  if (!asset || new URL(asset.url).hostname !== host || !/^sha512-/.test(asset.integrity ?? '')) throw new Error("The claude program isn't on this Mac, and there's no download for it that Ladoa allows.");
+  if (!asset || new URL(asset.url).hostname !== host || !/^sha512-/.test(asset.integrity ?? '')) throw new Error("The claude program isn't in Ladoa's folder, and there's no download for it that Ladoa allows.");
   logLine('download_ask', { host });
   const release = onboarding ? () => {} : await answers.turn(signal); // MINI-1, M2: a question in the overlay waits its turn
   if (release === null) throw new Error("Not downloaded, so Claude isn't signed in. Ask again when you want it.");
@@ -239,7 +241,7 @@ async function claudeDownload(cb, signal) {
   const t0 = Date.now();
   let bytes = 0;
   try {
-    await netguard.withRoute('download', () => netguard.allowDownload(host, () => ensureClaudeCodeBinary({ signal, onProgress: (pr) => { if (pr.receivedBytes) bytes = pr.receivedBytes; cb.onStatus(formatClaudeCodeInstallProgress(pr)); } })));
+    await netguard.withRoute('download', () => netguard.allowDownload(host, () => ensureClaudeCodeBinary({ ...CC, signal, onProgress: (pr) => { if (pr.receivedBytes) bytes = pr.receivedBytes; cb.onStatus(formatClaudeCodeInstallProgress(pr)); } })));
   } catch (err) {
     logLine('download_done', { host, ok: false, ms: Date.now() - t0, bytes });
     throw err;
@@ -477,9 +479,9 @@ const MODEL_AT = `the Model list in ${MENU_AT}`;
 const LAUNCH = process.env.LADOA_LAUNCH || 'ladoa';
 const BIND = Object.fromEntries(['summon', 'talk', 'ask', 'list', 'panel'].map((k) => [k, `${LAUNCH} --${k}`]));
 
-const auth = new AuthStorage();
+const auth = new AuthStorage(PLACES.authFile);
 // Anthropic's sign-in: signed in at all (Claude or a key), with Claude through Claude Code, with an API key. Nothing
-// of any other provider's is read from auth.json (shared with GG Coder, which may hold others).
+// of any other provider's is read from auth.json (round 5, T4: Ladoa's own, in ~/Ladoa/sign-in).
 let signedIn = false, claudeOn = false, keyOn = false;
 async function refreshAuth() {
   signedIn = await auth.hasProviderAuth(PROVIDER).catch(() => false);
@@ -863,7 +865,7 @@ function dropTranscript(id) {
   if (!/^[\w-]{8,80}$/.test(String(id ?? ''))) return false;
   let gone = false;
   try {
-    const root = path.join(claudeCodeEnv().CLAUDE_CONFIG_DIR, 'projects');
+    const root = path.join(claudeCodeEnv(CC).CLAUDE_CONFIG_DIR, 'projects');
     for (const d of readdirSync(root)) { const f = path.join(root, d, `${id}.jsonl`); if (existsSync(f)) { rmSync(f, { force: true }); gone = true; } }
   } catch { /* none kept */ }
   return gone;
@@ -2138,7 +2140,7 @@ Before anything slow (reading a file, looking at the screen, acting in an app, r
 `;
 // Local-only build (feature 21a): who is speaking, and how, comes from the persona (persona.mjs), not from the look.
 const stablePrompt = () => `${opening(personaNow(), userName)} You live in Ladoa, a desktop app based on Roamies by Ken Kai, on this Mac, that puts little companions on your screen; this is Ladoa ${VERSION}. ${nameRule(personaNow())}
-About Ladoa, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Ladoa again from the app list opens Mission Control, tray or not'}. ${LINUX ? 'Opening Ladoa again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Ladoa has on this Mac: Now (what is going on and what needs ${userName}), then Day, Systems, Privacy and Settings, each with its tabs. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings/pi.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings/models.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Ladoa works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings/voice-and-persona.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings/listening.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics… and Quit Ladoa. ${diagnosticsAbout(HOME)} Sign-in is shared with GG Coder. Downloads and source: github.com/tamagnoP/Roamies. Don't invent features or settings that aren't listed here.
+About Ladoa, for when ${userName} asks about you or the app: ${MAC ? 'it lives in the menu bar at the top of the screen (no Dock icon)' : 'it lives in the system tray (no window of its own); GNOME shows tray icons only with the AppIndicator extension, and opening Ladoa again from the app list opens Mission Control, tray or not'}. ${LINUX ? 'Opening Ladoa again from the app list opens Mission Control; clicking the tray icon shows its menu.' : `Clicking the ${MAC ? 'menu bar' : 'tray'} icon opens Mission Control; right-clicking it shows its menu.`} Mission Control is a window of its own that shows what Ladoa has on this Mac: Now (what is going on and what needs ${userName}), then Day, Systems, Privacy and Settings, each with its tabs. It only shows, apart from a few buttons that do exactly what a bubble or phrase does (Stand down, Send or Don't send, Stop pi now, Dealt with, Forget a remembered fact after a yes, Say a test line, Open settings/pi.json); ${userName} can also say or type "bring up Mission Control" and "close Mission Control". The icon's menu: Open Mission Control, Show ${lookName()}, Ask ${lookName()}…, ${SNAP_OK ? 'Ask About an Area…, ' : ''}Show List (reminders and commitments on screen: Today and Later; tick them off there; finished ones clear at midnight), New Chat, Stop, the Model list (the models settings/models.json lists) and Thinking, Sign In… (the setup guide: sign in with Claude or an Anthropic API key; Ladoa works with Anthropic only), and the switches: Spoken Replies (speaks replies out loud on this Mac, in the Mac's own voice or the natural voice set in settings/voice-and-persona.json; nothing to sign up for or pay), Sound Cues and Open at Login; then, greyed under "Set in settings/listening.json" (changed only there: "talkKeys", "muteWhileTalking", "autoListenQuestions", "allowActions"),${VOICE_OK ? ` Talk Keys (${HOTKEYS_OK ? 'hold the talk keys to talk' : 'press the talk shortcut to talk'})${MAC ? ', Mute Mac While Talking' : ''}, Auto-Listen (open the mic when you end on a question) and` : ''} Allow File Edits & Commands; then Show Logs, Save Diagnostics… and Quit Ladoa. ${diagnosticsAbout(HOME)} The sign-in is Ladoa's own, kept in its folder (sign-in). Downloads and source: github.com/tamagnoP/Roamies. Don't invent features or settings that aren't listed here.
 ${replyStyle()}Your body does the acting: to act out a feeling, start your reply with one tag, which is never shown: ${EMOTES.map((e) => `[${e}]`).join(' ')}. hype marks a real win, remind goes with a reminder, wave is hello or goodbye; upset and motivate are not used. Most replies need no tag.
 Lead with the answer: the fact, number, pick or result they asked for, then only the context that makes it useful, then stop. A count or total gathered over several pages, files or results: note each one's count in a few words as you go ("Page 1: two."), add those up, and check the total you lead with against the items you then name. No opener about checking, looking or searching ("Let me see…", "I found…").
 After using a tool, never repeat what you already said; only add what's new.
@@ -2239,11 +2241,11 @@ let ccResume = null;
 let fakeClaude = null;
 async function claudeCodeRoute() {
   if (claudeHeld()) throw heldError();
-  if (process.env.LADOA_FAKE_CLAUDE?.endsWith('.mjs')) { fakeClaude ??= await import(pathToFileURL(process.env.LADOA_FAKE_CLAUDE).href); return { executable: 'fake-claude', env: claudeCodeEnv(), query: fakeClaude.query }; }
+  if (process.env.LADOA_FAKE_CLAUDE?.endsWith('.mjs')) { fakeClaude ??= await import(pathToFileURL(process.env.LADOA_FAKE_CLAUDE).href); return { executable: 'fake-claude', env: claudeCodeEnv(CC), query: fakeClaude.query }; }
   if (!(await auth.hasClaudeCodeLogin().catch(() => false))) return null;
-  const executable = resolveClaudeCodeBinary();
+  const executable = resolveClaudeCodeBinary(CC);
   if (!executable) throw new Error(`Claude Code isn't installed anymore. Sign in with Claude again in ${SIGN_IN_AT}.`);
-  return { executable, env: claudeCodeEnv() };
+  return { executable, env: claudeCodeEnv(CC) };
 }
 let agentRoute = null;
 // The chat's thinking level (null: off); side calls never think harder than the everyday one. Round 3, item 3, step 1:
@@ -3201,8 +3203,12 @@ async function liftPrivate(title, byVoice, said = '') {
   if (!yes) { aloud(late ? NO_ANSWER : 'Nothing was changed.', 'happy'); return; }
   if (found.kind === 'todo') await setCommitmentPrivate(found.id, false);
   else {
-    const s = settingsNow(), file = path.join(s.vault, `${found.title}.md`);
-    try { await fs.writeFile(file, unmarkNote(await fs.readFile(file, 'utf8'))); } catch (e) { console.error('private note', e); }
+    // Round 5, T4: through the vault's one writer, as a change he said yes to; in Notes, or where an older one is.
+    try {
+      const box = createVault({ home: HOME, userName }), rel = [`${NOTES_FOLDER}/${found.title}.md`, `${found.title}.md`].find((r) => box.read(r) !== null);
+      const was = rel ? box.read(rel) : null;
+      if (was != null && unmarkNote(was) !== was) box.replace(rel, was, unmarkNote(was), { saved: true });
+    } catch (e) { console.error('private note', e); }
     setPrivateNotes(privateNotes().filter((t) => t !== found.title));
   }
   logLine('private_lifted', { kind: found.kind });
@@ -4271,6 +4277,7 @@ function missionSource() {
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
     settingsProblem: problem, missing: (set?.missing ?? []).filter((n) => !spokenFor(n)), // queue item 5: the moved ones are noted in their own box
     unmoved: unmoved(HOME), moveCommand: moveCommandOf(HOME), settingsDir: tildeOf(PLACES.settings), settingsFiles: settingsFilesNow(set), // round 3, item 4 (rule 7)
+    places: { root: tildeOf(PLACES.root), inside: ROOT_PLACES.map(([k, what, how]) => ({ place: `${path.basename(PLACES[k])}/`, what, how })), outside: OUTSIDE.map(({ place, what, how }) => ({ place, what, how })) }, // round 5, T4 (Q17)
     settings: { rows: set ? [['Name and address', `${set.persona?.name ?? ''} · "${set.persona?.address ?? ''}"`], ['Home on screen', String(config.home ?? 'bottom left').replace('-', ' ')], ['Working day', workingDay(set.calendar), true], ['Speaks unasked', `${set.speaking?.perHour} an hour`], ['File contents', String(set.fileContents ?? '')], ['Never looked at', `${set.neverLook?.length ?? 0} apps`], ['Sandbox', set.sandbox !== false ? 'on' : 'off'], ['Mission Control refresh', `every ${lim.missionRefreshSeconds} s`, true]] : [] },
     switches: switches(),
     keys: [['Talk', `hold ${talkSymbols()}`], ['Stand down', standSettings().shortcut ?? ''], ['Mission Control', 'the tray icon, or say "bring up Mission Control"'], ['Close it', 'Esc']],

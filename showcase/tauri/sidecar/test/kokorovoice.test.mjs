@@ -8,6 +8,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installedVersion } from '../pyversion.mjs';
+import { TESTED_VOICE, voiceVersionProblem } from '../kokorovoice.mjs';
 import { BLEND_MAX, KokoroVoice, OFFLINE, QUIT_KILL_MS, SANDBOX_EXEC, WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, helperEnv, kokoroProfile, modelPlace, pythonProblem, splitLong, voiceFor, voiceMissing, voiceNames, voiceProblem, voicesIn } from '../kokorovoice.mjs';
 import { createSpeaker } from '../speaker.mjs';
 import { LocalVoice } from '../localvoice.mjs';
@@ -74,6 +76,12 @@ const heard = (chunks) => { const b = Buffer.concat(chunks.map((c) => Buffer.fro
 // A "python" that exists and can be run, and a model folder, in the stand-in home.
 const python = path.join(dir, 'env', 'bin', 'python');
 fs.mkdirSync(path.dirname(python), { recursive: true }); fs.writeFileSync(python, '#!/bin/sh\n', { mode: 0o755 });
+// Round 5, T4 (Q12): the versions tested, in the stand-in Python's own files.
+const site = path.join(dir, 'env', 'lib', 'python3.12', 'site-packages');
+const installed = (pkg, v) => { fs.rmSync(path.join(site, `${pkg}-${installedVersion(python, pkg)}.dist-info`), { recursive: true, force: true }); if (v) { fs.mkdirSync(path.join(site, `${pkg}-${v}.dist-info`), { recursive: true }); fs.writeFileSync(path.join(site, `${pkg}-${v}.dist-info`, 'METADATA'), `Name: ${pkg}\nVersion: ${v}\n`); } };
+for (const [pkg, v] of Object.entries(TESTED_VOICE)) installed(pkg, v);
+assert.equal(voiceVersionProblem(python), '');
+assert.deepEqual(TESTED_VOICE, { mlx_audio: '0.6.5', mlx: '0.32.4' });
 const modelDir = path.join(home, '.cache', 'huggingface', 'hub', 'models--mlx-community--Kokoro-82M-bf16');
 fs.mkdirSync(path.join(modelDir, 'snapshots', 'abc', 'voices'), { recursive: true });
 fs.mkdirSync(path.join(home, '.cache', 'huggingface', 'hub', 'blobs', 'aa'), { recursive: true });
@@ -569,13 +577,28 @@ assert.equal(splitLong('Well, it is done and I will say no more about it at all 
   assert.equal((side.match(/kokoro\.wake\(/g) ?? []).length, 4, 'and nothing else');
 }
 
+// ---- round 5, T4 (Q12, Q13): the versions tested, checked before the helper starts; off by default
+for (const [pkg, v, why] of [['mlx_audio', '0.6.4', /mlx-audio 0\.6\.4, tested with 0\.6\.5/], ['mlx_audio', null, /mlx-audio not installed/], ['mlx', '0.31.0', /mlx 0\.31\.0, tested with 0\.32\.4/]]) {
+  installed(pkg, v);
+  assert.match(voiceVersionProblem(python), why);
+  const e = engine();
+  e.k.start();
+  assert.equal(e.spawns.length, 0, 'nothing is started');
+  assert.equal(e.downs.length, 1); assert.match(e.downs[0], why);
+  const r = voice(e); r.v.say('Hello there.'); r.v.end(); await r.done;
+  assert.equal(heard(r.got), 'Hello there.', 'spoken by the macOS voice');
+  installed(pkg, TESTED_VOICE[pkg]);
+}
+assert.equal(voiceVersionProblem(python), '');
+{ const e = engine('', (s) => { s.kokoro.python = ''; return s; }); e.k.start(); assert.equal(e.spawns.length, 0); assert.match(e.downs[0], /kokoro\.python is empty/); }
+
 // ---- 1.8. the settings
 {
   const h = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kv-home-')));
   const file = settingsFileOf(h, 'models');
   const d = settingsDefaults(h);
   assert.equal(d.voiceEngine, 'kokoro'); assert.deepEqual(VOICE_ENGINES, ['kokoro', 'system']);
-  assert.deepEqual(d.kokoro, { python: '/opt/homebrew/anaconda3/envs/localai/bin/python', model: 'mlx-community/Kokoro-82M-bf16', voice: 'bm_george', lang: 'b', speed: 1.05, cacheMB: 0, memoryMB: 400, sleepAfterMinutes: 0, waitAtStartSeconds: 8 });
+  assert.deepEqual(d.kokoro, { python: '', model: 'mlx-community/Kokoro-82M-bf16', voice: 'bm_george', lang: 'b', speed: 1.05, cacheMB: 0, memoryMB: 400, sleepAfterMinutes: 0, waitAtStartSeconds: 8 });
   assert.deepEqual([KOKORO.cacheMB.min, KOKORO.cacheMB.max, KOKORO.memoryMB.min, KOKORO.memoryMB.max], [0, 16384, 100, 16384]);
   assert.equal(d.limits.kokoroTimeoutSeconds, 20); assert.equal(d.limits.kokoroSentenceChars, 120);
   const ref = settingsReference(h);

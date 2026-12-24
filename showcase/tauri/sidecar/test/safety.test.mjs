@@ -449,3 +449,20 @@ console.log('safety loophole tests: passed');
     assert.equal(checkScreenRead(said).level, SAFE, said);
   }
 }
+
+// Round 5, T4: Ladoa's own sign-in (~/Ladoa/sign-in: auth.json, the claude program and its settings) is never read
+// or written by a tool or a command, like ~/.gg/auth.json; the setup's Python environment is never written.
+{
+  const H = '/Users/t';
+  for (const p of ['~/Ladoa/sign-in', '~/Ladoa/sign-in/auth.json', '~/Ladoa/sign-in/claude-code/config/settings.json', `${H}/Ladoa/sign-in/claude-code/2.1.318/claude`]) {
+    assert.equal(checkRead(p, H).level, BLOCK, p); assert.match(checkRead(p, H).reason, /holds passwords or keys/, p);
+    assert.equal(checkWrite(p, H).level, BLOCK, p);
+  }
+  assert.equal(checkWrite('~/Ladoa/python/bin/python', H).level, BLOCK, 'the environment is the setup\'s');
+  assert.equal(checkRead('~/Ladoa/python/lib/python3.12/site-packages/x.py', H).level, SAFE, 'read, as any of his Pythons');
+  assert.equal(checkRead('~/Ladoa/sign-inside/x', H).level, SAFE, 'only that folder');
+  assert.equal(checkRead('~/Ladoa/state/state.json', H).level, SAFE, 'the rest of the root as before');
+  assert.equal(classifyCommand('cat ~/Ladoa/sign-in/auth.json', H).level, BLOCK);
+  assert.equal(classifyCommand('cp -r ~/Ladoa/sign-in/claude-code/config /tmp/x', H).level, BLOCK);
+}
+console.log('round 5, T4: the sign-in in the root: passed');

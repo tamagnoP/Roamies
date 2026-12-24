@@ -21,6 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LocalVoice, spoken } from './localvoice.mjs';
+import { installedVersion } from './pyversion.mjs';
 
 export const SANDBOX_EXEC = '/usr/bin/sandbox-exec';
 export const SCRIPT = 'kokoro_server.py';
@@ -38,6 +39,18 @@ const MAX_BLOCK = 64 * 1024 * 1024, MAX_HEADER = 4096;
 /** The helper's whole environment: nothing is passed on from Ladoa's own (no proxy settings, no tokens). */
 export function helperEnv({ home, tmp, hub }) {
   return { PATH: '/usr/bin:/bin', HOME: home, TMPDIR: tmp, LANG: 'en_US.UTF-8', PYTHONDONTWRITEBYTECODE: '1', PYTHONNOUSERSITE: '1', HF_HUB_CACHE: hub, ...OFFLINE };
+}
+
+/** Round 5, T4 (the owner's Q12): the versions the natural voice was tested with, checked in the Python's own files
+ *  before the helper starts. Another version, or none, and the macOS voice speaks instead. */
+export const TESTED_VOICE = Object.freeze({ mlx_audio: '0.6.5', mlx: '0.32.4' });
+/** Why the Python under "kokoro.python" hasn't the versions tested, or ''. */
+export function voiceVersionProblem(python) {
+  for (const [pkg, want] of Object.entries(TESTED_VOICE)) {
+    const got = installedVersion(python, pkg);
+    if (got !== want) return `kokoro.python has ${pkg.replace('_', '-')} ${got ?? 'not installed'}, tested with ${want}`;
+  }
+  return '';
 }
 
 /** Why the Python under "kokoro.python" can't be used, or '' when it can: a full path to a program that exists. */
@@ -281,7 +294,7 @@ export function createKokoro({ settings, home = os.homedir(), script = path.join
     if (state !== 'off') return;
     let k;
     try { k = settings().kokoro; } catch (e) { return down(`the settings can't be read (${e.message})`); }
-    const problem = pythonProblem(k.python);
+    const problem = pythonProblem(k.python) || voiceVersionProblem(k.python);
     if (problem) return down(problem);
     const place = modelPlace(k.model, home);
     if (!fs.existsSync(place.dir)) return down('the model is not on this Mac');

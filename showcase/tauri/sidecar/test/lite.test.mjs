@@ -459,4 +459,52 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   await liteRequest({ chat: k.chat, run: readRun, name: 'Office', model: 'm', said: 'Show me the calendar, and my notes from Monday are wrong.', state: state1, now: NOW, gateReads: ['notes', 'daily', 'files'], confirm: async (q) => { asked.push(q.question); return true; } });
   assert.deepEqual([asked.length, reads], [1, ['search_notes']]);
 }
+{
+  // Round 5, T4, part 3: a change he said yes to that the tool then refused, and an empty answer from the model after
+  // it: the refusal is said, in code's words, never nothing (bench task O16 on the local model, 2026-12-22)
+  const refusal = 'Nothing was saved: "Incubator" is outside Ladoa\'s folders, so Ladoa no longer adds to it, though it wrote it. The change can be shown for Office to see and save instead, or saved as a new note under another title.';
+  const tool = (n) => ({ execute: async () => { if (n === 'write_note') throw new Error(refusal); return `ok ${n}`; } });
+  const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => 'Add to my Incubator note: the sensor was replaced.', planOf: async () => [], dueOf: async () => null });
+  const ask = async () => true;
+  let f = fake([{ calls: [['write_note', { title: 'Incubator', content: 'the sensor was replaced.' }]] }, { content: '' }]);
+  let out = await liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said: 'Add to my Incubator note: the sensor was replaced.', state: state1, now: NOW, items: TODOS, confirm: ask });
+  assert.deepEqual([out.by, out.reply], ['code', refusal], 'a refusal that says nothing was saved: as it is');
+  const tool2 = (n) => ({ execute: async () => { if (n === 'write_note') throw new Error('The disk is full.'); return `ok ${n}`; } });
+  const run2 = createLiteRunner({ tool: tool2, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => 'Note: the sensor was replaced.', planOf: async () => [], dueOf: async () => null });
+  f = fake([{ calls: [['write_note', { title: 'Sensor', content: 'the sensor was replaced.' }]] }, { content: '' }]);
+  out = await liteRequest({ chat: f.chat, run: run2, name: 'Office', model: 'm', said: 'Note: the sensor was replaced.', state: state1, now: NOW, items: TODOS, confirm: ask });
+  assert.deepEqual([out.by, out.reply], ['code', "That didn't work: The disk is full. Nothing was changed."], 'any other failure: said, and that nothing changed');
+  // the model's own words after the refusal stay its own
+  f = fake([{ calls: [['write_note', { title: 'Incubator', content: 'the sensor was replaced.' }]] }, { content: 'I could not add it to that note. Shall I show you the change?' }]);
+  out = await liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said: 'Add to my Incubator note: the sensor was replaced.', state: state1, now: NOW, items: TODOS, confirm: ask });
+  assert.deepEqual([out.by, out.reply], ['model', 'I could not add it to that note. Shall I show you the change?']);
+}
+{
+  // The merge of round-2 into mini (the owner, 2026-12-23): liteRequest was changed on both sides. Round-2 (T4): a change
+  // the tool refused is said when the model says nothing. Mini (replies step 2): what is heard is worded for him, a claim
+  // gives way to his line, code's reading is shown for a yes. This block fails when either is lost.
+  const NOTE = 'Add to my Incubator note: the sensor was replaced.', refusal = 'Nothing was saved: "Incubator" is outside Ladoa\'s folders.';
+  let why = refusal;
+  const did = [], tool = (n) => ({ execute: async (a) => { if (n === 'write_note' || n === 'move_block') throw new Error(why); did.push(n); return n === 'search_notes' ? 'Found 1 note: "Confocal booking".' : n === 'list_commitments' ? '1 open to-do due today:\n- k3f9: Budget review\nAsk, then give its id to move_block.' : `ok ${n}`; } });
+  const go = async (words, answers, confirm = async () => true) => {
+    const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => words, planOf: async () => [], dueOf: async () => null });
+    const out = await liteRequest({ chat: fake(answers).chat, run, name: 'Office', model: 'm', said: words, state: state1, now: NOW, items: TODOS, confirm });
+    return [out.by, out.reply];
+  };
+  const write = { calls: [['write_note', { title: 'Incubator', content: 'the sensor was replaced.' }]] }, search = { calls: [['search_notes', { query: 'incubator' }]] };
+  // round-2's: said when the model says nothing, also after a read (the read's own text would hide it)
+  assert.deepEqual(await go(NOTE, [write, { content: '' }]), ['code', refusal]);
+  assert.deepEqual(await go(NOTE, [search, write, { content: '' }]), ['code', refusal], 'a read before it');
+  // both at once: the refusal is said, and worded for him (no tool's name)
+  why = 'That note is locked. edit_note changes a note.';
+  assert.deepEqual(await go(NOTE, [write, { content: '' }]), ['code', 'That didn\'t work: That note is locked. Nothing was changed.']);
+  // mini's: a claim after the refusal, his line; an empty answer after a read, the read worded for him; no tool and a
+  // claim, code's reading shown for a yes
+  why = refusal;
+  assert.deepEqual(await go(NOTE, [write, { content: 'I\'ve added it to your note.' }]), ['replaced', CLAIM_CHANGE]);
+  assert.deepEqual(await go('Tell me about today, would you?', [{ calls: [['list_commitments', { due: 'today' }]] }, { content: '' }]), ['empty', '1 open to-do due today: Budget review.']);
+  const shown = [];
+  assert.deepEqual(await go('I need to order new kettles, put it on my list.', [{ content: 'I will remember that.' }], async ({ question }) => { shown.push(question); return false; }), ['declined', 'Nothing was changed.']);
+  assert.deepEqual(shown, ['Add the to-do "Order new kettles"?']);
+}
 console.log('lite tests passed');

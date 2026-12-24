@@ -82,7 +82,9 @@ if (cmd === 'secret-set') { all[name] = fs.readFileSync(0, 'utf8').trim(); fs.wr
   // round 5, T3: but move-to-ladoa.mjs, the script he runs himself to copy Venice's key to Ladoa's entry, which no
   // module of the sidecar loads (test/move-ladoa.test.mjs rehearses it with stand-in helpers)
   const mods = fs.readdirSync(sidecar).filter((x) => x.endsWith('.mjs'));
-  for (const f of mods.filter((x) => x !== 'keychain.mjs' && x !== 'move-to-ladoa.mjs')) assert.doesNotMatch(fs.readFileSync(path.join(sidecar, f), 'utf8'), /secret-(get|set|delete)/, f);
+  // round 5, T4: and uninstall.mjs, his too, which only deletes Ladoa's entry through Ladoa's own helper
+  for (const f of mods.filter((x) => !['keychain.mjs', 'move-to-ladoa.mjs', 'uninstall.mjs'].includes(x))) assert.doesNotMatch(fs.readFileSync(path.join(sidecar, f), 'utf8'), /secret-(get|set|delete)/, f);
+  assert.doesNotMatch(fs.readFileSync(path.join(sidecar, 'uninstall.mjs'), 'utf8'), /secret-(get|set)/, 'the uninstall never reads or writes the key');
   for (const f of mods.filter((x) => x !== 'move-to-ladoa.mjs')) assert.doesNotMatch(fs.readFileSync(path.join(sidecar, f), 'utf8'), /from '\.\/move-to-ladoa\.mjs'|import\('\.\/move-to-ladoa/, `${f} doesn't load the move script`);
   assert.doesNotMatch(fs.readFileSync(path.join(sidecar, 'move-to-ladoa.mjs'), 'utf8'), /secret-delete/, 'the move script deletes no entry');
 }

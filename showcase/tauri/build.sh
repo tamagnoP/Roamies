@@ -4,6 +4,12 @@
 # ./build.sh dev    debug binary only, faster
 set -euo pipefail
 cd "$(dirname "$0")"
+# macOS signing (signing-identity.sh): APPLE_SIGNING_IDENTITY if set, else the local identity named in
+# ./signing-identity, else the first Developer ID Application certificate in the keychain, else ad hoc.
+if [ "$(uname)" = "Darwin" ]; then
+  APPLE_SIGNING_IDENTITY="$(./signing-identity.sh)"
+  export APPLE_SIGNING_IDENTITY
+fi
 rm -rf dist && mkdir -p dist
 cp ../desktop.html dist/
 cp -R ../ladoa ../onboarding ../mission dist/
@@ -21,12 +27,6 @@ case "$TRIPLE" in
     cp "src-tauri/voice-win/target/$TRIPLE/release/ladoa-voice" "src-tauri/binaries/ladoa-voice-$TRIPLE" ;;
 esac
 cd src-tauri
-# macOS signing: APPLE_SIGNING_IDENTITY if set, else the first Developer ID Application certificate in
-# the keychain, else ad-hoc. A stable identity keeps macOS permissions across rebuilds.
-if [ "$(uname)" = "Darwin" ] && [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
-  APPLE_SIGNING_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)"
-  export APPLE_SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:--}"
-fi
 # ./build.sh release --target <triple> builds for one target (used by the release workflow).
 MODE="${1:-}"; [ $# -gt 0 ] && shift
 if [ "$MODE" = "dev" ]; then cargo build; else cargo tauri build ${TAURI_BUNDLES:+--bundles $TAURI_BUNDLES} "$@"; fi

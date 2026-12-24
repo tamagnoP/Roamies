@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { NEW_ID, OUTLINE_NOTE, standIns } from '../bench/world.mjs';
 import { runLocal } from '../bench/localrun.mjs';
+import { refusedLine } from '../notes.mjs';
+import { SETS } from '../bench/local/sets.mjs';
 import { FAULT_RULES, faultLine, faultsOf, replyFaults } from '../bench/score.mjs';
 import { compare, readRuns, report, side } from '../bench/compare.mjs';
 
@@ -39,6 +41,14 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   assert.throws(() => tools.write_note({ title: 'Lab meeting', content: 'the room moved' }), /already exists\. Add to it with append true/);
   assert.equal(tools.write_note({ title: 'Lab meeting', content: 'the room moved', append: true }), 'Added to the note "Lab meeting".');
   assert.equal(tools.write_note({ title: 'Freezer alarm', content: 'it went off' }), 'Saved the note "Freezer alarm" in the vault.');
+  // Round 5, T4 (the merge of round-2, 2026-12-23): his note and Ladoa's earlier one, outside its folders, are refused in
+  // the app's words, added to or not; both are read and searched as any note; a note in Notes/ is said without its folder
+  for (const append of [true, false]) {
+    assert.throws(() => tools.write_note({ title: 'Paper list', content: 'the Halvorsen review', append }), { message: refusedLine({ title: 'Paper list', ladoas: false, userName: 'Office' }) });
+    assert.throws(() => tools.write_note({ title: 'incubator', content: 'the sensor was replaced', append }), { message: refusedLine({ title: 'Incubator', ladoas: true, userName: 'Office' }) });
+  }
+  assert.match(tools.search_notes({ query: 'Okafor' }), /^- Paper list \(in Reading\) \(2026-11-25\)/);
+  assert.match(tools.read_note({ title: 'Incubator' }), /37 degrees/);
   assert.equal(tools.link_note({ title: 'Lab meeting', task: 't5' }), 'Linked the note "Lab meeting" to the to-do\'s page.');
   assert.match(tools.read_file({ path: 'README' }), /^~\/Projects\/thesis\/README\.md \(\d+ bytes\):\n\n# Thesis/, 'a stem finds README.md');
   assert.match(tools.read_file({ path: 'methods' }), /^~\/Projects\/thesis\/methods \(\d+ bytes\):\n\nMethods, the short version\./, 'every file reads as itself');
@@ -66,6 +76,19 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   assert.deepEqual(replyFaults(now.E1), [], 'the world\'s line has no fault');
   assert.deepEqual(replyFaults(before.E1).map((f) => f.rule), ['code', 'title'], 'the fixed line has the id, not the title');
   assert.deepEqual(replyFaults(before.K6).map((f) => f.rule), ['title'], 'the fixed line names another to-do');
+}
+
+// ---- 2b. O15 and O16 on the world's stand-ins: his yes is given, the vault refuses, and a silent model is spoken for
+{
+  assert.equal(Object.values(SETS).reduce((n, s) => n + s.length, 0), 263, 'every set, 263 tasks');
+  const turn = { n: 0 }, note = { O15: 'Paper list', O16: 'Incubator' };
+  for (const [task, title] of Object.entries(note)) {
+    turn.n = 0;
+    const chat = async () => (turn.n++ ? { content: '', toolCalls: [], usage: null, firstMs: 1 } : { content: '', toolCalls: [{ id: 'c1', name: 'write_note', args: JSON.stringify({ title, content: 'made up', append: true }) }], usage: null, firstMs: 1 });
+    const { rows: [r] } = await runLocal({ chat, model: 'stand-in', warm: false, names: ['O'], tasks: new Set([task]), world: true, failures: true, log: () => {} });
+    assert.deepEqual([r.outcome, r.answeredYes, r.refused, r.reply], ['right', true, [0], refusedLine({ title, ladoas: task === 'O16', userName: 'Office' })], task);
+    assert.deepEqual(replyFaults(r), [], `${task}: no fault`);
+  }
 }
 
 // ---- 3. the reply faults, rule by rule
