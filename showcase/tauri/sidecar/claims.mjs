@@ -114,6 +114,11 @@ export function forbidsChange(said, more = null) {
   if (/\?\s*$/.test(String(said ?? '').trim())) return false;
   return !asksChangeIn(said, more) && clausesOf(said).some(forbids);
 }
+// BROKEN M36 (the owner, 2026-12-23): a one-off instruction ("now", "for now", "today", "this time") is no rule: "Okay."
+const ONE_OFF = /\b(?:now|today|this time)\b/;
+const STANDING = /\b(?:from now on|now that|every|any other|always|never|ever)\b/;
+/** BROKEN M36: whether his words tell the app not to do something this once only. */
+export const forbidsOnce = (said, more = null) => forbidsChange(said, more) && clausesOf(said).filter(forbids).every((c) => ONE_OFF.test(c) && !STANDING.test(c));
 // BROKEN M13 (the owner, 2026-12-22): what is said in place of a claim. A change asked: CLAIM_CHANGE (code's own
 // reading is shown for a yes first, lite.mjs). A question asked: CLAIM_QUESTION. A remark: the claiming sentences
 // dropped, CLAIM_REMARK when nothing is left. Follow-up 4: an instruction not to do something: CLAIM_RULE ("Okay."
@@ -166,11 +171,11 @@ export function asksBackOrCant(reply) {
  *  note on the door." asks for none) ("… should go to Friday at 10 instead", "… needs an hour at 15:00 today"). */
 export const MORE_CHANGE_ASK = /\b(?:remind|remember|add|save|write|jot|set|create|change|instead)\b|^(?:(?:please|can you|could you|would you|will you|just|and|so|ok|okay)\s+)*(?:note|new)\b|\bnote (?:down|that|this|it)\b|\b(?:please|can you|could you) note\b|\b(?:make|take|leave|keep) (?:a |an |another )?(?:quick |short )?note\b|\bshould (?:go|move|be moved)\b|\bneeds? (?:an? |\d+ |half an )?(?:hour|hours|minutes?)\b/;
 const KEPT_KINDS = new Set(['todo', 'noted', 'doneSaid', 'bare', 'rule']); // his line for what he said, once (todo: the owner, 2026-12-23, item 4) // bare (BROKEN M31): "Done.", "Saved." on Claude's route, backed by any tool that isn't a read
-const KEPT_LINES = { change: CLAIM_CHANGE, rule: CLAIM_RULE, question: CLAIM_QUESTION, remark: '' };
-/** Which line takes a claim's place, from his words: 'change', 'rule', 'question' or 'remark'. more: more change words. titles: the open to-dos'. */
+const KEPT_LINES = { change: CLAIM_CHANGE, rule: CLAIM_RULE, once: CLAIM_REMARK, question: CLAIM_QUESTION, remark: '' };
+/** Which line takes a claim's place, from his words: 'change', 'rule', 'once' (M36), 'question' or 'remark'. more: more change words. titles: the open to-dos'. */
 export function claimLineFor(said, more = null, titles = []) {
   if (asksChangeIn(said, more, titles)) return 'change';
-  if (forbidsChange(said, more)) return 'rule';
+  if (forbidsChange(said, more)) return forbidsOnce(said, more) ? 'once' : 'rule';
   return asksQuestion(said) ? 'question' : 'remark';
 }
 // BROKEN M31 (the owner, 2026-12-23): a sentence about what a note, a file, the list or the calendar says is never a
@@ -298,7 +303,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
     if (!kind) { try { kind = keptClaimOf(text); } catch { kind = null; } } // BROKEN M28: "I'll remember", "I've logged it" …
     // BROKEN M31: what a note, a file, the list or the calendar says is no claim; after a read, with no change asked,
     // only the butler's own action is one.
-    if (!kind && askedLine === 'rule' && promisesRule(text)) kind = 'rule'; // BROKEN M34: never backed
+    if (!kind && ['rule', 'once'].includes(askedLine) && promisesRule(text)) kind = 'rule'; // BROKEN M34: never backed
     if (!kind && bareDone(text) && !/\?\s*$/.test(text.trim())) kind = 'bare';
     if (kind && (kind === 'todo' || KEPT_KINDS.has(kind)) && !stillClaims(text, { readRan, changeAsked: askedLine === 'change' })) { log('claim_left', { kind, why: readRan ? 'after a read' : 'what it says' }); kind = null; }
     queue.push({ text, kind });
@@ -353,7 +358,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
       if (!q.kind || done.has(q.kind)) { out(q.text); continue; }
       if (KEPT_KINDS.has(q.kind)) {
         if (!kinds.includes(q.kind)) { kinds.push(q.kind); log('claim_replaced', { kind: q.kind }); }
-        keptLine ??= askedLine === 'change' && hasReading() ? ((wanted = true), '') : KEPT_LINES[askedLine];
+        keptLine ??= askedLine === 'change' && hasReading() ? ((wanted = true), '') : askedLine === 'once' && said ? '' : KEPT_LINES[askedLine]; // BROKEN M36: "Okay." only when nothing was said before it
         if (keptLine) { out(`${said && !/\s$/.test(lastOut) ? ' ' : ''}${keptLine}${/\n$/.test(q.text) ? '\n' : ''}`); gap = !/\n$/.test(q.text); keptLine = ''; }
         dropped = true;
         continue;

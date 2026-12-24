@@ -52,7 +52,7 @@ assert.deepEqual(fin('The kettle arrived this morning.', 'I have noted that the 
 // the owner, 2026-12-22 (follow-up 4): an instruction not to do something is no remark: "Okay." would promise a rule
 // the app can't keep
 assert.equal(fin('Do not put anything on my calendar tomorrow.', 'I have cleared your calendar for tomorrow.').reply, CLAIM_RULE, 'an instruction not to: the rule line');
-assert.equal(fin('Don\'t tag anything for now.', 'I have noted the current status of your to-dos.').reply, CLAIM_RULE);
+assert.equal(fin('Don\'t tag anything for now.', 'I have noted the current status of your to-dos.').reply, CLAIM_REMARK, 'BROKEN M36 (2026-12-23): a one-off instruction gets "Okay."');
 assert.equal(fin('No need to remind me about the kettle.', 'Sure, I\'ll keep that in mind.').reply, CLAIM_RULE);
 for (const x of ['Do not put anything on my calendar tomorrow.', 'Don\'t book anything on Friday.', 'Never schedule meetings before 10.', 'Please don\'t tag anything for now.']) assert.equal(forbidsChange(x), true, x);
 for (const x of ['The kettle arrived this morning.', 'Don\'t worry, the kettle is fine.', 'Never been better.', 'Don\'t you think the kettle is loud?', 'Never mind.', 'Never mind the budget review, drop it.', 'Don\'t let me forget the ethics form, put it on my list.', 'Don\'t remind me about the plants any more.']) assert.equal(forbidsChange(x), false, x);

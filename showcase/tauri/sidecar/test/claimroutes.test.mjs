@@ -174,3 +174,17 @@ for (const s of ['I finished the budget review.', 'I finished my grant report dr
 }
 for (const [route, f] of [['claude', claude], ['local', local]]) assert.equal(await f('I finished the budget review.', 'Well done!'), CLAIM_CHANGE, `${route}: a to-do of that name is on the list`);
 console.log(`M35 on all three routes: passed (${OFFERS.length} offers, ${OWN_PAST.length} past statements)`);
+
+// ---- BROKEN M36 (the owner, 2026-12-23, his answer 2): a one-off instruction not to do something ("now", "for now",
+// "today", "this time") gets "Okay." in place of a promise or a claim; a standing one keeps the rule line. On every route.
+const ONCE = [['Don\'t brief me now.', 'I will not brief you now.'], ['Don\'t tag anything for now.', 'Understood, I won\'t tag anything.'], ['Do not book anything today.', 'I\'ll keep today clear for you.'], ['Don\'t remind me this time.', 'I\'ve logged it.'], ['Please don\'t read it out right now.', 'I\'ll keep that in mind.']];
+for (const [asked, reply] of ONCE) for (const [route, f] of [['claude', claude], ['local', local], ['venice', venice]]) {
+  assert.equal(await f(asked, reply), CLAIM_REMARK, `${route}, to "${asked}": ${reply}`);
+  assert.equal(await f(asked, 'Understood.'), 'Understood.', `${route}: nothing promised, kept`);
+}
+assert.equal(claude('Don\'t brief me now.', 'Understood. I will not brief you now.'), 'Understood.', 'claude: something said already, the promise only goes');
+assert.equal(claude('Don\'t brief me now.', 'I will not brief you now. Enjoy the tea.'), 'Okay. Enjoy the tea.');
+for (const asked of [RULE, 'Don\'t brief me from now on.', 'Never book anything on Friday.', 'Don\'t book anything now that I am away.', 'Don\'t brief me today or any other day.', 'Don\'t tag anything, I am busy today.']) {
+  for (const [route, f] of [['claude', claude], ['local', local], ['venice', venice]]) assert.equal(await f(asked, 'Understood, I won\'t do that.'), CLAIM_RULE, `${route}, a rule: ${asked}`);
+}
+console.log(`M36 on all three routes: passed (${ONCE.length} one-off instructions)`);
