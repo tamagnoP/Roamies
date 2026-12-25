@@ -52,6 +52,11 @@ for (const s of ['Is the first one urgent?', 'Is the last one still due today?',
   assert.equal(pointsAtNothing(s, { now: NOW, name: 'Jarvis' }), true, s);
 for (const s of ['What about the first one?', 'Read me the first one.', 'Open the first one.', 'The first one was better.', 'Is the first train late?', 'Is it urgent?', 'Move it to Friday at 10.', 'What\'s the first thing on my list?', 'Is the first one a good film?', 'Is Budget review urgent?', 'Forget the first one.', 'I moved the first one yesterday.', 'Book a room for the first one.', 'Add a to-do: finish the first one.', 'Remind me at 5 to ring that one.', ''])
   assert.equal(pointsAtNothing(s, { now: NOW, name: 'Jarvis' }), false, s);
+// BROKEN M44 (the living table, step 1): "is it done", "is that one due" and the like, with nothing after them but a day or a
+// small word: "Is that one done cooking?" is about dinner
+for (const s of ['Is that one done cooking?', 'Is the first one done by hand?', 'Is that one finished with varnish?', 'Is the last one due to the rain?', 'Was that one booked under my name?']) assert.equal(pointsAtNothing(s, { now: NOW, name: 'Jarvis' }), false, s);
+for (const s of ['Is that one done yet?', 'Is the first one due on Friday?', 'Is that one booked for tomorrow?', 'Is the last one urgent and important?', 'Is that one done, please?', 'Is the first one on my calendar this week?', 'When is that one due?']) assert.equal(pointsAtNothing(s, { now: NOW, name: 'Jarvis' }), true, s);
+assert.equal(referTo('Is it done cooking?', one), null, 'nor is the to-do just mentioned meant');
 {
   let asked = 0;
   const go = async (said) => liteRequest({ chat: async () => { asked++; return { content: 'There are three to-dos due today.', toolCalls: [], usage: null, firstMs: 1 }; }, run: async () => { throw new Error('nothing runs'); }, name: 'Office', model: 'm', said, state: liteState({ name: 'Office', now: NOW }), now: NOW, items: items.slice(0, 3), blocked: () => true, hasDue: () => true });

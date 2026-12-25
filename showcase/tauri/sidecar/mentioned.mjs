@@ -74,8 +74,10 @@ const AFTER_ORD = new Set(['to', 'off', 'on', 'for', 'at', 'from', 'is', 'was', 
 const NOT_FOR = /\b(?:forget|forgot|pi|hand(?:ed|ing)? (?:it |this |that )?(?:off|over)|handoff|hand-off)\b/;
 // "it" and "them" only in these frames, besides a to-do action code decides once the title is in (decideAction) and
 // the done words (doneAsk).
+// BROKEN M44: nothing may follow but a day or a small word ("Is that one done cooking?" is no question about a to-do).
+const AFTER_IT = String.raw`(?: (?:yet|already|still|now|then|today|tonight|tomorrow|please|thanks|or not|this week|next week|and (?:important|urgent)|or (?:important|urgent)|(?:(?:on|by|for|this|next) )?(?:today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|(?:at|by) \d{1,2}(?::\d{2})?(?: ?[ap]m)?))*$`;
 const IT_FRAMES = [
-  /^(?:and |so |then )?(?:is|was|are|were) (?:it|they|them) (?:still )?(?:urgent|important|due|overdue|done|finished|scheduled|booked|on (?:the|my) (?:calendar|list))\b/,
+  new RegExp(String.raw`^(?:and |so |then )?(?:is|was|are|were) (?:it|they|them) (?:still )?(?:urgent|important|due|overdue|done|finished|scheduled|booked|on (?:the|my) (?:calendar|list))` + AFTER_IT),
   /^(?:and |so |then )?when (?:is|are) (?:it|they|them) (?:due|scheduled|booked|on)\b/,
   /^(?:and |so |then )?what about (?:it|them)$/,
   /^(?:drop|rename) (?:it|them)\b/,
