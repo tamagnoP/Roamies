@@ -6,7 +6,7 @@
 // is asked. One candidate: taken. Several, and his words don't pick one: "Which one?" with their titles. None kept: as
 // before. Never across a private-mode boundary, and never for pi, "forget" or the fixed phrases (the caller checks the
 // fixed phrases and private requests; the words here). Pure, apart from createMentions' own memory.
-import { decideAction, nameAside, normal } from './checks.mjs';
+import { decideAction, nameAside, normal, saysOpen } from './checks.mjs';
 import { doneAsk } from './donewords.mjs';
 import { phraseWords } from './phrases.mjs';
 
@@ -155,7 +155,7 @@ export function referTo(said, { list = [], items = [], now = Date.now(), dayStar
     return done?.id === item.id;
   };
   // An app is only ever the one he named (guarantee 6, item 5): a sentence that would open a to-do's title is left as said.
-  if (decideAction(put([cands[0].title]), { items, now, dayStart, dayEnd, name, blocked, hasDue })?.tool === 'open') return null;
+  if (saysOpen(put([cands[0].title]), name)) return null;
   const framed = (item) => decided(put([item.title]), item) || IT_FRAMES.some((re) => re.test(t));
   const one = (item) => ({ text: put([item.title]), ids: [item.id] });
   const several = (group) => {

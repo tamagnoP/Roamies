@@ -394,8 +394,8 @@ const refusedAs = (text) => { const why = heardText(text) || 'it failed'; return
  *  blocked(id): whether that to-do has a block (a move needs one). → null (not code's: the model's), or { by: 'code'
  *  (done, or the tool's failure said), 'ask' (a question worded by code; nothing saved), 'action' (open naming
  *  Mission Control: out.action), reply, calls: [{ name, args, ok, by: 'code', asked }], action } */
-export async function codeRequest({ said, run, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], persona = '', blocked = () => false, hasDue = () => false, confirm = null, check = null, fields = null }) { // fields: { items, of } (fieldanswers.mjs)
-  const c = check ?? createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
+export async function codeRequest({ said, run, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], persona = '', blocked = () => false, hasDue = () => false, confirm = null, check = null, fields = null, apps = [] }) { // fields: { items, of } (fieldanswers.mjs); apps: the apps he has opened before (BROKEN M42)
+  const c = check ?? createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue, apps });
   const place = (n, a, o) => c.place(n, a, o);
   const calls = [];
   const done = (by, reply, more = {}) => ({ by, reply, calls, ...more });
@@ -527,19 +527,19 @@ export async function liteRequest(o) {
   if (holder.learnt && c.length === 1 && c[0].ok && c[0].by === 'model' && c[0].shown && c[0].answer === 'yes' && c[0].name === holder.learnt.tool) out.learn = holder.learnt;
   return out;
 }
-async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [], named = null, fields = null, gateReads = null, afterClaim = 'code' }) { // afterClaim (BROKEN M13): 'code', 'both' (and a second model turn where code has no reading) or 'off' // gateReads: round 4, A2a, the kinds gated on Venice's route (readsask.mjs gatedKinds); null on the local route // fields: what code holds of each to-do (item 2) // named: the one to-do code resolved, put in front of a reply that leaves it out (the owner, 2026-12-10, answer b) // persona: its name, which may come before "remind me" and the other frames
+async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [], named = null, fields = null, gateReads = null, afterClaim = 'code', apps = [] }) { // afterClaim (BROKEN M13): 'code', 'both' (and a second model turn where code has no reading) or 'off' // gateReads: round 4, A2a, the kinds gated on Venice's route (readsask.mjs gatedKinds); null on the local route // fields: what code holds of each to-do (item 2) // named: the one to-do code resolved, put in front of a reply that leaves it out (the owner, 2026-12-10, answer b) // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history, note });
   // Venice's tools, proposed (2026-12-08), measured by the bench only (TOOLS=actions): more, tools with no arguments
   // that end the request as an action code does, as open naming Mission Control does. Nothing passes more in the app.
   const moreNames = new Set(more.map((t) => t.function.name)), withMore = more.length ? { tools: [...LITE_TOOLS, ...more] } : {};
   const messages = [system, { role: 'user', content: newest }];
   const out = { reply: '', by: 'model', calls: [], noStreamRetries: 0, usage: [], firstMs: null };
-  const check = createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue });
+  const check = createRequestCheck({ said, now, hours, items, name: persona, blocked, hasDue, apps });
   const place = (n, a, o) => check.place(n, a, o);
   let lastRead = '', lastReadName = '', seeded = false, failedChange = ''; // failedChange: the last change the tool refused (round 5, T4)
   const done = (by, reply) => { out.by = by; out.reply = reply; return out; };
   // Round 2, item 6: what code does alone, with no model call (codeRequest).
-  const coded = await codeRequest({ said, run, now, hours, items, persona, blocked, hasDue, confirm, check, fields });
+  const coded = await codeRequest({ said, run, now, hours, items, persona, blocked, hasDue, confirm, check, fields, apps });
   if (coded) { out.calls.push(...coded.calls); if (coded.action) out.action = coded.action; if (coded.shown) out.shown = coded.shown; if (coded.fields) out.fields = coded.fields; return done(coded.by, coded.reply); }
   // Round 3, item 6: a learned shape, before the model.
   if (shapes?.use) {

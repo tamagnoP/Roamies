@@ -22,6 +22,7 @@
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
 import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, forbidsOnce, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, stillClaims } from './claims.mjs';
+import { nearTitles } from './hearing.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
@@ -588,6 +589,21 @@ function priorityAsked(t) {
 export const priorityWords = ({ urgent, important }) => [urgent === undefined ? '' : `${urgent ? '' : 'not '}urgent`, important === undefined ? '' : `${important ? '' : 'not '}important`].filter(Boolean).join(' and ');
 const NOTE_FRAME = frame(String.raw`(?:note down|make a note|take a note|write a note|add a note|jot down)(?: (?:that|of|to say|about|saying))? (?<slot>.+?)`);
 const OPEN_FRAME = frame(String.raw`open (?:up )?(?<slot>(?!(?:the|a|an|my|this|that|it|up)\b)[\p{L}\p{N}']+(?: [\p{L}\p{N}']+){0,2}?)(?: app)?`);
+// BROKEN M42 (the living table, step 1): one word after "open" is an app's name. Two or three are when he wrote them as a name
+// ("Visual Studio Code"), said "app", or they are, or nearly are, an app code knows: his own window, Super Productivity and
+// the apps he has opened before (apps). "Open questions remain." and "Open access is expensive." open nothing: the model's.
+const APPS_KNOWN = ['Super Productivity'], OWN_WINDOW = 'mission control';
+const NAMED_LIKE = /^[\p{Lu}\p{N}][\p{L}\p{N}']*(?: (?:(?:of|the|and|for) )*[\p{Lu}\p{N}][\p{L}\p{N}']*)+$/u;
+/** Whether his sentence is "open <one to three words>", an app's name or not (mentioned.mjs: a to-do's title is never opened). */
+export const saysOpen = (said, name = '') => !!fit(OPEN_FRAME, nameAside(normal(said), name));
+/** The app his sentence asks to open, as normal() gives it, or null. t: his sentence (nameAside(normal())); raw: as he wrote it. */
+function openAsked(t, raw, apps = []) {
+  const slot = fit(OPEN_FRAME, t);
+  if (!slot) return null;
+  if (!slot.includes(' ') || slot === OWN_WINDOW || new RegExp(`${slot} app(?:\\s|$)`).test(t) || NAMED_LIKE.test(hisWords(raw, slot))) return slot;
+  const known = [...APPS_KNOWN, ...apps].map((n) => ({ id: n, title: n }));
+  return known.some((x) => normal(x.title) === slot) || nearTitles(slot, known).length ? slot : null;
+}
 const SHOW_FRAMES = [
   String.raw`what(?:'s| is|s) (?:on|happening)(?: (?:my|the) calendar)?(?: (?:on|for))? (?<slot>.+?)`,
   String.raw`what (?:have i|'ve i|i've|do i have|have i got|i have)(?: got)?(?: on| going on)?(?: (?:on|for))? (?<slot>.+?)`,
@@ -829,7 +845,7 @@ export const DECIDED = [
   { action: 'editnote', tool: 'edit_note', words: '"in my <title> note, change \'<text>\' to \'<text>\'" — his own quoted words, shown before anything is saved (round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'editnote' },
   { action: 'linknote', tool: 'link_note', words: '"link my <title> note to <the to-do>" (the to-do\'s whole title, or two words of it or more, shown for a yes; round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'linknote' },
   { action: 'addnote', tool: 'write_note', words: '"add to my <title> note: <text>", "add <text> to my <title> note" (always shown for a yes first; BROKEN 45 and M17)', test: (t, c) => noteAsked(c.said, c.name)?.what === 'addnote' },
-  { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one to three words', test: (t) => !!fit(OPEN_FRAME, t) },
+  { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one word, or in two or three written as a name or known to code (BROKEN M42)', test: (t, c) => !!openAsked(t, c.said, c.apps) },
   { action: 'read', tool: 'read_file', words: '"read <file name>": the whole sentence, a name with an extension ("segment.py", "segment dot py") or "the <name> file" (feature 14)', test: (t, c) => !!fileAsked(c.said, c.name) },
   { action: 'app', tool: 'read_app', words: '"what is in my inbox", "which projects do I have", "what tasks are in my thesis project", "what tags do I use", "what is on my kanban board" (the whole sentence; round 4, E3)', test: (t) => !!appAsked(t) },
   // Round 4, E6b: the tags and the project of a task in Super Productivity, for a task he names himself.
@@ -871,9 +887,9 @@ const NOTE_ACTIONS = new Set(['readnote', 'editnote', 'linknote', 'addnote']);
 export const TASK_ACTIONS = new Set(['tagon', 'tagoff', 'inproject', 'projecttodo']);
 /** The action code decides from his words. items: the open to-dos [{ id, title }]. → { action, tool, status, title }
  *  (title: the one open to-do named in his sentence, or null), or null when no row matches or more than one does. */
-export function decideAction(said, { items = [], now = Date.now(), dayStart = 540, dayEnd = 1080, name = '', blocked = () => false, hasDue = () => false } = {}) {
+export function decideAction(said, { items = [], now = Date.now(), dayStart = 540, dayEnd = 1080, name = '', blocked = () => false, hasDue = () => false, apps = [] } = {}) { // apps: the names of the apps he has opened before
   const t = nameAside(normal(said), name), title = titleIn(said, items), part = title ? null : partIn(said, items), times = readTimes(said, { now, dayStart, dayEnd }).times;
-  const ctx = { times, title, part, now, dayStart, dayEnd, said, name, blocked };
+  const ctx = { times, title, part, now, dayStart, dayEnd, said, name, blocked, apps };
   const rows = DECIDED.filter((r) => r.test(t, ctx));
   const added = rows.find((r) => r.action === 'addnote' && !noteAsked(said, name).loose); // what follows the colon is the note's text, never a second action
   if (rows.length !== 1 && !added) return null;
@@ -1122,11 +1138,11 @@ export const oneChange = (names, changes = WRITE_TOOLS) => (names.filter((n) => 
  *    action; with no change asked (asksLocalChange), only a claim of a change made now, or promised (claimedNow). A
  *    claim only the app can make is replaced by its own line (appClaims; kinds).
  *  decided: the action code decided from his words (items: the open to-dos, for a title in his sentence). */
-export function createRequestCheck({ said, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, actionOf = ACTION_OF, changes = WRITE_TOOLS, items = [], name = '', blocked = () => false, hasDue = () => false }) {
+export function createRequestCheck({ said, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, actionOf = ACTION_OF, changes = WRITE_TOOLS, items = [], name = '', blocked = () => false, hasDue = () => false, apps = [] }) {
   const confirmed = new Set(), lines = [];
   let changed = 0, called = 0, changeCalled = false;
   const changeAsked = asksLocalChange(said, items.map((i) => i.title));
-  const decided = decideAction(said, { items, now, ...hours, name, blocked, hasDue });
+  const decided = decideAction(said, { items, now, ...hours, name, blocked, hasDue, apps });
   return {
     /** The action code decided from his words (decideAction), or null: the model's choice is shown for a yes. */
     decided,

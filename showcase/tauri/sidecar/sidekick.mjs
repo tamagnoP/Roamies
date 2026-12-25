@@ -2624,7 +2624,7 @@ async function codeDid(text, byVoice) {
     // The owner, 2026-12-04: a to-do named by part of its title is shown first for a yes (the whole title, a private
     // one as "a private to-do"); no answer changes nothing.
     const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = late || !!e.timedOut; return null; } throw e; } };
-    out = await codeRequest({ said: text, run, now: Date.now(), hours, items, persona: personaName(), blocked, hasDue, confirm, fields: tryv(() => todoFields({ items }), null) });
+    out = await codeRequest({ said: text, run, now: Date.now(), hours, items, persona: personaName(), blocked, hasDue, confirm, fields: tryv(() => todoFields({ items }), null), apps: appsOpened() });
   } catch (e) { console.error('code did', e?.name ?? 'error'); return false; }
   if (!out) return false;
   if (late || requestLate) out.reply = NO_ANSWER; // the owner, 2026-12-05: its question, or a tool's, ran out of time
@@ -3097,6 +3097,7 @@ process.on('exit', () => { try { modelServer.stop('quit'); } catch { /* not runn
 const localRoute = createLocalRoute({
   settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)), held: () => localHeld(), // held: round 3, item 3, step 2
   tool: (name) => tools.find((t) => t.name === name) ?? null,
+  apps: () => appsOpened(), // BROKEN M42: matched by code only, never sent
   fields: (items) => todoFields({ items }), // the owner, 2026-12-10, item 2
   todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment', ...(c.private ? { private: true } : {}) })),
   blocks: () => cal.blocks(),
@@ -3132,6 +3133,7 @@ const venice = createVenice({
 const veniceRoute = createVeniceRoute({
   venice, settings: settingsNow, userName,
   tool: (name) => tools.find((t) => t.name === name) ?? null,
+  apps: () => appsOpened(), // BROKEN M42: matched by code only, never sent
   fields: (items) => todoFields({ mine: false, items }), // the owner, 2026-12-10, item 2: no private to-do, and no done one (its privacy isn't kept with it)
   todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment', ...(c.private ? { private: true } : {}) })),
   blocks: () => cal.blocks(),

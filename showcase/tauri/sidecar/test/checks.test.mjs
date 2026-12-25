@@ -629,6 +629,17 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
     ['What is in my thesis project in Super Productivity?', 'project:thesis'], ['Show me the open tasks in my thesis project.', 'project:thesis']]) assert.equal(A(said), want, said);
 }
 
+// ---- BROKEN M42 (the living table, step 1): "open …" at the start of a remark opens nothing
+{
+  const A = (said, apps) => { const d = decideAction(said, { items: [], now: NOW, name: 'Jarvis', ...(apps ? { apps } : {}) }); return d?.action === 'open' ? d.app : null; };
+  for (const said of ['Open questions remain.', 'Open day is Friday.', 'Open Day is Friday.', 'Open access is expensive.', 'Open windows let the heat out.', 'Open to ideas on the poster.', 'Open source software wins.', 'open version control', 'open control centre', 'open mission impossible', 'Open house tomorrow.']) assert.equal(A(said), null, said);
+  for (const [said, app] of [['Open Zotero.', 'Zotero'], ['open zotero', 'zotero'], ['Please open Mail', 'Mail'], ['Open Visual Studio Code, please', 'Visual Studio Code'], ['Jarvis, open Final Cut Pro.', 'Final Cut Pro'], ['Open Lord of the Rings.', null], ['Open Sea of Thieves.', 'Sea of Thieves'], ['open activity monitor app', 'activity monitor'],
+    ['Open supper productivity.', 'supper productivity'], ['open super productivity', 'super productivity'], ['open mission control', 'mission control'], ['Could you open up 1Password 8?', '1Password 8']]) assert.equal(A(said), app, said);
+  assert.equal(A('open activity monitor'), null, 'not known yet: the model\'s');
+  assert.equal(A('open activity monitor', ['Activity Monitor']), 'activity monitor', 'an app he has opened before');
+  assert.equal(A('open activity monitors', ['Activity Monitor']), 'activity monitors', 'nearly its name');
+}
+
 console.log('checks tests passed');
 
 // ---- Round 4, E4 (the owner, 2026-12-14): the three note actions, decided by code so they work on every route
