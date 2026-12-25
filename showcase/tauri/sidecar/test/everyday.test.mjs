@@ -1,0 +1,21 @@
+// The everyday set (the owner, 2026-12-25): 300 sentences nobody meant for code, or that ask for one thing only (may: the
+// one reader or action allowed). Every reader of the living table runs on each (test/readers.mjs), and none may take
+// one: the limit is zero. An entry that takes one is not added; a sentence is never taken out to make room for an entry.
+// Written and frozen on 2026-12-25 before M39 to M42 were fixed (docs/reports/mini/living-table-1.md). Run: npm test
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { taken } from './readers.mjs';
+
+const set = JSON.parse(fs.readFileSync(new URL('./everyday.json', import.meta.url), 'utf8'));
+assert.equal(set.length, 300);
+assert.equal(new Set(set.map((x) => x.said)).size, 300, 'each sentence once');
+assert.ok(set.every((x) => x.said && x.from), 'each says where it came from');
+
+/** Whether what a reader makes of a sentence is what it asks for: its may, a reader's name or an action's; a question for a
+ *  missing piece (piece) comes from the booking row, and a question about a to-do's fields (field) is answered as itself. */
+const allowed = (t, may) => !!may && (t.reader === may || t.what === may || (may === 'piece' && t.what === 'book') || (may === 'field' && t.reader === 'mentioned'));
+const wrong = [];
+for (const { said, may = '' } of set) for (const t of taken(said)) if (!allowed(t, may)) wrong.push(`${said}  →  ${t.reader}: ${t.what}`);
+if (process.argv.includes('--list')) { const n = new Set(wrong.map((w) => w.split('  →  ')[0])).size; console.log(`${n} of ${set.length} taken wrongly`); for (const w of wrong) console.log(`- ${w}`); process.exit(0); }
+assert.deepEqual(wrong, [], 'no reader takes an everyday sentence');
+console.log('the everyday set: 300 sentences, none taken by code: passed');
