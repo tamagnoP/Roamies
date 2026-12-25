@@ -576,6 +576,29 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.equal(day('Am I free to talk?'), null);
 }
 
+// ---- BROKEN M39 (the living table, step 1, 2026-12-25): a due time is set only by a sentence that says so and nothing else;
+// a question, a refusal, what someone else thinks and a remark that only names the day change nothing by code
+{
+  const OPEN = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
+  const D = (s) => decideAction(s, { items: OPEN, now: NOW, name: 'Jarvis', blocked: () => true, hasDue: () => true });
+  for (const said of ['The budget review is not due on Friday.', 'The budget review isn\'t due on Friday.', 'The budget review was due on Friday.', 'Marco thinks the budget review is due on Friday.', 'I think the budget review is due on Friday.',
+    'Don\'t make the budget review due on Friday.', 'Never set the deadline for the budget review to Friday.', 'Is the budget review due by Friday?', 'Is the budget review really due by Friday?', 'Is the budget review due by Friday or Monday?',
+    'Was the budget review due on Friday?', 'Does the budget review have a deadline on Friday?', 'Who said the budget review is due on Friday?', 'Did I say the budget review is due by Friday?', 'Why is the budget review due by Friday?',
+    'What if the budget review is due on Monday?', 'Will the budget review be ready by Friday?', 'Can I finish the budget review by Friday?', 'Should the budget review be done by Friday?', 'Can the budget review be done by Friday?',
+    'The deadline for the budget review on Friday was unfair.', 'The deadline for the budget review was unfair.', 'The budget review is due to a mistake.', 'The note on the budget review is due on Friday.', 'Is the thesis chapter 2 deadline really on Friday?',
+    'The budget review is due on Friday?', 'The budget review is due on Friday, right?', 'The budget review is due on Friday, not Monday.', 'If the budget review is due on Friday, I am in trouble.', 'The budget review slides are due on Friday.',
+    'Is the grant report due by Friday?', 'The grant report is not due on Friday.', 'Should the grant report be done by Friday?', 'I hope to finish the budget review by Friday.', 'Marco has to finish the budget review by Friday.']) assert.notEqual(D(said)?.action, 'due', said);
+  // what still sets it, whole title and part of one
+  for (const [said, id, partial] of [['The budget review is due on Friday.', 'k3f9'], ['The budget review is due on Friday now.', 'k3f9'], ['The budget review is now due tomorrow at 10.', 'k3f9'], ['The budget review is due Friday at noon, please.', 'k3f9'],
+    ['Make the budget review due on Friday.', 'k3f9'], ['Can you make the budget review due on Friday?', 'k3f9'], ['Jarvis, make the grant report draft due on Monday instead.', 'p2x7'], ['Grant report draft due by Monday', 'p2x7'],
+    ['The deadline for the budget review is Friday.', 'k3f9'], ['Set the deadline for the budget review to Monday.', 'k3f9'], ['Set a deadline for the budget review.', 'k3f9'], ['Change the budget review deadline to Friday.', 'k3f9'], ['Push the deadline for the budget review to Friday.', 'k3f9'],
+    ['The budget review deadline is Friday.', 'k3f9'], ['Finish the budget review by Friday.', 'k3f9'], ['Get the budget review done by 5.', 'k3f9'], ['I need to finish the budget review by Friday.', 'k3f9'], ['The budget review needs to be done by Friday.', 'k3f9'], ['The budget review is due.', 'k3f9'],
+    ['The grant report is due on Friday.', 'p2x7', true], ['Finish the grant report by Friday.', 'p2x7', true], ['Set the deadline for the grant report to Tuesday.', 'p2x7', true]]) {
+    const d = D(said);
+    assert.deepEqual([d?.action, d?.title?.id, !!d?.partial], ['due', id, !!partial], said);
+  }
+}
+
 console.log('checks tests passed');
 
 // ---- Round 4, E4 (the owner, 2026-12-14): the three note actions, decided by code so they work on every route

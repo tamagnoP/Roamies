@@ -113,6 +113,9 @@ assert.ok(!/logLine\('piece_[a-z]+', \{[^}]*(?:text|filled|question)/.test(side)
   // his answer 4 on item 7: a due time, off the calendar and done by part of a title; one to-do: no near titles asked
   assert.equal(W('Take the grant report off the calendar.'), null, 'one to-do has those words: shown for a yes');
   assert.equal(W('The grant report is due on Friday.'), null);
+  // BROKEN M39: "due" with a time after it, and nothing else
+  for (const said of ['That is due to a mistake.', 'It is due to the weather.', 'That is due to a mistake on Friday.', 'It is due any minute.']) assert.equal(W(said), null, said);
+  for (const said of ['That is due on Friday.', 'It is now due tomorrow at 10.', 'Make it due by the end of the week.', 'Set the deadline for it to Monday.']) assert.deepEqual([W(said)?.action, W(said)?.it], ['due', true], said);
   const u = W('Take the thesis chapter off my calendar');
   assert.deepEqual([u.action, u.which.map((x) => x.id)], ['unbook', ['t5', 't6']]);
   assert.equal(u.fill(ITEMS[2]), 'Take the Thesis chapter 2 off my calendar.');

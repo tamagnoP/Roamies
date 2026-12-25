@@ -23,7 +23,7 @@
 //     completes his sentence by checks.mjs's own reading (placeTimes); anything else leaves the question open.
 import { dayFrom } from './calendar.mjs';
 import { nearTitles } from './hearing.mjs';
-import { BLOCK_OR_DEADLINE, QUESTIONS, decideAction, nameAside, normal, placeTimes, readPlaces } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, QUESTIONS, decideAction, nameAside, normal, placeTimes, readPlaces, readTimes } from './checks.mjs';
 import { hm, WEEKDAYS } from './when.mjs';
 
 export const NEVER_MIND = 'Never mind';
@@ -127,6 +127,9 @@ const WHICH_FRAMES = [
   ['due', /^make (?<slot>.+?) due (?<rest>.+)$/],
   ['due', /^(?:set|move|push|change) the deadline (?:for|of|on) (?<slot>.+?) to (?<rest>.+)$/],
 ];
+const TIME_SMALL = new Set(['on', 'by', 'at', 'in', 'for', 'this', 'the', 'end', 'of', 'before', 'now', 'instead', 'then', 'am', 'pm', 'oclock', "o'clock"]);
+/** Whether words are a time and nothing else. */
+const aTime = (rest, o) => { const r = readTimes(rest, o), stray = new Set(r.stray); return r.times.length + r.stray.length > 0 && r.words.every((w, i) => r.used.has(i) || stray.has(w) || TIME_SMALL.has(w)); };
 const IT_SLOT = new Set(['it', 'that', 'that one', 'this', 'this one']);
 const TAIL = /(?:\s+(?:please|thanks|thank you|cheers))+$/;
 const bareOf = (x) => normal(x).replace(/^(?:the|my|a|an)\s+/, '').replace(/^(?:the )?(?:block|time|slot) for (?:the |my )?/, '');
@@ -150,6 +153,7 @@ export function whichToDo(said, { items = [], near = [], name = '', now = Date.n
     if (!m) continue;
     const slot = bareOf(m.groups.slot), rest = m.groups.rest ?? '';
     if (!slot || /\b(?:and|then|also|remind me)\b/.test(rest)) return null;
+    if (action === 'due' && !aTime(rest, { now, dayStart, dayEnd })) return null; // BROKEN M39: "that is due to a mistake"
     const fill = (item) => (action === 'unbook' ? `Take ${item.title} off the calendar.` : action === 'move' ? `Move ${item.title} ${rest}.` : `${item.title} is due ${rest}.`);
     if (IT_SLOT.has(slot) || IT_SLOT.has(normal(m.groups.slot))) return { action, it: true, fill };
     const hits = [...new Map(items.filter((i) => i?.id && bareOf(i.title) === slot).map((i) => [i.id, i])).values()];

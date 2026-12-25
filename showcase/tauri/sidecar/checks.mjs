@@ -522,9 +522,30 @@ function onlyTitleAndTimes(t, title, allowed, o) {
 const CHANGE_START = new RegExp(`^${POLITE_LEAD}(?:change|update)\\b`, 'u');
 const CHANGE_WORDS = new Set(['change', 'update', 'my', ...TIME_LEADS, ...POLITE_WORDS]);
 export const BLOCK_OR_DEADLINE = 'The block or the deadline?';
-// Round 2, item 7 (his answer 4): a due time for a to-do named by part of its title: the part, his times and these
-// words only ("read chapter 2 by Monday" is the model's: "read" isn't one).
-const DUE_WORDS = new Set(['is', 'are', 'now', 'due', 'by', 'deadline', 'set', 'change', 'push', 'its', 'of', 'my', 'finish', 'get', 'done', 'be', 'should', ...TIME_LEADS, ...POLITE_WORDS]);
+// BROKEN M39 (the living table, step 1): a due time is set by code only by a sentence that says so and nothing else, whole
+// title or part of one (round 2, item 7, his answer 4). His sentence is read with the to-do as "it" and every time he said
+// as "#", and what is left must be one of these. A question, a refusal ("is not due"), what someone thinks and a remark that
+// only names the day fit none: the model's, and a change it chooses is shown for a yes.
+const DUE_AT = String.raw`(?:(?:on|by|at|for|to|in) )?(?:this )?#`;
+const DUE_FRAMES = [
+  String.raw`it (?:is|are) (?:now )?due(?: ${DUE_AT})?`, String.raw`it due ${DUE_AT}`,
+  String.raw`(?:the |a )?(?:new )?(?:deadline|due date) (?:for|of|on) (?:the |my )?it is (?:now )?${DUE_AT}`, String.raw`it (?:deadline|due date) (?:is )?(?:now )?${DUE_AT}`,
+  String.raw`(?:set|change|move|push|put|shift|make|extend|book)(?: the| a)?(?: new)? (?:deadline|due date) (?:for|of|on) (?:the |my )?it(?: ${DUE_AT})?`,
+  String.raw`(?:set|change|move|push|put|shift|make|extend|book) (?:the |my )?it (?:deadline|due date)(?: ${DUE_AT})?`,
+  String.raw`(?:make|set|mark) (?:the |my )?it (?:to be )?(?:now )?due ${DUE_AT}`,
+  String.raw`(?:i (?:need to|have to|must|should|'ve got to|have got to) )?(?:finish|get|complete|do) (?:the |my )?it (?:done |finished |completed )?by (?:this )?#`,
+  String.raw`it (?:should|must|has to|have to|needs to|need to) be (?:done|finished|complete|completed|ready) by (?:this )?#`, String.raw`it (?:done |finished )?by (?:this )?#`,
+].map((b) => frame(String.raw`(?:the |my )?(?:${b})(?: now| instead| then| actually)?`));
+const ASKED_TO = new RegExp(`^${POLITE_LEAD}(?:can|could|would|will) you\\b`, 'u');
+/** Whether his sentence (t, as normal() gives it; raw: as he wrote it) sets a due time for the to-do whose title, or the words of it he said, is given. */
+function setsDue(t, raw, title, o) {
+  const bare = normal(title).replace(/^(?:the|my|a|an)\s+/, ''), x = ` ${t} `;
+  if (!bare || x.split(` ${bare} `).length !== 2) return false;
+  if (/\?["'”’)\s]*$/.test(String(raw ?? '')) && !ASKED_TO.test(t)) return false; // "The budget review is due on Friday?"
+  const r = readTimes(x.replace(` ${bare} `, ' it ').trim(), o), stray = new Set(r.stray);
+  const left = r.words.map((w, i) => (r.used.has(i) || stray.has(w) || (['am', 'pm', 'oclock', "o'clock"].includes(w) && r.used.has(i - 1)) ? '#' : w)).join(' ').replace(/#(?: (?:(?:at|on|in|by|of|the|this) )*#)+/g, '#');
+  return DUE_FRAMES.some((f) => f.test(left));
+}
 // BROKEN M15 (replies step 3): "shorten <title> to <length>", "shorten <title>, make it 5": a new length (or an end, after
 // "until") for its block. "By 15 minutes" is a difference, not a length: the model's, as before.
 const SHORTEN_START = new RegExp(`^${POLITE_LEAD}shorten\\b`, 'u');
@@ -769,8 +790,8 @@ const asksTag = (t, said, what) => { const a = taskAsked(said); return a?.what =
 export const DECIDED = [
   { action: 'remind', tool: 'remember_commitment', words: '"remind me …" (the whole sentence)', test: (t) => !!fit(REMIND_FRAME, t) },
   { action: 'todo', tool: 'remember_commitment', words: '"add a to-do / new task / to-do: <text>", "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => !TO_PROJECT_FRAME.test(String(c.said ?? '')) && (ONE_REQUEST(fit(ADD_FRAME, t)) || (!named(c) && ONE_REQUEST(listTodo(t, c)))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes; round 4, E6b: a to-do for a project is that row's
-  { action: 'due', tool: 'update_commitment', words: '"is due", "is now due", "due on", "due by", "deadline", "by <day or time>", with an open to-do\'s title in his sentence (or two words of it or more, shown for a yes) and no "remind me" or "add a to-do"',
-    test: (t, c) => !!named(c) && (!!c.title || onlyTitleAndTimes(t, namedWords(c), DUE_WORDS, c)) && !/\bremind me\b/.test(t) && !fit(ADD_FRAME, t) && (/\b(?:is|are) (?:now )?due\b|\bdue (?:on|by)\b|\bdeadline\b/.test(t) || c.times.some((x) => x.before === 'by' && x.kind !== 'length')) },
+  { action: 'due', tool: 'update_commitment', words: '"<title> is (now) due …", "the deadline for <title> is …", "set / push the deadline for <title> to …", "make <title> due …", "finish <title> by …": the whole sentence (the whole title, or two words of it or more, shown for a yes; BROKEN M39)',
+    test: (t, c) => !!named(c) && (!!c.title || c.times.length > 0) && setsDue(t, c.said, namedWords(c), c) },
   { action: 'mark', tool: 'update_commitment', status: 'done', words: '"mark <title> (as) done", "tick off <title>", "I\'m done with <title>", "<title> is done", "I\'ve finished <title>" (the whole title, or two words of it or more, shown for a yes)',
     test: (t, c) => MARK_FRAMES.some((f) => isNamed(fit(f, t), c)) },
   { action: 'unbook', tool: 'unschedule_block', words: '"take <title> off the calendar", "remove <title> from my calendar" (the whole title, or "the block for <title>"; or two words of it or more, shown for a yes)',

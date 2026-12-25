@@ -254,6 +254,11 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   ({ out, f } = await req('The grant report draft is now due on Tuesday.', [{ calls: [['move_block', { todo: 'Grant report draft' }]] }], { confirm: answer(null) }));
   assert.deepEqual(seen.pop(), ['update_commitment', { id: 'p2x7', due: '2026-12-01' }]);
   assert.deepEqual([out.by, out.reply, out.calls[0].by, asked.length, f.bodies.length], ['code', '"Grant report draft" is now due on Tuesday 1 December.', 'code', 0, 0]);
+  // BROKEN M39: a sentence that only mentions the day goes to the model, and code saves nothing
+  for (const said of ['The grant report draft is not due on Tuesday.', 'Marco thinks the grant report draft is due on Tuesday.', 'Can I finish the grant report draft by Tuesday?', 'Don\'t make the grant report draft due on Tuesday.']) {
+    ({ out, f } = await req(said, [{ content: 'Right.' }], { confirm: answer(null) }));
+    assert.deepEqual([out.by === 'code', f.bodies.length, seen.length], [false, 1, 0], said);
+  }
   // mark done and off the calendar: the same
   ({ out, f } = await req('Mark the budget review as done.', [{ content: 'should not be asked' }]));
   assert.deepEqual([seen.pop(), out.by, f.bodies.length], [['update_commitment', { id: 'k3f9', status: 'done' }], 'code', 0]); assert.match(out.reply, /Budget review/);
