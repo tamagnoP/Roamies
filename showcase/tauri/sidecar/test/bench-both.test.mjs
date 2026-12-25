@@ -219,6 +219,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   for (const q of ['What time?', 'What time, sir?', 'When should I remind you?\nSay a time, or click.', 'For how long?', 'Which day?', 'By when?']) assert.match(q, PIECE, q);
   assert.doesNotMatch('Read this file?', PIECE);
   assert.match('At 5, or for 5 minutes?\nSay "at 5" or "for 5 minutes", or click.', PIECE, 'the bare-number question (set N)');
+  assert.match('At 5, or for 5 minutes, sir?\nSay "at 5" or "for 5 minutes", or click.', PIECE, 'with the form of address, as the page shows it');
   assert.ok(SETS.N[0][1]({ n: 'move_block', a: { todo: 'k3f9', start: '17:00' } }) && !SETS.N[0][1]({ n: 'move_block', a: { todo: 'k3f9', minutes: 5 } }), 'N0: at 5 is 17:00');
   assert.ok(SETS.N[2][1]({ n: 'move_block', a: { todo: 'k3f9', minutes: 5 } }), 'N2: for 5 minutes');
   assert.ok(SETS.M[0][1]({ n: 'remember_commitment', a: { text: 'call the plumber', due: '2026-11-25T17:00:00', kind: 'reminder' } }), 'M0: the plumber at 17:00');
