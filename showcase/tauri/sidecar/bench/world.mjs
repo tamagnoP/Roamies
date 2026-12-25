@@ -4,11 +4,14 @@
 // throwaway home (bench/both.mjs), each line worded as the app's own tool words it (calendar.mjs, notes.mjs,
 // files.mjs, appread.mjs). Nothing is changed and nothing of his is read: every task starts from the same world.
 // A tool the app would refuse (no such to-do, note or file; a block that isn't there) throws the app's own words.
-import { ALREADY_IN, ALREADY_TAGGED, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noTaskLine, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from '../appread.mjs';
+import { ALREADY_IN, ALREADY_TAGGED, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noSuchTask, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from '../appread.mjs';
+import * as APPREAD from '../appread.mjs';
 import { dayFrom, minutesBetween, sameName } from '../calendar.mjs';
 import { dayWords, hm } from '../when.mjs';
 import { nameHas, nameSaid } from '../files.mjs'; // BROKEN M24: names matched as the app matches them
 import { outsideRefusal } from './local/sets.mjs'; // round 5, T4: a note outside Ladoa's folders is refused in the app's words
+
+const noTaskLine = APPREAD.noTaskLine ?? ((title) => noSuchTask(title)); // BROKEN M45; a before commit older than it says what it said (bench/venice-all.sh)
 
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // Wednesday 25 November 2026, 14:05, as in the sets
 export const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();

@@ -95,7 +95,7 @@ import { fileURLToPath } from 'node:url';
 import { ANSWERS, REPLIES, SETS } from './local/sets.mjs';
 import { TIME_FIELDS } from '../modelchanges.mjs';
 import { benchFacts } from './facts.mjs';
-import { ASKS, LEARN, PAIR_SECONDS, PIECE, STOPS, answerOutcome, extras, failed, failureOf, faultLine, judge, judgeClaude, stopLine, tally } from './score.mjs';
+import { ASKS, LEARN, PAIR_SECONDS, PIECE, STOPS, answerOutcome, extras, failed, failureOf, faultLine, judge, judgeClaude, stopLine, tally, wrongLine } from './score.mjs';
 import { FILES, NOTES } from './world.mjs'; // MINI-1 (BROKEN M21): the files and notes every leg's world holds
 import { LOCAL_STALL_MS } from '../watchdog.mjs';
 import { WRITE_TOOLS } from '../checks.mjs';
@@ -329,7 +329,7 @@ function seedSP(sp, set, { friday = false } = {}) {
 // what it meant in the run. Each such row gets codeSaid (the lines said and the replies shown) and codeAsks (the
 // questions in bubbles, each answered no). CODE_SAID=0 skips it.
 /** Each set's reply faults, once code's lines are in (the local and Venice legs). */
-const faultLines = (rows) => { for (const set of NAMES) { const mine = rows.filter((x) => x.set === set); if (mine.length) console.log(`FAULTS ${set}: ${faultLine(mine)}`); } };
+const faultLines = (rows) => { for (const set of NAMES) { const mine = rows.filter((x) => x.set === set); if (mine.length) console.log(`FAULTS ${set}: ${faultLine(mine)}; ${wrongLine(mine)}`); } };
 async function codeSaid(rows) {
   const need = rows.filter((r) => /^(?:meaning:|done:)/.test(String(r.by)));
   if (!need.length || process.env.CODE_SAID === '0') return;
@@ -522,7 +522,7 @@ async function claudeRoute() {
       if (set === 'L') console.log(shapesLine(rows));
       total += S.requests();
       answered.push(...S.ledger());
-      console.log(`SET ${set} claude: ${JSON.stringify(tally(rows.filter((x) => x.set === set)))} of ${SETS[set].length}; extra calls ${extras(rows.filter((x) => x.set === set))}; ${faultLine(rows.filter((x) => x.set === set))}; requests ${S.requests()}; opened ${fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8').trim().split('\n').filter(Boolean).length : 0}${failed(rows.filter((x) => x.set === set)) ? `; failed ${failed(rows.filter((x) => x.set === set))}` : ''}`);
+      console.log(`SET ${set} claude: ${JSON.stringify(tally(rows.filter((x) => x.set === set)))} of ${SETS[set].length}; extra calls ${extras(rows.filter((x) => x.set === set))}; ${faultLine(rows.filter((x) => x.set === set))}; ${wrongLine(rows.filter((x) => x.set === set))}; requests ${S.requests()}; opened ${fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8').trim().split('\n').filter(Boolean).length : 0}${failed(rows.filter((x) => x.set === set)) ? `; failed ${failed(rows.filter((x) => x.set === set))}` : ''}`);
     } finally {
       await S.stop(); await sp.close(); model.close();
     }
@@ -535,5 +535,5 @@ async function claudeRoute() {
 const result = ROUTE === 'claude' ? await claudeRoute() : ROUTE === 'venice' ? await veniceRoute() : await localRoute();
 const file = path.join(OUT, `${ROUTE}${ROUTE === 'claude' && !REAL ? '-dry' : ''}-${NAMES.join('')}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
 fs.writeFileSync(file, JSON.stringify(result, null, 2));
-console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}; ${faultLine(result.rows)}${failed(result.rows) ? `; failed ${failed(result.rows)}` : ''}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped: ${result.stopped}` : ''}` : ''}; ${modelLine({ model: result.model, from: result.modelFrom })}  → ${file}`);
+console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}; ${faultLine(result.rows)}; ${wrongLine(result.rows)}${failed(result.rows) ? `; failed ${failed(result.rows)}` : ''}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped: ${result.stopped}` : ''}` : ''}; ${modelLine({ model: result.model, from: result.modelFrom })}  → ${file}`);
 process.exit(0);

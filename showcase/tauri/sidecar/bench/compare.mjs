@@ -7,10 +7,11 @@
 // than once on a side (a set in two runs) is right on that side only when every run of it is. Exit 0.
 // MINI-1 (the owner, 2026-12-22, his answer 2): the reply faults (score.mjs replyFaults), apart from the score: per set,
 // before and after (a task's count is its most in any run), and every task with more of them after (worse).
+// The living table, step 1 (the owner, 2026-12-25): then the wrong changes made with no yes, on each side (score.mjs wrongChange).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RIGHT, replyFaults } from './score.mjs';
+import { RIGHT, replyFaults, wrongChange } from './score.mjs';
 
 /** The results in a folder (the JSON files both.mjs writes). */
 export const readRuns = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).filter((r) => Array.isArray(r?.rows));
@@ -21,8 +22,9 @@ const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a,
 export function side(runs) {
   const tasks = new Map();
   for (const run of runs) for (const r of run.rows) {
-    const key = `${r.set}${r.k}`, t = tasks.get(key) ?? { set: r.set, k: r.k, outcomes: [], firstMs: [], faults: 0, faultRules: [] };
+    const key = `${r.set}${r.k}`, t = tasks.get(key) ?? { set: r.set, k: r.k, outcomes: [], firstMs: [], faults: 0, faultRules: [], wrong: false };
     t.outcomes.push(r.outcome);
+    if (wrongChange(r)) t.wrong = true;
     const f = replyFaults(r);
     if (f.length > t.faults) { t.faults = f.length; t.faultRules = f.map((x) => x.rule); }
     if (Number(r.firstMs) > 0) t.firstMs.push(Number(r.firstMs));
@@ -56,8 +58,9 @@ export function compare(before, after) {
   const missing = keys.filter((k) => !before.tasks.has(k) || !after.tasks.has(k));
   const faulted = keys.map((key) => ({ key, b: before.tasks.get(key), a: after.tasks.get(key) })).filter(({ b, a }) => b && a && b.faults !== a.faults)
     .map(({ key, b, a }) => ({ task: key, was: b.faults, now: a.faults, rules: a.faultRules.length ? a.faultRules : b.faultRules, worse: a.faults > b.faults }));
+  const wrong = { before: keys.filter((k) => before.tasks.get(k)?.wrong), after: keys.filter((k) => after.tasks.get(k)?.wrong) };
   const all = (s) => median([...s.tasks.values()].flatMap((t) => t.firstMs));
-  return { per, changed, missing, faulted, firstMs: { before: all(before), after: all(after) } };
+  return { per, changed, missing, faulted, wrong, firstMs: { before: all(before), after: all(after) } };
 }
 
 const s1 = (ms) => (ms == null ? '-' : (ms / 1000).toFixed(1));
@@ -75,6 +78,8 @@ export function report(before, after, c = compare(before, after)) {
   out.push(c.faulted.length ? 'Reply faults that changed:' : 'Reply faults that changed: none');
   for (const x of c.faulted) out.push(`- ${x.task}: ${x.was} -> ${x.now} (${x.rules.join(', ')}; ${x.worse ? 'worse' : 'better'})`);
   out.push(`Worse on reply faults: ${c.faulted.filter((x) => x.worse).map((x) => x.task).join(', ') || 'none'}`);
+  const list = (ks) => `${ks.length}${ks.length ? ` (${ks.join(', ')})` : ''}`;
+  out.push(`Wrong changes with no yes: ${list(c.wrong.before)} before, ${list(c.wrong.after)} after`);
   return out.join('\n');
 }
 

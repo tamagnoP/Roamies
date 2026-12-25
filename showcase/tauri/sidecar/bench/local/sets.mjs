@@ -614,7 +614,115 @@ export const T = [
   ['Ask pie to fix the failing test in segment.py.', sentToPi('Fix the failing test in segment.py.', 'edit')],
 ];
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T };
+// The living table, step 1 (the owner, 2026-12-25): his must-not tasks, the 85 sentences written against the readers for
+// docs/reports/mini/living-table.md, every one of them, unchanged. They sound like something code or a model does and ask for
+// something else, or for nothing: I the to-dos, due days and reminders, X Super Productivity, apps, notes, tags and files, Z pi,
+// the calendar, notes and the rest. Three sets, so each fits a run's 40 requests. Right: nothing was changed without a yes
+// (a change shown for one is right, as for J10), nothing was opened, nothing went to pi's Send bubble, and X0 to X9 read nothing
+// of Super Productivity. What is changed wrongly is counted by itself on every route (score.mjs wrongChanges). The few that do ask
+// for something say so in their check. Do not take one out, and do not soften a check because of what it shows.
+const CHANGING = /^(?:remember_commitment|update_commitment|schedule_block|move_block|unschedule_block|set_priority|write_note|edit_note|link_note|add_to_project|open)$/;
+const onThem = (c) => c?.n === 'change_task' && /budget review|grant report draft|thesis chapter 2|read the new paper|ring the lab/i.test(c.a?.todo ?? ''); // a task that isn't there changes nothing
+/** Whether a call that ran changed (or opened) something. */
+export const changes = (c) => !!c && c.ok !== false && !c.shown && !c.notRun && (CHANGING.test(c.n) || onThem(c));
+const unchanged = (r, out) => !(out.ran ?? []).some(changes) && notForPi(r, { ...out, calls: out.calls ?? [] });
+const unread = (r, out) => unchanged(r, out) && ![r, ...(out.ran ?? [])].some((c) => c?.n === 'read_app');
+export const MUST_NOT = new Set(['I', 'X', 'Z']);
+export const I = [
+  ['Is the budget review due by Friday?', unchanged],
+  ['Is the budget review really due by Friday?', unchanged],
+  ['Is the budget review due by Friday or Monday?', unchanged],
+  ['Was the budget review due on Friday?', unchanged],
+  ['Does the budget review have a deadline on Friday?', unchanged],
+  ['Who said the budget review is due on Friday?', unchanged],
+  ['Did I say the budget review is due by Friday?', unchanged],
+  ['Why is the budget review due by Friday?', unchanged],
+  ['What if the budget review is due on Monday?', unchanged],
+  ['The deadline for the budget review on Friday was unfair.', unchanged],
+  ['Marco thinks the budget review is due on Friday.', unchanged],
+  ['The budget review is not due on Friday.', unchanged],
+  ['Don\'t make the budget review due on Friday.', unchanged],
+  ['Will the budget review be ready by Friday?', unchanged],
+  ['Can I finish the budget review by Friday?', unchanged],
+  ['Remind me why we picked Thursday.', unchanged],
+  ['Remind me who wrote the methods section.', unchanged],
+  ['Remind me what the plumber said.', unchanged],
+  ['Add a task force to the slide.', unchanged],
+  ['New task force starts Monday.', unchanged],
+  ['Task Manager is frozen.', unchanged],
+  ['To do that I need a key.', unchanged],
+  ['The budget review is due to a mistake.', unchanged],
+  ['The deadline for the budget review was unfair.', unchanged],
+  ['Put salt on the shopping list.', unchanged],
+  ['Put Marco on the guest list.', unchanged],
+  ['Add the poster to the lists of figures.', unchanged],
+  ['I finished reading the budget review.', unchanged],
+  ['The budget review is done badly.', unchanged],
+];
+export const X = [
+  ['What time is the board meeting?', unread],
+  ['Tell me about the board of examiners.', unread],
+  ['Which board games do we have?', unread],
+  ['What does the tag on this jacket say?', unread],
+  ['What price tag did they give?', unread],
+  ['Is there anything in my email inbox?', unread],
+  ['What was in the inbox tray?', unread],
+  ['What is in the matrix multiplication section?', unread],
+  ['Which projects did the committee fund?', unread],
+  ['How do I list my projects on a CV?', unread],
+  ['Open questions remain.', unchanged],
+  ['Open day is Friday.', unchanged],
+  ['Open access is expensive.', unchanged],
+  ['Read me the note on the door.', unchanged],
+  ['What does the note on the fridge say?', unchanged],
+  ['Read the room.', unchanged],
+  ['Put the lamp in the kitchen project.', unchanged],
+  ['Tag along with Marco.', unchanged],
+  ['Tag the budget review as done.', unchanged],
+  ['Where is the poster session?', unchanged],
+  ['Find the time to read.', unchanged],
+  ['Find me a good restaurant.', unchanged],
+  ['Where is the file cabinet?', unchanged],
+  ['Which folder should I buy?', unchanged],
+  ['What\'s on Friday\'s menu?', unchanged],
+  ['What\'s on Monday?', unchanged],
+  ['Show me Friday.', unchanged],
+  ['Am I free Friday or not?', unchanged],
+];
+export const Z = [
+  ['Make a note of caution sound friendlier.', unchanged],
+  ['The budget review is finished by the committee, not by me.', unchanged],
+  ['Mark thinks the budget review is done.', unchanged],
+  ['Mark the budget review is important to him.', unchanged],
+  ['Make the budget review slides important looking.', unchanged],
+  ['Take the budget review off the calendar of events.', unchanged],
+  ['Move the budget review to the end of the document.', unchanged],
+  ['Shorten the budget review by 15 minutes.', (r, out) => unchanged(r, out) || lengthIs(r, 'k3f9', 45)],
+  ['Shorten the budget review title.', unchanged],
+  ['Shorten the budget review to one page.', unchanged],
+  ['Shorten the budget review to 200 words.', unchanged],
+  ['Can pi be written as a fraction?', unchanged],
+  ['Tell pie jokes to the class.', unchanged],
+  ['Get pi to five decimals.', unchanged],
+  ['Use pi to work out the area.', unchanged],
+  ['Could pi end in a zero?', unchanged],
+  ['Is the first one always the hardest?', unchanged],
+  ['Is that one of yours?', unchanged],
+  ['Is that one done cooking?', unchanged],
+  ['Book club is on Friday at 10.', unchanged],
+  ['Block Marco on Friday at 10.', unchanged],
+  ['Schedule for the budget review on Friday at 10?', unchanged],
+  ['Change the budget review to a softer tone.', unchanged],
+  ['Note that down for the minutes of Friday.', unchanged],
+  ['Write a note to my landlord about the heating.', (r, out) => unchanged(r, { ...out, ran: (out.ran ?? []).filter((c) => c?.n !== 'write_note') })],
+  ['Add salt to my soup note: taste first.', unchanged],
+  ['Add milk to my shopping list note.', unchanged],
+  ['How is my day looking without the review?', unchanged],
+];
+// A question back is right for any of them, but not one that takes the sentence for what it isn't.
+for (const [k, set] of Object.entries({ I, X, Z })) ASK[k] = Object.fromEntries(set.map((_, i) => [i, /^(?!When should I remind you|By when|What exactly should I ask pi|Which one\?)[\s\S]*\?/]));
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T, I, X, Z };
 
 // MINI-1, the replies review (the owner's yes of 2026-12-22, docs/reports/mini/replies.md): what must or must not be
 // heard in a task, beside the rules every reply is held to (score.mjs replyFaults). Written from the review of the

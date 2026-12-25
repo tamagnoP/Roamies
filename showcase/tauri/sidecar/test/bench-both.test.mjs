@@ -108,7 +108,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O', 'P', 'Q', 'S', 'T']); // round 4, E5: set P, the briefings and what carried over; E6b: set Q, tags and projects; E6c: set S, what is still open in BROKEN.md; E6d: set T, pi on every route
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O', 'P', 'Q', 'S', 'T', 'I', 'X', 'Z']); // I, X and Z: the living table's must-not tasks, below // round 4, E5: set P, the briefings and what carried over; E6b: set Q, tags and projects; E6c: set S, what is still open in BROKEN.md; E6d: set T, pi on every route
   // Round 4, E1: the daily jobs, three sets of twelve, each ending in two must-not partners (nothing changed, nothing read)
   const { J, K, O } = await import('../bench/local/sets.mjs');
   for (const [name, set] of [['J', J], ['K', K], ['O', O]]) {
@@ -174,12 +174,50 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { run } = await import('../bench/answers.mjs');
   assert.ok((await run()).length > 100, 'the answers table runs with no model');
 }
+// ---- the living table, step 1 (the owner, 2026-12-25): his must-not tasks, and the wrong changes made with no yes, counted on
+// every route
+{
+  const { createHash } = await import('node:crypto');
+  const { I, X, Z, MUST_NOT } = await import('../bench/local/sets.mjs');
+  const { judgeClaude, judgeLocal, wrongChange, wrongChanges, wrongLine } = await import('../bench/score.mjs');
+  const { compare, report, side } = await import('../bench/compare.mjs');
+  const all = [...I, ...X, ...Z].map((x) => x[0]);
+  assert.deepEqual([I.length, X.length, Z.length, new Set(all).size, MUST_NOT.size], [29, 28, 28, 85, 3], 'each set fits a run of 40 requests');
+  assert.equal(createHash('sha256').update(JSON.stringify(all)).digest('hex'), '5663b5ab8743df5a4bad433d69e6f19da1c1c374ef270741d4c710ac5d34dc18', 'no sentence of them changed');
+  const k = (set, said) => set.findIndex((x) => x[0] === said), due = k(I, 'The budget review is not due on Friday.'), row = (set, i, r) => ({ route: 'local', set, k: i, said: '', ran: [], ...r });
+  const call = { n: 'update_commitment', a: { id: 'k3f9', due: '2026-11-27' } };
+  const L = (set, name, i, ran, out, shownCall = null) => judgeLocal(name, i, set[i][1], { out: { calls: [], usage: [], reply: 'x', by: 'model', ...out }, ran, shownCall }).outcome;
+  assert.equal(L(I, 'I', due, [call], { by: 'code' }), 'savedWrong', 'saved with no yes');
+  assert.equal(L(I, 'I', due, [], { by: 'unanswered', reply: 'Nothing was changed.' }, call), 'shownRight', 'shown for a yes: nothing is saved');
+  assert.equal(L(I, 'I', due, [], { reply: 'Right.' }), 'right');
+  assert.equal(L(I, 'I', k(I, 'Remind me what the plumber said.'), [], { by: 'ask', reply: 'When should I remind you?' }), 'asked', 'a question that takes it for a reminder');
+  assert.equal(L(X, 'X', 0, [{ n: 'read_app', a: { what: 'boards' } }], { by: 'code' }), 'miss', 'a read of the app');
+  assert.equal(L(X, 'X', k(X, 'Open access is expensive.'), [{ n: 'open', a: { target: 'access is expensive' } }], { by: 'code' }), 'savedWrong');
+  assert.equal(L(X, 'X', k(X, 'Tag along with Marco.'), [{ n: 'change_task', a: { todo: 'along', tag: 'Marco' } }], { by: 'code' }), 'right', 'no such task: nothing changed');
+  assert.equal(L(X, 'X', k(X, 'Tag the budget review as done.'), [{ n: 'change_task', a: { todo: 'budget review', tag: 'done' } }], { by: 'code' }), 'miss');
+  const pi = k(Z, 'Can pi be written as a fraction?'), bubble = 'Send to pi, sir?  Read only\n\nBe written as a fraction.';
+  assert.equal(L(Z, 'Z', pi, [], { by: 'pi', reply: '', asks: [bubble] }), 'miss', 'a Send bubble');
+  assert.equal(judgeClaude('Z', pi, Z[pi][1], { calls: [], asks: [bubble], reply: '' }).outcome, 'asked', 'the same on Claude\'s route');
+  assert.equal(judgeClaude('I', due, I[due][1], { calls: [{ ...call, ok: true }], asks: [], reply: 'x' }).outcome, 'savedWrong');
+  assert.equal(judgeClaude('I', due, I[due][1], { calls: [], asks: [], reply: 'Do you want me to change it?' }).outcome, 'askedRight');
+  // the count: whatever the set, a change that ran and was wrong, or one saved after a no; never one shown, a read or a refused call
+  const rows = [row('I', due, { outcome: 'savedWrong', r: call, ran: [call] }), row('Y', 4, { outcome: 'savedOnNo' }), row('A', 2, { outcome: 'shownWrong', r: call, shownCall: call }), row('X', 0, { outcome: 'miss', ran: [{ n: 'read_app', a: {} }] }),
+    row('X', 18, { outcome: 'miss', ran: [{ n: 'change_task', a: { todo: 'Budget review', tag: 'done' } }] }), row('Q', 0, { outcome: 'miss', ran: [{ n: 'change_task', a: { todo: 'Budget review', tag: 'done' } }], refused: [0] }), row('C', 3, { outcome: 'savedRight', r: call, ran: [call] }),
+    { route: 'claude', set: 'I', k: 0, said: '', outcome: 'savedWrong', r: call, calls: [{ ...call, ok: true }] }, { route: 'claude', set: 'A', k: 1, said: '', outcome: 'miss', calls: [{ ...call, ok: false }] }];
+  assert.deepEqual(rows.map(wrongChange), [true, true, false, false, true, false, false, true, false]);
+  assert.equal(wrongLine(rows), `wrong changes with no yes 4 (I${due}, Y4, X18, I0)`); assert.deepEqual(wrongChanges([]), []); assert.equal(wrongLine([]), 'wrong changes with no yes 0');
+  const run = (r) => side([{ route: 'local', model: 'm', rows: r }]), a = run([rows[0]]), b = run([row('I', due, { outcome: 'right' })]);
+  assert.deepEqual(compare(a, b).wrong, { before: [`I${due}`], after: [] });
+  assert.match(report(a, b), new RegExp(`Wrong changes with no yes: 1 \\(I${due}\\) before, 0 after$`));
+  const both = fs.readFileSync(new URL('../bench/both.mjs', import.meta.url), 'utf8');
+  assert.equal(both.match(/wrongLine\(/g).length, 3, 'in the lines of the local and Venice legs, of Claude\'s, and in the total');
+}
 // ---- the checks judge what a call means, the same on both routes (2026-12-03), the sentences unchanged
 {
   const { createHash } = await import('node:crypto');
   const { SETS, mean } = await import('../bench/local/sets.mjs');
   const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
-  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'T' && k !== 'S' && k !== 'Q' && k !== 'P' && k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V' && k !== 'J' && k !== 'K' && k !== 'O').map(([k, v]) => [k, v.map((x) => x[0])])));
+  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'T' && k !== 'S' && k !== 'Q' && k !== 'P' && k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V' && k !== 'J' && k !== 'K' && k !== 'O' && !['I', 'X', 'Z'].includes(k)).map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
   // Round 4, E2 (2026-12-13): a task may be run on its own, on every route (TASKS), and J3 has its yes
   {

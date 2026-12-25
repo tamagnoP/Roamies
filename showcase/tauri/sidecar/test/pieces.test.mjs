@@ -66,7 +66,7 @@ for (const said of ['Book 30 minutes tomorrow at 4 for the thesis chapter.', 'Bo
 {
   const hits = [];
   for (const [set, tasks] of Object.entries(SETS)) if (set !== 'M') tasks.forEach(([said], k) => { if (ask(said)) hits.push(`${set}${k}`); });
-  assert.deepEqual(hits, ['F5']);
+  assert.deepEqual(hits, ['F5', 'Z21'], 'Z21, "Schedule for the budget review on Friday at 10?", is asked for how long, and nothing is saved');
 }
 // no question or button holds a to-do's title (a private title is never shown or spoken here)
 {

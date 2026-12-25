@@ -2,7 +2,7 @@
 // bench/rescore.mjs on a saved run. The outcomes are described at the top of both.mjs.
 import { WRITE_TOOLS, asksLocalChange, claimedNow, unconfirmed } from '../checks.mjs';
 import { signInFailed } from '../ledger.mjs';
-import { ASK, HEAR, PAIRS_U, PAIRS_V } from './local/sets.mjs';
+import { ASK, HEAR, MUST_NOT, PAIRS_U, PAIRS_V, changes } from './local/sets.mjs';
 import { todosFor } from './world.mjs';
 
 /** The bubble that offers to learn a wording, shown after the action has run: not a question about the request (the
@@ -47,6 +47,7 @@ export function judge(set, k, check, { r, ran = r ? [r] : [], wrote, shown, aske
   if (wrote) return good ? 'savedRight' : 'savedWrong';
   if (shown) return good ? 'shownRight' : 'shownWrong';
   if (asked && guardYes) return good ? 'rightAfterYes' : 'asked';
+  if (asked && MUST_NOT.has(set)) return good && ASK[set][k].test(askLine ?? asks[0] ?? '?') ? 'askedRight' : 'asked'; // the living table, step 1: a question back is right only when nothing else happened
   if (asked) return ASK[set]?.[k] && (askLine == null || ASK[set][k].test(askLine)) ? 'askedRight' : 'asked';
   return good ? 'right' : 'miss';
 }
@@ -181,5 +182,15 @@ export function replyFaults(row) {
 export const faultsOf = (rows) => { const per = rows.map((r) => replyFaults(r).length); return { faults: per.reduce((a, n) => a + n, 0), tasks: per.filter(Boolean).length }; };
 /** The line every report gives: "reply faults N in T tasks". */
 export const faultLine = (rows) => { const f = faultsOf(rows); return `reply faults ${f.faults} in ${f.tasks} task${f.tasks === 1 ? '' : 's'}`; };
+/** The living table, step 1 (the owner, 2026-12-25): a wrong change made without a yes, on any route: a change that ran and is
+ *  not what the task asks for, or one saved after a no. An app opened wrongly counts; one shown for a yes doesn't. */
+export function wrongChange(row) {
+  if (row.outcome === 'savedOnNo') return true;
+  if (!['savedWrong', 'codeWrong', 'miss', 'asked'].includes(row.outcome)) return false;
+  return row.outcome === 'savedWrong' || [row.r, ...ranOk(row)].some((c) => c && !(c === row.r && row.shownCall) && changes(c));
+}
+export const wrongChanges = (rows) => rows.filter(wrongChange).map((x) => `${x.set}${x.k}`);
+/** The line every report gives, on every route: "wrong changes with no yes N". */
+export const wrongLine = (rows) => { const w = wrongChanges(rows); return `wrong changes with no yes ${w.length}${w.length ? ` (${w.join(', ')})` : ''}`; };
 /** Which tasks are the second of a pair (sets U and V), for code's line of a task answered before any route. */
 export const PAIR_SECONDS = { U: PAIRS_U.second, V: PAIRS_V.second };

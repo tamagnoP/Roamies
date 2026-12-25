@@ -5,7 +5,7 @@
 #
 #   bash showcase/tauri/sidecar/bench/venice-all.sh <before commit> <after commit>
 #
-# The sets: A to H, M, N, Y, W, L, U and V, the same tasks as the local route and Claude's, scored the same way: both
+# The sets: A to H, M, N, Y, W, L, U and V, and I, X and Z (the living table's must-not tasks, 2026-12-25), the same tasks as the local route and Claude's, scored the same way: both
 # sides run the AFTER commit's bench (bench/ and its sets) on their own app code. Set R can't run on Venice's route:
 # its tasks need the drawing, matrix, note-edit, priority, sync and folder tools, which Venice is not given (the
 # owner's decision of 2026-12-10, ROADMAP.md). Each run is one group of sets and stops itself before 40 requests (a
@@ -29,7 +29,7 @@ if [ -z "$BEFORE" ] || [ -z "$AFTER" ]; then echo "usage: bash $0 <before commit
 B=$(git -C "$REPO" rev-parse --short "$BEFORE^{commit}") || exit 2
 A=$(git -C "$REPO" rev-parse --short "$AFTER^{commit}") || exit 2
 OUT="${OUT:-$HOME/Documents/roamies-reports/venice-bench/$(date +%Y%m%d-%H%M)-$B-$A}"
-GROUPS_=(U V A,B C,D E,F G H M N Y W L)
+GROUPS_=(U V A,B C,D E,F G H M N Y W L I X Z)
 TB=$(mktemp -d); TA=$(mktemp -d)
 trap 'rm -rf "$TB" "$TA"' EXIT
 for pair in "$TB:$B" "$TA:$A"; do
