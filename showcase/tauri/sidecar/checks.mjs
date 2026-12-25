@@ -610,7 +610,6 @@ const MATRIX_FRAMES = [
   String.raw`(?:what does|how does|how's|hows|how is) ${MATRIX_THING} look(?: like)?(?: now| today)?`,
   String.raw`(?:what does|what's|whats|what is) ${MATRIX_THING} (?:look like|say)(?: now| today)?`,
   String.raw`how many (?:to dos|todos|tasks) (?:are )?(?:there )?in each (?:quadrant|box)(?: of ${MATRIX_THING})?`,
-  String.raw`${MATRIX_THING}`,
 ].map(frame);
 /** Feature 14: the file a request to read names, when the whole sentence is "read <file>" (polite words and the
  *  persona's name aside): a name with an extension ("segment.py", "segment dot py", "notes/plan.md"), or a name
@@ -676,26 +675,31 @@ export function partIn(said, items = []) {
 // Round 4, E3 (the owner, 2026-12-13): what is kept in Super Productivity, asked for in his own words. Code reads it
 // from the app on every route; nothing is ever answered from a screenshot. A project is named only when his sentence
 // says "project", so his project folders (pi's) are never meant.
-const APP_ASKS = /\b(?:what|whats|which|show|read|tell|list|how many|how (?:do|are|is|does|did|will|would)|hows|anything|is there|have i got|do i have|give)\b/;
-const APP_FRAMES = [
-  // round 4, E3 (the owner, 2026-12-14): the matrix is one of the app's reads now, from its own two tags
-  { what: 'matrix', re: new RegExp(MATRIX_FRAMES.map((f) => f.source).join('|'), 'i') },
-  { what: 'inbox', re: /\binbox\b/ },
-  { what: 'boards', re: /\b(?:kanban|board|boards)\b/ },
-  { what: 'tags', re: /\btags?\b/ },
-  { what: 'projects', re: /\bprojects\b/ },
-  { what: 'project', re: /\b(?:in|on|of|for) (?:my|the) ([\p{L}\p{N}'’-]+(?: [\p{L}\p{N}'’-]+)?) project\b/u, named: true },
-];
+// BROKEN M41 (the living table, step 1): the whole sentence, every word of it. "Board", "tag", "inbox" or "projects" somewhere
+// in a question ("What time is the board meeting?") is no read of the app: the model's.
+const APP_FRAMES = (() => {
+  const show = '(?:show me|show|list|read me|read out|read|tell me|give me)', things = '(?:tasks|to dos|todos|things|items)', state = '(?: still)?(?: left| new| open| waiting| else)?', end = '(?: (?:in super productivity|now|right now|today|at the moment))*';
+  const inside = `(?:${show} )?(?:what(?:'s|s| is| do i have| have i got)${state}|(?:is there |have i got |do i have )?anything${state}|(?:what|which|how many)(?: open)? ${things}(?: are there| are| do i have| have i got)?${state}|${show}(?: all)?(?: the| my)?(?: open)? ${things}${state})`;
+  const own = (nouns) => [`(?:what|which|how many) ${nouns} (?:do i have|do i use|have i got|am i using|are there)`, `(?:what|which) are my ${nouns}`, `${show}(?: all)? (?:my|the) ${nouns}`, `(?:${show} )?(?:what|which) ${nouns} i (?:have|use)`, `(?:do i have|have i got) any ${nouns}`];
+  const of = (what, bodies) => bodies.map((b) => ({ what, re: frame(`(?:${b})${end}`) }));
+  return [
+    // round 4, E3 (the owner, 2026-12-14): the matrix is one of the app's reads now, from its own two tags
+    ...MATRIX_FRAMES.map((re) => ({ what: 'matrix', re })),
+    ...of('inbox', [`${inside} in (?:my |the )?(?:super productivity )?inbox`, `${show} (?:my|the) (?:super productivity )?inbox`]),
+    ...of('boards', [`${inside} on (?:my (?:super productivity )?(?:kanban )?|the (?:super productivity )?kanban )boards?`, `${show} (?:my|the) (?:super productivity )?kanban board`, ...own('(?:kanban )?boards')]),
+    ...of('tags', [...own('tags'), '(?:what|which) tags are on (?:my|the) (?:tasks|to dos|todos)', '(?:what|which) tags do my (?:tasks|to dos|todos) have']),
+    ...of('projects', own('projects')),
+    ...of('project', [`${inside} (?:in|on|of|for) (?:my|the) (?<name>[\\p{L}\\p{N}'’-]+(?: [\\p{L}\\p{N}'’-]+)?) project`]),
+  ];
+})();
 /** His sentence asks for something kept in Super Productivity. → { what, name } or null. */
 export function appAsked(t) {
-  if (!APP_ASKS.test(t)) return null;
-  if (/^(?:please\s+)?(?:don't|do not|dont|never)\b/.test(t)) return null; // round 4, E6b: a refusal asks for nothing, not even a read
   if (/\b(?:file|files|folder|note|notes)\b/.test(t)) return null; // his files and his vault are not the app
   for (const f of APP_FRAMES) {
     const m = f.re.exec(t);
     if (!m) continue;
-    if (f.named && !/\b(?:task|tasks|to ?dos?|left|open|due|in it)\b/.test(t) && !/super productivity/.test(t)) return null;
-    return { what: f.what, name: f.named ? m[1] : '' };
+    if (f.what === 'project' && !/\b(?:task|tasks|to ?dos?|left|open)\b/.test(t) && !/super productivity/.test(t)) return null; // his project folder may be meant
+    return { what: f.what, name: m.groups?.name ?? '' };
   }
   return null;
 }

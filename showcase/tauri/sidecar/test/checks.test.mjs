@@ -613,6 +613,22 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
     ['Create a to-do called ethics form.', 'Ethics form'], ['Add a to-do for the ethics form.', 'Ethics form'], ['New task to order antibodies.', 'Order antibodies'], ['New task for Friday: order antibodies.', 'Order antibodies'], ['Add a to-do that says water the plants.', 'Water the plants']]) assert.equal(todoByCode(said, o)?.text, text, said);
 }
 
+// ---- BROKEN M41 (the living table, step 1): Super Productivity is read only for a sentence about its own inbox, boards, tags
+// and projects, every word of it accounted for
+{
+  const A = (said) => { const d = decideAction(said, { items: [], now: NOW, name: 'Jarvis' }); return d?.action === 'app' ? `${d.what}${d.name ? `:${d.name}` : ''}` : null; };
+  for (const said of ['What time is the board meeting?', 'Tell me about the board of examiners.', 'Which board games do we have?', 'What is on the board?', 'What is a kanban board?', 'What does the tag on this jacket say?', 'What price tag did they give?',
+    'What are tags good for?', 'What are tags?', 'Is there anything in my email inbox?', 'What was in the inbox tray?', 'What is an inbox?', 'What is my inbox?', 'Tell me why my inbox is full.', 'Which projects did the committee fund?', 'How do I list my projects on a CV?',
+    'What are projects?', 'Tell me about the projects at the institute.', 'What did Marco say about my projects?', 'What is left to say about the thesis project?', 'What tasks did Marco do in the thesis project?', 'What tags does Marco use?', 'Show me the board members.',
+    'How do the tags work?', 'What is not in my inbox?', 'The matrix.', 'My matrix']) assert.equal(A(said), null, said);
+  for (const [said, want] of [['What is in my inbox?', 'inbox'], ['What\'s in the inbox?', 'inbox'], ['What do I have in my inbox today?', 'inbox'], ['Is there anything new in my inbox?', 'inbox'], ['Anything in the inbox?', 'inbox'], ['How many tasks are in my inbox?', 'inbox'],
+    ['Show me my inbox, please.', 'inbox'], ['Read me what is in my inbox.', 'inbox'], ['Jarvis, what is left in my Super Productivity inbox?', 'inbox'], ['What is on my kanban board?', 'boards'], ['Show me my boards in Super Productivity.', 'boards'], ['Which boards do I have?', 'boards'],
+    ['What tags do I use in Super Productivity?', 'tags'], ['Which tags are on my tasks?', 'tags'], ['What tags are there in Super Productivity?', 'tags'], ['List my tags.', 'tags'], ['How many tags do I have?', 'tags'],
+    ['Which projects do I have?', 'projects'], ['What are my projects?', 'projects'], ['Tell me my projects.', 'projects'], ['Can you show me my projects in Super Productivity?', 'projects'], ['How many projects have I got?', 'projects'],
+    ['What tasks are in my thesis project?', 'project:thesis'], ['What is left in my thesis project?', 'project:thesis'], ['How many to-dos are left in my reading group project?', 'project:reading group'], ['Is there anything left in the thesis project today?', 'project:thesis'],
+    ['What is in my thesis project in Super Productivity?', 'project:thesis'], ['Show me the open tasks in my thesis project.', 'project:thesis']]) assert.equal(A(said), want, said);
+}
+
 console.log('checks tests passed');
 
 // ---- Round 4, E4 (the owner, 2026-12-14): the three note actions, decided by code so they work on every route
