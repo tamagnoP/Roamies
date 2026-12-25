@@ -18,7 +18,7 @@
 //     on, the local model answers, as it does for Claude.
 import { plainNum } from './answers.mjs';
 import { SMALL_WORDS, afterSmall, phraseWords, saidAlone } from './phrases.mjs';
-import { piAsked } from './piframe.mjs'; // round 4, E6d: the hand-off to pi, found by code on every route
+import { piAsked, pisNumber } from './piframe.mjs'; // round 4, E6d: the hand-off to pi, found by code on every route
 
 export const PRIVATE_PHRASES = ['keep this private', 'keep it private', 'this is private', 'private mode', 'go private', 'private mode on', 'privately'];
 export const BACK_PHRASES = ['back to claude', 'go back to claude', 'private mode off', 'end private mode', 'stop private mode', 'leave private mode'];
@@ -70,14 +70,14 @@ const CANT = [
 /** The code-worded refusal for an ask the local model can't do, or ''. A hand-off to pi is not one of them any more
  *  (round 4, E6d): code makes the hand-off itself, the same on every route. */
 export function cantLocally(text) {
-  if (piAsked(text)) return '';
+  if (piAsked(text) || pisNumber(text)) return ''; // BROKEN 36: the number is the model's
   const t = ` ${words(text)} `;
   for (const [re, what] of CANT) if (re.test(t)) return what === 'pi' ? PI_ELSEWHERE.local : `That needs Claude: ${what} can't be done with the local model. Nothing was sent.`;
   return '';
 }
 /** The same, on Venice's route (it has the local route's tools only). */
 export function cantOnVenice(text) {
-  if (piAsked(text)) return '';
+  if (piAsked(text) || pisNumber(text)) return ''; // BROKEN 36: the number is the model's
   const t = ` ${words(text)} `;
   for (const [re, what] of CANT) if (re.test(t)) return what === 'pi' ? PI_ELSEWHERE.venice : `That needs Claude: ${what} can't be done with Venice. Nothing was sent.`;
   return '';

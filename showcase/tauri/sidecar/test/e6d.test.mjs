@@ -70,6 +70,16 @@ for (const [said, prompt] of [
   ['Hand this to pie: the loader drops the last row.', 'The loader drops the last row.'],
 ]) assert.equal(piAsked(said)?.prompt, prompt, said);
 
+// ---- BROKEN 36 (the living table, step 1, 2026-12-25): a question about the number is no hand-off, asks nothing and gets no
+// line about the program pi: the model answers it
+for (const said of ['Can pi be irrational?', 'Can pi be written as a fraction?', 'Can pi be exact?', 'Could pi end in a zero?', 'Would pi equal 22 over 7?', 'Will pi ever repeat?', 'Get pi to five decimals.', 'Get pi to 5 decimal places.', 'Use pi to work out the area.', 'Use pi to find the circumference of the circle.', 'Can pi go on forever?']) {
+  assert.equal(piAsked(said), null, said);
+  assert.equal(cantLocally(said), '', said); assert.equal(cantOnVenice(said), '', said);
+}
+for (const [said, prompt] of [['Can pi look at the digits function?', 'Look at the digits function.'], ['Ask pi to be careful with the loader.', 'Be careful with the loader.'], ['Use pi to round the decimals in table.py.', 'Round the decimals in table.py.'], ['Ask pi to work out the area of the masks.', 'Work out the area of the masks.'],
+  ['Get pi to run the tests again.', 'Run the tests again.'], ['Can pi figure out why the build is slow?', 'Figure out why the build is slow.'], ['Use pi to check the build script.', 'Check the build script.']]) assert.equal(piAsked(said)?.prompt, prompt, said);
+assert.equal(piAsked('Can pi do that?')?.ask, PI_VAGUE_ASK, 'a hand-off that names nothing is still asked about');
+
 // ---- the routes: a hand-off is no longer refused anywhere, and pi talk that is not one still gets its line
 for (const said of ['Ask pi to fix the failing test in segment.py.', 'Have pi look at the build.', 'Can pi look at the build?']) {
   assert.equal(cantLocally(said), '', said);

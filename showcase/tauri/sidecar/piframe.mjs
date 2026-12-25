@@ -40,6 +40,18 @@ const FRAMES = [
 // What names nothing at all: a bare pronoun, with or without a verb in front of it.
 const VAGUE = /^(?:(?:do|look at|sort(?: out)?|deal with|handle|fix|check|take care of|take a look at|have a look at|see to|sort)\s+)?(?:it|that|this|them|those|the same|the lot|the thing)(?:\s+(?:out|over|up))?[.!?]*$/i;
 
+// BROKEN 36 (the living table, step 1): pi the number. Said in "can / could / will / would / should pi …", "use pi to …" or "get
+// pi to …" ("ask pi" and "tell pi" are always the program), with nothing about code in it: what a number is or does ("be
+// irrational", "end in a zero"), so many decimals, or a circle's words.
+const NUMBER_FRAME = new RegExp(`^${POLITE}(?:(?:can|could|will|would|should)\\s+pi|(?:use|get)\\s+pi\\s+to)\\s+(.+)$`, 'i');
+const CODE_WORD = /\.[a-z]{1,4}\b|\b(?:code|script|function|file|files|folder|test|tests|build|project|repo|repository|loader|parser|column|table|bug|error|notebook)\b/i;
+const NUMBER_SAID = /^(?:(?:ever|really|actually|also|just|then)\s+)*(?:be|end|equal|repeat|mean|exist|go on|stop|terminate|start with)\b|^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|a few|more)\b|\b(?:irrational|rational|transcendental|decimals?|digits?|fraction|circle|circles|circumference|radius|diameter|area|sphere)\b/i;
+/** Whether his sentence is about pi the number. */
+export function pisNumber(said) {
+  const m = NUMBER_FRAME.exec(String(said ?? '').trim());
+  return !!m && NUMBER_SAID.test(m[1]) && !CODE_WORD.test(m[1]);
+}
+
 const words = (t) => String(t ?? '').trim().split(/\s+/).filter(Boolean);
 /** The task, in his own words: trimmed, its first letter a capital, ending in a full stop when it ends in none. */
 function asPrompt(text, { question = false } = {}) {
@@ -64,7 +76,7 @@ export function editAsked(task) {
  *  that names no task) or null (nothing to do with pi). Code only; no model sees this. */
 export function piAsked(said) {
   const text = String(said ?? '').trim();
-  if (!text) return null;
+  if (!text || pisNumber(text)) return null;
   for (const [i, re] of FRAMES.entries()) {
     const m = re.exec(text);
     if (!m) continue;
