@@ -498,7 +498,7 @@ function newTodoIn(said, name = '') {
 const politeStart = (name = '') => { const n = String(name ?? '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp(`^\\s*(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|right|so|and${n ? `|${n}` : ''})[\\s,]+)+`, 'i'); };
 // Round 4, E2: his other wording for a reminder, seen in the daily bench ("give me a nudge at 4 to …", "nudge me …"):
 // the same frame, the same tool, so code makes it itself (BROKEN 9).
-const REMIND_FRAME = [String.raw`remind me (?<slot>.+?)`, String.raw`(?:give me a (?:nudge|shout)|nudge me) (?<slot>.+?)`].map(frame);
+const REMIND_FRAME = [String.raw`remind me (?!(?:what|when|where|who|whose|which|why|how)\b)(?<slot>.+?)`, /* BROKEN M43: "remind me why …" is a question */ String.raw`(?:give me a (?:nudge|shout)|nudge me) (?<slot>.+?)`].map(frame);
 // Round 4, E2 (2026-12-13): "put <text> on my list", "add <text> to my to-do list" (BROKEN 8). The same words A2a
 // keeps code's changes away from (ON_LIST): here they make the new to-do, code's own, never a change to an open one.
 const LIST_FRAME = frame(String.raw`(?:put|add|stick|pop|chuck|throw|pencil) (?<slot>.+?) (?:on|onto|in|into|to) (?:my|the) (?:to ?do |todo |task )?(?:list|lists|to ?dos|todos|tasks)(?<tail>\s+(?:for|by|on|due)\s+.+?)?`);

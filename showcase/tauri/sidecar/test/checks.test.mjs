@@ -640,6 +640,14 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.equal(A('open activity monitors', ['Activity Monitor']), 'activity monitors', 'nearly its name');
 }
 
+// ---- BROKEN M43 (the living table, step 1): "remind me" with a question word is a question, not a reminder without a time
+{
+  const o = { items: [], now: NOW, name: 'Jarvis' };
+  for (const said of ['Remind me why we picked Thursday.', 'Remind me who wrote the methods section.', 'Remind me what the plumber said.', 'Remind me how this works.', 'Can you remind me where the seminar is on Friday?', 'Remind me which room it is.', 'Remind me whose turn it is at 5.', 'Remind me when the talk is.'])
+    assert.equal(decideAction(said, o), null, said);
+  for (const said of ['Remind me to call the plumber.', 'Remind me at 5 to ask what the plumber said.', 'Remind me tomorrow at 9 to find out who wrote it.', 'Remind me about the dentist tomorrow at 9.', 'Jarvis, remind me in 20 minutes to check how it went.']) assert.equal(decideAction(said, o)?.action, 'remind', said);
+}
+
 console.log('checks tests passed');
 
 // ---- Round 4, E4 (the owner, 2026-12-14): the three note actions, decided by code so they work on every route
