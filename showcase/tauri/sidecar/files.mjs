@@ -43,6 +43,14 @@ function nameWords(s) {
   const split = String(s ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').replace(/([A-Za-z])(\d)/g, '$1 $2').replace(/(\d)([A-Za-z])/g, '$1 $2');
   return normal(split).split(' ').filter((w) => w && !SMALL.has(w));
 }
+// BROKEN M24 (replies step 3): a name said as words matches a file whose name joins them ("data loader": data_loader.py,
+// data-loader.py, dataLoader.py). Only a name of two words or more: one word is looked for as it always was.
+const spokenName = (s) => String(s ?? '').replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase().replace(/[\s._-]+/g, ' ').trim();
+const inWords = (s) => /[^\s_-][\s_-]+[^\s_-]/.test(String(s ?? '').trim());
+/** Whether a file's name has what was given in it: as written, or word by word from the start of a word. */
+export const nameHas = (name, want) => { const w = String(want ?? '').trim().toLowerCase(); return !!w && (String(name).toLowerCase().includes(w) || (inWords(w) && ` ${spokenName(name)}`.includes(` ${spokenName(w)}`))); };
+/** Whether what was given is a file's whole name said as words, its extension said or not. */
+export const nameSaid = (name, want) => inWords(want) && [spokenName(name), spokenName(String(name).replace(/(.)\.[^.]+$/, '$1'))].includes(spokenName(want));
 // The words that make a sentence plainly about a file (the owner, 2026-11-27); a note's title takes "note" too.
 export const ABOUT_FILE_WORDS = ['file', 'read', 'open', 'show', 'look at', 'look in', 'check'];
 const aboutFile = new RegExp(`(^| )(${ABOUT_FILE_WORDS.join('|')})( |$)`);
@@ -167,9 +175,9 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
       return r;
     }
     const want = t.toLowerCase(), stemOf = (n) => n.replace(/(.)\.[^.]+$/, '$1').toLowerCase();
-    const exact = [], stems = [];
-    walk(roots(s), s, (f) => { const n = path.basename(f); if (n.toLowerCase() === want) exact.push(f); else if (stemOf(n) === want) stems.push(f); return exact.length > 20; });
-    const hits = exact.length ? exact : stems;
+    const exact = [], stems = [], spoken = [];
+    walk(roots(s), s, (f) => { const n = path.basename(f); if (n.toLowerCase() === want) exact.push(f); else if (stemOf(n) === want) stems.push(f); else if (nameSaid(n, t)) spoken.push(f); return exact.length > 20; });
+    const hits = exact.length ? exact : stems.length ? stems : spoken;
     if (hits.length === 1) return real(hits[0]) ?? hits[0];
     if (!hits.length) throw new Error(`There's no file called "${t}" in ${userName}'s project folders. find_files finds files by part of the name.`);
     throw new Error(`Several files are called "${t}": ${hits.slice(0, 8).map((h) => tilde(h, home)).join('; ')}${hits.length > 8 ? `; and ${hits.length - 8} more` : ''}. Say which, by its path.`);
@@ -273,7 +281,7 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
         if (!want) throw new Error('Find which file? Give part of its name.');
         const glob = /[*?]/.test(want) ? new RegExp(`^${want.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`) : null;
         const dirs = dir ? [folder(dir, s)] : roots(s), most = s.limits.fileMatches, hits = [];
-        const capped = walk(dirs, s, (f) => { const n = path.basename(f).toLowerCase(); if (glob ? glob.test(n) : n.includes(want)) hits.push(f); return hits.length > most; });
+        const capped = walk(dirs, s, (f) => { const n = path.basename(f); if (glob ? glob.test(n.toLowerCase()) : nameHas(n, want)) hits.push(f); return hits.length > most; });
         log('file_tool', { tool: 'find_files', found: Math.min(hits.length, most) });
         if (!hits.length) return `No file with "${name}" in its name${dir ? ` in ${tilde(dirs[0], home)}` : ` in ${userName}'s project folders`}${capped ? ` (I stopped after ${s.limits.fileSearchFiles} files: limits.fileSearchFiles)` : ''}.`;
         return `${hits.slice(0, most).map((h) => tilde(h, home)).join('\n')}${hits.length > most ? `\n…and more: say which folder.` : ''}${capped && hits.length <= most ? `\n(I stopped after ${s.limits.fileSearchFiles} files: limits.fileSearchFiles.)` : ''}`;

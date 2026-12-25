@@ -7,6 +7,7 @@
 import { ALREADY_IN, ALREADY_TAGGED, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noSuchTask, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from '../appread.mjs';
 import { dayFrom, minutesBetween, sameName } from '../calendar.mjs';
 import { dayWords, hm } from '../when.mjs';
+import { nameHas, nameSaid } from '../files.mjs'; // BROKEN M24: names matched as the app matches them
 import { outsideRefusal } from './local/sets.mjs'; // round 5, T4: a note outside Ladoa's folders is refused in the app's words
 
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // Wednesday 25 November 2026, 14:05, as in the sets
@@ -139,7 +140,7 @@ export function standIns(set) {
     let hit = files.find((f) => f.rel === rel);
     if (!hit && /[\\/]/.test(p)) throw new Error(`There's no file ${p}.`);
     if (!hit) {
-      const want = p.toLowerCase(), stem = (n) => n.replace(/(.)\.[^.]+$/, '$1').toLowerCase(), exact = files.filter((f) => f.name.toLowerCase() === want), stems = files.filter((f) => stem(f.name) === want), hits = exact.length ? exact : stems;
+      const want = p.toLowerCase(), stem = (n) => n.replace(/(.)\.[^.]+$/, '$1').toLowerCase(), exact = files.filter((f) => f.name.toLowerCase() === want), stems = files.filter((f) => stem(f.name) === want), hits = exact.length ? exact : stems.length ? stems : files.filter((f) => nameSaid(f.name, p));
       if (!hits.length) throw new Error(`There's no file called "${p}" in Office's project folders. find_files finds files by part of the name.`);
       if (hits.length > 1) throw new Error(`Several files are called "${p}": ${hits.map((f) => `${PROJECT}/${f.rel}`).join('; ')}. Say which, by its path.`);
       hit = hits[0];
@@ -150,7 +151,7 @@ export function standIns(set) {
     const want = String(a.name ?? '').trim().toLowerCase();
     if (!want) throw new Error('Find which file? Give part of its name.');
     const glob = /[*?]/.test(want) ? new RegExp(`^${want.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`) : null;
-    const hits = files.filter((f) => (glob ? glob.test(f.name.toLowerCase()) : f.name.toLowerCase().includes(want)));
+    const hits = files.filter((f) => (glob ? glob.test(f.name.toLowerCase()) : nameHas(f.name, want)));
     return hits.length ? hits.map((f) => `${PROJECT}/${f.rel}`).join('\n') : `No file with "${a.name}" in its name in Office's project folders.`;
   };
 

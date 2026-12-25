@@ -162,6 +162,28 @@ await fails(run('list_files', { dir: '~/Secret' }), /I can't look in ~\/Secret: 
 await fails(run('list_files', { dir: '~/Ladoa/vault' }), /in the notes vault/);
 assert.equal(await run('find_files', { name: 'loader' }), '~/Projects/thesis/src/dataLoader.py');
 assert.equal(await run('find_files', { name: '*.csv' }), '~/Data/results.csv');
+// BROKEN M24 (replies step 3): a spoken name matches one whose words are joined by underscores, hyphens or capitals
+{
+  const made = ['src/plot_final_figures.py', 'src/old-run-notes.txt', 'src/catalog.py'].map((f) => put(`Projects/thesis/${f}`, 'x\n'));
+  for (const [name, found] of [
+    ['data loader', '~/Projects/thesis/src/dataLoader.py'],
+    ['Data Loader.py', '~/Projects/thesis/src/dataLoader.py'],
+    ['final figures', '~/Projects/thesis/src/plot_final_figures.py'],
+    ['plot final fig', '~/Projects/thesis/src/plot_final_figures.py'],
+    ['old run', '~/Projects/thesis/src/old-run-notes.txt'],
+    ['old_run', '~/Projects/thesis/src/old-run-notes.txt'],
+    ['plot-final', '~/Projects/thesis/src/plot_final_figures.py'],
+  ]) assert.equal(await run('find_files', { name }), found, name);
+  for (const name of ['a log', 'figures plot', 'inal figures', 'data loaders']) assert.match(await run('find_files', { name }), /^No file with /, `${name}: not in any name`);
+  // read_file by a spoken name: the one file whose whole name is those words, and only when his words name it (the rule as before)
+  turn('Read the data loader file.');
+  assert.match(await run('read_file', { path: 'data loader' }), /^~\/Projects\/thesis\/src\/dataLoader\.py \(/);
+  turn('Read the old run notes file.');
+  assert.match(await run('read_file', { path: 'old run notes' }), /^~\/Projects\/thesis\/src\/old-run-notes\.txt \(/);
+  await fails(run('read_file', { path: 'old run' }), /There's no file called "old run"/, 'part of a name is not the file');
+  for (const f of made) fs.rmSync(f);
+  turn('what is in my thesis project?');
+}
 assert.equal(await run('find_files', { name: 'match' }), 'No file with "match" in its name in Tiago\'s project folders.', 'node_modules is skipped');
 assert.match(await run('find_files', { name: 'plan' }), /^No file/, 'never through a link, never the vault');
 assert.equal(asked.length, 0, 'names never ask');

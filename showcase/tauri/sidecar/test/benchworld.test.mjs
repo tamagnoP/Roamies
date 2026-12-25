@@ -53,6 +53,8 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   assert.match(tools.read_file({ path: 'README' }), /^~\/Projects\/thesis\/README\.md \(\d+ bytes\):\n\n# Thesis/, 'a stem finds README.md');
   assert.match(tools.read_file({ path: 'methods' }), /^~\/Projects\/thesis\/methods \(\d+ bytes\):\n\nMethods, the short version\./, 'every file reads as itself');
   assert.equal(tools.find_files({ name: 'loader' }), '~/Projects/thesis/src/data_loader.py');
+  assert.equal(tools.find_files({ name: 'data loader' }), '~/Projects/thesis/src/data_loader.py', 'BROKEN M24: a spoken name, as the app matches it');
+
   assert.equal(tools.find_files({ name: 'plotting script' }), 'No file with "plotting script" in its name in Office\'s project folders.');
   assert.equal(tools.change_task({ todo: 'Thesis chapter 2', tag: 'important' }), '"Thesis chapter 2" is already tagged Important. It had: Important. Nothing was changed.');
   assert.equal(tools.change_task({ todo: 'the budget review', tag: 'urgent', off: true }), 'Took Urgent off "Budget review". It had: Urgent, Important.');
