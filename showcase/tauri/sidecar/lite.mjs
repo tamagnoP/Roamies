@@ -12,7 +12,7 @@
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
-import { BLOCK_OR_DEADLINE, NOT_SAVED, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, newBlockTitle, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOT_SAVED, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, newBlockTitle, normal, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
@@ -254,6 +254,47 @@ export function heardText(text) {
   return out.join(' ').replace(/\s+/g, ' ').trim();
 }
 
+/** BROKEN M23 (replies step 3): a note as read_note gives it ("# title", then the whole file), or the day's note (titled
+ *  false), as he hears it: the title once, no header lines, no Markdown marks, each heading, list line or paragraph
+ *  a sentence of its own (the voice leaves list lines and headings out, speech.mjs). His words are never changed. */
+const HEADER_LINE = /^(?:[A-Za-z][\w-]*:(?:\s.*)?|\s+\S.*|-\s.*|)$/; // "key: value", and a list under a key; a line of his own words between two rules is not one
+const NOTE_CUT = '[Cut off: the note is longer than this.]'; // notes.mjs read_note
+const unmarked = (line) => line.split(/(`+[^`]*`+)/).map((x, i) => (i % 2 ? x.replace(/^`+|`+$/g, '') : x
+  .replace(/!\[\[[^\]]*\]\]/g, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, '$1').replace(/\[\[([^\]|#]*)(?:#\^?([^\]]*))?\]\]/g, (_, p, h) => p.split('/').pop() || h || '')
+  .replace(/\[\^[^\]]+\]/g, '')
+  .replace(/(?<!\w)(\*\*|__)(?=\S)(.+?)(?<=\S)\1(?!\w|\.\w)/g, '$2').replace(/(~~|==)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+  .replace(/(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/g, '$1').replace(/(?<![\w_])_(?=[^\s_])(.+?)(?<=[^\s_])_(?![\w_])/g, '$1')
+  .replace(/(^|\s)#(?=\p{L})/gu, '$1').replace(/\\([\\`*_{}[\]()#+.!>~|=-])/g, '$1'))).join('').replace(/\s+/g, ' ').trim();
+export function noteAloud(text, { titled = true } = {}) {
+  let body = String(text ?? '').replace(/\r\n?/g, '\n'), title = '', cut = false;
+  if (titled) { const m = /^# ([^\n]*)\n*/.exec(body); if (m) { title = m[1].trim(); body = body.slice(m[0].length); } }
+  if (body.trimEnd().endsWith(NOTE_CUT)) { cut = true; body = body.trimEnd().slice(0, -NOTE_CUT.length); }
+  const head = /^\s*---[ \t]*\n([\s\S]*?\n)??---[ \t]*(?:\n|$)/.exec(body);
+  if (head && (head[1] ?? '').split('\n').every((l) => HEADER_LINE.test(l))) body = body.slice(head[0].length);
+  body = body.replace(/<!--[\s\S]*?-->|%%[\s\S]*?%%/g, '');
+  const parts = [];
+  let open = false, fenced = false; // open: the last part is a paragraph or a list line that may go on
+  const add = (t, more = false) => { if (t) parts.push(t); open = more && !!t; };
+  for (const raw of body.split('\n')) {
+    if (/^\s*(?:```|~~~)/.test(raw)) { fenced = !fenced; open = false; continue; }
+    if (fenced) { add(raw.trim()); continue; }
+    const l = raw.replace(/^\s*(?:>\s?)+/, '').replace(/^\[![\w-]+\][+-]?\s*/, '').trimEnd();
+    if (!l.trim() || /^\s*(?:([-*_])\s*)(?:\1\s*){2,}$/.test(l) || /^\s*=+$/.test(l) || (/^[\s|:-]+$/.test(l) && l.includes('--'))) { open = false; continue; }
+    const h = /^\s{0,3}#{1,6}\s+(.*?)[\s#]*$/.exec(l);
+    if (h) { add(unmarked(h[1])); continue; }
+    if (/^\s*\|.*\|\s*$/.test(l)) { add(l.trim().slice(1, -1).split('|').map(unmarked).filter(Boolean).join(', ')); continue; }
+    const item = /^\s*(?:[-*+•]|(\d{1,3}[.)]))\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(l);
+    if (item) { const t = unmarked(item[3]); add(t && `${item[1] ? `${item[1]} ` : ''}${t}${item[2]?.trim() ? `${/[.!?]$/.test(t) ? ' Done.' : ', done'}` : ''}`, true); continue; }
+    const t = unmarked(l);
+    if (open && t) parts[parts.length - 1] += ` ${t}`; else add(t, true);
+  }
+  const same = (t) => normal(t).replace(/^(?:the|my|a|an) /, '');
+  if (title && parts.length && same(parts[0]) === same(title)) parts.shift();
+  if (!parts.length) return title ? `The note "${title}" is empty.` : '';
+  return [title, ...parts, cut ? 'The note is longer than this.' : ''].filter(Boolean).map((t) => (/[.!?:;,…]["'”’)]*$/.test(t) ? t : `${t}.`)).join(' ');
+}
+
 /** A day as show_day gives it, worded by code for him: "Friday 28 November: 09:00 to 10:00, Lab meeting; 15:00 to
  *  16:00, Grant report draft." (ids and lengths aside); a line that isn't a block (the sync's notice) after it. */
 export function dayReply(text) {
@@ -378,7 +419,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));
   if (d0.action === 'show') return done('code', dayReply(res.text) || 'Nothing is on the calendar that day.');
   if (d0.action === 'app') return done('code', String(res.text ?? '').trim() || 'I couldn\'t read that from Super Productivity.');
-  if (d0.action === 'readnote') return done('code', String(res.text ?? '').trim() || 'That note is empty.'); // round 4, E4: the note as it is, in his own words
+  if (d0.action === 'readnote') return done('code', noteAloud(res.text) || 'That note is empty.'); // round 4, E4: his own words; BROKEN M23: as he hears them
   if (d0.action === 'editnote' || d0.action === 'linknote') return done('code', String(res.text ?? '').trim() || 'Done.'); // its line is code's own (appread.mjs)
   if (taskArgs) return done('code', String(res.text ?? '').split('\n')[0].trim() || 'Done.'); // round 4, E6b: code's own line, naming what the task had before
   c.result(callName, res);
@@ -571,7 +612,8 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
   if (writtenCall(out.reply)) { out.written = true; return done('written', check.lines.length ? [...check.lines, WRITTEN_CALL_AFTER].join(' ') : WRITTEN_CALL); }
   // An empty answer after a read: the result itself, without its ids; never in place of a refused change (failedChange).
   const empty = !out.reply && !failedChange && lastRead;
-  const f = check.finish(empty ? (lastReadName === 'show_day' ? dayReply(lastRead) : heardText(lastRead)) : out.reply); // BROKEN M27: worded for him
+  const worded = { show_day: dayReply, read_note: noteAloud, read_daily: (t) => noteAloud(t, { titled: false }) }[lastReadName] ?? heardText;
+  const f = check.finish(empty ? worded(lastRead) : out.reply); // BROKEN M27: worded for him; M23: a note too
   // BROKEN M13 (the owner, 2026-12-22): a change asked, a claim and no change tool called: code's own reading shown
   // for a yes first; where code has none, with afterClaim 'both', the model gets one more turn, told what happened.
   if (f.replaced && f.changeClaimed && check.changeAsked && !out.calls.some((c) => check.changes(c.name)) && afterClaim !== 'off' && !retried) {
