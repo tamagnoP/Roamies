@@ -39,14 +39,15 @@ try {
   assert.equal(err, null, stdout.split('\n').slice(-12).join('\n'));
   assert.match(stdout, /^before: [0-9a-f]+, after: [0-9a-f]+ \(both with [0-9a-f]+'s bench\); model qwen-4-35b-a3b, named by MODEL; outputs in /m);
   assert.match(stdout, /^set R: not run \(Venice is not given its tools\)$/m);
-  for (const g of ['U', 'V', 'A,B', 'C,D', 'E,F', 'G', 'H', 'M', 'N', 'Y', 'W', 'L']) for (const s of ['before', 'after']) assert.ok(stdout.includes(`${s} ${g}: exit 0`), `${s} ${g}`);
-  assert.equal((stdout.match(/^ {2}TOTAL venice: .*; model qwen-4-35b-a3b, named by MODEL {2}→ /gm) ?? []).length, 24, 'each run names its model');
+  for (const g of ['U', 'V', 'A,B', 'C,D', 'E,F', 'G', 'H', 'M', 'N', 'Y', 'W', 'L', 'I', 'X', 'Z']) for (const s of ['before', 'after']) assert.ok(stdout.includes(`${s} ${g}: exit 0`), `${s} ${g}`);
+  assert.equal((stdout.match(/^ {2}TOTAL venice: .*; model qwen-4-35b-a3b, named by MODEL {2}→ /gm) ?? []).length, 30, 'each run names its model');
+  assert.match(stdout, /^Wrong changes with no yes: 0 before, 0 after$/m, 'counted on this route too (the living table, step 1)');
   assert.match(stdout, /runs cut short by the cap \(should be none\):\n {2}none/);
   assert.match(stdout, /^Tasks that changed: none$/m);
   assert.match(stdout, /^Worse: none$/m);
-  assert.match(stdout, /^\| All \| 159 \|/m, 'every task of every set but R');
+  assert.match(stdout, /^\| All \| 244 \|/m, 'every task of every set but R, the 85 must-not tasks among them');
   assert.ok(fs.existsSync(path.join(out, 'compare.md')));
-  assert.ok(asked.length > 24 && asked.every(([m, u, k]) => k && ((m === 'GET' && u === '/api/v1/models?type=text') || (m === 'POST' && u === '/api/v1/chat/completions'))), 'only the list and chat completions, with the key');
+  assert.ok(asked.length > 30 && asked.every(([m, u, k]) => k && ((m === 'GET' && u === '/api/v1/models?type=text') || (m === 'POST' && u === '/api/v1/chat/completions'))), 'only the list and chat completions, with the key');
   assert.ok(!fs.readdirSync(out, { recursive: true }).some((f) => fs.statSync(path.join(out, f)).isFile() && fs.readFileSync(path.join(out, f), 'utf8').includes(KEY)), 'the key is written nowhere');
   console.log(`Venice's script, whole, on a stand-in: passed (${asked.length} requests to the stand-in)`);
 } finally {
