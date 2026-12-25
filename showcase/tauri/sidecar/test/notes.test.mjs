@@ -42,7 +42,8 @@ await assert.rejects(tool('write_note').execute({ title: 'a', content: 'x'.repea
 fs.mkdirSync(path.join(vault, 'Papers')); fs.writeFileSync(path.join(vault, 'Papers', 'Stringer 2021.md'), 'Cellpose: a generalist algorithm for cell segmentation.\nThresholds matter.\n');
 fs.mkdirSync(path.join(vault, '.obsidian')); fs.writeFileSync(path.join(vault, '.obsidian', 'secret.md'), 'thresholds');
 const hits = await tool('search_notes').execute({ query: 'threshold cellpose' });
-assert.match(hits, /^- Cellpose thresholds \(\d{4}-\d\d-\d\d\)\n {2}Try flow threshold 0\.6/);
+assert.match(hits, /^- Cellpose thresholds \(note last changed \d{4}-\d\d-\d\d\)\n {2}Try flow threshold 0\.6/, 'BROKEN M26: the day the note was changed is said to be that');
+assert.ok(!/\((?!note last changed )[^)]*\d{4}-\d\d-\d\d\)/.test(hits), 'no date stands unlabelled');
 assert.match(hits, /- Stringer 2021 \(in Papers\)/);
 assert.ok(!hits.includes('secret'));
 assert.match(await tool('search_notes').execute({ query: 'eccentricity zebra' }), /^No note has all of those words; these have some:\n- Random forest features/);
@@ -214,7 +215,7 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   assert.equal(read('Freezer.md'), old);
   await assert.rejects(w({ title: 'Recipe', content: 'x', append: true }), /Tiago's own note/, 'a field that isn\'t one of the ten: his');
   // shown without the Notes folder, as before
-  assert.match(await n.tools.find((t) => t.name === 'search_notes').execute({ query: 'fresh' }), /^- Fresh idea \(\d{4}/);
+  assert.match(await n.tools.find((t) => t.name === 'search_notes').execute({ query: 'fresh' }), /^- Fresh idea \(note last changed \d{4}/);
 }
 
 // A vault set outside the home folder is refused.

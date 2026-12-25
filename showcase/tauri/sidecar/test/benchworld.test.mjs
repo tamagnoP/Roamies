@@ -33,7 +33,7 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   assert.match(tools.list_commitments({ due: 'this week' }), /^2 open to-dos due this week:\n- k3f9: Budget review .*\n- p2x7: Grant report draft /);
   assert.match(tools.list_commitments({}), /^To-do list, in outline: 14 open: 3 due today/);
   { const cal = fs.readFileSync(new URL('../calendar.mjs', import.meta.url), 'utf8'); assert.ok(cal.includes(`'${OUTLINE_NOTE.replace(/'/g, "\\'")}'`), 'the outline\'s last line, word for word as calendar.mjs gives it'); assert.ok(tools.list_commitments({}).endsWith(OUTLINE_NOTE)); }
-  assert.match(tools.search_notes({ query: 'antibody dilution' }), /^- Antibodies \(2026-11-25\)\n {2}The antibody dilution is 1:500\.$/);
+  assert.match(tools.search_notes({ query: 'antibody dilution' }), /^- Antibodies \(note last changed 2026-11-25\)\n {2}The antibody dilution is 1:500\.$/);
   assert.equal(tools.search_notes({ query: 'freezer alarm' }), 'No note mentions "freezer alarm".');
   assert.match(tools.search_notes({ query: 'confocal' }), /^- Confocal booking /);
   assert.match(tools.read_note({ title: 'confocal booking' }), /Thursdays 9 to 11\./, 'the note named, not another');
@@ -47,7 +47,7 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
     assert.throws(() => tools.write_note({ title: 'Paper list', content: 'the Halvorsen review', append }), { message: refusedLine({ title: 'Paper list', ladoas: false, userName: 'Office' }) });
     assert.throws(() => tools.write_note({ title: 'incubator', content: 'the sensor was replaced', append }), { message: refusedLine({ title: 'Incubator', ladoas: true, userName: 'Office' }) });
   }
-  assert.match(tools.search_notes({ query: 'Okafor' }), /^- Paper list \(in Reading\) \(2026-11-25\)/);
+  assert.match(tools.search_notes({ query: 'Okafor' }), /^- Paper list \(in Reading\) \(note last changed 2026-11-25\)/);
   assert.match(tools.read_note({ title: 'Incubator' }), /37 degrees/);
   assert.equal(tools.link_note({ title: 'Lab meeting', task: 't5' }), 'Linked the note "Lab meeting" to the to-do\'s page.');
   assert.match(tools.read_file({ path: 'README' }), /^~\/Projects\/thesis\/README\.md \(\d+ bytes\):\n\n# Thesis/, 'a stem finds README.md');

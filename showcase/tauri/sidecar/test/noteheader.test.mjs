@@ -63,7 +63,7 @@ assert.ok(read('His own.md').startsWith('Written in Obsidian.'), 'no header is p
 
 // ---- 5. The search: headers and titles first, by code; the bodies only when no header answers
 const found = await t('search_notes').execute({ query: 'freezer' });
-assert.match(found, /^- Freezer alarm \(\d{4}-\d\d-\d\d\)\n/, found);
+assert.match(found, /^- Freezer alarm \(note last changed \d{4}-\d\d-\d\d\)\n/, found);
 assert.ok(found.includes('  the freezer alarm going off overnight') && !found.includes('Cold room log'), 'the header answered: its about line goes, not the note');
 assert.match(await t('search_notes').execute({ query: 'door' }), /- Freezer alarm[\s\S]*\n {2}It was the door\./, 'no header has the word: the bodies are searched here, as before');
 // No note mentions "centrifuge" in a header; it is in one body, and the search still finds it (nothing is lost).

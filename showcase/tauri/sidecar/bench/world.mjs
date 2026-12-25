@@ -129,7 +129,7 @@ export function standIns(set) {
     const full = scored.filter((s) => s.all), pool = (full.length ? full : scored).sort((x, y) => y.score - x.score);
     if (!pool.length) return `No note mentions "${query}".`;
     const lines = (s) => s.n.text.split('\n').filter((l) => l.trim() && s.hit.some((t) => l.toLowerCase().includes(t))).slice(0, 3).map((l) => `  ${l.trim()}`);
-    return `${full.length ? '' : 'No note has all of those words; these have some:\n'}${pool.map((s) => `- ${s.n.title}${s.n.folder && s.n.folder !== 'Notes' ? ` (in ${s.n.folder})` : ''} (${day})${lines(s).length ? `\n${lines(s).join('\n')}` : ''}`).join('\n')}`;
+    return `${full.length ? '' : 'No note has all of those words; these have some:\n'}${pool.map((s) => `- ${s.n.title}${s.n.folder && s.n.folder !== 'Notes' ? ` (in ${s.n.folder})` : ''} (note last changed ${day})${lines(s).length ? `\n${lines(s).join('\n')}` : ''}`).join('\n')}`;
   };
 
   const files = Object.entries(FILES).map(([rel, text]) => ({ rel, name: rel.split('/').at(-1), text }));

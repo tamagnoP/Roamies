@@ -514,7 +514,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         const head = full.length ? '' : `No note has all of those words; these have some:\n`;
         noteText(ctx, shown.reduce((a, x) => a + x.lines.join('\n').length, 0)); // feature 14: the lines quoted
         log('note_search', { notes: notes.length, opened, shown: shown.length, chars: shown.reduce((a, x) => a + x.lines.join('\n').length, 0) });
-        return `${head}${shown.map((s) => `- ${s.n.title}${shownIn(s.n.rel)} (${day(s.n.mtime)})${s.lines.length ? `\n${s.lines.join('\n')}` : ''}`).join('\n')}${pool.length > most ? `\n…and ${pool.length - most} more.` : ''}${unseen}`;
+        return `${head}${shown.map((s) => `- ${s.n.title}${shownIn(s.n.rel)} (note last changed ${day(s.n.mtime)})${s.lines.length ? `\n${s.lines.join('\n')}` : ''}`).join('\n')}${pool.length > most ? `\n…and ${pool.length - most} more.` : ''}${unseen}`;
       },
     },
     {
