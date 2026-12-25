@@ -1,7 +1,8 @@
 # Replies, step 3
 
-2026-12-25, branch `mini`. Status: **built**, waiting for the owner's review. The step before is in
-`docs/reports/mini/replies-2c.md`; the merge with `round-2` in `docs/reports/mini/merge-round-2.md`.
+2026-12-25, branch `mini`. Status: **accepted** (2026-12-25). His answers: titles lose a leading "the", and Claude's route keeps
+the question before adding to a note. The step before is in `docs/reports/mini/replies-2c.md`; the merge with `round-2` in
+`docs/reports/mini/merge-round-2.md`.
 
 | | Before | After |
 |---|---|---|
