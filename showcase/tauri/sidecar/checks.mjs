@@ -587,7 +587,8 @@ function priorityAsked(t) {
 }
 /** What he hears once it is done, and in its question: "urgent and not important". */
 export const priorityWords = ({ urgent, important }) => [urgent === undefined ? '' : `${urgent ? '' : 'not '}urgent`, important === undefined ? '' : `${important ? '' : 'not '}important`].filter(Boolean).join(' and ');
-const NOTE_FRAME = frame(String.raw`(?:note down|make a note|take a note|write a note|add a note|jot down)(?: (?:that|of|to say|about|saying))? (?<slot>.+?)`);
+// BROKEN M46: "a note of <a tone>" (caution, thanks) asks for no note; "a note of the room number" does.
+const NOTE_FRAME = frame(String.raw`(?:note down|(?:make|take|write|add) a note(?! of (?:caution|warning|thanks|gratitude|apology|humou?r|sarcasm|irony|doubt|hope|optimism|panic|regret|sadness|alarm|urgency|respect|sympathy|encouragement|welcome)\b)|jot down)(?: (?:that|of|to say|about|saying))? (?<slot>.+?)`);
 const OPEN_FRAME = frame(String.raw`open (?:up )?(?<slot>(?!(?:the|a|an|my|this|that|it|up)\b)[\p{L}\p{N}']+(?: [\p{L}\p{N}']+){0,2}?)(?: app)?`);
 // BROKEN M42 (the living table, step 1): one word after "open" is an app's name. Two or three are when he wrote them as a name
 // ("Visual Studio Code"), said "app", or they are, or nearly are, an app code knows: his own window, Super Productivity and

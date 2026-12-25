@@ -648,6 +648,13 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   for (const said of ['Remind me to call the plumber.', 'Remind me at 5 to ask what the plumber said.', 'Remind me tomorrow at 9 to find out who wrote it.', 'Remind me about the dentist tomorrow at 9.', 'Jarvis, remind me in 20 minutes to check how it went.']) assert.equal(decideAction(said, o)?.action, 'remind', said);
 }
 
+// ---- BROKEN M46 (the living table, step 1): "a note of caution" is a tone: no note is decided for it, so none is saved at once
+{
+  const o = { items: [], now: NOW, name: 'Jarvis' };
+  for (const said of ['Make a note of caution sound friendlier.', 'Add a note of humour to the talk.', 'Add a note of sarcasm.', 'Write a note of thanks to Ana.', 'Make a note of warning louder.']) assert.notEqual(decideAction(said, o)?.action, 'note', said);
+  for (const said of ['Make a note of the room number', 'Make a note of my new address: 12 Mill Lane.', 'Make a note of this: the seminar moved.', 'Make a note about the seminar: bring the HDMI adapter.', 'Make a note of Friday\'s room.', 'Note down thanks from Ana.', 'Jot down the room number']) assert.equal(decideAction(said, o)?.action, 'note', said);
+}
+
 console.log('checks tests passed');
 
 // ---- Round 4, E4 (the owner, 2026-12-14): the three note actions, decided by code so they work on every route
