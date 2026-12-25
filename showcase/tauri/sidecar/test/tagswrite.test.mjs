@@ -204,6 +204,16 @@ const paper = theirs('Read the new paper', { tagIds: [] });
   assert.equal(app.projects.length, 3, 'still no project created');
 }
 
+// ---- BROKEN M45: no such task, and no such tag or project either: said as both; one of them there: the task only
+{
+  const n0 = app.log.filter((r) => r.method !== 'GET').length;
+  assert.equal(line(await change({ todo: 'along', tag: 'Marco' })), 'I can\'t find a to-do or a task called "along", and there is no tag called "Marco". Nothing was changed.');
+  assert.equal(line(await change({ todo: 'lamp', project: 'kitchen' })), 'I can\'t find a to-do or a task called "lamp", and there is no project called "kitchen". Nothing was changed.');
+  assert.equal(line(await change({ todo: 'garden party', tag: 'finance' })), 'I can\'t find a to-do or a task called "garden party". Nothing was changed.');
+  assert.equal(line(await change({ todo: 'garden party', project: 'thesys' })), 'I can\'t find a to-do or a task called "garden party". Nothing was changed.', 'a project nearly named');
+  assert.equal(app.log.filter((r) => r.method !== 'GET').length, n0, 'nothing written');
+}
+
 // ---- a tag and a project in one call are refused; neither is nothing
 await assert.rejects(() => change({ todo: 'Budget review', tag: 'Finance', project: 'Thesis' }), /One at a time/);
 await assert.rejects(() => change({ todo: 'Budget review' }), /Say which/);

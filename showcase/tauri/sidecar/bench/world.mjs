@@ -4,7 +4,7 @@
 // throwaway home (bench/both.mjs), each line worded as the app's own tool words it (calendar.mjs, notes.mjs,
 // files.mjs, appread.mjs). Nothing is changed and nothing of his is read: every task starts from the same world.
 // A tool the app would refuse (no such to-do, note or file; a block that isn't there) throws the app's own words.
-import { ALREADY_IN, ALREADY_TAGGED, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noSuchTask, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from '../appread.mjs';
+import { ALREADY_IN, ALREADY_TAGGED, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noTaskLine, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from '../appread.mjs';
 import { dayFrom, minutesBetween, sameName } from '../calendar.mjs';
 import { dayWords, hm } from '../when.mjs';
 import { nameHas, nameSaid } from '../files.mjs'; // BROKEN M24: names matched as the app matches them
@@ -198,7 +198,7 @@ export function standIns(set) {
     },
     change_task: (a) => {
       const task = taskOf(a.todo);
-      if (!task) return noSuchTask(a.todo);
+      if (!task) return a.project != null ? noTaskLine(a.todo, 'project', a.project, APP_PROJECTS.map((p) => p.title)) : noTaskLine(a.todo, 'tag', a.tag, APP_TAGS.map((t) => t.title));
       const before = task.tagIds.map((id) => APP_TAGS.find((t) => t.id === id)?.title).filter(Boolean);
       if (a.project != null) {
         const names = APP_PROJECTS.filter((p) => p.id !== 'INBOX_PROJECT').map((p) => p.title), use = exactName(a.project, names);

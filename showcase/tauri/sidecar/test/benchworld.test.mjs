@@ -60,6 +60,7 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   assert.equal(tools.change_task({ todo: 'Thesis chapter 2', tag: 'important' }), '"Thesis chapter 2" is already tagged Important. It had: Important. Nothing was changed.');
   assert.equal(tools.change_task({ todo: 'the budget review', tag: 'urgent', off: true }), 'Took Urgent off "Budget review". It had: Urgent, Important.');
   assert.match(tools.change_task({ todo: 'garden party', tag: 'finance' }), /^I can't find a to-do or a task called "garden party"/, 'no other task is taken in its place');
+  assert.equal(tools.change_task({ todo: 'along', tag: 'Marco' }), 'I can\'t find a to-do or a task called "along", and there is no tag called "Marco". Nothing was changed.', 'BROKEN M45');
   assert.equal(tools.add_to_project({ project: 'thesis', text: 'Book the confocal' }), 'Added "Book the confocal" to Thesis. It is on my to-do list too.');
 }
 

@@ -35,7 +35,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { FIRST, MOVE_WORDS, NEW_WORDS, SECOND, SECOND_WORDS, THAT_WORDS, byButton, whichButton } from './answers.mjs';
 import { NUDGE, SP, limitsFor, loadSettings, readState, writeState } from './pi.mjs';
-import { ALREADY_IN, ALREADY_TAGGED, APP_READS, BOARDS_NOT_GIVEN, INBOX, NOT_BROUGHT, NOT_SAID_YES, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noSuchTask, notLinked, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from './appread.mjs'; // round 4, E3: what is read of the app, by code; E6b: its tags and projects, written by code
+import { ALREADY_IN, ALREADY_TAGGED, APP_READS, BOARDS_NOT_GIVEN, INBOX, NOT_BROUGHT, NOT_SAID_YES, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noSuchTask, noTaskLine, notLinked, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from './appread.mjs'; // round 4, E3: what is read of the app, by code; E6b: its tags and projects, written by code
 import { createOpener } from './openapp.mjs'; // round 4, E3 (guarantee 2): the app is opened to be read, and said
 import { dayWords } from './when.mjs';
 
@@ -1505,6 +1505,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     const pre = await mirrored();
     const { tasks, projects, tags } = await appLists();
     const found = await taskToChange(named, tasks, ctx);
+    if (found.line === noSuchTask(named)) return tag !== undefined ? noTaskLine(named, 'tag', tag, tags.map((t) => String(t.title ?? ''))) : noTaskLine(named, 'project', project, projects.filter((p) => p && !p.isArchived).map((p) => String(p.title ?? '')));
     if (found.line) return found.line;
     const raw = tasks.find((t) => String(t.id) === found.task);
     if (!raw) return noSuchTask(named);

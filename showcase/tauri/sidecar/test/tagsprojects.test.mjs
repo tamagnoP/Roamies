@@ -9,7 +9,7 @@
 //   4. a task that is in Super Productivity but not on the to-do list: he is told, and it is offered (notLinked);
 //   5. nothing here ever makes or deletes a tag or a project.
 import assert from 'node:assert/strict';
-import { ALREADY_IN, ALREADY_TAGGED, NOT_BROUGHT, NOT_TAGGED, addedLine, apart, exactName, hadTags, nearestNames, noSuchName, noSuchTask, notLinked, projectedLine, taggedLine, wasIn } from '../appread.mjs';
+import { ALREADY_IN, ALREADY_TAGGED, NOT_BROUGHT, NOT_TAGGED, addedLine, apart, exactName, hadTags, nearestNames, neitherThere, noSuchName, noSuchTask, notLinked, projectedLine, taggedLine, wasIn } from '../appread.mjs';
 import { DECIDED, decideAction, taskAsked } from '../checks.mjs';
 import { BY_CODE_ALONE, codeRequest, createLiteRunner } from '../lite.mjs';
 
@@ -161,6 +161,16 @@ for (const line of [
   assert.equal(r.call.n, 'add_to_project');
   assert.equal(r.call.a.project.toLowerCase(), 'thesis');
   assert.equal(r.call.a.text, 'Book the confocal');
+
+  // BROKEN M45 (the living table, step 1): neither the task nor the tag (or project) is in the app: not a change to a task at
+  // all ("Tag along with Marco."): the request goes on, as if code had read nothing; with one of them there, code's line
+  const change = RESULTS.change_task;
+  RESULTS.change_task = (a) => neitherThere(a.todo, a.project ? 'project' : 'tag', a.project ?? a.tag);
+  for (const said of ['Tag along with Marco.', 'Put the lamp in the kitchen project.']) { r = await ask(said); assert.equal(r.call.n, 'change_task'); assert.equal(r.out, null, said); }
+  RESULTS.change_task = (a) => noSuchTask(a.todo);
+  r = await ask('Tag the garden party as finance.');
+  assert.deepEqual([r.out?.by, r.out?.reply], ['code', 'I can\'t find a to-do or a task called "garden party". Nothing was changed.']);
+  RESULTS.change_task = change;
 
   // a remark and a refusal: no call at all
   for (const said of ['My tags are a mess at the moment.', "Don't tag anything for now."]) {

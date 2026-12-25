@@ -119,6 +119,12 @@ export const ALREADY_TAGGED = ({ title, tag, before = [] }) => `"${str(title)}" 
 export const NOT_TAGGED = ({ title, tag, before = [] }) => `"${str(title)}" isn't tagged ${str(tag)}. ${hadTags(before)} Nothing was changed.`;
 export const ALREADY_IN = ({ title, project }) => `"${str(title)}" is already in ${str(project)}. Nothing was changed.`;
 export const noSuchTask = (title) => `I can't find a to-do or a task called "${str(title)}". Nothing was changed.`;
+/** BROKEN M45 (the living table, step 1): the task isn't there, and neither is the tag or the project he named with it (nor one
+ *  nearly named so): code takes this as no request about a task at all (lite.mjs codeRequest). kind: 'tag' | 'project'. */
+export const neitherThere = (title, kind, name) => `I can't find a to-do or a task called "${str(title)}", and there is no ${kind} called "${str(name)}". Nothing was changed.`;
+export const NEITHER_THERE = /^I can't find a to-do or a task called ".*", and there is no (?:tag|project) called ".*"\. Nothing was changed\.$/s;
+/** The line for a task that isn't there: names is the app's tags or projects. */
+export const noTaskLine = (title, kind, name, names = []) => (exactName(name, names) || nearestNames(name, names).length ? noSuchTask(title) : neitherThere(title, kind, name));
 
 // BROKEN M20 (replies step 3): these lines are heard, so they are sentences: "A, B and C", no counts in brackets, one
 // of a thing worded as one.

@@ -11,6 +11,7 @@
 // model is asked only for what it must supply (a to-do's or a note's free text). A reply that is a tool call written
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
+import { NEITHER_THERE } from './appread.mjs'; // BROKEN M45
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
 import { BLOCK_OR_DEADLINE, NOT_SAVED, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
@@ -436,6 +437,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   const act = actionCall(callName, callArgs);
   if (act) { calls.push({ name: act, args: {}, ok: true, by: 'code' }); return done('action', '', { action: act }); }
   const res = await run(callName, callArgs, place, undefined, d0.partial || added ? { confirm } : {});
+  if (taskArgs && res.ok && NEITHER_THERE.test(String(res.text ?? ''))) return null; // BROKEN M45: neither the task nor the tag or project is in the app
   // Round 4, E4: a note code tried to read, change or link that the tool wouldn't (another note by that name, a
   // guard of its own): nothing is said and nothing is changed here — the request goes on to the model, as before.
   if (res.notHere || (noteArgs && !res.ok && !res.declined && !res.ask)) return null;
