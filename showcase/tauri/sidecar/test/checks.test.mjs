@@ -485,7 +485,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.equal(made.due.ms, at(26, 0), 'Thursday');
   assert.equal(made.due.dayOnly, true);
   const bare = todoByCode('Stick the ethics form on my list.', { items, now: NOW });
-  assert.equal(bare.text, 'The ethics form');
+  assert.equal(bare.text, 'Ethics form'); // BROKEN M18 (replies step 3): no leading "the" in a title
   assert.equal(bare.due, null, 'no day said, no day set');
   // it never changes an open to-do, however near a title looks (A2a's guard still holds)
   assert.equal(D('Put the budget review on my list for Friday.'), null, 'an open to-do of that name is in the sentence: code decides nothing (A2a), the model\'s call is shown for a yes');

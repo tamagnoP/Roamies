@@ -12,7 +12,7 @@
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
-import { BLOCK_OR_DEADLINE, NOT_SAVED, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, kindFor, matchTitle, newBlockTitle, normal, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOT_SAVED, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
@@ -148,7 +148,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
     const pl = p.places ?? {};
     switch (name) {
       case 'remember_commitment': {
-        const kind = kindFor(said()), text = String(a.text ?? '').trim(), args = { text, ...(pl.due ? { due: dueArg(pl.due) } : {}), kind };
+        const kind = kindFor(said()), text = givenTitle(a.text, said(), { due: !!pl.due, kind, now: now() }), args = { text, ...(pl.due ? { due: dueArg(pl.due) } : {}), kind };
         // The owner, 2026-12-23 (item 5): a to-do the model makes with a name already on the list: code offers the
         // existing one (its due date, shown for a yes), never a second; with no day there is nothing to change.
         const same = kind === 'reminder' ? null : sameNamed(text, await todos());

@@ -838,7 +838,24 @@ export function todoByCode(said, { items = [], now = Date.now(), dayStart = 540,
   // what goes on it. Code asks instead of saving a to-do called "it". (A to-do just mentioned is put in its place
   // before this, by mentioned.mjs, so a bare word here really is nothing.)
   if (BARE_WORD.test(normal(text))) return { ask: NOTHING_NAMED };
-  return { text: text.charAt(0).toUpperCase() + text.slice(1), due: p.places?.due ?? null };
+  return { text: noThe(text.charAt(0).toUpperCase() + text.slice(1)), due: p.places?.due ?? null };
+}
+/** BROKEN M18 (replies step 3): a title without its leading "the" ("The ethics form" is "Ethics form"). */
+const noThe = (t) => { const x = t.replace(/^the\s+(?=\S)/i, ''); return x === t ? t : x.charAt(0).toUpperCase() + x.slice(1); };
+/** BROKEN M18: the words of a to-do or reminder the model gave, as they are saved: without the date words that are in his
+ *  sentence too, which code has read as its due time (due: whether it has one), and a to-do's without a leading "the".
+ *  Nothing to take out, or nothing left: as given. */
+export function givenTitle(text, said, { due = false, kind = 'commitment', now = Date.now(), dayStart = 540, dayEnd = 1080 } = {}) {
+  const o = { now, dayStart, dayEnd }, t = String(text ?? '').trim();
+  let out = t;
+  if (due) {
+    const own = readTimes(t, o).times, his = readTimes(said, o).times;
+    const cut = own.length && own.every((x) => his.some((h) => h.kind === x.kind && h.text === x.text)) ? withoutTimes(t, o)?.replace(/[\s,]+(?:due|by|on|at|for|before)$/i, '').trim() : '';
+    if (cut) out = cut;
+  }
+  if (kind === 'reminder') return out;
+  if (out !== t) out = out.charAt(0).toUpperCase() + out.slice(1);
+  return noThe(out);
 }
 /** The owner, 2026-12-22 (follow-up 1) and 2026-12-23 (item 5): the one open to-do whose title is these words ("the",
  *  "my", "a" or "an" in front aside), or null (none, or more than one). items: [{ id, title }]. */

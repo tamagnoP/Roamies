@@ -41,6 +41,22 @@ const PLAN = [{ todo: 'k3f9', title: 'Budget review', start: at(25, 10), minutes
   r = await go('Add a to-do: finish the slides by Friday.', 'remember_commitment', { text: 'finish the slides', when: 'Monday' });
   assert.deepEqual(seen.pop(), ['remember_commitment', { text: 'finish the slides', due: '2026-11-27', kind: 'commitment' }], 'a time field the model sends anyway is not read');
   assert.equal(r.say, 'Saved "finish the slides", due on Friday 27 November.');
+  // BROKEN M18 (replies step 3): a title keeps no date words that code read as its due day, and no leading "the"
+  for (const [words, text, title, due] of [
+    ['I need to descale the kettle by Monday, put it on my list.', 'descale the kettle by Monday', 'Descale the kettle', '2026-11-30'],
+    ['I need to descale the kettle by Monday, put it on my list.', 'Descale the kettle, due Monday.', 'Descale the kettle', '2026-11-30'],
+    ['I have to be at the dentist on Friday at 11, put it on my list.', 'on Friday at 11 be at the dentist', 'Be at the dentist', '2026-11-27T11:00:00'],
+    ['I need to descale the kettle, put it on my list.', 'the kettle descaling', 'Kettle descaling', undefined],
+    ['I need to descale the kettle by Monday, put it on my list.', 'descale the kettle', 'descale the kettle', '2026-11-30'], // nothing to take out: his model's words as they are
+    ['I need to read chapter 2, put it on my list.', 'read chapter 2', 'read chapter 2', undefined],
+  ]) {
+    await go(words, 'remember_commitment', { text });
+    assert.deepEqual(seen.pop(), ['remember_commitment', { text: title, ...(due ? { due } : {}), kind: 'commitment' }], words);
+  }
+  // a reminder says its time once
+  r = await go('Remind me on Friday at 11 to ring the plumber.', 'remember_commitment', { text: 'ring the plumber on Friday at 11' });
+  assert.deepEqual(seen.pop(), ['remember_commitment', { text: 'ring the plumber', due: '2026-11-27T11:00:00', kind: 'reminder' }]);
+  assert.equal(r.say, 'I\'ll remind you to ring the plumber on Friday 27 November, 11:00.');
   assert.deepEqual(await go('New task: order antibodies, due next Monday.', 'remember_commitment', { text: 'order antibodies' }), { ask: 'Monday the 30th or Monday the 7th? Nothing was changed yet.' });
   assert.deepEqual(await go('Remind me to call Anna.', 'remember_commitment', { text: 'call Anna' }), { ask: 'When should I remind you? Nothing was changed.' });
   r = await go('I\'m done with the budget review.', 'update_commitment', { todo: 'the budget review', status: 'done' });
