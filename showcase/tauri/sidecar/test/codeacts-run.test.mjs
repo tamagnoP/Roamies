@@ -240,7 +240,34 @@ try {
   assert.equal(hm(blocks().c_bu.start), '14:00', 'the same start');
   assert.equal(anthropic.bodies.length, n2, 'no request');
 
-  assert.doesNotMatch(await log.settled(), /grant|thesis|secret|budget|plan draft/i, 'no words in the log');
+  // ---- BROKEN 45 and M17 (replies step 3): "add to my … note" by code on this route too: shown for a yes, added; a no adds
+  // nothing; his own note outside Ladoa's folders: said plainly, no question, nothing added
+  const V = path.join(P.root, 'vault'), lab = path.join(V, 'Notes', 'Kiln log.md'), mine = path.join(V, 'Reading', 'Paper list.md');
+  for (const [f, t] of [[lab, '# Kiln log\n\nFired twice.\n'], [mine, '# Paper list\n']]) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); }
+  await log.settled();
+  from = await typed('Add to my Kiln log note: the door seal was replaced.');
+  await waitFor(() => asks(from).length > 0, 8000, 'the yes');
+  q = asks(from)[0];
+  assert.equal(q.placeholder.split('\n')[0], 'Add to the note "Kiln log": "the door seal was replaced"?');
+  tell({ type: 'answer', id: q.id, text: 'yes' });
+  await waitFor(() => said(from).some((t) => /^Added to the note "Kiln log"\./.test(t)), 10_000, 'added');
+  assert.match(fs.readFileSync(lab, 'utf8'), /^# Kiln log\n\nFired twice\.\n[\s\S]*\nthe door seal was replaced\.\n$/);
+  await log.settled();
+  { const before = fs.readFileSync(lab, 'utf8');
+    from = await typed('Add new shelves to my kiln note.');
+    await waitFor(() => asks(from).length > 0, 8000, 'the yes');
+    q = asks(from)[0];
+    assert.equal(q.placeholder.split('\n')[0], 'Add to the note "Kiln log": "new shelves"?');
+    tell({ type: 'answer', id: q.id, text: 'no' });
+    await waitFor(() => said(from).some((t) => /^Nothing was changed/.test(t)), 8000, 'nothing changed');
+    assert.equal(fs.readFileSync(lab, 'utf8'), before); }
+  await log.settled();
+  from = await typed('Add to my Paper list note: the door seal paper.');
+  await waitFor(() => said(from).some((t) => /^Nothing was saved: "Paper list" is .+'s own note/.test(t)), 8000, 'the refusal');
+  assert.equal(asks(from).length, 0, 'nothing to say yes to'); assert.equal(fs.readFileSync(mine, 'utf8'), '# Paper list\n');
+  assert.equal(anthropic.bodies.length, n2, 'no request');
+
+  assert.doesNotMatch(await log.settled(), /grant|thesis|secret|budget|plan draft|kiln|seal|shelves|paper list/i, 'no words in the log');
 } finally {
   clearInterval(timer);
   await stopSidecar(side);

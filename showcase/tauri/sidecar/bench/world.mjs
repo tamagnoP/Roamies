@@ -122,6 +122,15 @@ export function standIns(set) {
     if (near.length > 1) throw new Error(`Several notes match "${title}": ${near.map((n) => n.title).join('; ')}. Say which.`);
     throw new Error(`There's no note called "${title}". search_notes finds what there is.`);
   };
+  /** BROKEN M17: what notes.mjs there() gives for a title in this vault. */
+  const noteThere = (title, { near = false } = {}) => {
+    const want = String(title ?? '').trim().toLowerCase(), mine = notes.filter((n) => n.folder !== 'Daily');
+    const same = mine.filter((n) => n.title.toLowerCase() === want), part = same.length || !near || !want ? same : mine.filter((n) => n.title.toLowerCase().includes(want));
+    if (part.length > 1) return { which: part.slice(0, 3).map((n) => n.title) };
+    if (!part.length) return null;
+    const no = outsideRefusal(part[0].title, 'Office');
+    return { title: part[0].title, ...(no ? { refusal: no } : {}) };
+  };
   const search = (a) => {
     const query = String(a.query ?? ''), terms = [...new Set(query.toLowerCase().split(/\s+/).filter(Boolean))].slice(0, 8), day = new Date(NOW).toISOString().slice(0, 10);
     if (!terms.length) return `${notes.length} notes. Most recently changed:\n${notes.map((n) => `- ${n.title} (${day})`).join('\n')}`;
@@ -209,5 +218,5 @@ export function standIns(set) {
       return use ? addedLine({ title: String(a.text ?? '').trim(), project: use }) : noSuchName('project', a.project, names).line;
     },
   };
-  return { tools, blocks: { schedule_block: schedule, move_block: move } };
+  return { tools, blocks: { schedule_block: schedule, move_block: move }, noteThere };
 }

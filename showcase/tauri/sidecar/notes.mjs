@@ -702,5 +702,22 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     try { const dir = vault(); const n = all(dir).length; return `- Notes vault: ${tilde(dir, fs.realpathSync(home))} (${n} note${n === 1 ? '' : 's'}).`; } catch (e) { return `- Notes vault: not usable (${e.message}).`; }
   }
 
-  return { tools, live, pages, linkedNotes };
+  /** BROKEN M17 (replies step 3): the note a title means, before a change to it is shown to him: { title } when write_note
+   *  adds to it, { title, refusal } when it is outside Ladoa's folders (write_note's own words), { which: [titles] } when
+   *  several have the words, or null (none, or the vault can't be read). near: he named a note to add to, so the only
+   *  one with those words counts; a new note's title must be the whole title. Reads titles and headers, writes nothing. */
+  function there(title, { near = false, seePrivate = false } = {}) {
+    try {
+      const want = noteName(title).toLowerCase();
+      if (!want) return null;
+      const notes = all(vault()).filter((n) => !kept(n) && (seePrivate || !privateFile(n.file)));
+      const same = notes.filter((n) => n.title.toLowerCase() === want);
+      const one = (list) => { const n = list.find((x) => box.ours(relOf(x))) ?? list[0]; return { title: n.title, ...(box.ours(relOf(n)) ? {} : { refusal: theirs(n) }) }; };
+      if (same.length) return one(same);
+      const part = near ? notes.filter((n) => n.title.toLowerCase().includes(want)) : [], titles = [...new Set(part.map((n) => n.title))];
+      return titles.length === 1 ? one(part) : titles.length ? { which: titles.slice(0, 3) } : null;
+    } catch { return null; }
+  }
+
+  return { tools, live, pages, linkedNotes, there };
 }

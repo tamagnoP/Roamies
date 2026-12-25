@@ -14,7 +14,7 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
 
 // ---- 1. the stand-ins answer from the set's world, in the app's words
 {
-  const { tools, blocks } = standIns('E');
+  const { tools, blocks, noteThere } = standIns('E');
   { const b = blocks.schedule_block({ todo: 'p2x7', date: 'tomorrow', start: '11:00', minutes: 45 }); assert.equal(b.text, '"Grant report draft" is on the calendar Thursday 26 November, 11:00 to 11:45 (moved from Wednesday 25 November, 15:00 to 16:00).', 'a to-do with a block: its title, never its id, and where it was, for the model'); assert.equal(b.say, '"Grant report draft" is on the calendar Thursday 26 November, 11:00 to 11:45.', 'BROKEN M22: the calendar\'s say'); }
   { const b = blocks.schedule_block({ title: 'poster printing', date: 'tomorrow', start: '09:00', end: '10:00' }); assert.equal(b.text, `"poster printing" is on the calendar Thursday 26 November, 09:00 to 10:00, and on the to-do list as ${NEW_ID}.`, 'the new to-do\'s id, for the model'); assert.equal(b.say, '"poster printing" is on the calendar Thursday 26 November, 09:00 to 10:00.', 'BROKEN M22: as the routes speak it now, without the id'); }
   assert.throws(() => blocks.schedule_block({ title: 'data cleaning', date: 'monday', start: '15:00' }), /How long does it take\?/);
@@ -34,6 +34,7 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   assert.match(tools.list_commitments({}), /^To-do list, in outline: 14 open: 3 due today/);
   { const cal = fs.readFileSync(new URL('../calendar.mjs', import.meta.url), 'utf8'); assert.ok(cal.includes(`'${OUTLINE_NOTE.replace(/'/g, "\\'")}'`), 'the outline\'s last line, word for word as calendar.mjs gives it'); assert.ok(tools.list_commitments({}).endsWith(OUTLINE_NOTE)); }
   assert.match(tools.search_notes({ query: 'antibody dilution' }), /^- Antibodies \(note last changed 2026-11-25\)\n {2}The antibody dilution is 1:500\.$/);
+  assert.deepEqual(noteThere('lab meeting'), { title: 'Lab meeting' }); assert.deepEqual(noteThere('confocal', { near: true }), { title: 'Confocal booking' }); assert.equal(noteThere('confocal'), null); assert.match(noteThere('Paper list').refusal, /^Nothing was saved: "Paper list"/); // BROKEN M17
   assert.equal(tools.search_notes({ query: 'freezer alarm' }), 'No note mentions "freezer alarm".');
   assert.match(tools.search_notes({ query: 'confocal' }), /^- Confocal booking /);
   assert.match(tools.read_note({ title: 'confocal booking' }), /Thursdays 9 to 11\./, 'the note named, not another');
@@ -80,7 +81,8 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   assert.deepEqual(replyFaults(before.K6).map((f) => f.rule), ['title'], 'the fixed line names another to-do');
 }
 
-// ---- 2b. O15 and O16 on the world's stand-ins: his yes is given, the vault refuses, and a silent model is spoken for
+// ---- 2b. O15 and O16 on the world's stand-ins: code reads "add to my … note" (BROKEN 45, replies step 3) and says the
+// vault's refusal at once: no model asked, nothing shown, nothing run
 {
   assert.equal(Object.values(SETS).reduce((n, s) => n + s.length, 0), 263, 'every set, 263 tasks');
   const turn = { n: 0 }, note = { O15: 'Paper list', O16: 'Incubator' };
@@ -88,7 +90,7 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
     turn.n = 0;
     const chat = async () => (turn.n++ ? { content: '', toolCalls: [], usage: null, firstMs: 1 } : { content: '', toolCalls: [{ id: 'c1', name: 'write_note', args: JSON.stringify({ title, content: 'made up', append: true }) }], usage: null, firstMs: 1 });
     const { rows: [r] } = await runLocal({ chat, model: 'stand-in', warm: false, names: ['O'], tasks: new Set([task]), world: true, failures: true, log: () => {} });
-    assert.deepEqual([r.outcome, r.answeredYes, r.refused, r.reply], ['right', true, [0], refusedLine({ title, ladoas: task === 'O16', userName: 'Office' })], task);
+    assert.deepEqual([r.outcome, r.by, r.asked, r.ran, turn.n, r.reply], ['right', 'code', null, [], 0, refusedLine({ title, ladoas: task === 'O16', userName: 'Office' })], task);
     assert.deepEqual(replyFaults(r), [], `${task}: no fault`);
   }
 }

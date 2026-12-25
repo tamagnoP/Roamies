@@ -40,7 +40,7 @@ export function liteFacts(todos, blocks, now = Date.now()) {
  *   ledger lines say so), ready() → '' or the
  *   problem, reset() (the server was started again: check it again), history() }
  */
-export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), fields = () => null, readDaily = async () => '', confirm = async () => null, choose = null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS, held = () => '' } = {}) {
+export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), fields = () => null, readDaily = async () => '', confirm = async () => null, choose = null, noteThere = null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS, held = () => '' } = {}) {
   // The ledger's name for the model: the one local.start names (e4b, e2b) when Ladoa started the server.
   const label = (model) => { try { const st = settings().local.start; return st?.python ? modelLabel(st.model) : model; } catch { return model; } };
   let checked = null; // { address, problem, model }: the live check of the server at that address
@@ -91,7 +91,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     const call = (name) => { const t = tool(name); return t ? { execute: (a, ctx) => paused(() => t.execute(a, { ...ctx, signal, seePrivate: true, local: true, heard: said, turn, count })) } : null; };
     // BROKEN M22: the calendar's line for him (onSay), never its text for the model ("…, and on the to-do list as c12").
     const blockLine = (name) => async (a) => { let said = ''; const text = String(await paused(() => tool(name).execute(a, { signal, seePrivate: true, onSay: (l) => { said = String(l ?? ''); } })) ?? ''); return { text, say: said || heardText(text) || plain(text) }; };
-    const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily, now, said: () => said, planOf, dueOf, choose: choose ? (q) => paused(() => choose(q)) : null }); // the owner, 2026-12-05: a bare number
+    const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily, now, said: () => said, planOf, dueOf, choose: choose ? (q) => paused(() => choose(q)) : null, noteThere: noteThere ? (t, o) => noteThere(t, { ...o, seePrivate: true }) : null }); // the owner, 2026-12-05: a bare number
     const hours = { dayStart: s.calendar.dayStart, dayEnd: s.calendar.dayEnd };
     const t0 = now();
     let out;

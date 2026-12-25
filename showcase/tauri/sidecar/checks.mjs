@@ -674,10 +674,35 @@ const READ_NOTE_FRAMES = [
 ];
 const EDIT_NOTE_FRAME = /\bin\s+(?:my|the)\s+(.+?)\s+note[,:]?\s+(?:please\s+)?(?:change|replace)\s+['"‘“](.+?)['"’”]\s+(?:to|with)\s+['"‘“](.+?)['"’”]\s*[.!?]?\s*$/i;
 const LINK_NOTE_FRAME = /\blink\s+(?:my|the)\s+(.+?)\s+note\s+to\s+(?:my|the)\s+(.+?)\s*$/;
+// BROKEN 45 and M17 (replies step 3): "add to my <title> note: <text>", "add to my note about <title>: <text>", "add <text> to
+// my <title> note", in his own words and capitals. Nothing vague ("add a line to my … note") and never the day's note.
+const ADD_TO = String.raw`(?:add|append|write|put)`, INTO = String.raw`(?:to|into|in|onto|on)`;
+const ADD_NOTE_FRAMES = [
+  new RegExp(`^${ADD_TO}(?: this| the following)? ${INTO} (?:my|the) note (?:about|on|called|titled|named|for) (?<note>[^:]+?)\\s*:\\s*(?<text>\\S[\\s\\S]*)$`, 'i'),
+  new RegExp(`^${ADD_TO}(?: this| the following)? ${INTO} (?:my|the) (?<note>[^:]+?) note(?:\\s*[:,–—-]\\s*|\\s+(?:that|saying)\\s+|\\s+)(?<text>[^\\s:][\\s\\S]*)$`, 'i'),
+  new RegExp(`^${ADD_TO} (?<text>[^:]+) ${INTO} (?:my|the) (?<note>[^:]+?) note[\\s.!]*$`, 'i'),
+];
+const ANY_TEXT = /^(?:something|stuff|more|it|that|this|them|these|those|one|please|(?:a|an|another|the|one more|some)\s+(?:line|note|paragraph|section|entry|thing|bit|item|point|text|heading|link|to-?do|todo|task|reminder))[\s.!?]*$/i;
+const NO_TITLE = /^(?:daily|today['’]?s|days?|day['’]s|new|same|last|other|first|next|previous|this|that)$|\b(?:a|an|the|my|this|that|another)$/i; // "on the calendar and add a note" names none
+function noteAddedTo(said, name = '') {
+  const n = String(name ?? '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const lead = new RegExp(`^\\s*(?:(?:please|can you|could you|would you|will you|hey|ok|okay|so|and${n ? `|${n}` : ''})[\\s,]+)+`, 'i');
+  const raw = String(said ?? '').trim().replace(lead, '').replace(/[\s,]+(?:please|thanks|thank you)[\s.!]*$/i, '');
+  for (const f of ADD_NOTE_FRAMES) {
+    const m = f.exec(raw);
+    if (!m) continue;
+    const note = m.groups.note.replace(/^(?:the|my)\s+/i, '').trim(), text = m.groups.text.trim();
+    if (!note || note.length > 100 || NO_TITLE.test(note) || /\bnotes?\b/i.test(note) || ANY_TEXT.test(text)) return null;
+    return { what: 'addnote', note, text, ...(/^[^:]*\bnote\b[^:]*:/i.test(raw) ? {} : { loose: true }) }; // loose: no colon after the note, so only a note that is there is meant
+  }
+  return null;
+}
 const NOTE_WORD = /\bnote\b/;
-/** What his sentence asks of one note: { what: 'readnote' | 'editnote' | 'linknote', note, find?, replace? }, or
- *  null. said: his sentence as he wrote it (the quotes of an edit are his own). */
-export function noteAsked(said) {
+/** What his sentence asks of one note: { what: 'readnote' | 'editnote' | 'linknote' | 'addnote', note, find?, replace?,
+ *  text? }, or null. said: his sentence as he wrote it (the quotes of an edit are his own); name: the persona's. */
+export function noteAsked(said, name = '') {
+  const added = noteAddedTo(said, name);
+  if (added) return added;
   const raw = String(said ?? '').trim().replace(/[.!?]+$/, '');
   const t = normal(said);
   if (!NOTE_WORD.test(t) || /\bnotes\b/.test(t)) return null;
@@ -764,6 +789,7 @@ export const DECIDED = [
   { action: 'readnote', tool: 'read_note', words: '"read me my note about <title>", "read my <title> note", "what does my <title> note say" (round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'readnote' },
   { action: 'editnote', tool: 'edit_note', words: '"in my <title> note, change \'<text>\' to \'<text>\'" — his own quoted words, shown before anything is saved (round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'editnote' },
   { action: 'linknote', tool: 'link_note', words: '"link my <title> note to <the to-do>" (the to-do\'s whole title, or two words of it or more, shown for a yes; round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'linknote' },
+  { action: 'addnote', tool: 'write_note', words: '"add to my <title> note: <text>", "add <text> to my <title> note" (always shown for a yes first; BROKEN 45 and M17)', test: (t, c) => noteAsked(c.said, c.name)?.what === 'addnote' },
   { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one to three words', test: (t) => !!fit(OPEN_FRAME, t) },
   { action: 'read', tool: 'read_file', words: '"read <file name>": the whole sentence, a name with an extension ("segment.py", "segment dot py") or "the <name> file" (feature 14)', test: (t, c) => !!fileAsked(c.said, c.name) },
   { action: 'app', tool: 'read_app', words: '"what is in my inbox", "which projects do I have", "what tasks are in my thesis project", "what tags do I use", "what is on my kanban board" (the whole sentence; round 4, E3)', test: (t) => !!appAsked(t) },
@@ -801,7 +827,7 @@ export const NOTHING_NAMED = 'What goes on the list?';
  *  to-do or note are not among them. */
 const CHANGE_ACTIONS = new Set(['due', 'mark', 'unbook', 'book', 'move', 'priority', 'change']);
 /** Round 4, E4: the actions about one note of his vault (its title and his quoted words come from noteAsked). */
-const NOTE_ACTIONS = new Set(['readnote', 'editnote', 'linknote']);
+const NOTE_ACTIONS = new Set(['readnote', 'editnote', 'linknote', 'addnote']);
 /** Round 4, E6b: the actions about a task's tags or its project (taskAsked gives their words). */
 export const TASK_ACTIONS = new Set(['tagon', 'tagoff', 'inproject', 'projecttodo']);
 /** The action code decides from his words. items: the open to-dos [{ id, title }]. → { action, tool, status, title }
@@ -810,8 +836,9 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
   const t = nameAside(normal(said), name), title = titleIn(said, items), part = title ? null : partIn(said, items), times = readTimes(said, { now, dayStart, dayEnd }).times;
   const ctx = { times, title, part, now, dayStart, dayEnd, said, name, blocked };
   const rows = DECIDED.filter((r) => r.test(t, ctx));
-  if (rows.length !== 1) return null;
-  const r = rows[0];
+  const added = rows.find((r) => r.action === 'addnote' && !noteAsked(said, name).loose); // what follows the colon is the note's text, never a second action
+  if (rows.length !== 1 && !added) return null;
+  const r = added ?? rows[0];
   if (CHANGE_ACTIONS.has(r.action) && asksNewTodo(t)) return null; // round 4, A2a: his sentence asks for a new to-do
 
   // Part of a title (the owner, 2026-12-04): for a block booked, moved, changed or taken off, a due time and done (his
@@ -828,7 +855,7 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
     return { ...as, title: it, ...more, changed: true };
   }
   if (r.action === 'change') return { action: 'change', tool: null, title: null, ...more };
-  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'priority' ? (({ urgent, important }) => ({ urgent, important }))(priorityAsked(t)) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}), ...(NOTE_ACTIONS.has(r.action) ? noteAsked(said) : {}), ...(TASK_ACTIONS.has(r.action) ? taskAsked(said) : {}) };
+  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'priority' ? (({ urgent, important }) => ({ urgent, important }))(priorityAsked(t)) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}), ...(NOTE_ACTIONS.has(r.action) ? noteAsked(said, name) : {}), ...(TASK_ACTIONS.has(r.action) ? taskAsked(said) : {}) };
 }
 const POLITE = /^(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|and)\s+)*$/;
 const BEFORE_TIME = new Set(['at', 'on', 'by', 'this', 'for', 'around', 'about', 'due']);
@@ -952,7 +979,7 @@ const dueMs = (due) => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))
 /** What would be saved, said back by code from the real tool's arguments, as a question for a yes: the to-do's
  *  title, the action and the times as code read them. tool: the real tool; args: its arguments; title: the to-do's
  *  title (for a call by id). → the question. */
-export function changeQuestion({ tool, args = {}, title = '', now = Date.now(), private: priv = false }) {
+export function changeQuestion({ tool, args = {}, title = '', now = Date.now(), private: priv = false, exists = false }) { // exists: a note by that title is there, and he asked for a new one (BROKEN M17)
   const idLike = (v) => /^[\w-]+$/.test(String(v ?? '')) && /\d/.test(String(v)); // BROKEN M11: a to-do's id is never said
   const given = title || args.title || args.text || (idLike(args.todo) ? '' : args.todo) || '';
   const said = (t) => quoted(String(t ?? '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '')); // his words, without their full stop
@@ -978,7 +1005,7 @@ export function changeQuestion({ tool, args = {}, title = '', now = Date.now(), 
       return `Move the block for ${name}${to ? ` to ${to}` : ''}${more ? ` ${more}` : ''}?`;
     }
     case 'unschedule_block': return `Take the block for ${name} off the calendar?`;
-    case 'write_note': { const c = String(args.content ?? '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, ''); return `${args.append ? 'Add to' : 'Save'} the note ${quoted(args.title ?? '')}: "${c.length > 140 ? `${c.slice(0, 139)}…` : c}"?`; }
+    case 'write_note': { const c = String(args.content ?? '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, ''); return `${exists ? `There is already a note called ${quoted(args.title ?? '')}. Add to it` : `${args.append ? 'Add to' : 'Save'} the note ${quoted(args.title ?? '')}`}: "${c.length > 140 ? `${c.slice(0, 139)}…` : c}"?`; }
     case 'open': return plain(args.target) ? `Open ${plain(args.target)}?` : 'Open that?';
     // BROKEN M11 (the owner, 2026-12-22): a worded question for every tool, never "Run <tool>?".
     case 'link_note': return `Link ${args.title ? `the note ${said(args.title)}` : 'the note'} to ${priv ? name : title ? said(title) : 'the to-do'}?`;

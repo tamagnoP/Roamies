@@ -214,6 +214,22 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   await assert.rejects(w({ title: 'Freezer', content: 'It was the door.', append: true }), (e) => e.message === 'Nothing was saved: "Freezer" is outside Ladoa\'s folders, so Ladoa no longer adds to it, though it wrote it. The change can be shown for Tiago to see and save instead, or saved as a new note under another title.');
   assert.equal(read('Freezer.md'), old);
   await assert.rejects(w({ title: 'Recipe', content: 'x', append: true }), /Tiago's own note/, 'a field that isn\'t one of the ten: his');
+  // BROKEN M17 (replies step 3): what a title means before anything is shown: the note there, whether Ladoa may add to it
+  assert.deepEqual(n.there('fresh idea'), { title: 'Fresh idea' });
+  assert.deepEqual(n.there('Both'), { title: 'Both' }, 'with one of each, the one in Notes, as write_note takes it');
+  assert.equal(n.there('Nothing by this name'), null);
+  assert.equal(n.there('fresh'), null, 'part of a title is another note, unless he named one to add to');
+  assert.deepEqual(n.there('fresh', { near: true }), { title: 'Fresh idea' });
+  assert.equal(n.there(''), null);
+  assert.match(n.there('Mine').refusal, /^Nothing was saved: "Mine" is Tiago's own note/);
+  assert.match(n.there('Freezer').refusal, /^Nothing was saved: "Freezer" is outside Ladoa's folders/);
+  assert.equal(b.create('Daily/2026-12-19.md', 'x\n'), true); assert.equal(n.there('2026-12-19'), null, 'the daily notes are kept by the app');
+  await w({ title: 'Fresh paint', content: 'blue' });
+  assert.deepEqual(n.there('fresh', { near: true }).which.sort(), ['Fresh idea', 'Fresh paint']);
+  // a private one is there only for a route that may see it
+  fs.writeFileSync(path.join(vault, 'Notes', 'Quiet.md'), '---\ncreated: 2026-11-30 10:00\nabout: quiet\nprivate: true\n---\nHush.\n');
+  assert.equal(n.there('Quiet'), null); assert.deepEqual(n.there('Quiet', { seePrivate: true }), { title: 'Quiet' });
+  for (const f of ['Quiet.md', 'Fresh paint.md']) fs.rmSync(path.join(vault, 'Notes', f));
   // shown without the Notes folder, as before
   assert.match(await n.tools.find((t) => t.name === 'search_notes').execute({ query: 'fresh' }), /^- Fresh idea \(note last changed \d{4}/);
 }

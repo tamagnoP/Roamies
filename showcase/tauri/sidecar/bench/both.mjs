@@ -493,6 +493,9 @@ async function claudeRoute() {
         if (did && !usage && !code) {
           const made = S.memory().commitments.find((c) => !idsBefore.has(c.id));
           const target = (fs.existsSync(h.opened) ? fs.readFileSync(h.opened, 'utf8') : '').slice(openedBefore.length).trim().split('\n').at(-1)?.replace(/^(?:-g\s+)?-a\s+/, '') ?? '';
+          // replies step 3 (BROKEN 45): an addition to a note code decided: its title and text, which the log never holds, from the question he was shown
+          const noted = did.tool === 'write_note' ? /^(?:Add to|Save) the note "(.+?)": "([\s\S]*)"(?:, [^?\n]{1,30})?\?/.exec(asks.map((x) => x.text).find((t) => /^(?:Add to|Save) the note "/.test(t)) ?? '') : null;
+          if (noted) did.args = { ...(did.args ?? {}), title: noted[1], content: noted[2] };
           if (did.ok && did.tool) codeCall = { n: did.tool, a: mapId({ ...(did.tool === 'remember_commitment' && made ? { text: made.text } : {}), ...(did.tool === 'schedule_block' && !did.args?.todo && made ? { title: made.text } : {}), ...(did.tool === 'open' ? { target } : {}), ...(did.args ?? {}) }), ok: true };
           // the owner, 2026-12-04: part of a title, shown for a yes (the bench answers no): judged as shown
           if (!did.ok && did.shown && did.tool) codeCall = { n: did.tool, a: mapId({ ...(did.args ?? {}) }), ok: false, shown: true };

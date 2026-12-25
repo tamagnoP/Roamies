@@ -2610,7 +2610,7 @@ function codeRunner(text, { onRun = () => {}, items: given = null, choose = null
   const dueOf = async (id) => { const x = open.find((o) => o.id === id); return typeof x?.due === 'number' ? { ms: x.due, dayOnly: false } : null; };
   const real = (name) => { const t = tools.find((x) => x.name === name); return t ? { execute: (a, ctx) => { onRun({ name, args: a }); return t.execute(a, { ...ctx, seePrivate: true, heard: text }); } } : null; };
   const blockLine = (name) => async (a) => { const r = String(await real(name).execute(a, {}) ?? ''); return { text: r, say: r.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim() }; };
-  const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf, choose });
+  const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf, choose, noteThere: (t, o) => notes.there(t, { ...o, seePrivate: true }) }); // nothing of it reaches Claude
   return { run, items, open, hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null) };
 }
 async function codeDid(text, byVoice) {
@@ -2663,7 +2663,7 @@ function todoFields({ mine = true, items: given = null } = {}) { // items: the r
 // The owner, 2026-12-04: after code acts on Claude's route (codeDid, the done words), his next request to Claude in the
 // same conversation carries one line of what code did: the tool, the to-do's id (a private one's as "a private to-do"),
 // the day and the times (onecall.mjs, codeNote). Worded by code, sent once, masked with his message.
-const NOTED_TOOLS = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority', 'open']);
+const NOTED_TOOLS = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority', 'write_note', 'open']);
 let codeDone = null;
 function noteCodeDid(tool, args) {
   const id = args.id ?? args.todo ?? null, priv = !!id && openCommitments().concat(tryv(() => { const L = listItems(); return [...L.today, ...L.later]; }, [])).some((x) => x.id === id && x.private);
@@ -3105,6 +3105,7 @@ const localRoute = createLocalRoute({
     try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
   },
   choose: ({ n }) => askBare(n, () => { localLate = true; }),
+  noteThere: (t, o) => notes.there(t, o), // BROKEN M17
   record: (line) => ledger.record(line),
   log: (kind, data) => logLine(kind, data),
 });
@@ -3139,6 +3140,7 @@ const veniceRoute = createVeniceRoute({
     try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
   },
   choose: ({ n }) => askBare(n, () => { localLate = true; }),
+  noteThere: (t, o) => notes.there(t, o), // BROKEN M17
   record: (line) => ledger.record(line), log: (kind, data) => logLine(kind, data),
   masker: () => maskNow(), hide: (t) => forClaude(t),
 });

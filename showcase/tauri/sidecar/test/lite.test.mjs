@@ -478,14 +478,15 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual([asked.length, reads], [1, ['search_notes']]);
 }
 {
+  // ("Add to my Incubator note" is code's since replies step 3, BROKEN 45; a note the model writes shows the same here.)
   // Round 5, T4, part 3: a change he said yes to that the tool then refused, and an empty answer from the model after
   // it: the refusal is said, in code's words, never nothing (bench task O16 on the local model, 2026-12-22)
   const refusal = 'Nothing was saved: "Incubator" is outside Ladoa\'s folders, so Ladoa no longer adds to it, though it wrote it. The change can be shown for Office to see and save instead, or saved as a new note under another title.';
   const tool = (n) => ({ execute: async () => { if (n === 'write_note') throw new Error(refusal); return `ok ${n}`; } });
-  const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => 'Add to my Incubator note: the sensor was replaced.', planOf: async () => [], dueOf: async () => null });
+  const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => 'Write a note called Incubator: the sensor was replaced.', planOf: async () => [], dueOf: async () => null });
   const ask = async () => true;
   let f = fake([{ calls: [['write_note', { title: 'Incubator', content: 'the sensor was replaced.' }]] }, { content: '' }]);
-  let out = await liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said: 'Add to my Incubator note: the sensor was replaced.', state: state1, now: NOW, items: TODOS, confirm: ask });
+  let out = await liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said: 'Write a note called Incubator: the sensor was replaced.', state: state1, now: NOW, items: TODOS, confirm: ask });
   assert.deepEqual([out.by, out.reply], ['code', refusal], 'a refusal that says nothing was saved: as it is');
   const tool2 = (n) => ({ execute: async () => { if (n === 'write_note') throw new Error('The disk is full.'); return `ok ${n}`; } });
   const run2 = createLiteRunner({ tool: tool2, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => 'Note: the sensor was replaced.', planOf: async () => [], dueOf: async () => null });
@@ -494,14 +495,14 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual([out.by, out.reply], ['code', "That didn't work: The disk is full. Nothing was changed."], 'any other failure: said, and that nothing changed');
   // the model's own words after the refusal stay its own
   f = fake([{ calls: [['write_note', { title: 'Incubator', content: 'the sensor was replaced.' }]] }, { content: 'I could not add it to that note. Shall I show you the change?' }]);
-  out = await liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said: 'Add to my Incubator note: the sensor was replaced.', state: state1, now: NOW, items: TODOS, confirm: ask });
+  out = await liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said: 'Write a note called Incubator: the sensor was replaced.', state: state1, now: NOW, items: TODOS, confirm: ask });
   assert.deepEqual([out.by, out.reply], ['model', 'I could not add it to that note. Shall I show you the change?']);
 }
 {
   // The merge of round-2 into mini (the owner, 2026-12-23): liteRequest was changed on both sides. Round-2 (T4): a change
   // the tool refused is said when the model says nothing. Mini (replies step 2): what is heard is worded for him, a claim
   // gives way to his line, code's reading is shown for a yes. This block fails when either is lost.
-  const NOTE = 'Add to my Incubator note: the sensor was replaced.', refusal = 'Nothing was saved: "Incubator" is outside Ladoa\'s folders.';
+  const NOTE = 'Write a note called Incubator: the sensor was replaced.', refusal = 'Nothing was saved: "Incubator" is outside Ladoa\'s folders.';
   let why = refusal;
   const did = [], tool = (n) => ({ execute: async (a) => { if (n === 'write_note' || n === 'move_block') throw new Error(why); did.push(n); return n === 'search_notes' ? 'Found 1 note: "Confocal booking".' : n === 'list_commitments' ? '1 open to-do due today:\n- k3f9: Budget review\nAsk, then give its id to move_block.' : `ok ${n}`; } });
   const go = async (words, answers, confirm = async () => true) => {
@@ -546,5 +547,39 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual((await go('Shorten the budget review block, make it 5.')).reply, 'At 5, or for 5 minutes? Nothing was changed yet.', 'no way to ask with buttons: the question is the line');
   assert.deepEqual((await go('Shorten the budget review to 30 minutes.')).ran, [['move_block', { todo: 'k3f9', minutes: 30 }]]);
   assert.deepEqual((await go('Shorten the budget review until 10:30.')).ran, [['move_block', { todo: 'k3f9', end: '10:30' }]]);
+}
+{
+  // BROKEN M17 and 45 (replies step 3): "add to my … note" is code's, shown for a yes as an addition; a note the model
+  // writes under a title that is there is offered to be added to; a note Ladoa may not add to is said so, with no question
+  const NOTHING = 'Nothing was saved: "Paper list" is Office\'s own note, outside Ladoa\'s folders, and Ladoa never adds to a note there. It can be saved as a new note under another title.';
+  const noteThere = (t, { near = false } = {}) => { const k = String(t).toLowerCase(); return k === 'lab meeting' || (near && k === 'lab') ? { title: 'Lab meeting' } : k === 'paper list' ? { title: 'Paper list', refusal: NOTHING } : near && k === 'boiler' ? { which: ['Boiler service', 'Boiler manual'] } : null; };
+  const go = async (words, { yes = true, answers = [], there = noteThere, fails = '' } = {}) => {
+    const ran = [], shown = [], tool = (n) => ({ execute: async (a) => { if (fails) throw new Error(fails); ran.push([n, a]); return n === 'write_note' ? `${a.append ? 'Added to' : 'Saved'} the note "${a.title}".` : `ok ${n}`; } });
+    const f = fake(answers);
+    const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => words, planOf: async () => [], dueOf: async () => null, noteThere: there });
+    const out = await liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said: words, state: state1, now: NOW, items: TODOS, confirm: async ({ question }) => { shown.push(question); return yes; } });
+    return { by: out.by, reply: out.reply, ran, shown, asked: f.bodies.length };
+  };
+  const ADD = ['write_note', { title: 'Lab meeting', content: 'the room moved to B2.', append: true }];
+  assert.deepEqual(await go('Add to my Lab meeting note: the room moved to B2.'), { by: 'code', reply: 'Added to the note "Lab meeting".', ran: [ADD], shown: ['Add to the note "Lab meeting": "the room moved to B2"?'], asked: 0 });
+  assert.deepEqual(await go('Add to my lab note: the room moved to B2.'), { by: 'code', reply: 'Added to the note "Lab meeting".', ran: [ADD], shown: ['Add to the note "Lab meeting": "the room moved to B2"?'], asked: 0 }, 'the one note with that word, by its whole title');
+  assert.deepEqual(await go('Add to my Lab meeting note: the room moved to B2.', { yes: false }), { by: 'declined', reply: 'Nothing was changed.', ran: [], shown: ['Add to the note "Lab meeting": "the room moved to B2"?'], asked: 0 });
+  assert.deepEqual(await go('Add to my Paper list note: the Halvorsen review.'), { by: 'code', reply: NOTHING, ran: [], shown: [], asked: 0 }, 'BROKEN 45');
+  assert.deepEqual(await go('Add to my Boiler note: new seals.'), { by: 'ask', reply: 'Which note: "Boiler service" or "Boiler manual"? Nothing was changed.', ran: [], shown: [], asked: 0 });
+  assert.deepEqual(await go('Add to my Garden note: new seeds.'), { by: 'code', reply: 'Saved the note "Garden".', ran: [['write_note', { title: 'Garden', content: 'new seeds.' }]], shown: ['Save the note "Garden": "new seeds"?'], asked: 0 }, 'no note by that name: a new one, said as that');
+  assert.deepEqual(await go('Add the Halvorsen review to my Lab meeting note.'), { by: 'code', reply: 'Added to the note "Lab meeting".', ran: [['write_note', { title: 'Lab meeting', content: 'the Halvorsen review', append: true }]], shown: ['Add to the note "Lab meeting": "the Halvorsen review"?'], asked: 0 });
+  assert.deepEqual(await go('Put the ethics form on my list with a short note.', { answers: [{ content: 'What should the note say?' }] }), { by: 'model', reply: 'What should the note say?', ran: [], shown: [], asked: 1 }, 'no colon and no such note: not his meaning, the model\'s');
+  assert.deepEqual(await go('Add to my Lab meeting note: the room moved to B2.', { fails: 'The disk is full.' }), { by: 'code', reply: "That didn't work: The disk is full. Nothing was changed.", ran: [], shown: ['Add to the note "Lab meeting": "the room moved to B2"?'], asked: 0 }, 'it never goes on to the model');
+  // the model's own write_note
+  const write = (a) => ({ calls: [['write_note', a]] });
+  assert.deepEqual(await go('Write a note called Lab meeting: the room moved to B2.', { answers: [write({ title: 'lab meeting', content: 'the room moved to B2.' })] }), { by: 'tools', reply: 'Added to the note "Lab meeting".', ran: [ADD], shown: ['There is already a note called "Lab meeting". Add to it: "the room moved to B2"?'], asked: 1 });
+  assert.deepEqual((await go('Write a note called Lab meeting: the room moved to B2.', { yes: false, answers: [write({ title: 'Lab meeting', content: 'the room moved to B2.' })] })).ran, []);
+  // "write a note …" is saved at once (code decided it); nothing to add to, so never as an addition
+  assert.deepEqual((await go('Write a note called Garden: new seeds.', { answers: [write({ title: 'Garden', content: 'new seeds.', append: true })] })).ran, [['write_note', { title: 'Garden', content: 'new seeds.' }]]);
+  assert.deepEqual((await go('Write a note called Lab: new seeds.', { answers: [write({ title: 'Lab', content: 'new seeds.' })] })).ran, [['write_note', { title: 'Lab', content: 'new seeds.' }]], 'a new note with a word of another');
+  // a note the model chose by itself: shown, as before
+  assert.deepEqual((await go('The seeds for the garden came, keep that somewhere.', { answers: [write({ title: 'Garden', content: 'the seeds came.' })] })).shown, ['Save the note "Garden": "the seeds came"?']);
+  const no = await go('Write a note called Paper list: the Halvorsen review.', { answers: [write({ title: 'Paper list', content: 'the Halvorsen review.' }), { content: '' }] });
+  assert.deepEqual([no.reply, no.ran, no.shown], [NOTHING, [], []]);
 }
 console.log('lite tests passed');

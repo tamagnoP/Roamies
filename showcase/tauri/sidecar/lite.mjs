@@ -92,7 +92,7 @@ export function liteState({ name, now = Date.now(), facts = null }) {
  *  (the request's check); confirm({ tool, args, question }) → true (yes), false (no) or null (no answer), asked
  *  before a change is saved, when given. → { ok, text, say } (say: the line for him, for a tool that changes
  *  something), { ask } (a code-worded line), or { declined: 'no' | 'none', tool, args, question } (shown, not saved). */
-export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null, hidden = () => false }) { // hidden(title): a to-do this route must not see has that name
+export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null, hidden = () => false, noteThere = null }) { // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
   const fail = (e) => ({ ok: false, text: String(e?.message ?? e).slice(0, 600) });
   const run = async (name, args, signal) => {
     const t = tool(name);
@@ -111,12 +111,13 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
   const changed = (r) => (r.ok ? { ...r, say: r.say ?? r.text } : r);
   // Round 3, item 6: dry, the call as it would run (its tool and the real arguments, his times placed) and nothing run,
   // asked or saved: { dry: { tool, args } }, or what the call gives instead (a question, "which to-do?").
-  const make = (dry) => async function liteRun(name, a = {}, place = () => ({ places: {} }), signal, { confirm = null } = {}) {
+  const make = (dry) => async function liteRun(name, a = {}, place = () => ({ places: {} }), signal, { confirm: asked = null, offer = null } = {}) { // offer: asks him where code's own reading needs no yes but an offer does (a note that is there, BROKEN M17)
+    let confirm = asked;
     // A change, shown first when confirm is given: nothing is saved without a yes.
-    const commit = async (tool, args, title, exec, priv = false) => {
+    const commit = async (tool, args, title, exec, priv = false, exists = false) => {
       if (dry) return { dry: { tool, args } };
       if (confirm) {
-        const question = changeQuestion({ tool, args, title, now: now(), private: priv }); // a private title is never shown or spoken
+        const question = changeQuestion({ tool, args, title, now: now(), private: priv, exists }); // a private title is never shown or spoken
         let yes = null;
         try { yes = await confirm({ tool, args, question }); } catch { yes = null; }
         if (yes !== true) return { declined: yes === false ? 'no' : 'none', tool, args, question };
@@ -205,7 +206,19 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
       // app, or when the task is there but not on the to-do list; nothing is written before that yes.
       case 'change_task': return run(name, { todo: String(a.todo ?? ''), ...(a.tag != null ? { tag: String(a.tag) } : {}), ...(a.off === true ? { off: true } : {}), ...(a.project != null ? { project: String(a.project) } : {}) }, signal);
       case 'add_to_project': return run(name, { project: String(a.project ?? ''), text: String(a.text ?? '') }, signal);
-      case 'write_note': { const args = { title: String(a.title ?? ''), content: String(a.content ?? ''), ...(a.append === true ? { append: true } : {}), ...(cleanKind(a.kind) ? { kind: cleanKind(a.kind) } : {}), ...(cleanAbout(a.about) ? { about: cleanAbout(a.about) } : {}), ...(cleanTags(a.tags) ? { tags: cleanTags(a.tags) } : {}) }; return commit(name, args, args.title, async () => changed(await run(name, args, signal))); }
+      case 'write_note': { const args = { title: String(a.title ?? ''), content: String(a.content ?? ''), ...(a.append === true ? { append: true } : {}), ...(cleanKind(a.kind) ? { kind: cleanKind(a.kind) } : {}), ...(cleanAbout(a.about) ? { about: cleanAbout(a.about) } : {}), ...(cleanTags(a.tags) ? { tags: cleanTags(a.tags) } : {}) }; 
+        // BROKEN M17: looked for before it is shown, so the question says what the yes does: a note that is there is added
+        // to, one Ladoa may not add to is said so at once, and with none there is nothing to add to: a new one.
+        let there = null;
+        if (noteThere) { try { there = await noteThere(args.title, { near: a.near === true }); } catch { there = null; } }
+        if (there?.which) return { ask: `Which note: ${there.which.map((t) => `"${t}"`).join(', ').replace(/, ([^,]*)$/, ' or $1')}? Nothing was changed.` };
+        if (there?.refusal) return { ok: false, text: there.refusal };
+        if (!there && noteThere && a.only) return { ok: false, notHere: true, text: `There's no note called "${args.title}".` };
+        const exists = !!there && args.append !== true;
+        if (exists) confirm ??= offer;
+        if (there && (!exists || confirm || dry)) Object.assign(args, { title: there.title, append: true }); else if (!there && noteThere) delete args.append;
+        return commit(name, args, args.title, async () => changed(await run(name, args, signal)), false, exists);
+      }
       case 'search_notes': return run(name, { query: String(a.query ?? '') }, signal);
       case 'read_note': return run(name, { title: String(a.title ?? '') }, signal);
       // Round 4, E4: edit_note shows the change itself and keeps the previous version, so it is run as it is;
@@ -335,10 +348,10 @@ export const WRITTEN_CALL = 'I couldn\'t do that here. Nothing was changed.';
 export const WRITTEN_CALL_AFTER = 'I couldn\'t do the rest of that here; nothing more was changed.';
 /** The actions code decided that need nothing from the model: done by code alone (show is a read and never asks).
  *  Round 2, item 6: a block booked for an open to-do and a block moved, too. */
-export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app', 'readnote', 'editnote', 'linknote', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'priority']; // BROKEN M15: 'priority'; round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route; E6b: its tags and projects are written by code, on every route
+export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app', 'readnote', 'editnote', 'linknote', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'priority', 'addnote']; // BROKEN M15: 'priority'; round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route; E6b: its tags and projects are written by code, on every route
 /** Round 4, E6b: the actions that need no to-do of Ladoa's list in his sentence (the task is named in his own
  *  words, and may be one the app has and the list hasn't). */
-const NO_TODO_NEEDED = ['show', 'open', 'app', 'readnote', 'editnote', 'tagon', 'tagoff', 'inproject', 'projecttodo'];
+const NO_TODO_NEEDED = ['show', 'open', 'app', 'readnote', 'editnote', 'addnote', 'tagon', 'tagoff', 'inproject', 'projecttodo'];
 
 /** What a call runs when code decided the action (checks.mjs's DECIDED): code's tool, with the to-do whose whole
  *  title is in his sentence (a change to a to-do is decided only then), the app as he named it, and the model's text
@@ -355,6 +368,9 @@ function decidedCall(d, name, a) {
     default: return a;
   }
 }
+
+/** A change a tool refused, as he hears it (round 5, T4): the refusal's own words when they say nothing was saved. */
+const refusedAs = (text) => { const why = heardText(text) || 'it failed'; return /^Nothing was (?:saved|changed)\b/.test(why) ? why : `That didn't work: ${why.replace(/[.\s]+$/, '')}. ${NOT_SAVED}`; };
 
 /** One request to the local model, with the checks of checks.mjs. chat(body) → { content, toolCalls, usage, firstMs,
  *  noStreamRetries }; run(name, args, place, signal, { confirm }) → { ok, text, say }, { ask } or { declined }
@@ -406,6 +422,8 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   if (!(d0 && BY_CODE_ALONE.includes(d0.action) && (NO_TODO_NEEDED.includes(d0.action) ? true : !!d0.title))) return null;
   // Part of a title: shown first for a yes, always (the owner, 2026-12-04); with no way to ask, not code's.
   if (d0.partial && !confirm) return null;
+  const added = d0.action === 'addnote' ? { title: d0.note, content: d0.text, append: true, near: true, ...(d0.loose ? { only: true } : {}) } : null; // BROKEN 45 and M17: his words for the title and the text, always shown for a yes
+  if (added && !confirm) return null;
   // Round 4, E4: the three note actions code decides from his words — the title he used, and for a change his own
   // quoted words (the app still shows it before anything is saved).
   const noteArgs = d0.action === 'readnote' ? { title: d0.note } : d0.action === 'editnote' ? { title: d0.note, changes: [{ find: d0.find, replace: d0.replace }] } : d0.action === 'linknote' ? { title: d0.note, task: d0.title?.id ?? '' } : null;
@@ -414,19 +432,20 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
     : d0.action === 'tagoff' ? { todo: d0.todo, tag: d0.tag, off: true }
       : d0.action === 'inproject' ? { todo: d0.todo, project: d0.project }
         : d0.action === 'projecttodo' ? { project: d0.project, text: d0.text } : null;
-  const callName = d0.tool, callArgs = taskArgs ?? noteArgs ?? (d0.action === 'show' ? {} : d0.action === 'app' ? { what: d0.what, ...(d0.name ? { name: d0.name } : {}) } : decidedCall(d0, callName, {}));
+  const callName = d0.tool, callArgs = taskArgs ?? noteArgs ?? added ?? (d0.action === 'show' ? {} : d0.action === 'app' ? { what: d0.what, ...(d0.name ? { name: d0.name } : {}) } : decidedCall(d0, callName, {}));
   const act = actionCall(callName, callArgs);
   if (act) { calls.push({ name: act, args: {}, ok: true, by: 'code' }); return done('action', '', { action: act }); }
-  const res = await run(callName, callArgs, place, undefined, d0.partial ? { confirm } : {});
+  const res = await run(callName, callArgs, place, undefined, d0.partial || added ? { confirm } : {});
   // Round 4, E4: a note code tried to read, change or link that the tool wouldn't (another note by that name, a
   // guard of its own): nothing is said and nothing is changed here — the request goes on to the model, as before.
-  if (noteArgs && !res.ok && !res.declined && !res.ask) return null;
+  if (res.notHere || (noteArgs && !res.ok && !res.declined && !res.ask)) return null;
   if (res.declined) {
     calls.push({ name: callName, args: res.args ?? callArgs, ok: false, by: 'code', shown: true, answer: res.declined });
     return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED, { shown: { tool: res.tool, args: res.args, question: res.question } });
   }
-  calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}), ...(d0.partial ? { shown: true, answer: 'yes' } : {}) });
+  calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}), ...(d0.partial || (added && res.ok) ? { shown: true, answer: 'yes' } : {}) });
   if (res.ask) return done('ask', res.ask);
+  if (added && !res.ok) return done('code', refusedAs(res.text));
   if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));
   if (d0.action === 'show') return done('code', dayReply(res.text) || 'Nothing is on the calendar that day.');
   if (d0.action === 'app') return done('code', String(res.text ?? '').trim() || 'I couldn\'t read that from Super Productivity.');
@@ -602,7 +621,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
           continue;
         }
       }
-      const res = await run(callName, callArgs, place, undefined, { confirm: ask });
+      const res = await run(callName, callArgs, place, undefined, { confirm: ask, offer: confirm });
       if (res.ask) { out.calls.push({ name: callName, args: callArgs, ok: false, asked: true, by }); stop = { by: 'ask', reply: res.ask }; messages.push({ role: 'tool', tool_call_id: c.id, content: 'Asked him.' }); continue; }
       if (res.declined) {
         out.calls.push({ name: callName, args: callArgs, ok: false, by, shown: true, answer: res.declined });
@@ -654,7 +673,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
   if (f.replaced) { out.replaced = f.replaced; out.changeClaimed = !!f.changeClaimed; } // the owner, 2026-12-05: logged, never the words
   // Round 5, T4: a change the tool refused, and nothing from the model after it: the refusal, in code's words, worded
   // for him (heardText, BROKEN M22 and M27)
-  if (!f.reply && failedChange) { const why = heardText(failedChange) || 'it failed'; return done('code', /^Nothing was (?:saved|changed)\b/.test(why) ? why : `That didn't work: ${why.replace(/[.\s]+$/, '')}. ${NOT_SAVED}`); }
+  if (!f.reply && failedChange) return done('code', refusedAs(failedChange));
   let final = f.reply;
   if (named && f.by === 'model' && !empty) { final = withName(f.reply, named); if (final !== f.reply) out.named = true; }
   return done(f.by === 'model' && empty ? 'empty' : f.by, final);

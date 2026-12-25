@@ -225,7 +225,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 {
   const OPEN = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
   const D = (s) => { const d = decideAction(s, { items: OPEN, now: NOW }); return d ? `${d.action}${d.status ? `:${d.status}` : ''}${d.title ? `@${d.title.id}` : ''}` : null; };
-  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'move', 'priority', 'change', 'note', 'readnote', 'editnote', 'linknote', 'open', 'read', 'app', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'show']); // round 4, E6b: a task's tags and the project it is in (test/tagsprojects.test.mjs) // round 4, E4: a note of his vault read, changed where he quotes it, or linked to a to-do; round 4, E3, with his yes of 2026-12-14: 'app' reads what is kept in Super Productivity, the matrix among it; show_matrix is retired
+  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'move', 'priority', 'change', 'note', 'readnote', 'editnote', 'linknote', 'addnote', 'open', 'read', 'app', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'show']); // round 4, E6b: a task's tags and the project it is in (test/tagsprojects.test.mjs) // round 4, E4: a note of his vault read, changed where he quotes it, or linked to a to-do; round 4, E3, with his yes of 2026-12-14: 'app' reads what is kept in Super Productivity, the matrix among it; show_matrix is retired
   // the owner, 2026-12-05: the matrix asked in so many words, by code; sorting into it, or the matrix with more, is not
   for (const [said, want] of [['How do my to-dos sort in the matrix?', 'app'], ['show me the matrix', 'app'], ['What does my Eisenhower matrix look like?', 'app'], ['how many to-dos in each quadrant', 'app'], ['how are my tasks sorted in the matrix', 'app'],
     ['show my list and the matrix', null], ['sort my to-dos into the matrix', null], ['put Budget review in the matrix', null]]) assert.equal(D(said), want, said);
@@ -592,4 +592,23 @@ console.log('checks tests passed');
   }
   assert.equal(noteAsked('In my Lab meeting note, change the first line to something better.'), null, 'a change only where he quotes both pieces');
   assert.equal(noteAsked('Read me my to-do list.'), null);
+  // BROKEN 45 and M17 (replies step 3): "add to my … note", with his own words for the title and the text
+  for (const [said, note, text] of [
+    ['Add to my Lab meeting note: the room moved to B2.', 'Lab meeting', 'the room moved to B2.'],
+    ['Add to my Paper list note: the Halvorsen review.', 'Paper list', 'the Halvorsen review.'],
+    ['Please add to the Lab meeting note that the room moved to B2.', 'Lab meeting', 'the room moved to B2.'],
+    ['Jarvis, can you write in my Boiler note: read the manual, my brother read it.', 'Boiler', 'read the manual, my brother read it.'],
+    ['Add to my Boiler note: see the other notes.', 'Boiler', 'see the other notes.'],
+    ['Add to my note about the boiler: the valve was changed.', 'boiler', 'the valve was changed.'],
+    ['Add the Halvorsen review to my Paper list note.', 'Paper list', 'the Halvorsen review'],
+    ['Add a link to my thesis to the Boiler note, please.', 'Boiler', 'a link to my thesis'],
+    ['Put new seals in my Boiler note.', 'Boiler', 'new seals'],
+  ]) { const { loose, ...asked } = noteAsked(said, 'Jarvis') ?? {}; assert.deepEqual(asked, { what: 'addnote', note, text }, said); assert.equal(!!loose, !said.includes(':'), `${said}: with no colon, only a note that is there (lite.mjs)`); assert.equal(decideAction(said, { items: ITEMS, now: NOW, name: 'Jarvis' })?.tool, 'write_note', said); }
+  for (const said of ['Add a to-do: finish the boiler note.', 'Add milk to my shopping list.', 'Add to my notes: the boiler.', 'Add something to my Boiler note.', 'Add a line to my Boiler note.', 'Add it to my Boiler note.', 'Add to my daily note: the boiler.', 'Add to today\'s note: the boiler.', 'Add to my note: the boiler.', 'Don\'t add to my Boiler note.', 'I want to add to my Boiler note.', 'She added to my Boiler note: thanks.', 'Add a to-do to my thesis project: finish the note.', 'Add to my Boiler note.', 'Make a note: add milk.'])
+    assert.notEqual(noteAsked(said, 'Jarvis')?.what, 'addnote', said);
+  for (const said of ['Put the ethics form on the calendar and add a note.', 'Add to the calendar a note that the room moved.', 'Put the slides on my list with a note.']) assert.equal(noteAsked(said), null, said);
+  // the text is his: a to-do's title and its words in it decide nothing
+  for (const said of ['Add to my Lab meeting note: the budget review is due on Friday.', 'Add to my Lab meeting note: take the budget review off the calendar.', 'Add to my Lab meeting note: mark the budget review as urgent.']) assert.equal(decideAction(said, { items: ITEMS, now: NOW, blocked: () => true })?.action, 'addnote', said);
+  assert.equal(changeQuestion({ tool: 'write_note', args: { title: 'Lab meeting', content: 'the room moved to B2.', append: true } }), 'Add to the note "Lab meeting": "the room moved to B2"?');
+  assert.equal(changeQuestion({ tool: 'write_note', args: { title: 'Lab meeting', content: 'the room moved to B2.', append: true }, exists: true }), 'There is already a note called "Lab meeting". Add to it: "the room moved to B2"?');
 }
