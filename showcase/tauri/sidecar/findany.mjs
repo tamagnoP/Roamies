@@ -56,6 +56,10 @@ const PUT = VERB_CLASSES.putWords.join('|'), PUT_PAST = VERB_CLASSES.putWordsPas
 const WHERE = new RegExp(`^(?:where(?:'s| is| are| was| were)|where did i (?:${PUT})|where have i (?:${PUT_PAST})|where can i (?:${FIND_VERBS})|where do i (?:keep|have|store)) (.+)$`);
 const FIND = new RegExp(`^(?:${FIND_VERBS}) (?:me )?(.+)$`);
 const WHICH = /^(?:in )?(?:which|what) (?:folder|directory) (?:is|are|was|has|holds|contains|did i (?:put|save)) (.+?)(?: (?:in|kept in|saved in|stored in))?$/;
+// BROKEN M47: a type word in front of a thing ("the file cabinet", "the photo booth") names the thing; "which folder is best for …",
+// with no "in" at its end, asks for advice.
+const A_THING = /\b(?:files?|photos?|pictures?|images?|videos?|documents?|recordings?|archives?) (?:cabinet|album|frame|booth|shop|store|studio|drawer|tray|projector|shredder)s?$/;
+const ADVICE = /^(?:in )?(?:which|what) (?:folder|directory) (?:is|are|was) (?:the )?(?:best|better|right|wrong|good|safest)\b(?!.* in$)/;
 // Package folders whose insides are never listed (the package itself can be): apps, libraries, bundles.
 const PACKAGE = /\.(app|appex|bundle|framework|plugin|kext|xpc|photoslibrary|musiclibrary|tvlibrary|imovielibrary|fcpbundle|lrlibrary|lrdata|logicx|band|sparsebundle|xcarchive|xcodeproj|xcworkspace|rtfd|pages|numbers|key|docset|qlgenerator|prefpane|saver|component|vst3?|aaxplugin)$/i;
 // Time Machine's folders: old copies of every file.
@@ -118,6 +122,7 @@ function slotName(slot) {
 export function findAsk(text, { persona = '' } = {}) {
   const t = sentence(text, persona);
   let m, always = false;
+  if (ADVICE.test(t) || (WHERE.test(t) && A_THING.test(t))) return null;
   if ((m = WHICH.exec(t))) always = true;
   else if (!(m = WHERE.exec(t)) && !(m = FIND.exec(t))) return null;
   const q = slotName(m[1]);

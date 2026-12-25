@@ -32,6 +32,9 @@ for (const t of ['find my keys', 'find a time for the lab meeting', 'Find out wh
 assert.deepEqual(words('Which folder is the poster in?'), ['poster']);
 assert.deepEqual(words('what folder has the v1.2 data?'), ['v', '1', '2', 'data']); assert.deepEqual(ask('what folder has the v1.2 data?').spot, ['v1', '2', 'data']);
 assert.deepEqual(words('In which folder is my CV?'), ['cv']);
+// BROKEN M47 (the living table, step 1): a cabinet, an album and the like are things, not files; "which folder is best …" asks for advice
+for (const t of ['Where is the file cabinet?', 'Where is the photo booth?', 'Where are the photo albums?', 'Where is the video shop?', 'Which folder is best for a poster?', 'Which folder is the best for a poster?', 'What folder is better?', 'Which folder was right for the scans?']) assert.equal(ask(t), null, t);
+for (const [t, w] of [['Where is the cabinet file?', ['cabinet']], ['Where is the file budget?', ['budget']], ['Which folder is the poster?', ['poster']], ['Which folder is budget.xlsx in?', ['budget']], ['Which folder is best results in?', ['best', 'results']], ['Where is the photo of the album?', ['album']]]) assert.deepEqual(words(t), w, t);
 // no name: still decided by code (nothing to the model), which asks for the name with the request
 assert.deepEqual(words('find the file'), []); assert.deepEqual(words('which folder is it in?'), []);
 // accents and case are Spotlight's to ignore; a version number isn't an extension
