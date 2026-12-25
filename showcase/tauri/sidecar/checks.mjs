@@ -480,7 +480,21 @@ export function matchTitle(given, items) {
 const POLITE_LEAD = String.raw`(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|right|so|and)\s+)*`;
 const POLITE_TAIL = String.raw`(?:\s+(?:please|thanks|thank you|cheers))*`;
 const frame = (body) => new RegExp(`^${POLITE_LEAD}(?:${body})${POLITE_TAIL}$`, 'u');
-const ADD_FRAME = frame(String.raw`(?:(?:add|new|make|create|put down)(?: a| an| another)? (?:to ?do|todo|task)|to ?do|todo|task)(?: (?:called|for|to|that says|saying))? (?<slot>.+?)`);
+// BROKEN M40 (the living table, step 1): a new to-do needs the words that ask for one: "add a to-do / task" with "to", "for",
+// "called" or a colon after it, or "to-do:" and "new task:" with their colon (or comma). Without them "Task Manager is
+// frozen." and "To do that I need a key." are remarks: the model's, and a to-do it makes is shown for a yes.
+const NEW_TODO = (() => {
+  const thing = String.raw`(?:to[- ]?do|task)`, verb = String.raw`(?:add|make|create|put down)`, one = String.raw`(?:\s+(?:a|an|another))?`, more = String.raw`(?:called|that says|saying|for|to(?!\s+(?:the|my|a|an|this|that|it|our|your)\b))`;
+  return [new RegExp(String.raw`^(?:(?:${verb}|new)${one}\s+)?${thing}(?:\s*[:,–—]|\s+-)\s*(\S.*)$`, 'is'), new RegExp(String.raw`^${verb}${one}\s+${thing}\s+${more}\s*[:,-]?\s+(\S.*)$`, 'is'), new RegExp(String.raw`^new\s+${thing}\s+(?!for\b)${more}\s*[:,-]?\s+(\S.*)$`, 'is'), new RegExp(String.raw`^new\s+${thing}\s+for\s+[^:]{1,30}:\s*(\S.*)$`, 'is')];
+})();
+/** The words of the new to-do his sentence asks for, as normal() gives them, or null. */
+function newTodoIn(said, name = '') {
+  const raw = String(said ?? '').trim().replace(politeStart(name), '');
+  for (const f of NEW_TODO) { const m = f.exec(raw); if (m) return normal(m[1]); }
+  return null;
+}
+/** The polite words and the persona's name before a request, in his sentence as he wrote it. */
+const politeStart = (name = '') => { const n = String(name ?? '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp(`^\\s*(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|right|so|and${n ? `|${n}` : ''})[\\s,]+)+`, 'i'); };
 // Round 4, E2: his other wording for a reminder, seen in the daily bench ("give me a nudge at 4 to …", "nudge me …"):
 // the same frame, the same tool, so code makes it itself (BROKEN 9).
 const REMIND_FRAME = [String.raw`remind me (?<slot>.+?)`, String.raw`(?:give me a (?:nudge|shout)|nudge me) (?<slot>.+?)`].map(frame);
@@ -789,7 +803,7 @@ const asksTag = (t, said, what) => { const a = taskAsked(said); return a?.what =
 
 export const DECIDED = [
   { action: 'remind', tool: 'remember_commitment', words: '"remind me …" (the whole sentence)', test: (t) => !!fit(REMIND_FRAME, t) },
-  { action: 'todo', tool: 'remember_commitment', words: '"add a to-do / new task / to-do: <text>", "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => !TO_PROJECT_FRAME.test(String(c.said ?? '')) && (ONE_REQUEST(fit(ADD_FRAME, t)) || (!named(c) && ONE_REQUEST(listTodo(t, c)))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes; round 4, E6b: a to-do for a project is that row's
+  { action: 'todo', tool: 'remember_commitment', words: '"add a to-do to / for / called <text>", "new task: <text>", "to-do: <text>" (BROKEN M40), "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => !TO_PROJECT_FRAME.test(String(c.said ?? '')) && (ONE_REQUEST(newTodoIn(c.said, c.name)) || (!named(c) && ONE_REQUEST(listTodo(t, c)))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes; round 4, E6b: a to-do for a project is that row's
   { action: 'due', tool: 'update_commitment', words: '"<title> is (now) due …", "the deadline for <title> is …", "set / push the deadline for <title> to …", "make <title> due …", "finish <title> by …": the whole sentence (the whole title, or two words of it or more, shown for a yes; BROKEN M39)',
     test: (t, c) => !!named(c) && (!!c.title || c.times.length > 0) && setsDue(t, c.said, namedWords(c), c) },
   { action: 'mark', tool: 'update_commitment', status: 'done', words: '"mark <title> (as) done", "tick off <title>", "I\'m done with <title>", "<title> is done", "I\'ve finished <title>" (the whole title, or two words of it or more, shown for a yes)',
@@ -841,7 +855,7 @@ const ON_LIST = new RegExp(String.raw`\b(?:put|add|stick|pop|chuck|throw|get|pen
 /** His sentence asks for something to go on the to-do list. Code's own near-match then changes nothing. */
 export const asksNewTodo = (said) => ON_LIST.test(normal(said));
 // Round 4, E6c (BROKEN 31): the words of a to-do that name nothing at all.
-const BARE_WORD = /^(?:it|that|this|them|these|those|one|something|stuff|the thing)$/;
+const BARE_WORD = /^(?:it|that|this|them|these|those|one|something|stuff|the thing|(?:(?:a|an|another|new|a new) )?(?:to do|todo|task))$/; // BROKEN M40: "add a to-do to my list"
 /** The question code asks when his sentence asks for something to go on the list but names nothing. */
 export const NOTHING_NAMED = 'What goes on the list?';
 /** The actions that change a to-do or its calendar block; "open", "show", "matrix", "read" and the two that make a new

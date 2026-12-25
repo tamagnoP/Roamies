@@ -2,7 +2,7 @@
 // results.
 import assert from 'node:assert/strict';
 import {
-  bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion,
+  NOTHING_NAMED, bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion,
   ACTION_OF, CLAIM_CHANGE, DECIDED, ONE_AT_A_TIME, PLACES, asksNewTodo, changeQuestion, createRequestCheck, decideAction, grouped, kindFor, lengthSaid, matchTitle, newBlockTitle,
   oneChange, placeTimes, promised, readPlaces, readTimes, reminderByCode, reminderLine, startSaid, todoByCode, timesIn, titleIn, unconfirmed, updateLine, whenLine, whenSaid,
   appClaims, asksLocalChange, claimedNow, partIn,
@@ -597,6 +597,20 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
     const d = D(said);
     assert.deepEqual([d?.action, d?.title?.id, !!d?.partial], ['due', id, !!partial], said);
   }
+}
+
+// ---- BROKEN M40 (the living table, step 1): "task" or "to do" at the start of a remark makes no to-do
+{
+  const OPEN = [{ id: 'k3f9', title: 'Budget review' }], o = { items: OPEN, now: NOW, name: 'Jarvis' };
+  for (const said of ['Task Manager is frozen.', 'Task force meets on Monday.', 'New task force starts Monday.', 'Add a task force to the slide.', 'To do that I need a key.', 'To do this well takes time.', 'Task lists stress me out.', 'New tasks keep coming in.',
+    'New task for Marco is too hard.', 'Make a to-do list for tomorrow.', 'Create a task bar icon.', 'Add a task to the slide.', 'To-do lists are useful.', 'To-do is a silly word.', 'Task two is the hard one.']) {
+    assert.equal(todoByCode(said, o), null, said);
+    assert.notEqual(decideAction(said, o)?.action, 'todo', said);
+  }
+  for (const said of ['Add a to-do to my list.', 'Put a task on my list.']) assert.deepEqual(todoByCode(said, o), { ask: NOTHING_NAMED }, said);
+  for (const [said, text] of [['Add a to-do: finish the slides.', 'Finish the slides'], ['New task: order antibodies.', 'Order antibodies'], ['To-do: call the bank', 'Call the bank'], ['To do, call the bank.', 'Call the bank'], ['Task - order antibodies', 'Order antibodies'],
+    ['Task: task force minutes', 'Task force minutes'], ['Jarvis, new to-do: call the plumber.', 'Call the plumber'], ['Please add a to-do to book the venue, thanks', 'Book the venue'], ['Can you add a task to call Anna?', 'Call Anna'],
+    ['Create a to-do called ethics form.', 'Ethics form'], ['Add a to-do for the ethics form.', 'Ethics form'], ['New task to order antibodies.', 'Order antibodies'], ['New task for Friday: order antibodies.', 'Order antibodies'], ['Add a to-do that says water the plants.', 'Water the plants']]) assert.equal(todoByCode(said, o)?.text, text, said);
 }
 
 console.log('checks tests passed');
