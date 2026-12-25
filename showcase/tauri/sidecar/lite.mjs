@@ -18,7 +18,7 @@ import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
 import { isMissionControl } from './meaning.mjs';
 import { argsOf, fitAll, fitShape, READS, shapeOf } from './shapes.mjs'; // round 3, item 6
-import { withName } from './mentioned.mjs'; // the follow-ups' second review, answer b
+import { WHICH_ONE, pointsAtNothing, withName } from './mentioned.mjs'; // the follow-ups' second review, answer b
 import { fieldAnswer } from './fieldanswers.mjs'; // the owner, 2026-12-10, item 2
 import { withoutThinking } from './think.mjs'; // MINI-1, M3
 import { READ_KIND, READ_NOT_NOW, READ_QUESTION, READ_REFUSED, notARead, readAsk } from './readsask.mjs'; // round 4, A2a: a note, the day's note or a file is read only when his words ask for it
@@ -528,6 +528,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     if (sh?.conflict) out.shapeConflict = true;
     else if (sh) { out.calls.push(...sh.calls); if (sh.shown) out.shown = sh.shown; out.shape = { id: sh.shape.id, tool: sh.shape.tool, answer: sh.answer }; return done(sh.by, sh.reply); }
   }
+  if (pointsAtNothing(said, { now, ...hours, name: persona })) return done('ask', WHICH_ONE); // BROKEN M16
   // Feature 14: reading a file he named, decided by code ("read segment.py"): code reads it first (the file tool finds
   // it by name in his folders); the model only words the answer. What the tool refuses is said as it is.
   if (check.decided?.action === 'read') {

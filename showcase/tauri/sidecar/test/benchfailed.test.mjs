@@ -66,9 +66,9 @@ const saidOf = (body) => JSON.stringify(body);
   assert.ok(lines.some((l) => l.startsWith('STOP at U9: the request failed on the key')), 'and says so');
 }
 {
-  const { rows, stopped } = await runLocal({ names: ['U'], model: 'qwen', route: 'venice', warm: false, failures: true, chat: async (body) => { if (saidOf(body).includes('Is the first one urgent')) throw Object.assign(new Error(statusLine(402)), { venice: true, status: 402 }); return reply(); } });
-  const u11 = rows.find((r) => r.k === 11);
-  assert.deepEqual([u11.outcome, u11.failure.kind, stopped], ['failed', 'credit', null], 'no credit left: failed, the run goes on');
+  const { rows, stopped } = await runLocal({ names: ['U'], model: 'qwen', route: 'venice', warm: false, failures: true, chat: async (body) => { if (saidOf(body).includes('Mark it done')) throw Object.assign(new Error(statusLine(402)), { venice: true, status: 402 }); return reply(); } });
+  const u13 = rows.find((r) => r.k === 13); // U13 reaches the model; U11 is asked "Which one?" by code since BROKEN M16
+  assert.deepEqual([u13.outcome, u13.failure.kind, stopped], ['failed', 'credit', null], 'no credit left: failed, the run goes on');
 }
 // the app's rating (rating.mjs) runs the same sets without these options: a failure ends it as before
 await assert.rejects(runLocal({ names: ['G'], model: 'stub', warm: false, chat: async () => { throw new Error('local: the server answered 500'); } }), /server answered 500/);

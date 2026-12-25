@@ -6,7 +6,7 @@
 // is asked. One candidate: taken. Several, and his words don't pick one: "Which one?" with their titles. None kept: as
 // before. Never across a private-mode boundary, and never for pi, "forget" or the fixed phrases (the caller checks the
 // fixed phrases and private requests; the words here). Pure, apart from createMentions' own memory.
-import { decideAction, normal } from './checks.mjs';
+import { decideAction, nameAside, normal } from './checks.mjs';
 import { doneAsk } from './donewords.mjs';
 import { phraseWords } from './phrases.mjs';
 
@@ -91,6 +91,22 @@ function referOf(t) {
   if (/\bthem\b/.test(t)) return { kind: 'them', re: /\bthem\b/i };
   if (/\bit\b/.test(t)) return { kind: 'it', re: /\bit\b/i };
   return null;
+}
+/** BROKEN M16 (replies step 3): his words are about a to-do he names only as "the first one", "the last one" or "that one"
+ *  (a change to it, or whether it is due, urgent, booked or done), and code put no title in their place (referTo): nothing
+ *  was listed to point at, so he is asked which (lite.mjs), and no model guesses. Anything looser ("what about the first
+ *  one?", "read me the first one") may be about what was said before, and goes on. */
+export function pointsAtNothing(said, { now = Date.now(), dayStart = 540, dayEnd = 1080, name = '' } = {}) {
+  const raw = String(said ?? '').trim(), t = normal(raw);
+  if (!t || NOT_FOR.test(t)) return false;
+  const r = referOf(t);
+  if (!r || !['ord', 'one'].includes(r.kind)) return false;
+  const any = { id: 'any', title: 'Quokka ledger' }, text = finish(raw.replace(r.re, any.title)); // a title no one has: would code know what to do with one?
+  const d = decideAction(text, { items: [any], now, dayStart, dayEnd, name, blocked: () => true });
+  if (d?.title?.id === any.id && (TODO_TOOLS.has(d.tool) || d.tool === 'set_priority')) return true;
+  if (doneAsk(text, { items: [any] })?.id === any.id) return true;
+  const it = nameAside(normal(raw.replace(r.re, 'it')), name);
+  return !/^(?:and |so |then )?what about\b/.test(it) && IT_FRAMES.some((re) => re.test(it));
 }
 /** The follow-ups' review (the owner, 2026-12-09, item 1): when code has put a title in place of his words, the request
  *  that sends his sentence carries one line, worded by code, so the reply names that to-do (on every route). titles:

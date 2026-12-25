@@ -2,7 +2,7 @@
 // in the local and Venice histories (item 2), and the apps he opened in the hearing word list (item 5). Run: npm test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { WHICH_ONE, createMentions, nameNote, namedIn, referTo, thirdLevel, withName } from '../mentioned.mjs';
+import { WHICH_ONE, createMentions, nameNote, namedIn, pointsAtNothing, referTo, thirdLevel, withName } from '../mentioned.mjs';
 import { liteMessage, liteRequest, liteState } from '../lite.mjs';
 import { CLAIM_QUESTION } from '../checks.mjs';
 import { createLocalRoute } from '../localroute.mjs';
@@ -45,6 +45,19 @@ for (const s of ['I need to renew the library card by Monday, put it on my list.
 // the everyday sentences that must not pass (LESSONS: a rule that lets something through)
 for (const s of ['What time is it?', 'Is it raining?', 'It is fine.', 'Forget it.', 'Forget about that one.', 'Hand it off to pi.', 'Ask pi to fix it.', 'Wait a second.', 'The first thing to do is coffee.', 'The last time we met was Monday.', 'Tell them I am late.', 'Book a table for both of us.', 'How is it going?', 'Open it.', 'Open the first one.', 'Open that one.', 'Read it to me.', 'What is it?', 'Never mind it.'])
   assert.equal(referTo(s, two), null, s);
+
+// BROKEN M16 (replies step 3): "the first one" or "that one" of a to-do, with nothing listed before it: "Which one?" on the
+// local and Venice routes, never the model's guess. Asked only when referTo above found nothing (the title is not in).
+for (const s of ['Is the first one urgent?', 'Is the last one still due today?', 'When is the second one due?', 'Move the first one to Monday at 9.', 'Mark the third one as done.', 'Take that one off the calendar.', 'Tick off the first one.', 'Mark that one as urgent.', 'Is that task done?', 'Drop the last one.', 'Jarvis, move the first one to Monday at 9.', 'Shorten the first one to 30 minutes.'])
+  assert.equal(pointsAtNothing(s, { now: NOW, name: 'Jarvis' }), true, s);
+for (const s of ['What about the first one?', 'Read me the first one.', 'Open the first one.', 'The first one was better.', 'Is the first train late?', 'Is it urgent?', 'Move it to Friday at 10.', 'What\'s the first thing on my list?', 'Is the first one a good film?', 'Is Budget review urgent?', 'Forget the first one.', 'I moved the first one yesterday.', 'Book a room for the first one.', 'Add a to-do: finish the first one.', 'Remind me at 5 to ring that one.', ''])
+  assert.equal(pointsAtNothing(s, { now: NOW, name: 'Jarvis' }), false, s);
+{
+  let asked = 0;
+  const go = async (said) => liteRequest({ chat: async () => { asked++; return { content: 'There are three to-dos due today.', toolCalls: [], usage: null, firstMs: 1 }; }, run: async () => { throw new Error('nothing runs'); }, name: 'Office', model: 'm', said, state: liteState({ name: 'Office', now: NOW }), now: NOW, items: items.slice(0, 3), blocked: () => true, hasDue: () => true });
+  for (const s of ['Is the first one urgent?', 'Move the first one to Monday at 9.']) { const out = await go(s); assert.deepEqual([out.by, out.reply, out.calls.length, asked], ['ask', WHICH_ONE, 0, 0], s); }
+  assert.equal((await go('What about the first one?')).reply, 'There are three to-dos due today.', 'may be about anything said before: the model\'s, with the conversation');
+}
 
 // ---- 3. the memory: his next request only, within the minutes, with private mode as it was
 {
