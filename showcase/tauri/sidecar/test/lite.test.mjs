@@ -525,4 +525,26 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual(await go('I need to order new kettles, put it on my list.', [{ content: 'I will remember that.' }], async ({ question }) => { shown.push(question); return false; }), ['declined', 'Nothing was changed.']);
   assert.deepEqual(shown, ['Add the to-do "Order new kettles"?']);
 }
+{
+  // BROKEN M15 (replies step 3): done by code, with no model asked: a to-do named whole at once, named by part of its
+  // title after his yes; "shorten" with a bare number after code's question, at once with a length
+  const go = async (words, { yes = null, how = null, run: made = {} } = {}) => {
+    const ran = [], shown = [], tool = (n) => ({ execute: async (a) => { if (made.fails) throw new Error(made.fails); ran.push([n, a]); return n === 'set_priority' ? '"x": urgent and important.' : n === 'read_app' ? 'the matrix' : `ok ${n}`; } });
+    const f = fake([]);
+    const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '', now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? PLAN : []), dueOf: async () => null, choose: how ? async () => how : null });
+    const out = await liteRequest({ chat: f.chat, run, name: 'Office', model: 'm', said: words, state: state1, now: NOW, items: TODOS, blocked: (id) => PLAN.some((b) => b.todo === id), confirm: async ({ question }) => { shown.push(question); return yes; } });
+    assert.equal(f.bodies.length, 0, `${words}: no model`);
+    return { by: out.by, reply: out.reply, ran, shown };
+  };
+  assert.deepEqual(await go('Show me my to-dos on the Eisenhower matrix.'), { by: 'code', reply: 'the matrix', ran: [['read_app', { what: 'matrix' }]], shown: [] });
+  assert.deepEqual(await go('Mark the budget review as urgent.'), { by: 'code', reply: '"Budget review" is marked urgent.', ran: [['set_priority', { todo: 'k3f9', urgent: true }]], shown: [] });
+  assert.deepEqual(await go('Mark the thesis chapter as urgent and important.', { yes: true }), { by: 'code', reply: '"Thesis chapter 2" is marked urgent and important.', ran: [['set_priority', { todo: 't5', urgent: true, important: true }]], shown: ['Mark "Thesis chapter 2" as urgent and important?'] });
+  assert.deepEqual(await go('Mark the thesis chapter as urgent and important.', { yes: false }), { by: 'declined', reply: 'Nothing was changed.', ran: [], shown: ['Mark "Thesis chapter 2" as urgent and important?'] });
+  assert.deepEqual((await go('Make the budget review urgent but not important.')).reply, '"Budget review" is marked urgent and not important.');
+  assert.deepEqual((await go('Mark the budget review as urgent.', { run: { fails: 'Super Productivity stopped answering.' } })).reply, "That didn't work: Super Productivity stopped answering. Nothing was changed.");
+  assert.deepEqual((await go('Shorten the budget review block, make it 5.', { how: 'for' })).ran, [['move_block', { todo: 'k3f9', minutes: 5 }]]);
+  assert.deepEqual((await go('Shorten the budget review block, make it 5.')).reply, 'At 5, or for 5 minutes? Nothing was changed yet.', 'no way to ask with buttons: the question is the line');
+  assert.deepEqual((await go('Shorten the budget review to 30 minutes.')).ran, [['move_block', { todo: 'k3f9', minutes: 30 }]]);
+  assert.deepEqual((await go('Shorten the budget review until 10:30.')).ran, [['move_block', { todo: 'k3f9', end: '10:30' }]]);
+}
 console.log('lite tests passed');

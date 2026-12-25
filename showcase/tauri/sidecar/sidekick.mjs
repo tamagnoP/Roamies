@@ -2603,14 +2603,14 @@ const withPicked = (items, id) => { const mine = id && items.find((i) => i.id ==
 // when code did it (or asked).
 /** What code's own requests run on Claude's route (codeDid, and the shapes: shapeDid and the replay): the real tools
  *  through createLiteRunner, with the to-dos and blocks as they are now. onRun({ name, args }): each real call. */
-function codeRunner(text, { onRun = () => {}, items: given = null } = {}) {
+function codeRunner(text, { onRun = () => {}, items: given = null, choose = null } = {}) { // choose: a bare number asked about with buttons (BROKEN M15, "shorten …, make it 5")
   const c = settingsNow().calendar, open = openCommitments(), b = tryv(() => cal.blocks(), {}) ?? {};
   const items = given ?? open.map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment', ...(x.private ? { private: true } : {}) }));
   const planOf = async (day) => { const d = dayFrom(day, Date.now()); if (!d) return []; const t0 = d.getTime(); return Object.entries(b).filter(([, x]) => x && x.start >= t0 && x.start < t0 + 864e5).map(([id, x]) => ({ todo: id, title: open.find((o) => o.id === id)?.text ?? '', start: x.start, minutes: x.minutes })); };
   const dueOf = async (id) => { const x = open.find((o) => o.id === id); return typeof x?.due === 'number' ? { ms: x.due, dayOnly: false } : null; };
   const real = (name) => { const t = tools.find((x) => x.name === name); return t ? { execute: (a, ctx) => { onRun({ name, args: a }); return t.execute(a, { ...ctx, seePrivate: true, heard: text }); } } : null; };
   const blockLine = (name) => async (a) => { const r = String(await real(name).execute(a, {}) ?? ''); return { text: r, say: r.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim() }; };
-  const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf });
+  const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf, choose });
   return { run, items, open, hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null) };
 }
 async function codeDid(text, byVoice) {
@@ -2619,7 +2619,7 @@ async function codeDid(text, byVoice) {
     const open = openCommitments();
     before = new Set(open.map((x) => x.id));
     const items0 = withPicked(open.map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment', ...(x.private ? { private: true } : {}) })), pickedOnly(text));
-    const { run, items, hours, blocked, hasDue } = codeRunner(text, { onRun: (r) => { lastRun = r; }, items: items0 });
+    const { run, items, hours, blocked, hasDue } = codeRunner(text, { onRun: (r) => { lastRun = r; }, items: items0, choose: ({ n }) => askBare(n, () => { late = true; }) });
     reqSeq++; // "it" after this: the to-do code touched (doneAsked, whichAsked)
     // The owner, 2026-12-04: a to-do named by part of its title is shown first for a yes (the whole title, a private
     // one as "a private to-do"); no answer changes nothing.
@@ -2663,7 +2663,7 @@ function todoFields({ mine = true, items: given = null } = {}) { // items: the r
 // The owner, 2026-12-04: after code acts on Claude's route (codeDid, the done words), his next request to Claude in the
 // same conversation carries one line of what code did: the tool, the to-do's id (a private one's as "a private to-do"),
 // the day and the times (onecall.mjs, codeNote). Worded by code, sent once, masked with his message.
-const NOTED_TOOLS = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'open']);
+const NOTED_TOOLS = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority', 'open']);
 let codeDone = null;
 function noteCodeDid(tool, args) {
   const id = args.id ?? args.todo ?? null, priv = !!id && openCommitments().concat(tryv(() => { const L = listItems(); return [...L.today, ...L.later]; }, [])).some((x) => x.id === id && x.private);

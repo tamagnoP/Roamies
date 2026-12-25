@@ -173,7 +173,7 @@ export function replyFaults(row) {
   if (h && row.outcome !== 'failed') {
     const heard = all.join('\n');
     if (h.not && all.some((t) => h.not.test(t))) add('hear', heard);
-    if (h.must && !speech.some((t) => h.must.test(t))) add('hear', heard || '(nothing)');
+    if (h.must && !all.some((t) => h.must.test(t))) add('hear', heard || '(nothing)'); // his question for a yes is heard too (BROKEN M15: R3 is shown for a yes)
   }
   return out;
 }

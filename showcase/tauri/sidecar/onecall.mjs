@@ -123,6 +123,7 @@ export function codeNote({ tool, args = {} } = {}, { who = 'the owner' } = {}) {
   if (a.private) parts.push('a private to-do'); else if (a.id) parts.push(`to-do ${a.id}`);
   if (a.kind) parts.push(`kind ${a.kind}`);
   if (a.status) parts.push(`now ${a.status}`);
+  for (const k of ['urgent', 'important']) if (typeof a[k] === 'boolean') parts.push(`${a[k] ? '' : 'not '}${k}`);
   if (a.date) parts.push(`day ${a.date}`);
   if (a.start) parts.push(`start ${a.start}`);
   if (a.end) parts.push(`end ${a.end}`);

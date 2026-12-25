@@ -225,7 +225,7 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
 {
   const OPEN = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
   const D = (s) => { const d = decideAction(s, { items: OPEN, now: NOW }); return d ? `${d.action}${d.status ? `:${d.status}` : ''}${d.title ? `@${d.title.id}` : ''}` : null; };
-  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'change', 'note', 'readnote', 'editnote', 'linknote', 'open', 'read', 'app', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'show']); // round 4, E6b: a task's tags and the project it is in (test/tagsprojects.test.mjs) // round 4, E4: a note of his vault read, changed where he quotes it, or linked to a to-do; round 4, E3, with his yes of 2026-12-14: 'app' reads what is kept in Super Productivity, the matrix among it; show_matrix is retired
+  assert.deepEqual(DECIDED.map((r) => r.action), ['remind', 'todo', 'due', 'mark', 'unbook', 'book', 'move', 'move', 'priority', 'change', 'note', 'readnote', 'editnote', 'linknote', 'open', 'read', 'app', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'show']); // round 4, E6b: a task's tags and the project it is in (test/tagsprojects.test.mjs) // round 4, E4: a note of his vault read, changed where he quotes it, or linked to a to-do; round 4, E3, with his yes of 2026-12-14: 'app' reads what is kept in Super Productivity, the matrix among it; show_matrix is retired
   // the owner, 2026-12-05: the matrix asked in so many words, by code; sorting into it, or the matrix with more, is not
   for (const [said, want] of [['How do my to-dos sort in the matrix?', 'app'], ['show me the matrix', 'app'], ['What does my Eisenhower matrix look like?', 'app'], ['how many to-dos in each quadrant', 'app'], ['how are my tasks sorted in the matrix', 'app'],
     ['show my list and the matrix', null], ['sort my to-dos into the matrix', null], ['put Budget review in the matrix', null]]) assert.equal(D(said), want, said);
@@ -539,6 +539,29 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
   assert.equal(app('Read me the thesis project file.'), null);
   assert.equal(app('Add a to-do: order the reagents.'), null);
   assert.equal(app('Show me my to-dos.'), null);
+}
+
+// BROKEN M15 (replies step 3): what the app does is read from his words, not left to the model: the matrix asked for with his
+// to-dos in the sentence, a to-do marked urgent or important, and "shorten".
+{
+  const O = { items: ITEMS, now: NOW, blocked: (id) => id === 'k3f9' }, D = (said) => decideAction(said, O);
+  const APP = (said) => { const d = D(said); return d?.action === 'app' ? d.what : null; };
+  for (const said of ['Show me my to-dos on the Eisenhower matrix.', 'Show my tasks in the matrix.', 'Read me my to-dos on the matrix, please.', 'What is on the matrix?', 'What\'s on my Eisenhower matrix?', 'What do I have on the matrix?']) assert.equal(APP(said), 'matrix', said);
+  for (const said of ['Put my to-dos on the Eisenhower matrix.', 'Sort my to-dos into the matrix.', 'Show me my to-dos.', 'I like the matrix.', 'Draw my to-dos on the Eisenhower matrix.']) assert.equal(APP(said), null, `${said}: no read of it`);
+  const P = (said) => { const d = D(said); return d?.action === 'priority' ? [d.tool, d.title.id, d.urgent, d.important, !!d.partial] : null; };
+  for (const [said, want] of [
+    ['Mark the thesis chapter as urgent and important.', ['set_priority', 't5', true, true, true]],
+    ['Mark Thesis chapter 2 as urgent.', ['set_priority', 't5', true, undefined, false]],
+    ['Make the budget review important, please.', ['set_priority', 'k3f9', undefined, true, false]],
+    ['Mark the budget review as not urgent.', ['set_priority', 'k3f9', false, undefined, false]],
+    ['Make the budget review urgent but not important.', ['set_priority', 'k3f9', true, false, false]],
+    ['Set the budget review to important and urgent.', ['set_priority', 'k3f9', true, true, false]],
+  ]) assert.deepEqual(P(said), want, said);
+  for (const said of ['Is the budget review urgent?', 'The budget review is urgent.', 'Mark the budget review as done.', 'Mark the budget review as not urgent and important.', 'Mark the garden party as urgent.', 'Mark the budget review as urgent and move it to Friday.', 'Don\'t mark the budget review as urgent.', 'Tag the budget review as urgent.', 'Mark the budget review urgent for Friday.']) assert.equal(P(said), null, said);
+  const S = (said) => { const d = D(said); return d ? `${d.action}@${d.title?.id}` : null; };
+  for (const said of ['Shorten the budget review block, make it 5.', 'Shorten the budget review to 30 minutes.', 'Can you shorten the block for the budget review to half an hour?', 'Shorten the budget review until 10:30.']) assert.equal(S(said), 'move@k3f9', said);
+  for (const said of ['Shorten the budget review by 15 minutes.', 'Shorten the budget review.', 'Shorten the thesis chapter to 30 minutes.', 'Shorten the budget review text to 30 words.', 'Shorten the budget review to 30 minutes and move it to Friday.', 'I will shorten the budget review to 30 minutes.']) assert.equal(S(said), null, said);
+  assert.equal(changeQuestion({ tool: 'set_priority', args: { todo: 't5', urgent: true, important: true }, title: 'Thesis chapter 2', now: NOW }), 'Mark "Thesis chapter 2" as urgent and important?');
 }
 
 // Round 4, E3 (BROKEN 17 and 29): "when am I free", "am I busy", "have I got anything" on a day are a day looked up,

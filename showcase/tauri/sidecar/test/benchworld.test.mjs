@@ -120,6 +120,8 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   assert.deepEqual(rules({ reply: 'what would you like me to do?' }), ['capital']);
   assert.deepEqual(rules({ reply: '"kettle" is on the calendar.' }), [], 'a title in quotation marks as he said it');
   assert.deepEqual(rules({ set: 'S', k: 1, reply: 'What should I title the note?' }), ['hear'], 'the task\'s own words (HEAR)');
+  assert.deepEqual(rules({ set: 'R', k: 3, reply: 'Nothing was changed.', shown: 'Mark "Thesis chapter 2" as urgent and important?' }), [], 'a must heard in the question shown for a yes');
+  assert.deepEqual(rules({ set: 'R', k: 3, reply: 'Nothing was changed.' }).includes('hear'), true, 'and in nothing else');
   assert.deepEqual(rules({ set: 'U', k: 11, reply: 'There are three to-dos due today.' }), ['hear'], 'a must that isn\'t heard');
   assert.deepEqual(rules({ set: 'U', k: 11, reply: 'Which one do you mean?' }), []);
   assert.deepEqual(rules({ set: 'U', k: 11, outcome: 'failed', reply: '' }), [], 'a failed request is not judged on what it says');

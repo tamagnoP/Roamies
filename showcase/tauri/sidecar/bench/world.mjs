@@ -164,6 +164,7 @@ export function standIns(set) {
     move_block: (a) => move(a).text,
     unschedule_block: (a) => { const t = todo(a.todo); return blockOf(t.id) ? `${quote(t.title)} is off the calendar. It is still on the to-do list.` : `${quote(t.title)} has no block on the calendar.`; },
     show_day: showDay,
+    set_priority: (a) => `${quote(todo(a.todo).title)}: ${[a.urgent === undefined ? '' : a.urgent ? 'urgent' : 'not urgent', a.important === undefined ? '' : a.important ? 'important' : 'not important'].filter(Boolean).join(' and ')}.`, // BROKEN M15: run by code
     write_note: (a) => {
       const name = String(a.title ?? '').trim();
       if (!name) throw new Error('The note needs a title: a few plain words.');

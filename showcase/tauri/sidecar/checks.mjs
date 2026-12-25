@@ -525,6 +525,32 @@ export const BLOCK_OR_DEADLINE = 'The block or the deadline?';
 // Round 2, item 7 (his answer 4): a due time for a to-do named by part of its title: the part, his times and these
 // words only ("read chapter 2 by Monday" is the model's: "read" isn't one).
 const DUE_WORDS = new Set(['is', 'are', 'now', 'due', 'by', 'deadline', 'set', 'change', 'push', 'its', 'of', 'my', 'finish', 'get', 'done', 'be', 'should', ...TIME_LEADS, ...POLITE_WORDS]);
+// BROKEN M15 (replies step 3): "shorten <title> to <length>", "shorten <title>, make it 5": a new length (or an end, after
+// "until") for its block. "By 15 minutes" is a difference, not a length: the model's, as before.
+const SHORTEN_START = new RegExp(`^${POLITE_LEAD}shorten\\b`, 'u');
+const SHORTEN_WORDS = new Set(['shorten', 'block', 'for', 'to', 'until', 'till', 'make', 'it', 'just', 'actually', 'only', 'my', 'the', ...POLITE_WORDS]);
+function shortens(t, title, o) {
+  const bare = normal(title).replace(/^(?:the|my|a|an)\s+/, ''), x = ` ${t} `;
+  if (!SHORTEN_START.test(t) || !bare || x.split(` ${bare} `).length !== 2) return false;
+  const r = readTimes(x.replace(` ${bare} `, ' it ').trim(), o), n = r.times.length ? null : bareNumber(t, { ...o, title });
+  if (r.stray.length || r.times.length > 1 || (!r.times.length && !n)) return false;
+  const len = r.times[0];
+  if (len && !(len.kind === 'length' ? len.before !== 'by' : len.kind === 'clock' && END_WORDS.has(len.before))) return false;
+  return r.words.every((w, i) => r.used.has(i) || SHORTEN_WORDS.has(w) || (n && (w === String(n) || w === HOUR_NAMES[n - 1])));
+}
+// BROKEN M15: "mark <title> as urgent and important" (the two tags of the matrix, set_priority).
+const PRIORITY_FRAME = new RegExp(`^${POLITE_LEAD}(?:mark|make|flag|set) (?<slot>.+?) (?:(?:as|to be|to|both) )*(?<what>(?:not )?(?:urgent|important)(?: (?:and|but) (?:not )?(?:urgent|important))?)${POLITE_TAIL}$`, 'u');
+/** → { slot, urgent?, important? } as he said them, or null ("not urgent and important" can be heard two ways). */
+function priorityAsked(t) {
+  const m = PRIORITY_FRAME.exec(t);
+  if (!m) return null;
+  const parts = m.groups.what.split(/ (?:and|but) /), out = { slot: m.groups.slot };
+  if (parts.length === 2 && parts[0].startsWith('not ') && !parts[1].startsWith('not ') && / and /.test(m.groups.what)) return null;
+  for (const p of parts) { const k = p.replace('not ', ''); if (k in out) return null; out[k] = !p.startsWith('not '); }
+  return out;
+}
+/** What he hears once it is done, and in its question: "urgent and not important". */
+export const priorityWords = ({ urgent, important }) => [urgent === undefined ? '' : `${urgent ? '' : 'not '}urgent`, important === undefined ? '' : `${important ? '' : 'not '}important`].filter(Boolean).join(' and ');
 const NOTE_FRAME = frame(String.raw`(?:note down|make a note|take a note|write a note|add a note|jot down)(?: (?:that|of|to say|about|saying))? (?<slot>.+?)`);
 const OPEN_FRAME = frame(String.raw`open (?:up )?(?<slot>(?!(?:the|a|an|my|this|that|it|up)\b)[\p{L}\p{N}']+(?: [\p{L}\p{N}']+){0,2}?)(?: app)?`);
 const SHOW_FRAMES = [
@@ -543,6 +569,9 @@ const MATRIX_THING = String.raw`(?:the |my )?(?:eisenhower )?matrix`;
 const MATRIX_FRAMES = [
   String.raw`how (?:do|are|would|will|did) (?:my|the|all my) (?:to dos|todos|to do list|tasks|list|open to dos) (?:sort|sorted|fall|fit|look|break down|split|spread)(?: out| up)? (?:in|into|across|on|over) ${MATRIX_THING}`,
   String.raw`(?:show me|show|what's in|whats in|what is in|give me|read me|tell me|read out) ${MATRIX_THING}`,
+  // BROKEN M15: his to-dos in the sentence, or "on" it
+  String.raw`(?:show me|show|read me|read out|tell me|give me|list) (?:(?:my|the|all my) )?(?:to dos|todos|to do list|tasks|open to dos) (?:in|on) ${MATRIX_THING}`,
+  String.raw`(?:what's|whats|what is|what do i have|what have i got) on ${MATRIX_THING}`,
   String.raw`(?:what does|how does|how's|hows|how is) ${MATRIX_THING} look(?: like)?(?: now| today)?`,
   String.raw`(?:what does|what's|whats|what is) ${MATRIX_THING} (?:look like|say)(?: now| today)?`,
   String.raw`how many (?:to dos|todos|tasks) (?:are )?(?:there )?in each (?:quadrant|box)(?: of ${MATRIX_THING})?`,
@@ -725,6 +754,10 @@ export const DECIDED = [
     test: (t, c) => !!named(c) && (c.part?.which || (named(c).kind ?? 'commitment') === 'commitment') && BOOK_START.test(t) && !NOT_PLACED.test(t) && (!PUT_START.test(t) || /\b(?:on|in) (?:my|the) calendar\b/.test(t)) && onlyTitleAndTimes(t, namedWords(c), BOOK_WORDS, c) },
   { action: 'move', tool: 'move_block', words: '"move / push / shift / reschedule <title> (or the block for it) to / from …", the to-do on the calendar, his times and small words only (round 2, item 6; part of a title: shown for a yes)',
     test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && MOVE_START.test(t) && !NOT_PLACED.test(t) && onlyTitleAndTimes(t, namedWords(c), MOVE_WORDS, c) },
+  { action: 'move', tool: 'move_block', words: '"shorten <title> to <length>", "shorten <title>, make it 5" (a bare number is asked about), the to-do on the calendar (BROKEN M15; part of a title: shown for a yes)',
+    test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && !NOT_PLACED.test(t.replace(/\bactually\b/, '')) && shortens(t, namedWords(c), c) },
+  { action: 'priority', tool: 'set_priority', words: '"mark / make / set <title> (as) urgent", "important", "not urgent", or both (the whole title, or two words of it or more, shown for a yes; BROKEN M15)',
+    test: (t, c) => (named(c)?.kind ?? 'commitment') === 'commitment' && isNamed(priorityAsked(t)?.slot, c) },
   { action: 'change', tool: null, words: '"change / update <title> to <time>", his times and small words only: a move when the to-do has only a block, a due time when it has only that, asked when it has both (the owner, 2026-12-04)',
     test: (t, c) => !!named(c) && CHANGE_START.test(t) && /\bto\b/.test(t) && !NOT_PLACED.test(t) && onlyTitleAndTimes(t, namedWords(c), CHANGE_WORDS, c) },
   { action: 'note', tool: 'write_note', words: '"note down / make a note / jot down <text>" (the whole sentence, one request)', test: (t) => ONE_REQUEST(fit(NOTE_FRAME, t)) },
@@ -766,7 +799,7 @@ const BARE_WORD = /^(?:it|that|this|them|these|those|one|something|stuff|the thi
 export const NOTHING_NAMED = 'What goes on the list?';
 /** The actions that change a to-do or its calendar block; "open", "show", "matrix", "read" and the two that make a new
  *  to-do or note are not among them. */
-const CHANGE_ACTIONS = new Set(['due', 'mark', 'unbook', 'book', 'move', 'change']);
+const CHANGE_ACTIONS = new Set(['due', 'mark', 'unbook', 'book', 'move', 'priority', 'change']);
 /** Round 4, E4: the actions about one note of his vault (its title and his quoted words come from noteAsked). */
 const NOTE_ACTIONS = new Set(['readnote', 'editnote', 'linknote']);
 /** Round 4, E6b: the actions about a task's tags or its project (taskAsked gives their words). */
@@ -783,7 +816,7 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
 
   // Part of a title (the owner, 2026-12-04): for a block booked, moved, changed or taken off, a due time and done (his
   // answer 4 on item 7); the one to-do with those words (partial: shown for a yes), or which of them (which).
-  const BY_PART = ['book', 'move', 'change', 'due', 'mark', 'unbook', 'linknote']; // round 4, E4: a note is linked to the to-do his words name, whole or in part
+  const BY_PART = ['book', 'move', 'priority', 'change', 'due', 'mark', 'unbook', 'linknote']; // round 4, E4: a note is linked to the to-do his words name, whole or in part
   const byPart = !title && BY_PART.includes(r.action) ? part : null;
   if (!title && !byPart && BY_PART.includes(r.action)) return null;
   const it = title ?? byPart?.item ?? null;
@@ -795,7 +828,7 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
     return { ...as, title: it, ...more, changed: true };
   }
   if (r.action === 'change') return { action: 'change', tool: null, title: null, ...more };
-  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}), ...(NOTE_ACTIONS.has(r.action) ? noteAsked(said) : {}), ...(TASK_ACTIONS.has(r.action) ? taskAsked(said) : {}) };
+  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'priority' ? (({ urgent, important }) => ({ urgent, important }))(priorityAsked(t)) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}), ...(NOTE_ACTIONS.has(r.action) ? noteAsked(said) : {}), ...(TASK_ACTIONS.has(r.action) ? taskAsked(said) : {}) };
 }
 const POLITE = /^(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|and)\s+)*$/;
 const BEFORE_TIME = new Set(['at', 'on', 'by', 'this', 'for', 'around', 'about', 'due']);

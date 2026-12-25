@@ -227,6 +227,19 @@ try {
   assert.equal(mem().commitments.find((x) => x.id === 'c_gr').status, 'open', 'a no: still open');
   assert.equal(anthropic.bodies.length, n2, 'no request');
 
+  // ---- BROKEN M15 (replies step 3): urgent and important, and "shorten", by code on this route too
+  await log.settled();
+  from = await typed('Mark the budget review as urgent and important.');
+  await waitFor(() => said(from).some((t) => /^"Budget review" is marked urgent and important\./.test(t)), 10_000, 'both marks');
+  { const l = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).calendar.links.c_bu.local; assert.deepEqual([l.urgent, l.important], [true, true]); }
+  await log.settled();
+  from = await typed('Shorten the budget review block, make it 5.');
+  await waitFor(() => asks(from).some((m) => /^At 5, or for 5 minutes\?/.test(m.placeholder ?? '')), 8000, 'the bare-number question');
+  await typed('for 5 minutes');
+  await waitFor(() => blocks().c_bu.minutes === 5, 10_000, 'the new length');
+  assert.equal(hm(blocks().c_bu.start), '14:00', 'the same start');
+  assert.equal(anthropic.bodies.length, n2, 'no request');
+
   assert.doesNotMatch(await log.settled(), /grant|thesis|secret|budget|plan draft/i, 'no words in the log');
 } finally {
   clearInterval(timer);

@@ -12,7 +12,7 @@
 // out as text is never shown, spoken or run (writtenCall). Here are the prompt, the tools, the runner that turns a call
 // and the placed times into the real tools' arguments, and the request loop.
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
-import { BLOCK_OR_DEADLINE, NOT_SAVED, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOT_SAVED, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
@@ -126,7 +126,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
     // Feature 14: the file tools read; no time, day or to-do is placed for them.
     if (name === 'read_file') return run(name, { path: String(a.file ?? a.path ?? '') }, signal);
     if (name === 'find_files') return run(name, { name: String(a.name ?? '') }, signal);
-    const titled = ['update_commitment', 'schedule_block', 'move_block', 'unschedule_block'].includes(name);
+    const titled = ['update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority'].includes(name);
     const found = titled ? await find(a.todo) : null;
     if (found?.ask) return found;
     let tw = (titled ? a.titleWords : null) ?? found?.title ?? (titled ? String(a.todo ?? '') : '');
@@ -194,6 +194,11 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
         }, !!found.private);
       }
       case 'unschedule_block': return found.none ? noSuch(a.todo) : commit(name, { todo: found.id }, found.private ? '' : found.title, async () => changed(await run(name, { todo: found.id }, signal)), !!found.private);
+      case 'set_priority': { // BROKEN M15: by code only (checks.mjs priorityAsked); the local model has no tool for it
+        if (found.none) return noSuch(a.todo);
+        const flags = { ...(typeof a.urgent === 'boolean' ? { urgent: a.urgent } : {}), ...(typeof a.important === 'boolean' ? { important: a.important } : {}) }, args = { todo: found.id, ...flags };
+        return commit(name, args, found.private ? '' : found.title, async () => { const r = await run(name, args, signal); return r.ok ? { ...r, say: `${found.private ? 'That to-do' : `"${found.title}"`} is marked ${priorityWords(flags)}.` } : r; }, !!found.private);
+      }
       case 'show_day': return run(name, { date: pl.date ?? 'today' }, signal);
       case 'read_app': return run(name, { what: String(a.what ?? 'inbox'), ...(a.name ? { name: String(a.name) } : {}) }, signal); // round 4, E3: by code only; the app is read, never the screen
       // Round 4, E6b: a task's tags and the project it is in. The tool itself asks when a name matches none in the
@@ -330,7 +335,7 @@ export const WRITTEN_CALL = 'I couldn\'t do that here. Nothing was changed.';
 export const WRITTEN_CALL_AFTER = 'I couldn\'t do the rest of that here; nothing more was changed.';
 /** The actions code decided that need nothing from the model: done by code alone (show is a read and never asks).
  *  Round 2, item 6: a block booked for an open to-do and a block moved, too. */
-export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app', 'readnote', 'editnote', 'linknote', 'tagon', 'tagoff', 'inproject', 'projecttodo']; // round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route; E6b: its tags and projects are written by code, on every route
+export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app', 'readnote', 'editnote', 'linknote', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'priority']; // BROKEN M15: 'priority'; round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route; E6b: its tags and projects are written by code, on every route
 /** Round 4, E6b: the actions that need no to-do of Ladoa's list in his sentence (the task is named in his own
  *  words, and may be one the app has and the list hasn't). */
 const NO_TODO_NEEDED = ['show', 'open', 'app', 'readnote', 'editnote', 'tagon', 'tagoff', 'inproject', 'projecttodo'];
@@ -343,6 +348,7 @@ function decidedCall(d, name, a) {
   switch (d.tool) {
     case 'remember_commitment': return { text: a.text ?? a.content ?? a.todo ?? '' };
     case 'update_commitment': return { todo, ...(d.status ? { status: d.status } : {}), ...(d.words ? { titleWords: d.words } : {}) };
+    case 'set_priority': return { todo, ...(d.words ? { titleWords: d.words } : {}), urgent: d.urgent, important: d.important };
     case 'unschedule_block': case 'schedule_block': case 'move_block': return { todo, ...(d.words ? { titleWords: d.words } : {}) };
     case 'write_note': return name === 'write_note' ? a : { title: a.title ?? a.todo ?? 'Note', content: a.content ?? a.text ?? '' };
     case 'open': return { app: d.app ?? a.app ?? '' };
@@ -426,6 +432,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   if (d0.action === 'app') return done('code', String(res.text ?? '').trim() || 'I couldn\'t read that from Super Productivity.');
   if (d0.action === 'readnote') return done('code', noteAloud(res.text) || 'That note is empty.'); // round 4, E4: his own words; BROKEN M23: as he hears them
   if (d0.action === 'editnote' || d0.action === 'linknote') return done('code', String(res.text ?? '').trim() || 'Done.'); // its line is code's own (appread.mjs)
+  if (d0.action === 'priority') return done('code', res.say);
   if (taskArgs) return done('code', String(res.text ?? '').split('\n')[0].trim() || 'Done.'); // round 4, E6b: code's own line, naming what the task had before
   c.result(callName, res);
   return done('code', c.lines.join(' ') || 'Done.');
