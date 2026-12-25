@@ -27,7 +27,7 @@ export const EDIT_VERBS = ['fix', 'change', 'edit', 'add', 'remove', 'delete', '
 const TASK_VERBS = [...EDIT_VERBS, 'read', 'look', 'check', 'find', 'search', 'see', 'tell', 'show', 'explain', 'review', 'test', 'try', 'open', 'list', 'count', 'compare', 'describe', 'summarise', 'summarize', 'work', 'go', 'have'];
 
 const POLITE = String.raw`(?:\s*(?:please|hey|ok|okay|so|and|now|then|right|could you|can you|would you|will you|i need you to|i want you to)[,\s]+)*`;
-const PI = String.raw`(pie|py|pi)`;
+const PI = String.raw`(pie|py|pi)(?!\s+day\b)`; // BROKEN 37: "Pi Day" is a day
 // Each frame: [regex, the group of the spelling, the group of the task, whether a colon ends the frame].
 const FRAMES = [
   new RegExp(`^${POLITE}(?:ask|tell|get)\\s+${PI}\\s+(?:to\\s+)?(.*)$`, 'i'),

@@ -80,6 +80,13 @@ for (const [said, prompt] of [['Can pi look at the digits function?', 'Look at t
   ['Get pi to run the tests again.', 'Run the tests again.'], ['Can pi figure out why the build is slow?', 'Figure out why the build is slow.'], ['Use pi to check the build script.', 'Check the build script.']]) assert.equal(piAsked(said)?.prompt, prompt, said);
 assert.equal(piAsked('Can pi do that?')?.ask, PI_VAGUE_ASK, 'a hand-off that names nothing is still asked about');
 
+// ---- BROKEN 37 (the living table, step 1): Pi Day is a day, not the program
+for (const said of ['Tell Pi Day jokes at the party.', 'tell pi day jokes at the party', 'Have Pi Day off this year.', 'Give the class to Pi Day: they earned it.', 'Can Pi Day fall on a Sunday?', 'Use Pi Day to teach the class.', 'Tell pie day jokes at the party.']) {
+  assert.equal(piAsked(said), null, said);
+  assert.equal(cantLocally(said), '', said); assert.equal(cantOnVenice(said), '', said);
+}
+assert.equal(piAsked('Ask pi to plan the day view in calendar.py.')?.prompt, 'Plan the day view in calendar.py.', 'the word later on changes nothing');
+
 // ---- the routes: a hand-off is no longer refused anywhere, and pi talk that is not one still gets its line
 for (const said of ['Ask pi to fix the failing test in segment.py.', 'Have pi look at the build.', 'Can pi look at the build?']) {
   assert.equal(cantLocally(said), '', said);

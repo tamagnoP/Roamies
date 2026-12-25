@@ -71,14 +71,14 @@ const CANT = [
  *  (round 4, E6d): code makes the hand-off itself, the same on every route. */
 export function cantLocally(text) {
   if (piAsked(text) || pisNumber(text)) return ''; // BROKEN 36: the number is the model's
-  const t = ` ${words(text)} `;
+  const t = ` ${words(text)} `.replace(/ (?:pi|pie) day /g, ' the day '); // BROKEN 37: Pi Day is no ask for pi
   for (const [re, what] of CANT) if (re.test(t)) return what === 'pi' ? PI_ELSEWHERE.local : `That needs Claude: ${what} can't be done with the local model. Nothing was sent.`;
   return '';
 }
 /** The same, on Venice's route (it has the local route's tools only). */
 export function cantOnVenice(text) {
   if (piAsked(text) || pisNumber(text)) return ''; // BROKEN 36: the number is the model's
-  const t = ` ${words(text)} `;
+  const t = ` ${words(text)} `.replace(/ (?:pi|pie) day /g, ' the day '); // BROKEN 37: Pi Day is no ask for pi
   for (const [re, what] of CANT) if (re.test(t)) return what === 'pi' ? PI_ELSEWHERE.venice : `That needs Claude: ${what} can't be done with Venice. Nothing was sent.`;
   return '';
 }
