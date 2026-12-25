@@ -5,6 +5,10 @@
 **Done so far:** the backup's first copy (section 2) and the download of `git filter-repo` (section 3). Nothing is rewritten, created
 or pushed anywhere but `mini`.
 
+**Set aside on 2026-12-25,** by his word: his copy of the backup isn't made and `tamagnoP/Ladoa` isn't created. Work goes on here, on
+`mini`, pushed to the fork, so step 3 of the replies comes before the move (section 7, step 12). When he says he is ready, steps 3 and 5
+are run again in one go with `python3 ~/Ladoa-T5-tools/t5.py`, on `mini` as it stands then, and he gets the numbers.
+
 The accepted plan is [T5.md](../round-5/T5.md), with the owner's answers Q1 to Q23 and N1 to N4. They hold, except where this
 page says otherwise. What is new: everything is built on this Mac (the Mac mini). The Air only installs, from the install document
 alone.

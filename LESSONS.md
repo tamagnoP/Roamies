@@ -573,3 +573,13 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   also when it only reads. If only they can give a fact, ask him, and he looks it up. This covers the bench tools that call
   `osascript` themselves: `bench/guard.sh` and all that starts through it (`run.mjs`, `inject.mjs`, `replay.mjs`, `heapcheck.sh`,
   `realrun.sh`, `batch.sh`, `rate.sh`). `test/sandbox.test.mjs`, in `npm test`, only checks that the sandbox refuses to start it.
+
+## Two test runs in one folder, and commits before their result (replies step 3, 2026-12-25)
+
+- **What went wrong:** `npm test` ran in the background on a copy of the code while I went on. Two runs used the same copy and
+  overwrote each other, so both results were worthless. M24 was committed before its run had
+  ended, and M26 although its run had failed.
+- **Why:** the copy had one fixed name, and the commit was in the same command as the wait, with nothing between them that looked at the
+  result.
+- **Do differently:** each background run gets its own folder and its own log, one at a time. A commit is made by a step that
+  reads that log's "EXIT 0" first, and makes the exact code that was tested into the commit.
