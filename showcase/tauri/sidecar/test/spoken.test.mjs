@@ -94,6 +94,17 @@ const blockTool = (name) => ({ execute: async (a, ctx) => { if (name === 'schedu
   const out = await route.request('Put the kettle descaling on my calendar tomorrow from 9 to 10.', { id: 'qwen' });
   assert.equal(out.reply, SAY, 'Venice\'s route');
 }
+// BROKEN M20: "No open to-do is called …" is never said of a private one, which Venice's route doesn't see
+for (const [todos, want] of [
+  [[{ id: 'x1', title: 'Boiler service', due: null }], 'No open to-do is called "garden party". Nothing was changed.'],
+  [[{ id: 'x1', title: 'Garden party', due: null, private: true }], 'Which to-do do you mean? Nothing was changed.'],
+]) {
+  const route = createVeniceRoute({
+    venice: { check: async () => null, markOf: () => ({ privacy: 'private', tools: true }), chat: async () => ({ content: '', toolCalls: [{ id: 'c1', name: 'unschedule_block', args: JSON.stringify({ todo: 'garden party' }) }], usage: null }) },
+    settings: () => settingsDefaults('/tmp/x'), todos: () => todos, blocks: () => ({}), now: () => NOW, confirm: async () => true, tool: blockTool,
+  });
+  assert.equal((await route.request('Take the garden party off the calendar for now.', { id: 'qwen' })).reply, want);
+}
 // ---- M29: Claude's route. A bracketed code goes; a sentence that still holds one is not said
 {
   const claude = (reply, ids = ['k3f9', 'p2x7', 'c9794d4'], chunks = 0) => {

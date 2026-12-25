@@ -15,7 +15,7 @@ import { SP } from './pi.mjs';
 
 export const INBOX = 'INBOX_PROJECT';
 export const APP_READS = Object.freeze(['inbox', 'matrix', 'projects', 'project', 'tags', 'boards']);
-export const BOARDS_NOT_GIVEN = "Super Productivity's API gives no boards: its routes cover tasks, projects and tags only, so I can't read your kanban boards.";
+export const BOARDS_NOT_GIVEN = "Super Productivity doesn't let other apps read its boards."; // BROKEN M20: no technical reason, read aloud
 
 const str = (v) => String(v ?? '').trim();
 const tagsIn = (t) => (Array.isArray(t?.tagIds) ? t.tagIds.filter((x) => typeof x === 'string') : []);
@@ -120,15 +120,34 @@ export const NOT_TAGGED = ({ title, tag, before = [] }) => `"${str(title)}" isn'
 export const ALREADY_IN = ({ title, project }) => `"${str(title)}" is already in ${str(project)}. Nothing was changed.`;
 export const noSuchTask = (title) => `I can't find a to-do or a task called "${str(title)}". Nothing was changed.`;
 
-const few = (names, cap = 6) => (names.length <= cap ? names.join(', ') : `${names.slice(0, cap).join(', ')} and ${names.length - cap} more`);
+// BROKEN M20 (replies step 3): these lines are heard, so they are sentences: "A, B and C", no counts in brackets, one
+// of a thing worded as one.
+const all = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+const few = (names, cap = 6) => all(names.length <= cap ? names : [...names.slice(0, cap), `${names.length - cap} more`]);
+const tasksOf = (n) => `${n} task${n === 1 ? '' : 's'}`;
+const projectsLine = (ps) => {
+  const n = (p, first) => (p.tasks.length ? `${p.title} with ${p.tasks.length}${first ? ` open task${p.tasks.length === 1 ? '' : 's'}` : ''}` : `${p.title} with ${first ? 'no open task' : 'none'}`);
+  return `You have ${ps.length === 1 ? 'one project' : `${ps.length} projects`}: ${few(ps.map((p, i) => n(p, i === 0)))}.`;
+};
+const projectLine = ({ title, tasks, backlog }) => {
+  const n = tasks.length, b = backlog.length, more = n ? ' more' : '';
+  return `${title} has ${n ? `${n === 1 ? 'one' : n} open: ${few(taskTitles(tasks))}` : 'nothing open'}.${b ? ` ${b === 1 ? `One${more} is` : `${b}${more} are`} in its backlog.` : ''}`;
+};
+const tagsLine = (ts) => {
+  const on = ts.filter((t) => t.open), none = ts.filter((t) => !t.open).map((t) => t.title);
+  if (!on.length) return `You have ${ts.length === 1 ? 'one tag' : `${ts.length} tags`}, ${few(none)}, on no open task.`;
+  const parts = on.slice(0, 6).map((t, i) => (i ? `${t.title} on ${t.open}` : `${t.title} is on ${tasksOf(t.open)}`));
+  if (on.length > 6) return `${parts.join(', ')} and ${on.length - 6} more tags are in use.`;
+  return none.length ? `${[...parts, `${few(none)} on none`].join(', ')}.` : `${all(parts)}.`;
+};
 /** One short line for him, worded by code: never a model's words, and never a to-do's words changed. */
 export function appLine(what, { inbox = [], matrix = null, projects = [], project = null, tags = [], name = '' } = {}) {
   switch (what) {
-    case 'inbox': return inbox.length ? `${inbox.length} in your inbox: ${few(taskTitles(inbox))}.` : 'Your inbox is empty.';
+    case 'inbox': return inbox.length ? `${inbox.length === 1 ? 'One task' : tasksOf(inbox.length)} in your inbox: ${few(taskTitles(inbox))}.` : 'Your inbox is empty.';
     case 'matrix': return matrix ? `In Super Productivity — Urgent and important: ${matrix.urgentImportant.length}; important, not urgent: ${matrix.importantNotUrgent.length}; urgent, not important: ${matrix.urgentNotImportant.length}; neither: ${matrix.neither.length}.` : 'There is nothing to sort.';
-    case 'projects': return projects.length ? `${projects.length} project${projects.length === 1 ? '' : 's'}: ${few(projects.map((p) => `${p.title} (${p.tasks.length})`))}.` : 'There are no projects in Super Productivity.';
-    case 'project': return project ? `${project.title}: ${project.tasks.length} open${project.tasks.length ? `, ${few(taskTitles(project.tasks))}` : ''}${project.backlog.length ? `; ${project.backlog.length} in its backlog` : ''}.` : `There is no project called "${str(name)}" in Super Productivity.`;
-    case 'tags': return tags.length ? `${tags.length} tag${tags.length === 1 ? '' : 's'}: ${few(tags.map((t) => `${t.title} (${t.open})`))}.` : 'There are no tags in Super Productivity.';
+    case 'projects': return projects.length ? projectsLine(projects) : 'There are no projects in Super Productivity.';
+    case 'project': return project ? projectLine(project) : `There is no project called "${str(name)}" in Super Productivity.`;
+    case 'tags': return tags.length ? tagsLine(tags) : 'There are no tags in Super Productivity.';
     case 'boards': return BOARDS_NOT_GIVEN;
     default: return '';
   }

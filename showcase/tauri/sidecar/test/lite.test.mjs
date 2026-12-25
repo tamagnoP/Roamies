@@ -45,7 +45,7 @@ const PLAN = [{ todo: 'k3f9', title: 'Budget review', start: at(25, 10), minutes
   assert.deepEqual(await go('Remind me to call Anna.', 'remember_commitment', { text: 'call Anna' }), { ask: 'When should I remind you? Nothing was changed.' });
   r = await go('I\'m done with the budget review.', 'update_commitment', { todo: 'the budget review', status: 'done' });
   assert.deepEqual(seen.pop(), ['update_commitment', { id: 'k3f9', status: 'done' }]); assert.equal(r.say, '"Budget review" is done.');
-  assert.deepEqual(await go('I\'m done with the poster.', 'update_commitment', { todo: 'poster', status: 'done' }), { ask: 'Which to-do do you mean? Nothing was changed.' });
+  assert.deepEqual(await go('I\'m done with the poster.', 'update_commitment', { todo: 'poster', status: 'done' }), { ask: 'No open to-do is called "poster". Nothing was changed.' }); // BROKEN M20: "which" only when one could be meant
   await go('The slides are now due Monday.', 'update_commitment', { todo: 'slides' }); assert.deepEqual(seen.pop(), ['update_commitment', { id: 'c4', due: '2026-11-30' }]);
   await go('Move the slides from Friday to Monday.', 'update_commitment', { todo: 'slides' }); assert.deepEqual(seen.pop(), ['update_commitment', { id: 'c4', due: '2026-11-30' }]);
   assert.deepEqual(await go('Move the slides from Thursday to Monday.', 'update_commitment', { todo: 'slides' }), { ask: 'Which to-do do you mean? Nothing was changed.' }, 'it isn\'t due Thursday');
@@ -68,7 +68,9 @@ const PLAN = [{ todo: 'k3f9', title: 'Budget review', start: at(25, 10), minutes
   assert.deepEqual(await go('Move the budget review from 3 to 5.', 'move_block', { todo: 'budget review' }), { ask: 'Which block do you mean? Nothing was changed.' }, 'the title and the time disagree');
   assert.deepEqual(await go('Move it from 4 to 5.', 'move_block', { todo: 'it' }), { ask: 'Which block do you mean? Nothing was changed.' }, 'nothing there');
   await go('Push the budget review to Thursday at 9.', 'move_block', { todo: 'budget review' }); assert.deepEqual(seen.pop(), ['move_block', { todo: 'k3f9', date: 'thursday', start: '09:00' }]);
-  assert.deepEqual(await go('Move the poster to Thursday.', 'move_block', { todo: 'poster' }), { ask: 'Which to-do do you mean? Nothing was changed.' });
+  assert.deepEqual(await go('Move the poster to Thursday.', 'move_block', { todo: 'poster' }), { ask: 'No open to-do is called "poster". Nothing was changed.' });
+  assert.deepEqual(await go('Take the garden party off the calendar for now.', 'unschedule_block', { todo: 'the garden party.' }), { ask: 'No open to-do is called "garden party". Nothing was changed.' });
+  for (const todo of ['it', 'that one', 'the first one', 'the block', '']) assert.deepEqual(await go('Take it off the calendar for now.', 'unschedule_block', { todo }), { ask: 'Which to-do do you mean? Nothing was changed.' }, `${todo}: no name was said`);
   await go('Take the grant report draft off the calendar.', 'unschedule_block', { todo: 'grant report draft' }); assert.deepEqual(seen.pop(), ['unschedule_block', { todo: 'p2x7' }]);
   await go('What have I got on Thursday?', 'show_day', {}); assert.deepEqual(seen.pop(), ['show_day', { date: 'thursday' }]);
   await go('Do I have any to-dos due tomorrow?', 'list_commitments', {}); assert.deepEqual(seen.pop(), ['list_commitments', { due: 'tomorrow' }]);

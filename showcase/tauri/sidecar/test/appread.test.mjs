@@ -37,7 +37,7 @@ const TASKS = [
 {
   const inbox = inboxOf(TASKS, PROJECTS);
   assert.deepEqual(taskTitles(inbox), ['Ring the lab about the freezer']);
-  assert.match(appLine('inbox', { inbox }), /^1 in your inbox: Ring the lab about the freezer\.$/);
+  assert.equal(appLine('inbox', { inbox }), 'One task in your inbox: Ring the lab about the freezer.'); // BROKEN M20: worded to be heard
   assert.equal(appLine('inbox', { inbox: [] }), 'Your inbox is empty.');
 }
 
@@ -62,8 +62,8 @@ const TASKS = [
   const thesis = p.find((x) => x.title === 'Thesis');
   assert.deepEqual(taskTitles(thesis.tasks), ['Grant report draft', 'Thesis chapter 2', 'Budget review'], "the app's own order first, then the rest of its tasks");
   assert.deepEqual(taskTitles(thesis.backlog), ['Read the new paper']);
-  assert.match(appLine('projects', { projects: p }), /Thesis/);
-  assert.match(appLine('project', { project: thesis }), /^Thesis: 3 open/);
+  assert.match(appLine('projects', { projects: p }), /Thesis with 3\b/);
+  assert.equal(appLine('project', { project: thesis }), 'Thesis has 3 open: Grant report draft, Thesis chapter 2 and Budget review. One more is in its backlog.');
   assert.equal(appLine('project', { project: null, name: 'Teaching' }), 'There is no project called "Teaching" in Super Productivity.');
 }
 
@@ -72,7 +72,7 @@ const TASKS = [
   const t = tagsOf(TAGS, TASKS);
   assert.deepEqual(t.map((x) => x.title), ['Today', 'Urgent', 'Important', 'Lab']);
   assert.equal(t.find((x) => x.id === 'lab').open, 1);
-  assert.match(appLine('tags', { tags: t }), /Lab/);
+  assert.match(appLine('tags', { tags: t }), /\bLab\b/);
 }
 
 // ---- the boards: its API gives none, and that is said plainly, never guessed at
@@ -80,6 +80,30 @@ const TASKS = [
   assert.match(BOARDS_NOT_GIVEN, /board/i);
   assert.equal(appLine('boards', {}), BOARDS_NOT_GIVEN);
   assert.ok(!/\b(?:probably|might|I think)\b/i.test(BOARDS_NOT_GIVEN), 'plainly, with no guess');
+}
+
+// ---- BROKEN M20 (replies step 3): every line reads as speech: no counts in brackets, no technical words, a list with its
+// "and", one of a thing worded as one
+{
+  const T = (title, open) => ({ title, open }), P = (title, n, backlog = 0) => ({ title, tasks: Array.from({ length: n }, (_, i) => ({ title: `Task ${i + 1}` })), backlog: Array(backlog).fill({ title: 'Later' }) }), I = (...t) => t.map((title) => ({ title }));
+  for (const [line, want] of [
+    [appLine('tags', { tags: [T('Today', 0), T('Urgent', 2), T('Important', 2), T('Finance', 0)] }), 'Urgent is on 2 tasks, Important on 2, Today and Finance on none.'],
+    [appLine('tags', { tags: [T('Urgent', 1), T('Lab', 3)] }), 'Urgent is on 1 task and Lab on 3.'],
+    [appLine('tags', { tags: [T('Lab', 1)] }), 'Lab is on 1 task.'],
+    [appLine('tags', { tags: [T('Today', 0), T('Lab', 0)] }), 'You have 2 tags, Today and Lab, on no open task.'],
+    [appLine('tags', { tags: [T('Lab', 0)] }), 'You have one tag, Lab, on no open task.'],
+    [appLine('tags', { tags: 'ABCDEFGH'.split('').map((x) => T(x, 1)) }), 'A is on 1 task, B on 1, C on 1, D on 1, E on 1, F on 1 and 2 more tags are in use.'],
+    [appLine('projects', { projects: [P('Inbox', 1), P('Thesis', 3), P('Reading', 1)] }), 'You have 3 projects: Inbox with 1 open task, Thesis with 3 and Reading with 1.'],
+    [appLine('projects', { projects: [P('Inbox', 2), P('Teaching', 0)] }), 'You have 2 projects: Inbox with 2 open tasks and Teaching with none.'],
+    [appLine('projects', { projects: [P('Teaching', 0)] }), 'You have one project: Teaching with no open task.'],
+    [appLine('project', { project: P('Reading', 1) }), 'Reading has one open: Task 1.'],
+    [appLine('project', { project: P('Reading', 2) }), 'Reading has 2 open: Task 1 and Task 2.'],
+    [appLine('project', { project: P('Reading', 8, 2) }), 'Reading has 8 open: Task 1, Task 2, Task 3, Task 4, Task 5, Task 6 and 2 more. 2 more are in its backlog.'],
+    [appLine('project', { project: P('Reading', 0) }), 'Reading has nothing open.'],
+    [appLine('project', { project: P('Reading', 0, 1) }), 'Reading has nothing open. One is in its backlog.'],
+    [appLine('inbox', { inbox: I('Ring the lab', 'Order the slides', 'Post the form') }), '3 tasks in your inbox: Ring the lab, Order the slides and Post the form.'],
+    [BOARDS_NOT_GIVEN, "Super Productivity doesn't let other apps read its boards."],
+  ]) { assert.equal(line, want); assert.doesNotMatch(line, /\(\d+\)|\bAPI\b|\broutes?\b/); }
 }
 
 // ---- what a read may ask for, as the tool and the bench take it

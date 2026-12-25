@@ -41,6 +41,8 @@ const S = { type: 'string' };
 const DAY_WORD = /^(?:due|by|on|for|in|this|next|coming|the|week|weekend|today|tonight|tomorrow|overdue|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|\d{1,2}(?:st|nd|rd|th)|\d{4}-\d{2}-\d{2})$/i;
 const notDayWords = (w) => String(w ?? '').split(/\s+/).filter((x) => x && !DAY_WORD.test(x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}-]+$/gu, ''))).join(' ');
 const TODO = { type: 'string', description: 'the to-do\'s title, in his words' };
+// Words that point at a to-do and name none.
+const NO_NAME = /^(?:it|that|this|them|these|those|both|one|block|slot|to-?do|task|reminder|(?:(?:that|this|first|second|third|last|other|next) )(?:one|block|to-?do|task)|first|second|third|last)$/i;
 /** The fixed tool set: names are the real names, bare; no time, day or length fields. */
 export const LITE_TOOLS = [
   fn('remember_commitment', { text: S }, ['text']),
@@ -90,7 +92,7 @@ export function liteState({ name, now = Date.now(), facts = null }) {
  *  (the request's check); confirm({ tool, args, question }) → true (yes), false (no) or null (no answer), asked
  *  before a change is saved, when given. → { ok, text, say } (say: the line for him, for a tool that changes
  *  something), { ask } (a code-worded line), or { declined: 'no' | 'none', tool, args, question } (shown, not saved). */
-export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null }) {
+export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null, hidden = () => false }) { // hidden(title): a to-do this route must not see has that name
   const fail = (e) => ({ ok: false, text: String(e?.message ?? e).slice(0, 600) });
   const run = async (name, args, signal) => {
     const t = tool(name);
@@ -102,6 +104,9 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
   const hm = (ms) => { const x = new Date(ms); return `${pad(x.getHours())}:${pad(x.getMinutes())}`; };
   const sameDue = (a, b) => !!a && !!b && ymd(new Date(a.ms)) === ymd(new Date(b.ms)) && (a.dayOnly || (!b.dayOnly && hm(a.ms) === hm(b.ms)));
   const which = { ask: 'Which to-do do you mean? Nothing was changed.' };
+  // BROKEN M20: no open to-do has the name he gave: said as that; "which" stays for words that name none, and for a
+  // private to-do this route doesn't see (hidden).
+  const noSuch = (given) => { const t = String(given ?? '').replace(/\s+/g, ' ').trim().replace(/^(?:the|my|a|an)\s+/i, '').replace(/[\s.!?]+$/, ''); return !t || t.length > 60 || NO_NAME.test(t) || hidden(t) ? which : { ask: `No open to-do is called "${t}". Nothing was changed.` }; };
   const find = async (given) => matchTitle(given, [...await todos(), ...(await planOf('today')).map((b) => ({ id: b.todo, title: b.title }))].filter((x) => x.id && x.title));
   const changed = (r) => (r.ok ? { ...r, say: r.say ?? r.text } : r);
   // Round 3, item 6: dry, the call as it would run (its tool and the real arguments, his times placed) and nothing run,
@@ -161,7 +166,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
         });
       }
       case 'update_commitment': {
-        if (found.none) return which;
+        if (found.none) return noSuch(a.todo);
         if (pl.from && !sameDue(pl.from, await dueOf(found.id))) return which;
         const args = { id: found.id, ...(a.status ? { status: a.status } : {}), ...(pl.due ? { due: dueArg(pl.due) } : {}) };
         return commit(name, args, found.private ? '' : found.title, async () => {
@@ -180,7 +185,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
           if (id ? !at.some((b) => b.todo === id) : at.length !== 1) return { ask: 'Which block do you mean? Nothing was changed.' };
           id ||= at[0].todo;
         }
-        if (name === 'move_block' && !id) return which;
+        if (name === 'move_block' && !id) return noSuch(a.todo);
         if (pl.minutes != null) { try { blockMinutes(pl.minutes); } catch (e) { return fail(e); } } // the owner, 2026-12-05: under 5 minutes refused by code, before a yes
         const args = { ...(id ? { todo: id } : { title: String(a.todo ?? '').trim() }), ...(pl.date ? { date: pl.date } : {}), ...(pl.start ? { start: pl.start } : {}), ...(pl.end ? { end: pl.end } : {}), ...(pl.minutes ? { minutes: pl.minutes } : {}) };
         return commit(name, args, found.none || found.private ? '' : found.title, async () => {
@@ -188,7 +193,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
           return changed(await run(name, args, signal));
         }, !!found.private);
       }
-      case 'unschedule_block': return found.none ? which : commit(name, { todo: found.id }, found.private ? '' : found.title, async () => changed(await run(name, { todo: found.id }, signal)), !!found.private);
+      case 'unschedule_block': return found.none ? noSuch(a.todo) : commit(name, { todo: found.id }, found.private ? '' : found.title, async () => changed(await run(name, { todo: found.id }, signal)), !!found.private);
       case 'show_day': return run(name, { date: pl.date ?? 'today' }, signal);
       case 'read_app': return run(name, { what: String(a.what ?? 'inbox'), ...(a.name ? { name: String(a.name) } : {}) }, signal); // round 4, E3: by code only; the app is read, never the screen
       // Round 4, E6b: a task's tags and the project it is in. The tool itself asks when a name matches none in the
