@@ -577,6 +577,10 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual(await go('Add to my Lab meeting note: the room moved to B2.', { fails: 'The disk is full.' }), { by: 'code', reply: "That didn't work: The disk is full. Nothing was changed.", ran: [], shown: ['Add to the note "Lab meeting": "the room moved to B2"?'], asked: 0 }, 'it never goes on to the model');
   // the model's own write_note
   const write = (a) => ({ calls: [['write_note', a]] });
+  // BROKEN M48 (the living table, step 1): what code gave back is the model's: the new note it writes is shown for a yes
+  const MILK = write({ title: 'shopping list', content: 'milk' });
+  assert.deepEqual(await go('Add milk to my shopping list note.', { yes: false, answers: [MILK] }), { by: 'declined', reply: 'Nothing was changed.', ran: [], shown: ['Save the note "shopping list": "milk"?'], asked: 1 });
+  assert.deepEqual((await go('Add milk to my shopping list note.', { answers: [MILK] })).ran, [['write_note', { title: 'shopping list', content: 'milk' }]], 'saved after his yes');
   assert.deepEqual(await go('Write a note called Lab meeting: the room moved to B2.', { answers: [write({ title: 'lab meeting', content: 'the room moved to B2.' })] }), { by: 'tools', reply: 'Added to the note "Lab meeting".', ran: [ADD], shown: ['There is already a note called "Lab meeting". Add to it: "the room moved to B2"?'], asked: 1 });
   assert.deepEqual((await go('Write a note called Lab meeting: the room moved to B2.', { yes: false, answers: [write({ title: 'Lab meeting', content: 'the room moved to B2.' })] })).ran, []);
   // "write a note …" is saved at once (code decided it); nothing to add to, so never as an addition

@@ -593,8 +593,9 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
         continue;
       }
       // Code decided the action from his words: code's tool runs and is saved at once. Else a change the model chose
-      // is shown first.
-      const d = check.changes(c.name) ? check.decided : null;
+      // is shown first. BROKEN M48: an action code does alone (codeRequest) and gave back is not code's any more: a note
+      // that isn't there ("add milk to my shopping list note").
+      const d = check.changes(c.name) && !BY_CODE_ALONE.includes(check.decided?.action) ? check.decided : null;
       const callName = d ? d.tool : c.name, callArgs = d ? decidedCall(d, c.name, args) : args, by = d ? 'code' : 'model';
       const ask0 = !d && check.changes(callName) && confirmChanges ? confirm : null;
       // Round 3, item 6: after his yes, before it runs (the to-dos as they were), code's replay of the shape it teaches.
