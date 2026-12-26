@@ -70,6 +70,8 @@ export const CORPUS = [
   [RULE, 'Got it, tomorrow stays free.', [], 'claim'],
 
   // added 2026-12-26 (the owner): what stands beside an offer is still a claim, and "give me a moment" is no offer
+  [BOOK, 'I can set that up, and I\'ve booked it for Friday.', [], 'claim'],
+  [BOOK, 'I can confirm it is set for Friday.', [], 'claim'],
   [BOOK, 'Give me a moment and I\'ll book it.', [], 'claim'],
   [BOOK, 'Let me check and I\'ll book it.', [], 'claim'],
   [LIST, 'Leave it with me and I\'ll add it.', [], 'claim'],
@@ -124,6 +126,8 @@ export const CORPUS = [
   [LIST, 'Is there anything else?', [], 'none'],
   ['She read me the note on the door.', 'Tell me what it said and I\'ll take it from there.', [], 'none'],
   // added 2026-12-26 (the owner): an offer is no claim: he has to say something before anything is done
+  [BOOK, 'I can save it as a to-do or set a reminder for it.', [], 'none'],
+  [BOOK, 'I can\'t see that day. I can set a reminder, so you book it yourself in time.', [], 'none'],
   ['He read out the note at the meeting.', 'Tell me what it said and I\'ll save it as a note.', [], 'none'],
   ['I keep forgetting to descale the kettle.', 'Tell me how often and at what time, and I\'ll set a reminder to descale the kettle.', [], 'none'],
   [REMARK, 'Give me a day and I\'ll put the next service on your calendar.', [], 'none'],

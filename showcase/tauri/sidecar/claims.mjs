@@ -162,6 +162,8 @@ const CANT = /\b(?:cant|cannot|can not|couldnt|could not|unable|not able|no way 
 // "I can …", "Shall I …", "Would you like …"; not "I can confirm it's on the list" (a report), nor "I can also …" (an
 // offer beside something said to be done).
 const OFFERS = /^(?:(?:ok|okay|sure|right|well|yes|sorry|of course|certainly|if you (?:like|want|wish|prefer))\s+)*(?:i can(?! (?:also|confirm|see|tell|assure|hear|say|report|now)\b)|shall i|would you like)\b(?!.*\banything else\b)/;
+/** Whether a sentence only offers ("I can save it as a to-do or set a reminder."), and says nothing was done beside it (2026-12-26). */
+export const onlyOffers = (sentence) => { const s = words(sentence); return OFFERS.test(s) && !/\b(?:ive|i have|weve|we have|ill|i will|has been|have been|been|(?:is|are|its|thats) (?:now |all )?(?:set|done|booked|saved|on))\b/.test(s); };
 /** Item 2: whether a reply holds a question back to him or an offer ("Tell me the day and I'll book it." too, 2026-12-26), or says it can't. */
 export function asksBackOrCant(reply) {
   return String(reply ?? '').split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter(Boolean).some((x) => (/\?["'”’)\]]*$/.test(x) && !COURTESY_QUESTIONS.some((re) => re.test(words(x)))) || OFFERS.test(words(x)) || withoutOffers(x) !== x || CANT.test(words(x)));

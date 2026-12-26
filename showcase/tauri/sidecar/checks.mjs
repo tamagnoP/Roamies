@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, forbidsOnce, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, stillClaims, withoutOffers } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, forbidsOnce, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, onlyOffers, stillClaims, withoutOffers } from './claims.mjs';
 import { nearTitles } from './hearing.mjs';
 import { editDistance, lettersOff } from './meaning.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
@@ -163,7 +163,7 @@ export function unconfirmed(reply, confirmed) {
   const out = [];
   for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
     const t = normal(withoutOffers(s)).replace(PRAISE, ' ') + (/\?\s*$/.test(s) ? '?' : '');
-    if (!t.trim() || NOT_A_CLAIM.test(t)) continue;
+    if (!t.trim() || NOT_A_CLAIM.test(t) || onlyOffers(s)) continue;
     for (const [re, tools] of CLAIMS) if (re.test(t) && !tools.some((n) => confirmed.has(n))) { out.push(s.trim()); break; }
   }
   return out;
