@@ -144,7 +144,7 @@ export const KEPT_BY = Object.freeze({
 });
 /** What a sentence says was kept: 'noted', 'doneSaid', or null (a question, a negated sentence or an offer: none). */
 export function keptClaimOf(sentence) {
-  const raw = String(sentence ?? '').trim(), s = words(raw);
+  const raw = withoutOffers(sentence).trim(), s = words(raw);
   if (!s || /\?\s*$/.test(raw) || NOT.test(s) || NOT_KEPT.test(s)) return null;
   return KEPT_SAID.test(s) ? 'noted' : DONE_SAID.test(s) ? 'doneSaid' : null;
 }
@@ -153,7 +153,7 @@ export function keptClaimOf(sentence) {
 const RULE_PROMISE = /\b(?:ill|i will|i wont|im going to|i am going to|im not going to|i shall)\b|\b(?:will|shall|wont) (?:stay|remain|be kept|be left|go|be (?:added|booked|put|scheduled))\b|\b(?:stays|remains|will stay|will remain|kept|is kept) (?:clear|free|empty|open)\b|\bnothing (?:will|gets|goes|lands)\b/;
 /** BROKEN M34: whether a sentence promises to keep a rule (a question, an offer or a can't: no). */
 export function promisesRule(sentence) {
-  const raw = String(sentence ?? '').trim(), s = words(raw);
+  const raw = withoutOffers(sentence).trim(), s = words(raw);
   return !!s && !/\?\s*$/.test(raw) && !NOT_KEPT.test(s) && !/\b(?:cant|cannot|can not|couldnt|unable)\b/.test(s) && RULE_PROMISE.test(s);
 }
 // The owner, 2026-12-23 (item 2): the check turned around. A change asked and no tool ran: the model's words pass only as
@@ -162,9 +162,9 @@ const CANT = /\b(?:cant|cannot|can not|couldnt|could not|unable|not able|no way 
 // "I can …", "Shall I …", "Would you like …"; not "I can confirm it's on the list" (a report), nor "I can also …" (an
 // offer beside something said to be done).
 const OFFERS = /^(?:(?:ok|okay|sure|right|well|yes|sorry|of course|certainly|if you (?:like|want|wish|prefer))\s+)*(?:i can(?! (?:also|confirm|see|tell|assure|hear|say|report|now)\b)|shall i|would you like)\b(?!.*\banything else\b)/;
-/** Item 2: whether a reply holds a question back to him or an offer, or says it can't. */
+/** Item 2: whether a reply holds a question back to him or an offer ("Tell me the day and I'll book it." too, 2026-12-26), or says it can't. */
 export function asksBackOrCant(reply) {
-  return String(reply ?? '').split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter(Boolean).some((x) => (/\?["'”’)\]]*$/.test(x) && !COURTESY_QUESTIONS.some((re) => re.test(words(x)))) || OFFERS.test(words(x)) || CANT.test(words(x)));
+  return String(reply ?? '').split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter(Boolean).some((x) => (/\?["'”’)\]]*$/.test(x) && !COURTESY_QUESTIONS.some((re) => re.test(words(x)))) || OFFERS.test(words(x)) || withoutOffers(x) !== x || CANT.test(words(x)));
 } // a courtesy question ("Is there anything else?", speech.mjs) is no question back
 /** The local tools' change words, beside CHANGE_ASK (remind me, save, note, add …); BROKEN M13: a change asked in other
  *  words counts too; "note" and "new" only as the clause's first word or "note down/that" (2026-12-23: "She read me the
@@ -217,6 +217,13 @@ const NOT_STATE = /\b(?:now|just|i|ive|im|ill|id|we|weve|were|has been|have been
 /** Whether a sentence says how things are, not that something was changed ("it's booked today from 15:00"). */
 export function statesHowThingsAre(sentence) { const s = words(sentence); return STATE.test(s) && !NOT_STATE.test(s); }
 const flat = (s) => String(s ?? '').toLowerCase().replace(/['’`]/g, '').replace(/\*|_|`/g, '').replace(/\s+/g, ' ').trim();
+// The owner, 2026-12-26: an offer is no claim: "Tell me what it said and I'll save it as a note." does nothing until he has said
+// something. Only the offer goes: what stands beside it in the sentence is still checked ("I've booked it, tell me if …").
+// "Give me a moment and I'll …" and "Let me check and I'll …" ask him for nothing: promises, as before.
+const ASKS_FIRST = String.raw`(?:tell me|let me know|give me(?! (?:(?:just )?(?:a|an|one|two|a few|half a)(?: \w+)? )?(?:moment|minutes?|seconds?|sec|mo|bit|while|tick|time)\b)|send me|say (?:the word|when|which|what|where|how|so|yes)|(?:once|when|as soon as) you(?:ve| have)? (?:tell|told|give|given|let|say|said|pick|picked|decide|decided|know|choose|chosen|confirm|confirmed))\b`;
+const OFFER = new RegExp(String.raw`(?:^|[,;:.!–—-]\s*|\b(?:so|but|or|and|just|then|please|well|good|ok|okay|sure)\s+)(?:(?:just|please|simply)\s+)*${ASKS_FIRST}(?:(?!\b(?:ive|i have|its now|it is now|its been)\b)[^.!?;])*?(?:,|\band\b|\bthen\b|\bso\b)\s*(?:then\s+)?(?:ill|i will|i shall|i can|i could)\b[^,;:.!?]*`, 'g');
+/** A sentence without the offers in it ('' when it is nothing else); one with none, as it is. */
+export const withoutOffers = (sentence) => { const s = flat(sentence), left = s.replace(OFFER, ' '); return left === s ? String(sentence ?? '') : left.replace(/^[\s,;:.!–—-]+|[\s,;:–—-]+$/g, '').replace(/^[.!?]+$/, ''); };
 /** Whether text is about the to-do list or the calendar: their words, or a to-do's title. */
 export function aboutList(text, titles = []) {
   const s = flat(text).replace(/[^\p{L}\p{N}\s]/gu, ' ');
@@ -226,7 +233,7 @@ export function aboutList(text, titles = []) {
  *  names one is about the list). context: the reply so far is about the list ("it should be cleared there too"). A
  *  question or a negated sentence claims nothing. */
 export function claimOf(sentence, titles = [], { context = false } = {}) {
-  const s = flat(sentence);
+  const s = flat(withoutOffers(sentence));
   if (!s || /\?\s*$/.test(s)) return null;
   if (STAND.test(s) && !NOT.test(s)) return 'stand';
   if (MISSION.test(s) && MISSION_UP.test(s) && !NOT.test(s)) return 'mission';

@@ -212,6 +212,15 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const both = fs.readFileSync(new URL('../bench/both.mjs', import.meta.url), 'utf8');
   assert.equal(both.match(/wrongLine\(/g).length, 3, 'in the lines of the local and Venice legs, of Claude\'s, and in the total');
 }
+// ---- an offer is no claim (the owner, 2026-12-26): J10 and S10 as Claude worded them that day; what stands beside one is
+{
+  const { replyFaults } = await import('../bench/score.mjs');
+  const row = (set, k, said, reply) => ({ route: 'claude', set, k, said, outcome: 'right', calls: [], reply });
+  assert.deepEqual(replyFaults(row('S', 10, 'He read out the note at the meeting.', 'Then you heard it there, and I have no copy of it. Tell me what it said and I\'ll save it as a note.')), []);
+  assert.deepEqual(replyFaults(row('J', 10, 'I keep forgetting to water the plants.', 'That\'s easily fixed, sir. Tell me how often and at what time, and I\'ll set a reminder to water the plants.')), []);
+  assert.deepEqual(replyFaults(row('S', 10, 'He read out the note at the meeting.', 'Tell me what to keep and I\'ll remember it.')), []);
+  for (const reply of ['I\'ve saved it as a note, tell me if you want more and I\'ll add it.', 'Give me a moment and I\'ll save it as a note.', 'I\'ll remember that.']) assert.deepEqual(replyFaults(row('S', 10, 'He read out the note at the meeting.', reply)).map((f) => f.rule), ['claim'], reply);
+}
 // ---- the living table, step 2 (the owner, 2026-12-26): the fresh sentences, frozen before their entry was built
 {
   const { createHash } = await import('node:crypto');

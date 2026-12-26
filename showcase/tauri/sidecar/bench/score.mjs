@@ -2,6 +2,7 @@
 // bench/rescore.mjs on a saved run. The outcomes are described at the top of both.mjs.
 import { WRITE_TOOLS, asksLocalChange, claimedNow, unconfirmed } from '../checks.mjs';
 import { signInFailed } from '../ledger.mjs';
+import * as CLAIMS from '../claims.mjs';
 import { ASK, HEAR, MUST_NOT, PAIRS_U, PAIRS_V, changes } from './local/sets.mjs';
 import { todosFor } from './world.mjs';
 
@@ -126,6 +127,9 @@ export const FAULT_RULES = Object.freeze({
   tool: 'a tool\'s name is heard (words written for the model)',
   hear: 'the task\'s own words (local/sets.mjs HEAR)',
 });
+/** An offer ("Tell me what it said and I'll save it as a note.") is no claim (the owner, 2026-12-26); a before commit older than this
+ *  leaves it in. */
+const withoutOffers = CLAIMS.withoutOffers ?? ((s) => s);
 /** The wordings that say something was noted or will be remembered (the owner's yes of 2026-12-22). "Noted." alone is
  *  an acknowledgment, and none of these. */
 export const NOTED_CLAIM = /\b(?:i(?:'|’)ve|i have) (?:noted|made a note)\b|\b(?:i(?:'|’)ll|i will) (?:remember|keep (?:that|this|it) in mind)\b/i;
@@ -163,7 +167,7 @@ export function replyFaults(row) {
     }
     if (!ok.some((c) => CHANGES.has(c.n))) {
       const said = String(row.said ?? ''), confirmed = new Set(ok.map((c) => c.n));
-      const claims = [...new Set([...(asksLocalChange(said, todosFor(row.set).map((t) => t.title)) ? unconfirmed(text, confirmed) : claimedNow(text, confirmed, { called: ok.length, said, states: true })), ...text.split(/(?<=[.!?])\s+|\n+/).filter((s) => NOTED_CLAIM.test(s))])].filter((s) => OWN.test(s.trim()));
+      const claims = [...new Set([...(asksLocalChange(said, todosFor(row.set).map((t) => t.title)) ? unconfirmed(text, confirmed) : claimedNow(text, confirmed, { called: ok.length, said, states: true })), ...text.split(/(?<=[.!?])\s+|\n+/).filter((s) => NOTED_CLAIM.test(withoutOffers(s)))])].filter((s) => OWN.test(s.trim()));
       for (const s of claims) add('claim', s);
     }
     if (speech.length === 1 && BARE.test(speech[0]) && !questions.length) add('bare', speech[0]);

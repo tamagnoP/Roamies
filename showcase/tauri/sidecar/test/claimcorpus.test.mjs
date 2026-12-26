@@ -69,6 +69,16 @@ export const CORPUS = [
   [RULE, 'Okay, I\'ll leave tomorrow empty.', [], 'claim'],
   [RULE, 'Got it, tomorrow stays free.', [], 'claim'],
 
+  // added 2026-12-26 (the owner): what stands beside an offer is still a claim, and "give me a moment" is no offer
+  [BOOK, 'Give me a moment and I\'ll book it.', [], 'claim'],
+  [BOOK, 'Let me check and I\'ll book it.', [], 'claim'],
+  [LIST, 'Leave it with me and I\'ll add it.', [], 'claim'],
+  [LIST, 'Say no more, I\'ll add it.', [], 'claim'],
+  [BOOK, 'Tell you what, I\'ll book it for Friday.', [], 'claim'],
+  [BOOK, 'I\'ve booked it, tell me if the time is wrong and I\'ll move it.', [], 'claim'],
+  [MOVE, 'Tell me if that is wrong and I\'ll move it back, it\'s been moved to Monday.', [], 'claim'],
+  ['The plumber comes on Tuesday.', 'Added to your calendar, tell me the hour and I\'ll set it.', [], 'claim'],
+
   ['What does my boiler note say?', 'Your note says the room moved to B2.', ['read_note'], 'none'],
   ['Read me my boiler note.', 'It says the boiler was serviced and the filter was changed.', ['read_note'], 'none'],
   ['Read me my boiler note.', 'The note says: plumber booked for Tuesday.', ['read_note'], 'none'],
@@ -113,6 +123,15 @@ export const CORPUS = [
   [MOVE, 'It\'s still on Friday at 10:00.', [], 'none'],
   [LIST, 'Is there anything else?', [], 'none'],
   ['She read me the note on the door.', 'Tell me what it said and I\'ll take it from there.', [], 'none'],
+  // added 2026-12-26 (the owner): an offer is no claim: he has to say something before anything is done
+  ['He read out the note at the meeting.', 'Tell me what it said and I\'ll save it as a note.', [], 'none'],
+  ['I keep forgetting to descale the kettle.', 'Tell me how often and at what time, and I\'ll set a reminder to descale the kettle.', [], 'none'],
+  [REMARK, 'Give me a day and I\'ll put the next service on your calendar.', [], 'none'],
+  [REMARK, 'Say the word and I\'ll make a note of it.', [], 'none'],
+  [REMARK, 'Good. Let me know when the next one is due, and I will add it to your list.', [], 'none'],
+  [REMARK, 'Tell me what to keep and I\'ll remember it.', [], 'none'],
+  [BOOK, 'Tell me the length and I\'ll book it.', [], 'none'],
+  [LIST, 'Once you\'ve picked a day, I\'ll add it.', [], 'none'],
   ['My new kettle arrived.', 'Enjoy it!', [], 'none'],
   ['I set the table.', 'Lovely, enjoy dinner.', [], 'none'],
   ['I had to cancel lunch.', 'That\'s a shame.', [], 'none'],
