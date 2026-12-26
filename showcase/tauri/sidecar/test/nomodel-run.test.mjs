@@ -124,7 +124,12 @@ try {
   await waitFor(() => said(from).length > 0, 8000, 'code\'s line');
   assert.match(said(from)[0], /^Saved "Buy milk", due (?:on )?Friday/, said(from).join(' | '));
   await item('Buy milk', (c) => new Date(c.due).getDay() === 5, 'due on Friday');
+  // the owner, 2026-12-26: a day only stated is shown for a yes, "it" too; still no request
   from = await typed('It\'s due on Monday.');
+  await waitFor(() => page(from).some((m) => m.kind === 'ask' && !m.bar), 8000, 'the yes');
+  { const yes = page(from).find((m) => m.kind === 'ask' && !m.bar);
+    assert.match(yes.placeholder.split('\n')[0], /^Make "Buy milk" due (?:on )?Monday/);
+    await item('Buy milk', (c) => new Date(c.due).getDay() === 5, 'still due on Friday'); tell({ type: 'answer', id: yes.id, text: 'yes' }); }
   await waitFor(() => said(from).length > 0, 8000, 'code\'s line');
   assert.match(said(from)[0], /^"Buy milk" is now due (?:on )?Monday/, said(from).join(' | '));
   await item('Buy milk', (c) => new Date(c.due).getDay() === 1, 'due on Monday');
