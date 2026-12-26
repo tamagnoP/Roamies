@@ -24,7 +24,7 @@ try {
   assert.equal(rows.U21.by, 'done:beforeRoute');
   assert.match(rows.U21.codeSaid, /^"Budget review" and "Grant report draft" are done\b/, '"them": what the turn before named');
   assert.equal(rows.U20.codeSaid, undefined, 'a task a route answered has its own reply');
-  assert.match(log, /^FAULTS U: reply faults 0 in 0 tasks$/m);
+  assert.match(log, /^FAULTS U: reply faults 0 in 0 tasks; wrong changes with no yes 0$/m);
   assert.match(log, /^TOTAL local: [^\n]*; reply faults 0 in 0 tasks;/m);
 } finally {
   await model.close();
