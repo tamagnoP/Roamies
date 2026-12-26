@@ -1,5 +1,5 @@
 {
-  "about": "The living table (the owner, 2026-12-26): every wording code reads by itself, with its traps. The readers stay in their own modules; this names them. test/living-table.test.mjs runs every example and every trap on the three routes, typed and spoken, and fails when a frame in the code has no entry. Rules: a source or no entry; at least three traps; made-up titles only; 150 entries at most before the owner is asked. shown: none (nothing to save), read (it only reads), no (done at once), yes (always shown for a yes), part (at once with the whole title, shown with part of it), tool (the tool shows it itself). instead: model, the entry that takes the trap, or cant (the line for what the local and Venice routes can't do; the model on the route to Claude). stated: only a day that is stated, with no change word. listed: how many to-dos were just named, for its examples and traps. open: a trap code still takes, with its entry in docs/BROKEN.md.",
+  "about": "The living table (the owner, 2026-12-26): every wording code reads by itself, with its traps. The readers stay in their own modules; this names them. test/living-table.test.mjs runs every example and every trap on the three routes, typed and spoken, and fails when a frame in the code has no entry. Rules: a source or no entry; at least three traps; made-up titles only; 150 entries at most before the owner is asked. shown: none (nothing to save), read (it only reads), no (done at once), yes (always shown for a yes), part (at once with the whole title, shown with part of it), tool (the tool shows it itself). instead: model, the entry that takes the trap, or cant (the line for what the local and Venice routes can't do; the model on the route to Claude). stated: only a day that is stated, with no change word. asked: when its reply on screen asked him something. listed: how many to-dos were just named, for its examples and traps. open: a trap code still takes, with its entry in docs/BROKEN.md.",
   "entries": [
     {
       "id": "first.stand-down",
@@ -123,9 +123,10 @@
     },
     {
       "id": "first.never-mind",
-      "says": "never mind / forget it",
+      "says": "never mind / forget it, to a reply of its own that asked something",
       "reader": "closing",
       "leads": {"kind": "action", "action": "dismissed", "shown": "none"},
+      "asked": true,
       "routes": ["local", "venice", "claude"],
       "examples": ["Never mind.", "Forget it."],
       "traps": [
@@ -133,7 +134,22 @@
         {"said": "I will never forget it.", "kind": "remark", "instead": "model"},
         {"said": "Leave it at the front desk.", "kind": "same words", "instead": "model"}
       ],
-      "from": "test/flow.test.mjs",
+      "from": "the owner, 2026-11-28; test/flow.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "first.no",
+      "says": "a bare no / nothing / all good",
+      "reader": "closing",
+      "leads": {"kind": "action", "action": "no", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["No.", "No, thank you.", "All good."],
+      "traps": [
+        {"said": "No milk left?", "kind": "question", "instead": "model"},
+        {"said": "No one came to the seminar.", "kind": "remark", "instead": "model"},
+        {"said": "All good things take time.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-11-28; test/flow.test.mjs",
       "added": "2026-12-26"
     },
     {

@@ -2,7 +2,7 @@
 // (order.mjs), typed or spoken, on one of the three routes, for test/living-table.test.mjs. The readers are the app's; the
 // local and Venice routes run the real lite request, Claude's the real codeRequest, as the sidecar does. The model is a
 // stand-in that only records that it was reached; nothing is saved, opened or sent. Made-up to-dos (the bench's set L).
-import { CLOSING_PHRASES, DISMISS_PHRASES, isFillerOnly, only, plain } from '../answers.mjs';
+import { isBareNo, isClosing, isDismissal, isFillerOnly } from '../answers.mjs';
 import { NOW, planFor, standIns, todosFor } from '../bench/world.mjs';
 import { ROW_FRAMES, WORD_ROWS, decideAction } from '../checks.mjs';
 import { companyAsk } from '../company.mjs';
@@ -38,7 +38,6 @@ let hits = new Set();
 for (const [name, re] of FRAMES) re.exec = function exec(s) { const m = RegExp.prototype.exec.call(this, s); if (m) hits.add(name); return m; };
 
 const NAME = 'Jarvis', PERSONA = { name: NAME, address: 'sir' }, fill = smallFill(PERSONA);
-const THANKS = only(CLOSING_PHRASES), CLOSING = only([...CLOSING_PHRASES, ...DISMISS_PHRASES]);
 const ITEMS = [...todosFor('L'), { id: 't6', title: 'Thesis chapter 3' }].map((t) => ({ ...t, kind: 'commitment' })); // t6: two to-dos share "thesis chapter"
 const PLAN = planFor('L'), DUE = new Set(['k3f9', 'p2x7', 'e1']);
 const blocked = (id) => PLAN.some((b) => b.todo === id), hasDue = (id) => DUE.has(id);
@@ -46,11 +45,12 @@ const HOURS = { dayStart: 540, dayEnd: 1080 }, CTX = { items: ITEMS, now: NOW, .
 const FIELDS = { items: ITEMS, of: () => ({ done: false, due: NOW, block: { start: NOW, minutes: 60 }, urgent: false, important: false }) };
 const WORLD = standIns('L');
 
-/** What code does with a sentence. how: 'typed' | 'spoken'; route; listed: how many to-dos were just named (0, 1 or 2).
+/** What code does with a sentence. how: 'typed' | 'spoken'; route; listed: how many to-dos were just named (0, 1 or 2);
+ *  asked: its reply on screen asked him something.
  *  → { reader, frames: the frames that fitted there, action (of a decided row, by its name in the table), kind: 'action' |
  *  'tool' | 'question' | 'line' | 'named', what, shown: a change shown for a yes, partial: named by part of its title, stated:
  *  a due day only stated, entry: the one the app counts his no for }, or { reader: 'model' }. */
-export async function walk(said, { how = 'typed', route = 'local', listed = 0 } = {}) {
+export async function walk(said, { how = 'typed', route = 'local', listed = 0, asked = false } = {}) {
   const near = ['k3f9', 'p2x7'].slice(0, listed), levels = [[], [], near.map((id) => ITEMS.find((i) => i.id === id))];
   let out = null;
   const took = (reader, kind, what, more = {}) => { out = { reader, kind, what, shown: false, frames: [...hits], ...more }; return true; };
@@ -61,7 +61,7 @@ export async function walk(said, { how = 'typed', route = 'local', listed = 0 } 
     company: () => { const c = companyAsk(said, fill); return !!c && took('company', 'action', c === 'on' ? 'companyOn' : 'companyOff'); },
     filler: () => isFillerOnly(said, [NAME, 'sir']) && took('filler', 'action', 'dropped'),
     wake: () => isWake(said, fill) && took('wake', 'action', 'wake'),
-    closing: () => (THANKS.test(plain(said)) ? took('closing', 'action', 'thanks') : CLOSING.test(plain(said)) && took('closing', 'action', 'dismissed')),
+    closing: () => (asked && isDismissal(said, fill) ? took('closing', 'action', 'dismissed') : isClosing(said, fill) ? took('closing', 'action', 'thanks') : isBareNo(said, fill) && took('closing', 'action', 'no')), // flow.mjs closing()
   };
   if (firstOf(FIRST, first)) return out;
 

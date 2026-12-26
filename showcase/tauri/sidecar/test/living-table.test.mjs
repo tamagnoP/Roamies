@@ -49,7 +49,7 @@ let ran = 0, open = 0;
 for (const e of entries) {
   for (const route of e.routes) for (const how of ['typed', 'spoken']) {
     for (const x of e.examples) {
-      const w = await walk(x, { how, route, listed: e.listed ?? 0 }), by = takers(w).map((t) => t.id);
+      const w = await walk(x, { how, route, listed: e.listed ?? 0, asked: !!e.asked }), by = takers(w).map((t) => t.id);
       ran++;
       if (by.length !== 1 || by[0] !== e.id) wrong.push(`${e.id}, ${route}, ${how}: "${x}" → ${say(w)}${by.length ? `, taken by ${by.join(' and ')}` : ''}`);
       if (w.reader === 'decided' && w.shown && w.entry !== e.id) wrong.push(`${e.id}: his no to "${x}" would be counted for ${w.entry}`);
@@ -58,7 +58,7 @@ for (const e of entries) {
   }
   for (const route of ROUTES) for (const how of ['typed', 'spoken']) {
     for (const t of e.traps) {
-      const w = await walk(t.said, { how, route, listed: e.listed ?? 0 }), by = takers(w).map((x) => x.id);
+      const w = await walk(t.said, { how, route, listed: e.listed ?? 0, asked: !!e.asked }), by = takers(w).map((x) => x.id);
       ran++;
       const fine = t.instead === 'model' ? w.reader === 'model' : t.instead === 'cant' ? w.reader === (route === 'claude' ? 'model' : 'cant') : by.includes(t.instead);
       if (t.open ? fine : !fine) wrong.push(`${e.id}, ${route}, ${how}: the trap "${t.said}" → ${say(w)}, not ${t.instead}${t.open ? ` (${t.open} is fixed: take "open" out)` : ''}`);
