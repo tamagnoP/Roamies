@@ -80,8 +80,12 @@ function spoken(text) {
   tell({ type: 'voice_state', state: 'listening' }); tell({ type: 'voice_state', state: 'processing' }); tell({ type: 'voice', text, ms: 300 }); tell({ type: 'voice_state', state: 'idle' });
   return { from, t0 };
 }
-/** Every line said so far has reached its first audio. */
-const heardAll = () => activity.waitFor((t) => (t.match(/ speech_start \{/g) ?? []).length === (t.match(/ speech_first_audio \{/g) ?? []).length, 15_000, 'each line said reaches its first audio');
+/** A line is shown at once and said once the one before it has ended, so a line on the page may not have started: its
+ *  speech_start comes later, and the next request would cut it off (this test failed now and then until 2026-12-26: "each
+ *  line said reaches its first audio" was true while the line had not begun). aloud(logFrom): a line said since then has
+ *  reached its first audio and the last has been played to its end, so nothing waits and nothing is cut off. */
+const playedOut = () => activity.waitFor((t) => { const id = [...t.matchAll(/ speech_start \{"id":"(s\d+)"/g)].at(-1)?.[1]; return !id || page().some((m) => m.kind === 'speech' && m.id === id && m.end); }, 30_000, 'the last line said is played to its end');
+const aloud = async (since) => { await waitFor((t) => spokenSince(t, since) >= 1, 20_000, 'said aloud'); await playedOut(); };
 try {
   await activity.settled();
   assert.equal(side.exitCode, null, 'it started');
@@ -118,6 +122,7 @@ try {
   assert.ok(late < 4000, `not delayed (${late} ms after its time)`);
   if (SPEAKS) await waitFor((t) => spokenSince(t, logFrom) >= 1, 4000, 'the reminder said');
   await activity.has(/ settings_reminder \{"todos":1\}/);
+  if (SPEAKS) await playedOut();
 
   // the timers skipped, one line each; nothing thrown out; nothing sent
   await waitFor((t) => ['quiet queue', 'daily', 'page rebuild', 'calendar'].every((f) => t.includes(` settings_unreadable {"from":"${f}"}`)), 40_000, 'the timers skipped');
@@ -125,7 +130,7 @@ try {
   assert.equal(provider.length, 0, 'nothing reached the provider');
 
   // saved with a wrong value in a setting that protects something: the line, naming it, once, within a few seconds
-  from = out.length;
+  logFrom = (await activity.settled()).length; from = out.length;
   const t1 = clock.now();
   fs.writeFileSync(file, good); fs.writeFileSync(piFile, goodPi.replace('"sandbox": true', '"sandbox": "no"'));
   const SANDBOX = 'Your settings file has a wrong value, in ~/Ladoa/settings/pi.json: sandbox should be true or false. I won\'t act on requests until it\'s fixed. Mission Control → Settings → Files shows all of it.'; // round 4, E6 (BROKEN 19)
@@ -133,18 +138,20 @@ try {
   const watchMs = page(from).find((m) => m.kind === 'say' && m.text === SANDBOX).at - t1;
   await activity.settled();
   assert.equal(said(from).filter((t) => t === SANDBOX).length, 1, 'once');
-  if (SPEAKS) await heardAll(); // the line said before has reached its first audio (the sleeps before it waited for that)
+  if (SPEAKS) await aloud(logFrom);
+  logFrom = (await activity.settled()).length;
   r = await typed('And now?');
   await waitFor(() => said(r.from).includes(SANDBOX), 2000, 'refused for the wrong value too');
   await activity.has(/ settings_refused \{"by":"typed","kind":"value"\}/);
+  if (SPEAKS) await aloud(logFrom);
 
   // mended: said once; then a request is answered by the provider
-  from = out.length;
+  await activity.settled(); from = out.length;
   fs.writeFileSync(piFile, goodPi);
   await waitFor(() => said(from).includes('Your settings can be read again.'), 5000, 'mended, said');
   await activity.settled();
   assert.equal(said(from).filter((t) => t === 'Your settings can be read again.').length, 1, 'once');
-  if (SPEAKS) await heardAll(); // the line said before has reached its first audio (the sleeps before it waited for that)
+  if (SPEAKS) await playedOut(); // said only while he was speaking with it; nothing was playing, so if it is said it has begun
   r = await typed('What is on my list today?');
   await waitFor(() => provider.length >= 1, 15_000, 'the request reached the provider');
   await waitFor(() => page(r.from).some((m) => m.kind === 'agent' && m.e?.type === 'done'), 20_000, 'answered');
@@ -156,13 +163,15 @@ try {
   await activity.settled();
   assert.deepEqual(said(from), [], 'a save that leaves it usable says nothing');
   const before = provider.length;
-  if (SPEAKS) await heardAll(); // the line said before has reached its first audio (the sleeps before it waited for that)
+  if (SPEAKS) await playedOut();
   r = await typed('Thanks, and one more thing: what time is it?');
   await waitFor(() => provider.length > before, 15_000, 'still answered');
+  await waitFor(() => page(r.from).some((m) => m.kind === 'agent' && m.e?.type === 'done'), 20_000, 'to its end');
 
-  // nothing uncaught, nothing failed because of it, and the process never ended (each line said heard first: the last
+  // nothing uncaught, nothing failed because of it, and the process never ended (each line said played out first: the last
   // one's first audio can come after the reply)
-  if (SPEAKS) await heardAll();
+  await activity.settled();
+  if (SPEAKS) await playedOut();
   const log = await activity.settled();
   for (const bad of [' uncaught', 'unhandled rejection', ' error prompt', ' error calendar', ' daily_failed ', ' calendar_error ', 'settings_unreadable {"from":"uncaught"}', 'settings_unreadable {"from":"unhandled"}', 'settings_unreadable {"from":"message']) assert.ok(!log.includes(bad), `no "${bad.trim()}" in the log`);
   assert.equal(side.exitCode, null, 'still running');
