@@ -1,6 +1,7 @@
 # The living table (plan only)
 
-2026-12-25, branch `mini` at `c28dc34`. Status: **plan**, waiting for the owner's answers. Nothing is built; documents only.
+2026-12-25, branch `mini` at `c28dc34`. Status: **accepted** (2026-12-25), with his answers below. Step 1 is in
+`docs/reports/mini/living-table-1.md`; steps 2 and 3 wait for his word.
 
 **The idea, his:** whatever has a fixed shape goes through code, so the app behaves the same whichever model is chosen. Every phrase
 that was tested stays in the app, in the repository, and keeps growing.
@@ -11,6 +12,25 @@ that was tested stays in the app, in the repository, and keeps growing.
 - **The traps come before any new entry.** Today's readers already take sentences they should not, and some of those save
   something (section 6).
 - Nothing is added to any model's prompt. The test compares the prompts and the tool descriptions byte for byte.
+
+## His answers (2026-12-25)
+
+| Question | His answer |
+|---|---|
+| 1 | One list, with the readers where they are |
+| 2 | Yes: M39 to M42 first, tests first, each its own commit |
+| 3 | Yes: 36 and 37 go in with them |
+| 4 | Three traps for each entry |
+| 5 | Yes: 0 wrong on the everyday set, ten new entries a step, 150 before he is asked |
+| 6 | Yes, shown for a yes, with the rule's new sentence as section 9 shows it |
+| 7 | Yes: "Shorten … by 15 minutes" with the whole title is done at once |
+| 8 | M38 alone first. The other five in a later step |
+| 9 | The chat writes the fresh sentences from the meanings alone, and he adds his own. The meanings are in `meanings-1.md`, never the frames |
+| 10 | Yes, two scores beside the old total |
+| 11 | Yes: a mishearing corrects code's own words only |
+| 12 | Yes, only when he corrects it |
+| 13 | Yes in principle. Guarantee 11's words are written only when mishearings are built, and shown to him again then |
+| 14 | Yes, numbers only |
 
 ## 1. What exists today
 

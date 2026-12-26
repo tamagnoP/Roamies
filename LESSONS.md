@@ -583,3 +583,21 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   result.
 - **Do differently:** each background run gets its own folder and its own log, one at a time. A commit is made by a step that
   reads that log's "EXIT 0" first, and makes the exact code that was tested into the commit.
+
+## Trial sentences deleted with the scratch folder (the living table, 2026-12-25)
+
+- **What went wrong:** the plan said code took 26 of 70 and 13 of 15 sentences wrongly, but the sentences were only in a scratch folder
+  that I deleted when the plan was pushed. The owner then asked for every one of them in the bench. They could be read back from the
+  session's own log, by luck.
+- **Why:** the report gave the numbers and a few examples, and I took the rest for working material.
+- **Do differently:** **a number in a report is only as good as the sentences behind it.** They go into the repository with it, or into a
+  file the report names, before the scratch folder is removed.
+
+## A changed output line, and only half of its tests run (the living table, step 1, 2026-12-26)
+
+- **What went wrong:** I changed a line the bench prints and the sets it runs, ran `npm test`, and started `test:all` three times. Each
+  stopped at a test that reads those lines, 4 to 60 minutes in. The first three runs were also in a copy without its git repository,
+  which one test needs.
+- **Why:** `npm test` doesn't hold the tests that run the whole bench. I also started three rounds in a row with nobody looking at the first.
+- **Do differently:** before `test:all`, search every test for the words of a line that changed, and run those tests alone. Run
+  `test:all` in a clone, not in an export. A round that fails stops the rounds after it.
