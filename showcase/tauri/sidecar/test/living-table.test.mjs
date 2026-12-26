@@ -52,6 +52,7 @@ for (const e of entries) {
       const w = await walk(x, { how, route, listed: e.listed ?? 0 }), by = takers(w).map((t) => t.id);
       ran++;
       if (by.length !== 1 || by[0] !== e.id) wrong.push(`${e.id}, ${route}, ${how}: "${x}" → ${say(w)}${by.length ? `, taken by ${by.join(' and ')}` : ''}`);
+      if (w.reader === 'decided' && w.shown && w.entry !== e.id) wrong.push(`${e.id}: his no to "${x}" would be counted for ${w.entry}`);
       for (const f of [...w.frames, w.action]) if (e.frames?.includes(f)) hit.add(f);
     }
   }

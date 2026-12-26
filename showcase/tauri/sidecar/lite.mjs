@@ -14,6 +14,7 @@
 import { NEITHER_THERE } from './appread.mjs'; // BROKEN M45
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
 import { BLOCK_OR_DEADLINE, NOT_SAVED, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { entryOf } from './livingtable.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
@@ -442,11 +443,12 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   // Round 4, E4: a note code tried to read, change or link that the tool wouldn't (another note by that name, a
   // guard of its own): nothing is said and nothing is changed here — the request goes on to the model, as before.
   if (res.notHere || (noteArgs && !res.ok && !res.declined && !res.ask)) return null;
+  const entry = forYes || added ? entryOf(d0, said, { now, ...hours, name: persona }) : null; // the living table, step 2: whose question it was, for the count of noes
   if (res.declined) {
-    calls.push({ name: callName, args: res.args ?? callArgs, ok: false, by: 'code', shown: true, answer: res.declined });
+    calls.push({ name: callName, args: res.args ?? callArgs, ok: false, by: 'code', shown: true, answer: res.declined, ...(entry ? { entry } : {}) });
     return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED, { shown: { tool: res.tool, args: res.args, question: res.question } });
   }
-  calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}), ...(forYes || (added && res.ok) ? { shown: true, answer: 'yes' } : {}) });
+  calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}), ...(forYes || (added && res.ok) ? { shown: true, answer: 'yes', ...(entry ? { entry } : {}) } : {}) });
   if (res.ask) return done('ask', res.ask);
   if (added && !res.ok) return done('code', refusedAs(res.text));
   if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));

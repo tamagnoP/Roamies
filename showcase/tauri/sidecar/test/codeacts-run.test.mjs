@@ -229,6 +229,8 @@ try {
 
   // ---- BROKEN M15 (replies step 3): urgent and important, and "shorten", by code on this route too
   await log.settled();
+  // the living table, step 2: his no is counted for the entry that showed it, as numbers
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).noes, { 'calendar.book': { no: 1, row: 1 }, 'mark.mark': { no: 1, row: 1 } });
   from = await typed('Mark the budget review as urgent and important.');
   await waitFor(() => said(from).some((t) => /^"Budget review" is marked urgent and important\./.test(t)), 10_000, 'both marks');
   { const l = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).calendar.links.c_bu.local; assert.deepEqual([l.urgent, l.important], [true, true]); }

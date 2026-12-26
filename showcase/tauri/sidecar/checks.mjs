@@ -560,12 +560,16 @@ const CHANGE_WORD = /\b(?:now|instead)\b/; // "from now on" too
 const ASKED_TO = new RegExp(`^${POLITE_LEAD}(?:can|could|would|will) you\\b`, 'u');
 /** Whether his sentence (t, as normal() gives it; raw: as he wrote it) gives a due time to the to-do whose title, or the words of it
  *  he said, is given: 'set' (he changes it), 'stated' (it only says the day: shown for a yes) or null. */
-function setsDue(t, raw, title, o) {
+const dueLeft = (t, title, o) => {
   const bare = normal(title).replace(/^(?:the|my|a|an)\s+/, ''), x = ` ${t} `;
   if (!bare || x.split(` ${bare} `).length !== 2) return null;
-  if (/\?["'”’)\s]*$/.test(String(raw ?? '')) && !ASKED_TO.test(t)) return null; // "The budget review is due on Friday?"
   const r = readTimes(x.replace(` ${bare} `, ' it ').trim(), o), stray = new Set(r.stray);
-  const left = r.words.map((w, i) => (r.used.has(i) || stray.has(w) || (['am', 'pm', 'oclock', "o'clock"].includes(w) && r.used.has(i - 1)) ? '#' : w)).join(' ').replace(/#(?: (?:(?:at|on|in|by|of|the|this) )*#)+/g, '#');
+  return r.words.map((w, i) => (r.used.has(i) || stray.has(w) || (['am', 'pm', 'oclock', "o'clock"].includes(w) && r.used.has(i - 1)) ? '#' : w)).join(' ').replace(/#(?: (?:(?:at|on|in|by|of|the|this) )*#)+/g, '#');
+};
+function setsDue(t, raw, title, o) {
+  if (/\?["'”’)\s]*$/.test(String(raw ?? '')) && !ASKED_TO.test(t)) return null; // "The budget review is due on Friday?"
+  const left = dueLeft(t, title, o);
+  if (left == null) return null;
   return SET.some((f) => f.test(left)) ? 'set' : STATED.some((f) => f.test(left)) ? (CHANGE_WORD.test(left) ? 'set' : 'stated') : null;
 }
 // BROKEN M15 (replies step 3): "shorten <title> to <length>", "shorten <title>, make it 5": a new length (or an end, after
@@ -875,6 +879,17 @@ export const ROW_FRAMES = Object.freeze({
   tagon: TAG_ON_FRAMES, tagoff: TAG_OFF_FRAMES, inproject: [IN_PROJECT_FRAME], projecttodo: [TO_PROJECT_FRAME], show: SHOW_FRAMES,
 });
 export const WORD_ROWS = Object.freeze(['book', 'move', 'shorten', 'change', 'read']);
+/** The frame a decision came from, by the name living-table.json has for it ("mark.3"), or the row's own name where it goes by words
+ *  ("book"); null when none fits. d: decideAction's; said, and the rest, as it was given. */
+export function frameOf(d, said, { name = '', now = Date.now(), dayStart = 540, dayEnd = 1080 } = {}) {
+  if (!d) return null;
+  const row = d.changed || d.action === 'change' ? 'change' : d.by ?? d.action, frames = ROW_FRAMES[row];
+  if (!frames) return WORD_ROWS.includes(row) ? row : null;
+  const t = nameAside(normal(said), name), raw = String(said ?? '').trim().replace(politeStart(name), '');
+  const texts = row === 'due' ? [dueLeft(t, d.words ?? d.title?.title ?? '', { now, dayStart, dayEnd }) ?? ''] : [t, raw];
+  const i = frames.findIndex((f) => texts.some((x) => f.test(x)));
+  return i < 0 ? null : `${row}.${i + 1}`;
+}
 /** The words of a slot as he said them (his capitals), or the slot. */
 function hisWords(said, slot) {
   const toks = String(said ?? '').split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, '')).filter(Boolean), want = slot.split(' ');

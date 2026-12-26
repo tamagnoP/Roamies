@@ -49,7 +49,7 @@ const WORLD = standIns('L');
 /** What code does with a sentence. how: 'typed' | 'spoken'; route; listed: how many to-dos were just named (0, 1 or 2).
  *  → { reader, frames: the frames that fitted there, action (of a decided row, by its name in the table), kind: 'action' |
  *  'tool' | 'question' | 'line' | 'named', what, shown: a change shown for a yes, partial: named by part of its title, stated:
- *  a due day only stated }, or { reader: 'model' }. */
+ *  a due day only stated, entry: the one the app counts his no for }, or { reader: 'model' }. */
 export async function walk(said, { how = 'typed', route = 'local', listed = 0 } = {}) {
   const near = ['k3f9', 'p2x7'].slice(0, listed), levels = [[], [], near.map((id) => ITEMS.find((i) => i.id === id))];
   let out = null;
@@ -143,5 +143,5 @@ async function onRoute(said, route) {
   if (!call) return is('nothing', 'question', out.reply);
   if (call.asked && !shown) return is(call.name === 'remember_commitment' ? 'todo' : 'decided', 'question', out.reply, { action: row });
   const reader = call.name === 'remember_commitment' ? (d?.action === 'remind' ? 'reminder' : 'todo') : 'decided';
-  return is(reader, 'tool', call.name, { shown, action: row, partial: !!d?.partial, stated: !!d?.stated });
+  return is(reader, 'tool', call.name, { shown, action: row, partial: !!d?.partial, stated: !!d?.stated, entry: call.entry ?? null });
 }

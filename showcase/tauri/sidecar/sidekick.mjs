@@ -68,6 +68,7 @@ import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, 
 import { editAsked, piAsked } from './piframe.mjs'; // round 4, E6d: the ask for pi, found by code on every route
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, localNeeded, named, privateAsk as privatePhrase, privateOnLine, routeFor } from './route.mjs'; // feature 23, stage 4 // round 4, E6c: the local model's process follows what is needed, and the private line says what waking it costs
 import { SPOKEN, TYPED, firstOf } from './order.mjs'; // the living table, step 2
+import { countNoes, noesFrom } from './livingtable.mjs';
 import { SP, TOOLS as TOOLS_SETTING, isHandoffRow, isResultRow, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
@@ -2614,6 +2615,15 @@ function codeRunner(text, { onRun = () => {}, items: given = null, choose = null
   const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf, choose, noteThere: (t, o) => notes.there(t, { ...o, seePrivate: true }) }); // nothing of it reaches Claude
   return { run, items, open, hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null) };
 }
+/** The living table, step 2 (the owner, 2026-12-25, his answer 14): his noes to what an entry of the list showed, counted in
+ *  state.json (noes): the entry's id and two numbers, never a word of his. Two in a row are named in the activity log. */
+function noesCounted(calls) {
+  try {
+    const st = readState(DIR), r = countNoes(noesFrom(st), calls);
+    if (r.changed) writeState(DIR, { ...st, noes: r.noes });
+    for (const entry of r.twice) logLine('entry_noes', { entry, row: r.noes[entry].row, no: r.noes[entry].no });
+  } catch (e) { console.error('noes', e?.name ?? 'error'); }
+}
 async function codeDid(text, byVoice) {
   let out = null, lastRun = null, before = null, late = false;
   try {
@@ -2630,6 +2640,7 @@ async function codeDid(text, byVoice) {
   if (!out) return false;
   if (late || requestLate) out.reply = NO_ANSWER; // the owner, 2026-12-05: its question, or a tool's, ran out of time
   for (const call of out.calls) if (!call.asked) codeUsed(call.name);
+  noesCounted(out.calls);
   const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content'].includes(k)));
   const ran = out.calls.at(-1);
   logLine('code_did', { tool: ran?.name ?? null, by: out.by, ok: !!ran?.ok, ...(ran?.shown ? { shown: true } : {}), ...(lastRun ? { args: shown(lastRun.args) } : ran?.shown ? { args: shown(ran.args) } : {}) });
@@ -3256,6 +3267,7 @@ async function localPrompt(text, byVoice, why, priv, note = null, namedOne = nul
       const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh, note, named: namedOne }).finally(() => { privateRequest = false; });
       localLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2 (a shape's: shapeAnswered)
+      noesCounted(out.calls);
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
       if (out.shapeConflict) logLine('shape_conflict', {});
       if (out.learn && sh?.learn) learnedLocal = { shape: out.learn, byVoice };
@@ -3312,6 +3324,7 @@ async function venicePrompt(text, byVoice, id, kind = 'request', note = null, na
       const out = await veniceRoute.request(text, { id, level, signal: ctl.signal, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh, note });
       veniceLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how);
+      noesCounted(out.calls);
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
       if (out.shapeConflict) logLine('shape_conflict', {});
       if (out.learn && sh?.learn) learned = { shape: out.learn, byVoice };
