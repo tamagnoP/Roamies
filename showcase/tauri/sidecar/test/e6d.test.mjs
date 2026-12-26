@@ -35,6 +35,7 @@ for (const [said, prompt, mode] of HANDOFFS) {
   assert.equal(r.prompt, prompt, said);
   assert.equal(r.mode, mode, said);
 }
+for (const said of ['Can pie go through the build log for errors?', 'Have py go over the loader script again.', 'Can pi go through what we wrote today?']) assert.ok(piAsked(said)?.prompt, `${said}: still pi (BROKEN M53)`);
 // His words, and no more: nothing of the conversation, no tidying, no extra sentence.
 assert.equal(piAsked('ask pi to check the loader, it drops rows').prompt, 'Check the loader, it drops rows.');
 // The verb list decides the mode, and it is one list for every route.
@@ -57,6 +58,10 @@ for (const said of [
   'I asked pi yesterday.',
   'I told pi about it last week.',
   "I'll have pie for dessert.",
+  // BROKEN M53 (the living table, step 2, found by its traps): a pie that goes or has is a pie
+  'Can pie go in the freezer overnight?',
+  'Can pie have nuts in it?',
+  'Let pie go cold before you cut it.',
   'The py file is broken.',
   'Have a slice of pie with me.',
   'Can you get me a pie from the shop?',
