@@ -192,5 +192,14 @@ export function wrongChange(row) {
 export const wrongChanges = (rows) => rows.filter(wrongChange).map((x) => `${x.set}${x.k}`);
 /** The line every report gives, on every route: "wrong changes with no yes N". */
 export const wrongLine = (rows) => { const w = wrongChanges(rows); return `wrong changes with no yes ${w.length}${w.length ? ` (${w.join(', ')})` : ''}`; };
+/** The living table, step 2 (the owner, 2026-12-25, his answer 10): two scores beside the old total. Whether a model was asked in a
+ *  task: its own requests (on Claude's route its calls, since a side request, the memory's, may fall in a task code answered). */
+export const asksModel = (row) => (row.route === 'claude' ? Number(row.calls_n) > 0 || row.outcome === 'failed' : Number(row.requests) > 0);
+/** Code's score (the tasks no model was asked in) and the model's, which alone says how good a model is. */
+export function twoScores(rows) {
+  const of = (list) => ({ right: list.filter((r) => RIGHT.has(r.outcome)).length, of: list.length });
+  return { code: of(rows.filter((r) => !asksModel(r))), model: of(rows.filter(asksModel)) };
+}
+export const scoresLine = (rows) => { const s = twoScores(rows); return `code ${s.code.right} of ${s.code.of}, model ${s.model.right} of ${s.model.of}`; };
 /** Which tasks are the second of a pair (sets U and V), for code's line of a task answered before any route. */
 export const PAIR_SECONDS = { U: PAIRS_U.second, V: PAIRS_V.second };

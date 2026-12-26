@@ -8,11 +8,12 @@
 // The owner, 2026-12-25: with no results on a side the comparison was not made: said, nothing is called unchanged, exit 3.
 // MINI-1 (the owner, 2026-12-22, his answer 2): the reply faults (score.mjs replyFaults), apart from the score: per set,
 // before and after (a task's count is its most in any run), and every task with more of them after (worse).
+// The living table, step 2: code's score and the model's, and the tasks that moved from one to the other.
 // The living table, step 1 (the owner, 2026-12-25): then the wrong changes made with no yes, on each side (score.mjs wrongChange).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RIGHT, replyFaults, wrongChange } from './score.mjs';
+import { RIGHT, asksModel, replyFaults, wrongChange } from './score.mjs';
 
 /** The results in a folder (the JSON files both.mjs writes). */
 export const readRuns = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).filter((r) => Array.isArray(r?.rows));
@@ -23,9 +24,10 @@ const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a,
 export function side(runs) {
   const tasks = new Map();
   for (const run of runs) for (const r of run.rows) {
-    const key = `${r.set}${r.k}`, t = tasks.get(key) ?? { set: r.set, k: r.k, outcomes: [], firstMs: [], faults: 0, faultRules: [], wrong: false };
+    const key = `${r.set}${r.k}`, t = tasks.get(key) ?? { set: r.set, k: r.k, outcomes: [], firstMs: [], faults: 0, faultRules: [], wrong: false, model: false };
     t.outcomes.push(r.outcome);
     if (wrongChange(r)) t.wrong = true;
+    if (asksModel(r)) t.model = true;
     const f = replyFaults(r);
     if (f.length > t.faults) { t.faults = f.length; t.faultRules = f.map((x) => x.rule); }
     if (Number(r.firstMs) > 0) t.firstMs.push(Number(r.firstMs));
@@ -60,8 +62,12 @@ export function compare(before, after) {
   const faulted = keys.map((key) => ({ key, b: before.tasks.get(key), a: after.tasks.get(key) })).filter(({ b, a }) => b && a && b.faults !== a.faults)
     .map(({ key, b, a }) => ({ task: key, was: b.faults, now: a.faults, rules: a.faultRules.length ? a.faultRules : b.faultRules, worse: a.faults > b.faults }));
   const wrong = { before: keys.filter((k) => before.tasks.get(k)?.wrong), after: keys.filter((k) => after.tasks.get(k)?.wrong) };
+  // the living table, step 2: code's tasks and the model's, apart (score.mjs twoScores), and those that moved
+  const two = (s) => { const of = (list) => ({ right: list.filter(right).length, of: list.length }), ts = [...s.tasks.values()]; return { code: of(ts.filter((t) => !t.model)), model: of(ts.filter((t) => t.model)) }; };
+  const moved = keys.filter((k) => before.tasks.has(k) && after.tasks.has(k) && before.tasks.get(k).model !== after.tasks.get(k).model);
+  const scores = { before: two(before), after: two(after), toCode: moved.filter((k) => !after.tasks.get(k).model), toModel: moved.filter((k) => after.tasks.get(k).model) };
   const all = (s) => median([...s.tasks.values()].flatMap((t) => t.firstMs));
-  return { per, changed, missing, faulted, wrong, firstMs: { before: all(before), after: all(after) } };
+  return { per, changed, missing, faulted, wrong, scores, firstMs: { before: all(before), after: all(after) } };
 }
 
 const s1 = (ms) => (ms == null ? '-' : (ms / 1000).toFixed(1));
@@ -72,8 +78,11 @@ export function report(before, after, c = compare(before, after)) {
   for (const p of c.per) out.push(`| ${p.set} | ${p.tasks.before === p.tasks.after ? p.tasks.after : `${p.tasks.before} / ${p.tasks.after}`} | ${p.right.before} | ${p.right.after} | ${p.failed.before} | ${p.failed.after} | ${s1(p.firstMs.before)} | ${s1(p.firstMs.after)} | ${p.faults.before} | ${p.faults.after} |`);
   const sum = (f) => c.per.reduce((a, p) => a + f(p), 0);
   out.push(`| All | ${sum((p) => p.tasks.after)} | ${sum((p) => p.right.before)} | ${sum((p) => p.right.after)} | ${sum((p) => p.failed.before)} | ${sum((p) => p.failed.after)} | ${s1(c.firstMs.before)} | ${s1(c.firstMs.after)} | ${sum((p) => p.faults.before)} | ${sum((p) => p.faults.after)} |`, '');
+  const n2 = (x) => `${x.right} of ${x.of}`;
+  out.push(`Code's score: ${n2(c.scores.before.code)} before, ${n2(c.scores.after.code)} after`, `The model's score: ${n2(c.scores.before.model)} before, ${n2(c.scores.after.model)} after`);
   const none = [['before', before], ['after', after]].filter(([, s]) => !s.tasks.size).map(([n]) => n);
   if (none.length) { out.push(`THE COMPARISON WAS NOT MADE: ${none.length === 2 ? 'neither side has any results' : `the ${none[0]} side has no results`}. Nothing can be said about what changed.`); return out.join('\n'); }
+  out.push(`From the model to code: ${c.scores.toCode.join(', ') || 'none'}`, `From code to the model: ${c.scores.toModel.join(', ') || 'none'}`);
   out.push(c.changed.length ? 'Tasks that changed:' : 'Tasks that changed: none');
   for (const x of c.changed) out.push(`- ${x.task}: ${x.was} -> ${x.now} (${x.worse ? 'worse' : 'better'})`);
   if (c.missing.length) out.push(`Run on one side only: ${c.missing.join(', ')}`);

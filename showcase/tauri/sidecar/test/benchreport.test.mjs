@@ -53,6 +53,25 @@ try {
   }
   { const none = path.join(dir, 'none'); fs.mkdirSync(none); assert.match((await sh('node', ['bench/daily-table.mjs', none])).out, /^answered: none\. There is nothing to score\.$/m); }
 
+  // ---- the living table, step 2 (the owner, 2026-12-25, his answer 10): two scores beside the old total, code's (no model was asked) and the
+  // model's; a task code takes over moves to code's, and compare.mjs names it
+  {
+    const { asksModel, scoresLine, twoScores } = await import('../bench/score.mjs');
+    const rows = [row('A', 0, 'right', { requests: 1 }), row('A', 1, 'miss', { requests: 1 }), broke('A', 2), row('A', 3, 'byCode'), row('A', 4, 'savedRight', { requests: 0 }), row('A', 5, 'asked', { requests: 0 }),
+      { ...row('A', 6, 'right'), route: 'claude', calls_n: 2, requests: 3 }, { ...row('A', 7, 'savedRight'), route: 'claude', calls_n: 0, requests: 1 }];
+    rows[2].requests = 1; // a request that failed was the model's
+    assert.deepEqual(rows.map(asksModel), [true, true, true, false, false, false, true, false], 'on Claude\'s route by its own calls: a side request (memory) is no answer');
+    assert.deepEqual(twoScores(rows), { code: { right: 3, of: 4 }, model: { right: 2, of: 4 } });
+    assert.equal(scoresLine(rows), 'code 3 of 4, model 2 of 4');
+    const b = path.join(dir, 'two-b'), a = path.join(dir, 'two-a');
+    put(b, 'x.json', result([row('J', 0, 'right', { requests: 1 }), row('J', 1, 'miss', { requests: 1 }), row('J', 2, 'byCode')])); put(a, 'x.json', result([row('J', 0, 'savedRight', { requests: 0 }), row('J', 1, 'right', { requests: 1 }), row('J', 2, 'byCode')]));
+    const { out } = await sh('node', ['bench/compare.mjs', b, a]);
+    assert.match(out, /^Code's score: 1 of 1 before, 2 of 2 after$/m, out); assert.match(out, /^The model's score: 1 of 2 before, 1 of 1 after$/m);
+    assert.match(out, /^From the model to code: J0$/m); assert.match(out, /^From code to the model: none$/m);
+    const both = fs.readFileSync(path.join(SIDECAR, 'bench/both.mjs'), 'utf8');
+    assert.match(both, /console\.log\(`TOTAL [^\n]*\$\{scoresLine\(result\.rows\)\}/, 'in every run\'s total');
+  }
+
   // ---- venice-daily.sh: the commit named, in a checkout of its own
   const repo = path.join(dir, 'repo'), side = path.join(repo, 'showcase/tauri/sidecar'), git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim();
   fs.mkdirSync(path.join(side, 'node_modules'), { recursive: true });

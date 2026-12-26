@@ -4,22 +4,24 @@
 //   - The bench's own run of the local route (bench/localrun.mjs, the same code as the bench's ROUTE=local):
 //     sets A to H, N, Y and W (87 tasks), their own made-up to-dos and clock, stand-in tools that change nothing and
 //     read nothing of his. Every request goes to the local model at local.address, through the guarded fetch.
-//   - The score is the bench's: the tasks whose outcome is right (bench/score.mjs RIGHT), of 87. It is kept in
+//   - The score is the model's alone (the owner, 2026-12-25, the living table, his answer 10): of the 87 tasks, those a model was
+//     asked in (bench/score.mjs twoScores), and how many of them are right. What code answers says nothing about a model. It is kept in
 //     state.json (models.ratings, under the model's key: e4b, e2b, or a model written out in full by its repository,
 //     revision and hash), never in the settings files.
-//   - Gemma 4 E4B's own score ships with the app (GEMMA), from our bench of 2026-12-07 (80 of 87, the same in four runs).
+//   - Gemma 4 E4B's own score ships with the app (GEMMA), from our bench of 2026-12-26 (48 of 49, the same in four runs).
 //   - A model written out in full (local.start.model) is not used until it is rated: no request, private or not,
 //     goes to it (heldLine).
 import { runLocal } from './bench/localrun.mjs';
-import { RIGHT } from './bench/score.mjs';
+import { RIGHT, asksModel, twoScores } from './bench/score.mjs';
 import { saidAlone, SMALL_WORDS } from './phrases.mjs';
 import { modelOf } from './localserver.mjs';
 
 export const RATE_SETS = Object.freeze(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'N', 'Y', 'W']);
-export const RATE_TASKS = 87;
+/** The tasks of those sets a model is asked in; code answers the other 38. */
+export const RATE_TASKS = 49;
 export const RATE_PHRASES = Object.freeze(['rate the local model']);
-/** Gemma 4 E4B's score, as our bench measured it (2026-12-07, sets A to H, N, Y and W; the same in four runs). */
-export const GEMMA = Object.freeze({ key: 'e4b', label: 'Gemma 4 E4B', right: 80, of: RATE_TASKS, at: '2026-12-07' });
+/** Gemma 4 E4B's score, as our bench measured it (2026-12-26, sets A to H, N, Y and W, the model's tasks; the same in four runs). */
+export const GEMMA = Object.freeze({ key: 'e4b', label: 'Gemma 4 E4B', right: 48, of: RATE_TASKS, at: '2026-12-26' });
 export const MAX_RATINGS = 20;
 
 /** "rate the local model", said alone. */
@@ -56,11 +58,12 @@ export function ratedLine(label, r) {
 }
 
 /** The rating itself. address: local.address; fetchImpl: the guarded fetch; signal: stops it between tasks.
- *  → { model (as the server lists it), right, of, bySet: { A: [right, of] }, ms } */
+ *  → { model (as the server lists it), right, of, bySet: { A: [right, of] }, ms }: the tasks the model was asked in */
 export async function rate({ address, fetchImpl, signal = null, now = () => Date.now() }) {
   const t0 = now();
   const { model, rows } = await runLocal({ address, names: RATE_SETS, warm: true, fetchImpl, signal });
   const bySet = {};
-  for (const r of rows) { const s = (bySet[r.set] ??= [0, 0]); s[1]++; if (RIGHT.has(r.outcome)) s[0]++; }
-  return { model, right: rows.filter((r) => RIGHT.has(r.outcome)).length, of: rows.length, bySet, ms: now() - t0 };
+  for (const r of rows.filter(asksModel)) { const s = (bySet[r.set] ??= [0, 0]); s[1]++; if (RIGHT.has(r.outcome)) s[0]++; }
+  const { right, of } = twoScores(rows).model;
+  return { model, right, of, bySet, ms: now() - t0 };
 }

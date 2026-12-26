@@ -95,7 +95,7 @@ import { fileURLToPath } from 'node:url';
 import { ANSWERS, REPLIES, SETS } from './local/sets.mjs';
 import { TIME_FIELDS } from '../modelchanges.mjs';
 import { benchFacts } from './facts.mjs';
-import { ASKS, LEARN, PAIR_SECONDS, PIECE, STOPS, answerOutcome, extras, failed, failureOf, faultLine, judge, judgeClaude, stopLine, tally, wrongLine } from './score.mjs';
+import { ASKS, LEARN, PAIR_SECONDS, PIECE, STOPS, answerOutcome, extras, failed, failureOf, faultLine, judge, judgeClaude, scoresLine, stopLine, tally, wrongLine } from './score.mjs';
 import { FILES, NOTES, planFor } from './world.mjs'; // MINI-1 (BROKEN M21): the files and notes every leg's world holds
 import { LOCAL_STALL_MS } from '../watchdog.mjs';
 import { WRITE_TOOLS } from '../checks.mjs';
@@ -536,5 +536,5 @@ async function claudeRoute() {
 const result = ROUTE === 'claude' ? await claudeRoute() : ROUTE === 'venice' ? await veniceRoute() : await localRoute();
 const file = path.join(OUT, `${ROUTE}${ROUTE === 'claude' && !REAL ? '-dry' : ''}-${NAMES.join('')}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
 fs.writeFileSync(file, JSON.stringify(result, null, 2));
-console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; extra calls ${extras(result.rows)}; ${faultLine(result.rows)}; ${wrongLine(result.rows)}${failed(result.rows) ? `; failed ${failed(result.rows)}` : ''}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped: ${result.stopped}` : ''}` : ''}; ${modelLine({ model: result.model, from: result.modelFrom })}  → ${file}`);
+console.log(`TOTAL ${ROUTE}: ${JSON.stringify(tally(result.rows))} of ${result.rows.length}; ${scoresLine(result.rows)}; extra calls ${extras(result.rows)}; ${faultLine(result.rows)}; ${wrongLine(result.rows)}${failed(result.rows) ? `; failed ${failed(result.rows)}` : ''}${ROUTE === 'venice' ? `; ${result.requests} requests${result.stopped ? `, stopped: ${result.stopped}` : ''}` : ''}; ${modelLine({ model: result.model, from: result.modelFrom })}  → ${file}`);
 process.exit(0);
