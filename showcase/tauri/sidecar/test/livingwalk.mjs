@@ -3,7 +3,7 @@
 // local and Venice routes run the real lite request, Claude's the real codeRequest, as the sidecar does. The model is a
 // stand-in that only records that it was reached; nothing is saved, opened or sent. Made-up to-dos (the bench's set L).
 import { isBareNo, isClosing, isDismissal, isFillerOnly } from '../answers.mjs';
-import { NOW, planFor, standIns, todosFor } from '../bench/world.mjs';
+import { NOW, isToday, planFor, standIns, todosFor } from '../bench/world.mjs';
 import { ROW_FRAMES, WORD_ROWS, decideAction } from '../checks.mjs';
 import { companyAsk } from '../company.mjs';
 import { isReviewAsk } from '../daily.mjs';
@@ -38,12 +38,14 @@ let hits = new Set();
 for (const [name, re] of FRAMES) re.exec = function exec(s) { const m = RegExp.prototype.exec.call(this, s); if (m) hits.add(name); return m; };
 
 const NAME = 'Jarvis', PERSONA = { name: NAME, address: 'sir' }, fill = smallFill(PERSONA);
-const ITEMS = [...todosFor('L'), { id: 't6', title: 'Thesis chapter 3' }].map((t) => ({ ...t, kind: 'commitment' })); // t6: two to-dos share "thesis chapter"
-const PLAN = planFor('L'), DUE = new Set(['k3f9', 'p2x7', 'e1']);
+const ITEMS = [...todosFor('L'), { id: 't6', title: 'Thesis chapter 3' }, ...todosFor('a')].map((t) => ({ ...t, kind: 'commitment' })); // t6: two to-dos share "thesis chapter"; set a's: its spent sentences are examples now
+const PLAN = [...planFor('L'), ...planFor('a')], DUE = new Set(['k3f9', 'p2x7', 'e1']);
 const blocked = (id) => PLAN.some((b) => b.todo === id), hasDue = (id) => DUE.has(id);
 const HOURS = { dayStart: 540, dayEnd: 1080 }, CTX = { items: ITEMS, now: NOW, ...HOURS, name: NAME };
 const FIELDS = { items: ITEMS, of: () => ({ done: false, due: NOW, block: { start: NOW, minutes: 60 }, urgent: false, important: false }) };
-const WORLD = standIns('L');
+const OF_L = standIns('L'), OF_A = standIns('a'), A_IDS = new Set(todosFor('a').map((t) => t.id)); // a call about one of set a's to-dos is answered by its world
+const pick = (of) => (a) => of(A_IDS.has(a?.todo ?? a?.id) ? OF_A : OF_L)(a);
+const WORLD = { ...OF_L, tools: Object.fromEntries(Object.keys(OF_L.tools).map((n) => [n, pick((w) => w.tools[n])])), blocks: Object.fromEntries(Object.keys(OF_L.blocks).map((n) => [n, pick((w) => w.blocks[n])])) };
 
 /** What code does with a sentence. how: 'typed' | 'spoken'; route; listed: how many to-dos were just named (0, 1 or 2);
  *  asked: its reply on screen asked him something.
@@ -124,7 +126,7 @@ async function onRoute(said, route) {
   if (cant) return is('cant', 'line', cant);
   // the real request, its tools the bench's made-up world; every question for a yes is noted and not answered
   let asked = 0, reached = 0;
-  const run = createLiteRunner({ tool: (n) => (WORLD.tools[n] ? { execute: async (a) => WORLD.tools[n](a) } : null), blocks: WORLD.blocks, todos: async () => ITEMS, readDaily: async () => '## Plan', now: () => NOW, said: () => said, planOf: async (d) => (d === 'today' ? PLAN : []), dueOf: async () => null, noteThere: WORLD.noteThere });
+  const run = createLiteRunner({ tool: (n) => (WORLD.tools[n] ? { execute: async (a) => WORLD.tools[n](a) } : null), blocks: WORLD.blocks, todos: async () => ITEMS, readDaily: async () => '## Plan', now: () => NOW, said: () => said, planOf: async (d) => (d === 'today' ? PLAN.filter(isToday) : []), blockOf: async (id) => PLAN.find((b) => b.todo === id) ?? null, dueOf: async () => null, noteThere: WORLD.noteThere });
   const confirm = async () => { asked++; return null; };
   const given = { said, run, now: NOW, hours: HOURS, items: ITEMS, persona: NAME, blocked, hasDue, confirm, fields: FIELDS };
   const d = decideAction(said, { ...CTX, blocked, hasDue });

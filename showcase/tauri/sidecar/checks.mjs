@@ -394,14 +394,14 @@ export const PLACES = {
   // moved: "from X to Y" is the block at X starting at Y; "to DAY at X" the new day and start; "until Y" a new end;
   // a length a new length; the *from* group is where the block is now (code checks it against the calendar).
   // BROKEN M38 (the living table, step 2): "by <length>" is a difference, never the new length: what "shorten" takes off (less,
-  // worked out against the block by lite.mjs). Any other difference isn't placed (BROKEN M57).
+  // worked out against the block by lite.mjs), as "cut … short by", "take … off" and "knock … off" do (step 3). Any other difference isn't placed (BROKEN M57).
   move: { takes: 'from: day, clock; to: day, clock, end or length; shorten by: length', needs: 'something new', place: (g, o, said) => {
     const [was, next] = oldNew(g);
     const wd = one(was, 'day'), wc = one(was, 'clock');
     const nd = one(next, 'day'), ns = next.filter((x) => x.kind === 'clock' && !END_WORDS.has(x.before)), ne = next.filter((x) => x.kind === 'clock' && END_WORDS.has(x.before)), nl = one(next, 'length');
     const d = nd ? calendarDay(nd, o) : null, fd = wd ? calendarDay(wd, o) : null;
     const on = { ...o, laterDay: laterDay(d?.date, o.now) }, start = ns.length === 1 ? startSaid(ns[0].text, on) : null, end = ne.length === 1 ? startSaid(ne[0].text, on) : null, from = wc ? startSaid(wc.text, { ...o, laterDay: laterDay(fd?.date ?? d?.date, o.now) }) : null;
-    const by = !!nl && !isNewLength(nl, g, said), less = nl?.before === 'by' && !end && /\bshorten\b/.test(normal(said));
+    const by = !!nl && !isNewLength(nl, g, said), less = !!nl && !end && (nl.before === 'by' ? /\bshorten\b|\bcut\b.* short by\b/.test(normal(said)) : nl.after === 'off' && ['take', 'knock'].includes(nl.before));
     const places = { ...(d?.date ? { date: d.date } : {}), ...(start ? { start } : {}), ...(end && !nl ? { end } : {}), ...(nl && !end && !by ? { minutes: nl.minutes } : {}), ...(less ? { less: nl.minutes } : {}) };
     if (wd || wc) places.from = { date: fd?.date ?? d?.date ?? 'today', ...(from ? { clock: from } : {}) };
     const used = [...(d?.date ? [nd] : []), ...(start ? ns : []), ...(places.end ? ne : []), ...(places.minutes || places.less ? [nl] : []), ...(fd?.date ? [wd] : []), ...(from ? [wc] : [])];
@@ -607,6 +607,22 @@ function shortensBy(t, title, o) {
   const r = readTimes(x.replace(` ${bare} `, ' it ').trim(), o);
   if (r.stray.length || r.times.length !== 1 || r.times[0].kind !== 'length' || r.times[0].before !== 'by') return false;
   return r.words.every((w, i) => r.used.has(i) || w === 'it' || SHORTEN_BY_WORDS.has(w)) && r.words.filter((w, i) => w === 'it' && !r.used.has(i)).length === 1;
+}
+// The living table, step 3 (the owner, 2026-12-26): three more wordings that take a length off a block, from the chat's sentences.
+// The whole sentence, read with the to-do as "it" and the one length he said as "#".
+const THE_BLOCK = String.raw`(?:(?:the |my )?block for )?(?:the |my )?it(?: block)?`;
+const OFF_FRAMES = Object.freeze({
+  'take-off': [frame(String.raw`take # off ${THE_BLOCK}`)],
+  'cut-short': [frame(String.raw`cut ${THE_BLOCK} short by #`)],
+  'knock-off': [frame(String.raw`knock # off ${THE_BLOCK}`), frame(String.raw`${THE_BLOCK} (?:doesn't|does not) need that long (?:(?:so|and|just) )*knock # off it`)],
+});
+/** Whether his sentence takes one length off the block of the to-do with that title, in the wording by. */
+function takesOff(by, t, raw, title, o) {
+  if (/\?["'”’)\s]*$/.test(String(raw ?? '')) && !ASKED_TO.test(t)) return false;
+  const left = dueLeft(t, title, o);
+  if (left == null || !OFF_FRAMES[by].some((f) => f.test(left))) return false;
+  const r = readTimes(` ${t} `.replace(` ${normal(title).replace(/^(?:the|my|a|an)\s+/, '')} `, ' it ').trim(), o);
+  return !r.stray.length && r.times.length === 1 && r.times[0].kind === 'length';
 }
 // BROKEN M15: "mark <title> as urgent and important" (the two tags of the matrix, set_priority).
 const PRIORITY_FRAME = new RegExp(`^${POLITE_LEAD}(?:mark|make|flag|set) (?<slot>.+?) (?:(?:as|to be|to|both) )*(?<what>(?:not )?(?:urgent|important)(?: (?:and|but) (?:not )?(?:urgent|important))?)${POLITE_TAIL}$`, 'u');
@@ -876,6 +892,8 @@ export const DECIDED = [
     test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && !NOT_PLACED.test(t.replace(/\bactually\b/, '')) && shortens(t, namedWords(c), c) },
   { action: 'move', by: 'shorten-by', tool: 'move_block', words: '"shorten <title> by <length>": the to-do on the calendar, its block that much shorter (BROKEN M38; part of a title: shown for a yes)',
     test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && !NOT_PLACED.test(t) && shortensBy(t, namedWords(c), c) },
+  ...[['take-off', '"take <length> off <title>"'], ['cut-short', '"cut <title> short by <length>"'], ['knock-off', '"knock <length> off <title>", "<title> doesn\'t need that long, knock <length> off it"']].map(([by, words]) => ({ action: 'move', by, tool: 'move_block', words: `${words}: as "shorten <title> by <length>" (the living table, step 3)`,
+    test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && takesOff(by, t, c.said, namedWords(c), c) })),
   { action: 'priority', tool: 'set_priority', words: '"mark / make / set <title> (as) urgent", "important", "not urgent", or both (the whole title, or two words of it or more, shown for a yes; BROKEN M15)',
     test: (t, c) => (named(c)?.kind ?? 'commitment') === 'commitment' && isNamed(priorityAsked(t)?.slot, c) },
   { action: 'change', tool: null, words: '"change / update <title> to <time>", his times and small words only: a move when the to-do has only a block, a due time when it has only that, asked when it has both (the owner, 2026-12-04)',
@@ -901,7 +919,7 @@ export const DECIDED = [
 export const ROW_FRAMES = Object.freeze({
   remind: REMIND_FRAME, todo: [...NEW_TODO, LIST_FRAME], due: [...STATED, ...SET], mark: MARK_FRAMES, unbook: UNBOOK_FRAMES, priority: [PRIORITY_FRAME], note: [NOTE_FRAME],
   readnote: READ_NOTE_FRAMES, editnote: [EDIT_NOTE_FRAME], linknote: [LINK_NOTE_FRAME], addnote: ADD_NOTE_FRAMES, open: [OPEN_FRAME], app: APP_FRAMES.map((f) => f.re),
-  tagon: TAG_ON_FRAMES, tagoff: TAG_OFF_FRAMES, inproject: [IN_PROJECT_FRAME], projecttodo: [TO_PROJECT_FRAME], show: SHOW_FRAMES,
+  ...OFF_FRAMES, tagon: TAG_ON_FRAMES, tagoff: TAG_OFF_FRAMES, inproject: [IN_PROJECT_FRAME], projecttodo: [TO_PROJECT_FRAME], show: SHOW_FRAMES,
 });
 export const WORD_ROWS = Object.freeze(['book', 'move', 'shorten', 'shorten-by', 'change', 'read']);
 /** The frame a decision came from, by the name living-table.json has for it ("mark.3"), or the row's own name where it goes by words
@@ -911,7 +929,7 @@ export function frameOf(d, said, { name = '', now = Date.now(), dayStart = 540, 
   const row = d.changed || d.action === 'change' ? 'change' : d.by ?? d.action, frames = ROW_FRAMES[row];
   if (!frames) return WORD_ROWS.includes(row) ? row : null;
   const t = nameAside(normal(said), name), raw = String(said ?? '').trim().replace(politeStart(name), '');
-  const texts = row === 'due' ? [dueLeft(t, d.words ?? d.title?.title ?? '', { now, dayStart, dayEnd }) ?? ''] : [t, raw];
+  const texts = row === 'due' || OFF_FRAMES[row] ? [dueLeft(t, d.words ?? d.title?.title ?? '', { now, dayStart, dayEnd }) ?? ''] : [t, raw];
   const i = frames.findIndex((f) => texts.some((x) => f.test(x)));
   return i < 0 ? null : `${row}.${i + 1}`;
 }

@@ -1527,6 +1527,56 @@
       "added": "2026-12-26"
     },
     {
+      "id": "calendar.take-off",
+      "says": "take <length> off <to-do>",
+      "reader": "decided",
+      "frames": ["take-off.1"],
+      "leads": {"kind": "tool", "tool": "move_block", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Take twenty minutes off the seminar prep.", "Take 15 minutes off the grant report."],
+      "traps": [
+        {"said": "Don't take twenty minutes off the seminar prep.", "kind": "negation", "instead": "model"},
+        {"said": "Did Marco take twenty minutes off the seminar prep?", "kind": "question", "instead": "model"},
+        {"said": "Take twenty minutes off the seminar prep slides.", "kind": "same words", "instead": "model"},
+        {"said": "Take twenty minutes off before the seminar prep.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-26; the chat's fresh sentence a0",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.cut-short",
+      "says": "cut <to-do> short by <length>",
+      "reader": "decided",
+      "frames": ["cut-short.1"],
+      "leads": {"kind": "tool", "tool": "move_block", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Can you cut the reagent order block short by a quarter of an hour?", "Cut the grant report short by 15 minutes."],
+      "traps": [
+        {"said": "Don't cut the reagent order short by 15 minutes.", "kind": "negation", "instead": "model"},
+        {"said": "Marco cut the reagent order short by 15 minutes.", "kind": "remark", "instead": "model"},
+        {"said": "Cut the reagent order short by 15 lines.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-26; the chat's fresh sentence a1",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.knock-off",
+      "says": "knock <length> off <to-do> / <to-do> doesn't need that long, knock <length> off it",
+      "reader": "decided",
+      "frames": ["knock-off.1", "knock-off.2"],
+      "leads": {"kind": "tool", "tool": "move_block", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["The poster layout doesn't need that long, knock half an hour off it.", "Knock half an hour off the poster layout.", "Knock 15 minutes off the grant report."],
+      "traps": [
+        {"said": "Don't knock half an hour off the poster layout.", "kind": "negation", "instead": "model"},
+        {"said": "Who knocked half an hour off the poster layout?", "kind": "question", "instead": "model"},
+        {"said": "The poster layout doesn't need that long, Marco knocked half an hour off it.", "kind": "remark", "instead": "model"},
+        {"said": "Knock the poster layout off the wall.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-26; the chat's fresh sentence a2",
+      "added": "2026-12-26"
+    },
+    {
       "id": "calendar.change",
       "says": "change <to-do> to <time>, with only a deadline (with only a block, it moves)",
       "reader": "decided",

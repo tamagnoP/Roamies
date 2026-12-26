@@ -563,7 +563,8 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   // BROKEN M38 (the living table, step 2): "by 15 minutes" comes off the block (10:00 to 11:00 becomes 10:00 to 10:45), at once with
   // the whole title; with nothing left, the question there is; under 5 minutes, refused by code as before
   assert.deepEqual(await go('Shorten the budget review by 15 minutes.'), { by: 'code', reply: 'ok move_block', ran: [['move_block', { todo: 'k3f9', minutes: 45 }]], shown: [] });
-  for (const words of ['Shorten the budget review by an hour.', 'Shorten the budget review by two hours.']) assert.deepEqual(await go(words), { by: 'ask', reply: 'For how long? Nothing was changed.', ran: [], shown: [] }, words);
+  for (const words of ['Take 15 minutes off the budget review.', 'Cut the budget review short by a quarter of an hour.', 'Knock 15 minutes off the budget review.', 'The budget review doesn\'t need that long, knock 15 minutes off it.']) assert.deepEqual(await go(words), { by: 'code', reply: 'ok move_block', ran: [['move_block', { todo: 'k3f9', minutes: 45 }]], shown: [] }, words); // step 3
+  for (const words of ['Knock an hour off the budget review.', 'Shorten the budget review by an hour.', 'Shorten the budget review by two hours.']) assert.deepEqual(await go(words), { by: 'ask', reply: 'For how long? Nothing was changed.', ran: [], shown: [] }, words);
   { const r = await go('Shorten the budget review by 58 minutes.'); assert.deepEqual([r.by, r.ran, /Nothing was changed/.test(r.reply)], ['code', [], true], r.reply); }
 }
 {
