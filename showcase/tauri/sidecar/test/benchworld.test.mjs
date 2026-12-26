@@ -85,7 +85,7 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
 // ---- 2b. O15 and O16 on the world's stand-ins: code reads "add to my … note" (BROKEN 45, replies step 3) and says the
 // vault's refusal at once: no model asked, nothing shown, nothing run
 {
-  assert.equal(Object.entries(SETS).filter(([k]) => !['I', 'X', 'Z'].includes(k)).reduce((n, [, s]) => n + s.length, 0), 263, 'every set, 263 tasks (the living table\'s 85 must-not tasks apart)');
+  assert.equal(Object.entries(SETS).filter(([k]) => !['I', 'X', 'Z', 'a'].includes(k)).reduce((n, [, s]) => n + s.length, 0), 263, 'every set, 263 tasks (the living table\'s 85 must-not tasks and its fresh sentences apart)');
   const turn = { n: 0 }, note = { O15: 'Paper list', O16: 'Incubator' };
   for (const [task, title] of Object.entries(note)) {
     turn.n = 0;
@@ -162,7 +162,7 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   assert.match(both, /TOTAL \$\{ROUTE\}: [^\n]*\$\{faultLine\(result\.rows\)\}/, 'the total line');
   assert.match(both, /SET \$\{set\} claude: [^\n]*\$\{faultLine\(rows\.filter\(\(x\) => x\.set === set\)\)\}/, 'Claude\'s set lines');
   assert.match(both, /const h = makeHome\(set, model\.port, sp\.port, false\), S = startSide\(h\);/, 'code\'s lines are recorded on a dry sidecar, never signed in');
-  assert.match(both, /import \{ FILES, NOTES \} from '\.\/world\.mjs';/, 'one world: Claude\'s leg writes the same files and notes');
+  assert.match(both, /import \{ FILES, NOTES, planFor \} from '\.\/world\.mjs';/, 'one world: Claude\'s leg writes the same files and notes');
   const rating = fs.readFileSync(new URL('../rating.mjs', import.meta.url), 'utf8');
   assert.match(rating, /runLocal\(\{ address, names: RATE_SETS, warm: true, fetchImpl, signal \}\)/, 'the rating keeps the fixed lines its score was measured on');
 }

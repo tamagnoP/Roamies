@@ -5,12 +5,12 @@
 #
 #   bash showcase/tauri/sidecar/bench/venice-all.sh <before commit> <after commit>
 #
-# The sets: A to H, M, N, Y, W, L, U and V, and I, X and Z (the living table's must-not tasks, 2026-12-25), the same tasks as the local route and Claude's, scored the same way: both
+# The sets: A to H, M, N, Y, W, L, U and V, and I, X and Z (the living table's must-not tasks, 2026-12-25), and a (its fresh sentences, 2026-12-26), the same tasks as the local route and Claude's, scored the same way: both
 # sides run the AFTER commit's bench (bench/ and its sets) on their own app code. Set R can't run on Venice's route:
 # its tasks need the drawing, matrix, note-edit, priority, sync and folder tools, which Venice is not given (the
 # owner's decision of 2026-12-10, ROADMAP.md). Each run is one group of sets and stops itself before 40 requests (a
 # "STOP before" line names the first task not run); before and after alternate group by group, so both see the same
-# hour. 15 runs a side, so at most 1,200 requests in all; far fewer in practice, as code answers many tasks.
+# hour. 16 runs a side, so at most 1,280 requests in all; far fewer in practice, as code answers many tasks.
 # The key is read from the Keychain through the installed app's helper (secret-get venice), never printed or written;
 # the list of models is read once per run, then only POST /api/v1/chat/completions to api.venice.ai. Each commit is
 # taken into a temporary folder, removed at the end. At the end: bench/compare.mjs, task by task. A before commit
@@ -33,7 +33,7 @@ if [ -z "$BEFORE" ] || [ -z "$AFTER" ]; then echo "usage: bash $0 <before commit
 B=$(git -C "$REPO" rev-parse --short "$BEFORE^{commit}") || exit 2
 A=$(git -C "$REPO" rev-parse --short "$AFTER^{commit}") || exit 2
 OUT="${OUT:-$HOME/Documents/roamies-reports/venice-bench/$(date +%Y%m%d-%H%M)-$B-$A}"
-GROUPS_=(U V A,B C,D E,F G H M N Y W L I X Z)
+GROUPS_=(U V A,B C,D E,F G H M N Y W L I X Z a)
 TB=$(mktemp -d); TA=$(mktemp -d)
 trap 'rm -rf "$TB" "$TA"' EXIT
 for pair in "$TB:$B" "$TA:$A"; do

@@ -96,7 +96,7 @@ import { ANSWERS, REPLIES, SETS } from './local/sets.mjs';
 import { TIME_FIELDS } from '../modelchanges.mjs';
 import { benchFacts } from './facts.mjs';
 import { ASKS, LEARN, PAIR_SECONDS, PIECE, STOPS, answerOutcome, extras, failed, failureOf, faultLine, judge, judgeClaude, stopLine, tally, wrongLine } from './score.mjs';
-import { FILES, NOTES } from './world.mjs'; // MINI-1 (BROKEN M21): the files and notes every leg's world holds
+import { FILES, NOTES, planFor } from './world.mjs'; // MINI-1 (BROKEN M21): the files and notes every leg's world holds
 import { LOCAL_STALL_MS } from '../watchdog.mjs';
 import { WRITE_TOOLS } from '../checks.mjs';
 import { sameTitle } from '../donewords.mjs';
@@ -112,7 +112,7 @@ if (process.env.LOG) {
 }
 const TASKS = new Set((process.env.TASKS || '').split(',').map((s) => s.trim()).filter(Boolean));
 const NAMES = TASKS.size ? [...new Set([...TASKS].map((t) => t[0]))] : (process.env.SETS || 'A,B,C,D,E,F,G,H').split(',').map((s) => s.trim()).filter(Boolean);
-for (const t of TASKS) if (!/^[A-Z]\d+$/.test(t) || !SETS[t[0]]?.[Number(t.slice(1))]) throw new Error(`no task ${t}`);
+for (const t of TASKS) if (!/^[A-Za-z]\d+$/.test(t) || !SETS[t[0]]?.[Number(t.slice(1))]) throw new Error(`no task ${t}`);
 for (const n of NAMES) if (!SETS[n]) throw new Error(`no set ${n}`);
 const OUT = process.env.OUT || '/tmp/both';
 const FACTS = process.env.FACTS === '1';
@@ -315,6 +315,7 @@ function startSide(h) {
 /** The sets' to-dos and blocks in a stand-in Super Productivity. friday: set U's world after its moves (both blocks on
  *  Friday, as world.mjs gives set U's days), for code's line of "mark them done" (codeSaid). */
 function seedSP(sp, set, { friday = false } = {}) {
+  if (/^[a-z]$/.test(set)) { for (const b of planFor(set)) sp.add({ title: b.title, dueWithTime: b.start, timeEstimate: b.minutes * 60_000 }); return; } // the living table's fresh sentences: their own world only
   sp.add({ title: 'Budget review', dueWithTime: friday ? at(27, 9) : at(25, 10), timeEstimate: 3_600_000, deadlineWithTime: at(25, 18) });
   sp.add({ title: 'Grant report draft', dueWithTime: friday ? at(27, 10) : at(25, 15), timeEstimate: 3_600_000, deadlineWithTime: at(27, 18) });
   sp.add({ title: 'Thesis chapter 2' });

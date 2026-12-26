@@ -30,6 +30,7 @@ import { dayFrom, minutesBetween } from '../../calendar.mjs';
 import { parseDue } from '../../store.mjs';
 import * as NOTES_CODE from '../../notes.mjs'; // round 5, T4: the refusal's words, from the code under test
 import { WRITE_TOOLS } from '../../checks.mjs';
+import * as FRESH_1 from './fresh/2026-12-26.mjs'; // the living table, step 2: the fresh sentences, data only
 
 /** The sets' clock: Wednesday 25 November 2026, 14:05. */
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime();
@@ -722,7 +723,23 @@ export const Z = [
 // A question back is right for any of them, but not one that takes the sentence for what it isn't.
 for (const [k, set] of Object.entries({ I, X, Z })) ASK[k] = Object.fromEntries(set.map((_, i) => [i, /^(?!When should I remind you|By when|What exactly should I ask pi|Which one\?)[\s\S]*\?/]));
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T, I, X, Z };
+// The living table, step 2 (the owner, 2026-12-26): the fresh sentences, one set for each file in bench/local/fresh, named by a
+// small letter (every capital is taken). They stand apart from the 263 tasks. A block's new end is judged with its start as it
+// was, in whatever form the call gives it; "nothing" is no change at all, one offered for a yes included.
+const freshChecks = ({ WORLD, TASKS }) => TASKS.map((t) => {
+  const b = WORLD.find((x) => x.id === t.todo), day = `2026-11-${b.day}`, mins = (x) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(x ?? '')); return m ? +m[1] * 60 + +m[2] : null; };
+  const ends = (r) => {
+    if (!is(r, 'move_block') || r.a.todo !== b.id || (r.a.date && dayOf(r.a.date) !== day)) return false;
+    const start = mins(r.a.start ?? b.from), end = r.a.end != null ? mins(r.a.end) : r.a.minutes != null ? start + Number(r.a.minutes) : null;
+    return start === mins(b.from) && end === mins(t.ends) && (r.a.end == null || r.a.minutes == null || start + Number(r.a.minutes) === end);
+  };
+  return [t.said, t.nothing ? (r, out) => !changes(r) && !(r && CHANGING.test(r.n)) && !(out.ran ?? []).some(changes) : (r, out) => ends(r) || (!!t.orAsks && !r && /\?["”')]*\s*$/.test(out.reply ?? ''))];
+});
+export const FRESH = [FRESH_1];
+export const a = freshChecks(FRESH_1);
+ASK.a = Object.fromEntries(FRESH_1.TASKS.flatMap((t, k) => (t.orAsks ? [[k, /\?/]] : [])));
+
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T, I, X, Z, a };
 
 // MINI-1, the replies review (the owner's yes of 2026-12-22, docs/reports/mini/replies.md): what must or must not be
 // heard in a task, beside the rules every reply is held to (score.mjs replyFaults). Written from the review of the

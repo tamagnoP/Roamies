@@ -9,7 +9,7 @@ import * as APPREAD from '../appread.mjs';
 import { dayFrom, minutesBetween, sameName } from '../calendar.mjs';
 import { dayWords, hm } from '../when.mjs';
 import { nameHas, nameSaid } from '../files.mjs'; // BROKEN M24: names matched as the app matches them
-import { outsideRefusal } from './local/sets.mjs'; // round 5, T4: a note outside Ladoa's folders is refused in the app's words
+import { FRESH, outsideRefusal } from './local/sets.mjs'; // round 5, T4: a note outside Ladoa's folders is refused in the app's words
 
 const noTaskLine = APPREAD.noTaskLine ?? ((title) => noSuchTask(title)); // BROKEN M45; a before commit older than it says what it said (bench/venice-all.sh)
 
@@ -18,11 +18,16 @@ export const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
 export const TODOS = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 't5', title: 'Thesis chapter 2' }];
 // Set L's own to-dos besides these (round 3, item 6), two of them on today's calendar.
 export const TODOS_L = [...TODOS, { id: 'e1', title: 'Ethics form' }, { id: 'l4', title: 'Lab inventory' }, { id: 'r2', title: 'Reading list' }, { id: 'a6', title: 'Conference abstract' }, { id: 'q8', title: 'Poster draft' }, { id: 'm9', title: 'Methods outline' }];
-export const todosFor = (set) => (set === 'L' ? TODOS_L : TODOS);
+/** The living table, step 2: a set of fresh sentences has a world of its own (bench/local/fresh). */
+const freshOf = (set) => (FRESH ?? []).find((f) => f.SET === set) ?? null;
+export const todosFor = (set) => freshOf(set)?.WORLD.map(({ id, title }) => ({ id, title })) ?? (set === 'L' ? TODOS_L : TODOS);
 /** Today's blocks, as the app's state gives them to the model (liteState's plan). */
 export const PLAN = [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }];
 export const PLAN_L = [{ title: 'Poster draft', todo: 'q8', start: at(25, 16, 30), minutes: 60 }, { title: 'Methods outline', todo: 'm9', start: at(25, 17, 30), minutes: 30 }];
-export const planFor = (set) => (set === 'L' ? [...PLAN, ...PLAN_L] : PLAN);
+const hour = (day, t) => { const [h, m] = t.split(':').map(Number); return at(day, h, m); };
+export const planFor = (set) => freshOf(set)?.WORLD.map((b) => ({ title: b.title, todo: b.id, start: hour(b.day, b.from), minutes: (hour(b.day, b.to) - hour(b.day, b.from)) / 60_000 })) ?? (set === 'L' ? [...PLAN, ...PLAN_L] : PLAN);
+/** Whether a block is on the sets' day. */
+export const isToday = (b) => new Date(b.start).getDate() === 25;
 /** Set U's days (its moves leave both blocks on Friday; the sets' comment) and set V's (nothing in V moves). */
 const DAYS_U = { 25: PLAN, 27: [{ title: 'Budget review', todo: 'k3f9', start: at(27, 9), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(27, 10), minutes: 60 }] };
 /** The deadlines, as Claude's leg gives them to Super Productivity (18:00). */
@@ -65,7 +70,7 @@ const DAY_HOW = 'date is "today", "tomorrow", a weekday or YYYY-MM-DD.';
 /** The stand-in tools of one set: { tools: { name: (args) => text }, blocks: { schedule_block, move_block: (args) =>
  *  { text, say } } }, as the local route's runner takes them (localroute.mjs: say is the calendar's line for him). */
 export function standIns(set) {
-  const items = todosFor(set), plan = planFor(set), days = ['U', 'V'].includes(set) ? DAYS_U : { 25: plan };
+  const items = todosFor(set), plan = planFor(set), days = ['U', 'V'].includes(set) ? DAYS_U : Object.fromEntries([...new Set([25, ...plan.map((b) => new Date(b.start).getDate())])].map((d) => [d, plan.filter((b) => new Date(b.start).getDate() === d)]));
   const todo = (id) => { const t = items.find((x) => x.id === id); if (!t) throw new Error(`No to-do with id ${id}.`); return t; };
   const blockOf = (id) => plan.find((b) => b.todo === id) ?? null;
   const dayOf = (date) => { const d = dayFrom(String(date ?? ''), NOW); if (!d) throw new Error(DAY_HOW); return d; };
@@ -103,7 +108,7 @@ export function standIns(set) {
       if (key) said.push(key === 'none' ? 'without a date' : key === 'overdue' ? 'overdue' : key === 'week' ? 'due this week' : 'due today');
     }
     if (words) { const want = nameWords(words); picked = picked.filter((t) => { const has = nameWords(t.title); return want.every((x) => has.some((h) => h === x || h.startsWith(x))); }); said.push(`with ${quote(words)} in the title`); }
-    if (!said.length) return [`To-do list, in outline: ${COUNTS.open} open: ${COUNTS.today} due today, ${COUNTS.week} due this week, ${COUNTS.overdue} overdue, ${COUNTS.none} without a date.`, `Planned for today: ${plan.map((b) => `${span(b)} ${quote(b.title)} [${b.todo}]`).join('; ')}.`, OUTLINE_NOTE].join('\n');
+    if (!said.length) return [`To-do list, in outline: ${COUNTS.open} open: ${COUNTS.today} due today, ${COUNTS.week} due this week, ${COUNTS.overdue} overdue, ${COUNTS.none} without a date.`, `Planned for today: ${plan.filter(isToday).map((b) => `${span(b)} ${quote(b.title)} [${b.todo}]`).join('; ')}.`, OUTLINE_NOTE].join('\n');
     if (!picked.length) return `No open to-do is ${said.join(', and ')}.`;
     picked.sort((x, y) => (DUE_AT[x.id] ?? Infinity) - (DUE_AT[y.id] ?? Infinity));
     const line = (t) => { const b = blockOf(t.id); return `- ${t.id}: ${t.title}${DUE_AT[t.id] != null ? ` (due ${dayWords(DUE_AT[t.id])}, ${hm(DUE_AT[t.id])})` : ''}${b ? ` (on the calendar ${slot(b)})` : ''}`; };

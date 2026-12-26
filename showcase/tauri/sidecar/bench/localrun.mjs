@@ -34,7 +34,7 @@ import { matchFacts } from '../store.mjs';
 // newest), on a line after the app's state, worded as Claude's route words its facts. 0: none, as in the app.
 
 // The sets' clock, to-dos and blocks live in world.mjs (MINI-1, BROKEN M21), with the stand-ins that answer from them.
-import { NOW, PLAN_L, TODOS, TODOS_L, at, standIns, todosFor } from './world.mjs';
+import { NOW, PLAN_L, TODOS, TODOS_L, at, isToday, planFor, standIns, todosFor } from './world.mjs';
 export { NOW, PLAN_L, TODOS, TODOS_L, at, todosFor };
 /** Set L's line: the pairs taught and caught by a shape, and the near misses a shape took. */
 export function shapesLine(rows) {
@@ -173,7 +173,9 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
   const plan0 = facts.plan;
   for (const set of names) {
     const TD = todosFor(set);
-    facts.plan = set === 'L' ? [...plan0, ...PLAN_L] : plan0;
+    const own = /^[a-z]$/.test(set) ? planFor(set) : null; // a set of fresh sentences: its own blocks, some on other days
+    facts.plan = own ? own.filter(isToday) : set === 'L' ? [...plan0, ...PLAN_L] : plan0;
+    const booked = own ?? facts.plan;
     let shapeList = [];
     setNow = set;
     worldNow = world ? standIns(set) : null;
@@ -265,9 +267,9 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
         const top = localFacts > 0 ? matchFacts(factsList, words, { limit: localFacts }) : [];
         factsSent.push(top.map((f) => f.id));
         const note = [note0, top.length ? `What you know about ${name} that bears on this message:\n${top.map((f) => `- ${f.text}`).join('\n')}` : null].filter(Boolean).join('\n') || null;
-        const run = createLiteRunner({ tool, blocks: blocksNow(), todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null, noteThere: worldNow?.noteThere ?? null });
+        const run = createLiteRunner({ tool, blocks: blocksNow(), todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (own ? own.filter((b) => dayFrom(d, NOW)?.toDateString() === new Date(b.start).toDateString()) : d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null , choose: answer ? async ({ n }) => bareAnswer(answer, n) : null, noteThere: worldNow?.noteThere ?? null });
         const callSignal = () => (requestMs ? (signal ? AbortSignal.any([signal, AbortSignal.timeout(requestMs)]) : AbortSignal.timeout(requestMs)) : signal);
-        return liteRequest({ chat: (body) => { onBody?.(body); const sg = callSignal(); return chat ? chat(body, sg) : chatOnce({ address, body, fetchImpl, signal: sg }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), afterClaim, state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => facts.plan.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more, fields: fieldsOf(TD), ...(route === 'venice' ? { gateReads: veniceGate() } : {}) });
+        return liteRequest({ chat: (body) => { onBody?.(body); const sg = callSignal(); return chat ? chat(body, sg) : chatOnce({ address, body, fetchImpl, signal: sg }); }, run, name, model, said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), afterClaim, state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => booked.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more, fields: fieldsOf(TD), ...(route === 'venice' ? { gateReads: veniceGate() } : {}) });
       };
       const historyU = second?.history ? [{ said: second.said, reply: second.reply }] : null;
       const factsSent = [];
