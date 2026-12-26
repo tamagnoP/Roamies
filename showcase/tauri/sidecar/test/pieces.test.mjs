@@ -61,6 +61,8 @@ assert.equal(ask('Jarvis, please remind me to water the plants.').piece, 'when')
   const s = ask('The budget review is due.');
   assert.deepEqual([s.question, s.fill(s.parse('on Monday')), s.fill({ kind: 'pick', row: 0 })], ['By when?', 'The budget review is due on Monday now.', 'The budget review is due today now.']);
 }
+// BROKEN M52: the calendar's page, photo or app is no calendar
+for (const said of ['Put the thesis chapter poster on the calendar page tomorrow at 9.', 'Put the thesis chapter photo on my calendar app tomorrow at 9.']) assert.equal(ask(said), null, said);
 // not asked: complete, more than one piece missing, a reminder's title, no to-do named, another action, a time code
 // can't place, two requests
 for (const said of ['Book 30 minutes tomorrow at 4 for the thesis chapter.', 'Book an hour for the thesis chapter.', 'Book two hours on Thursday for call the bank.',
@@ -121,6 +123,9 @@ assert.ok(!/logLine\('piece_[a-z]+', \{[^}]*(?:text|filled|question)/.test(side)
   // BROKEN M39: "due" with a time after it, and nothing else
   for (const said of ['That is due to a mistake.', 'It is due to the weather.', 'That is due to a mistake on Friday.', 'It is due any minute.']) assert.equal(W(said), null, said);
   for (const said of ['That is due on Friday.', 'It is now due tomorrow at 10.', 'Make it due by the end of the week.', 'Set the deadline for it to Monday.']) assert.deepEqual([W(said)?.action, W(said)?.it], ['due', true], said);
+  // BROKEN M51: "move it to" a time, or into a project; a place is no time
+  for (const said of ['Move it to the left a bit.', 'Move it to the end of the document.', 'Push it from the table.']) assert.equal(W(said), null, said);
+  for (const said of ['Move it to Friday at 2.', 'Move it to 5.', 'Push it to next week.', 'Move it from 3 to 4.', 'Move it to my thesis project.', 'Shift it to the afternoon.']) assert.equal(W(said)?.it, true, said);
   // the owner, 2026-12-26: a day he sets keeps its change word, a day he only states has none (shown for a yes)
   for (const [said, want] of [['That is due on Friday.', 'Budget review is due on friday.'], ['It is now due tomorrow at 10.', 'Budget review is now due tomorrow at 10.'], ['Make it due on Monday.', 'Budget review is now due on monday.'], ['Make it due on Monday instead.', 'Budget review is due on monday instead.'], ['Set the deadline for it to Monday.', 'Budget review is now due monday.']]) assert.equal(W(said).fill(ITEMS[0]), want);
   const u = W('Take the thesis chapter off my calendar');

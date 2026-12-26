@@ -30,8 +30,8 @@ export const NEVER_MIND = 'Never mind';
 const NONE_WORDS = /^(?:never mind|nevermind|none|none of these|neither|no|nope|cancel|forget it|nothing)$/;
 const ORDINALS = { first: 0, '1st': 0, second: 1, '2nd': 1, third: 2, '3rd': 2 };
 const POLITE = String.raw`(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|right|so|and)\s+)*`;
-const BOOK = new RegExp(`^${POLITE}(?:book|schedule|block out|block|reserve|set aside|make time|find time)\\b`, 'u');
-const PUT = new RegExp(`^${POLITE}put\\b.+\\b(?:on|in) (?:my|the) calendar\\b`, 'u');
+export const BOOK = new RegExp(`^${POLITE}(?:book|schedule|block out|block|reserve|set aside|make time|find time)\\b`, 'u');
+export const PUT = new RegExp(`^${POLITE}put\\b.+\\b(?:on|in) (?:my|the) calendar\\b(?! (?:page|photo|picture|app|of)\\b)`, 'u'); // BROKEN M52: "on the calendar page"
 const NOT_BOOK = /\b(?:remind me|off|move|push|cancel|delete|remove|due|deadline|then|also)\b/;
 const LENGTHS = [['30 minutes', 'for 30 minutes'], ['1 hour', 'for an hour'], ['2 hours', 'for two hours']];
 const BEFORE = { start: ['at '], when: ['at ', 'in '], day: ['on '], due: ['on ', 'by '], length: ['for '] };
@@ -119,7 +119,7 @@ function reminderOffers(free, now, dayEnd) {
 }
 
 // ---- round 2, item 6: which to-do
-const WHICH_FRAMES = [
+export const WHICH_FRAMES = [
   ['unbook', /^(?:take|get|move|put|clear) (?<slot>.+?) off (?:my|the) calendar$/],
   ['unbook', /^(?:remove|clear) (?<slot>.+?) from (?:my|the) calendar$/],
   ['move', /^(?:move|push|shift|reschedule) (?<slot>.+?) (?<rest>(?:to|from|until|till) .+)$/],
@@ -130,6 +130,8 @@ const WHICH_FRAMES = [
 const TIME_SMALL = new Set(['on', 'by', 'at', 'in', 'for', 'this', 'the', 'end', 'of', 'before', 'now', 'instead', 'then', 'am', 'pm', 'oclock', "o'clock"]);
 /** Whether words are a time and nothing else. */
 const aTime = (rest, o) => { const r = readTimes(rest, o), stray = new Set(r.stray); return r.times.length + r.stray.length > 0 && r.words.every((w, i) => r.used.has(i) || stray.has(w) || TIME_SMALL.has(w)); };
+/** What a block is moved to: a time (a day, an hour, a bare number, "next week"), or a project (changed by code too, or the model's). */
+const aMove = (rest, o) => aTime(rest, o) || /\bproject$/.test(rest) || readTimes(rest, o).times.length > 0 || /\b(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midday|midnight|morning|afternoon|evening|tonight|lunch|week|weekend|month|later|earlier|another (?:day|time))\b/.test(rest);
 const IT_SLOT = new Set(['it', 'that', 'that one', 'this', 'this one']);
 const TAIL = /(?:\s+(?:please|thanks|thank you|cheers))+$/;
 const bareOf = (x) => normal(x).replace(/^(?:the|my|a|an)\s+/, '').replace(/^(?:the )?(?:block|time|slot) for (?:the |my )?/, '');
@@ -154,6 +156,7 @@ export function whichToDo(said, { items = [], near = [], name = '', now = Date.n
     const slot = bareOf(m.groups.slot), rest = m.groups.rest ?? '';
     if (!slot || /\b(?:and|then|also|remind me)\b/.test(rest)) return null;
     if (action === 'due' && !aTime(rest, { now, dayStart, dayEnd })) return null; // BROKEN M39: "that is due to a mistake"
+    if (action === 'move' && !aMove(rest, { now, dayStart, dayEnd })) return null; // BROKEN M51: "move it to the left a bit"
     const fill = (item) => (action === 'unbook' ? `Take ${item.title} off the calendar.` : action === 'move' ? `Move ${item.title} ${rest}.` : `${item.title} is ${m.groups.how && !/\b(?:now|instead)\b/.test(rest) ? 'now ' : ''}due ${rest}.`); // the owner, 2026-12-26: his change word stays, so a day he sets isn't shown for a yes after the pick
     if (IT_SLOT.has(slot) || IT_SLOT.has(normal(m.groups.slot))) return { action, it: true, fill };
     const hits = [...new Map(items.filter((i) => i?.id && bareOf(i.title) === slot).map((i) => [i.id, i])).values()];

@@ -76,17 +76,20 @@ const NOT_FOR = /\b(?:forget|forgot|pi|hand(?:ed|ing)? (?:it |this |that )?(?:of
 // the done words (doneAsk).
 // BROKEN M44: nothing may follow but a day or a small word ("Is that one done cooking?" is no question about a to-do).
 const AFTER_IT = String.raw`(?: (?:yet|already|still|now|then|today|tonight|tomorrow|please|thanks|or not|this week|next week|and (?:important|urgent)|or (?:important|urgent)|(?:(?:on|by|for|this|next) )?(?:today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|(?:at|by) \d{1,2}(?::\d{2})?(?: ?[ap]m)?))*$`;
+export // BROKEN M51 (the living table, step 2): each ends where the question or the change does: "drop it at the front desk", "make it important
+// looking" and "when is it on the news" are about something else.
 const IT_FRAMES = [
   new RegExp(String.raw`^(?:and |so |then )?(?:is|was|are|were) (?:it|they|them) (?:still )?(?:urgent|important|due|overdue|done|finished|scheduled|booked|on (?:the|my) (?:calendar|list))` + AFTER_IT),
-  /^(?:and |so |then )?when (?:is|are) (?:it|they|them) (?:due|scheduled|booked|on)\b/,
+  new RegExp(String.raw`^(?:and |so |then )?when (?:is|are) (?:it|they|them) (?:due|scheduled|booked|on(?: (?:the|my) calendar)?)` + AFTER_IT),
   /^(?:and |so |then )?what about (?:it|them)$/,
-  /^(?:drop|rename) (?:it|them)\b/,
-  /^make (?:it|them) (?:urgent|important|not urgent|not important)\b/,
+  /^(?:drop|rename) (?:it|them)\b(?! (?:at|in|into|onto|on|near|by the|over|down)\b)/,
+  new RegExp(String.raw`^make (?:it|them) (?:not )?(?:urgent|important)(?: (?:and|but) (?:not )?(?:urgent|important))?` + AFTER_IT),
 ];
 
 /** The referring words in his sentence: { kind: 'ord' | 'one' | 'both' | 'it' | 'them', index (ord), re } or null. */
 function referOf(t) {
   const ord = /\bthe (first|1st|second|2nd|third|3rd|last)(?: (one|task|todo|to do|item|block))?\b(?: (\w+))?/.exec(t);
+  if (ord?.[3] === 'of' || /\bthat one of\b/.test(t)) return null; // BROKEN M51: "that one of yours"
   if (ord && (ord[2] || !ord[3] || AFTER_ORD.has(ord[3]))) return { kind: 'ord', index: ORD[ord[1]], re: new RegExp(`\\bthe (?:${esc(ord[1])})(?:${ord[2] ? `[\\s-]+${ord[2].split(' ').map(esc).join('[\\s-]*')}` : ''})\\b`, 'i') };
   if (/\bthat (?:one|task)\b/.test(t)) return { kind: 'one', re: /\bthat (?:one|task)\b/i };
   if (/\bboth\b/.test(t) && !/\bboth of (?:us|you)\b/.test(t)) return { kind: 'both', re: /\bboth(?: of them)?\b/i };

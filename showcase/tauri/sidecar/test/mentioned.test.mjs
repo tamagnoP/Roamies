@@ -177,4 +177,15 @@ assert.deepEqual([LIMITS.mentionedMinutes.default, LIMITS.mentionedMinutes.min, 
   assert.match(side, /localPrompt\(text, byVoice, 'venice-offline', false, note, namedOne\)/);
   assert.match(fs.readFileSync(new URL('../localroute.mjs', import.meta.url), 'utf8'), /\.\.\.\(out\.named \? \{ named: true \} : \{\}\)/, 'logged as named: true, never the title');
 }
+// ---- BROKEN M51 (the living table, step 2, found by its traps): words that only sound like a to-do just named are left alone; with
+// a title put in their place the model got a sentence he never said ("Drop Budget review at the front desk.")
+{
+  const TWO = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }], at = { items: TWO, now: new Date(2026, 10, 25, 14, 5).getTime(), dayStart: 540, dayEnd: 1080, name: 'Jarvis' };
+  const R = (s, n = 1) => referTo(s, { ...at, list: ['k3f9', 'p2x7'].slice(0, n) });
+  for (const s of ['Drop it at the front desk.', 'Drop it in the box.', 'Drop them on the table.', 'Make it important looking.', 'Make it urgent sounding.', 'When is it on the news?', 'When is it due to end?', 'Is that one of yours?', 'Is that one of the old ones?', 'The first one of these is mine.']) for (const n of [1, 2]) assert.equal(R(s, n), null, `${s} ${n}`);
+  for (const [s, want] of [['Drop it.', 'Drop Budget review.'], ['Drop it, I won\'t do it.', 'Drop Budget review, I won\'t do it.'], ['Rename it to budget check.', 'Rename Budget review to budget check.'], ['Make it urgent.', 'Make Budget review urgent.'], ['Make it urgent and important, please.', 'Make Budget review urgent and important, please.'], ['Make it not important now.', 'Make Budget review not important now.'],
+    ['When is it due?', 'When is Budget review due?'], ['When is it on the calendar?', 'When is Budget review on the calendar?'], ['Is that one urgent?', 'Is Budget review urgent?']]) assert.equal(R(s)?.text, want, s);
+  assert.ok(R('What about them?', 2)?.text); assert.equal(R('Mark the first one as done.', 2)?.ids[0], 'k3f9');
+}
+
 console.log('follow-ups: what was just mentioned, the history, the apps opened: passed');
