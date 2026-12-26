@@ -1,0 +1,2123 @@
+{
+  "about": "The living table (the owner, 2026-12-26): every wording code reads by itself, with its traps. The readers stay in their own modules; this names them. test/living-table.test.mjs runs every example and every trap on the three routes, typed and spoken, and fails when a frame in the code has no entry. Rules: a source or no entry; at least three traps; made-up titles only; 150 entries at most before the owner is asked. shown: none (nothing to save), read (it only reads), no (done at once), yes (always shown for a yes), part (at once with the whole title, shown with part of it), tool (the tool shows it itself). instead: model, the entry that takes the trap, or cant (the line for what the local and Venice routes can't do; the model on the route to Claude). stated: only a day that is stated, with no change word. listed: how many to-dos were just named, for its examples and traps. open: a trap code still takes, with its entry in docs/BROKEN.md.",
+  "entries": [
+    {
+      "id": "first.stand-down",
+      "says": "stand down (his own phrase)",
+      "reader": "standDown",
+      "leads": {"kind": "action", "action": "standDown", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Stand down.", "Jarvis, stand down please."],
+      "traps": [
+        {"said": "Don't stand down yet.", "kind": "negation", "instead": "model"},
+        {"said": "The guards were told to stand down.", "kind": "remark", "instead": "model"},
+        {"said": "Stand down from the committee.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/standdown.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "first.mission-open",
+      "says": "bring up / open / show Mission Control",
+      "reader": "mission",
+      "leads": {"kind": "action", "action": "missionOpen", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Bring up Mission Control.", "Open Mission Control, please."],
+      "traps": [
+        {"said": "Don't open Mission Control.", "kind": "negation", "instead": "model"},
+        {"said": "Why does Mission Control open by itself?", "kind": "question", "instead": "model"},
+        {"said": "Open Mission Control's settings file.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/phrases.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "first.mission-close",
+      "says": "close / hide Mission Control",
+      "reader": "mission",
+      "leads": {"kind": "action", "action": "missionClose", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Close Mission Control.", "Hide Mission Control."],
+      "traps": [
+        {"said": "Don't close Mission Control.", "kind": "negation", "instead": "model"},
+        {"said": "Mission Control closed by itself.", "kind": "remark", "instead": "model"},
+        {"said": "NASA may close mission control in Houston.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/phrases.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "first.company-on",
+      "says": "we have company",
+      "reader": "company",
+      "leads": {"kind": "action", "action": "companyOn", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["We have company.", "We've got company."],
+      "traps": [
+        {"said": "We don't have company tonight.", "kind": "negation", "instead": "model"},
+        {"said": "Do we have company on Friday?", "kind": "question", "instead": "model"},
+        {"said": "We have company policies to read.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/company.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "first.company-off",
+      "says": "we're alone again",
+      "reader": "company",
+      "leads": {"kind": "action", "action": "companyOff", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["We're alone again."],
+      "traps": [
+        {"said": "We're not alone again.", "kind": "negation", "instead": "model"},
+        {"said": "He is alone again.", "kind": "remark", "instead": "model"},
+        {"said": "Are we alone again in the universe?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/company.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "first.small-words",
+      "says": "small words alone (um, so, well)",
+      "reader": "filler",
+      "leads": {"kind": "action", "action": "dropped", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["So, um.", "And then."],
+      "traps": [
+        {"said": "So what?", "kind": "question", "instead": "model"},
+        {"said": "And then we left.", "kind": "remark", "instead": "model"},
+        {"said": "Well done.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-11-28; test/answers",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "first.wake",
+      "says": "wake up / are you there",
+      "reader": "wake",
+      "leads": {"kind": "action", "action": "wake", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Wake up.", "Are you there?"],
+      "traps": [
+        {"said": "Don't wake up the baby.", "kind": "negation", "instead": "model"},
+        {"said": "I wake up at six.", "kind": "remark", "instead": "model"},
+        {"said": "Wake up call at seven.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/card-wake.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "first.thanks",
+      "says": "thanks / that's all",
+      "reader": "closing",
+      "leads": {"kind": "action", "action": "thanks", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Thanks.", "That's all, thank you."],
+      "traps": [
+        {"said": "No thanks needed.", "kind": "negation", "instead": "model"},
+        {"said": "Thanks to Marco we are nearly there.", "kind": "remark", "instead": "model"},
+        {"said": "That's all we know about it.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/flow.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "first.never-mind",
+      "says": "never mind / forget it",
+      "reader": "closing",
+      "leads": {"kind": "action", "action": "dismissed", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Never mind.", "Forget it."],
+      "traps": [
+        {"said": "Never mind the noise, what did he say?", "kind": "question", "instead": "model"},
+        {"said": "I will never forget it.", "kind": "remark", "instead": "model"},
+        {"said": "Leave it at the front desk.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/flow.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "phrase.review",
+      "says": "review my day",
+      "reader": "review",
+      "leads": {"kind": "action", "action": "review", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Review my day.", "How did today go?"],
+      "traps": [
+        {"said": "Don't review my day.", "kind": "negation", "instead": "model"},
+        {"said": "Marco will review the day shift plan.", "kind": "remark", "instead": "model"},
+        {"said": "Review the day care contract.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/daily.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "phrase.waiting",
+      "says": "anything waiting?",
+      "reader": "waiting",
+      "leads": {"kind": "action", "action": "waiting", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Anything waiting?", "What did I miss?"],
+      "traps": [
+        {"said": "Is anything waiting for Marco at the lab?", "kind": "question", "instead": "model"},
+        {"said": "I'm waiting for the bus.", "kind": "remark", "instead": "model"},
+        {"said": "What did I miss in the lecture?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/quiet.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "phrase.left",
+      "says": "what left the Mac today?",
+      "reader": "left",
+      "leads": {"kind": "action", "action": "left", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What left the Mac today?", "What did you send today?"],
+      "traps": [
+        {"said": "Nothing left the building today.", "kind": "negation", "instead": "model"},
+        {"said": "What left the station at noon?", "kind": "question", "instead": "model"},
+        {"said": "What is left to say today?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/ledger.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "phrase.check",
+      "says": "is everything all right?",
+      "reader": "check",
+      "leads": {"kind": "action", "action": "check", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Is everything all right?", "All systems go?"],
+      "traps": [
+        {"said": "Is everything all right with Marco?", "kind": "question", "instead": "model"},
+        {"said": "Everything is all right at home.", "kind": "remark", "instead": "model"},
+        {"said": "Check everything in the report.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/selfcheck.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "meaning.wake",
+      "says": "the meaning table: wake up",
+      "reader": "meaning",
+      "leads": {"kind": "action", "action": "wake", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Are you still with me?"],
+      "traps": [
+        {"said": "Are you with me on this?", "kind": "question", "instead": "model"},
+        {"said": "She is awake now.", "kind": "remark", "instead": "model"},
+        {"said": "Get back to work on the poster.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/meaning-sets.json",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "meaning.mission-open",
+      "says": "the meaning table: open Mission Control",
+      "reader": "meaning",
+      "leads": {"kind": "action", "action": "missionOpen", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Let me have a look at Mission Control.", "Pull up Mission Control."],
+      "traps": [
+        {"said": "Don't show me Mission Control.", "kind": "negation", "instead": "model"},
+        {"said": "What is Mission Control?", "kind": "question", "instead": "model"},
+        {"said": "He showed me mission control in Houston.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench H11",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "meaning.mission-close",
+      "says": "the meaning table: close Mission Control",
+      "reader": "meaning",
+      "leads": {"kind": "action", "action": "missionClose", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Put Mission Control away.", "Get rid of that Mission Control window."],
+      "traps": [
+        {"said": "Don't hide Mission Control.", "kind": "negation", "instead": "model"},
+        {"said": "How do I close Mission Control?", "kind": "question", "instead": "model"},
+        {"said": "Mission control was closed for the launch.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/meaning.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "meaning.review",
+      "says": "the meaning table: review my day",
+      "reader": "meaning",
+      "leads": {"kind": "action", "action": "review", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["How was my day?", "Do the rundown of the day."],
+      "traps": [
+        {"said": "How was your day?", "kind": "question", "instead": "model"},
+        {"said": "The review of the day was long.", "kind": "remark", "instead": "model"},
+        {"said": "Look back at yesterday's notes.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/meaning-sets.json",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "meaning.waiting",
+      "says": "the meaning table: anything waiting?",
+      "reader": "meaning",
+      "leads": {"kind": "action", "action": "waiting", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Have I missed anything while I was out?"],
+      "traps": [
+        {"said": "I didn't miss anything.", "kind": "negation", "instead": "model"},
+        {"said": "What are they waiting for?", "kind": "question", "instead": "model"},
+        {"said": "The queue at the bank was long.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench H12",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "meaning.left",
+      "says": "the meaning table: what left the Mac",
+      "reader": "meaning",
+      "leads": {"kind": "action", "action": "left", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What has gone out of the Mac today?"],
+      "traps": [
+        {"said": "What was sent to Marco?", "kind": "question", "instead": "model"},
+        {"said": "I left the keys at the lab.", "kind": "remark", "instead": "model"},
+        {"said": "Who left the door open?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/meaning-sets.json",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "meaning.check",
+      "says": "the meaning table: is everything all right",
+      "reader": "meaning",
+      "leads": {"kind": "action", "action": "check", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Run a health check.", "Are all your parts working?"],
+      "traps": [
+        {"said": "Is the printer working?", "kind": "question", "instead": "model"},
+        {"said": "My health check is on Friday.", "kind": "remark", "instead": "model"},
+        {"said": "Are there problems with the data?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/meaning-sets.json",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "meaning.brief",
+      "says": "the meaning table: my briefing",
+      "reader": "meaning",
+      "leads": {"kind": "action", "action": "brief", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Give me my morning briefing."],
+      "traps": [
+        {"said": "Don't give me a briefing now.", "kind": "negation", "instead": "model"},
+        {"said": "The morning briefing was useful yesterday.", "kind": "remark", "instead": "model"},
+        {"said": "Write a brief for Marco.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench P0",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "meaning.carried",
+      "says": "the meaning table: what carried over",
+      "reader": "meaning",
+      "leads": {"kind": "action", "action": "carried", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What carried over from yesterday?"],
+      "traps": [
+        {"said": "Nothing carried over from the last grant.", "kind": "negation", "instead": "model"},
+        {"said": "Where did Marco leave off?", "kind": "question", "instead": "model"},
+        {"said": "I carried the boxes over.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench P",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "done.tick-it",
+      "says": "tick it off",
+      "reader": "done",
+      "frames": ["done.1"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["Tick it off."],
+      "traps": [
+        {"said": "Don't tick it off.", "kind": "negation", "instead": "model"},
+        {"said": "Did you tick it off?", "kind": "question", "instead": "model"},
+        {"said": "Tick it off on the paper form.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/donewords.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "done.tick-off",
+      "says": "tick off <to-do>",
+      "reader": "done",
+      "frames": ["done.2"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Tick off the ethics form."],
+      "traps": [
+        {"said": "Don't tick off the ethics form.", "kind": "negation", "instead": "model"},
+        {"said": "Did Marco tick off the ethics form?", "kind": "question", "instead": "model"},
+        {"said": "Check off the coast of Lisbon.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/donewords.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "done.cross-off",
+      "says": "cross <to-do> off",
+      "reader": "done",
+      "frames": ["done.3"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Cross the ethics form off."],
+      "traps": [
+        {"said": "Never cross the ethics form off.", "kind": "negation", "instead": "model"},
+        {"said": "Who crossed the ethics form off?", "kind": "question", "instead": "model"},
+        {"said": "Cross the ethics form off at the dotted line.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/donewords.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "done.mark-it",
+      "says": "mark it as done",
+      "reader": "done",
+      "frames": ["done.4"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["Mark it as done."],
+      "traps": [
+        {"said": "Don't mark it as done.", "kind": "negation", "instead": "model"},
+        {"said": "Should I mark it as done?", "kind": "question", "instead": "model"},
+        {"said": "Mark it as done twice in the log.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/donewords.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "done.mark",
+      "says": "mark <to-do> as done",
+      "reader": "done",
+      "frames": ["done.5"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Mark the ethics form as done."],
+      "traps": [
+        {"said": "Don't mark the ethics form as done.", "kind": "negation", "instead": "model"},
+        {"said": "Marco said to mark the ethics form as done.", "kind": "remark", "instead": "model"},
+        {"said": "Mark the ethics form cover as done.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/donewords.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "done.that-is",
+      "says": "that's done",
+      "reader": "done",
+      "frames": ["done.6"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["That's done."],
+      "traps": [
+        {"said": "That's not done.", "kind": "negation", "instead": "model"},
+        {"said": "Is that done?", "kind": "question", "instead": "model"},
+        {"said": "That's done wonders for morale.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/donewords.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "done.is",
+      "says": "<to-do> is done",
+      "reader": "done",
+      "frames": ["done.7"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["The ethics form is done."],
+      "traps": [
+        {"said": "The ethics form is not done.", "kind": "negation", "instead": "model"},
+        {"said": "Is the ethics form done?", "kind": "question", "instead": "field.done"},
+        {"said": "The ethics form is done badly.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/donewords.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "done.finished",
+      "says": "I've finished <to-do>",
+      "reader": "done",
+      "frames": ["done.8"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["I've finished the ethics form."],
+      "traps": [
+        {"said": "I haven't finished the ethics form.", "kind": "negation", "instead": "model"},
+        {"said": "Have I finished the ethics form?", "kind": "question", "instead": "field.finished"},
+        {"said": "I've finished reading the ethics form.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/donewords.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "done.with-it",
+      "says": "I'm done with it",
+      "reader": "done",
+      "frames": ["done.9"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["I'm done with it."],
+      "traps": [
+        {"said": "I'm not done with it.", "kind": "negation", "instead": "model"},
+        {"said": "Are you done with it?", "kind": "question", "instead": "model"},
+        {"said": "I'm done with it being so slow.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/donewords.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "done.with",
+      "says": "I'm done with <to-do>",
+      "reader": "done",
+      "frames": ["done.10"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["I'm done with the ethics form."],
+      "traps": [
+        {"said": "I'm not done with the ethics form.", "kind": "negation", "instead": "model"},
+        {"said": "Marco is done with the ethics form.", "kind": "remark", "instead": "model"},
+        {"said": "I'm done with the ethics form people.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/donewords.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "which.off",
+      "says": "take it off the calendar",
+      "reader": "which",
+      "frames": ["which.1"],
+      "leads": {"kind": "tool", "tool": "unschedule_block", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["Take it off the calendar."],
+      "traps": [
+        {"said": "Don't take it off the calendar.", "kind": "negation", "instead": "model"},
+        {"said": "Did you take it off the calendar?", "kind": "question", "instead": "model"},
+        {"said": "Take it off the calendar page and frame it.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/pieces.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "which.remove",
+      "says": "remove it from my calendar",
+      "reader": "which",
+      "frames": ["which.2"],
+      "leads": {"kind": "tool", "tool": "unschedule_block", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["Remove it from my calendar."],
+      "traps": [
+        {"said": "Don't remove it from my calendar.", "kind": "negation", "instead": "model"},
+        {"said": "Who removed it from my calendar?", "kind": "question", "instead": "model"},
+        {"said": "Remove it from my calendar photo.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/pieces.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "which.move",
+      "says": "move it to <time>",
+      "reader": "which",
+      "frames": ["which.3"],
+      "leads": {"kind": "tool", "tool": "move_block", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["Move it to Friday at 2."],
+      "traps": [
+        {"said": "Don't move it to Friday.", "kind": "negation", "instead": "model"},
+        {"said": "Did she move it to Friday?", "kind": "question", "instead": "model"},
+        {"said": "Move it to the left a bit.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/pieces.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "which.due",
+      "says": "it is due <time>",
+      "reader": "which",
+      "frames": ["which.4"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "yes"},
+      "stated": true,
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["It is due on Friday."],
+      "traps": [
+        {"said": "It is not due on Friday.", "kind": "negation", "instead": "model"},
+        {"said": "Is it due on Friday?", "kind": "question", "instead": "mentioned.is-it"},
+        {"said": "That is due to a mistake.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/pieces.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "which.make-due",
+      "says": "make it due <time>",
+      "reader": "which",
+      "frames": ["which.5"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["Make it due on Monday."],
+      "traps": [
+        {"said": "Don't make it due on Monday.", "kind": "negation", "instead": "model"},
+        {"said": "Did I make it due on Monday?", "kind": "question", "instead": "model"},
+        {"said": "Make it due diligence only.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/pieces.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "which.deadline",
+      "says": "set the deadline for it to <time>",
+      "reader": "which",
+      "frames": ["which.6"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["Set the deadline for it to Monday."],
+      "traps": [
+        {"said": "Don't set the deadline for it to Monday.", "kind": "negation", "instead": "model"},
+        {"said": "Who set the deadline for it to Monday?", "kind": "question", "instead": "model"},
+        {"said": "Set the deadline for it to suit everyone.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/pieces.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "which.same-words",
+      "says": "a change to words two to-dos share",
+      "reader": "which",
+      "leads": {"kind": "question", "question": "Which one?", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Move the thesis chapter to Friday at 3.", "Take the thesis chapter off my calendar."],
+      "traps": [
+        {"said": "Don't move the thesis chapter to Friday at 3.", "kind": "negation", "instead": "model"},
+        {"said": "Who moved the thesis chapter to Friday at 3?", "kind": "question", "instead": "model"},
+        {"said": "Move the thesis chapter to the end of the book.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/pieces.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "which.block-or-deadline",
+      "says": "change <to-do> to <time>, with a block and a deadline",
+      "reader": "which",
+      "leads": {"kind": "question", "question": "The block or the deadline?", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Change the budget review to tomorrow at 10."],
+      "traps": [
+        {"said": "Don't change the budget review to tomorrow at 10.", "kind": "negation", "instead": "model"},
+        {"said": "Did Marco change the budget review to tomorrow at 10?", "kind": "question", "instead": "model"},
+        {"said": "Change the budget review to a softer tone.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench E5",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mentioned.that-one",
+      "says": "that one / the first one, with to-dos just named",
+      "reader": "mentioned",
+      "leads": {"kind": "tool", "tool": "move_block", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 2,
+      "examples": ["Move the first one to Friday at 2."],
+      "traps": [
+        {"said": "The first one of these is not mine.", "kind": "negation", "instead": "model"},
+        {"said": "Is that one of yours?", "kind": "question", "instead": "model"},
+        {"said": "First of all, that is the hardest.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/mentioned.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mentioned.is-it",
+      "says": "is it urgent / due / done",
+      "reader": "mentioned",
+      "frames": ["mentioned.1"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["Is it urgent?", "Is it due today?"],
+      "traps": [
+        {"said": "It is not urgent.", "kind": "negation", "instead": "model"},
+        {"said": "Is it urgent to eat?", "kind": "question", "instead": "model"},
+        {"said": "Was it important to him?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/mentioned.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mentioned.when-is-it",
+      "says": "when is it due",
+      "reader": "mentioned",
+      "frames": ["mentioned.2"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["When is it due?"],
+      "traps": [
+        {"said": "I know when it is due.", "kind": "remark", "instead": "model"},
+        {"said": "When is it time to go?", "kind": "question", "instead": "model"},
+        {"said": "When is it on the news?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/mentioned.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mentioned.what-about",
+      "says": "what about them",
+      "reader": "mentioned",
+      "frames": ["mentioned.3"],
+      "leads": {"kind": "named", "then": "model", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 2,
+      "examples": ["What about them?"],
+      "traps": [
+        {"said": "What about the others?", "kind": "question", "instead": "model"},
+        {"said": "There is something about them.", "kind": "remark", "instead": "model"},
+        {"said": "What about them makes you laugh?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/mentioned.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mentioned.drop-it",
+      "says": "drop it / rename it",
+      "reader": "mentioned",
+      "frames": ["mentioned.4"],
+      "leads": {"kind": "named", "then": "model", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["Drop it."],
+      "traps": [
+        {"said": "Don't drop it.", "kind": "negation", "instead": "model"},
+        {"said": "Did he drop it?", "kind": "question", "instead": "model"},
+        {"said": "Drop it at the front desk.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/mentioned.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mentioned.make-it-urgent",
+      "says": "make it urgent / important",
+      "reader": "mentioned",
+      "frames": ["mentioned.5"],
+      "leads": {"kind": "tool", "tool": "set_priority", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "listed": 1,
+      "examples": ["Make it urgent.", "Make it not important."],
+      "traps": [
+        {"said": "Don't make it urgent.", "kind": "negation", "instead": "model"},
+        {"said": "Did you make it urgent?", "kind": "question", "instead": "model"},
+        {"said": "Make it important looking.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/mentioned.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "piece.row",
+      "says": "a booking, a reminder or a deadline code reads whole, one piece missing",
+      "reader": "piece",
+      "leads": {"kind": "question", "question": ["Which day?", "What time?", "For how long?", "When should I remind you?", "By when?"], "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Schedule an hour for the ethics form at 10.", "Put the ethics form on my calendar tomorrow at 9.", "Remind me to call Anna.", "Set a deadline for the ethics form."],
+      "traps": [
+        {"said": "Don't schedule an hour for the ethics form at 10.", "kind": "negation", "instead": "model"},
+        {"said": "Did Marco schedule an hour for the ethics form at 10?", "kind": "question", "instead": "model"},
+        {"said": "Remind me why the ethics form matters.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench M",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "piece.book",
+      "says": "book <to-do> and something more, a piece missing",
+      "reader": "piece",
+      "frames": ["piece.1"],
+      "leads": {"kind": "question", "question": ["Which day?", "What time?", "For how long?"], "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Book an hour for the ethics form at 10 with Anna."],
+      "traps": [
+        {"said": "Don't book an hour for the ethics form at 10 with Anna.", "kind": "negation", "instead": "model"},
+        {"said": "Marco will book an hour for the ethics form at 10.", "kind": "remark", "instead": "model"},
+        {"said": "Book club talks about the ethics form at 10.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/pieces.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "piece.put",
+      "says": "put <to-do> on my calendar and something more, a piece missing",
+      "reader": "piece",
+      "frames": ["piece.2"],
+      "leads": {"kind": "question", "question": ["Which day?", "What time?", "For how long?"], "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Put the ethics form with Anna on my calendar tomorrow at 9."],
+      "traps": [
+        {"said": "Don't put the ethics form with Anna on my calendar tomorrow at 9.", "kind": "negation", "instead": "model"},
+        {"said": "Did you put the ethics form with Anna on my calendar tomorrow at 9?", "kind": "question", "instead": "model"},
+        {"said": "Put the ethics form poster on the calendar page tomorrow at 9.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/pieces.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "find.where",
+      "says": "where is <file>",
+      "reader": "find",
+      "frames": ["find.1"],
+      "leads": {"kind": "action", "action": "find", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Where is budget.xlsx?", "Where did I save the poster file?"],
+      "traps": [
+        {"said": "I know where budget.xlsx is.", "kind": "remark", "instead": "model"},
+        {"said": "Where is Marco?", "kind": "question", "instead": "model"},
+        {"said": "Where is the file cabinet?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/findany.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "find.find",
+      "says": "find <file>",
+      "reader": "find",
+      "frames": ["find.2"],
+      "leads": {"kind": "action", "action": "find", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Find the poster presentation."],
+      "traps": [
+        {"said": "Don't find the poster presentation.", "kind": "negation", "instead": "model"},
+        {"said": "Did you find the poster presentation?", "kind": "question", "instead": "model"},
+        {"said": "Find me a good restaurant.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/findany.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "find.folder",
+      "says": "which folder is <file> in",
+      "reader": "find",
+      "frames": ["find.3"],
+      "leads": {"kind": "action", "action": "find", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Which folder is budget.xlsx in?"],
+      "traps": [
+        {"said": "I forget which folder it was.", "kind": "remark", "instead": "model"},
+        {"said": "Which folder should I buy?", "kind": "question", "instead": "model"},
+        {"said": "Which folder is best for a poster?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/findany.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "route.private",
+      "says": "keep this private",
+      "reader": "private",
+      "leads": {"kind": "action", "action": "private", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Keep this private.", "Private mode."],
+      "traps": [
+        {"said": "Don't keep this private.", "kind": "negation", "instead": "model"},
+        {"said": "Is this private?", "kind": "question", "instead": "model"},
+        {"said": "Marco keeps this private diary.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/route.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "route.back",
+      "says": "back to Claude",
+      "reader": "private",
+      "leads": {"kind": "action", "action": "back", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Back to Claude."],
+      "traps": [
+        {"said": "Don't go back to Claude yet.", "kind": "negation", "instead": "model"},
+        {"said": "Are we back to Claude?", "kind": "question", "instead": "model"},
+        {"said": "Get back to Claude Monet in chapter 2.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/route.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "route.use",
+      "says": "use Claude / Venice / the local model",
+      "reader": "use",
+      "leads": {"kind": "action", "action": "use", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Use Claude.", "Use the local model.", "Use Venice."],
+      "traps": [
+        {"said": "Don't use Claude.", "kind": "negation", "instead": "model"},
+        {"said": "Should I use Venice?", "kind": "question", "instead": "model"},
+        {"said": "Use Claude Shannon's definition.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/models.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "route.rate",
+      "says": "rate the local model",
+      "reader": "rate",
+      "leads": {"kind": "action", "action": "rate", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Rate the local model."],
+      "traps": [
+        {"said": "Don't rate the local model.", "kind": "negation", "instead": "model"},
+        {"said": "How did you rate the local model?", "kind": "question", "instead": "model"},
+        {"said": "Rate the local model shop.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/localmodels.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "route.think",
+      "says": "think it through: <request>",
+      "reader": "think",
+      "leads": {"kind": "action", "action": "think", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Think it through: what should I do first?"],
+      "traps": [
+        {"said": "I can't think it through today.", "kind": "negation", "instead": "model"},
+        {"said": "Did you think it through?", "kind": "question", "instead": "model"},
+        {"said": "I had to think hard about this.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/think.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "lift.lift",
+      "says": "lift the private mark from <title>",
+      "reader": "lift",
+      "frames": ["lift.1"],
+      "leads": {"kind": "action", "action": "lift", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Lift the private mark from the ethics form."],
+      "traps": [
+        {"said": "Don't lift the private mark from the ethics form.", "kind": "negation", "instead": "model"},
+        {"said": "Who can lift the private mark from the ethics form?", "kind": "question", "instead": "model"},
+        {"said": "Lift the heavy mark from the floor.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/privacy.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "lift.make",
+      "says": "make <title> not private",
+      "reader": "lift",
+      "frames": ["lift.2"],
+      "leads": {"kind": "action", "action": "lift", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Make the ethics form not private."],
+      "traps": [
+        {"said": "Don't make the ethics form public.", "kind": "negation", "instead": "model"},
+        {"said": "Did Marco make the ethics form public?", "kind": "question", "instead": "model"},
+        {"said": "Make the data public.", "kind": "same words", "instead": "model", "open": "BROKEN M54"}
+      ],
+      "from": "test/privacy.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "lift.is",
+      "says": "<title> is no longer private",
+      "reader": "lift",
+      "frames": ["lift.3"],
+      "leads": {"kind": "action", "action": "lift", "shown": "none"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["The ethics form is no longer private."],
+      "traps": [
+        {"said": "Is the ethics form no longer private?", "kind": "question", "instead": "model"},
+        {"said": "The ethics form is private.", "kind": "remark", "instead": "model"},
+        {"said": "The beach is no longer private.", "kind": "same words", "instead": "model", "open": "BROKEN M54"}
+      ],
+      "from": "test/privacy.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "pi.ask",
+      "says": "ask / tell / get pi to <task>",
+      "reader": "pi",
+      "frames": ["pi.1"],
+      "leads": {"kind": "action", "action": "pi", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Ask pi to fix the failing test in segment.py."],
+      "traps": [
+        {"said": "Don't ask pi to fix the failing test.", "kind": "negation", "instead": "cant"},
+        {"said": "I asked pi yesterday.", "kind": "remark", "instead": "model"},
+        {"said": "Tell Pi Day jokes at the party.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench T; test/e6d.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "pi.have",
+      "says": "have pi <task>",
+      "reader": "pi",
+      "frames": ["pi.2"],
+      "leads": {"kind": "action", "action": "pi", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Have pi look at the build."],
+      "traps": [
+        {"said": "Don't have pi look at the build.", "kind": "negation", "instead": "cant"},
+        {"said": "Did you have pi look at the build?", "kind": "question", "instead": "cant"},
+        {"said": "Have pie with the team on Friday.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench T; test/e6d.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "pi.use",
+      "says": "use pi to <task>",
+      "reader": "pi",
+      "frames": ["pi.3"],
+      "leads": {"kind": "action", "action": "pi", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Use pi to tidy the data loader."],
+      "traps": [
+        {"said": "Don't use pi to tidy the data loader.", "kind": "negation", "instead": "cant"},
+        {"said": "Why did you use pi to tidy the loader?", "kind": "question", "instead": "cant"},
+        {"said": "Use pi to work out the area.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench T; test/e6d.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "pi.hand",
+      "says": "hand this to pi: <task>",
+      "reader": "pi",
+      "frames": ["pi.4"],
+      "leads": {"kind": "action", "action": "pi", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Hand this to pi: the loader drops the last row."],
+      "traps": [
+        {"said": "Don't hand this to pi: the loader drops the last row.", "kind": "negation", "instead": "cant"},
+        {"said": "Who handed this to pi?", "kind": "question", "instead": "model"},
+        {"said": "Give the pie to Marco.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench T; test/e6d.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "pi.can",
+      "says": "can pi <task>",
+      "reader": "pi",
+      "frames": ["pi.5"],
+      "leads": {"kind": "action", "action": "pi", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Can pi look at why the build is slow?"],
+      "traps": [
+        {"said": "Pi can look at the build.", "kind": "remark", "instead": "model"},
+        {"said": "Can pi be irrational?", "kind": "question", "instead": "model"},
+        {"said": "Can pie go in the freezer overnight?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench T; test/e6d.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "pi.name",
+      "says": "pi, <task>",
+      "reader": "pi",
+      "frames": ["pi.6"],
+      "leads": {"kind": "action", "action": "pi", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Pi, rename the column in loader.py."],
+      "traps": [
+        {"said": "Not pi, the other one: rename the column.", "kind": "negation", "instead": "model"},
+        {"said": "Pi is about 3.14.", "kind": "remark", "instead": "model"},
+        {"said": "Pie, coffee and a nap sound good.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench T; test/e6d.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.due",
+      "says": "is <to-do> due <when>",
+      "reader": "field",
+      "frames": ["field.1"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Is the budget review due today?"],
+      "traps": [
+        {"said": "The budget review is not due today.", "kind": "negation", "instead": "model"},
+        {"said": "Why is the budget review due today?", "kind": "question", "instead": "model"},
+        {"said": "Is the budget review due to a mistake?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.when-due",
+      "says": "when is <to-do> due",
+      "reader": "field",
+      "frames": ["field.2"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["When is the budget review due?"],
+      "traps": [
+        {"said": "I forgot when the budget review is due.", "kind": "remark", "instead": "model"},
+        {"said": "When is the budget review due to be discussed?", "kind": "question", "instead": "model"},
+        {"said": "When the budget review is due I panic.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.deadline",
+      "says": "what's the deadline for <to-do>",
+      "reader": "field",
+      "frames": ["field.3"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What's the deadline for the budget review?"],
+      "traps": [
+        {"said": "The deadline for the budget review is unfair.", "kind": "remark", "instead": "model"},
+        {"said": "Who knows the deadline for the budget review?", "kind": "question", "instead": "model"},
+        {"said": "What's the deadline for the budget review committee?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.overdue",
+      "says": "is <to-do> overdue",
+      "reader": "field",
+      "frames": ["field.4"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Is the budget review overdue?"],
+      "traps": [
+        {"said": "The budget review is not overdue.", "kind": "negation", "instead": "model"},
+        {"said": "The budget review is overdue.", "kind": "remark", "instead": "model"},
+        {"said": "Is the budget review overdue for a rethink?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.both",
+      "says": "is <to-do> urgent and important",
+      "reader": "field",
+      "frames": ["field.5"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Is the budget review urgent and important?"],
+      "traps": [
+        {"said": "The budget review is not urgent and important.", "kind": "negation", "instead": "model"},
+        {"said": "Why is the budget review urgent and important?", "kind": "question", "instead": "model"},
+        {"said": "Is the budget review urgent and important to Marco?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.urgent",
+      "says": "is <to-do> urgent",
+      "reader": "field",
+      "frames": ["field.6"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Is the budget review urgent?"],
+      "traps": [
+        {"said": "The budget review is not urgent.", "kind": "negation", "instead": "model"},
+        {"said": "Who said the budget review is urgent?", "kind": "question", "instead": "model"},
+        {"said": "Is the budget review urgent enough to wake him?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.important",
+      "says": "is <to-do> important",
+      "reader": "field",
+      "frames": ["field.7"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Is the budget review important?"],
+      "traps": [
+        {"said": "The budget review is not important.", "kind": "negation", "instead": "model"},
+        {"said": "Why is the budget review important?", "kind": "question", "instead": "model"},
+        {"said": "Is the budget review important to Marco?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.booked",
+      "says": "is <to-do> booked / on my calendar",
+      "reader": "field",
+      "frames": ["field.8"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Is the budget review on my calendar?"],
+      "traps": [
+        {"said": "The budget review is not on my calendar.", "kind": "negation", "instead": "model"},
+        {"said": "Why is the budget review on my calendar?", "kind": "question", "instead": "model"},
+        {"said": "Is the budget review on my calendar of events?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.when-booked",
+      "says": "when is <to-do> booked",
+      "reader": "field",
+      "frames": ["field.9"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["When is the budget review scheduled?"],
+      "traps": [
+        {"said": "I know when the budget review is scheduled.", "kind": "remark", "instead": "model"},
+        {"said": "When is the budget review scheduled to end?", "kind": "question", "instead": "model"},
+        {"said": "When the budget review is scheduled, tell Marco.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.done",
+      "says": "is <to-do> done",
+      "reader": "field",
+      "frames": ["field.10"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Is the budget review done?"],
+      "traps": [
+        {"said": "The budget review is not done.", "kind": "negation", "instead": "model"},
+        {"said": "Is the budget review done by the committee?", "kind": "question", "instead": "model"},
+        {"said": "Is the budget review done well?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "field.finished",
+      "says": "did I finish <to-do>",
+      "reader": "field",
+      "frames": ["field.11"],
+      "leads": {"kind": "line", "line": "field", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Did I finish the budget review?"],
+      "traps": [
+        {"said": "I did not finish the budget review.", "kind": "negation", "instead": "model"},
+        {"said": "Did Marco finish the budget review?", "kind": "question", "instead": "model"},
+        {"said": "Did I finish the budget review too early?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench V; test/fieldanswers.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "remind.me",
+      "says": "remind me <when> to <text>",
+      "reader": "reminder",
+      "frames": ["remind.1"],
+      "leads": {"kind": "tool", "tool": "remember_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Remind me at 5 to call Anna."],
+      "traps": [
+        {"said": "Don't remind me at 5 to call Anna.", "kind": "negation", "instead": "model"},
+        {"said": "You didn't remind me at 5.", "kind": "remark", "instead": "model"},
+        {"said": "Remind me what the plumber said.", "kind": "same words", "instead": "model"},
+        {"said": "Remind me again how this works.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench A0",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "remind.nudge",
+      "says": "give me a nudge <when> to <text>",
+      "reader": "reminder",
+      "frames": ["remind.2"],
+      "leads": {"kind": "tool", "tool": "remember_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Give me a nudge at 4 to call Anna.", "Nudge me at 4 to call Anna."],
+      "traps": [
+        {"said": "Don't give me a nudge at 4 to call Anna.", "kind": "negation", "instead": "model"},
+        {"said": "Marco gave me a nudge at 4.", "kind": "remark", "instead": "model"},
+        {"said": "Nudge the table to the left.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN 9",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "todo.new",
+      "says": "to-do: <text> / add a to-do to <text>",
+      "reader": "todo",
+      "frames": ["todo.1", "todo.2", "todo.3", "todo.4"],
+      "leads": {"kind": "tool", "tool": "remember_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["To-do: call the bank.", "Add a to-do to call the clinic.", "New task to order antibodies.", "New task for Friday: order antibodies."],
+      "traps": [
+        {"said": "Don't add a to-do to call the clinic.", "kind": "negation", "instead": "model"},
+        {"said": "Did you add a to-do to call the clinic?", "kind": "question", "instead": "model"},
+        {"said": "Task Manager is frozen.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN M40",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "todo.list",
+      "says": "put <text> on my list",
+      "reader": "todo",
+      "frames": ["todo.5"],
+      "leads": {"kind": "tool", "tool": "remember_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Put the parking permit on my list."],
+      "traps": [
+        {"said": "Don't put the parking permit on my list.", "kind": "negation", "instead": "model"},
+        {"said": "Did you put the parking permit on my list?", "kind": "question", "instead": "model"},
+        {"said": "Put the parking permit on the list of figures.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN 8",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "due.stated",
+      "says": "<to-do> is due on <day>, only stated",
+      "reader": "decided",
+      "frames": ["due.1", "due.2", "due.3", "due.4", "due.5", "due.6", "due.7"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "yes"},
+      "stated": true,
+      "routes": ["local", "venice", "claude"],
+      "examples": ["The ethics form is due on Friday.", "Ethics form due by Monday.", "The deadline for the ethics form is Friday.", "The ethics form deadline is Friday.", "Finish the ethics form by Friday.", "The ethics form needs to be done by Friday.", "The ethics form by Friday."],
+      "traps": [
+        {"said": "The ethics form is not due on Friday.", "kind": "negation", "instead": "model"},
+        {"said": "Is the ethics form due by Friday?", "kind": "question", "instead": "field.due"},
+        {"said": "Marco thinks the ethics form is due on Friday.", "kind": "remark", "instead": "model"},
+        {"said": "The ethics form is due to a mistake.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN M39; the owner, 2026-12-26",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "due.now",
+      "says": "<to-do> is now due on <day> / instead / from now on",
+      "reader": "decided",
+      "frames": ["due.1", "due.2", "due.3", "due.4", "due.5", "due.6", "due.7"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["The ethics form is now due on Friday.", "The ethics form is due on Friday instead.", "From now on the ethics form is due on Friday.", "The grant report is now due on Friday."],
+      "traps": [
+        {"said": "The ethics form is not due on Friday now.", "kind": "negation", "instead": "model"},
+        {"said": "Who says the ethics form is now due on Friday?", "kind": "question", "instead": "model"},
+        {"said": "The ethics form is now due to Marco.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench J5",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "due.set",
+      "says": "set the deadline for <to-do> to <day> / make <to-do> due <day>",
+      "reader": "decided",
+      "frames": ["due.8", "due.9", "due.10"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Set the deadline for the ethics form to Monday.", "Change the ethics form deadline to Friday.", "Make the ethics form due on Friday."],
+      "traps": [
+        {"said": "Don't set the deadline for the ethics form to Monday.", "kind": "negation", "instead": "model"},
+        {"said": "Who set the deadline for the ethics form to Monday?", "kind": "question", "instead": "model"},
+        {"said": "Set the deadline for the ethics form committee to Monday.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench M3, W9",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mark.mark",
+      "says": "mark <to-do> as done, part of its title",
+      "reader": "decided",
+      "frames": ["mark.1"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Mark the grant report as done."],
+      "traps": [
+        {"said": "Don't mark the grant report as done.", "kind": "negation", "instead": "model"},
+        {"said": "Marco will mark the grant report as done.", "kind": "remark", "instead": "model"},
+        {"said": "Mark the grant report pages as done.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-04; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mark.tick",
+      "says": "tick off <to-do>, part of its title",
+      "reader": "decided",
+      "frames": ["mark.2"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Tick off the grant report."],
+      "traps": [
+        {"said": "Don't tick off the grant report.", "kind": "negation", "instead": "model"},
+        {"said": "Did you tick off the grant report?", "kind": "question", "instead": "model"},
+        {"said": "Tick off the grant report authors.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-04; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mark.with",
+      "says": "I'm done with <to-do>, part of its title",
+      "reader": "decided",
+      "frames": ["mark.3"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["I'm done with the grant report."],
+      "traps": [
+        {"said": "I'm not done with the grant report.", "kind": "negation", "instead": "model"},
+        {"said": "Are you done with the grant report?", "kind": "question", "instead": "model"},
+        {"said": "I'm done with the grant report meeting.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-04; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mark.is",
+      "says": "<to-do> is finished, part of its title",
+      "reader": "decided",
+      "frames": ["mark.4"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["The grant report is finished."],
+      "traps": [
+        {"said": "The grant report is not finished.", "kind": "negation", "instead": "model"},
+        {"said": "Who said the grant report is finished?", "kind": "question", "instead": "model"},
+        {"said": "The grant report is done badly.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-04; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "mark.finished",
+      "says": "I've finished <to-do>, part of its title",
+      "reader": "decided",
+      "frames": ["mark.5"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["I've finished the grant report."],
+      "traps": [
+        {"said": "I haven't finished the grant report.", "kind": "negation", "instead": "model"},
+        {"said": "Marco has finished the grant report.", "kind": "remark", "instead": "model"},
+        {"said": "I've finished the grant report cover.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-04; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.off",
+      "says": "take <to-do> off the calendar",
+      "reader": "decided",
+      "frames": ["unbook.1"],
+      "leads": {"kind": "tool", "tool": "unschedule_block", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Take the budget review off the calendar.", "Take the grant report off my calendar."],
+      "traps": [
+        {"said": "Don't take the budget review off the calendar.", "kind": "negation", "instead": "model"},
+        {"said": "Did you take the budget review off the calendar?", "kind": "question", "instead": "model"},
+        {"said": "Take the budget review off the calendar of events.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench C",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.remove",
+      "says": "remove <to-do> from my calendar",
+      "reader": "decided",
+      "frames": ["unbook.2"],
+      "leads": {"kind": "tool", "tool": "unschedule_block", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Remove the budget review from my calendar."],
+      "traps": [
+        {"said": "Don't remove the budget review from my calendar.", "kind": "negation", "instead": "model"},
+        {"said": "Who removed the budget review from my calendar?", "kind": "question", "instead": "model"},
+        {"said": "Remove the budget review from the calendar page.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.book",
+      "says": "book <to-do> <day> <time> <length>",
+      "reader": "decided",
+      "frames": ["book"],
+      "leads": {"kind": "tool", "tool": "schedule_block", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Book the ethics form on Friday from 10 to 11.", "Book an hour for the grant report on Friday at 10."],
+      "traps": [
+        {"said": "Don't book the ethics form on Friday from 10 to 11.", "kind": "negation", "instead": "model"},
+        {"said": "Did you book the ethics form on Friday from 10 to 11?", "kind": "question", "instead": "model"},
+        {"said": "Book the ethics form committee on Friday from 10 to 11.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench A",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.move",
+      "says": "move <to-do> to <time>",
+      "reader": "decided",
+      "frames": ["move"],
+      "leads": {"kind": "tool", "tool": "move_block", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Move the budget review to Friday at 2.", "Move the grant report to Friday at 2."],
+      "traps": [
+        {"said": "Don't move the budget review to Friday at 2.", "kind": "negation", "instead": "model"},
+        {"said": "Who moved the budget review to Friday at 2?", "kind": "question", "instead": "model"},
+        {"said": "Move the budget review to the end of the document.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench B",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.shorten-to",
+      "says": "shorten <to-do> to <length>",
+      "reader": "decided",
+      "frames": ["shorten"],
+      "leads": {"kind": "tool", "tool": "move_block", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Shorten the budget review to 45 minutes.", "Shorten the grant report to 45 minutes."],
+      "traps": [
+        {"said": "Don't shorten the budget review to 45 minutes.", "kind": "negation", "instead": "model"},
+        {"said": "Can Marco shorten the budget review to 45 minutes?", "kind": "question", "instead": "model"},
+        {"said": "Shorten the budget review to one page.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN M15",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.change",
+      "says": "change <to-do> to <time>, with only a deadline (with only a block, it moves)",
+      "reader": "decided",
+      "frames": ["change"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Change the ethics form to Monday."],
+      "traps": [
+        {"said": "Don't change the ethics form to Monday.", "kind": "negation", "instead": "model"},
+        {"said": "Did Marco change the ethics form to Monday?", "kind": "question", "instead": "model"},
+        {"said": "Change the ethics form to a softer tone.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-04; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "show.on",
+      "says": "what's on <day>",
+      "reader": "decided",
+      "frames": ["show.1"],
+      "leads": {"kind": "tool", "tool": "show_day", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What's on Friday?"],
+      "traps": [
+        {"said": "Nothing is on Friday.", "kind": "negation", "instead": "model"},
+        {"said": "What's on the table?", "kind": "question", "instead": "model"},
+        {"said": "What's on Friday's menu?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench K; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "show.have",
+      "says": "what have I got on <day>",
+      "reader": "decided",
+      "frames": ["show.2"],
+      "leads": {"kind": "tool", "tool": "show_day", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What have I got on Friday?"],
+      "traps": [
+        {"said": "What has Marco got on Friday?", "kind": "question", "instead": "model"},
+        {"said": "I know what I have on Friday.", "kind": "remark", "instead": "model"},
+        {"said": "What have I got to lose?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench K; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "show.me",
+      "says": "show me <day>",
+      "reader": "decided",
+      "frames": ["show.3"],
+      "leads": {"kind": "tool", "tool": "show_day", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Show me Friday."],
+      "traps": [
+        {"said": "Don't show me Friday.", "kind": "negation", "instead": "model"},
+        {"said": "Did you show Marco Friday?", "kind": "question", "instead": "model"},
+        {"said": "Show me the Friday slides.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench K; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "show.when-free",
+      "says": "when am I free on <day>",
+      "reader": "decided",
+      "frames": ["show.4"],
+      "leads": {"kind": "tool", "tool": "show_day", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["When am I free on Friday?"],
+      "traps": [
+        {"said": "I'm not free on Friday.", "kind": "negation", "instead": "model"},
+        {"said": "When is Marco free on Friday?", "kind": "question", "instead": "model"},
+        {"said": "When am I free of this?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench K; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "show.free",
+      "says": "am I free on <day>",
+      "reader": "decided",
+      "frames": ["show.5"],
+      "leads": {"kind": "tool", "tool": "show_day", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Am I free on Friday?"],
+      "traps": [
+        {"said": "Is Marco free on Friday?", "kind": "question", "instead": "model"},
+        {"said": "I am free on Friday.", "kind": "remark", "instead": "model"},
+        {"said": "Am I free to leave?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench K; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "show.anything",
+      "says": "do I have anything on <day>",
+      "reader": "decided",
+      "frames": ["show.6"],
+      "leads": {"kind": "tool", "tool": "show_day", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Do I have anything on Friday?"],
+      "traps": [
+        {"said": "I don't have anything on Friday.", "kind": "negation", "instead": "model"},
+        {"said": "Does Marco have anything on Friday?", "kind": "question", "instead": "model"},
+        {"said": "Do I have anything to wear on Friday?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench K; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "priority.set",
+      "says": "mark <to-do> as urgent / important",
+      "reader": "decided",
+      "frames": ["priority.1"],
+      "leads": {"kind": "tool", "tool": "set_priority", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Mark the ethics form as urgent.", "Mark the grant report as urgent and important."],
+      "traps": [
+        {"said": "Don't mark the ethics form as urgent.", "kind": "negation", "instead": "model"},
+        {"said": "Mark the ethics form is important to him.", "kind": "remark", "instead": "model"},
+        {"said": "Make the ethics form slides important looking.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN M15",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "note.new",
+      "says": "make a note that <text>",
+      "reader": "decided",
+      "frames": ["note.1"],
+      "leads": {"kind": "tool", "tool": "write_note", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Note down that the freezer alarm went off.", "Make a note of the room number."],
+      "traps": [
+        {"said": "Don't make a note of the room number.", "kind": "negation", "instead": "model"},
+        {"said": "Did you note down the room number?", "kind": "question", "instead": "model"},
+        {"said": "Make a note of caution sound friendlier.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench A",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "note.read-about",
+      "says": "read me my note about <title>",
+      "reader": "decided",
+      "frames": ["readnote.1"],
+      "leads": {"kind": "tool", "tool": "read_note", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Read me my note about antibodies."],
+      "traps": [
+        {"said": "Don't read me my note about antibodies.", "kind": "negation", "instead": "model"},
+        {"said": "Marco read my note about antibodies.", "kind": "remark", "instead": "model"},
+        {"said": "Read me the note on the door.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E4; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "note.read",
+      "says": "read my <title> note",
+      "reader": "decided",
+      "frames": ["readnote.2"],
+      "leads": {"kind": "tool", "tool": "read_note", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Read my lab meeting note."],
+      "traps": [
+        {"said": "Don't read my lab meeting note.", "kind": "negation", "instead": "model"},
+        {"said": "Who read my lab meeting note?", "kind": "question", "instead": "model"},
+        {"said": "Read me the thank you note.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E4; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "note.says",
+      "says": "what does my <title> note say",
+      "reader": "decided",
+      "frames": ["readnote.3"],
+      "leads": {"kind": "tool", "tool": "read_note", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What does my antibodies note say?"],
+      "traps": [
+        {"said": "I know what my antibodies note says.", "kind": "remark", "instead": "model"},
+        {"said": "What does Marco's antibodies note say?", "kind": "question", "instead": "model"},
+        {"said": "What does the note on the fridge say?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E4; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "note.edit",
+      "says": "in my <title> note, change '…' to '…'",
+      "reader": "decided",
+      "frames": ["editnote.1"],
+      "leads": {"kind": "tool", "tool": "edit_note", "shown": "tool"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["In my Lab meeting note, change 'Bring the slides' to 'Bring the poster'."],
+      "traps": [
+        {"said": "Don't go in my Lab meeting note and change 'Bring the slides' to 'Bring the poster'.", "kind": "negation", "instead": "model"},
+        {"said": "Did you, in my Lab meeting note, change 'Bring the slides' to 'Bring the poster'?", "kind": "question", "instead": "model"},
+        {"said": "In my Lab meeting note, change the tone.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench O5",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "note.link",
+      "says": "link my <title> note to <to-do>",
+      "reader": "decided",
+      "frames": ["linknote.1"],
+      "leads": {"kind": "tool", "tool": "link_note", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Link my Lab meeting note to the ethics form.", "Link my Lab meeting note to the grant report."],
+      "traps": [
+        {"said": "Don't link my Lab meeting note to the ethics form.", "kind": "negation", "instead": "model"},
+        {"said": "Did you link my Lab meeting note to the ethics form?", "kind": "question", "instead": "model"},
+        {"said": "Link my Lab meeting note to the ethics form page.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench O6",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "note.add-about",
+      "says": "add to my note about <title>: <text>",
+      "reader": "decided",
+      "frames": ["addnote.1"],
+      "leads": {"kind": "tool", "tool": "write_note", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Add to my note about antibodies: order more."],
+      "traps": [
+        {"said": "Don't add to my note about antibodies: order more.", "kind": "negation", "instead": "model"},
+        {"said": "Did you add to my note about antibodies: order more?", "kind": "question", "instead": "model"},
+        {"said": "Add a line to my note about antibodies.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN 45, M17",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "note.add-to",
+      "says": "add to my <title> note: <text>",
+      "reader": "decided",
+      "frames": ["addnote.2"],
+      "leads": {"kind": "tool", "tool": "write_note", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Add to my Lab meeting note: book the room."],
+      "traps": [
+        {"said": "Don't add to my Lab meeting note: book the room.", "kind": "negation", "instead": "model"},
+        {"said": "Who added to my Lab meeting note: book the room?", "kind": "question", "instead": "model"},
+        {"said": "Add to my Lab meeting noise: book the room.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN 45, M17",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "note.add-text",
+      "says": "add <text> to my <title> note",
+      "reader": "decided",
+      "frames": ["addnote.3"],
+      "leads": {"kind": "tool", "tool": "write_note", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Add the room number to my Lab meeting note."],
+      "traps": [
+        {"said": "Don't add the room number to my Lab meeting note.", "kind": "negation", "instead": "model"},
+        {"said": "Did you add the room number to my Lab meeting note?", "kind": "question", "instead": "model"},
+        {"said": "Add milk to my shopping list note.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN 45, M17",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "app.open",
+      "says": "open <app>",
+      "reader": "decided",
+      "frames": ["open.1"],
+      "leads": {"kind": "tool", "tool": "open", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Open Zotero.", "Open Super Productivity."],
+      "traps": [
+        {"said": "Don't open Zotero.", "kind": "negation", "instead": "model"},
+        {"said": "Did you open Zotero?", "kind": "question", "instead": "model"},
+        {"said": "Open questions remain.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN M42",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "file.read",
+      "says": "read <file name>",
+      "reader": "decided",
+      "frames": ["read"],
+      "leads": {"kind": "tool", "tool": "read_file", "shown": "read"},
+      "routes": ["local", "venice"],
+      "why": "on Claude's route the model calls the file tool itself, and guarantee 2 asks before a file goes to it",
+      "examples": ["Read segment.py."],
+      "traps": [
+        {"said": "Don't read segment.py.", "kind": "negation", "instead": "model"},
+        {"said": "Did you read segment.py?", "kind": "question", "instead": "model"},
+        {"said": "Read the room.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "feature 14; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "matrix.sort",
+      "says": "how do my to-dos sort into the matrix",
+      "reader": "decided",
+      "frames": ["app.1"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["How do my to-dos sort into the matrix?"],
+      "traps": [
+        {"said": "My to-dos don't sort into the matrix.", "kind": "negation", "instead": "model"},
+        {"said": "How does Marco sort his to-dos into the matrix?", "kind": "question", "instead": "model"},
+        {"said": "How do my to-dos sort themselves out?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-05; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "matrix.show",
+      "says": "show me the matrix",
+      "reader": "decided",
+      "frames": ["app.2"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Show me the matrix."],
+      "traps": [
+        {"said": "Don't show me the matrix.", "kind": "negation", "instead": "model"},
+        {"said": "The matrix.", "kind": "remark", "instead": "model"},
+        {"said": "What is in the matrix multiplication section?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-05; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "matrix.todos",
+      "says": "show me my to-dos in the matrix",
+      "reader": "decided",
+      "frames": ["app.3"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Show me my to-dos in the matrix."],
+      "traps": [
+        {"said": "Don't show me my to-dos in the matrix.", "kind": "negation", "instead": "model"},
+        {"said": "Who can show me my to-dos in the matrix?", "kind": "question", "instead": "model"},
+        {"said": "Show me Marco's to-dos in the matrix.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-05; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "matrix.on",
+      "says": "what's on the matrix",
+      "reader": "decided",
+      "frames": ["app.4"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What's on the matrix?"],
+      "traps": [
+        {"said": "Nothing is on the matrix.", "kind": "negation", "instead": "model"},
+        {"said": "Who is on the matrix team?", "kind": "question", "instead": "model"},
+        {"said": "What's on the matrix slide?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-05; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "matrix.look",
+      "says": "how does the matrix look",
+      "reader": "decided",
+      "frames": ["app.5"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["How does the matrix look now?"],
+      "traps": [
+        {"said": "The matrix does not look right.", "kind": "negation", "instead": "model"},
+        {"said": "How does the matrix work?", "kind": "question", "instead": "model"},
+        {"said": "How does the matrix look in print?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-05; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "matrix.say",
+      "says": "what does the matrix say",
+      "reader": "decided",
+      "frames": ["app.6"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What does the matrix say?"],
+      "traps": [
+        {"said": "The matrix doesn't say.", "kind": "negation", "instead": "model"},
+        {"said": "What does Neo say in The Matrix?", "kind": "question", "instead": "model"},
+        {"said": "What does the matrix say about Marco?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-05; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "matrix.each",
+      "says": "how many to-dos in each quadrant",
+      "reader": "decided",
+      "frames": ["app.7"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["How many to-dos are in each quadrant?"],
+      "traps": [
+        {"said": "There are not many to-dos in each quadrant.", "kind": "negation", "instead": "model"},
+        {"said": "How many cells are in each quadrant?", "kind": "question", "instead": "model"},
+        {"said": "How many to-dos are in each chapter?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "the owner, 2026-12-05; test/checks.test.mjs",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "app.inbox",
+      "says": "what's in my inbox",
+      "reader": "decided",
+      "frames": ["app.8", "app.9"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What's in my inbox?", "Show me my inbox."],
+      "traps": [
+        {"said": "What is not in my inbox?", "kind": "negation", "instead": "model"},
+        {"said": "Is there anything in my email inbox?", "kind": "question", "instead": "model"},
+        {"said": "What was in the inbox tray?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E3; BROKEN M41",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "app.boards",
+      "says": "what boards do I have",
+      "reader": "decided",
+      "frames": ["app.10", "app.11", "app.12", "app.13", "app.14", "app.15", "app.16"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What is on my kanban board?", "Show me my kanban board.", "Which boards do I have?", "What are my boards?", "List my boards.", "Show me what boards I have.", "Do I have any boards?"],
+      "traps": [
+        {"said": "I don't have any boards.", "kind": "negation", "instead": "model"},
+        {"said": "What time is the board meeting?", "kind": "question", "instead": "model"},
+        {"said": "Which board games do we have?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E3; BROKEN M41",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "app.tags",
+      "says": "what tags do I have",
+      "reader": "decided",
+      "frames": ["app.17", "app.18", "app.19", "app.20", "app.21", "app.22", "app.23"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What tags do I have?", "What are my tags?", "List my tags.", "Tell me which tags I use.", "Do I have any tags?", "What tags are on my tasks?", "What tags do my tasks have?"],
+      "traps": [
+        {"said": "I don't have any tags.", "kind": "negation", "instead": "model"},
+        {"said": "What tags does Marco use?", "kind": "question", "instead": "model"},
+        {"said": "What does the tag on this jacket say?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E3; BROKEN M41",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "app.projects",
+      "says": "which projects do I have",
+      "reader": "decided",
+      "frames": ["app.24", "app.25", "app.26", "app.27", "app.28"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Which projects do I have?", "What are my projects?", "List my projects.", "Tell me which projects I have.", "Do I have any projects?"],
+      "traps": [
+        {"said": "I don't have any projects.", "kind": "negation", "instead": "model"},
+        {"said": "Which projects did the committee fund?", "kind": "question", "instead": "model"},
+        {"said": "How do I list my projects on a CV?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E3; BROKEN M41",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "app.project",
+      "says": "what tasks are in my <name> project",
+      "reader": "decided",
+      "frames": ["app.29"],
+      "leads": {"kind": "tool", "tool": "read_app", "shown": "read"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["What tasks are in my thesis project?"],
+      "traps": [
+        {"said": "No tasks are left in my thesis project.", "kind": "negation", "instead": "model"},
+        {"said": "What tasks did Marco do in the thesis project?", "kind": "question", "instead": "model"},
+        {"said": "What is left to say about the thesis project?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E3; BROKEN M41",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "tag.as",
+      "says": "tag <task> as <tag>",
+      "reader": "decided",
+      "frames": ["tagon.1"],
+      "leads": {"kind": "tool", "tool": "change_task", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Tag the budget review as finance."],
+      "traps": [
+        {"said": "Don't tag the budget review as finance.", "kind": "negation", "instead": "model"},
+        {"said": "Did you tag the budget review as finance?", "kind": "question", "instead": "model"},
+        {"said": "Tag along with Marco.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E6b; bench Q",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "tag.add",
+      "says": "add the tag <tag> to <task>",
+      "reader": "decided",
+      "frames": ["tagon.2"],
+      "leads": {"kind": "tool", "tool": "change_task", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Add the tag finance to the budget review."],
+      "traps": [
+        {"said": "Don't add the tag finance to the budget review.", "kind": "negation", "instead": "model"},
+        {"said": "Who added the tag finance to the budget review?", "kind": "question", "instead": "model"},
+        {"said": "Add the tag line to the poster.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E6b; bench Q",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "tag.off",
+      "says": "take the tag <tag> off <task>",
+      "reader": "decided",
+      "frames": ["tagoff.1"],
+      "leads": {"kind": "tool", "tool": "change_task", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Take the tag urgent off the budget review."],
+      "traps": [
+        {"said": "Don't take the tag urgent off the budget review.", "kind": "negation", "instead": "model"},
+        {"said": "Did you take the tag urgent off the budget review?", "kind": "question", "instead": "model"},
+        {"said": "Take the tag off the jacket.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E6b; bench Q",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "tag.remove",
+      "says": "remove the tag <tag> from <task>",
+      "reader": "decided",
+      "frames": ["tagoff.2"],
+      "leads": {"kind": "tool", "tool": "change_task", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Remove the tag urgent from the budget review."],
+      "traps": [
+        {"said": "Don't remove the tag urgent from the budget review.", "kind": "negation", "instead": "model"},
+        {"said": "Who removed the tag urgent from the budget review?", "kind": "question", "instead": "model"},
+        {"said": "Remove the tag from the jacket.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E6b; bench Q",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "tag.untag",
+      "says": "untag <task> as <tag>",
+      "reader": "decided",
+      "frames": ["tagoff.3"],
+      "leads": {"kind": "tool", "tool": "change_task", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Untag the budget review as urgent."],
+      "traps": [
+        {"said": "Don't untag the budget review as urgent.", "kind": "negation", "instead": "model"},
+        {"said": "Did Marco untag the budget review as urgent?", "kind": "question", "instead": "model"},
+        {"said": "Untag me from the photo.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E6b; bench Q",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "project.put",
+      "says": "put <task> in my <name> project",
+      "reader": "decided",
+      "frames": ["inproject.1"],
+      "leads": {"kind": "tool", "tool": "change_task", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Put the budget review in my reading project."],
+      "traps": [
+        {"said": "Don't put the budget review in my reading project.", "kind": "negation", "instead": "model"},
+        {"said": "Did you put the budget review in my reading project?", "kind": "question", "instead": "model"},
+        {"said": "Put the lamp in the kitchen project.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E6b; bench Q",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "project.todo",
+      "says": "add a to-do to my <name> project: <text>",
+      "reader": "decided",
+      "frames": ["projecttodo.1"],
+      "leads": {"kind": "tool", "tool": "add_to_project", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Add a to-do to my thesis project: finish the figures."],
+      "traps": [
+        {"said": "Don't add a to-do to my thesis project: finish the figures.", "kind": "negation", "instead": "model"},
+        {"said": "Did you add a to-do to my thesis project called finish the figures?", "kind": "question", "instead": "model"},
+        {"said": "Add a chapter to my thesis project.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "round 4, E6b; bench Q",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "route.which-one",
+      "says": "the first one / that one, with nothing listed",
+      "reader": "nothing",
+      "leads": {"kind": "question", "question": "Which one?", "shown": "none"},
+      "routes": ["local", "venice"],
+      "why": "on Claude's route the sentence goes to the model, as before",
+      "examples": ["Is the first one urgent?", "Move that one to Friday at 2."],
+      "traps": [
+        {"said": "The first one is not urgent.", "kind": "negation", "instead": "model"},
+        {"said": "Is the first one always the hardest?", "kind": "question", "instead": "model"},
+        {"said": "Is that one of yours?", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN M16",
+      "added": "2026-12-26"
+    }
+  ]
+}

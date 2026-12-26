@@ -606,6 +606,10 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
     'Make the budget review due on Friday.', 'Can you make the budget review due on Friday?', 'Change the budget review to Friday.']) { const d = decideAction(said, { items: OPEN, now: NOW, name: 'Jarvis', hasDue: () => true }); assert.deepEqual([d?.action, !!d?.stated], ['due', false], said); }
 }
 
+// ---- BROKEN M56 (the living table, step 2): "remind me again how …" is a question too, as "remind me how …" is (BROKEN M43)
+for (const said of ['Remind me again how this works.', 'Remind me again what the plumber said.', 'Remind me once more why we need this.', 'Can you remind me again when the seminar is?']) assert.equal(decideAction(said, { items: [], now: NOW }), null, said);
+for (const said of ['Remind me again tomorrow at 9 to call Anna.', 'Remind me at 5 to ask how it went.']) assert.equal(decideAction(said, { items: [], now: NOW })?.action, 'remind', said);
+
 // ---- BROKEN M50 (the living table, step 2, found by its traps): a sentence about a note, or a to-do for a project, is read whole.
 // "Don't link …" linked and "Don't add a to-do to my … project: …" added it, with no yes
 {
