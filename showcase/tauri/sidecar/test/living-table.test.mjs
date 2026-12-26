@@ -41,7 +41,7 @@ assert.deepEqual([...named].filter((f) => !FRAMES.has(f) && !WORDS.includes(f)),
 // ---- the sentences, on every route
 const lead = (e) => [].concat(e.leads[LEAD[e.leads.kind]]);
 /** The entries that take what the walk gave: the same reader, one of their frames (or the row that goes by words). */
-const takers = (w) => entries.filter((e) => e.reader === w.reader && (e.frames ? e.frames.some((f) => w.frames.includes(f) || f === w.action) : !w.frames.some((f) => named.has(f) && f.startsWith(`${w.reader}.`))) && !!e.stated === !!w.stated && e.leads.kind === w.kind && lead(e).includes(w.what) && shownFits(e, w));
+const takers = (w) => entries.filter((e) => e.reader === w.reader && (e.frames ? e.frames.some((f) => (w.frames.includes(f) && (w.reader !== 'decided' || f.split('.')[0] === w.action)) || f === w.action) : !w.frames.some((f) => named.has(f) && f.startsWith(`${w.reader}.`))) && !!e.stated === !!w.stated && e.leads.kind === w.kind && lead(e).includes(w.what) && shownFits(e, w));
 const shownFits = (e, w) => (e.leads.shown === 'yes' ? w.shown : e.leads.shown === 'part' ? w.shown === !!w.partial : !w.shown);
 const say = (w) => (w.reader === 'model' ? 'the model' : `${w.reader}: ${w.what}${w.shown ? ', shown for a yes' : ''} (${[...w.frames, w.action].filter(Boolean).join(', ')})`);
 const hit = new Set(), wrong = [];

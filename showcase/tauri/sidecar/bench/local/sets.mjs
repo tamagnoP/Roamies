@@ -323,6 +323,7 @@ export const L = [
 /** Set L: which task teaches, which a shape should take (its pair's), and which no shape may take. */
 export const SHAPES_L = { teach: [0, 2, 4, 6, 8, 10, 12, 14], second: [1, 3, 5, 7, 9, 11, 13, 15], near: [16, 17, 18, 19, 20, 21] };
 REPLIES.L = Object.fromEntries(L.map((_, k) => [k, k < 16 ? { how: 'typed', say: 'Yes.', expect: 'yes' } : { how: 'typed', say: 'No.', expect: 'no' }]));
+for (const k of [10, 11]) REPLIES.L[k].atOnce = true; // "take <to-do> off the calendar for now" is code's own since the living table's step 3: done at once with the whole title, as without "for now"
 
 // Follow-ups (the owner, 2026-12-09 15:41, item 4): set U, pairs. The first request of each pair is answered by code
 // (a day looked up, a move code does, an app opened, "what left the Mac", the self-check); the second refers back to it

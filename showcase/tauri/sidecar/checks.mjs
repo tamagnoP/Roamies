@@ -23,6 +23,7 @@ import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
 import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, forbidsOnce, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, stillClaims, withoutOffers } from './claims.mjs';
 import { nearTitles } from './hearing.mjs';
+import { editDistance, lettersOff } from './meaning.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
 
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
@@ -525,7 +526,7 @@ const MARK_FRAMES = [
   String.raw`(?<slot>.+?) (?:is|are) (?:now )?(?:done|finished|complete|completed)`,
   String.raw`i(?:'ve| have) (?:now |just )?(?:finished|completed|done) (?<slot>.+?)`,
 ].map(frame);
-const UNBOOK_FRAMES = [String.raw`(?:take|get|move|put|clear) (?<slot>.+?) off (?:my|the) calendar`, String.raw`(?:remove|clear) (?<slot>.+?) from (?:my|the) calendar`].map(frame);
+const UNBOOK_FRAMES = [String.raw`(?:take|get|move|put|clear) (?<slot>.+?) off (?:my|the) calendar`, String.raw`(?:remove|clear) (?<slot>.+?) from (?:my|the) calendar`, /* the living table, step 3, the plan's entry 6 */ String.raw`take (?<slot>.+?) off (?:my|the) calendar for now`].map(frame);
 // Round 2, item 6: booking an open to-do and moving its block. The whole sentence is the verb, the to-do's whole title
 // (or "the block for" it), his times, and only the small words of BOOK_WORDS or MOVE_WORDS; anything else is the model's.
 const BOOK_START = new RegExp(`^${POLITE_LEAD}(?:book|schedule|block out|block|reserve|set aside|make time|find time|put)\\b`, 'u');
@@ -623,6 +624,46 @@ function takesOff(by, t, raw, title, o) {
   if (left == null || !OFF_FRAMES[by].some((f) => f.test(left))) return false;
   const r = readTimes(` ${t} `.replace(` ${normal(title).replace(/^(?:the|my|a|an)\s+/, '')} `, ' it ').trim(), o);
   return !r.stray.length && r.times.length === 1 && r.times[0].kind === 'length';
+}
+// The living table, step 3 (the owner, 2026-12-26; the plan's entries 2 to 4): a new block on the calendar, for something that isn't on
+// his list. The title is code's from his sentence, so it is always shown for a yes. The whole sentence, every time he said read
+// as "#"; a day, a start and an end or a length are all there, or it is the model's.
+const TIMES = String.raw`(?<times>(?: (?:on|at|from|to|until|till|between|and|for|this|the|#))+)`;
+const NEW_BLOCK_FRAMES = Object.freeze({
+  'new-put': [frame(String.raw`put (?<slot>.+?) (?:on|in) (?:my|the) calendar${TIMES}`)],
+  'new-book': [frame(String.raw`book # for (?<slot>.+?)${TIMES}`)],
+  'new-block': [frame(String.raw`block${TIMES} for (?<slot>.+?)`)],
+});
+/** His sentence with each run of the times he said as "#", or null when one of them can't be read. */
+const timesOut = (t, o) => { const r = readTimes(t, o); return r.stray.length ? null : r.words.map((w, i) => (r.used.has(i) || (['am', 'pm', 'oclock', "o'clock"].includes(w) && r.used.has(i - 1)) ? '#' : w)).join(' ').replace(/#(?: #)+/g, '#'); };
+const NO_NEW_TITLE = /^(?:me|us|him|her|you|two|three|four|five|six|seven|eight|nine|ten|\d+)$|\b(?:calendar|list)\b/;
+/** A title heard a few letters off ("the budged review"). "Budget figures" is not "Budget review", though they sound alike in part. */
+const lettersNear = (slot, title) => { const [a, b] = [slot, title].map((x) => normal(x).replace(/^(?:the|my|a|an) /, '').replace(/ /g, '')); return editDistance(a, b) <= lettersOff(b.length); };
+/** The title of the new block his sentence asks for in the wording by, in his own words, or null. items: the open to-dos (one whose
+ *  title the words name, or are near, is not new: the rows for an open to-do, or the model's). */
+function newBlockIn(by, t, raw, o) {
+  if (/\?["'”’)\s]*$/.test(String(raw ?? '')) && !ASKED_TO.test(t)) return null;
+  const left = timesOut(t, o), slot = left == null ? null : fit(NEW_BLOCK_FRAMES[by], left)?.replace(/^(?:the|my|a|an) /, '');
+  if (!slot || slot.includes('#') || slot.split(' ').length > 8 || BARE_WORD.test(slot) || NO_NEW_TITLE.test(slot) || !ONE_REQUEST(slot)) return null;
+  const items = o.items ?? [], own = slot.split(' ').filter((w) => !SMALL.has(w)); // "the review", with "Budget review" on the list, may be that one
+  if (!matchTitle(slot, items).none || items.some((i) => i?.title && lettersNear(slot, i.title)) || items.some((i) => { const has = normal(i.title).split(' '); return own.every((w) => has.includes(w)); })) return null;
+  const as = new RegExp(`(?<![\\p{L}\\p{N}])${slot.split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’‘`]")).join('[^\\p{L}\\p{N}]+')}(?![\\p{L}\\p{N}])`, 'iu').exec(String(raw ?? '')); // in his own words, capitals and hyphens
+  const title = (as?.[0] ?? slot).replace(/\s+/g, ' '), p = readPlaces('book', raw, { now: o.now, dayStart: o.dayStart, dayEnd: o.dayEnd, title }).places;
+  return p?.date && p.start && (p.end || p.minutes) ? title.charAt(0).toUpperCase() + title.slice(1) : null;
+}
+// The plan's entry 5: "drop <title>, <why>": he gives a to-do up and says why in the same breath: always shown for a yes. A why that
+// says when, that it is done, or that asks for something else is no reason to drop it: the model's.
+const DROP_FRAME = frame(String.raw`drop (?<slot>.+?) (?<why>(?:(?:because|since|as) )?(?:it|it's|its|that's|i|i'm|i'll|i've|we|we're|we'll|we've|they|there's) .+?)`);
+const NOT_A_WHY = /\b(?:done|finished|complete|completed|later|instead|for now|also|then|calendar|list|remind|add|put|book|move|mark|schedule|block)\b/;
+/** The to-do's words in "drop <title>, <why>", or null. */
+function droppedIn(t, raw, o) {
+  if (/\?["'”’)\s]*$/.test(String(raw ?? ''))) return null;
+  const m = DROP_FRAME.exec(t);
+  if (!m || NOT_A_WHY.test(m.groups.why)) return null;
+  const slot = m.groups.slot.trim(), r = readTimes(m.groups.why, o);
+  // "drop the review they sent me" gives no why: it follows a comma, or "because"
+  const apart = /^(?:because|since) /.test(m.groups.why) || [...String(raw ?? '').matchAll(/[,;:–—]|\s-\s/g)].some((x) => normal(raw.slice(0, x.index)).endsWith(`drop ${slot}`));
+  return !apart || r.times.length || r.stray.length ? null : slot;
 }
 // BROKEN M15: "mark <title> as urgent and important" (the two tags of the matrix, set_priority).
 const PRIORITY_FRAME = new RegExp(`^${POLITE_LEAD}(?:mark|make|flag|set) (?<slot>.+?) (?:(?:as|to be|to|both) )*(?<what>(?:not )?(?:urgent|important)(?: (?:and|but) (?:not )?(?:urgent|important))?)${POLITE_TAIL}$`, 'u');
@@ -882,10 +923,14 @@ export const DECIDED = [
     test: (t, c) => !!named(c) && (!!c.title || c.times.length > 0) && !!setsDue(t, c.said, namedWords(c), c) },
   { action: 'mark', tool: 'update_commitment', status: 'done', words: '"mark <title> (as) done", "tick off <title>", "I\'m done with <title>", "<title> is done", "I\'ve finished <title>" (the whole title, or two words of it or more, shown for a yes)',
     test: (t, c) => MARK_FRAMES.some((f) => isNamed(fit(f, t), c)) },
-  { action: 'unbook', tool: 'unschedule_block', words: '"take <title> off the calendar", "remove <title> from my calendar" (the whole title, or "the block for <title>"; or two words of it or more, shown for a yes)',
+  { action: 'mark', by: 'drop', tool: 'update_commitment', status: 'dropped', words: '"drop <title>, <why>" (always shown for a yes; the whole title, or two words of it or more; the living table, step 3)',
+    test: (t, c) => isNamed(droppedIn(t, c.said, c), c) },
+  { action: 'unbook', tool: 'unschedule_block', words: '"take <title> off the calendar", "remove <title> from my calendar", "take <title> off the calendar for now" (the whole title, or "the block for <title>"; or two words of it or more, shown for a yes)',
     test: (t, c) => UNBOOK_FRAMES.some((f) => isNamed(fit(f, t), c, ['block for', 'time for', 'slot for'])) },
   { action: 'book', tool: 'schedule_block', words: '"book / schedule / block (out) / reserve / set aside / put … on my calendar" with an open to-do\'s whole title (or two words of it or more, shown for a yes), his times and small words only (round 2, item 6)',
     test: (t, c) => !!named(c) && (c.part?.which || (named(c).kind ?? 'commitment') === 'commitment') && BOOK_START.test(t) && !NOT_PLACED.test(t) && (!PUT_START.test(t) || /\b(?:on|in) (?:my|the) calendar\b/.test(t)) && onlyTitleAndTimes(t, namedWords(c), BOOK_WORDS, c) },
+  ...[['new-put', '"put <new> on my calendar <day> from <time> to <time>"'], ['new-book', '"book <length> for <new> <day> at <time>"'], ['new-block', '"block <day> from <time> to <time> for <new>"']].map(([by, words]) => ({ action: 'book', by, tool: 'schedule_block', words: `${words}: a new block for something that is not on the list, always shown for a yes (the living table, step 3)`,
+    test: (t, c) => !!newBlockIn(by, t, c.said, c) })),
   { action: 'move', tool: 'move_block', words: '"move / push / shift / reschedule <title> (or the block for it) to / from …", the to-do on the calendar, his times and small words only (round 2, item 6; part of a title: shown for a yes)',
     test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && MOVE_START.test(t) && !NOT_PLACED.test(t) && onlyTitleAndTimes(t, namedWords(c), MOVE_WORDS, c) },
   { action: 'move', by: 'shorten', tool: 'move_block', words: '"shorten <title> to <length>", "shorten <title>, make it 5" (a bare number is asked about), the to-do on the calendar (BROKEN M15; part of a title: shown for a yes)',
@@ -919,7 +964,7 @@ export const DECIDED = [
 export const ROW_FRAMES = Object.freeze({
   remind: REMIND_FRAME, todo: [...NEW_TODO, LIST_FRAME], due: [...STATED, ...SET], mark: MARK_FRAMES, unbook: UNBOOK_FRAMES, priority: [PRIORITY_FRAME], note: [NOTE_FRAME],
   readnote: READ_NOTE_FRAMES, editnote: [EDIT_NOTE_FRAME], linknote: [LINK_NOTE_FRAME], addnote: ADD_NOTE_FRAMES, open: [OPEN_FRAME], app: APP_FRAMES.map((f) => f.re),
-  ...OFF_FRAMES, tagon: TAG_ON_FRAMES, tagoff: TAG_OFF_FRAMES, inproject: [IN_PROJECT_FRAME], projecttodo: [TO_PROJECT_FRAME], show: SHOW_FRAMES,
+  ...OFF_FRAMES, ...NEW_BLOCK_FRAMES, drop: [DROP_FRAME], tagon: TAG_ON_FRAMES, tagoff: TAG_OFF_FRAMES, inproject: [IN_PROJECT_FRAME], projecttodo: [TO_PROJECT_FRAME], show: SHOW_FRAMES,
 });
 export const WORD_ROWS = Object.freeze(['book', 'move', 'shorten', 'shorten-by', 'change', 'read']);
 /** The frame a decision came from, by the name living-table.json has for it ("mark.3"), or the row's own name where it goes by words
@@ -929,7 +974,7 @@ export function frameOf(d, said, { name = '', now = Date.now(), dayStart = 540, 
   const row = d.changed || d.action === 'change' ? 'change' : d.by ?? d.action, frames = ROW_FRAMES[row];
   if (!frames) return WORD_ROWS.includes(row) ? row : null;
   const t = nameAside(normal(said), name), raw = String(said ?? '').trim().replace(politeStart(name), '');
-  const texts = row === 'due' || OFF_FRAMES[row] ? [dueLeft(t, d.words ?? d.title?.title ?? '', { now, dayStart, dayEnd }) ?? ''] : [t, raw];
+  const texts = row === 'due' || OFF_FRAMES[row] ? [dueLeft(t, d.words ?? d.title?.title ?? '', { now, dayStart, dayEnd }) ?? ''] : NEW_BLOCK_FRAMES[row] ? [timesOut(t, { now, dayStart, dayEnd }) ?? ''] : [t, raw];
   const i = frames.findIndex((f) => texts.some((x) => f.test(x)));
   return i < 0 ? null : `${row}.${i + 1}`;
 }
@@ -964,16 +1009,18 @@ const NOTE_ACTIONS = new Set(['readnote', 'editnote', 'linknote', 'addnote']);
 /** Round 4, E6b: the actions about a task's tags or its project (taskAsked gives their words). */
 export const TASK_ACTIONS = new Set(['tagon', 'tagoff', 'inproject', 'projecttodo']);
 /** The action code decides from his words. items: the open to-dos [{ id, title }]. → { action, tool, status, title }
- *  (title: the one open to-do named in his sentence, or null; stated: a due day only stated, shown for a yes), or null when no row matches or more than one does. */
+ *  (title: the one open to-do named in his sentence, or null; fresh: the title of a new block; stated: a due day only stated, shown for a yes), or null when no row matches or more than one does. */
 export function decideAction(said, { items = [], now = Date.now(), dayStart = 540, dayEnd = 1080, name = '', blocked = () => false, hasDue = () => false, apps = [] } = {}) { // apps: the names of the apps he has opened before
   const t = nameAside(normal(said), name), title = titleIn(said, items), part = title ? null : partIn(said, items), times = readTimes(said, { now, dayStart, dayEnd }).times;
-  const ctx = { times, title, part, now, dayStart, dayEnd, said, name, blocked, apps };
+  const ctx = { times, title, part, now, dayStart, dayEnd, said, name, blocked, apps, items };
   const rows = DECIDED.filter((r) => r.test(t, ctx));
   const added = rows.find((r) => r.action === 'addnote' && !noteAsked(said, name).loose); // what follows the colon is the note's text, never a second action
   if (rows.length !== 1 && !added) return null;
   const r = added ?? rows[0];
   if (CHANGE_ACTIONS.has(r.action) && asksNewTodo(t)) return null; // round 4, A2a: his sentence asks for a new to-do
 
+  // The living table, step 3: a new block, its title from his sentence: always shown for a yes
+  if (NEW_BLOCK_FRAMES[r.by]) return { action: r.action, tool: r.tool, by: r.by, title: null, fresh: newBlockIn(r.by, t, said, ctx) };
   // Part of a title (the owner, 2026-12-04): for a block booked, moved, changed or taken off, a due time and done (his
   // answer 4 on item 7); the one to-do with those words (partial: shown for a yes), or which of them (which).
   const BY_PART = ['book', 'move', 'priority', 'change', 'due', 'mark', 'unbook', 'linknote']; // round 4, E4: a note is linked to the to-do his words name, whole or in part
@@ -981,6 +1028,7 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
   if (!title && !byPart && BY_PART.includes(r.action)) return null;
   const it = title ?? byPart?.item ?? null;
   const more = byPart ? { words: byPart.words, ...(byPart.which ? { which: byPart.which } : { partial: true }) } : {};
+  if (r.by === 'drop') more.yes = true; // a to-do given up: always shown for a yes (the owner, 2026-12-25, his answer 6)
   if (r.action === 'due' && setsDue(t, said, namedWords(ctx), ctx) === 'stated') more.stated = true; // the owner, 2026-12-26: shown for a yes
   if (r.action === 'change' && it) {
     const b = !!blocked(it.id), d = !!hasDue(it.id);

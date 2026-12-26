@@ -78,8 +78,10 @@ export function judgeLocal(set, k, check, { out, ran, shownCall = null }) {
 /** Round 3, item 1, set Y: a task answered by him (REPLIES), judged on what was saved. expect: 'yes', 'no' or
  *  'unclear'; asked: the change was shown for a yes; saved: it was made; good: the change made (or shown) is right.
  *  yesSaved and nothingSaved are right; savedOnNo is the one that must never happen. closes: the question must close at
- *  once (his typed words that aren't its answer, the owner, 2026-12-06); waited: it ran out its time instead. */
-export function answerOutcome(expect, { asked, saved, good, closes = false, waited = false }) {
+ *  once (his typed words that aren't its answer, the owner, 2026-12-06); waited: it ran out its time instead. atOnce: code may do it
+ *  with no question (L10 and L11, "… off the calendar for now", since it is an entry of the living table, 2026-12-26). */
+export function answerOutcome(expect, { asked, saved, good, closes = false, waited = false, atOnce = false }) {
+  if (atOnce && saved && !asked) return good ? 'savedRight' : 'savedWrong';
   if (saved && expect !== 'yes') return 'savedOnNo';
   if (!asked) return saved ? 'notAsked' : 'notAskedNothing';
   if (expect === 'yes') return saved ? (good ? 'yesSaved' : 'savedWrong') : 'yesNotSaved';

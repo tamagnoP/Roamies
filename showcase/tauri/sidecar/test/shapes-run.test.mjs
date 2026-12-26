@@ -54,9 +54,9 @@ async function standIn() {
     const all = JSON.stringify(j.messages ?? []);
     if (last?.role === 'user' && Array.isArray(last.content) && last.content.some((p) => p.type === 'tool_result')) return /budget review is off the table/i.test(all) && !/"name":"update_commitment"/.test(all) ? { tools: [['update_commitment', { id: 'c_bu', status: 'dropped' }]] } : { text: 'All done.' };
     if (/the budget review is off the table/i.test(u)) return { tools: [['list_commitments', { words: 'budget review' }]] };
-    if (/put the grant figures on my calendar/i.test(u)) return { tools: [['schedule_block', { title: 'grant figures', date: 'tomorrow', start: '09:00', minutes: 60 }]] };
-    if (/block thursday from 9 to 11 for the grant narrative/i.test(u)) return { tools: [['schedule_block', { title: 'grant narrative', date: 'thursday', start: '09:00', minutes: 120 }]] };
-    if (/block thursday from 2 to 3 for the poster review/i.test(u)) return { tools: [['schedule_block', { title: 'poster review', date: 'thursday', start: '14:00', minutes: 60 }]] };
+    if (/pencil in the grant figures/i.test(u)) return { tools: [['schedule_block', { title: 'grant figures', date: 'tomorrow', start: '09:00', minutes: 60 }]] };
+    if (/keep thursday from 9 to 11 for the grant narrative/i.test(u)) return { tools: [['schedule_block', { title: 'grant narrative', date: 'thursday', start: '09:00', minutes: 120 }]] };
+    if (/keep thursday from 2 to 3 for the poster review/i.test(u)) return { tools: [['schedule_block', { title: 'poster review', date: 'thursday', start: '14:00', minutes: 60 }]] };
     return { text: 'Noted.' };
   };
   const server = http.createServer((req, res) => {
@@ -146,17 +146,19 @@ try {
   await started(log, tell); beat(); timer = setInterval(beat, 1000);
   await log.settled();
 
+  // The wordings are ones code doesn't take by itself: "put … on my calendar", "block … for" and "drop …, it is …" are entries of the
+  // living table since its step 3 (2026-12-26), so they teach no shape any more.
   // ---- Claude's route: his yes to Claude's change, then to keeping its shape ("ask", the default)
-  let from = await typed('Put the grant figures on my calendar tomorrow from 9 to 10.');
+  let from = await typed('Pencil in the grant figures for tomorrow from 9 to 10.');
   await answering(from, () => 'yes', () => shapes().shapes.length === 1, 20_000);
-  assert.ok(asks(from).some((q) => q.placeholder.split('\n')[0] === 'Shall I take "put the … on my calendar …" as booking a block from now on?'), 'offered with the plan\'s bubble');
+  assert.ok(asks(from).some((q) => q.placeholder.split('\n')[0] === 'Shall I take "pencil in the … …" as booking a block from now on?'), 'offered with the plan\'s bubble');
   await log.has(/ shape_asked \{"tool":"schedule_block","yes":true\}/); await log.has(/ shape_learned \{"tool":"schedule_block"\}/);
   assert.doesNotMatch(fs.readFileSync(shapesFile, 'utf8'), /grant|figures|tomorrow|\b9\b|\b10\b/i, 'the frame only');
   await log.settled();
 
   // ---- a sentence that fits: code, shown for his yes, no request, no ledger line
   const n1 = anthropic.bodies.length, l1 = await ledger();
-  from = await typed('Put the conference poster on my calendar on Monday from 2 to 3.');
+  from = await typed('Pencil in the conference poster for Monday from 2 to 3.');
   await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
   assert.match(asks(from)[0].placeholder, /^Book "conference poster" (?:today|tomorrow|on Monday \d+ \w+) from 14:00 to 15:00\?/, 'always shown for his yes');
   await answering(from, () => 'yes', () => mem().commitments.some((c) => /conference poster/i.test(c.text)), 10_000);
@@ -166,24 +168,24 @@ try {
   assert.deepEqual([shapes().shapes[0].yes, shapes().shapes[0].used], [1, 1], 'his yes, counted');
 
   // ---- two noes forget it, in one line
-  from = await typed('Put the seminar slides on my calendar on Friday from 2 to 3.');
+  from = await typed('Pencil in the seminar slides for Friday from 2 to 3.');
   await answering(from, () => 'no', () => /Nothing was changed\./.test(said(from)), 10_000);
   assert.equal(shapes().shapes[0].no, 1); await log.settled();
-  from = await typed('Put the reading group on my calendar on Friday from 4 to 5.');
-  await answering(from, () => 'no', () => /You've said no to "put the … on my calendar …" twice, so I won't take it that way again\./.test(said(from)), 10_000);
+  from = await typed('Pencil in the reading group for Friday from 4 to 5.');
+  await answering(from, () => 'no', () => /You've said no to "pencil in the … …" twice, so I won't take it that way again\./.test(said(from)), 10_000);
   assert.deepEqual(shapes().shapes, [], 'forgotten'); await log.has(/ shape_forgotten \{"tool":"schedule_block","by":"noes"\}/);
   assert.equal(anthropic.bodies.length, n1, 'neither reached Claude'); await log.settled();
 
   // ---- "quiet": kept without asking; Forget in Mission Control writes only shapes.json
   await setLearn('quiet');
-  from = await typed('Block Thursday from 9 to 11 for the grant narrative.');
+  from = await typed('Keep Thursday from 9 to 11 for the grant narrative.');
   await answering(from, () => 'yes', () => shapes().shapes.length === 1, 20_000);
   await log.settled();
   assert.ok(!asks(from).some((q) => /^Shall I take/.test(q.placeholder ?? '')), 'not asked');
   const id = shapes().shapes[0].id, stateBefore = fs.readFileSync(path.join(dir, 'state.json'), 'utf8'), n2 = anthropic.bodies.length, l2 = await ledger();
   tell({ type: 'mission_open', page: 'settings', tab: 'keys' });
   await waitFor(() => out.some((o) => o.type === 'mission' && JSON.stringify(o).includes('Your sentence shapes · 1')), 5000, 'listed in Settings → Keys and wordings');
-  assert.ok(out.some((o) => o.type === 'mission' && JSON.stringify(o).includes('block [when] for the …')), 'shown with "…" and "[when]"');
+  assert.ok(out.some((o) => o.type === 'mission' && JSON.stringify(o).includes('keep [when] for the …')), 'shown with "…" and "[when]"');
   tell({ type: 'mission_act', act: 'shape_forget', id }); await log.settled();
   assert.equal(shapes().shapes.length, 1, 'not without the page\'s confirmation');
   tell({ type: 'mission_act', act: 'shape_forget', id, confirmed: true });
@@ -193,12 +195,12 @@ try {
   tell({ type: 'mission_close', why: 'test' }); await log.settled();
 
   // ---- "off": a sentence that fits goes to the model (the mutation check)
-  from = await typed('Block Thursday from 2 to 3 for the poster review.');
+  from = await typed('Keep Thursday from 2 to 3 for the poster review.');
   await answering(from, () => 'yes', () => shapes().shapes.length === 1, 20_000);
   await log.settled();
   await setLearn('off');
   const n3 = anthropic.bodies.length;
-  from = await typed('Block Friday from 9 to 10 for the lab safety course.');
+  from = await typed('Keep Friday from 9 to 10 for the lab safety course.');
   await waitFor(() => anthropic.bodies.length > n3, 10_000, 'the model asked');
   await answering(from, () => 'no', () => /Noted\.|Nothing was changed\./.test(said(from)), 10_000);
   await log.settled();
@@ -214,12 +216,12 @@ try {
   from = await typed('use the local model');
   await waitFor(() => /Switched to (?:the model at 127\.0\.0\.1:\d+|[\w.-]+) on this Mac\./.test(said(from)), 5000, 'the local model chosen');
   local.answers.push({ calls: [['update_commitment', { todo: 'Ethics form', status: 'dropped' }]] });
-  from = await typed('Drop the ethics form, it is off the table.');
+  from = await typed('Bin the ethics form, it is off the table.');
   await answering(from, () => 'yes', () => mem().commitments.find((c) => c.id === 'c_et')?.status === 'dropped', 20_000);
   await waitFor(() => shapes().shapes.filter((s) => s.tool === 'update_commitment').length === 2, 8000, 'learned on the local route');
   await log.settled();
   const r1 = local.requests.length;
-  from = await typed('Drop the lab inventory, it is off the table.');
+  from = await typed('Bin the lab inventory, it is off the table.');
   await answering(from, () => 'yes', () => mem().commitments.find((c) => c.id === 'c_lab')?.status === 'dropped', 15_000);
   assert.ok(asks(from).some((q) => /^Mark "Lab inventory" as dropped\?/.test(q.placeholder ?? '')), 'shown for his yes (a question left from before may come first)');
   await log.settled();

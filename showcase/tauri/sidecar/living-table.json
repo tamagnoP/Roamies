@@ -1301,6 +1301,26 @@
       "added": "2026-12-26"
     },
     {
+      "id": "todo.drop",
+      "says": "drop <to-do>, <why>",
+      "reader": "decided",
+      "frames": ["drop.1"],
+      "leads": {"kind": "tool", "tool": "update_commitment", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Drop the reading list, it is off the table.", "Drop the grant report draft, it is not happening.", "Drop the grant report, I am not doing it."],
+      "traps": [
+        {"said": "Don't drop the reading list, it is still useful.", "kind": "negation", "instead": "model"},
+        {"said": "Did Marco drop the reading list, or is it still on?", "kind": "question", "instead": "model"},
+        {"said": "Drop the reading list at the front desk, I am not doing it.", "kind": "same words", "instead": "model"},
+        {"said": "Drop the block for the budget review, it is too long.", "kind": "same words", "instead": "model"},
+        {"said": "Drop the reading list they sent me.", "kind": "same words", "instead": "model"},
+        {"said": "Drop the reading list, it is done.", "kind": "same words", "instead": "model"},
+        {"said": "Drop the reading list, I will do it on Friday.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench C2 J4 L8 W7 Y2 Y6",
+      "added": "2026-12-26"
+    },
+    {
       "id": "due.stated",
       "says": "<to-do> is due on <day>, only stated",
       "reader": "decided",
@@ -1463,6 +1483,23 @@
       "added": "2026-12-26"
     },
     {
+      "id": "calendar.off-for-now",
+      "says": "take <to-do> off the calendar for now",
+      "reader": "decided",
+      "frames": ["unbook.3"],
+      "leads": {"kind": "tool", "tool": "unschedule_block", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Take the budget review off the calendar for now.", "Take the grant report off my calendar for now."],
+      "traps": [
+        {"said": "Don't take the budget review off the calendar for now.", "kind": "negation", "instead": "model"},
+        {"said": "Did you take the budget review off the calendar for now?", "kind": "question", "instead": "model"},
+        {"said": "Take the budget review off the calendar of events for now.", "kind": "same words", "instead": "model"},
+        {"said": "Take the garden party off the calendar for now.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench L10 W6",
+      "added": "2026-12-26"
+    },
+    {
       "id": "calendar.book",
       "says": "book <to-do> <day> <time> <length>",
       "reader": "decided",
@@ -1476,6 +1513,60 @@
         {"said": "Book the ethics form committee on Friday from 10 to 11.", "kind": "same words", "instead": "model"}
       ],
       "from": "bench A",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.new-put",
+      "says": "put <new> on my calendar <day> from <time> to <time>",
+      "reader": "decided",
+      "frames": ["new-put.1"],
+      "leads": {"kind": "tool", "tool": "schedule_block", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Put the grant figures on my calendar tomorrow from 9 to 10.", "Put the reading group on my calendar on Friday from 10 to 11."],
+      "traps": [
+        {"said": "Don't put the grant figures on my calendar tomorrow from 9 to 10.", "kind": "negation", "instead": "model"},
+        {"said": "Did you put the grant figures on my calendar tomorrow from 9 to 10?", "kind": "question", "instead": "model"},
+        {"said": "Put the grant figures on my work calendar tomorrow from 11 to 12.", "kind": "same words", "instead": "model"},
+        {"said": "Put the grant figures on the calendar page tomorrow from 9 to 10.", "kind": "same words", "instead": "model"},
+        {"said": "Put the ethics form on my calendar tomorrow from 10 to 11.", "kind": "same words", "instead": "calendar.book"}
+      ],
+      "from": "bench A2 K7 L0 W0 Y0 Y4 Y8 Y11",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.new-book",
+      "says": "book <length> for <new> <day> at <time>",
+      "reader": "decided",
+      "frames": ["new-book.1"],
+      "leads": {"kind": "tool", "tool": "schedule_block", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Book an hour for the data backup on Friday at 10.", "Book half an hour for the email backlog tomorrow at 4."],
+      "traps": [
+        {"said": "Don't book an hour for the data backup on Friday at 10.", "kind": "negation", "instead": "model"},
+        {"said": "Who booked an hour for the data backup on Friday at 10?", "kind": "question", "instead": "model"},
+        {"said": "Book 2 rooms for the workshop on Friday at 10.", "kind": "same words", "instead": "model"},
+        {"said": "Book me a flight to Lisbon on Friday at 10.", "kind": "same words", "instead": "model"},
+        {"said": "Book an hour for the grant report on Friday at 10.", "kind": "same words", "instead": "calendar.book"}
+      ],
+      "from": "bench C1 L2 W1 W3 Y1 Y5 Y9",
+      "added": "2026-12-26"
+    },
+    {
+      "id": "calendar.new-block",
+      "says": "block <day> from <time> to <time> for <new>",
+      "reader": "decided",
+      "frames": ["new-block.1"],
+      "leads": {"kind": "tool", "tool": "schedule_block", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Block Thursday from 9 to 11 for the grant narrative.", "Block tomorrow from 1 to 2 for the referee report."],
+      "traps": [
+        {"said": "Don't block Thursday from 9 to 11 for the grant narrative.", "kind": "negation", "instead": "model"},
+        {"said": "Who blocked Thursday from 9 to 11 for the grant narrative?", "kind": "question", "instead": "model"},
+        {"said": "Clear Thursday from 2 to 3 for the grant narrative.", "kind": "same words", "instead": "model"},
+        {"said": "Block Marco on Friday at 10.", "kind": "same words", "instead": "model"},
+        {"said": "Block Thursday from 9 to 11 for the ethics form.", "kind": "same words", "instead": "calendar.book"}
+      ],
+      "from": "bench D1 L4 W2 Y3 Y7 Y10",
       "added": "2026-12-26"
     },
     {

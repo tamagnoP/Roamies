@@ -97,7 +97,7 @@ fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ calendar: { star
 const memFile = P.memoryFile;
 const t0 = new Date(clock.now()); const dayAfter = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + 2).getTime();
 const C = (id, text, more = {}) => ({ id, text, due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment', ...more });
-fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [C('k3f9', 'Budget review', { due: dayAfter }), C('p2x7', 'Grant report draft'), C('t5', 'Thesis chapter 2'), C('t6', 'Thesis chapter 3'), C('e1', 'Ethics form')] }));
+fs.writeFileSync(memFile, JSON.stringify({ version: 1, facts: [], commitments: [C('k3f9', 'Budget review', { due: dayAfter }), C('p2x7', 'Grant report draft'), C('t5', 'Thesis chapter 2'), C('t6', 'Thesis chapter 3'), C('e1', 'Ethics form'), C('r2', 'Reading list')] }));
 { const lab = path.join(P.root, 'vault', 'Notes', 'Lab meeting.md'); fs.mkdirSync(path.dirname(lab), { recursive: true }); fs.writeFileSync(lab, '# Lab meeting\n\nBring the slides.\n'); }
 fs.writeFileSync(P.appFile, JSON.stringify({ model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, replies: 'text' }));
 
@@ -130,7 +130,7 @@ try {
 
   const { entries } = JSON.parse(fs.readFileSync(new URL('../living-table.json', import.meta.url), 'utf8'));
   // the entry of each reader, in an order in which none spoils the next
-  const PICKED = ['first.mission-open', 'first.company-on', 'first.company-off', 'first.thanks', 'first.no', 'phrase.waiting', 'phrase.left', 'meaning.mission-open', 'field.due', 'piece.row', 'which.same-words', 'which.block-or-deadline', 'due.stated', 'mark.mark', 'note.link', 'project.todo', 'todo.new', 'remind.me', 'show.on', 'app.open', 'pi.ask', 'lift.lift', 'done.mark'];
+  const PICKED = ['first.mission-open', 'first.company-on', 'first.company-off', 'first.thanks', 'first.no', 'phrase.waiting', 'phrase.left', 'meaning.mission-open', 'field.due', 'piece.row', 'which.same-words', 'which.block-or-deadline', 'due.stated', 'mark.mark', 'note.link', 'project.todo', 'todo.new', 'remind.me', 'show.on', 'app.open', 'pi.ask', 'lift.lift', 'done.mark', 'calendar.new-put', 'calendar.new-book', 'calendar.new-block', 'todo.drop', 'calendar.off-for-now'];
   const seen = new Set();
   /** Types a sentence, answers each question it brings with a no, and gives whether it made a request (hoped for: waited for). */
   const asksClaude = async (text, hoped) => {

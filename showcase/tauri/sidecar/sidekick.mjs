@@ -2611,7 +2611,8 @@ function codeRunner(text, { onRun = () => {}, items: given = null, choose = null
   const planOf = async (day) => { const d = dayFrom(day, Date.now()); if (!d) return []; const t0 = d.getTime(); return Object.entries(b).filter(([, x]) => x && x.start >= t0 && x.start < t0 + 864e5).map(([id, x]) => ({ todo: id, title: open.find((o) => o.id === id)?.text ?? '', start: x.start, minutes: x.minutes })); };
   const dueOf = async (id) => { const x = open.find((o) => o.id === id); return typeof x?.due === 'number' ? { ms: x.due, dayOnly: false } : null; };
   const real = (name) => { const t = tools.find((x) => x.name === name); return t ? { execute: (a, ctx) => { onRun({ name, args: a }); return t.execute(a, { ...ctx, seePrivate: true, heard: text }); } } : null; };
-  const blockLine = (name) => async (a) => { const r = String(await real(name).execute(a, {}) ?? ''); return { text: r, say: r.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim() }; };
+  // BROKEN M59: the calendar's line for him (onSay), as on the local and Venice routes, never its text for the model ("…, and on the to-do list as c12")
+  const blockLine = (name) => async (a) => { let said = ''; const r = String(await real(name).execute(a, { onSay: (l) => { said = String(l ?? ''); } }) ?? ''); return { text: r, say: said || r.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim() }; };
   const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf, blockOf: async (id) => b[id] ?? null, choose, noteThere: (t, o) => notes.there(t, { ...o, seePrivate: true }) }); // nothing of it reaches Claude
   return { run, items, open, hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null) };
 }

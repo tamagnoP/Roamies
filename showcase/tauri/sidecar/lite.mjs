@@ -366,7 +366,7 @@ const NO_TODO_NEEDED = ['show', 'open', 'app', 'readnote', 'editnote', 'addnote'
  *  title is in his sentence (a change to a to-do is decided only then), the app as he named it, and the model's text
  *  (a reminder's, a new to-do's, a note's). */
 function decidedCall(d, name, a) {
-  const todo = d.title?.title ?? a.todo ?? a.text ?? '';
+  const todo = d.title?.title ?? d.fresh ?? a.todo ?? a.text ?? '';
   switch (d.tool) {
     case 'remember_commitment': return { text: a.text ?? a.content ?? a.todo ?? '' };
     case 'update_commitment': return { todo, ...(d.status ? { status: d.status } : {}), ...(d.words ? { titleWords: d.words } : {}) };
@@ -428,9 +428,9 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   // The owner, 2026-12-04: which to-do, for part of a title more than one has; the block or the deadline, for a to-do
   // with both (asked with buttons before this on the app's paths; here, a line).
   if (d0?.which || (d0?.action === 'change' && d0.both)) { calls.push({ name: d0.tool ?? 'move_block', args: {}, ok: false, by: 'code', asked: true }); return done('ask', d0.which ? 'Which to-do do you mean? Nothing was changed.' : `${BLOCK_OR_DEADLINE} Nothing was changed.`); }
-  if (!(d0 && BY_CODE_ALONE.includes(d0.action) && (NO_TODO_NEEDED.includes(d0.action) ? true : !!d0.title))) return null;
+  if (!(d0 && BY_CODE_ALONE.includes(d0.action) && (NO_TODO_NEEDED.includes(d0.action) || d0.fresh ? true : !!d0.title))) return null;
   // Part of a title: shown first for a yes, always (the owner, 2026-12-04); with no way to ask, not code's.
-  const forYes = !!(d0.partial || d0.stated); // the owner, 2026-12-26: a due day only stated, too
+  const forYes = !!(d0.partial || d0.stated || d0.fresh || d0.yes); // the owner, 2026-12-26: a due day only stated, too; a new block whose title code took from his sentence, and a to-do dropped
   if (forYes && !confirm) return null;
   const added = d0.action === 'addnote' ? { title: d0.note, content: d0.text, append: true, near: true, ...(d0.loose ? { only: true } : {}) } : null; // BROKEN 45 and M17: his words for the title and the text, always shown for a yes
   if (added && !confirm) return null;

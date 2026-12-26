@@ -303,8 +303,9 @@ grants across rebuilds, so it needs neither.
 - **A change a model chose is shown for a yes.** On both routes, a change to a to-do or the calendar that a model
   chose, not code, is first shown as code's question (the to-do's title, the action and the times as code placed
   them) and saved only after his yes; a no, or no answer, saves nothing. What code decided from his words is saved
-  at once, except a due day he only states ("… is due on Friday", with no "now", "instead" or "from now on") and a
-  to-do he names by part of its title: those are shown for a yes too.
+  at once, except four things that are shown for a yes too: a due day he only states ("… is due on Friday", with no
+  "now", "instead" or "from now on"), a to-do he names by part of its title, a new block on the calendar whose title
+  code took from his sentence, and a to-do dropped.
 - **The local model first** (the owner, 2026-12-02). Every change to how requests are understood, routed or
   answered is designed and measured on the local route first, then on Claude's, on the one bench
   (`bench/both.mjs`). The aim is to bring the local model as close to Claude as it can get, since the owner may be

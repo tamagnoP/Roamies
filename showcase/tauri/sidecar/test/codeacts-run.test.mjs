@@ -240,6 +240,30 @@ try {
     await waitFor(() => blocks().c_bu.minutes === was.minutes - 15, 10_000, 'a quarter of an hour less');
     assert.equal(blocks().c_bu.start, was.start, 'the same start'); assert.equal(asks(from).length, 0, 'no question'); }
   await log.settled();
+  // the living table, step 3 (the owner, 2026-12-26): a new block whose title code took from his sentence, and a to-do dropped: shown
+  // for a yes; nothing without it; no request to Claude for either
+  from = await typed('Put the grant figures on my calendar tomorrow from 9 to 10.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the new block, shown');
+  assert.match(asks(from)[0].placeholder, /^Book "Grant figures" tomorrow from 09:00 to 10:00\?/);
+  tell({ type: 'answer', id: asks(from)[0].id, text: 'no' });
+  await waitFor(() => said(from).some((t) => /^Nothing was changed/.test(t)), 10_000, 'nothing saved');
+  assert.ok(!mem().commitments.some((c) => /grant figures/i.test(c.text)), 'no block and no to-do');
+  await log.settled();
+  from = await typed('Put the grant figures on my calendar tomorrow from 9 to 10.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'shown again');
+  tell({ type: 'answer', id: asks(from)[0].id, text: 'yes' });
+  await waitFor(() => mem().commitments.some((c) => c.text === 'Grant figures'), 10_000, 'saved after his yes');
+  await waitFor(() => said(from).some((t) => /^"Grant figures" is on the calendar/.test(t)), 10_000, 'code\'s line');
+  assert.ok(!said(from).some((t) => t.includes(mem().commitments.find((c) => c.text === 'Grant figures').id)), `BROKEN M59: no to-do's code is heard: ${said(from).join(' | ')}`);
+  await log.settled();
+  from = await typed('Drop the grant figures, it is off the table.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the drop, shown');
+  assert.match(asks(from)[0].placeholder, /^Mark "Grant figures" as dropped\?/);
+  assert.equal(mem().commitments.find((c) => c.text === 'Grant figures').status, 'open', 'not before his yes');
+  tell({ type: 'answer', id: asks(from)[0].id, text: 'yes' });
+  await waitFor(() => mem().commitments.find((c) => c.text === 'Grant figures').status === 'dropped', 10_000, 'dropped');
+  assert.equal(anthropic.bodies.length, n2, 'no request');
+  assert.doesNotMatch(await log.settled(), /grant figures|off the table/i, 'no words in the log');
   from = await typed('Shorten the budget review block, make it 5.');
   await waitFor(() => asks(from).some((m) => /^At 5, or for 5 minutes\?/.test(m.placeholder ?? '')), 8000, 'the bare-number question');
   await typed('for 5 minutes');

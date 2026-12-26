@@ -8,7 +8,7 @@
 //     asked in (bench/score.mjs twoScores), and how many of them are right. What code answers says nothing about a model. It is kept in
 //     state.json (models.ratings, under the model's key: e4b, e2b, or a model written out in full by its repository,
 //     revision and hash), never in the settings files.
-//   - Gemma 4 E4B's own score ships with the app (GEMMA), from our bench of 2026-12-26 (48 of 49, the same in four runs).
+//   - Gemma 4 E4B's own score ships with the app (GEMMA), from our bench of 2026-12-26 (26 of 27).
 //   - A model written out in full (local.start.model) is not used until it is rated: no request, private or not,
 //     goes to it (heldLine).
 import { runLocal } from './bench/localrun.mjs';
@@ -17,11 +17,11 @@ import { saidAlone, SMALL_WORDS } from './phrases.mjs';
 import { modelOf } from './localserver.mjs';
 
 export const RATE_SETS = Object.freeze(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'N', 'Y', 'W']);
-/** The tasks of those sets a model is asked in; code answers the other 38. */
-export const RATE_TASKS = 49;
+/** The tasks of those sets a model is asked in; code answers the other 60 (22 of them since the living table's step 3). */
+export const RATE_TASKS = 27;
 export const RATE_PHRASES = Object.freeze(['rate the local model']);
 /** Gemma 4 E4B's score, as our bench measured it (2026-12-26, sets A to H, N, Y and W, the model's tasks; the same in four runs). */
-export const GEMMA = Object.freeze({ key: 'e4b', label: 'Gemma 4 E4B', right: 48, of: RATE_TASKS, at: '2026-12-26' });
+export const GEMMA = Object.freeze({ key: 'e4b', label: 'Gemma 4 E4B', right: 26, of: RATE_TASKS, at: '2026-12-26' });
 export const MAX_RATINGS = 20;
 
 /** "rate the local model", said alone. */

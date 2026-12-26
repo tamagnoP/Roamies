@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CLAIM_CHANGE, CLAIM_REMARK, ONE_AT_A_TIME, asksLocalChange, createRequestCheck } from '../checks.mjs';
-import { LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, actionCall, createLiteRunner, dayReply, liteBody, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
+import { codeRequest, LITE_NAMES, LITE_TOOLS, WRITTEN_CALL, actionCall, createLiteRunner, dayReply, liteBody, liteRequest, liteState, liteSystem, warmBody, writtenCall } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -565,6 +565,16 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual(await go('Shorten the budget review by 15 minutes.'), { by: 'code', reply: 'ok move_block', ran: [['move_block', { todo: 'k3f9', minutes: 45 }]], shown: [] });
   for (const words of ['Take 15 minutes off the budget review.', 'Cut the budget review short by a quarter of an hour.', 'Knock 15 minutes off the budget review.', 'The budget review doesn\'t need that long, knock 15 minutes off it.']) assert.deepEqual(await go(words), { by: 'code', reply: 'ok move_block', ran: [['move_block', { todo: 'k3f9', minutes: 45 }]], shown: [] }, words); // step 3
   for (const words of ['Knock an hour off the budget review.', 'Shorten the budget review by an hour.', 'Shorten the budget review by two hours.']) assert.deepEqual(await go(words), { by: 'ask', reply: 'For how long? Nothing was changed.', ran: [], shown: [] }, words);
+  // step 3 (the owner, 2026-12-26): a new block whose title code took from his sentence, and a to-do dropped: always shown for a yes,
+  // saved after it, and nothing saved without; "for now" as without it
+  const NEW = 'Put the grant figures on my calendar tomorrow from 9 to 10.', BOOKED = 'Book "Grant figures" tomorrow from 09:00 to 10:00?', DROP = 'Drop the budget review, it moved to next term.';
+  assert.deepEqual(await go(NEW, { yes: true }), { by: 'code', reply: 'ok schedule_block', ran: [['schedule_block', { title: 'Grant figures', date: 'tomorrow', start: '09:00', end: '10:00' }]], shown: [BOOKED] });
+  for (const [yes, by] of [[false, 'declined'], [null, 'unanswered']]) { assert.deepEqual(await go(NEW, { yes }), { by, reply: 'Nothing was changed.', ran: [], shown: [BOOKED] }); assert.deepEqual(await go(DROP, { yes }), { by, reply: 'Nothing was changed.', ran: [], shown: ['Mark "Budget review" as dropped?'] }); }
+  assert.deepEqual((await go('Book an hour for the data backup on Friday at 10.', { yes: true })).ran, [['schedule_block', { title: 'Data backup', date: 'friday', start: '10:00', minutes: 60 }]]);
+  assert.deepEqual((await go('Block Thursday from 9 to 11 for the grant narrative.', { yes: true })).ran, [['schedule_block', { title: 'Grant narrative', date: 'thursday', start: '09:00', end: '11:00' }]]);
+  assert.deepEqual(await go(DROP, { yes: true }), { by: 'code', reply: '"Budget review" is dropped.', ran: [['update_commitment', { id: 'k3f9', status: 'dropped' }]], shown: ['Mark "Budget review" as dropped?'] });
+  assert.deepEqual(await go('Take the budget review off the calendar for now.'), { by: 'code', reply: 'ok unschedule_block', ran: [['unschedule_block', { todo: 'k3f9' }]], shown: [] });
+  assert.equal(await codeRequest({ said: NEW, run: async () => { throw new Error('never run'); }, now: NOW, items: TODOS, confirm: null }), null, 'no way to ask: not code\'s');
   { const r = await go('Shorten the budget review by 58 minutes.'); assert.deepEqual([r.by, r.ran, /Nothing was changed/.test(r.reply)], ['code', [], true], r.reply); }
 }
 {

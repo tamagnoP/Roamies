@@ -121,10 +121,10 @@ const shapes = { list: addShape(addShape([], put, 1, 'p1'), done, 2, 'd1'), fill
 }
 // Learning: one change the model chose, shown, his yes, it ran, and code's replay gives the same call
 {
-  const said = 'Block Thursday from 9 to 11 for the grant narrative.';
+  const said = 'Keep Thursday from 9 to 11 for the grant narrative.'; // "block … for" is code's own since the living table's step 3
   const model = (calls) => { let n = 0; return async () => (n++ ? { content: '', toolCalls: [] } : { content: '', toolCalls: calls.map(([name, a], i) => ({ id: `c${i}`, name, args: JSON.stringify(a) })) }); };
   const out = await liteRequest({ chat: model([['schedule_block', { todo: 'grant narrative' }]]), run: runner(said), name: 'Office', said, state: '', now: NOW, items: TODOS, confirm: async () => true, shapes: { ...shapes, list: [] } });
-  assert.equal(shapeWords(out.learn), 'block [when] for the …'); assert.equal(out.learn.tool, 'schedule_block');
+  assert.equal(shapeWords(out.learn), 'keep [when] for the …'); assert.equal(out.learn.tool, 'schedule_block');
   const no = await liteRequest({ chat: model([['schedule_block', { todo: 'grant narrative' }]]), run: runner(said), name: 'Office', said, state: '', now: NOW, items: TODOS, confirm: async () => false, shapes: { ...shapes, list: [] } });
   assert.equal(no.learn, undefined, 'a no: nothing learned');
   const other = await liteRequest({ chat: model([['schedule_block', { todo: 'the narrative for the grant' }]]), run: runner(said), name: 'Office', said, state: '', now: NOW, items: TODOS, confirm: async () => true, shapes: { ...shapes, list: [] } });
@@ -133,7 +133,7 @@ const shapes = { list: addShape(addShape([], put, 1, 'p1'), done, 2, 'd1'), fill
   assert.equal(quiet.learn, undefined, 'learn off (company, stood down, private, an answer): nothing');
   // the owner's answer 3 (2026-12-07): a read before the change doesn't stop it; a second change does
   const read = await liteRequest({ chat: model([['read_daily', {}], ['schedule_block', { todo: 'grant narrative' }]]), run: runner(said), name: 'Office', said, state: '', now: NOW, items: TODOS, confirm: async () => true, shapes: { ...shapes, list: [] } });
-  assert.equal(read.calls.length, 2); assert.equal(shapeWords(read.learn), 'block [when] for the …', 'a read first: still learned');
+  assert.equal(read.calls.length, 2); assert.equal(shapeWords(read.learn), 'keep [when] for the …', 'a read first: still learned');
   const two = await liteRequest({ chat: model([['schedule_block', { todo: 'grant narrative' }], ['remember_commitment', { text: 'grant narrative' }]]), run: runner(said), name: 'Office', said, state: '', now: NOW, items: TODOS, confirm: async () => true, shapes: { ...shapes, list: [] } });
   assert.equal(two.learn, undefined, 'two changes: nothing learned');
   const coded = 'I\'m done with the budget review.';
