@@ -107,5 +107,12 @@ assert.equal(await fails.ensure(), NO_START);
   await new Promise((r) => srv.close(r));
   assert.equal(await portBusy(port), false);
 }
+// BROKEN M58 (2026-12-26): the once-a-minute look throws nothing while the settings can't be used (it reached the sidecar's last net)
+{
+  let tick = null, broken = false;
+  createModelServer({ settings: () => { if (broken) throw Object.assign(new Error('broken'), { name: 'SettingsProblem' }); return settings(); }, home, spawnImpl, every: (f) => { tick = f; } });
+  broken = true;
+  assert.doesNotThrow(() => tick());
+}
 fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(tmp, { recursive: true, force: true });
 console.log('model server tests passed');

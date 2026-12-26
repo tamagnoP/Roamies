@@ -139,7 +139,8 @@ export function createModelServer({ settings, home = os.homedir(), spawnImpl = s
     return out;
   }
   every(() => {
-    const s = mine();
+    let s = null;
+    try { s = mine(); } catch { return; } // BROKEN M58: the settings can't be used just now: it is left as it is, and looked at again in a minute
     if (!child || starting || !s) return;
     if (s.start.sleepAfterMinutes > 0 && now() - lastUse > s.start.sleepAfterMinutes * 60_000) stop('idle');
   }, 60_000);
