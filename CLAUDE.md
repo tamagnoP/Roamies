@@ -218,6 +218,7 @@ Limits enforced in code stay in code. Do not replace one with an instruction in 
 | `showcase/tauri/sidecar/catalogue.mjs`, `catalogue.json` | Ours (round 2, item 2). The tool catalogue: a row per tool and per action answered by code; the use counts (`state.json` → `toolUse`), each tool's size as sent; Mission Control's Tools page. Changes nothing that is sent. |
 | `showcase/tauri/sidecar/describe.mjs` | Ours (round 2, item 3). Every tool's description, from the catalogue's full and short forms: Claude's route through `leanTools`, the local route's `LITE_TOOLS`. |
 | `showcase/tauri/sidecar/lookup.mjs` | Ours (round 2, item 3). Claude's core set (`tools.core`) and the look-up (`more_tools`, `use_tool`): the rare tools run through the same tool objects and checks; the list is fixed per conversation. |
+| `showcase/tauri/sidecar/living-table.json`, `livingtable.mjs`, `order.mjs` | Ours (the living table, step 2, 2026-12-26). The list of every wording code reads by itself, each with its examples and at least three traps; the readers stay in their own modules. `order.mjs`: the order they are asked in, typed and spoken, used by `sidekick.mjs`. `livingtable.mjs`: which entry a change shown for a yes came from, and his noes to it, counted in `state.json` (`noes`: the entry's id and two numbers, never a word of his). A frame added to a reader fails `test/living-table.test.mjs` until the list names it. |
 | `showcase/tauri/sidecar/pieces.mjs` | Ours (round 2, item 5). Code asks for a missing piece (a reminder's time, a block's day, time or length, a due day) with buttons, before any model, on both routes; the answer completes his sentence. Item 6: which to-do, for a move, a block taken off and a due day; the block or the deadline, for "change <title> to <time>" (the owner, 2026-12-04). |
 | `showcase/tauri/sidecar/modelchanges.mjs` | Ours (round 2, item 7). The rest of feature 39 on Claude's route: a change Claude chose to a to-do or the calendar gets the times his sentence holds (checks.mjs), a reminder its kind; two changes in one turn run neither; the wrapper and the request's end are in `sidekick.mjs`. |
 | `showcase/tauri/sidecar/checkin.mjs` | Ours. Feature 25: check-ins ("Is it done?") and deadlines at risk: when, the answers, what each does. |
@@ -302,7 +303,8 @@ grants across rebuilds, so it needs neither.
 - **A change a model chose is shown for a yes.** On both routes, a change to a to-do or the calendar that a model
   chose, not code, is first shown as code's question (the to-do's title, the action and the times as code placed
   them) and saved only after his yes; a no, or no answer, saves nothing. What code decided from his words is saved
-  at once.
+  at once, except a due day he only states ("… is due on Friday", with no "now", "instead" or "from now on") and a
+  to-do he names by part of its title: those are shown for a yes too.
 - **The local model first** (the owner, 2026-12-02). Every change to how requests are understood, routed or
   answered is designed and measured on the local route first, then on Claude's, on the one bench
   (`bench/both.mjs`). The aim is to bring the local model as close to Claude as it can get, since the owner may be

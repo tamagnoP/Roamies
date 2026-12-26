@@ -1,6 +1,6 @@
 # The living table, step 2: the list, its test, the two scores, the count of noes, and M38
 
-2026-12-26, branch `mini`. Status: **built**, waiting for the owner's review. Before it: `living-table-1.md` (accepted). The plan and his
+2026-12-26, branch `mini`. Status: **accepted** (the owner, 2026-12-26), with his answers in section 9. Before it: `living-table-1.md` (accepted). The plan and his
 answers: `living-table.md`.
 
 | | Before (`3916ae2`) | After (`4b91455`) |
@@ -147,6 +147,9 @@ the plan's example. **First run:**
 - **On the `f29d9a5` side the trap sets will show wrong changes.** That is the code from before step 1.
 
 ## 9. Questions
+
+**His answers (2026-12-26):** 1: yes, and the table of files too. 2: M54 stays as it is. 3: yes, M57 is fixed in step 3. 4: Mission
+Control, later; the activity log is enough for now.
 
 1. **The rule in `CLAUDE.md`** no longer says all of it. May I change it? I have left that file alone, so its table of files doesn't name the
    new ones (`living-table.json`, `livingtable.mjs`, `order.mjs`) either.
