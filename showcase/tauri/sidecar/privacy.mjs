@@ -66,7 +66,7 @@ export const listedTodos = (tools = [], reply = '') => tools.some((t) => TODO_LI
 export const privateAfter = (n) => (n > 0 ? `${n === 1 ? 'There is 1 private to-do or reminder' : `There are ${n} private to-dos or reminders`}; only the local model can show ${n === 1 ? 'it' : 'them'}.` : '');
 
 // Lifting the mark: said by the owner, matched by code, then a yes in a bubble.
-const LIFT = [
+export const LIFT = [
   /^(?:please )?(?:lift|remove|take off|drop) the private mark (?:from|on|off) (.+)$/,
   /^(?:please )?make (.+?) (?:not private|public|visible to claude)$/,
   /^(.+?) (?:is|isn t|isnt) (?:no longer private|not private any ?more|not private)$/,

@@ -26,7 +26,7 @@ const LEAD = /^(?:(?:and|so|then|ok|okay|hey|um|uh|well|oh|sir|jarvis)\s+)+/;
 const TAIL = /(?:\s+(?:please|sir|jarvis|then|now|again|thanks|thank you))+$/;
 /** The questions, over his words with each to-do as "x" (several: "x"). field: due, overdue, urgent, important,
  *  both (urgent and important), booked, done; ask: yes (a yes or no) or when. */
-const FRAMES = [
+export const FRAMES = [
   [new RegExp(`^(?:is|are) x (?:still )?due${WINDOW}$`), 'due', 'yes'],
   [/^(?:when (?:is|are)|whens) x due$/, 'due', 'when'],
   [/^(?:when (?:is|s)|whens|what (?:is|s)|whats) the (?:deadline|due date) (?:for|of|on) x$/, 'due', 'when'],

@@ -19,7 +19,7 @@ const IT = new Set(['it', 'that', 'that one']);
 // The owner's second queue, item 5 (39a): the verbs by meaning, from meanings.json's classes (markOff: tick, check,
 // cross, strike; doneWords: done, finished, complete, completed); the title in the slot stays exact.
 const OFF = VERB_CLASSES.markOff.join('|'), DONE = VERB_CLASSES.doneWords.join('|'), HAVE_DONE = VERB_CLASSES.doneWords.filter((w) => w !== 'complete').join('|');
-const FRAMES = [
+export const FRAMES = [
   new RegExp(`^(?:${OFF}) (?<it>it|that) off$`),
   new RegExp(`^(?:${OFF}) off (?<slot>.+)$`),
   new RegExp(`^(?:${OFF}) (?<slot>.+) off$`),

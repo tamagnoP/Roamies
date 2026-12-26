@@ -730,13 +730,15 @@ export function appAsked(t) {
 // Round 4, E4 (the owner, 2026-12-14): his sentence names a note of his vault and what to do with it — read it,
 // change a piece of it he quotes, or link it to a to-do. Decided here, so the three work on every route; the words
 // are his own, and nothing is guessed when a frame doesn't fit.
+// BROKEN M50 (the living table, step 2): each is the whole sentence, with only polite words or the persona's name around it. Found
+// anywhere in it, "Don't link my … note to …" linked it and "Marco read my note about …" read it out.
 const READ_NOTE_FRAMES = [
-  /\b(?:read|read me|read out|show me|open|bring up)\s+(?:me\s+)?(?:my|the)\s+note\s+(?:about|on|called|titled|named|for)\s+(.+?)\s*$/,
-  /\b(?:read|read me|read out|show me|open|bring up)\s+(?:me\s+)?(?:my|the)\s+(.+?)\s+note\s*$/,
-  /\bwhat(?:'s| is| does| do)?\s+(?:in\s+)?(?:my|the)\s+(.+?)\s+note(?:\s+say)?\s*$/,
-];
-const EDIT_NOTE_FRAME = /\bin\s+(?:my|the)\s+(.+?)\s+note[,:]?\s+(?:please\s+)?(?:change|replace)\s+['"‘“](.+?)['"’”]\s+(?:to|with)\s+['"‘“](.+?)['"’”]\s*[.!?]?\s*$/i;
-const LINK_NOTE_FRAME = /\blink\s+(?:my|the)\s+(.+?)\s+note\s+to\s+(?:my|the)\s+(.+?)\s*$/;
+  String.raw`(?:read me|read out|read|show me|open|bring up)(?: me)? (?:my|the) note (?:about|on|called|titled|named|for) (?<slot>.+?)`,
+  String.raw`(?:read me|read out|read|show me|open|bring up)(?: me)? (?:my|the) (?<slot>.+?) note`,
+  String.raw`(?:tell me )?(?:what's|whats|what is|what does|what do) (?:in )?(?:my|the) (?<slot>.+?) note(?: say)?`,
+].map(frame);
+const EDIT_NOTE_FRAME = /^in\s+(?:my|the)\s+(.+?)\s+note[,:]?\s+(?:please\s+)?(?:change|replace)\s+['"‘“](.+?)['"’”]\s+(?:to|with)\s+['"‘“](.+?)['"’”]\s*(?:,?\s*please)?\s*[.!?]?\s*$/i;
+const LINK_NOTE_FRAME = frame(String.raw`link (?:my|the) (?<slot>.+?) note to (?:my |the )?(?<to>.+?)`);
 // BROKEN 45 and M17 (replies step 3): "add to my <title> note: <text>", "add to my note about <title>: <text>", "add <text> to
 // my <title> note", in his own words and capitals. Nothing vague ("add a line to my … note") and never the day's note.
 const ADD_TO = String.raw`(?:add|append|write|put)`, INTO = String.raw`(?:to|into|in|onto|on)`;
@@ -767,17 +769,17 @@ export function noteAsked(said, name = '') {
   const added = noteAddedTo(said, name);
   if (added) return added;
   const raw = String(said ?? '').trim().replace(/[.!?]+$/, '');
-  const t = normal(said);
+  const t = nameAside(normal(said), name);
   if (!NOTE_WORD.test(t) || /\bnotes\b/.test(t)) return null;
   if (notARead(said, 'notes')) return null; // round 4, E6c: someone else read it, or the word is a tone (BROKEN 3 and 34)
-  const e = EDIT_NOTE_FRAME.exec(String(said ?? '').trim());
+  const e = EDIT_NOTE_FRAME.exec(String(said ?? '').trim().replace(politeStart(name), ''));
   if (e) return { what: 'editnote', note: e[1].trim(), find: e[2].trim(), replace: e[3].trim() };
   const l = LINK_NOTE_FRAME.exec(t);
-  if (l) return { what: 'linknote', note: hisWords(raw, l[1].trim()) };
+  if (l) return { what: 'linknote', note: hisWords(raw, l.groups.slot.trim()), to: l.groups.to.trim() };
   for (const f of READ_NOTE_FRAMES) {
     const m = f.exec(t);
     if (!m) continue;
-    const note = m[1].replace(/^(?:the|my|a|an)\s+/, '').trim();
+    const note = m.groups.slot.replace(/^(?:the|my|a|an)\s+/, '').trim();
     if (!note || /\b(?:to ?do|todo|task|calendar|day|list)\b/.test(note)) return null;
     return { what: 'readnote', note: hisWords(raw, note) };
   }
@@ -796,16 +798,17 @@ const TAG_OFF_FRAMES = [
   /^(?:please\s+)?untag\s+(?:my\s+|the\s+)?(.+?)\s+(?:as|from)\s+(.+?)$/,
 ];
 const IN_PROJECT_FRAME = /^(?:please\s+)?(?:put|move|file)\s+(?:my\s+|the\s+)?(.+?)\s+(?:in|into|in to|to|under)\s+(?:my|the)\s+(.+?)\s+project$/;
-/** "Add a to-do to my thesis project: finish the figures" — his own words after the colon (or "saying", "called"). */
-export const TO_PROJECT_FRAME = /\b(?:add|put|make|create|new)\s+(?:a\s+|an\s+|another\s+)?(?:to[- ]?do|todo|task)\s+(?:to|in|into|under)\s+(?:my|the)\s+(.+?)\s+project\s*[:,-]?\s*(?:called|saying|that says)?\s*[:,-]?\s+(.+?)\s*[.!]?$/i;
+/** BROKEN M50: the whole sentence (the polite words before it taken off by the caller: toProject). "Add a to-do to my thesis project: finish the figures" — his own words after the colon (or "saying", "called"). */
+export const TO_PROJECT_FRAME = /^(?:add|put|make|create|new)\s+(?:a\s+|an\s+|another\s+)?(?:to[- ]?do|todo|task)\s+(?:to|in|into|under)\s+(?:my|the)\s+(.+?)\s+project\s*[:,-]?\s*(?:called|saying|that says)?\s*[:,-]?\s+(.+?)\s*[.!]?$/i;
 const tidy = (s) => String(s ?? '').replace(/^[\s:,-]+|[\s,;:.!?-]+$/g, '').replace(/^(?:the|my|a|an)\s+/, '').trim();
 const sane = (s) => !!s && s.length <= 120 && !/\b(?:and then|also|after that)\b/.test(s);
+const toProject = (said, name = '') => TO_PROJECT_FRAME.exec(String(said ?? '').trim().replace(politeStart(name), ''));
 /** What his sentence asks of a task's tags or its project: { what: 'tagon' | 'tagoff' | 'inproject' |
  *  'projecttodo', tag?, project?, todo?, text? }, in his own words and capitals, or null. */
-export function taskAsked(said) {
+export function taskAsked(said, name = '') {
   const raw = String(said ?? '').trim();
   const t = normal(said).replace(/[\s.!?]+$/, '');
-  const made = TO_PROJECT_FRAME.exec(raw);
+  const made = toProject(raw, name);
   if (made && sane(tidy(made[1])) && sane(tidy(made[2]))) return { what: 'projecttodo', project: tidy(made[1]), text: tidy(made[2]).replace(/^./, (c) => c.toUpperCase()) };
   for (const f of TAG_ON_FRAMES) {
     const m = f.exec(t);
@@ -827,11 +830,11 @@ export function taskAsked(said) {
 }
 /** "Mark <title> as done" and the like are not a tag: the done words decide those (DECIDED's mark row). */
 const DONE_AS = /\b(?:done|finished|complete|completed|dealt with|sorted)\b/;
-const asksTag = (t, said, what) => { const a = taskAsked(said); return a?.what === what && !(what === 'tagon' && DONE_AS.test(normal(a.tag))); };
+const asksTag = (t, said, what, name = '') => { const a = taskAsked(said, name); return a?.what === what && !(what === 'tagon' && DONE_AS.test(normal(a.tag))); };
 
 export const DECIDED = [
   { action: 'remind', tool: 'remember_commitment', words: '"remind me …" (the whole sentence)', test: (t) => !!fit(REMIND_FRAME, t) },
-  { action: 'todo', tool: 'remember_commitment', words: '"add a to-do to / for / called <text>", "new task: <text>", "to-do: <text>" (BROKEN M40), "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => !TO_PROJECT_FRAME.test(String(c.said ?? '')) && (ONE_REQUEST(newTodoIn(c.said, c.name)) || (!named(c) && ONE_REQUEST(listTodo(t, c)))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes; round 4, E6b: a to-do for a project is that row's
+  { action: 'todo', tool: 'remember_commitment', words: '"add a to-do to / for / called <text>", "new task: <text>", "to-do: <text>" (BROKEN M40), "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => !toProject(c.said, c.name) && (ONE_REQUEST(newTodoIn(c.said, c.name)) || (!named(c) && ONE_REQUEST(listTodo(t, c)))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes; round 4, E6b: a to-do for a project is that row's
   { action: 'due', tool: 'update_commitment', words: '"<title> is (now) due …", "the deadline for <title> is …", "set / push the deadline for <title> to …", "make <title> due …", "finish <title> by …": the whole sentence (the whole title, or two words of it or more, shown for a yes; BROKEN M39); one that only states the day ("<title> is due on Friday") is shown for a yes, saved at once with "now", "instead" or "from now on", or when he sets the deadline',
     test: (t, c) => !!named(c) && (!!c.title || c.times.length > 0) && !!setsDue(t, c.said, namedWords(c), c) },
   { action: 'mark', tool: 'update_commitment', status: 'done', words: '"mark <title> (as) done", "tick off <title>", "I\'m done with <title>", "<title> is done", "I\'ve finished <title>" (the whole title, or two words of it or more, shown for a yes)',
@@ -842,27 +845,36 @@ export const DECIDED = [
     test: (t, c) => !!named(c) && (c.part?.which || (named(c).kind ?? 'commitment') === 'commitment') && BOOK_START.test(t) && !NOT_PLACED.test(t) && (!PUT_START.test(t) || /\b(?:on|in) (?:my|the) calendar\b/.test(t)) && onlyTitleAndTimes(t, namedWords(c), BOOK_WORDS, c) },
   { action: 'move', tool: 'move_block', words: '"move / push / shift / reschedule <title> (or the block for it) to / from …", the to-do on the calendar, his times and small words only (round 2, item 6; part of a title: shown for a yes)',
     test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && MOVE_START.test(t) && !NOT_PLACED.test(t) && onlyTitleAndTimes(t, namedWords(c), MOVE_WORDS, c) },
-  { action: 'move', tool: 'move_block', words: '"shorten <title> to <length>", "shorten <title>, make it 5" (a bare number is asked about), the to-do on the calendar (BROKEN M15; part of a title: shown for a yes)',
+  { action: 'move', by: 'shorten', tool: 'move_block', words: '"shorten <title> to <length>", "shorten <title>, make it 5" (a bare number is asked about), the to-do on the calendar (BROKEN M15; part of a title: shown for a yes)',
     test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && !NOT_PLACED.test(t.replace(/\bactually\b/, '')) && shortens(t, namedWords(c), c) },
   { action: 'priority', tool: 'set_priority', words: '"mark / make / set <title> (as) urgent", "important", "not urgent", or both (the whole title, or two words of it or more, shown for a yes; BROKEN M15)',
     test: (t, c) => (named(c)?.kind ?? 'commitment') === 'commitment' && isNamed(priorityAsked(t)?.slot, c) },
   { action: 'change', tool: null, words: '"change / update <title> to <time>", his times and small words only: a move when the to-do has only a block, a due time when it has only that, asked when it has both (the owner, 2026-12-04)',
     test: (t, c) => !!named(c) && CHANGE_START.test(t) && /\bto\b/.test(t) && !NOT_PLACED.test(t) && onlyTitleAndTimes(t, namedWords(c), CHANGE_WORDS, c) },
   { action: 'note', tool: 'write_note', words: '"note down / make a note / jot down <text>" (the whole sentence, one request)', test: (t) => ONE_REQUEST(fit(NOTE_FRAME, t)) },
-  { action: 'readnote', tool: 'read_note', words: '"read me my note about <title>", "read my <title> note", "what does my <title> note say" (round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'readnote' },
-  { action: 'editnote', tool: 'edit_note', words: '"in my <title> note, change \'<text>\' to \'<text>\'" — his own quoted words, shown before anything is saved (round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'editnote' },
-  { action: 'linknote', tool: 'link_note', words: '"link my <title> note to <the to-do>" (the to-do\'s whole title, or two words of it or more, shown for a yes; round 4, E4)', test: (t, c) => noteAsked(c.said)?.what === 'linknote' },
+  { action: 'readnote', tool: 'read_note', words: '"read me my note about <title>", "read my <title> note", "what does my <title> note say" (round 4, E4)', test: (t, c) => noteAsked(c.said, c.name)?.what === 'readnote' },
+  { action: 'editnote', tool: 'edit_note', words: '"in my <title> note, change \'<text>\' to \'<text>\'" — his own quoted words, shown before anything is saved (round 4, E4)', test: (t, c) => noteAsked(c.said, c.name)?.what === 'editnote' },
+  { action: 'linknote', tool: 'link_note', words: '"link my <title> note to <the to-do>" (the to-do\'s whole title, or two words of it or more, shown for a yes; round 4, E4)', test: (t, c) => { const n = noteAsked(c.said, c.name); return n?.what === 'linknote' && isNamed(n.to, c); } },
   { action: 'addnote', tool: 'write_note', words: '"add to my <title> note: <text>", "add <text> to my <title> note" (always shown for a yes first; BROKEN 45 and M17)', test: (t, c) => noteAsked(c.said, c.name)?.what === 'addnote' },
   { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one word, or in two or three written as a name or known to code (BROKEN M42)', test: (t, c) => !!openAsked(t, c.said, c.apps) },
   { action: 'read', tool: 'read_file', words: '"read <file name>": the whole sentence, a name with an extension ("segment.py", "segment dot py") or "the <name> file" (feature 14)', test: (t, c) => !!fileAsked(c.said, c.name) },
   { action: 'app', tool: 'read_app', words: '"what is in my inbox", "which projects do I have", "what tasks are in my thesis project", "what tags do I use", "what is on my kanban board" (the whole sentence; round 4, E3)', test: (t) => !!appAsked(t) },
   // Round 4, E6b: the tags and the project of a task in Super Productivity, for a task he names himself.
-  { action: 'tagon', tool: 'change_task', words: '"tag <task> as <tag>", "tag <task> with <tag>", "add the tag <tag> to <task>" (the whole sentence; the tag must already be in the app)', test: (t, c) => asksTag(t, c.said, 'tagon') },
-  { action: 'tagoff', tool: 'change_task', words: '"take the tag <tag> off <task>", "remove the tag <tag> from <task>", "untag <task> as <tag>" (the tag stays in the app; only this task loses it)', test: (t, c) => asksTag(t, c.said, 'tagoff') },
-  { action: 'inproject', tool: 'change_task', words: '"put <task> in my <name> project", "move <task> to my <name> project" (the project must already be in the app: Ladoa makes none)', test: (t, c) => asksTag(t, c.said, 'inproject') },
-  { action: 'projecttodo', tool: 'add_to_project', words: '"add a to-do to my <name> project: <text>" (the project must already be in the app)', test: (t, c) => asksTag(t, c.said, 'projecttodo') },
+  { action: 'tagon', tool: 'change_task', words: '"tag <task> as <tag>", "tag <task> with <tag>", "add the tag <tag> to <task>" (the whole sentence; the tag must already be in the app)', test: (t, c) => asksTag(t, c.said, 'tagon', c.name) },
+  { action: 'tagoff', tool: 'change_task', words: '"take the tag <tag> off <task>", "remove the tag <tag> from <task>", "untag <task> as <tag>" (the tag stays in the app; only this task loses it)', test: (t, c) => asksTag(t, c.said, 'tagoff', c.name) },
+  { action: 'inproject', tool: 'change_task', words: '"put <task> in my <name> project", "move <task> to my <name> project" (the project must already be in the app: Ladoa makes none)', test: (t, c) => asksTag(t, c.said, 'inproject', c.name) },
+  { action: 'projecttodo', tool: 'add_to_project', words: '"add a to-do to my <name> project: <text>" (the project must already be in the app)', test: (t, c) => asksTag(t, c.said, 'projecttodo', c.name) },
   { action: 'show', tool: 'show_day', words: '"what\'s on <day>", "what have I got on <day>", "show me <day>" (the whole sentence, a day and nothing else)', test: (t, c) => { const d = fit(SHOW_FRAMES, t); return !!d && isDay(d, c); } },
 ];
+/** The living table, step 2: the frames of each row, by the name living-table.json has for them ("mark.3" is the third of mark's).
+ *  A frame added here fails test/living-table.test.mjs until an entry names it. The rows that go by a list of words, with no
+ *  frame, count as one (WORD_ROWS). */
+export const ROW_FRAMES = Object.freeze({
+  remind: REMIND_FRAME, todo: [...NEW_TODO, LIST_FRAME], due: [...STATED, ...SET], mark: MARK_FRAMES, unbook: UNBOOK_FRAMES, priority: [PRIORITY_FRAME], note: [NOTE_FRAME],
+  readnote: READ_NOTE_FRAMES, editnote: [EDIT_NOTE_FRAME], linknote: [LINK_NOTE_FRAME], addnote: ADD_NOTE_FRAMES, open: [OPEN_FRAME], app: APP_FRAMES.map((f) => f.re),
+  tagon: TAG_ON_FRAMES, tagoff: TAG_OFF_FRAMES, inproject: [IN_PROJECT_FRAME], projecttodo: [TO_PROJECT_FRAME], show: SHOW_FRAMES,
+});
+export const WORD_ROWS = Object.freeze(['book', 'move', 'shorten', 'change', 'read']);
 /** The words of a slot as he said them (his capitals), or the slot. */
 function hisWords(said, slot) {
   const toks = String(said ?? '').split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, '')).filter(Boolean), want = slot.split(' ');
@@ -919,7 +931,7 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
     return { ...as, title: it, ...more, changed: true };
   }
   if (r.action === 'change') return { action: 'change', tool: null, title: null, ...more };
-  return { action: r.action, tool: r.tool, ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'priority' ? (({ urgent, important }) => ({ urgent, important }))(priorityAsked(t)) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}), ...(NOTE_ACTIONS.has(r.action) ? noteAsked(said, name) : {}), ...(TASK_ACTIONS.has(r.action) ? taskAsked(said) : {}) };
+  return { action: r.action, tool: r.tool, ...(r.by ? { by: r.by } : {}), ...(r.status ? { status: r.status } : {}), title: it, ...more, ...(r.action === 'app' ? appAsked(t) : {}), ...(r.action === 'priority' ? (({ urgent, important }) => ({ urgent, important }))(priorityAsked(t)) : {}), ...(r.action === 'open' ? { app: hisWords(said, fit(OPEN_FRAME, t)) } : {}), ...(r.action === 'read' ? { file: fileAsked(said, name) } : {}), ...(NOTE_ACTIONS.has(r.action) ? noteAsked(said, name) : {}), ...(TASK_ACTIONS.has(r.action) ? taskAsked(said, name) : {}) };
 }
 const POLITE = /^(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|and)\s+)*$/;
 const BEFORE_TIME = new Set(['at', 'on', 'by', 'this', 'for', 'around', 'about', 'due']);

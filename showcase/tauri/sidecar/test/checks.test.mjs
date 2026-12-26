@@ -606,6 +606,25 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
     'Make the budget review due on Friday.', 'Can you make the budget review due on Friday?', 'Change the budget review to Friday.']) { const d = decideAction(said, { items: OPEN, now: NOW, name: 'Jarvis', hasDue: () => true }); assert.deepEqual([d?.action, !!d?.stated], ['due', false], said); }
 }
 
+// ---- BROKEN M50 (the living table, step 2, found by its traps): a sentence about a note, or a to-do for a project, is read whole.
+// "Don't link …" linked and "Don't add a to-do to my … project: …" added it, with no yes
+{
+  const OPEN = [{ id: 'k3f9', title: 'Budget review' }, { id: 'p2x7', title: 'Grant report draft' }, { id: 'e1', title: 'Ethics form' }];
+  const D = (s) => decideAction(s, { items: OPEN, now: NOW, name: 'Jarvis' });
+  for (const said of ['Don\'t link my Lab meeting note to the ethics form.', 'Did you link my Lab meeting note to the ethics form?', 'Marco can link my Lab meeting note to the ethics form.', 'Link my Lab meeting note to the ethics form page.', 'Never link the Lab meeting note to the grant report.',
+    'Don\'t add a to-do to my thesis project: finish the figures.', 'Did you add a to-do to my thesis project called finish the figures?', 'I will add a task to my thesis project: finish the figures.',
+    'Don\'t read me my note about antibodies.', 'Marco read my note about antibodies.', 'Who read my lab meeting note?', 'Don\'t read my lab meeting note.', 'I know what my antibodies note says.', 'Guess what my antibodies note.',
+    'Did you, in my Lab meeting note, change \'Bring the slides\' to \'Bring the poster\'?', 'Don\'t, in my Lab meeting note, change \'a\' to \'b\'.']) assert.equal(D(said), null, said);
+  for (const [said, action, what] of [['Link my Lab meeting note to the ethics form.', 'linknote', 'e1'], ['Jarvis, please link my Lab meeting note to the grant report.', 'linknote', 'p2x7'], ['Can you link the Lab meeting note to my ethics form, please?', 'linknote', 'e1'],
+    ['Add a to-do to my thesis project: finish the figures.', 'projecttodo', 'thesis'], ['Jarvis, could you add a task to the thesis project called finish the figures', 'projecttodo', 'thesis'], ['New to-do in my thesis project: finish the figures', 'projecttodo', 'thesis'],
+    ['Read me my note about antibodies.', 'readnote', 'antibodies'], ['Can you read out my Lab meeting note, please?', 'readnote', 'Lab meeting'], ['Jarvis, what does my antibodies note say?', 'readnote', 'antibodies'], ['Tell me what my antibodies note says.', null], ['What\'s in my antibodies note?', 'readnote', 'antibodies'],
+    ['Jarvis, in my Lab meeting note, change \'a\' to \'b\'.', 'editnote', 'Lab meeting'], ['Please, in the Lab meeting note replace "a" with "b"', 'editnote', 'Lab meeting']]) {
+    const d = D(said);
+    assert.equal(d?.action ?? null, action, said);
+    if (action) assert.equal(action === 'linknote' ? d.title.id : action === 'projecttodo' ? d.project : d.note, what, said);
+  }
+}
+
 // ---- BROKEN M40 (the living table, step 1): "task" or "to do" at the start of a remark makes no to-do
 {
   const OPEN = [{ id: 'k3f9', title: 'Budget review' }], o = { items: OPEN, now: NOW, name: 'Jarvis' };
@@ -670,7 +689,7 @@ console.log('checks tests passed');
   assert.deepEqual(noteAsked('Read me my note about the confocal booking.'), { what: 'readnote', note: 'confocal booking' });
   assert.deepEqual(noteAsked('What does my Lab meeting note say?'), { what: 'readnote', note: 'Lab meeting' });
   assert.deepEqual(noteAsked("In my Lab meeting note, change 'Bring the slides' to 'Bring the poster'."), { what: 'editnote', note: 'Lab meeting', find: 'Bring the slides', replace: 'Bring the poster' });
-  assert.deepEqual(noteAsked('Link my Lab meeting note to the thesis chapter.'), { what: 'linknote', note: 'Lab meeting' });
+  assert.deepEqual(noteAsked('Link my Lab meeting note to the thesis chapter.'), { what: 'linknote', note: 'Lab meeting', to: 'thesis chapter' });
   // Nothing is decided for a search, a remark, or a sentence about anything but one note of his.
   for (const said of ['Search my notes for the seminar room.', 'What do my notes say about the antibody dilution?', 'My notes are a mess at the moment.', 'I took notes on the confocal booking yesterday.', 'Show me my to-dos.', 'Read me the Budget review note I never wrote', 'Change my note', 'Link my note']) {
     const r = noteAsked(said);

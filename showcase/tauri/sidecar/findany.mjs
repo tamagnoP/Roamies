@@ -53,9 +53,9 @@ const ASKING = ['can you', 'could you', 'would you', 'will you', 'can you please
 // The owner's second queue, item 5 (39a): the verbs by meaning, from meanings.json's classes (putWords, putWordsPast,
 // findWords); the name in the slot is as he said it, and never goes to a model.
 const PUT = VERB_CLASSES.putWords.join('|'), PUT_PAST = VERB_CLASSES.putWordsPast.join('|'), FIND_VERBS = VERB_CLASSES.findWords.join('|');
-const WHERE = new RegExp(`^(?:where(?:'s| is| are| was| were)|where did i (?:${PUT})|where have i (?:${PUT_PAST})|where can i (?:${FIND_VERBS})|where do i (?:keep|have|store)) (.+)$`);
-const FIND = new RegExp(`^(?:${FIND_VERBS}) (?:me )?(.+)$`);
-const WHICH = /^(?:in )?(?:which|what) (?:folder|directory) (?:is|are|was|has|holds|contains|did i (?:put|save)) (.+?)(?: (?:in|kept in|saved in|stored in))?$/;
+export const WHERE = new RegExp(`^(?:where(?:'s| is| are| was| were)|where did i (?:${PUT})|where have i (?:${PUT_PAST})|where can i (?:${FIND_VERBS})|where do i (?:keep|have|store)) (.+)$`);
+export const FIND = new RegExp(`^(?:${FIND_VERBS}) (?:me )?(.+)$`);
+export const WHICH = /^(?:in )?(?:which|what) (?:folder|directory) (?:is|are|was|has|holds|contains|did i (?:put|save)) (.+?)(?: (?:in|kept in|saved in|stored in))?$/;
 // BROKEN M47: a type word in front of a thing ("the file cabinet", "the photo booth") names the thing; "which folder is best for …",
 // with no "in" at its end, asks for advice.
 const A_THING = /\b(?:files?|photos?|pictures?|images?|videos?|documents?|recordings?|archives?) (?:cabinet|album|frame|booth|shop|store|studio|drawer|tray|projector|shredder)s?$/;
