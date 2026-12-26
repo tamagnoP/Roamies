@@ -14,7 +14,8 @@
 # The key is read from the Keychain through the installed app's helper (secret-get venice), never printed or written;
 # the list of models is read once per run, then only POST /api/v1/chat/completions to api.venice.ai. Each commit is
 # taken into a temporary folder, removed at the end. At the end: bench/compare.mjs, task by task. A before commit
-# that lacks a file the after commit's bench imports is said, and nothing is run (bench/needs.mjs).
+# that lacks a file, or a name in a file, that the after commit's bench imports is said, with the oldest commit that can be
+# the before, and nothing is run (bench/needs.mjs).
 set -u
 # The owner, 2026-12-20: Venice runs are his, and his key is used only when he starts a run. Without his Terminal (standard
 # input and output both a terminal) this stops before anything is read; a stand-in address on loopback (VENICE_BASE) is
@@ -53,8 +54,10 @@ if [ $NEEDS -ne 0 ] && { [ $NEEDS -ne 3 ] || [ -z "$LACK" ]; }; then
   exit 2
 fi
 if [ $NEEDS -eq 3 ]; then
-  echo "before: $B has no $(echo $LACK | sed 's/ /, /g'), which $A's bench imports, so every run on that side would fail."
-  echo "Give as the before commit the one of the last Venice run on these sets. Nothing was run."
+  echo "before: $B has no $(echo "$LACK" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }'), which $A's bench imports, so every run on that side would fail."
+  CAN=$(node "$(cd "$(dirname "$0")" && pwd)/needs.mjs" --oldest "$REPO" "$B" "$A" 2>/dev/null)
+  if [ -n "$CAN" ]; then echo "The oldest commit that can be the before: $(git -C "$REPO" log -1 --format='%h (%ad, %s)' --date=short "$CAN" | cut -c1-160)"; fi
+  echo "Give as the before commit the one of the last Venice run on these sets, or a later one. Nothing was run."
   exit 2
 fi
 mkdir -p "$OUT/before" "$OUT/after"

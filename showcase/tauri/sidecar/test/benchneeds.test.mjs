@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { missing } from '../bench/needs.mjs';
+import { lacking, missing } from '../bench/needs.mjs';
 
 const SIDECAR = new URL('..', import.meta.url).pathname;
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'benchneeds-')));
@@ -45,6 +45,28 @@ try {
   fs.rmSync(path.join(s, 'bench/helper.mjs'));
   assert.deepEqual(missing(s), [], 'a file inside bench/ is the bench\'s own, copied with it, so it is not asked of the app');
 
+  // ---- the owner, 2026-12-25 (his run of 9b033d3 against f29d9a5): a file that is there and lacks a name the bench imports
+  // fails every run too ("does not provide an export named 'nameHas'"); each name is said, with its file
+  assert.deepEqual(lacking(SIDECAR), [], 'this commit has every name its own bench imports');
+  const n = path.join(dir, 'names');
+  put(n, 'bench/both.mjs', [
+    "import def, { a, b as c } from '../files.mjs';",
+    "import * as ALL from '../files.mjs';",
+    "import {",
+    "  gone, // a comment, with a comma",
+    "  a as again,",
+    "} from '../files.mjs';",
+    "export { moved as here } from '../files.mjs';",
+    "const { late, a: other } = await import('../files.mjs');",
+    "const MAYBE = await import('../files.mjs').catch(() => null);",
+    "import { inside } from './own.mjs';",
+    "import { x } from '../nofile.mjs';",
+  ].join('\n'));
+  put(n, 'bench/own.mjs', "import { through } from '../again.mjs';\nexport const inside = 1;\n");
+  put(n, 'files.mjs', 'export const a = 1;\n'); put(n, 'again.mjs', "export * from './deep.mjs';\n"); put(n, 'deep.mjs', 'export const through = 1;\n');
+  assert.deepEqual(missing(n), ['nofile.mjs']);
+  assert.deepEqual(lacking(n), ['b in files.mjs', 'default in files.mjs', 'gone in files.mjs', 'late in files.mjs', 'moved in files.mjs']);
+
   // ---- the script: a before commit without a file the bench imports is said and nothing is run
   const repo = path.join(dir, 'repo'), side = path.join(repo, 'showcase/tauri/sidecar');
   const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim();
@@ -76,6 +98,26 @@ try {
     assert.doesNotMatch(r1.out, /^(before|after) [A-Z,]+: exit/m, 'no set is run');
     assert.equal(requests, 0, 'nothing is asked of Venice');
     assert.ok(!fs.existsSync(path.join(out1, 'before')) && !fs.existsSync(path.join(out1, 'after')), 'no run folders');
+
+    // the file is there, a name it should export is not: said, with the oldest commit that can be the before, and nothing is run
+    put(side, 'files.mjs', 'export const nameOf = 1;\n'); git('add', '-A'); git('commit', '-q', '-m', 'files, no nameHas');
+    const noName = git('rev-parse', '--short', 'HEAD');
+    put(side, 'files.mjs', 'export const nameOf = 1;\nexport const nameHas = 1;\n'); git('add', '-A'); git('commit', '-q', '-m', 'files, nameHas');
+    const first = git('rev-parse', '--short', 'HEAD');
+    put(side, 'other.mjs', 'export const other = 1;\n'); git('add', '-A'); git('commit', '-q', '-m', 'something else');
+    put(side, 'bench/both.mjs', "import { onlyTheOwner } from './owneronly.mjs';\nimport { nameHas, nameOf } from '../files.mjs';\nconsole.log('TOTAL venice: {} of 0');\n"); git('add', '-A'); git('commit', '-q', '-m', 'the bench uses nameHas');
+    const uses = git('rev-parse', '--short', 'HEAD'), out6 = path.join(dir, 'out6');
+    const r6 = await run(noName, uses, out6);
+    assert.equal(r6.code, 2, r6.out);
+    assert.ok(r6.out.includes(`before: ${noName} has no nameHas in files.mjs, which ${uses}'s bench imports, so every run on that side would fail.`), r6.out);
+    assert.ok(r6.out.includes(`The oldest commit that can be the before: ${first} (`), r6.out);
+    assert.match(r6.out, /Nothing was run\./);
+    assert.doesNotMatch(r6.out, /^(before|after) [A-Z,]+: exit/m, 'no set is run');
+    assert.equal(requests, 0, 'nothing is asked of Venice');
+    assert.ok(!fs.existsSync(path.join(out6, 'before')), 'no run folders');
+    const r7 = await run(first, uses, path.join(dir, 'out7'));
+    assert.match(r7.out, /^before U: exit 0$/m, 'the commit named runs');
+    git('reset', '-q', '--hard', after);
 
     // the check itself can't run (here: no needs.mjs beside the script): said, and nothing is run — never taken as "none missing"
     const keep = fs.readFileSync(path.join(side, 'bench/needs.mjs'));
