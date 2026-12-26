@@ -13,7 +13,7 @@
 // and the placed times into the real tools' arguments, and the request loop.
 import { NEITHER_THERE } from './appread.mjs'; // BROKEN M45
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
-import { BLOCK_OR_DEADLINE, NOT_SAVED, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOT_SAVED, QUESTIONS, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { entryOf } from './livingtable.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
@@ -94,7 +94,7 @@ export function liteState({ name, now = Date.now(), facts = null }) {
  *  (the request's check); confirm({ tool, args, question }) → true (yes), false (no) or null (no answer), asked
  *  before a change is saved, when given. → { ok, text, say } (say: the line for him, for a tool that changes
  *  something), { ask } (a code-worded line), or { declined: 'no' | 'none', tool, args, question } (shown, not saved). */
-export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null, hidden = () => false, noteThere = null }) { // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
+export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null, hidden = () => false, noteThere = null, blockOf = async (id) => (await planOf('today')).find((b) => b.todo === id) ?? null }) { // blockOf(id): its block as it is now, on any day ({ minutes }) // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
   const fail = (e) => ({ ok: false, text: String(e?.message ?? e).slice(0, 600) });
   const run = async (name, args, signal) => {
     const t = tool(name);
@@ -148,7 +148,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
       p = place(name, a, { title: tw, words });
     }
     if (p.ask) return { ask: p.ask };
-    const pl = p.places ?? {};
+    let pl = p.places ?? {};
     switch (name) {
       case 'remember_commitment': {
         const kind = kindFor(said()), text = givenTitle(a.text, said(), { due: !!pl.due, kind, now: now() }), args = { text, ...(pl.due ? { due: dueArg(pl.due) } : {}), kind };
@@ -189,6 +189,13 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
           id ||= at[0].todo;
         }
         if (name === 'move_block' && !id) return noSuch(a.todo);
+        // BROKEN M38: "shorten … by 15 minutes": what is left of the block as it is; with nothing left, the length is asked
+        if (pl.less) {
+          const b = await blockOf(id), left = b ? b.minutes - pl.less : null;
+          if (!b) return fail(new Error(`${found.private ? 'That to-do' : `"${found.title}"`} has no block to move.`));
+          if (left <= 0) return { ask: `${QUESTIONS.length} ${NOT_SAVED}` };
+          pl = { ...pl, minutes: left };
+        }
         if (pl.minutes != null) { try { blockMinutes(pl.minutes); } catch (e) { return fail(e); } } // the owner, 2026-12-05: under 5 minutes refused by code, before a yes
         const args = { ...(id ? { todo: id } : { title: String(a.todo ?? '').trim() }), ...(pl.date ? { date: pl.date } : {}), ...(pl.start ? { start: pl.start } : {}), ...(pl.end ? { end: pl.end } : {}), ...(pl.minutes ? { minutes: pl.minutes } : {}) };
         return commit(name, args, found.none || found.private ? '' : found.title, async () => {

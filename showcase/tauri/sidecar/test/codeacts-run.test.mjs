@@ -235,6 +235,11 @@ try {
   await waitFor(() => said(from).some((t) => /^"Budget review" is marked urgent and important\./.test(t)), 10_000, 'both marks');
   { const l = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')).calendar.links.c_bu.local; assert.deepEqual([l.urgent, l.important], [true, true]); }
   await log.settled();
+  // BROKEN M38 (the living table, step 2): "by 15 minutes" comes off the block, at once, from its own start
+  { const was = blocks().c_bu; from = await typed('Shorten the budget review by 15 minutes.');
+    await waitFor(() => blocks().c_bu.minutes === was.minutes - 15, 10_000, 'a quarter of an hour less');
+    assert.equal(blocks().c_bu.start, was.start, 'the same start'); assert.equal(asks(from).length, 0, 'no question'); }
+  await log.settled();
   from = await typed('Shorten the budget review block, make it 5.');
   await waitFor(() => asks(from).some((m) => /^At 5, or for 5 minutes\?/.test(m.placeholder ?? '')), 8000, 'the bare-number question');
   await typed('for 5 minutes');

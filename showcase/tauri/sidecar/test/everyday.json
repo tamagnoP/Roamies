@@ -203,7 +203,7 @@
   {"said":"Make the budget review slides important looking.","from":"living table, trap"},
   {"said":"Take the budget review off the calendar of events.","from":"living table, trap"},
   {"said":"Move the budget review to the end of the document.","from":"living table, trap"},
-  {"said":"Shorten the budget review by 15 minutes.","from":"living table, trap"},
+  {"said":"Shorten the budget review by 15 minutes.","from":"living table, trap","may":"move"},
   {"said":"Shorten the budget review title.","from":"living table, trap"},
   {"said":"Shorten the budget review to one page.","from":"living table, trap"},
   {"said":"Shorten the budget review to 200 words.","from":"living table, trap"},

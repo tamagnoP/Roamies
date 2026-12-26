@@ -382,15 +382,18 @@ export const PLACES = {
   } },
   // moved: "from X to Y" is the block at X starting at Y; "to DAY at X" the new day and start; "until Y" a new end;
   // a length a new length; the *from* group is where the block is now (code checks it against the calendar).
-  move: { takes: 'from: day, clock; to: day, clock, end or length', needs: 'something new', place: (g, o) => {
+  // BROKEN M38 (the living table, step 2): "by <length>" is a difference, never the new length: what "shorten" takes off (less,
+  // worked out against the block by lite.mjs); after any other word it isn't placed.
+  move: { takes: 'from: day, clock; to: day, clock, end or length; shorten by: length', needs: 'something new', place: (g, o, said) => {
     const [was, next] = oldNew(g);
     const wd = one(was, 'day'), wc = one(was, 'clock');
     const nd = one(next, 'day'), ns = next.filter((x) => x.kind === 'clock' && !END_WORDS.has(x.before)), ne = next.filter((x) => x.kind === 'clock' && END_WORDS.has(x.before)), nl = one(next, 'length');
     const d = nd ? calendarDay(nd, o) : null, fd = wd ? calendarDay(wd, o) : null;
     const on = { ...o, laterDay: laterDay(d?.date, o.now) }, start = ns.length === 1 ? startSaid(ns[0].text, on) : null, end = ne.length === 1 ? startSaid(ne[0].text, on) : null, from = wc ? startSaid(wc.text, { ...o, laterDay: laterDay(fd?.date ?? d?.date, o.now) }) : null;
-    const places = { ...(d?.date ? { date: d.date } : {}), ...(start ? { start } : {}), ...(end && !nl ? { end } : {}), ...(nl && !end ? { minutes: nl.minutes } : {}) };
+    const by = nl?.before === 'by', less = by && !end && /\bshorten\b/.test(normal(said));
+    const places = { ...(d?.date ? { date: d.date } : {}), ...(start ? { start } : {}), ...(end && !nl ? { end } : {}), ...(nl && !end && !by ? { minutes: nl.minutes } : {}), ...(less ? { less: nl.minutes } : {}) };
     if (wd || wc) places.from = { date: fd?.date ?? d?.date ?? 'today', ...(from ? { clock: from } : {}) };
-    const used = [...(d?.date ? [nd] : []), ...(start ? ns : []), ...(places.end ? ne : []), ...(places.minutes ? [nl] : []), ...(fd?.date ? [wd] : []), ...(from ? [wc] : [])];
+    const used = [...(d?.date ? [nd] : []), ...(start ? ns : []), ...(places.end ? ne : []), ...(places.minutes || places.less ? [nl] : []), ...(fd?.date ? [wd] : []), ...(from ? [wc] : [])];
     return { places, used, ask: d?.ask ?? fd?.ask, missing: next.length ? [] : ['new'] };
   } },
   // taken off the calendar: no time.
@@ -573,7 +576,7 @@ function setsDue(t, raw, title, o) {
   return SET.some((f) => f.test(left)) ? 'set' : STATED.some((f) => f.test(left)) ? (CHANGE_WORD.test(left) ? 'set' : 'stated') : null;
 }
 // BROKEN M15 (replies step 3): "shorten <title> to <length>", "shorten <title>, make it 5": a new length (or an end, after
-// "until") for its block. "By 15 minutes" is a difference, not a length: the model's, as before.
+// "until") for its block. "By 15 minutes" is a difference, not a length: shortensBy.
 const SHORTEN_START = new RegExp(`^${POLITE_LEAD}shorten\\b`, 'u');
 const SHORTEN_WORDS = new Set(['shorten', 'block', 'for', 'to', 'until', 'till', 'make', 'it', 'just', 'actually', 'only', 'my', 'the', ...POLITE_WORDS]);
 function shortens(t, title, o) {
@@ -584,6 +587,15 @@ function shortens(t, title, o) {
   const len = r.times[0];
   if (len && !(len.kind === 'length' ? len.before !== 'by' : len.kind === 'clock' && END_WORDS.has(len.before))) return false;
   return r.words.every((w, i) => r.used.has(i) || SHORTEN_WORDS.has(w) || (n && (w === String(n) || w === HOUR_NAMES[n - 1])));
+}
+// BROKEN M38 (the living table, step 2): "shorten <title> by <length>": its block ends that much earlier; it starts when it did.
+const SHORTEN_BY_WORDS = new Set(['shorten', 'block', 'for', 'by', 'just', 'my', 'the', ...POLITE_WORDS]);
+function shortensBy(t, title, o) {
+  const bare = normal(title).replace(/^(?:the|my|a|an)\s+/, ''), x = ` ${t} `;
+  if (!SHORTEN_START.test(t) || !bare || x.split(` ${bare} `).length !== 2) return false;
+  const r = readTimes(x.replace(` ${bare} `, ' it ').trim(), o);
+  if (r.stray.length || r.times.length !== 1 || r.times[0].kind !== 'length' || r.times[0].before !== 'by') return false;
+  return r.words.every((w, i) => r.used.has(i) || w === 'it' || SHORTEN_BY_WORDS.has(w)) && r.words.filter((w, i) => w === 'it' && !r.used.has(i)).length === 1;
 }
 // BROKEN M15: "mark <title> as urgent and important" (the two tags of the matrix, set_priority).
 const PRIORITY_FRAME = new RegExp(`^${POLITE_LEAD}(?:mark|make|flag|set) (?<slot>.+?) (?:(?:as|to be|to|both) )*(?<what>(?:not )?(?:urgent|important)(?: (?:and|but) (?:not )?(?:urgent|important))?)${POLITE_TAIL}$`, 'u');
@@ -851,6 +863,8 @@ export const DECIDED = [
     test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && MOVE_START.test(t) && !NOT_PLACED.test(t) && onlyTitleAndTimes(t, namedWords(c), MOVE_WORDS, c) },
   { action: 'move', by: 'shorten', tool: 'move_block', words: '"shorten <title> to <length>", "shorten <title>, make it 5" (a bare number is asked about), the to-do on the calendar (BROKEN M15; part of a title: shown for a yes)',
     test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && !NOT_PLACED.test(t.replace(/\bactually\b/, '')) && shortens(t, namedWords(c), c) },
+  { action: 'move', by: 'shorten-by', tool: 'move_block', words: '"shorten <title> by <length>": the to-do on the calendar, its block that much shorter (BROKEN M38; part of a title: shown for a yes)',
+    test: (t, c) => !!named(c) && (c.part?.which || !!c.blocked?.(named(c).id)) && !NOT_PLACED.test(t) && shortensBy(t, namedWords(c), c) },
   { action: 'priority', tool: 'set_priority', words: '"mark / make / set <title> (as) urgent", "important", "not urgent", or both (the whole title, or two words of it or more, shown for a yes; BROKEN M15)',
     test: (t, c) => (named(c)?.kind ?? 'commitment') === 'commitment' && isNamed(priorityAsked(t)?.slot, c) },
   { action: 'change', tool: null, words: '"change / update <title> to <time>", his times and small words only: a move when the to-do has only a block, a due time when it has only that, asked when it has both (the owner, 2026-12-04)',
@@ -878,7 +892,7 @@ export const ROW_FRAMES = Object.freeze({
   readnote: READ_NOTE_FRAMES, editnote: [EDIT_NOTE_FRAME], linknote: [LINK_NOTE_FRAME], addnote: ADD_NOTE_FRAMES, open: [OPEN_FRAME], app: APP_FRAMES.map((f) => f.re),
   tagon: TAG_ON_FRAMES, tagoff: TAG_OFF_FRAMES, inproject: [IN_PROJECT_FRAME], projecttodo: [TO_PROJECT_FRAME], show: SHOW_FRAMES,
 });
-export const WORD_ROWS = Object.freeze(['book', 'move', 'shorten', 'change', 'read']);
+export const WORD_ROWS = Object.freeze(['book', 'move', 'shorten', 'shorten-by', 'change', 'read']);
 /** The frame a decision came from, by the name living-table.json has for it ("mark.3"), or the row's own name where it goes by words
  *  ("book"); null when none fits. d: decideAction's; said, and the rest, as it was given. */
 export function frameOf(d, said, { name = '', now = Date.now(), dayStart = 540, dayEnd = 1080 } = {}) {

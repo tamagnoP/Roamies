@@ -20,6 +20,8 @@ assert.deepEqual(P('remember_commitment', { text: 'Finish the slides', due: '202
 assert.deepEqual(P('update_commitment', { id: 'k3f9', due: 'Monday' }, 'Set the deadline for the budget review to Monday.', 'Budget review').args, { id: 'k3f9', due: '2026-11-30' });
 assert.deepEqual(P('update_commitment', { id: 'k3f9', status: 'done' }, 'I finished the budget review yesterday at 5.', 'Budget review'), { args: { id: 'k3f9', status: 'done' }, placed: [], kept: [] });
 // what his sentence doesn't hold stays the model's: an answer, "actually make it 5", a piece missing, a time code can't place
+// BROKEN M38: "by 15 minutes" is no new length: what Claude worked out from the block stays, and code sets none
+for (const said of ['Trim the budget review by 15 minutes.', 'Shorten the budget review a little, by 15 minutes.']) assert.deepEqual(P('move_block', { todo: 'k3f9', minutes: 45 }, said, 'Budget review'), { args: { todo: 'k3f9', minutes: 45 }, placed: [], kept: ['minutes'] }, said);
 assert.deepEqual(P('move_block', { todo: 'k3f9', start: '17:00' }, 'Actually make it 5.', 'Budget review'), { args: { todo: 'k3f9', start: '17:00' }, placed: [], kept: ['start'] });
 assert.deepEqual(P('remember_commitment', { text: 'Buy milk', due: '2026-11-27' }, 'Yes please.'), { args: { text: 'Buy milk', due: '2026-11-27' }, placed: [], kept: ['due'] });
 assert.deepEqual(P('schedule_block', { todo: 't5', date: '2026-11-27', start: '09:00', minutes: 30 }, 'Two hours.', 'Thesis chapter 2'), { args: { todo: 't5', date: '2026-11-27', start: '09:00', minutes: 120 }, placed: ['minutes'], kept: ['date', 'start'] });

@@ -1511,6 +1511,22 @@
       "added": "2026-12-26"
     },
     {
+      "id": "calendar.shorten-by",
+      "says": "shorten <to-do> by <length>",
+      "reader": "decided",
+      "frames": ["shorten-by"],
+      "leads": {"kind": "tool", "tool": "move_block", "shown": "part"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Shorten the budget review by 15 minutes.", "Shorten the grant report by a quarter of an hour."],
+      "traps": [
+        {"said": "Don't shorten the budget review by 15 minutes.", "kind": "negation", "instead": "model"},
+        {"said": "Marco wants to shorten the budget review by 15 minutes.", "kind": "remark", "instead": "model"},
+        {"said": "Shorten the budget review text by 15 lines.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "BROKEN M38",
+      "added": "2026-12-26"
+    },
+    {
       "id": "calendar.change",
       "says": "change <to-do> to <time>, with only a deadline (with only a block, it moves)",
       "reader": "decided",
