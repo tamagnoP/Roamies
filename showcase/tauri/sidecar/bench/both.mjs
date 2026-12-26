@@ -271,7 +271,7 @@ function makeHome(set, modelPort, spPort, real = REAL) {
     d.claude.wordQuestions = ${process.env.WORD === '1'};
     ${set === 'L' ? "d.understanding.learnShapes = 'quiet';" : ''}
     ${process.env.THINK ? `d.models.thinking = ${JSON.stringify(process.env.THINK)};` : ''}
-    d.models.default = ${JSON.stringify(CLAUDE_MODEL.model)};
+    ${ROUTE === 'claude' ? `d.models.default = ${JSON.stringify(CLAUDE_MODEL.model)};` : '' /* the other legs' MODEL is theirs, not the app's: the owner's Venice run of 2026-12-25, U21 */}
     Object.assign(d.calendar, { syncSeconds: 15, lunch: [], dayStart: '09:00', dayEnd: '18:00', reviewAt: '23:58', dayTurnsAt: '04:00' });
     d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false; d.speaking.checkIn = false; d.speaking.deadlineAtRisk = false;
     writeSettings(os.homedir(), d);

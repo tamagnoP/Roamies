@@ -45,6 +45,8 @@ try {
   assert.match(stdout, /runs cut short by the cap \(should be none\):\n {2}none/);
   assert.match(stdout, /^Tasks that changed: none$/m);
   assert.match(stdout, /^Worse: none$/m);
+  assert.ok(!fs.readdirSync(out, { recursive: true }).some((f) => f.endsWith('.log') && fs.readFileSync(path.join(out, f), 'utf8').includes('settings file has a wrong value')), 'what code says comes from the app\'s own model (U21, the owner\'s run of 2026-12-25)');
+  assert.match(stdout, /errors in the logs \(should be none\):\n {2}none/);
   assert.match(stdout, /^\| All \| 244 \|/m, 'every task of every set but R, the 85 must-not tasks among them');
   assert.ok(fs.existsSync(path.join(out, 'compare.md')));
   assert.ok(asked.length > 30 && asked.every(([m, u, k]) => k && ((m === 'GET' && u === '/api/v1/models?type=text') || (m === 'POST' && u === '/api/v1/chat/completions'))), 'only the list and chat completions, with the key');

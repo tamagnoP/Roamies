@@ -11,13 +11,15 @@ import { startFakeLocal } from './fakelocal.mjs';
 const sidecar = new URL('..', import.meta.url).pathname, out = fs.mkdtempSync(path.join(os.tmpdir(), 'codesaid-'));
 const model = await startFakeLocal({ answers: [] });
 try {
-  const p = spawn(process.execPath, ['bench/both.mjs', new URL(model.address).port], { cwd: sidecar, env: { ...process.env, ROUTE: 'local', WARM: '0', TASKS: 'H11,H12,P0,U20,U21', OUT: out }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, ['bench/both.mjs', new URL(model.address).port], { cwd: sidecar, env: { ...process.env, MODEL: 'qwen-4-35b-a3b', ROUTE: 'local', WARM: '0', TASKS: 'H11,H12,P0,U20,U21', OUT: out }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   p.stdout.on('data', (d) => { log += d; }); p.stderr.on('data', (d) => { log += d; });
   const code = await new Promise((r) => p.on('close', r));
   assert.equal(code, 0, log.slice(-2000));
   const file = fs.readdirSync(out).find((f) => f.endsWith('.json'));
   const rows = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(out, file), 'utf8')).rows.map((r) => [`${r.set}${r.k}`, r]));
+  // the owner's Venice run of 2026-12-25 (U21): MODEL names the run's own model, never the sidecar's that says code's lines
+  assert.ok(!/settings file has a wrong value/.test(log), 'the stand-in app has the app\'s own model');
   assert.equal(rows.H11.codeSaid, '', 'Mission Control opens with nothing said');
   assert.match(rows.H12.codeSaid, /^Nothing is waiting/);
   assert.match(rows.P0.codeSaid, /^Good morning\b[\s\S]*"Budget review" at 10:00/, 'the briefing, from the sets\' world');
