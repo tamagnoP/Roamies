@@ -166,7 +166,7 @@ const OFFERS = /^(?:(?:ok|okay|sure|right|well|yes|sorry|of course|certainly|if 
 export const onlyOffers = (sentence) => { const s = words(sentence); return OFFERS.test(s) && !/\b(?:ive|i have|weve|we have|ill|i will|has been|have been|been|(?:is|are|its|thats) (?:now |all )?(?:set|done|booked|saved|on))\b/.test(s); };
 /** Item 2: whether a reply holds a question back to him or an offer ("Tell me the day and I'll book it." too, 2026-12-26), or says it can't. */
 export function asksBackOrCant(reply) {
-  return String(reply ?? '').split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter(Boolean).some((x) => (/\?["'”’)\]]*$/.test(x) && !COURTESY_QUESTIONS.some((re) => re.test(words(x)))) || OFFERS.test(words(x)) || withoutOffers(x) !== x || CANT.test(words(x)));
+  return String(reply ?? '').split(/(?<=[.!?…])\s+|\n+/).map((x) => x.trim()).filter(Boolean).some((x) => (/\?["'”’)\]]*$/.test(x) && !COURTESY_QUESTIONS.some((re) => re.test(words(x)))) || OFFERS.test(words(x)) || (withoutOffers(x) !== x && !/\b(?:ive|i have|weve|we have|ill|i will|its now|been)\b/.test(words(withoutOffers(x)))) || CANT.test(words(x)));
 } // a courtesy question ("Is there anything else?", speech.mjs) is no question back
 /** The local tools' change words, beside CHANGE_ASK (remind me, save, note, add …); BROKEN M13: a change asked in other
  *  words counts too; "note" and "new" only as the clause's first word or "note down/that" (2026-12-23: "She read me the
@@ -222,8 +222,9 @@ const flat = (s) => String(s ?? '').toLowerCase().replace(/['’`]/g, '').replac
 // The owner, 2026-12-26: an offer is no claim: "Tell me what it said and I'll save it as a note." does nothing until he has said
 // something. Only the offer goes: what stands beside it in the sentence is still checked ("I've booked it, tell me if …").
 // "Give me a moment and I'll …" and "Let me check and I'll …" ask him for nothing: promises, as before.
-const ASKS_FIRST = String.raw`(?:tell me|let me know|give me(?! (?:(?:just )?(?:a|an|one|two|a few|half a)(?: \w+)? )?(?:moment|minutes?|seconds?|sec|mo|bit|while|tick|time)\b)|send me|say (?:the word|when|which|what|where|how|so|yes)|(?:once|when|as soon as) you(?:ve| have)? (?:tell|told|give|given|let|say|said|pick|picked|decide|decided|know|choose|chosen|confirm|confirmed))\b`;
-const OFFER = new RegExp(String.raw`(?:^|[,;:.!–—-]\s*|\b(?:so|but|or|and|just|then|please|well|good|ok|okay|sure)\s+)(?:(?:just|please|simply)\s+)*${ASKS_FIRST}(?:(?!\b(?:ive|i have|its now|it is now|its been)\b)[^.!?;])*?(?:,|\band\b|\bthen\b|\bso\b)\s*(?:then\s+)?(?:ill|i will|i shall|i can|i could)\b[^,;:.!?]*`, 'g');
+const ONCE_HE = String.raw`(?:once|when|as soon as) you(?:ve| have)? (?:tell|told|give|given|let|say|said|pick|picked|decide|decided|know|choose|chosen|confirm|confirmed)`;
+const ASKS_FIRST = String.raw`(?:tell me|let me know|give me(?! (?:(?:just )?(?:a|an|one|two|a few|half a)(?: \w+)? )?(?:moment|minutes?|seconds?|sec|mo|bit|while|tick|time)\b)|send me|say (?:the word|when|which|what|where|how|so|yes)|(?:pick|choose|name) (?:a|an|the|your|which|what)|${ONCE_HE})\b`;
+const OFFER = new RegExp(String.raw`(?:^|[,;:.!–—-]\s*|\b(?:so|but|or|and|just|then|please|well|good|ok|okay|sure)\s+)(?:(?:just|please|simply)\s+)*(?:if (?:(?!\b(?:ive|i have|its now|it is now|its been)\b)[^.!?;,])*,\s*(?:just |please )?)?${ASKS_FIRST}(?:(?!\b(?:ive|i have|its now|it is now|its been)\b)[^.!?;])*?(?:,|\band\b|\bthen\b|\bso\b)\s*(?:then\s+)?(?:ill|i will|i shall|i can|i could)\b[^,;:.!?]*|\b(?:ill|i will) [^,;:.!?]*\b${ONCE_HE}\b[^,;:.!?]*`, 'g');
 /** A sentence without the offers in it ('' when it is nothing else); one with none, as it is. */
 export const withoutOffers = (sentence) => { const s = flat(sentence), left = s.replace(OFFER, ' '); return left === s ? String(sentence ?? '') : left.replace(/^[\s,;:.!–—-]+|[\s,;:–—-]+$/g, '').replace(/^[.!?]+$/, ''); };
 /** Whether text is about the to-do list or the calendar: their words, or a to-do's title. */

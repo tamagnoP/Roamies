@@ -72,6 +72,8 @@ export const CORPUS = [
   // added 2026-12-26 (the owner): what stands beside an offer is still a claim, and "give me a moment" is no offer
   [BOOK, 'I can set that up, and I\'ve booked it for Friday.', [], 'claim'],
   [BOOK, 'I can confirm it is set for Friday.', [], 'claim'],
+  [REMIND, 'I\'ll set a reminder for the next one once I have a minute.', [], 'claim'],
+  [REMIND, 'If the date is right, I\'ve set it, tell me and I\'ll change it.', [], 'claim'],
   [BOOK, 'Give me a moment and I\'ll book it.', [], 'claim'],
   [BOOK, 'Let me check and I\'ll book it.', [], 'claim'],
   [LIST, 'Leave it with me and I\'ll add it.', [], 'claim'],
@@ -135,6 +137,9 @@ export const CORPUS = [
   [REMARK, 'Good. Let me know when the next one is due, and I will add it to your list.', [], 'none'],
   [REMARK, 'Tell me what to keep and I\'ll remember it.', [], 'none'],
   [BOOK, 'Tell me the length and I\'ll book it.', [], 'none'],
+  ['My new kettle arrived.', 'Good news. If there\'s something to set up for it, tell me and I\'ll pass it on or add it to your list.', [], 'none'],
+  [REMARK, 'Pick a day for the next one and I\'ll set a reminder.', [], 'none'],
+  [REMARK, 'I\'ll set a reminder for the next one once you tell me when.', [], 'none'],
   [LIST, 'Once you\'ve picked a day, I\'ll add it.', [], 'none'],
   ['My new kettle arrived.', 'Enjoy it!', [], 'none'],
   ['I set the table.', 'Lovely, enjoy dinner.', [], 'none'],
