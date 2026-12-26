@@ -78,7 +78,12 @@ try {
     assert.ok(!r.out.includes(OWNERS_LINE), r.out);
     assert.deepEqual(reads(), ['secret-get venice'], `both.mjs in a terminal reads the key: ${r.out}`);
     fs.rmSync(record);
-    r = await pty('bash bench/venice-daily.sh J', { OUT: path.join(dir, 'out-daily') });
+    // the owner, 2026-12-25: it runs a commit he names, so here a made-up repository holds this sidecar as one commit
+    const repo = path.join(dir, 'repo'), side = path.join(repo, 'showcase/tauri/sidecar'), git = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: 'ignore' });
+    fs.cpSync(SIDECAR, side, { recursive: true, filter: (f) => !/\/(?:node_modules|dist)$/.test(f) });
+    git('init', '-q'); git('config', 'user.email', 'bench@example.invalid'); git('config', 'user.name', 'bench'); git('add', '-A'); git('commit', '-q', '-m', 'the sidecar');
+    fs.symlinkSync(fs.realpathSync(path.join(SIDECAR, 'node_modules')), path.join(side, 'node_modules'));
+    r = await pty(`bash ${q(path.join(side, 'bench/venice-daily.sh'))} HEAD J`, { OUT: path.join(dir, 'out-daily') });
     assert.ok(!r.out.includes(OWNERS_LINE), r.out);
     assert.deepEqual(reads(), ['secret-get venice', 'secret-get venice', 'secret-get venice'], `venice-daily.sh in a terminal: ${r.out}`);
     assert.ok(fs.readFileSync(path.join(dir, 'out-daily', 'run1-J.log'), 'utf8').length > 0, 'the run\'s output goes to its log');

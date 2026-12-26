@@ -17,6 +17,8 @@
 # that lacks a file, or a name in a file, that the after commit's bench imports is said, with the oldest commit that can be
 # the before, and nothing is run (bench/needs.mjs).
 set -u
+# Read whole before it runs (main, called on the last line), so an edit to this file during a run changes nothing in it.
+main() {
 # The owner, 2026-12-20: Venice runs are his, and his key is used only when he starts a run. Without his Terminal (standard
 # input and output both a terminal) this stops before anything is read; a stand-in address on loopback (VENICE_BASE) is
 # the only way around it, for tests (bench/owneronly.mjs, test/owneronly.test.mjs).
@@ -24,6 +26,7 @@ if ! [[ "${VENICE_BASE:-}" =~ ^http://127\.0\.0\.1:[0-9]{2,5}$ ]] && ! { [ -t 0 
   echo "Venice runs are the owner's: only he starts them, from his own Terminal. Nothing was read from the Keychain or sent." >&2
   exit 2
 fi
+. "$(cd "$(dirname "$0")" && pwd)/log-errors.sh" || { echo "bench/log-errors.sh is not beside this script. Nothing was run."; exit 2; }
 REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
 BEFORE=${1:-}; AFTER=${2:-}
 if [ -z "$BEFORE" ] || [ -z "$AFTER" ]; then echo "usage: bash $0 <before commit> <after commit>"; exit 2; fi
@@ -76,7 +79,11 @@ for S in "${GROUPS_[@]}"; do
   done
 done
 echo
-(cd "$TA/showcase/tauri/sidecar" && node bench/compare.mjs "$OUT/before" "$OUT/after") | tee "$OUT/compare.md"
+(cd "$TA/showcase/tauri/sidecar" && node bench/compare.mjs "$OUT/before" "$OUT/after") > "$OUT/compare.md"; MADE=$? # 3: a side is empty, so the comparison was not made
+cat "$OUT/compare.md"
 echo
 echo "runs cut short by the cap (should be none):"; grep -h '^STOP before' "$OUT"/*/run-*.log || echo "  none"
-echo "errors in the logs (should be none):"; grep -lE '"venice_failed"|Error' "$OUT"/*/run-*.log || echo "  none"
+echo "errors in the logs (should be none):"; log_errors "$OUT"/*/run-*.log
+return $MADE
+}
+main "$@"; exit $?

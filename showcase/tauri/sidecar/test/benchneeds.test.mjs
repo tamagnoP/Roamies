@@ -78,7 +78,7 @@ try {
   put(side, 'appread.mjs', 'export const read = 1;\n');
   put(side, 'bench/both.mjs', "import { onlyTheOwner } from './owneronly.mjs';\nimport { read } from '../appread.mjs';\nconsole.log('TOTAL venice: {} of 0; model qwen-4-35b-a3b, named by MODEL  → none');\n");
   put(side, 'bench/compare.mjs', "console.log('Tasks that changed: none');\n");
-  for (const f of ['venice-all.sh', 'needs.mjs', 'owneronly.mjs']) fs.copyFileSync(path.join(SIDECAR, 'bench', f), path.join(side, 'bench', f));
+  for (const f of ['venice-all.sh', 'needs.mjs', 'owneronly.mjs', 'log-errors.sh']) fs.copyFileSync(path.join(SIDECAR, 'bench', f), path.join(side, 'bench', f));
   git('add', '-A'); git('commit', '-q', '-m', 'after');
   const after = git('rev-parse', '--short', 'HEAD');
 

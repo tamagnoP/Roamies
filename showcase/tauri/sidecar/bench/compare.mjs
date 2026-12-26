@@ -5,6 +5,7 @@
 // right (score.mjs RIGHT) and failed on each side, and the median time to the first word of the tasks that reached a
 // model (firstMs above 0); then every task whose outcome is right on one side and not on the other. A task run more
 // than once on a side (a set in two runs) is right on that side only when every run of it is. Exit 0.
+// The owner, 2026-12-25: with no results on a side the comparison was not made: said, nothing is called unchanged, exit 3.
 // MINI-1 (the owner, 2026-12-22, his answer 2): the reply faults (score.mjs replyFaults), apart from the score: per set,
 // before and after (a task's count is its most in any run), and every task with more of them after (worse).
 // The living table, step 1 (the owner, 2026-12-25): then the wrong changes made with no yes, on each side (score.mjs wrongChange).
@@ -71,6 +72,8 @@ export function report(before, after, c = compare(before, after)) {
   for (const p of c.per) out.push(`| ${p.set} | ${p.tasks.before === p.tasks.after ? p.tasks.after : `${p.tasks.before} / ${p.tasks.after}`} | ${p.right.before} | ${p.right.after} | ${p.failed.before} | ${p.failed.after} | ${s1(p.firstMs.before)} | ${s1(p.firstMs.after)} | ${p.faults.before} | ${p.faults.after} |`);
   const sum = (f) => c.per.reduce((a, p) => a + f(p), 0);
   out.push(`| All | ${sum((p) => p.tasks.after)} | ${sum((p) => p.right.before)} | ${sum((p) => p.right.after)} | ${sum((p) => p.failed.before)} | ${sum((p) => p.failed.after)} | ${s1(c.firstMs.before)} | ${s1(c.firstMs.after)} | ${sum((p) => p.faults.before)} | ${sum((p) => p.faults.after)} |`, '');
+  const none = [['before', before], ['after', after]].filter(([, s]) => !s.tasks.size).map(([n]) => n);
+  if (none.length) { out.push(`THE COMPARISON WAS NOT MADE: ${none.length === 2 ? 'neither side has any results' : `the ${none[0]} side has no results`}. Nothing can be said about what changed.`); return out.join('\n'); }
   out.push(c.changed.length ? 'Tasks that changed:' : 'Tasks that changed: none');
   for (const x of c.changed) out.push(`- ${x.task}: ${x.was} -> ${x.now} (${x.worse ? 'worse' : 'better'})`);
   if (c.missing.length) out.push(`Run on one side only: ${c.missing.join(', ')}`);
@@ -78,6 +81,8 @@ export function report(before, after, c = compare(before, after)) {
   out.push(c.faulted.length ? 'Reply faults that changed:' : 'Reply faults that changed: none');
   for (const x of c.faulted) out.push(`- ${x.task}: ${x.was} -> ${x.now} (${x.rules.join(', ')}; ${x.worse ? 'worse' : 'better'})`);
   out.push(`Worse on reply faults: ${c.faulted.filter((x) => x.worse).map((x) => x.task).join(', ') || 'none'}`);
+  const alone = c.missing.length, both = c.per.length ? new Set([...before.tasks.keys(), ...after.tasks.keys()]).size - alone : 0;
+  if (alone) for (const [i, l] of out.entries()) if (/^Worse(?: on reply faults)?: /.test(l)) out[i] = `${l} (of the ${both} task${both === 1 ? '' : 's'} run on both sides; ${alone} ${alone === 1 ? 'was' : 'were'} not compared)`;
   const list = (ks) => `${ks.length}${ks.length ? ` (${ks.join(', ')})` : ''}`;
   out.push(`Wrong changes with no yes: ${list(c.wrong.before)} before, ${list(c.wrong.after)} after`);
   return out.join('\n');
@@ -86,5 +91,7 @@ export function report(before, after, c = compare(before, after)) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const [b, a] = process.argv.slice(2);
   if (!b || !a) { console.error('node bench/compare.mjs <before folder> <after folder>'); process.exit(2); }
-  console.log(report(side(readRuns(b)), side(readRuns(a))));
+  const [before, after] = [side(readRuns(b)), side(readRuns(a))];
+  console.log(report(before, after));
+  if (!before.tasks.size || !after.tasks.size) process.exitCode = 3;
 }
