@@ -542,24 +542,31 @@ export const BLOCK_OR_DEADLINE = 'The block or the deadline?';
 // as "#", and what is left must be one of these. A question, a refusal ("is not due"), what someone thinks and a remark that
 // only names the day fit none: the model's, and a change it chooses is shown for a yes.
 const DUE_AT = String.raw`(?:(?:on|by|at|for|to|in) )?(?:this )?#`;
-const DUE_FRAMES = [
+// The owner, 2026-12-26: a sentence that only states the day (DUE_STATED: "<to-do> is due on Friday") is shown for a yes; it is
+// saved at once with a clear change word ("now", "instead", "from now on"), or when he sets, moves or changes it (DUE_SET).
+const DUE_STATED = [
   String.raw`it (?:is|are) (?:now )?due(?: ${DUE_AT})?`, String.raw`it due ${DUE_AT}`,
   String.raw`(?:the |a )?(?:new )?(?:deadline|due date) (?:for|of|on) (?:the |my )?it is (?:now )?${DUE_AT}`, String.raw`it (?:deadline|due date) (?:is )?(?:now )?${DUE_AT}`,
+  String.raw`(?:i (?:need to|have to|must|should|'ve got to|have got to) )?(?:finish|get|complete|do) (?:the |my )?it (?:done |finished |completed )?by (?:this )?#`,
+  String.raw`it (?:should|must|has to|have to|needs to|need to) be (?:done|finished|complete|completed|ready) by (?:this )?#`, String.raw`it (?:done |finished )?by (?:this )?#`,
+];
+const DUE_SET = [
   String.raw`(?:set|change|move|push|put|shift|make|extend|book)(?: the| a)?(?: new)? (?:deadline|due date) (?:for|of|on) (?:the |my )?it(?: ${DUE_AT})?`,
   String.raw`(?:set|change|move|push|put|shift|make|extend|book) (?:the |my )?it (?:deadline|due date)(?: ${DUE_AT})?`,
   String.raw`(?:make|set|mark) (?:the |my )?it (?:to be )?(?:now )?due ${DUE_AT}`,
-  String.raw`(?:i (?:need to|have to|must|should|'ve got to|have got to) )?(?:finish|get|complete|do) (?:the |my )?it (?:done |finished |completed )?by (?:this )?#`,
-  String.raw`it (?:should|must|has to|have to|needs to|need to) be (?:done|finished|complete|completed|ready) by (?:this )?#`, String.raw`it (?:done |finished )?by (?:this )?#`,
-].map((b) => frame(String.raw`(?:the |my )?(?:${b})(?: now| instead| then| actually)?`));
+];
+const [STATED, SET] = [DUE_STATED, DUE_SET].map((fs) => fs.map((b) => frame(String.raw`(?:from now on )?(?:the |my )?(?:${b})(?: now| instead| from now on| then| actually)?`)));
+const CHANGE_WORD = /\b(?:now|instead)\b/; // "from now on" too
 const ASKED_TO = new RegExp(`^${POLITE_LEAD}(?:can|could|would|will) you\\b`, 'u');
-/** Whether his sentence (t, as normal() gives it; raw: as he wrote it) sets a due time for the to-do whose title, or the words of it he said, is given. */
+/** Whether his sentence (t, as normal() gives it; raw: as he wrote it) gives a due time to the to-do whose title, or the words of it
+ *  he said, is given: 'set' (he changes it), 'stated' (it only says the day: shown for a yes) or null. */
 function setsDue(t, raw, title, o) {
   const bare = normal(title).replace(/^(?:the|my|a|an)\s+/, ''), x = ` ${t} `;
-  if (!bare || x.split(` ${bare} `).length !== 2) return false;
-  if (/\?["'”’)\s]*$/.test(String(raw ?? '')) && !ASKED_TO.test(t)) return false; // "The budget review is due on Friday?"
+  if (!bare || x.split(` ${bare} `).length !== 2) return null;
+  if (/\?["'”’)\s]*$/.test(String(raw ?? '')) && !ASKED_TO.test(t)) return null; // "The budget review is due on Friday?"
   const r = readTimes(x.replace(` ${bare} `, ' it ').trim(), o), stray = new Set(r.stray);
   const left = r.words.map((w, i) => (r.used.has(i) || stray.has(w) || (['am', 'pm', 'oclock', "o'clock"].includes(w) && r.used.has(i - 1)) ? '#' : w)).join(' ').replace(/#(?: (?:(?:at|on|in|by|of|the|this) )*#)+/g, '#');
-  return DUE_FRAMES.some((f) => f.test(left));
+  return SET.some((f) => f.test(left)) ? 'set' : STATED.some((f) => f.test(left)) ? (CHANGE_WORD.test(left) ? 'set' : 'stated') : null;
 }
 // BROKEN M15 (replies step 3): "shorten <title> to <length>", "shorten <title>, make it 5": a new length (or an end, after
 // "until") for its block. "By 15 minutes" is a difference, not a length: the model's, as before.
@@ -825,8 +832,8 @@ const asksTag = (t, said, what) => { const a = taskAsked(said); return a?.what =
 export const DECIDED = [
   { action: 'remind', tool: 'remember_commitment', words: '"remind me …" (the whole sentence)', test: (t) => !!fit(REMIND_FRAME, t) },
   { action: 'todo', tool: 'remember_commitment', words: '"add a to-do to / for / called <text>", "new task: <text>", "to-do: <text>" (BROKEN M40), "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => !TO_PROJECT_FRAME.test(String(c.said ?? '')) && (ONE_REQUEST(newTodoIn(c.said, c.name)) || (!named(c) && ONE_REQUEST(listTodo(t, c)))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes; round 4, E6b: a to-do for a project is that row's
-  { action: 'due', tool: 'update_commitment', words: '"<title> is (now) due …", "the deadline for <title> is …", "set / push the deadline for <title> to …", "make <title> due …", "finish <title> by …": the whole sentence (the whole title, or two words of it or more, shown for a yes; BROKEN M39)',
-    test: (t, c) => !!named(c) && (!!c.title || c.times.length > 0) && setsDue(t, c.said, namedWords(c), c) },
+  { action: 'due', tool: 'update_commitment', words: '"<title> is (now) due …", "the deadline for <title> is …", "set / push the deadline for <title> to …", "make <title> due …", "finish <title> by …": the whole sentence (the whole title, or two words of it or more, shown for a yes; BROKEN M39); one that only states the day ("<title> is due on Friday") is shown for a yes, saved at once with "now", "instead" or "from now on", or when he sets the deadline',
+    test: (t, c) => !!named(c) && (!!c.title || c.times.length > 0) && !!setsDue(t, c.said, namedWords(c), c) },
   { action: 'mark', tool: 'update_commitment', status: 'done', words: '"mark <title> (as) done", "tick off <title>", "I\'m done with <title>", "<title> is done", "I\'ve finished <title>" (the whole title, or two words of it or more, shown for a yes)',
     test: (t, c) => MARK_FRAMES.some((f) => isNamed(fit(f, t), c)) },
   { action: 'unbook', tool: 'unschedule_block', words: '"take <title> off the calendar", "remove <title> from my calendar" (the whole title, or "the block for <title>"; or two words of it or more, shown for a yes)',
@@ -887,7 +894,7 @@ const NOTE_ACTIONS = new Set(['readnote', 'editnote', 'linknote', 'addnote']);
 /** Round 4, E6b: the actions about a task's tags or its project (taskAsked gives their words). */
 export const TASK_ACTIONS = new Set(['tagon', 'tagoff', 'inproject', 'projecttodo']);
 /** The action code decides from his words. items: the open to-dos [{ id, title }]. → { action, tool, status, title }
- *  (title: the one open to-do named in his sentence, or null), or null when no row matches or more than one does. */
+ *  (title: the one open to-do named in his sentence, or null; stated: a due day only stated, shown for a yes), or null when no row matches or more than one does. */
 export function decideAction(said, { items = [], now = Date.now(), dayStart = 540, dayEnd = 1080, name = '', blocked = () => false, hasDue = () => false, apps = [] } = {}) { // apps: the names of the apps he has opened before
   const t = nameAside(normal(said), name), title = titleIn(said, items), part = title ? null : partIn(said, items), times = readTimes(said, { now, dayStart, dayEnd }).times;
   const ctx = { times, title, part, now, dayStart, dayEnd, said, name, blocked, apps };
@@ -904,6 +911,7 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
   if (!title && !byPart && BY_PART.includes(r.action)) return null;
   const it = title ?? byPart?.item ?? null;
   const more = byPart ? { words: byPart.words, ...(byPart.which ? { which: byPart.which } : { partial: true }) } : {};
+  if (r.action === 'due' && setsDue(t, said, namedWords(ctx), ctx) === 'stated') more.stated = true; // the owner, 2026-12-26: shown for a yes
   if (r.action === 'change' && it) {
     const b = !!blocked(it.id), d = !!hasDue(it.id);
     if (!b && !d) return null;

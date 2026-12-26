@@ -597,6 +597,13 @@ assert.equal(oneChange(['show_day', 'search_notes']), '');
     const d = D(said);
     assert.deepEqual([d?.action, d?.title?.id, !!d?.partial], ['due', id, !!partial], said);
   }
+  // The owner, 2026-12-26: a sentence that only states the day (stated) is shown for a yes; saved at once only with a clear
+  // change word in it: "now", "instead", "from now on", or the deadline set, moved or changed
+  for (const said of ['The budget review is due on Friday.', 'The budget review is due by Friday, please.', 'Budget review due by Monday', 'The deadline for the budget review is Friday.', 'The budget review deadline is Friday.', 'The budget review is due on Friday then.', 'The budget review is due on Friday actually.',
+    'I need to finish the budget review by Friday.', 'The budget review needs to be done by Friday.', 'Finish the budget review by Friday.', 'Get the budget review done by 5.', 'The budget review by Friday.', 'The grant report is due on Friday.']) assert.deepEqual([D(said)?.action, D(said)?.stated], ['due', true], said);
+  for (const said of ['The budget review is due on Friday now.', 'The budget review is now due tomorrow at 10.', 'The budget review is due on Friday instead.', 'The budget review is due on Friday from now on.', 'From now on, the budget review is due on Friday.', 'From now on the budget review is due tomorrow at 10.',
+    'The deadline for the budget review is now Friday.', 'Set the deadline for the budget review to Monday.', 'Set a deadline for the budget review.', 'Move the deadline for the budget review to Friday.', 'Change the budget review deadline to Friday.', 'Push the deadline for the budget review to Friday.',
+    'Make the budget review due on Friday.', 'Can you make the budget review due on Friday?', 'Change the budget review to Friday.']) { const d = decideAction(said, { items: OPEN, now: NOW, name: 'Jarvis', hasDue: () => true }); assert.deepEqual([d?.action, !!d?.stated], ['due', false], said); }
 }
 
 // ---- BROKEN M40 (the living table, step 1): "task" or "to do" at the start of a remark makes no to-do

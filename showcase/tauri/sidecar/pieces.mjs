@@ -62,7 +62,7 @@ export function missingPiece(said, { items = [], now = Date.now(), dayStart = 54
     : piece === 'day' || piece === 'due' ? dayOffers(now, dayEnd)
       : piece === 'start' ? timeOffers(free, dayFrom(p.partial?.date ?? '', now)?.getTime() ?? null, p.partial?.minutes ?? 60, now, 'today')
         : piece === 'when' ? reminderOffers(free, now, dayEnd) : [];
-  const complete = (fill) => { const s = `${base(said)} ${fill}`; return placeTimes(action, s, { ...hours, title }).places ? `${s}.` : null; };
+  const complete = (fill) => { const s = `${base(said)} ${fill}${d?.stated ? ' now' : ''}`; return placeTimes(action, s, { ...hours, title }).places ? `${s}.` : null; };
   const kept = offers.filter(([, fill]) => complete(fill)).slice(0, 3);
   const choices = [...kept.map(([label]) => label), NEVER_MIND];
   const parse = (text) => {
@@ -123,9 +123,9 @@ const WHICH_FRAMES = [
   ['unbook', /^(?:take|get|move|put|clear) (?<slot>.+?) off (?:my|the) calendar$/],
   ['unbook', /^(?:remove|clear) (?<slot>.+?) from (?:my|the) calendar$/],
   ['move', /^(?:move|push|shift|reschedule) (?<slot>.+?) (?<rest>(?:to|from|until|till) .+)$/],
-  ['due', /^(?<slot>.+?)(?:'s| is) (?:now )?due (?<rest>.+)$/],
-  ['due', /^make (?<slot>.+?) due (?<rest>.+)$/],
-  ['due', /^(?:set|move|push|change) the deadline (?:for|of|on) (?<slot>.+?) to (?<rest>.+)$/],
+  ['due', /^(?<slot>.+?)(?:'s| is) (?<how>now )?due (?<rest>.+)$/],
+  ['due', /^(?<how>make) (?<slot>.+?) due (?<rest>.+)$/],
+  ['due', /^(?<how>set|move|push|change) the deadline (?:for|of|on) (?<slot>.+?) to (?<rest>.+)$/],
 ];
 const TIME_SMALL = new Set(['on', 'by', 'at', 'in', 'for', 'this', 'the', 'end', 'of', 'before', 'now', 'instead', 'then', 'am', 'pm', 'oclock', "o'clock"]);
 /** Whether words are a time and nothing else. */
@@ -154,7 +154,7 @@ export function whichToDo(said, { items = [], near = [], name = '', now = Date.n
     const slot = bareOf(m.groups.slot), rest = m.groups.rest ?? '';
     if (!slot || /\b(?:and|then|also|remind me)\b/.test(rest)) return null;
     if (action === 'due' && !aTime(rest, { now, dayStart, dayEnd })) return null; // BROKEN M39: "that is due to a mistake"
-    const fill = (item) => (action === 'unbook' ? `Take ${item.title} off the calendar.` : action === 'move' ? `Move ${item.title} ${rest}.` : `${item.title} is due ${rest}.`);
+    const fill = (item) => (action === 'unbook' ? `Take ${item.title} off the calendar.` : action === 'move' ? `Move ${item.title} ${rest}.` : `${item.title} is ${m.groups.how && !/\b(?:now|instead)\b/.test(rest) ? 'now ' : ''}due ${rest}.`); // the owner, 2026-12-26: his change word stays, so a day he sets isn't shown for a yes after the pick
     if (IT_SLOT.has(slot) || IT_SLOT.has(normal(m.groups.slot))) return { action, it: true, fill };
     const hits = [...new Map(items.filter((i) => i?.id && bareOf(i.title) === slot).map((i) => [i.id, i])).values()];
     if (hits.length === 1) return null;

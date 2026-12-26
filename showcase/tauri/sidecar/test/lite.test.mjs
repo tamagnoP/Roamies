@@ -254,6 +254,14 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   ({ out, f } = await req('The grant report draft is now due on Tuesday.', [{ calls: [['move_block', { todo: 'Grant report draft' }]] }], { confirm: answer(null) }));
   assert.deepEqual(seen.pop(), ['update_commitment', { id: 'p2x7', due: '2026-12-01' }]);
   assert.deepEqual([out.by, out.reply, out.calls[0].by, asked.length, f.bodies.length], ['code', '"Grant report draft" is now due on Tuesday 1 December.', 'code', 0, 0]);
+  // The owner, 2026-12-26: the day only stated is shown for a yes, still with no model call; J5's "now" is saved at once
+  for (const [yes, by, saved] of [[true, 'code', 1], [false, 'declined', 0], [null, 'unanswered', 0]]) {
+    ({ out, f } = await req('The grant report draft is due on Tuesday.', [{ content: 'x' }], { confirm: answer(yes) }));
+    assert.deepEqual([out.by, asked.pop(), f.bodies.length, seen.length], [by, 'Make "Grant report draft" due on Tuesday 1 December?', 0, saved], String(yes));
+    if (saved) assert.deepEqual([seen.pop(), out.reply], [['update_commitment', { id: 'p2x7', due: '2026-12-01' }], '"Grant report draft" is now due on Tuesday 1 December.']);
+  }
+  ({ out, f } = await req('The budget review is due on Friday now.', [{ content: 'x' }], { confirm: answer(null) }));
+  assert.deepEqual([out.by, asked.length, f.bodies.length, seen.pop()], ['code', 0, 0, ['update_commitment', { id: 'k3f9', due: '2026-11-27' }]]);
   // BROKEN M39: a sentence that only mentions the day goes to the model, and code saves nothing
   for (const said of ['The grant report draft is not due on Tuesday.', 'Marco thinks the grant report draft is due on Tuesday.', 'Can I finish the grant report draft by Tuesday?', 'Don\'t make the grant report draft due on Tuesday.']) {
     ({ out, f } = await req(said, [{ content: 'Right.' }], { confirm: answer(null) }));

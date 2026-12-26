@@ -422,7 +422,8 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   if (d0?.which || (d0?.action === 'change' && d0.both)) { calls.push({ name: d0.tool ?? 'move_block', args: {}, ok: false, by: 'code', asked: true }); return done('ask', d0.which ? 'Which to-do do you mean? Nothing was changed.' : `${BLOCK_OR_DEADLINE} Nothing was changed.`); }
   if (!(d0 && BY_CODE_ALONE.includes(d0.action) && (NO_TODO_NEEDED.includes(d0.action) ? true : !!d0.title))) return null;
   // Part of a title: shown first for a yes, always (the owner, 2026-12-04); with no way to ask, not code's.
-  if (d0.partial && !confirm) return null;
+  const forYes = !!(d0.partial || d0.stated); // the owner, 2026-12-26: a due day only stated, too
+  if (forYes && !confirm) return null;
   const added = d0.action === 'addnote' ? { title: d0.note, content: d0.text, append: true, near: true, ...(d0.loose ? { only: true } : {}) } : null; // BROKEN 45 and M17: his words for the title and the text, always shown for a yes
   if (added && !confirm) return null;
   // Round 4, E4: the three note actions code decides from his words — the title he used, and for a change his own
@@ -436,7 +437,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   const callName = d0.tool, callArgs = taskArgs ?? noteArgs ?? added ?? (d0.action === 'show' ? {} : d0.action === 'app' ? { what: d0.what, ...(d0.name ? { name: d0.name } : {}) } : decidedCall(d0, callName, {}));
   const act = actionCall(callName, callArgs);
   if (act) { calls.push({ name: act, args: {}, ok: true, by: 'code' }); return done('action', '', { action: act }); }
-  const res = await run(callName, callArgs, place, undefined, d0.partial || added ? { confirm } : {});
+  const res = await run(callName, callArgs, place, undefined, forYes || added ? { confirm } : {});
   if (taskArgs && res.ok && NEITHER_THERE.test(String(res.text ?? ''))) return null; // BROKEN M45: neither the task nor the tag or project is in the app
   // Round 4, E4: a note code tried to read, change or link that the tool wouldn't (another note by that name, a
   // guard of its own): nothing is said and nothing is changed here — the request goes on to the model, as before.
@@ -445,7 +446,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
     calls.push({ name: callName, args: res.args ?? callArgs, ok: false, by: 'code', shown: true, answer: res.declined });
     return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED, { shown: { tool: res.tool, args: res.args, question: res.question } });
   }
-  calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}), ...(d0.partial || (added && res.ok) ? { shown: true, answer: 'yes' } : {}) });
+  calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}), ...(forYes || (added && res.ok) ? { shown: true, answer: 'yes' } : {}) });
   if (res.ask) return done('ask', res.ask);
   if (added && !res.ok) return done('code', refusedAs(res.text));
   if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));

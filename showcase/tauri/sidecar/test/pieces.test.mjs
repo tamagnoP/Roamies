@@ -56,6 +56,9 @@ assert.equal(ask('Jarvis, please remind me to water the plants.').piece, 'when')
   const m = ask('Set a deadline for the budget review.');
   assert.deepEqual([m.action, m.piece, m.question, m.choices], ['due', 'due', 'By when?', ['Today', 'Tomorrow', 'Friday', NEVER_MIND]]);
   assert.equal(m.fill(m.parse('on Monday')), 'Set a deadline for the budget review on Monday.');
+  // the owner, 2026-12-26: a day he gives as the answer is a day he sets: not shown for a second yes
+  const s = ask('The budget review is due.');
+  assert.deepEqual([s.question, s.fill(s.parse('on Monday')), s.fill({ kind: 'pick', row: 0 })], ['By when?', 'The budget review is due on Monday now.', 'The budget review is due today now.']);
 }
 // not asked: complete, more than one piece missing, a reminder's title, no to-do named, another action, a time code
 // can't place, two requests
@@ -116,6 +119,8 @@ assert.ok(!/logLine\('piece_[a-z]+', \{[^}]*(?:text|filled|question)/.test(side)
   // BROKEN M39: "due" with a time after it, and nothing else
   for (const said of ['That is due to a mistake.', 'It is due to the weather.', 'That is due to a mistake on Friday.', 'It is due any minute.']) assert.equal(W(said), null, said);
   for (const said of ['That is due on Friday.', 'It is now due tomorrow at 10.', 'Make it due by the end of the week.', 'Set the deadline for it to Monday.']) assert.deepEqual([W(said)?.action, W(said)?.it], ['due', true], said);
+  // the owner, 2026-12-26: a day he sets keeps its change word, a day he only states has none (shown for a yes)
+  for (const [said, want] of [['That is due on Friday.', 'Budget review is due on friday.'], ['It is now due tomorrow at 10.', 'Budget review is now due tomorrow at 10.'], ['Make it due on Monday.', 'Budget review is now due on monday.'], ['Make it due on Monday instead.', 'Budget review is due on monday instead.'], ['Set the deadline for it to Monday.', 'Budget review is now due monday.']]) assert.equal(W(said).fill(ITEMS[0]), want);
   const u = W('Take the thesis chapter off my calendar');
   assert.deepEqual([u.action, u.which.map((x) => x.id)], ['unbook', ['t5', 't6']]);
   assert.equal(u.fill(ITEMS[2]), 'Take the Thesis chapter 2 off my calendar.');
