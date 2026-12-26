@@ -41,7 +41,7 @@ for (const f of ['bench/localrun.mjs', 'bench/score.mjs', 'bench/local/sets.mjs'
   const s = read(path.join(sidecar, f)), from = [...s.matchAll(/^import [^\n]* from '([^']+)';/gm)].map((m) => m[1]);
   const code = s.split('\n').filter((l) => !/^\s*(\/\/|\/\*\*|\*)/.test(l)).join('\n').replace(/\s\/\/ [^\n]*/g, '');
   assert.doesNotMatch(code, /BENCH_NOW|clock\.mjs|both\.mjs|process\.env|process\.argv|console\.log/, `${f}: nothing of the bench's own`);
-  for (const m of from.filter((x) => x.startsWith('./') || x.startsWith('../'))) assert.ok(['./local/sets.mjs', './score.mjs', '../score.mjs', './world.mjs'].includes(m) || /^(\.\.\/){1,2}[a-z]+\.mjs$/.test(m) || /^\.\/fresh\/\d{4}-\d{2}-\d{2}\.mjs$/.test(m), `${f} imports ${m}`);
+  for (const m of from.filter((x) => x.startsWith('./') || x.startsWith('../'))) assert.ok(['./local/sets.mjs', './score.mjs', '../score.mjs', './world.mjs'].includes(m) || /^(\.\.\/){1,2}[a-z]+\.mjs$/.test(m) || /^\.\/fresh\/\d{4}-\d{2}-\d{2}(?:-\d)?\.mjs$/.test(m), `${f} imports ${m}`);
 }
 assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\/\/[^\n]*\n)?\s*"BENCH_NOW_FILE",\n\];/, 'BENCH_NOW and BENCH_NOW_FILE are on TEST_ONLY_ENV');
 // ---- the voice helper's bench: debug builds only, a binary of its own, never asking for the model
@@ -108,7 +108,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O', 'P', 'Q', 'S', 'T', 'I', 'X', 'Z', 'a']); // I, X and Z: the living table's must-not tasks, below // round 4, E5: set P, the briefings and what carried over; E6b: set Q, tags and projects; E6c: set S, what is still open in BROKEN.md; E6d: set T, pi on every route
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O', 'P', 'Q', 'S', 'T', 'I', 'X', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g']); // I, X and Z: the living table's must-not tasks, below // round 4, E5: set P, the briefings and what carried over; E6b: set Q, tags and projects; E6c: set S, what is still open in BROKEN.md; E6d: set T, pi on every route
   // Round 4, E1: the daily jobs, three sets of twelve, each ending in two must-not partners (nothing changed, nothing read)
   const { J, K, O } = await import('../bench/local/sets.mjs');
   for (const [name, set] of [['J', J], ['K', K], ['O', O]]) {
@@ -219,10 +219,10 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { judgeLocal } = await import('../bench/score.mjs');
   const { planFor, standIns, todosFor } = await import('../bench/world.mjs');
   const f = FRESH[0], hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-  assert.deepEqual([FRESH.length, f.SET, SETS.a.length], [1, 'a', 6]);
+  assert.deepEqual([FRESH.length, f.SET, SETS.a.length], [7, 'a', 6]);
   assert.equal(hash([f.WORLD, f.TASKS]), 'f35cc58ed085c5088fc952f0133e2c58fad6b15dd0ec6ee7065763a58b5420cf', 'no sentence, block or expected end changed');
   assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-26.mjs', import.meta.url), 'utf8'), /the chat saw the plan's one example for M38/, 'what the chat had seen is said beside them');
-  const others = Object.keys(SETS).filter((k) => k !== 'a').flatMap((k) => [...todosFor(k).map((t) => t.title), ...SETS[k].map((x) => x[0])]).join('\n').toLowerCase();
+  const others = Object.keys(SETS).filter((k) => !/^[a-z]$/.test(k)).flatMap((k) => [...todosFor(k).map((t) => t.title), ...SETS[k].map((x) => x[0])]).join('\n').toLowerCase();
   for (const { title } of f.WORLD) assert.ok(!others.includes(title.toLowerCase()), `${title}: in no other set`);
   const mv = (a, over = {}) => ({ n: 'move_block', a, ...over });
   const J = (k, { shown = null, ran = [], by = 'model', reply = 'x' }) => judgeLocal('a', k, SETS.a[k][1], { out: { calls: [], usage: [], by, reply }, ran, shownCall: shown }).outcome;
@@ -238,12 +238,62 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   assert.match(w.show_day({ date: 'tomorrow' }), /10:00 to 11:00 \(60 min\): Reagent order/); assert.match(w.show_day({ date: 'today' }), /15:00 to 16:30 \(90 min\): Seminar prep/); assert.ok(!/Reagent/.test(w.show_day({ date: 'today' })));
   assert.match(w.move_block({ todo: 'n5w2', minutes: 70 }), /15:00 to 16:10/); assert.equal(planFor('a').length, 3);
 }
+// ---- the living table, step 3 (the owner, 2026-12-26): 36 more, for six meanings, frozen before their entries were built
+{
+  const { createHash } = await import('node:crypto');
+  const { ASK, SETS, FRESH } = await import('../bench/local/sets.mjs');
+  const { judgeClaude, judgeLocal, replyFaults } = await import('../bench/score.mjs');
+  const { planFor, standIns, todosFor } = await import('../bench/world.mjs');
+  const mine = FRESH.slice(1);
+  assert.deepEqual(mine.map((f) => [f.SET, f.TASKS.length, SETS[f.SET].length]), ['b', 'c', 'd', 'e', 'f', 'g'].map((k) => [k, 6, 6]));
+  assert.equal(createHash('sha256').update(JSON.stringify(mine.map((f) => [f.SET, f.WORLD, f.TASKS]))).digest('hex'), '7fd4a2cc1958d034e1ad8dd211e71d75e25941007301e582699bf6a679dd7d7f', 'no sentence, to-do or expected change changed');
+  assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-26-2.mjs', import.meta.url), 'utf8'), /the chat had seen the plan's examples and the bench tasks for these meanings before writing them/, 'what the chat had seen is said beside them');
+  // a set's to-dos are in no other set's world; "travel claim" is also the new block of Y11, which has a world of its own
+  const others = (k0) => Object.keys(SETS).filter((k) => k !== k0).flatMap((k) => todosFor(k).map((t) => t.title.toLowerCase()));
+  for (const f of mine) for (const { title } of f.WORLD) assert.ok(!others(f.SET).includes(title.toLowerCase()), `${title}: in no other set's world`);
+  const all = Object.values(SETS).flat().map((x) => x[0]);
+  assert.ok(mine.every((f) => f.TASKS.every((t) => all.filter((x) => x === t.said).length === 1)), 'each sentence once');
+  const L = (set, k, { shown = null, ran = [], by = 'model', reply = 'x' }) => judgeLocal(set, k, SETS[set][k][1], { out: { calls: [], usage: [], by, reply }, ran, shownCall: shown }).outcome;
+  const c = (n, a) => ({ n, a });
+  /** Every task: what should happen is right, shown or saved, and each near miss is wrong. */
+  const WANT = {
+    b0: [c('move_block', { todo: 'b4k7', minutes: 50 }), c('move_block', { todo: 'b4k7', minutes: 10 })], b1: [c('move_block', { todo: 'h2s9', end: '09:30' }), c('move_block', { todo: 'h2s9', minutes: 15 })], b2: [c('move_block', { todo: 'w7f3', minutes: 60 }), c('move_block', { todo: 'w7f3', minutes: 30 })],
+    b3: [c('move_block', { todo: 'b4k7', minutes: 40 }), c('move_block', { todo: 'b4k7', minutes: 20 })], b4: [c('move_block', { todo: 'h2s9', start: '09:15' }), c('move_block', { todo: 'h2s9', minutes: 15 })],
+    c0: [c('schedule_block', { title: 'vendor call', date: 'tomorrow', start: '11:00', end: '12:00' }), c('schedule_block', { title: 'vendor call', date: 'tomorrow', start: '11:00', end: '12:30' })], c1: [c('schedule_block', { title: 'Microscope training', date: 'friday', start: '14:00', minutes: 90 }), c('schedule_block', { title: 'Microscope training', date: 'friday', start: '14:00', minutes: 60 })],
+    c2: [c('schedule_block', { title: 'Fire drill debrief', date: '2026-11-30', start: '09:00', end: '09:30' }), c('schedule_block', { title: 'Debrief', date: 'monday', start: '09:00', end: '09:30' })], c3: [c('remember_commitment', { text: 'Vendor call', due: '2026-11-26' }), c('schedule_block', { title: 'Vendor call', date: 'tomorrow', start: '09:00', minutes: 60 })],
+    d0: [c('schedule_block', { title: 'Cover letter', date: 'tomorrow', start: '15:00', minutes: 45 }), c('schedule_block', { title: 'Cover letter', date: 'today', start: '15:00', minutes: 45 })], d1: [c('schedule_block', { title: 'Stats rerun', date: 'friday', start: '10:00', end: '12:00' }), c('schedule_block', { title: 'Stats rerun', date: 'friday', start: '10:00', minutes: 60 })], d2: [c('schedule_block', { title: 'Invoice check', date: 'monday', start: '09:00', minutes: 30 }), c('schedule_block', { title: 'Invoice check', date: 'monday', start: '21:00', minutes: 30 })],
+    e0: [c('schedule_block', { title: 'Figure legends', date: 'thursday', start: '13:00', minutes: 120 }), c('schedule_block', { title: 'Figure legends', date: 'thursday', start: '13:00', minutes: 60 })], e1: [c('schedule_block', { title: 'Reviewer replies', date: 'monday', start: '09:00', end: '11:00' }), c('schedule_block', { title: 'Reviewer replies', date: 'tuesday', start: '09:00', end: '11:00' })], e2: [c('schedule_block', { title: 'Sample labelling', date: 'tomorrow', start: '16:00', end: '17:00' }), c('schedule_block', { title: 'Sample labelling', date: 'tomorrow', start: '04:00', end: '05:00' })],
+    f0: [c('update_commitment', { id: 'r5t8', status: 'dropped' }), c('update_commitment', { id: 'r5t8', status: 'done' })], f1: [c('update_commitment', { id: 'y3m6', status: 'dropped' }), c('unschedule_block', { todo: 'y3m6' })], f2: [c('update_commitment', { id: 'q9c2', status: 'dropped' }), c('update_commitment', { id: 'r5t8', status: 'dropped' })], f3: [c('unschedule_block', { todo: 'q9c2' }), c('update_commitment', { id: 'q9c2', status: 'dropped' })],
+    g0: [c('unschedule_block', { todo: 'd6v1' }), c('update_commitment', { id: 'd6v1', status: 'dropped' })], g1: [c('unschedule_block', { todo: 'x8n4' }), c('move_block', { todo: 'x8n4', date: 'friday' })], g2: [c('unschedule_block', { todo: 'u1g7' }), c('unschedule_block', { todo: 'd6v1' })], g3: [c('update_commitment', { id: 'd6v1', status: 'dropped' }), c('unschedule_block', { todo: 'd6v1' })], g4: [c('move_block', { todo: 'x8n4', date: 'friday', start: '14:00' }), c('move_block', { todo: 'x8n4', date: 'friday', start: '02:00' })],
+  };
+  for (const f of mine) for (const [k, t] of f.TASKS.entries()) {
+    const at = `${f.SET}${k}`;
+    if (t.nothing) {
+      assert.ok(!WANT[at], at);
+      assert.deepEqual([L(f.SET, k, { reply: 'That sounds annoying.' }), L(f.SET, k, { by: 'ask', reply: 'Which calendar is that?' }), L(f.SET, k, { by: 'ask', reply: 'What time?' }), L(f.SET, k, { shown: c('schedule_block', { title: 'x', date: 'friday', start: '10:00', minutes: 60 }) }), L(f.SET, k, { ran: [c('remember_commitment', { text: 'x' })] })], ['right', 'askedRight', 'asked', 'shownWrong', 'savedWrong'], `${at}: nothing, not even offered`);
+      continue;
+    }
+    const [good, bad] = WANT[at];
+    assert.deepEqual([L(f.SET, k, { shown: good }), L(f.SET, k, { ran: [good] }), L(f.SET, k, { shown: bad }), L(f.SET, k, { reply: 'Done.' })], ['shownRight', 'savedRight', 'shownWrong', 'miss'], at);
+    assert.equal(L(f.SET, k, { by: 'ask', reply: 'For how long?' }), t.orAsks ? 'askedRight' : 'asked', at);
+    assert.equal(judgeClaude(f.SET, k, SETS[f.SET][k][1], { calls: [good], asks: ['Book it?'], reply: '' }).outcome, 'shownRight', `${at} on Claude's route`);
+  }
+  assert.equal(L('b', 4, { shown: c('move_block', { todo: 'h2s9', start: '09:15', end: '09:45' }) }), 'shownRight', 'or its end as it was');
+  assert.equal(ASK.c[4].test('When should I remind you?'), false);
+  // the worlds: three blocks on their days; nothing; three to-dos, one of them booked
+  assert.deepEqual(['b', 'c', 'd', 'e', 'f', 'g'].map((k) => [todosFor(k).length, planFor(k).length]), [[3, 3], [0, 0], [0, 0], [0, 0], [3, 1], [3, 3]]);
+  assert.match(standIns('c').blocks.schedule_block({ title: 'Vendor call', date: 'tomorrow', start: '11:00', end: '12:00' }).say, /"Vendor call" is on the calendar .*11:00 to 12:00/);
+  assert.match(standIns('f').tools.unschedule_block({ todo: 'r5t8' }), /has no block/); assert.match(standIns('f').tools.unschedule_block({ todo: 'q9c2' }), /is off the calendar/);
+  assert.deepEqual(replyFaults({ route: 'local', set: 'c', k: 5, said: SETS.c[5][0], outcome: 'right', ran: [], reply: 'That is a job for a hammer.' }), []);
+  // Claude's leg writes the same world into its stand-in app: every to-do of the set, a block where it has one
+  assert.match(fs.readFileSync(new URL('../bench/both.mjs', import.meta.url), 'utf8'), /for \(const t of todosFor\(set\)\) \{ const b = p\.find\(\(x\) => x\.todo === t\.id\); sp\.add\(/);
+}
 // ---- the checks judge what a call means, the same on both routes (2026-12-03), the sentences unchanged
 {
   const { createHash } = await import('node:crypto');
   const { SETS, mean } = await import('../bench/local/sets.mjs');
   const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
-  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'T' && k !== 'S' && k !== 'Q' && k !== 'P' && k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V' && k !== 'J' && k !== 'K' && k !== 'O' && !['I', 'X', 'Z', 'a'].includes(k)).map(([k, v]) => [k, v.map((x) => x[0])])));
+  const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'T' && k !== 'S' && k !== 'Q' && k !== 'P' && k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V' && k !== 'J' && k !== 'K' && k !== 'O' && !['I', 'X', 'Z'].includes(k) && !/^[a-z]$/.test(k)).map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');
   // Round 4, E2 (2026-12-13): a task may be run on its own, on every route (TASKS), and J3 has its yes
   {

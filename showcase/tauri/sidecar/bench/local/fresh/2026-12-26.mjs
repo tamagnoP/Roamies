@@ -4,6 +4,8 @@
 // so they are not written blind to it. It saw no frame, no test and no bench.
 // Committed with their hash (test/bench-both.test.mjs) before the entry was built. THEIR FIRST RUN IS THE NUMBER THAT COUNTS.
 // Once one is used to change code it is spent: it moves into the entry's examples or traps, and a new one is written.
+// SPENT (the owner, 2026-12-26): the first three, which became examples of the entries for "take … off", "cut … short by" and
+// "knock … off". Nothing below is changed.
 // Never change a sentence, its world or what should happen because of what a run shows.
 export const SET = 'a';
 export const MEANING = 'take time off a planned block';

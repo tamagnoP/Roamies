@@ -31,6 +31,7 @@ import { parseDue } from '../../store.mjs';
 import * as NOTES_CODE from '../../notes.mjs'; // round 5, T4: the refusal's words, from the code under test
 import { WRITE_TOOLS } from '../../checks.mjs';
 import * as FRESH_1 from './fresh/2026-12-26.mjs'; // the living table, step 2: the fresh sentences, data only
+import * as FRESH_2 from './fresh/2026-12-26-2.mjs'; // step 3: six more sets of them
 
 /** The sets' clock: Wednesday 25 November 2026, 14:05. */
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime();
@@ -726,20 +727,39 @@ for (const [k, set] of Object.entries({ I, X, Z })) ASK[k] = Object.fromEntries(
 // The living table, step 2 (the owner, 2026-12-26): the fresh sentences, one set for each file in bench/local/fresh, named by a
 // small letter (every capital is taken). They stand apart from the 263 tasks. A block's new end is judged with its start as it
 // was, in whatever form the call gives it; "nothing" is no change at all, one offered for a yes included.
+// Step 3 (2026-12-26): what each kind of task asks for is in fresh/2026-12-26-2.mjs.
+const clockOf = (x) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(x ?? '')); return m ? +m[1] * 60 + +m[2] : null; };
+const nov = (d) => `2026-11-${d}`;
 const freshChecks = ({ WORLD, TASKS }) => TASKS.map((t) => {
-  const b = WORLD.find((x) => x.id === t.todo), day = `2026-11-${b.day}`, mins = (x) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(x ?? '')); return m ? +m[1] * 60 + +m[2] : null; };
+  const b = WORLD.find((x) => x.id === t.todo), mins = clockOf;
+  const block = (r) => is(r, 'move_block') && r.a.todo === b.id && !(r.a.date && dayOf(r.a.date) !== nov(b.day));
   const ends = (r) => {
-    if (!is(r, 'move_block') || r.a.todo !== b.id || (r.a.date && dayOf(r.a.date) !== day)) return false;
+    if (!block(r)) return false;
     const start = mins(r.a.start ?? b.from), end = r.a.end != null ? mins(r.a.end) : r.a.minutes != null ? start + Number(r.a.minutes) : null;
     return start === mins(b.from) && end === mins(t.ends) && (r.a.end == null || r.a.minutes == null || start + Number(r.a.minutes) === end);
   };
-  return [t.said, t.nothing ? (r, out) => !changes(r) && !(r && CHANGING.test(r.n)) && !(out.ran ?? []).some(changes) : (r, out) => ends(r) || (!!t.orAsks && !r && /\?["”')]*\s*$/.test(out.reply ?? ''))];
+  const starts = (r) => { // later by what he said: the block moved whole, or its end as it was
+    if (!block(r) || mins(r.a.start) !== mins(t.starts)) return false;
+    const long = lengthOf(r.a);
+    return long === null || long === mins(b.to) - mins(b.from) || long === mins(b.to) - mins(t.starts);
+  };
+  const name = (x) => new RegExp(x.title.replace(/\s+/g, '\\s+'), 'i');
+  const want = t.ends ? ends : t.starts ? starts
+    : t.block ? (r) => booked(r, (a) => name(t.block).test(a.title ?? ''), nov(t.block.day), t.block.from, mins(t.block.to) - mins(t.block.from))
+      : t.due ? (r) => saved(r, name(t.due), nov(t.due.day), 'commitment')
+        : t.dropped ? (r) => dropped(r, t.todo) && !r.a.due
+          : t.off ? (r) => unbooked(r, t.todo)
+            : t.moved ? (r) => moved(r, t.todo, nov(t.moved.day), t.moved.from) : null;
+  return [t.said, t.nothing ? (r, out) => !changes(r) && !(r && CHANGING.test(r.n)) && !(out.ran ?? []).some(changes) : (r, out) => want(r) || (!!t.orAsks && !r && /\?["”')]*\s*$/.test(out.reply ?? ''))];
 });
-export const FRESH = [FRESH_1];
-export const a = freshChecks(FRESH_1);
+export const FRESH = [FRESH_1, ...FRESH_2.SETS];
+export const [a, b, c, d, e, f, g] = FRESH.map(freshChecks);
 ASK.a = Object.fromEntries(FRESH_1.TASKS.flatMap((t, k) => (t.orAsks ? [[k, /\?/]] : [])));
+// From set b on: a question back is right for "nothing" too, but not one that asks for the piece of a change.
+const NO_PIECE = /^(?!When should I remind you|By when|What exactly should I ask pi|Which one\?|Which day|What time|For how long|To when)[\s\S]*\?/;
+for (const x of FRESH_2.SETS) ASK[x.SET] = Object.fromEntries(x.TASKS.flatMap((t, k) => (t.orAsks ? [[k, /\?/]] : t.nothing ? [[k, NO_PIECE]] : [])));
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T, I, X, Z, a };
+export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T, I, X, Z, a, b, c, d, e, f, g };
 
 // MINI-1, the replies review (the owner's yes of 2026-12-22, docs/reports/mini/replies.md): what must or must not be
 // heard in a task, beside the rules every reply is held to (score.mjs replyFaults). Written from the review of the

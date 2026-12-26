@@ -315,7 +315,7 @@ function startSide(h) {
 /** The sets' to-dos and blocks in a stand-in Super Productivity. friday: set U's world after its moves (both blocks on
  *  Friday, as world.mjs gives set U's days), for code's line of "mark them done" (codeSaid). */
 function seedSP(sp, set, { friday = false } = {}) {
-  if (/^[a-z]$/.test(set)) { for (const b of planFor(set)) sp.add({ title: b.title, dueWithTime: b.start, timeEstimate: b.minutes * 60_000 }); return; } // the living table's fresh sentences: their own world only
+  if (/^[a-z]$/.test(set)) { const p = planFor(set); for (const t of todosFor(set)) { const b = p.find((x) => x.todo === t.id); sp.add({ title: t.title, ...(b ? { dueWithTime: b.start, timeEstimate: b.minutes * 60_000 } : {}) }); } return; } // the living table's fresh sentences: their own world only
   sp.add({ title: 'Budget review', dueWithTime: friday ? at(27, 9) : at(25, 10), timeEstimate: 3_600_000, deadlineWithTime: at(25, 18) });
   sp.add({ title: 'Grant report draft', dueWithTime: friday ? at(27, 10) : at(25, 15), timeEstimate: 3_600_000, deadlineWithTime: at(27, 18) });
   sp.add({ title: 'Thesis chapter 2' });

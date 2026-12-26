@@ -25,7 +25,7 @@ export const todosFor = (set) => freshOf(set)?.WORLD.map(({ id, title }) => ({ i
 export const PLAN = [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }];
 export const PLAN_L = [{ title: 'Poster draft', todo: 'q8', start: at(25, 16, 30), minutes: 60 }, { title: 'Methods outline', todo: 'm9', start: at(25, 17, 30), minutes: 30 }];
 const hour = (day, t) => { const [h, m] = t.split(':').map(Number); return at(day, h, m); };
-export const planFor = (set) => freshOf(set)?.WORLD.map((b) => ({ title: b.title, todo: b.id, start: hour(b.day, b.from), minutes: (hour(b.day, b.to) - hour(b.day, b.from)) / 60_000 })) ?? (set === 'L' ? [...PLAN, ...PLAN_L] : PLAN);
+export const planFor = (set) => freshOf(set)?.WORLD.filter((b) => b.from).map((b) => ({ title: b.title, todo: b.id, start: hour(b.day, b.from), minutes: (hour(b.day, b.to) - hour(b.day, b.from)) / 60_000 })) ?? (set === 'L' ? [...PLAN, ...PLAN_L] : PLAN);
 /** Whether a block is on the sets' day. */
 export const isToday = (b) => new Date(b.start).getDate() === 25;
 /** Set U's days (its moves leave both blocks on Friday; the sets' comment) and set V's (nothing in V moves). */
