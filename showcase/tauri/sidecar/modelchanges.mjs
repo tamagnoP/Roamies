@@ -3,7 +3,9 @@
 // checks and the local route doesn't change:
 //   - Times and days read and placed by code: the times, days and lengths in his own sentence are read and placed by
 //     the action's rules (readPlaces) and put in place of the model's. What his sentence doesn't hold (a request that
-//     follows a question, "actually make it 5", a time code can't read) stays the model's.
+//     follows a question, "actually make it 5", a time code can't read) stays the model's. So does a length the model
+//     gives for a block that is there, when it isn't the one he said (BROKEN M57; the owner, 2026-12-26): it may have
+//     worked it out ("take twenty minutes off"), and he sees it before his yes. A new block's length is his words'.
 //   - Reminders and due times by code: a reminder's or a to-do's due time from his words, "remind me" makes the kind a
 //     reminder.
 //   - One change per request: a model turn that calls two changes runs neither, and the request ends with code's line
@@ -13,6 +15,7 @@
 //     run (changeQuestion: the to-do's title, the action, the times as code placed them); a no or no answer saves
 //     nothing, and the request ends with "Nothing was changed.".
 // Pure: no request, no file, no setting.
+import { minutesBetween } from './calendar.mjs';
 import { ACTION_OF, NOT_SAVED, ONE_AT_A_TIME, kindFor, readPlaces } from './checks.mjs';
 import { NO_ANSWER } from './answers.mjs';
 import { ymd } from './daily.mjs';
@@ -60,10 +63,18 @@ export const ENTRY_NOT_SAVED = 'Not saved, with the others in this turn: they di
 /** Whether a model turn's calls change more than one thing: → the line asking for one at a time, or ''. */
 export const twoChanges = (names) => ((names ?? []).filter((n) => MODEL_CHANGES.has(n)).length > 1 ? ONE_AT_A_TIME : '');
 
+/** The length a call gives a block: { minutes } (minutes, or its start to its end), { minutes: null } for an end alone (its length
+ *  is the block's to say), or null when it gives none. */
+function ownLength(a) {
+  if (Number.isFinite(Number(a.minutes)) && a.minutes != null && a.minutes !== '') return { minutes: Number(a.minutes) };
+  if (!a.end) return null;
+  try { return { minutes: a.start ? minutesBetween(a.start, a.end) : null }; } catch { return { minutes: null }; }
+}
 /** The model's call with code's times in place of its own, where his sentence holds them. said: his words in this
- *  request ('' for one the app made: nothing is placed); title: the to-do's title, so its words aren't read as times.
+ *  request ('' for one the app made: nothing is placed); title: the to-do's title, so its words aren't read as times; booked: the to-do has a
+ *  block, so its length is one the model may have worked out (move_block's always is).
  *  → { args, placed: [the fields code set], kept: [the time fields left as the model gave them] } */
-export function placeModelTimes(name, args = {}, { said = '', now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, title = '' } = {}) {
+export function placeModelTimes(name, args = {}, { said = '', now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, title = '', booked = name === 'move_block' } = {}) {
   const a = { ...(args ?? {}) }, fields = TIME_FIELDS[name] ?? [], placed = [];
   if (!MODEL_CHANGES.has(name) || !String(said ?? '').trim()) return { args: a, placed, kept: fields.filter((f) => a[f] != null) };
   // "remind me": a reminder, whatever kind the model gave
@@ -73,14 +84,17 @@ export function placeModelTimes(name, args = {}, { said = '', now = Date.now(), 
   if (!fields.length) return { args: a, placed, kept: [] };
   const action = ACTION_OF(name, a, said), r = readPlaces(action, said, { now, ...hours, title });
   const got = r.places ?? r.partial ?? null; // all of it, or what he said when a piece is missing; a time code can't place: none
+  // BROKEN M57: a length the model gives a block that is there, other than the one he said, is the model's
+  const own = booked ? ownLength(a) : null, mine = own && got?.minutes && own.minutes !== got.minutes ? own : null;
   const any = !!got && ['due', 'date', 'start', 'end', 'minutes'].some((f) => got[f] != null);
-  if (r.places && any) for (const f of fields) delete a[f]; // his sentence holds all of it: none of the model's times stay (none in it: the model's, from the conversation)
+  if (r.places && any) for (const f of fields) if (!mine || !['minutes', 'end'].includes(f)) delete a[f]; // his sentence holds all of it: none of the model's times stay (none in it: the model's, from the conversation)
   if (got) {
     if (got.due) { a.due = dueArg(got.due); placed.push('due'); }
     if (got.date) { a.date = got.date; placed.push('date'); }
     if (got.start) { a.start = got.start; placed.push('start'); }
     if (got.end) { a.end = got.end; delete a.minutes; placed.push('end'); }
-    if (got.minutes) { a.minutes = got.minutes; delete a.end; placed.push('minutes'); }
+    if (got.minutes && !mine) { a.minutes = got.minutes; delete a.end; placed.push('minutes'); }
+    if (mine?.minutes && a.end != null) { if (got.start) { a.minutes = mine.minutes; delete a.end; } else if (args.start) a.start = args.start; } // a start and an end that gave it: from his start, or as they were
   }
   return { args: a, placed, kept: fields.filter((f) => a[f] != null && !placed.includes(f)) };
 }

@@ -79,7 +79,7 @@ const NAME_BEFORE = new Set(['the', 'a', 'my', 'our', 'your', 'his', 'her']);
 /** The times, days and lengths in what he said, read by the parsers the tools use, in order, and the words about
  *  time that none of them read (`stray`). A weekday after "the", "a", "my" ("the Friday seminar") is a name, not a
  *  day: it is not read, and is stray.
- *  → { times: [{ kind: 'day' | 'clock' | 'rel' | 'length', text (his words), before (the word before it), minutes (a
+ *  → { times: [{ kind: 'day' | 'clock' | 'rel' | 'length', text (his words), before and after (the words beside it), minutes (a
  *  length) }], stray: [words], words: [his words as read], used: Set of the indices of the words in a time } */
 export function readTimes(said, { now = Date.now(), dayStart = 540, dayEnd = 1080 } = {}) {
   const w = normal(written(said)).split(' ').filter(Boolean).map((x) => x.replace(/^(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)'s$/, '$1')), out = [];
@@ -100,7 +100,7 @@ export function readTimes(said, { now = Date.now(), dayStart = 540, dayEnd = 108
         break;
       }
     }
-    if (found) { found.before = w[i - 1] ?? ''; out.push(found); for (let k = i; k < i + found.n; k++) used.add(k); i += found.n; delete found.n; } else i++;
+    if (found) { found.before = w[i - 1] ?? ''; found.after = w[i + found.n] ?? ''; out.push(found); for (let k = i; k < i + found.n; k++) used.add(k); i += found.n; delete found.n; } else i++;
   }
   // "o'clock", "am" and "pm" after a time read, and "the"/"of" inside a date, are part of it.
   const stray = w.filter((x, j) => !used.has(j) && strayAt(w, j) && !(['oclock', 'o\'clock', 'am', 'pm'].includes(x) && used.has(j - 1)));
@@ -357,6 +357,17 @@ const laterDay = (date, now = Date.now()) => { if (!date) return false; const d 
 /** Where an old and a new group are: with a *to* group, the times before it are where the thing is now. */
 const oldNew = (g) => (g.some((x) => x.group === 'to') ? [g.filter((x) => x.group !== 'to'), g.filter((x) => x.group === 'to')] : [g.filter((x) => x.group === 'from'), g.filter((x) => x.group !== 'from')]);
 
+// BROKEN M57 (the living table, step 3): a length is a block's own only when he gives it as that. One said beside these words is a
+// difference (taken away, added, later), and for a block that is there it needs a word that gives it ("to", "for", "it"), another
+// time before it, or a verb that sets it ("make", "shorten"). Any other isn't placed: code says so, and a model's own length stands.
+const DIFF_BEFORE = new Set(['by', 'back', 'forward', 'another', 'extra', 'further', 'less', 'minus', 'plus', 'knock', 'cut', 'trim', 'lose', 'remove', 'add', 'gain', 'save']);
+const DIFF_AFTER = new Set(['off', 'from', 'shorter', 'longer', 'less', 'more', 'extra', 'later', 'earlier', 'sooner', 'early', 'late', 'back', 'forward', 'too']);
+const isDifference = (x, g = []) => DIFF_BEFORE.has(x.before) || (DIFF_AFTER.has(x.after) && !(x.after === 'from' && g.some((y) => y !== x && y.before === 'from'))); // "an hour from 2" is its start
+/** For a block booked, only what is taken away or moved: "another 45 minutes" and "45 minutes more" are a length to book. */
+const TAKEN = new Set(['by', 'knock', 'trim', 'lose', 'less', 'minus']), TAKEN_AFTER = new Set(['off', 'shorter', 'longer', 'less', 'later', 'earlier', 'sooner', 'early', 'late']);
+const GIVES_LENGTH = new Set(['', 'to', 'for', 'it', 'be', 'is', 'just', 'only', 'takes', 'take', 'needs', 'need', 'lasts', 'last']);
+const SETS_LENGTH = /\b(?:make|set|shorten|change|keep)\b/;
+const isNewLength = (x, g, said) => !isDifference(x, g) && (GIVES_LENGTH.has(x.before) || /^\d/.test(x.before) || DAY_VOCAB.has(x.before) || CLOCK_VOCAB.has(x.before) || SETS_LENGTH.test(normal(said)));
 /** The rules, one row per action: what it takes of his times, what it needs, and how they are placed. Each place()
  *  gets his times in groups and returns { places, used (the times placed), missing (what it needs and lacks), ask }.
  *  Times he said that are not in `used` can't be placed: nothing is saved. */
@@ -374,7 +385,7 @@ export const PLACES = {
   mark: { takes: '', needs: '', place: () => ({ places: {}, used: [], missing: [] }) },
   // booked: one day; "from X to Y" is start and end, "at X for N" start and length, "X until Y" start and end.
   book: { takes: 'day, clock, clock, length', needs: 'day, start, length', place: (g, o) => {
-    const day = one(g, 'day'), starts = g.filter((x) => x.kind === 'clock' && x.group !== 'to'), ends = g.filter((x) => x.kind === 'clock' && x.group === 'to'), len = one(g, 'length');
+    const day = one(g, 'day'), starts = g.filter((x) => x.kind === 'clock' && x.group !== 'to'), ends = g.filter((x) => x.kind === 'clock' && x.group === 'to'), said1 = one(g, 'length'), len = said1 && (TAKEN.has(said1.before) || TAKEN_AFTER.has(said1.after)) ? null : said1; // BROKEN M57
     const d = day ? calendarDay(day, o) : null, oo = { ...o, laterDay: laterDay(d?.date, o.now) }, start = starts.length === 1 ? startSaid(starts[0].text, oo) : null, end = ends.length === 1 ? startSaid(ends[0].text, oo) : null;
     const used = [...(d && !d.ask ? [day] : []), ...(start ? starts : []), ...(end && !len ? ends : []), ...(len && !ends.length ? [len] : [])];
     const missing = [...(day === null ? ['day'] : []), ...(!starts.length ? ['start'] : []), ...(!ends.length && !len ? ['length'] : [])];
@@ -383,14 +394,14 @@ export const PLACES = {
   // moved: "from X to Y" is the block at X starting at Y; "to DAY at X" the new day and start; "until Y" a new end;
   // a length a new length; the *from* group is where the block is now (code checks it against the calendar).
   // BROKEN M38 (the living table, step 2): "by <length>" is a difference, never the new length: what "shorten" takes off (less,
-  // worked out against the block by lite.mjs); after any other word it isn't placed.
+  // worked out against the block by lite.mjs). Any other difference isn't placed (BROKEN M57).
   move: { takes: 'from: day, clock; to: day, clock, end or length; shorten by: length', needs: 'something new', place: (g, o, said) => {
     const [was, next] = oldNew(g);
     const wd = one(was, 'day'), wc = one(was, 'clock');
     const nd = one(next, 'day'), ns = next.filter((x) => x.kind === 'clock' && !END_WORDS.has(x.before)), ne = next.filter((x) => x.kind === 'clock' && END_WORDS.has(x.before)), nl = one(next, 'length');
     const d = nd ? calendarDay(nd, o) : null, fd = wd ? calendarDay(wd, o) : null;
     const on = { ...o, laterDay: laterDay(d?.date, o.now) }, start = ns.length === 1 ? startSaid(ns[0].text, on) : null, end = ne.length === 1 ? startSaid(ne[0].text, on) : null, from = wc ? startSaid(wc.text, { ...o, laterDay: laterDay(fd?.date ?? d?.date, o.now) }) : null;
-    const by = nl?.before === 'by', less = by && !end && /\bshorten\b/.test(normal(said));
+    const by = !!nl && !isNewLength(nl, g, said), less = nl?.before === 'by' && !end && /\bshorten\b/.test(normal(said));
     const places = { ...(d?.date ? { date: d.date } : {}), ...(start ? { start } : {}), ...(end && !nl ? { end } : {}), ...(nl && !end && !by ? { minutes: nl.minutes } : {}), ...(less ? { less: nl.minutes } : {}) };
     if (wd || wc) places.from = { date: fd?.date ?? d?.date ?? 'today', ...(from ? { clock: from } : {}) };
     const used = [...(d?.date ? [nd] : []), ...(start ? ns : []), ...(places.end ? ne : []), ...(places.minutes || places.less ? [nl] : []), ...(fd?.date ? [wd] : []), ...(from ? [wc] : [])];

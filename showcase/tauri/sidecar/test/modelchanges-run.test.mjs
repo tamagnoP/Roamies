@@ -66,6 +66,7 @@ async function standIn() {
     if (/make that budget thing a proper to-do/i.test(u)) return { tools: [['update_commitment', { id: 'c_bu', kind: 'commitment' }]] };
     // the owner, 2026-12-05 (the fixes after the second pass)
     if (/actually make the grant one 5/i.test(u)) return { tools: [['move_block', { todo: 'c_gr', minutes: 5 }]] };
+    if (/the grant one should be twenty minutes shorter/i.test(u)) return { tools: [['move_block', { todo: 'c_gr', minutes: 40 }]] }; // BROKEN M57: worked out from the block
     if (/my talk at the institute is on Tuesday, and the grant is due on Friday/i.test(u)) return { tools: [['remember_commitment', { text: 'Talk at the institute', due: '2030-01-08' }], ['remember_commitment', { text: 'Grant due', due: '2030-01-11' }]] };
     if (/that thesis thing is now due on Monday/i.test(u)) return { tools: [['update_commitment', { id: 'thesis chapter 2', due: '2030-01-07' }]] };
     if (/an hour for the thesis tomorrow at 9/i.test(u)) return { tools: [['schedule_block', { title: 'thesis chapter 2', date: 'tomorrow', start: '09:00', minutes: 60 }]] };
@@ -280,6 +281,13 @@ try {
   await yesWhileAsked(from, async () => hm((await blocks()).c_gr?.start ?? 0) === '17:00', 10_000);
   assert.equal(hm((await blocks()).c_gr.start), '17:00', 'at 5: 17:00, not 5 minutes'); assert.equal((await blocks()).c_gr.minutes, 60, 'its length as it was');
   await log.has(/ bare_number \{"answer":"at"\}/);
+  await log.settled();
+  // BROKEN M57 (the owner, 2026-12-26): the length Claude worked out is what he is shown, never the twenty minutes of his sentence
+  from = await typed('The grant one should be twenty minutes shorter.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'the yes');
+  assert.match(asks(from)[0].placeholder, /^Move the block for "Grant report draft" for 40 minutes\?/);
+  asks(from)[0].done = true; tell({ type: 'answer', id: asks(from)[0].id, text: 'no' });
+  await log.has(/ model_change \{"tool":"move_block","how":"declined","placed":\[\],"kept":\["minutes"\],"args":\{"todo":"c_gr","minutes":40\}\}/);
   await log.settled();
   // two new entries in one turn: one question, both titles and times, saved on one yes, code's line, one model call
   const n8 = anthropic.bodies.length;

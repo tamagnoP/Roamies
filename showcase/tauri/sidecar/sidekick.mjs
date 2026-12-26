@@ -1318,7 +1318,7 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
     return entriesRun(g, t, ctx, rest);
   }
   let p = { args, placed: [], kept: [] };
-  try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: askNow.text, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: titleOf(String(args?.id ?? args?.todo ?? '')) ?? String(args?.title ?? '') }); } catch { p = { args, placed: [], kept: [] }; }
+  try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: askNow.text, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: titleOf(String(args?.id ?? args?.todo ?? '')) ?? String(args?.title ?? ''), booked: t.name === 'move_block' || !!tryv(() => cal.blocks()[args?.todo], null) }); } catch { p = { args, placed: [], kept: [] }; }
   // The owner, 2026-12-05: a bare number in his sentence and no time code could place ("actually make it 5"): asked,
   // "At 5, or for 5 minutes?", and placed from his sentence as the answer completes it.
   let bareLate = false;
@@ -1327,7 +1327,7 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
     if (n) {
       const how = await askBare(n, () => { bareLate = true; }, controller?.signal);
       if (!how) { logLine('model_change', { tool: t.name, how: bareLate ? 'timedOut' : 'unanswered', bare: true }); return bareLate ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
-      try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: bareFilled(askNow.text, n, how), now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: tt }); } catch { /* as it was */ }
+      try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: bareFilled(askNow.text, n, how), now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: tt, booked: false }); } catch { /* as it was */ }
     }
   }
   // The owner, 2026-12-23 (item 5): a new to-do Claude makes with a name already on the list: code offers the existing

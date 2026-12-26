@@ -148,6 +148,11 @@ assert.deepEqual(P('move', 'Move the poster from 2 to 4 tomorrow.'), { places: {
 assert.deepEqual(P('move', 'Move the poster to Friday.'), { places: { date: 'friday' } }, 'a day alone: the same time');
 assert.deepEqual(P('move', 'Move the poster to 3 until 5.'), { places: { start: '15:00', end: '17:00' } });
 assert.deepEqual(P('move', 'Make the budget review two hours.'), { places: { minutes: 120 } });
+// BROKEN M57: a length is the block's new one only when he gives it as that; one taken away, added or later is not placed
+for (const said of ['Shorten the budget review to 45 minutes.', 'Make the budget review 45 minutes.', 'Move the budget review to Friday for 45 minutes.', 'Move the budget review to Friday, 45 minutes.', 'The budget review should be 45 minutes.', 'Make the review thing 45 minutes.', 'It only takes 45 minutes.', 'Keep the budget review to just 45 minutes.']) assert.equal(P('move', said).places?.minutes, 45, said);
+assert.deepEqual(P('book', 'Set aside 45 minutes from 3 tomorrow for the poster.').places, { date: 'tomorrow', start: '15:00', minutes: 45 }, 'a start, not a difference'); assert.equal(P('book', 'Book another 45 minutes for the poster tomorrow at 3.').places.minutes, 45); assert.equal(P('move', 'Make the budget review 45 minutes from 3.').places?.minutes, 45);
+for (const said of ['Take 45 minutes off the budget review.', 'Knock 45 minutes off the budget review.', 'Take 45 minutes from the budget review.', 'Make the budget review 45 minutes shorter.', 'Make it 45 minutes longer.', 'Move the budget review 45 minutes later.', 'Push the budget review back 45 minutes.', 'Give the budget review another 45 minutes.', 'Give the budget review 45 minutes more.', 'Add 45 minutes to the budget review.', 'Lose 45 minutes of the budget review.', 'Trim the budget review by 45 minutes.'])
+  assert.deepEqual(P('move', said), { ask: 'I couldn\'t place "45 minutes" for that. Nothing was changed: could you say it again?' }, said);
 assert.deepEqual(P('move', 'Move the budget review.'), { ask: 'To when? Nothing was changed.' });
 assert.deepEqual(P('move', 'Move the poster to 3 or 4.'), { ask: 'I couldn\'t place "3" and "4" for that. Nothing was changed: could you say it again?' });
 assert.deepEqual(P('move', 'Move the poster to Friday at 3pm.'), { places: { date: 'friday', start: '15:00' } });
