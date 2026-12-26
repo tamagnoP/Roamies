@@ -60,8 +60,9 @@ assert.equal(whichQuestion([A, B, C]), 'Which one is done: "A", "B" or "C"?');
 
 // ---- 6. where it is used: before any request, typed and spoken, on both routes; "it" from the three places
 const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
-assert.match(side, /if \(!area\?\.file && isLeftAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)*(?:\s*if \(!area\?\.file && isCheckAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)*)?(?:\s*if \(!area\?\.file && meaningTaken\(text, true, alts\)\) return;\n(?:\s*\/\/[^\n]*\n)*)?\s*if \(!area\?\.file && doneAsked\(text, true\)\) return;\n(?:\s*\/\/[^\n]*\n)*(?:\s*if \(!area\?\.file && whichAsked\(text, true\)\) return;\n(?:\s*\/\/[^\n]*\n)*)?(?:\s*if \(!area\?\.file && mentionTaken\(text, true\)\) return;\n(?:\s*\/\/[^\n]*\n)*)?\s*const fq = area\?\.file \? null : finder\.ask/, 'spoken: before the request is made (either route)');
-assert.match(side, /const fq = finder\.ask\(text, personaName\(\)\); if \(doneAsked\(text, false\)\) return; (?:if \(whichAsked\(text, false\)\) return; )?if \(isReviewAsk\(text\)\)/, 'typed: the same');
+assert.match(side, /  if \(!area\?\.file && firstOf\(SPOKEN, readersOf\(text, true, alts\)\)\) return;[^\n]*\n  if \(!area\?\.file\) return enqueue\(/, 'spoken: before the request is made (either route)');
+assert.match(side, /if \(text\?\.trim\(\)\) \{ standUp\('typed'\); companyDay\(\); if \(!pi\.bubble\(\) && !answers\.open\(\) && flow\.closing\(text\)\) return; handoverSoon\(false\); foundDrop\(\); if \(!firstOf\(TYPED, readersOf\(text, false\)\)\) enqueue\(text\.trim\(\), \{ interrupt \}\); \}/, 'typed: the same');
+assert.match(side, /done: \(\) => doneAsked\(text, byVoice\),/);
 assert.match(side, /const checked = lastCheckIn && t - lastCheckIn\.at <= near \? \[lastCheckIn\.id\] : \[\];/);
 assert.match(side, /checking = true; lastCheckIn = \{ id: item\.data\?\.id, at: Date\.now\(\) \};/, 'the check-in asked is noted');
 assert.match(side, /return \[pick\(checked\), pick\(blocks\), pick\(thirdLevel\(todoTouched\.seq === reqSeq \? todoTouched\.ids : \[\], mentions\.list\(tryv\(\(\) => privateMode\(\), false\)\)\)\)\];/, 'in his order; follow-ups (2026-12-09): the third level, else what was just mentioned');

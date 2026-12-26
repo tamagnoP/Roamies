@@ -1,5 +1,6 @@
 // Round 2, item 5 (the catalogue plan's point 3): code asks for a missing piece (pieces.mjs), and the sidecar's wiring.
 import assert from 'node:assert/strict';
+import { SPOKEN, TYPED } from '../order.mjs';
 import fs from 'node:fs';
 import { NEVER_MIND, PRIVATE_LABEL, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from '../pieces.mjs';
 import { SETS } from '../bench/local/sets.mjs';
@@ -85,8 +86,9 @@ for (const said of ['Book 30 minutes tomorrow at 4 for the thesis chapter.', 'Bo
 
 // ---- the sidecar: after the code that answers by itself, before the request is made, on both routes; typed answers
 const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
-assert.match(side, /else if \(fq\) findAsked\(fq\)[^;]*; else if \(!pieceAsked\(text\.trim\(\), false\)\) enqueue\(text\.trim\(\), \{ interrupt \}\);/, 'typed: asked before the request');
-assert.match(side, /if \(!area\?\.file && pieceAsked\(text, true\)\) return;\n  if \(!area\?\.file\) return enqueue\(/, 'spoken: the same');
+assert.match(side, /piece: \(\) => pieceAsked\(byVoice \? text : text\.trim\(\), byVoice\),/);
+assert.deepEqual([TYPED.at(-1), SPOKEN.at(-1)], ['piece', 'piece'], 'typed and spoken: asked last, before the request');
+assert.match(side, /  if \(!area\?\.file && firstOf\(SPOKEN, readersOf\(text, true, alts\)\)\) return;[^\n]*\n  if \(!area\?\.file\) return enqueue\(/, 'spoken: then the request');
 assert.match(side, /  if \(text\?\.trim\(\) && pieceTyped\(text\)\) return;[^\n]*\n  if \(text\?\.trim\(\) && !pieceOpen && answers\.open\(\)\) \{ if \(answers\.taken\(text\)\) return; answers\.drop\(\); \}[^\n]*\n  if \(text\?\.trim\(\)\) \{ standUp\('typed'\);/, 'typed while it is open: the answer, else a new request (round 3, item 1: typed while any other question is open, its answer when it is one; else it closes at once, the owner, 2026-12-06)');
 assert.match(side, /function pieceTyped\(text\) \{\n  if \(!pieceOpen\) return false;\n  if \(answers\.taken\(text\)\) return true;\n  logLine\('piece_dropped', \{\}\);\n  pieceCtl\?\.abort\(\);\n  return false;\n\}/, 'not an answer: the question dropped, the words go on (the owner, 2026-12-04)');
 assert.match(side, /free: \(day, minutes, n\) => cal\.freeStarts\(day, minutes, n\)/, 'the calendar\'s free starts');

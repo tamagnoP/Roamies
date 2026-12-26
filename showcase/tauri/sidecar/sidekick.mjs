@@ -67,6 +67,7 @@ import { GEMMA, RATE_TASKS, heldLine, rate, rateAsk, rateKey, ratedLine, ratings
 import { LEVEL_WORDS, LOCAL_CHOICE, THINKING_LEVELS, THINK_PHRASES, SPOKEN_USE, changeAloud, chosen as chosenOf, effortOf, isClaude, nameOf, phraseLevel, pickFor, thinkAsk, useAsk, whereOf } from './models.mjs'; // round 3, item 3, step 1 (feature 48)
 import { editAsked, piAsked } from './piframe.mjs'; // round 4, E6d: the ask for pi, found by code on every route
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, localNeeded, named, privateAsk as privatePhrase, privateOnLine, routeFor } from './route.mjs'; // feature 23, stage 4 // round 4, E6c: the local model's process follows what is needed, and the private line says what waking it costs
+import { SPOKEN, TYPED, firstOf } from './order.mjs'; // the living table, step 2
 import { SP, TOOLS as TOOLS_SETTING, isHandoffRow, isResultRow, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
@@ -4511,7 +4512,7 @@ async function typeToAsk({ interrupt = false } = {}) {
   if (text?.trim() && isWake(text, standPhrase()[1])) { wakeAsked(false); return; } // the owner, 2026-11-28 20:17: answered by code
   if (text?.trim() && pieceTyped(text)) return; // round 2, items 5 and 6: typed while code asks for a piece or a to-do: the answer, else a new request
   if (text?.trim() && !pieceOpen && answers.open()) { if (answers.taken(text)) return; answers.drop(); } // round 3, item 1: typed while a question is open: its answer, when it is one; else it closes at once and the words go on (the owner, 2026-12-06)
-  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; handoverSoon(false); foundDrop(); const fq = finder.ask(text, personaName()); if (doneAsked(text, false)) return; if (whichAsked(text, false)) return; if (isReviewAsk(text)) reviewAsked(false); else if (isWaitingAsk(text)) waitingAsked(false); else if (isLeftAsk(text)) leftAsked(); else if (isCheckAsk(text)) checkAsked(false); else if (meaningTaken(text, false)) return; else if (mentionTaken(text, false)) return; else if (fq) findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); else if (!pieceAsked(text.trim(), false)) enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
+  if (text?.trim()) { standUp('typed'); companyDay(); if (!pi.bubble() && !answers.open() && flow.closing(text)) return; handoverSoon(false); foundDrop(); if (!firstOf(TYPED, readersOf(text, false))) enqueue(text.trim(), { interrupt }); } // feature 33: a typed request ends stand down; features 18, 31 and 32: "review my day", "anything waiting?" and "what left the Mac today?" are the app's, typed as spoken
 }
 function onWriteTap() {
   if (onboarding) return;
@@ -4598,6 +4599,34 @@ async function areaSnap() {
   } finally { snapping = false; }
 }
 let snapping = false;
+/** The app's own readers of his sentence, before any route: each says whether it took it. The order is order.mjs's (the living
+ *  table, step 2), typed and spoken. alts: the recogniser's alternatives, for the meaning table only. */
+function readersOf(text, byVoice, alts = []) {
+  const heard = () => { if (byVoice) ui({ kind: 'heard' }); };
+  return {
+    // Local-only build (feature 18): "review my day" (daily.mjs, said alone) is the app's to answer, not the model's.
+    review: () => isReviewAsk(text) && (heard(), reviewAsked(byVoice), true),
+    // Local-only build (feature 31): "anything waiting?" (quiet.mjs, said alone): the quiet queue, given by the app.
+    waiting: () => isWaitingAsk(text) && (heard(), waitingAsked(byVoice), true),
+    // Local-only build (feature 32): "what left the Mac today?" (ledger.mjs, said alone): answered by code from the ledger.
+    left: () => { if (!isLeftAsk(text)) return false; heard(); if (byVoice) flow.start(); leftAsked(); return true; },
+    // Local-only build (feature 42): "is everything all right?" (selfcheck.mjs, said alone): answered by code from a check.
+    check: () => isCheckAsk(text) && (heard(), checkAsked(byVoice), true),
+    // The owner's second queue, item 5 (39a): what he means, past the tables: a wording he taught, the table by meaning,
+    // near words, the recogniser's alternatives (used here only). Not sure: it goes on, to the model as before.
+    meaning: () => meaningTaken(text, byVoice, alts),
+    // The owner, 2026-11-28 21:26: "tick it off" and the other done words (donewords.mjs): by code, no model asked.
+    done: () => doneAsked(text, byVoice),
+    // Round 2, item 6: "move it", "take that off the calendar", a title several to-dos have: which to-do, by code.
+    which: () => whichAsked(text, byVoice),
+    // Follow-ups (the owner, 2026-12-09, item 3): "that one", "the first one", "both" and the like, by what was just mentioned.
+    mentioned: () => mentionTaken(text, byVoice),
+    // Local-only build (feature 40): "where is budget.xlsx?" and the like: answered by code from Spotlight, no model asked.
+    find: () => { const fq = finder.ask(text, personaName()); if (!fq) return false; heard(); if (byVoice) flow.start(); findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); return true; },
+    // Round 2, item 5: a request that lacks one piece code can ask for: asked by code, no model.
+    piece: () => pieceAsked(byVoice ? text : text.trim(), byVoice),
+  };
+}
 // Words said while ⌃⌥ was held, maybe with an area marked by drawing on the screen at the same time.
 async function onSpoken(heardText, area, window = null, alts = []) {
   const text = nameHeard(heardText); heardWords(text, false); // round 3, item 5: his last words, for Mission Control (memory only); the owner's second queue, item 6, step 5: the persona's name heard near is read as the name
@@ -4627,28 +4656,7 @@ async function onSpoken(heardText, area, window = null, alts = []) {
   if (window == null) handoverSoon(true); // the owner, 2026-12-05
   foundDrop(); // Local-only build (feature 40): the next request takes the card of found files down
   if (area?.refused === 'mission') { ui({ kind: 'heard' }); shotRefused(true); return; } // macOS 13, Mission Control on screen: nothing was taken
-  // Local-only build (feature 18): "review my day" (daily.mjs, said alone) is the app's to answer, not the model's.
-  if (!area?.file && isReviewAsk(text)) { ui({ kind: 'heard' }); reviewAsked(true); return; }
-  // Local-only build (feature 31): "anything waiting?" (quiet.mjs, said alone): the quiet queue, given by the app.
-  if (!area?.file && isWaitingAsk(text)) { ui({ kind: 'heard' }); waitingAsked(true); return; }
-  // Local-only build (feature 32): "what left the Mac today?" (ledger.mjs, said alone): answered by code from the ledger.
-  if (!area?.file && isLeftAsk(text)) { ui({ kind: 'heard' }); flow.start(); leftAsked(); return; }
-  // Local-only build (feature 42): "is everything all right?" (selfcheck.mjs, said alone): answered by code from a check.
-  if (!area?.file && isCheckAsk(text)) { ui({ kind: 'heard' }); checkAsked(true); return; }
-  // The owner's second queue, item 5 (39a): what he means, past the tables: a wording he taught, the table by meaning,
-  // near words, the recogniser's alternatives (used here only). Not sure: it goes on, to the model as before.
-  if (!area?.file && meaningTaken(text, true, alts)) return;
-  // The owner, 2026-11-28 21:26: "tick it off" and the other done words (donewords.mjs): by code, no model asked.
-  if (!area?.file && doneAsked(text, true)) return;
-  // Round 2, item 6: "move it", "take that off the calendar", a title several to-dos have: which to-do, by code.
-  if (!area?.file && whichAsked(text, true)) return;
-  // Follow-ups (the owner, 2026-12-09, item 3): "that one", "the first one", "both" and the like, by what was just mentioned.
-  if (!area?.file && mentionTaken(text, true)) return;
-  // Local-only build (feature 40): "where is budget.xlsx?" and the like: answered by code from Spotlight, no model asked.
-  const fq = area?.file ? null : finder.ask(text, personaName());
-  if (fq) { ui({ kind: 'heard' }); flow.start(); findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); return; }
-  // Round 2, item 5: a request that lacks one piece code can ask for: asked by code, no model.
-  if (!area?.file && pieceAsked(text, true)) return;
+  if (!area?.file && firstOf(SPOKEN, readersOf(text, true, alts))) return; // the living table, step 2: the order is order.mjs's, typed and spoken
   if (!area?.file) return enqueue(text, { interrupt: true, image: takeSnap(), byVoice: true, answer: window != null });
   try {
     await fitImage(area.file);

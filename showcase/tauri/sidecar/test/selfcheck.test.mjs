@@ -4,6 +4,7 @@
 // only once given, the folders only once seen, the switch, the settings, Mission Control's box, the log, and the
 // wiring in sidekick.mjs and the shell. The real sidecar is in selfcheck-run.test.mjs (npm run test:all).
 import assert from 'node:assert/strict';
+import { SPOKEN, TYPED } from '../order.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -241,8 +242,8 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
 // ---- the wiring: sidekick.mjs and the shell
 {
   const side = read('sidekick.mjs');
-  assert.match(side, /if \(!area\?\.file && isCheckAsk\(text\)\) \{ ui\(\{ kind: 'heard' \}\); checkAsked\(true\); return; \}/, 'spoken: answered by code');
-  assert.match(side, /else if \(isCheckAsk\(text\)\) checkAsked\(false\);/, 'typed');
+  assert.match(side, /check: \(\) => isCheckAsk\(text\) && \(heard\(\), checkAsked\(byVoice\), true\),/, 'spoken: answered by code');
+  assert.ok(TYPED.includes('check') && SPOKEN.includes('check'), 'typed');
   const asked = side.slice(side.indexOf('function checkAsked('), side.indexOf('function waitingAsked('));
   assert.ok(!/enqueue|oneShot|agent\./.test(asked), 'never sent to a model');
   assert.ok(!/enqueue|oneShot|fetch\(|node:https?|node:net|node:child_process|agent\./.test(read('selfcheck.mjs')), 'selfcheck.mjs makes no request and starts nothing');

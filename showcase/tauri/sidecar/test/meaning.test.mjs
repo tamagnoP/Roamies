@@ -3,6 +3,7 @@
 // sets (test/meaning-sets.json, written before any tuning), the verbs of the mark and find rows, the setting, and the
 // wiring in sidekick.mjs, the shell and the voice helper.
 import assert from 'node:assert/strict';
+import { SPOKEN, TYPED } from '../order.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -193,8 +194,9 @@ assert.ok(JSON.stringify(buildPage('settings', { wordings: [], learn: 'ask' }, '
 
 // ---- 13. the wiring
 const side = read('sidekick.mjs');
-assert.match(side, /if \(!area\?\.file && isCheckAsk\(text\)\)[^\n]*\n(?:\s*\/\/[^\n]*\n)+\s*if \(!area\?\.file && meaningTaken\(text, true, alts\)\) return;\n/, 'spoken: after the tables, before the done words, find and the model');
-assert.match(side, /else if \(isCheckAsk\(text\)\) checkAsked\(false\); else if \(meaningTaken\(text, false\)\) return; else if \(mentionTaken\(text, false\)\) return; else if \(fq\)/, 'typed: the same (follow-ups, 2026-12-09: what was just mentioned after the tables)');
+assert.match(side, /meaning: \(\) => meaningTaken\(text, byVoice, alts\),/);
+assert.deepEqual(SPOKEN.slice(3, 7), ['check', 'meaning', 'done', 'which'], 'spoken: after the tables, before the done words, find and the model');
+assert.deepEqual(TYPED.slice(5, 9), ['check', 'meaning', 'mentioned', 'find'], 'typed: the same (follow-ups, 2026-12-09: what was just mentioned after the tables)');
 assert.match(side, /const m = understand\(text, \{ alts, wordings: wordingsNow\(\), fill: standPhrase\(\)\[1\], on: u\.on, nearly: u\.nearly \}\);\n\s*if \(m && !m\.action\) logLine\('meaning_unsure', \{ why: m\.unsure \}\);/, 'logged by shape, never the words');
 assert.doesNotMatch(side, /logLine\([^)]*\balts\b/, 'the alternatives are never logged');
 assert.match(side, /onSpoken\(m\.text\.trim\(\), m\.area, m\.window \?\? null, Array\.isArray\(m\.alts\)/);
