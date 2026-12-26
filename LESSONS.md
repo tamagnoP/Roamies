@@ -601,3 +601,18 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **Why:** `npm test` doesn't hold the tests that run the whole bench. I also started three rounds in a row with nobody looking at the first.
 - **Do differently:** before `test:all`, search every test for the words of a line that changed, and run those tests alone. Run
   `test:all` in a clone, not in an export. A round that fails stops the rounds after it.
+
+## Tests that hold a behaviour I changed, found one `test:all` at a time (the living table, step 2, 2026-12-26)
+
+- **What went wrong:** the first `test:all` stopped partway at a sentence ("It's due on Monday.") whose handling the owner had just
+  changed. Two trees also failed because a test counts the run tests, and I had added one. Before that, the test queue ran in
+  `/private/tmp`, where the sandbox test can't fail as it should.
+- **Why:** after step 1 I searched the tests for the changed *output lines*, but not for the changed *sentences*, nor for the counts.
+- **Do differently:** search the run tests for the sentences a change is about, in every form ("it is due", "it's due"), and for counts of what
+  was added. Run those alone first. Test folders go under the home folder, never `/private/tmp`.
+
+## Code can spoil a right answer (the living table, step 2, 2026-12-26)
+
+- **What went wrong:** M38 was entered as the model's mistake. The fresh sentences showed that Claude had worked out the right length, and code
+  put the amount taken away in its place.
+- **Do differently:** before an entry says "the model", read what the model called and what ran. When they differ, the fault is code's.
