@@ -30,7 +30,7 @@ const S = loadSettings(home), vault = S.vault;
   });
   await shut(path.join(vault, 'Notes', 'Seminar.md'), async () => {
     assert.match(await search('drawer'), /^No note mentions "drawer"\.\n\(1 note couldn't be read, so it wasn't searched: Seminar\.\)$/);
-    assert.doesNotMatch(await search('drawer', {}), /has no notes yet/, 'nor to Claude, whichever way it is counted');
+    assert.doesNotMatch(await search('drawer', {}), /has no notes yet/, 'nor to Claude, whichever way it is counted'); assert.doesNotMatch(await search('drawer', {}), /Seminar/, 'Claude is never given its title: whether it is private isn\'t known');
   });
   await shut(vault, async () => {
     await assert.rejects(async () => search('adapter'), /The notes vault couldn't be read \(EACCES\)/); await assert.rejects(async () => t('read_note').execute({ title: 'Seminar' }), /The notes vault couldn't be read/);
@@ -91,11 +91,19 @@ const S = loadSettings(home), vault = S.vault;
 {
   const { spawnSync } = await import('node:child_process'), file = placesIn(home).memoryFile; fs.mkdirSync(path.dirname(file), { recursive: true });
   const text = JSON.stringify({ version: 1, commitments: [{ id: 'c1', text: 'Order pipettes', status: 'open', createdAt: 1 }], facts: [] });
-  const look = () => JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e', `const s = await import(${JSON.stringify(new URL('../store.mjs', import.meta.url).href)}); const open = s.openCommitments().map((c) => c.text); let added = ''; try { await s.addCommitment?.({ text: 'New one' }); } catch (e) { added = e.message; } await s.flushWrites(); console.log(JSON.stringify({ open, problem: s.listProblem(), writable: s.memoryWritable() }));`], { env: { ...process.env, HOME: home }, encoding: 'utf8' }).stdout.trim().split('\n').at(-1));
+  const look = () => JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e', `const s = await import(${JSON.stringify(new URL('../store.mjs', import.meta.url).href)}); const open = s.openCommitments().map((c) => c.text); let added = ''; try { await s.addCommitment?.({ text: 'New one' }); } catch (e) { added = e.message; } await s.flushWrites(); console.log(JSON.stringify({ open, problem: s.listProblem(), notice: s.listNotice?.(), writable: s.memoryWritable() }));`], { env: { ...process.env, HOME: home }, encoding: 'utf8' }).stdout.trim().split('\n').at(-1));
   fs.writeFileSync(file, text); fs.rmSync(`${file}.bak`, { force: true });
-  await shut(file, async () => assert.deepEqual(look(), { open: [], problem: 'EACCES', writable: false }));
+  await shut(file, async () => assert.deepEqual(look(), { open: [], problem: 'EACCES', notice: 'Your to-do list is there, but it couldn\'t be read (EACCES). Until it can, I can\'t show it, and nothing is saved over it.', writable: false }));
   assert.equal(fs.readFileSync(file, 'utf8'), text, 'as it was'); assert.deepEqual(fs.readdirSync(path.dirname(file)).filter((n) => /corrupt/.test(n)), []);
-  const ok = look(); assert.deepEqual([ok.open, ok.problem], [['Order pipettes'], '']);
+  const ok = look(); assert.deepEqual([ok.open, ok.problem, ok.notice], [['Order pipettes'], '', '']);
+  // with a backup: that is shown, he is told, and nothing is saved over the one that can't be read
+  fs.writeFileSync(file, text.replace('Order pipettes', 'Order tips')); fs.writeFileSync(`${file}.bak`, text);
+  await shut(file, async () => { const b = look(); assert.deepEqual([b.open, b.problem, b.writable], [['Order pipettes'], '', false]); assert.equal(b.notice, 'Your to-do list couldn\'t be read (EACCES), so I\'m showing its last backup. What you change now isn\'t kept until it can be read and I am started again.'); });
+  assert.match(fs.readFileSync(file, 'utf8'), /Order tips/);
+  // any other file of the app's that can't be read is kept beside the new one, never written over
+  const { readJson, writeJson, flushWrites } = await import('../store.mjs'), own = path.join(home, 'app.json'); fs.writeFileSync(own, '{"a":1}');
+  await shut(own, async () => assert.equal(readJson(own), null)); await writeJson(own, { b: 2 }); await flushWrites();
+  assert.deepEqual(readJson(own), { b: 2 }); const aside = fs.readdirSync(home).filter((n) => /^app\.json\.unread-\d+$/.test(n)); assert.equal(aside.length, 1); assert.equal(fs.readFileSync(path.join(home, aside[0]), 'utf8'), '{"a":1}');
 }
 // ---- the smaller places: a folder whose files can be listed and not looked at, that day's note, a record of pi's in Mission Control
 {

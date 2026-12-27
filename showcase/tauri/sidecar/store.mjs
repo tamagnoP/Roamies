@@ -19,6 +19,7 @@ const SESSION_FILE = /^\d{8}-\d{6}-[a-z0-9]{6}\.json$/;
 const KEEP_SESSIONS = 60;
 
 const chains = new Map();
+const unreadable = new Map(); // a file → why it couldn't be read
 /** Atomic JSON write. `backup` keeps the previous version as <file>.bak. */
 export function writeJson(file, data, { backup = false } = {}) {
   const run = async () => {
@@ -31,7 +32,8 @@ export function writeJson(file, data, { backup = false } = {}) {
     } finally {
       await fh.close();
     }
-    if (backup && existsSync(file)) await fs.copyFile(file, `${file}.bak`).catch(() => {});
+    if (unreadable.delete(file)) await fs.rename(file, `${file}.unread-${Date.now()}`).catch(() => {}); // BROKEN M75: kept beside the new one
+    else if (backup && existsSync(file)) await fs.copyFile(file, `${file}.bak`).catch(() => {});
     await fs.rename(tmp, file);
   };
   const next = (chains.get(file) ?? Promise.resolve()).then(run, run);
@@ -42,7 +44,6 @@ export function writeJson(file, data, { backup = false } = {}) {
 /** Resolves once every write queued so far has landed (or failed), so quitting never cuts one off. */
 export const flushWrites = () => Promise.all([...chains.values()]);
 
-const unreadable = new Map(); // a file → why it couldn't be read
 /** Reads JSON; missing → null. Unparseable → moved aside, then the .bak is tried. */
 export function readJson(file, { backup = false } = {}) {
   const tryRead = (f) => JSON.parse(readFileSync(f, 'utf8'));
@@ -269,6 +270,13 @@ const loadMemory = () => {
 const saveMemory = () => (memoryReadOnly || UNMOVED ? Promise.resolve() : writeJson(MEMORY, memory, { backup: true }));
 /** Why the to-do list can't be read, or '' (BROKEN M75): it is then not known, which is not the same as empty. */
 export const listProblem = () => (loadMemory(), memoryProblem);
+/** What he is told at the start when the list couldn't be read: there is no backup, or it is the backup he sees. '' when it was. */
+export function listNotice() {
+  const why = (loadMemory(), unreadable.get(MEMORY));
+  if (!why) return '';
+  return memoryProblem ? `Your to-do list is there, but it couldn't be read (${why}). Until it can, I can't show it, and nothing is saved over it.`
+    : `Your to-do list couldn't be read (${why}), so I'm showing its last backup. What you change now isn't kept until it can be read and I am started again.`;
+}
 /** Local-only build (the owner's second queue, item 3): whether memory.json can be written this run. */
 export const memoryWritable = () => (loadMemory(), !memoryReadOnly);
 

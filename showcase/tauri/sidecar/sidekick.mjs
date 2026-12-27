@@ -25,7 +25,7 @@ import { appendRow, linesFrom } from './lines.mjs'; // BROKEN M74
 import {
   addCommitment, addFact, applyFold, approxTokens, archiveFolded, clearFacts, clearFinished, compactTrigger, fitContext, flushWrites, forgetFact, isSummary, listItems, listFacts, makeCommitment, nextDue, factsFor, planFold,
   touchFacts, forDisk, forProvider, loadLatestSession, newSession, openCommitments, pruneSessions, readJson, renameCommitment, saveSession, takeDueReminders, updateCommitment, writeJson,
-  setCommitmentPrivate, setPrivateContext, listProblem,
+  setCommitmentPrivate, setPrivateContext, listNotice, listProblem,
   copyMemory, editFacts, endFacts, keepFact, memoryWritable, oldListDoneAt, retireFact, setOldListDone, // Local-only build (the owner's second queue, item 3)
 } from './store.mjs';
 import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
@@ -825,7 +825,7 @@ const offerKokoroNotice = () => kokoroSaid(uiReady && !onboarding && (!!config.o
 // The owner, 2026-11-28: when the file can't be used, the start-up notice is the refusal line, said too (whatever
 // speakNotices says: it can't be read), and not counted against the speaking budget.
 const startTrouble = trouble();
-const startNotice = [startupSettings(HOME), listProblem() ? `Your to-do list is there, but it couldn't be read (${listProblem()}). Until it can, I can't show it, and nothing is saved over it.` : ''].filter(Boolean).join(' '); // the reference files is written either way; BROKEN M75
+const startNotice = [startupSettings(HOME), listNotice()].filter(Boolean).join(' '); // the reference files is written either way; BROKEN M75
 const settingsNotice = startTrouble
   ? heldNotice(startTrouble.message, () => { const p = trouble(); if (!p) return; settingsBad = true; logLine('settings_notice', { chars: p.message.length, refused: true }); settingsSay(p.message, p.spoken); })
   : heldNotice(startNotice, (text) => { logLine('settings_notice', { chars: text.length }); unasked({ kind: 'notice', text, mood: 'concerned' }); });

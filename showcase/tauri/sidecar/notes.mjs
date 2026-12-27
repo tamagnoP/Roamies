@@ -322,10 +322,11 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     return out;
   }
 
-  /** BROKEN M75: what couldn't be read, as a line's end: '' when all of it was. shut: the titles of notes that couldn't be. */
-  const unreadLine = (list, shut = []) => {
-    const say = (xs, one, many, where = '') => (xs.length ? `${xs.length} ${xs.length === 1 ? one : many}${where} couldn't be read, so ${xs.length === 1 ? 'it wasn\'t' : 'they weren\'t'} searched: ${xs.slice(0, 3).join(', ')}${xs.length > 3 ? ` and ${xs.length - 3} more` : ''}.` : '');
-    const t = [say(list.unread ?? [], 'folder', 'folders', ' in the vault'), say(shut, 'note', 'notes')].filter(Boolean).join(' ');
+  /** BROKEN M75: what couldn't be read, as a line's end: '' when all of it was. shut: the titles of notes that couldn't be,
+   *  given only with seePrivate: whether such a note is private isn't known, so Claude and Venice get how many. */
+  const unreadLine = (list, shut = [], named = true) => {
+    const say = (xs, one, many, where = '', names = true) => (xs.length ? `${xs.length} ${xs.length === 1 ? one : many}${where} couldn't be read, so ${xs.length === 1 ? 'it wasn\'t' : 'they weren\'t'} searched${names ? `: ${xs.slice(0, 3).join(', ')}${xs.length > 3 ? ` and ${xs.length - 3} more` : ''}` : ''}.` : '');
+    const t = [say(list.unread ?? [], 'folder', 'folders', ' in the vault'), say(shut, 'note', 'notes', '', named)].filter(Boolean).join(' ');
     return t ? `\n(${t})` : '';
   };
   /** The note a title means: the exact title (any case), else the only one containing it. */
@@ -513,7 +514,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         }
         // Notes with every word come first; if none has them all, ones with any.
         const full = scored.filter((s) => s.all), pool = (full.length ? full : scored).sort((a, b) => b.score - a.score || b.n.mtime - a.n.mtime);
-        const shutLine = () => unreadLine(every, notes.filter((n) => n.shut).map((n) => n.title));
+        const shutLine = () => unreadLine(every, notes.filter((n) => n.shut).map((n) => n.title), !!ctx?.seePrivate);
         if (!pool.length) return `No note mentions "${query}".${unseen}${shutLine()}`;
         const most = limitsFor(home).notesShown;
         // A note its header answered is still never opened: what it is about is already in the header, and that one
