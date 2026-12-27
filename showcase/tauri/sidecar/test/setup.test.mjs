@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BASES, LOCK, PYTHONS, covered, downloadsFor, earlierNotes, planSetup, setup, settingsText } from '../setup.mjs';
+import { BASES, LOCK, PYTHONS, covered, downloadsFor, earlierNotes, planLines, planSetup, setup, settingsText } from '../setup.mjs';
 import { SETTINGS_FILES, placesOf } from '../paths.mjs';
 import { loadSettings, settingsDefaults } from '../pi.mjs';
 import { TESTED } from '../localserver.mjs';
@@ -73,6 +73,21 @@ const snapshot = (dir) => { const out = {}; const walk = (d) => { for (const e o
   const before = snapshot(P.root), again = quiet();
   r = await setup({ home: h, say: again.say, running: none, noPython: true, findPython: noPy, ask: async () => { throw new Error('nothing to ask'); } });
   assert.match(again.text(), /Nothing is missing: it makes nothing\./); assert.deepEqual(snapshot(P.root), before);
+}
+
+// ---- BROKEN 46: --no-python says what the settings name, and that something is off only when it is
+{
+  const h = fresh('named'), P = placesOf(h), py = path.join(h, 'venv', 'python'), other = path.join(h, 'venv', 'python3');
+  await setup({ home: h, say: quiet().say, running: none, noPython: true, findPython: noPy, ask: yes });
+  fs.mkdirSync(path.dirname(py)); for (const f of [py, other]) fs.writeFileSync(f, '');
+  const name = (kokoro, local) => { for (const [key, set] of [['voice-and-persona', (d) => { d.kokoro.python = kokoro; }], ['models', (d) => { d.local.start.python = local; }]]) { const f = path.join(P.settings, `${key}.json`), d = JSON.parse(fs.readFileSync(f, 'utf8')); set(d); fs.writeFileSync(f, JSON.stringify(d)); } };
+  const line = () => planLines(planSetup({ home: h, noPython: true, findPython: noPy })).filter((l) => /--no-python/.test(l));
+  assert.deepEqual(line(), ['The Python environment is left out (--no-python): the local model and the natural voice stay off until kokoro.python and local.start.python name a Python.'], 'none named: off, as before');
+  name(py, py); assert.deepEqual(line(), ['The Python environment is left out (--no-python). The local model and the natural voice keep the Python your settings name: ~/venv/python.']);
+  name(py, other); assert.deepEqual(line(), ['The Python environment is left out (--no-python). The local model keeps the Python your settings name: ~/venv/python3. The natural voice keeps the Python your settings name: ~/venv/python.']);
+  name('', py); assert.deepEqual(line(), ['The Python environment is left out (--no-python). The local model keeps the Python your settings name: ~/venv/python. The natural voice stays off until kokoro.python names a Python.']);
+  name(py, ''); assert.deepEqual(line(), ['The Python environment is left out (--no-python). The local model stays off until local.start.python names a Python. The natural voice keeps the Python your settings name: ~/venv/python.']);
+  name(path.join(h, 'gone'), py); assert.deepEqual(line(), ['The Python environment is left out (--no-python). The local model keeps the Python your settings name: ~/venv/python. The natural voice stays off: the Python kokoro.python names, ~/gone, isn\'t there.']);
 }
 
 // ---- a root already there (Q3 a): only the missing parts; his files never touched; ~/.gg never touched
