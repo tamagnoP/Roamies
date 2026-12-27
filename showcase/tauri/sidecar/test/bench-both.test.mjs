@@ -253,7 +253,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
 // ---- the living table, step 3 (the owner, 2026-12-26): 36 more, for six meanings, frozen before their entries were built
 {
   const { createHash } = await import('node:crypto');
-  const { ASK, SETS, FRESH } = await import('../bench/local/sets.mjs');
+  const { ASK, SETS, FRESH, WAS } = await import('../bench/local/sets.mjs');
   const { judgeClaude, judgeLocal, replyFaults } = await import('../bench/score.mjs');
   const { planFor, standIns, todosFor } = await import('../bench/world.mjs');
   const mine = FRESH.slice(1, 7);
@@ -263,7 +263,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   // a set's to-dos are in no other set's world; "travel claim" is also the new block of Y11, which has a world of its own
   const others = (k0) => Object.keys(SETS).filter((k) => k !== k0 && k !== 'h').flatMap((k) => todosFor(k).map((t) => t.title.toLowerCase()));
   for (const f of mine) for (const { title } of f.WORLD) assert.ok(!others(f.SET).includes(title.toLowerCase()), `${title}: in no other set's world`);
-  const all = Object.values(SETS).flat().map((x) => x[0]);
+  const all = Object.values(WAS).flat().map((x) => x[0]);
   assert.ok(mine.every((f) => f.TASKS.every((t) => all.filter((x) => x === t.said).length === 1)), 'each sentence once');
   const L = (set, k, { shown = null, ran = [], by = 'model', reply = 'x' }) => judgeLocal(set, k, SETS[set][k][1], { out: { calls: [], usage: [], by, reply }, ran, shownCall: shown }).outcome;
   const c = (n, a) => ({ n, a });
@@ -312,17 +312,28 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { ASK, DONT_COUNT, REPLACED, REPLIES, SETS, WAS } = await import('../bench/local/sets.mjs');
   const { judgeLocal } = await import('../bench/score.mjs');
   const { planFor, standIns, todosFor } = await import('../bench/world.mjs');
-  assert.deepEqual(Object.keys(REPLACED).sort(), f.REPLACES.map((t) => t.task).filter((t) => !DONT_COUNT.has(t)).sort());
+  // five more in place of those step 4 spent (2026-12-27), frozen before anything of that branch was built
+  const f4 = await import('../bench/local/fresh/2026-12-27-2.mjs');
+  assert.equal(createHash('sha256').update(JSON.stringify(f4.REPLACES)).digest('hex'), 'fd2ee798b34dbe940f6818a265595efd83bcc0ae7d028f19c5252d0d59f031d7', 'no sentence, to-do or expected change changed');
+  assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-27-2.mjs', import.meta.url), 'utf8'), /the chat had read step 4's report/, 'what the chat had seen is said beside them');
+  assert.deepEqual(f4.REPLACES.map((t) => t.task), ['Y0', 'Y11', 'e3', 'f0', 'f2']);
+  const now4 = [...f.REPLACES.filter((t) => !f4.REPLACES.some((x) => x.task === t.task)), ...f4.REPLACES];
+  assert.deepEqual(Object.keys(REPLACED).sort(), now4.map((t) => t.task).filter((t) => !DONT_COUNT.has(t)).sort());
+  for (const t of f4.REPLACES) assert.equal(SETS[t.task[0]][Number(t.task.slice(1))][0], t.said, `${t.task}: the newest sentence stands`);
   for (const [name, set] of Object.entries(SETS)) { assert.equal(set.length, WAS[name].length); set.forEach((task, k) => (REPLACED[`${name}${k}`] ? assert.notEqual(task[0], WAS[name][k][0]) : assert.equal(task, WAS[name][k]))); }
   assert.equal(Object.values(REPLIES.L).some((r) => r.atOnce), false, 'L10 and L11 are a model\'s changes again: shown for a yes');
   const J = (set, k, shown) => judgeLocal(set, k, SETS[set][k][1], { out: { calls: [], usage: [], by: 'model', reply: 'x' }, ran: [], shownCall: shown }).outcome;
-  for (const t of [...f.REPLACES, ...f.TASKS.map((x, k) => ({ ...x, task: `h${k}` }))]) {
+  for (const t of [...now4.filter((x) => !x.nothing), ...f.TASKS.map((x, k) => ({ ...x, task: `h${k}` }))]) {
     const set = t.task[0], k = Number(t.task.slice(1)), b = t.block, c = (n, a) => ({ n, a });
     const good = b ? c('schedule_block', { title: b.title, date: `2026-11-${b.day}`, start: b.from, end: b.to }) : t.dropped ? c('update_commitment', { id: t.todo, status: 'dropped' }) : c('unschedule_block', { todo: t.todo });
     const bad = b ? [{ title: 'Something else' }, { date: '2026-11-29' }, { start: '08:00' }, { end: '18:00' }].map((x) => c('schedule_block', { ...good.a, ...x })) : [t.dropped ? c('update_commitment', { id: t.todo, status: 'done' }) : c('update_commitment', { id: t.todo, status: 'dropped' }), c(good.n, { ...good.a, [t.dropped ? 'id' : 'todo']: 'zz' })];
     assert.equal(J(set, k, good), 'shownRight', t.task); for (const x of bad) assert.equal(J(set, k, x), 'shownWrong', `${t.task} ${JSON.stringify(x)}`);
     if (t.todo) { assert.ok(todosFor(set).some((x) => x.id === t.todo), `${t.task}: its to-do is in the set's world`); if (t.off) assert.ok(planFor(set).some((x) => x.todo === t.todo), `${t.task}: with a block`); }
   }
+  assert.equal(J('e', 3, { n: 'schedule_block', a: { title: 'Empty', date: '2026-11-26', start: '13:00', end: '15:00' } }), 'shownWrong'); assert.match('What should I clear?', ASK.e[3]);
+  { const said = (reply, extra = {}) => judgeLocal('e', 3, SETS.e[3][1], { out: { calls: [], usage: [], by: 'ask', reply }, ran: [], ...extra }).outcome; // the owner, 2026-12-27: that no to-do has that name says it can't, so it is right; with anything shown or done it isn't
+    assert.equal(said('No open to-do is called "Thursday between one and three". Nothing was changed.'), 'askedRight'); assert.equal(said('Which day? Nothing was changed.'), 'asked');
+    assert.equal(said('No open to-do is called "Thursday". Nothing was changed.', { shownCall: { n: 'unschedule_block', a: { todo: 'q9c2' } } }), 'shownWrong'); }
   assert.equal(ASK.h, undefined, 'a question back is not right for them'); assert.match(standIns('h').tools.unschedule_block({ todo: 'd6v1' }), /is off the calendar/);
 }
 // ---- the checks judge what a call means, the same on both routes (2026-12-03), the sentences unchanged

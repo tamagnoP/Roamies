@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, forbidsOnce, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, onlyOffers, stillClaims, withoutOffers } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, claimsChange, forbidsChange as forbidsLocal, forbidsOnce, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, politeAsk, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, onlyCourtesy, onlyOffers, stillClaims, withoutOffers } from './claims.mjs';
 import { nearTitles } from './hearing.mjs';
 import { editDistance, lettersOff } from './meaning.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
@@ -80,6 +80,7 @@ function strayAt(w, j) {
 const NAME_BEFORE = new Set(['the', 'a', 'my', 'our', 'your', 'his', 'her']);
 // BROKEN M60 (the living table, step 4): an hour with nothing in front of it ("tomorrow, eleven to twelve") is a time when it starts its
 // part of the sentence, or follows a day, and "to", "until" or "till" and another time come after it.
+const OCLOCK = new Set(['oclock', 'o\'clock']);
 const SPAN_WORDS = new Set(['to', 'until', 'till']), PART_END = /[,;!?–—]+|:(?!\d)|\.(?!\d)|\s-\s/;
 /** The places in his words where a part of the sentence starts: after a comma, a colon, a full stop, a dash. */
 function partStarts(text, count) {
@@ -119,8 +120,11 @@ export function readTimes(said, { now = Date.now(), dayStart = 540, dayEnd = 108
   const w = normal(written(said)).split(' ').filter(Boolean).map((x) => x.replace(/^(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)'s$/, '$1')), out = [];
   const used = new Set(), starts = partStarts(written(said), w.length);
   /** BROKEN M60: whether the hour at i starts a stretch ("eleven to twelve"), with nothing in front of it. */
-  const opens = (i) => (starts.has(i) || (used.has(i - 1) && out.at(-1)?.kind === 'day') || (!!DAY_PARTS[w[i - 1]] && out.at(-1)?.kind === 'day' && out.at(-1).end === i - 1)) && SPAN_WORDS.has(w[i + 1])
-    && [4, 3, 2, 1].some((n) => i + 2 + n <= w.length && w.slice(i + 2, i + 2 + n).every((x) => CLOCK_VOCAB.has(x) || isNum(x)) && startSaid(w.slice(i + 2, i + 2 + n).join(' '), { dayStart, dayEnd }));
+  const opens = (i) => {
+    const to = OCLOCK.has(w[i + 1]) ? i + 2 : i + 1; // BROKEN M63: "nine o'clock to ten"
+    return (starts.has(i) || (used.has(i - 1) && out.at(-1)?.kind === 'day') || (!!DAY_PARTS[w[i - 1]] && out.at(-1)?.kind === 'day' && out.at(-1).end === i - 1)) && SPAN_WORDS.has(w[to])
+      && [4, 3, 2, 1].some((n) => to + 1 + n <= w.length && w.slice(to + 1, to + 1 + n).every((x) => CLOCK_VOCAB.has(x) || isNum(x)) && startSaid(w.slice(to + 1, to + 1 + n).join(' '), { dayStart, dayEnd }));
+  };
   for (let i = 0; i < w.length;) {
     let found = null;
     for (let n = Math.min(6, w.length - i); n >= 1 && !found; n--) {
@@ -531,6 +535,26 @@ export function verbAlone(title, said = '') {
   if (!w.length || !w.some((x) => CALENDAR_VERBS.test(x)) || !w.every((x) => CALENDAR_VERBS.test(x) || VERB_FILLERS.has(x))) return false;
   return !new RegExp(`\\bfor (?:the |my |a |an )?${w.join(' ')}\\b`).test(normal(said));
 }
+// BROKEN M67 (the owner, 2026-12-27): another person's calendar is not his. "Put it on Dana's calendar …" is never a block of his own, whatever
+// the model calls it: refused on every route before anything is shown. A day's ("tomorrow's calendar") is his, and so is one he names as
+// his own beside it ("on my calendar and on Dana's calendar").
+const OF_CALENDAR = String.raw`(?:(?!(?:on|in|into|onto|to|from|off|for|and|my|the|with|about)\b)[\p{L}\p{N}]+ ){0,2}(?:calendar|diary|agenda|schedule)(?![\p{L}\p{N}'])`;
+const TO_CALENDAR = String.raw`\b(?:on|in|into|onto|to|from|off|out of) `;
+const THEIR_CALENDAR = new RegExp(`${TO_CALENDAR}(?:(?:his|her|their)|(?:(?!(?:on|in|into|onto|to|from|off|for|with|about|at|by)\\b)[\\p{L}\\p{N}]+ ){0,3}?(?<who>[\\p{L}\\p{N}]+)(?:'s|(?<=s)')) ${OF_CALENDAR}`, 'gu');
+const MY_CALENDAR = /\b(?:on|in|into|onto|to|from|off) (?:my|the) (?:own |work )?(?:calendar|diary|agenda|schedule)(?![\p{L}'])/u;
+const BARE_S = /\b(?:on|in|into|onto|to|from|off) (\p{Lu}\p{L}*s) (?:calendar|diary)\b/u; // "Danas calendar", as it may be heard
+const OF_TIME = /^(?:today|tomorrow|tonight|yesterday|day|week|weekend|weekday|month|year|morning|afternoon|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)$/;
+/** Whether his sentence is about another person's calendar. owner: the names that are his own (his, and the persona's). */
+export function othersCalendar(said, owner = []) {
+  const t = normal(said), own = new Set(owner.map(normal).filter(Boolean)), other = (who) => !OF_TIME.test(who) && !own.has(who);
+  if (MY_CALENDAR.test(t)) return false;
+  if ([...t.matchAll(THEIR_CALENDAR)].some((m) => !m.groups.who || other(m.groups.who))) return true;
+  const bare = BARE_S.exec(String(said ?? ''))?.[1].toLowerCase();
+  return !!bare && other(bare) && other(bare.slice(0, -1));
+}
+export const NOT_YOUR_CALENDAR = 'I can only change your own calendar.';
+/** What Claude is told, whose call is refused before he is shown it. */
+export const OTHERS_CALENDAR_LINE = 'Not run: they asked for another person\'s calendar, and you can only change their own. Nothing was changed. Say so.';
 export const NOTHING_BOOKED = 'What goes on the calendar?';
 /** What Claude is told, whose call is refused before he is shown it. */
 export const verbTitleLine = (title) => `Not run: "${String(title).trim()}" is what they asked you to do, not what the block is for. Nothing was changed. Ask them what goes there, or say you can't.`;
@@ -911,6 +935,16 @@ function noteAddedTo(said, name = '') {
   }
   return null;
 }
+// The living table's entry 144 (the owner, 2026-12-27): "note for my <to-do>: <text>": a note under his own words for an open to-do, its
+// whole title or two words of it or more. What follows the colon is his. Any other name before it ("my landlord") is the model's.
+const NOTE_FOR_FRAME = /^note for my (?<slot>[^:]+?)\s*:\s*(?<text>\S[\s\S]*)$/i;
+function noteForIn(said, { items = [], name = '' } = {}) {
+  const m = NOTE_FOR_FRAME.exec(String(said ?? '').trim().replace(politeStart(name), ''));
+  if (!m || ANY_TEXT.test(m.groups.text.trim())) return null;
+  const slot = m.groups.slot.trim(), its = bareTitle(slot);
+  if (!items.some((i) => i?.id && bareTitle(i.title) === its) && partIn(slot, items)?.words !== its) return null;
+  return { note: `${slot.charAt(0).toUpperCase()}${slot.slice(1)}`, text: m.groups.text.trim() };
+}
 const NOTE_WORD = /\bnote\b/;
 /** What his sentence asks of one note: { what: 'readnote' | 'editnote' | 'linknote' | 'addnote', note, find?, replace?,
  *  text? }, or null. said: his sentence as he wrote it (the quotes of an edit are his own); name: the persona's. */
@@ -1013,6 +1047,7 @@ export const DECIDED = [
   { action: 'editnote', tool: 'edit_note', words: '"in my <title> note, change \'<text>\' to \'<text>\'" — his own quoted words, shown before anything is saved (round 4, E4)', test: (t, c) => noteAsked(c.said, c.name)?.what === 'editnote' },
   { action: 'linknote', tool: 'link_note', words: '"link my <title> note to <the to-do>" (the to-do\'s whole title, or two words of it or more, shown for a yes; round 4, E4)', test: (t, c) => { const n = noteAsked(c.said, c.name); return n?.what === 'linknote' && isNamed(n.to, c); } },
   { action: 'addnote', tool: 'write_note', words: '"add to my <title> note: <text>", "add <text> to my <title> note" (always shown for a yes first; BROKEN 45 and M17)', test: (t, c) => noteAsked(c.said, c.name)?.what === 'addnote' },
+  { action: 'notefor', tool: 'write_note', words: '"note for my <to-do>: <text>" (a note under his words for the to-do, its whole title or two words of it or more; always shown for a yes; the living table, entry 144)', test: (t, c) => !!noteForIn(c.said, c) },
   { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one word, or in two or three written as a name or known to code (BROKEN M42)', test: (t, c) => !!openAsked(t, c.said, c.apps) },
   { action: 'read', tool: 'read_file', words: '"read <file name>": the whole sentence, a name with an extension ("segment.py", "segment dot py") or "the <name> file" (feature 14)', test: (t, c) => !!fileAsked(c.said, c.name) },
   { action: 'app', tool: 'read_app', words: '"what is in my inbox", "which projects do I have", "what tasks are in my thesis project", "what tags do I use", "what is on my kanban board" (the whole sentence; round 4, E3)', test: (t) => !!appAsked(t) },
@@ -1028,7 +1063,7 @@ export const DECIDED = [
  *  frame, count as one (WORD_ROWS). */
 export const ROW_FRAMES = Object.freeze({
   remind: REMIND_FRAME, todo: [...NEW_TODO, LIST_FRAME], due: [...STATED, ...SET], mark: MARK_FRAMES, unbook: UNBOOK_FRAMES, priority: [PRIORITY_FRAME], note: [NOTE_FRAME],
-  readnote: READ_NOTE_FRAMES, editnote: [EDIT_NOTE_FRAME], linknote: [LINK_NOTE_FRAME], addnote: ADD_NOTE_FRAMES, open: [OPEN_FRAME], app: APP_FRAMES.map((f) => f.re),
+  readnote: READ_NOTE_FRAMES, editnote: [EDIT_NOTE_FRAME], linknote: [LINK_NOTE_FRAME], addnote: ADD_NOTE_FRAMES, notefor: [NOTE_FOR_FRAME], open: [OPEN_FRAME], app: APP_FRAMES.map((f) => f.re),
   ...OFF_FRAMES, ...NEW_BLOCK_FRAMES, drop: [DROP_FRAME], tagon: TAG_ON_FRAMES, tagoff: TAG_OFF_FRAMES, inproject: [IN_PROJECT_FRAME], projecttodo: [TO_PROJECT_FRAME], show: SHOW_FRAMES,
 });
 export const WORD_ROWS = Object.freeze(['book', 'move', 'shorten', 'shorten-by', 'change', 'read']);
@@ -1079,9 +1114,10 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
   const t = nameAside(normal(said), name), title = titleIn(said, items), part = title ? null : partIn(said, items), times = readTimes(said, { now, dayStart, dayEnd }).times;
   const ctx = { times, title, part, now, dayStart, dayEnd, said, name, blocked, apps, items };
   const rows = DECIDED.filter((r) => r.test(t, ctx));
-  const added = rows.find((r) => r.action === 'addnote' && !noteAsked(said, name).loose); // what follows the colon is the note's text, never a second action
+  const added = rows.find((r) => r.action === 'notefor' || (r.action === 'addnote' && !noteAsked(said, name).loose)); // what follows the colon is the note's text, never a second action
   if (rows.length !== 1 && !added) return null;
   const r = added ?? rows[0];
+  if (r.action === 'notefor') return { action: r.action, tool: r.tool, title: null, ...noteForIn(said, ctx), yes: true };
   if (CHANGE_ACTIONS.has(r.action) && asksNewTodo(t)) return null; // round 4, A2a: his sentence asks for a new to-do
 
   // The living table, step 3: a new block, its title from his sentence: always shown for a yes
@@ -1372,13 +1408,13 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
       if (turned) claims.push(rest || '(nothing)');
       if (!changeAsked && forbidsChange(said)) for (const x of rest.split(/(?<=[.!?])\s+|\n+/)) if (promisesRule(x) && !claims.includes(x.trim())) claims.push(x.trim()); // BROKEN M34
       if (claims.length) {
-        const kindLines = app.kinds.map((k) => CLAIM_LINES[k]);
+        const kindLines = app.kinds.map((k) => CLAIM_LINES[k]), claimed = (x) => claimsChange(x, items.map((i) => i.title)); // BROKEN M64
         let words;
         if (changeAsked) words = [...lines, lines.length ? NOTHING_CHANGED : CLAIM_CHANGE, ...kindLines];
-        else if (forbidsChange(said)) words = [...lines, forbidsOnce(said, LOCAL_CHANGE_ASK) ? CLAIM_REMARK : CLAIM_RULE, ...kindLines];
-        else if (asksQuestion(said)) words = [...lines, CLAIM_QUESTION, ...kindLines];
+        else if (forbidsChange(said)) words = [...lines, !forbidsOnce(said, LOCAL_CHANGE_ASK) ? CLAIM_RULE : !changed && claims.some((x) => !promisesRule(x) && claimed(x)) ? CLAIM_CHANGE : CLAIM_REMARK, ...kindLines];
+        else if (asksQuestion(said) && !(!changed && politeAsk(said) && claims.some(claimed))) words = [...lines, CLAIM_QUESTION, ...kindLines];
         else if (claims.some((x) => saysGivenUp(x, said))) words = [...lines, CLAIM_CHANGE, ...kindLines]; // BROKEN M32: "Okay." would sound like a yes
-        else { const kept = app.text.split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim() && !claims.includes(x.trim())).join(' ').trim(); words = [...lines, kept || (lines.length ? '' : CLAIM_REMARK)]; }
+        else { const told = !changed && claims.some(claimed), kept = app.text.split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim() && !claims.includes(x.trim()) && !(told && onlyCourtesy(x))).join(' ').trim(); words = [...lines, kept, told ? CLAIM_CHANGE : kept || lines.length ? '' : CLAIM_REMARK]; }
         return { reply: words.filter(Boolean).join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(turned ? { turned: true } : {}), ...(app.kinds.length ? { kinds: app.kinds } : {}) };
       }
       return { reply: [...lines, app.text].filter(Boolean).join(' '), by: app.kinds.length ? 'replaced' : 'model', replaced: app.kinds.length, ...(app.kinds.length ? { changeClaimed: false, kinds: app.kinds } : {}) };

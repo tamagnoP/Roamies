@@ -91,7 +91,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     const call = (name) => { const t = tool(name); return t ? { execute: (a, ctx) => paused(() => t.execute(a, { ...ctx, signal, seePrivate: true, local: true, heard: said, turn, count })) } : null; };
     // BROKEN M22: the calendar's line for him (onSay), never its text for the model ("…, and on the to-do list as c12").
     const blockLine = (name) => async (a) => { let said = ''; const text = String(await paused(() => tool(name).execute(a, { signal, seePrivate: true, onSay: (l) => { said = String(l ?? ''); } })) ?? ''); return { text, say: said || heardText(text) || plain(text) }; };
-    const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily, now, said: () => said, planOf, dueOf, blockOf: async (id) => b?.[id] ?? null, choose: choose ? (q) => paused(() => choose(q)) : null, noteThere: noteThere ? (t, o) => noteThere(t, { ...o, seePrivate: true }) : null }); // the owner, 2026-12-05: a bare number
+    const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily, now, said: () => said, planOf, dueOf, blockOf: async (id) => b?.[id] ?? null, owner: [s.persona?.name ?? '', userName], choose: choose ? (q) => paused(() => choose(q)) : null, noteThere: noteThere ? (t, o) => noteThere(t, { ...o, seePrivate: true }) : null }); // the owner, 2026-12-05: a bare number
     const hours = { dayStart: s.calendar.dayStart, dayEnd: s.calendar.dayEnd };
     const t0 = now();
     let out;

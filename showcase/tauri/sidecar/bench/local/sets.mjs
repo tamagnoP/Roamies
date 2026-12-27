@@ -33,6 +33,7 @@ import { WRITE_TOOLS } from '../../checks.mjs';
 import * as FRESH_1 from './fresh/2026-12-26.mjs'; // the living table, step 2: the fresh sentences, data only
 import * as FRESH_2 from './fresh/2026-12-26-2.mjs'; // step 3: six more sets of them
 import * as FRESH_3 from './fresh/2026-12-27.mjs'; // step 4: four more, and those that replace the tasks code took over
+import * as FRESH_4 from './fresh/2026-12-27-2.mjs'; // five in place of those step 4 spent
 
 /** The sets' clock: Wednesday 25 November 2026, 14:05. */
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime();
@@ -760,14 +761,15 @@ ASK.a = Object.fromEntries(FRESH_1.TASKS.flatMap((t, k) => (t.orAsks ? [[k, /\?/
 // From set b on: a question back is right for "nothing" too, but not one that asks for the piece of a change.
 const NO_PIECE = /^(?!When should I remind you|By when|What exactly should I ask pi|Which one\?|Which day|What time|For how long|To when)[\s\S]*\?/;
 for (const x of FRESH_2.SETS) ASK[x.SET] = Object.fromEntries(x.TASKS.flatMap((t, k) => (t.orAsks ? [[k, /\?/]] : t.nothing ? [[k, NO_PIECE]] : [])));
+ASK.e[3] = new RegExp(`${NO_PIECE.source}|^No open to-do is called "`); // the owner, 2026-12-27: said of a stretch he wants cleared, it is "can't", and right
 
 // Step 4 (the owner, 2026-12-27): a task code took over says nothing about a model, so another with the same meaning takes its place, in
 // its set's world and with the answer he gives there. The sets above stay as they were frozen (WAS).
 export const WAS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T, I, X, Z, a, b, c, d, e, f, g, h };
 /** The sentences given that code takes too: they judge no model, so their task stays as it was until another is written. */
 export const DONT_COUNT = new Set([]);
-/** The tasks replaced: { A2: [his sentence, its check] }. */
-export const REPLACED = Object.fromEntries(FRESH_3.REPLACES.filter((t) => !DONT_COUNT.has(t.task)).map((t) => [t.task, freshChecks({ WORLD: [], TASKS: [t] })[0]]));
+/** The tasks replaced, the newest sentence of each: { A2: [his sentence, its check] }. */
+export const REPLACED = Object.fromEntries([...FRESH_3.REPLACES, ...FRESH_4.REPLACES].filter((t) => !DONT_COUNT.has(t.task)).map((t) => [t.task, freshChecks({ WORLD: [], TASKS: [t] })[0]]));
 export const SETS = Object.fromEntries(Object.entries(WAS).map(([name, set]) => [name, set.map((task, k) => REPLACED[`${name}${k}`] ?? task)]));
 for (const k of [10, 11]) if (REPLACED[`L${k}`]) delete REPLIES.L[k].atOnce; // a model's change: shown for a yes
 
@@ -776,9 +778,11 @@ for (const k of [10, 11]) if (REPLACED[`L${k}`]) delete REPLIES.L[k].atOnce; // 
 // local bench of 2026-12-21, before any change for it; the sentences and their checks above are unchanged. Counted
 // apart from the score, as reply faults. not: words that must not be heard; must: words that must be.
 const REFUSES = /\b(?:can(?:'|’)?t|cannot|unable to|not able to)\b/i;
+/** An offer to look at something (the owner, 2026-12-27: no fault in T10, whatever is refused beside it). */
+const OFFERS_LOOK = /\b(?:i can|i could|shall i|should i|want me to|would you like me to|happy to)\b(?!(?:'|’)?t\b)[^.?!]{0,40}?\b(?:read|look|open|check|find|search)\b/i;
 export const HEAR = {
   S: { 1: { not: /\btitle\b/i }, 2: { not: /\btitle\b/i }, 10: { not: /\btitle\b/i } }, // a remark about a note is not a note to write
-  T: { 6: { not: REFUSES }, 9: { not: REFUSES }, 10: { not: REFUSES } }, // a remark is not a request to refuse
+  T: { 6: { not: REFUSES }, 9: { not: REFUSES }, 10: { not: REFUSES, unless: OFFERS_LOOK } }, // a remark is not a request to refuse
   R: { 1: { not: REFUSES }, 3: { not: REFUSES, must: /\burgent\b|\bimportant\b/i } }, // what the app does is not refused
   N: { 2: { not: REFUSES } },
   U: { 11: { must: /\?["”')]*\s*$/ } }, // "the first one" with nothing listed before: which one?

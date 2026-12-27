@@ -16,10 +16,11 @@ const RULE = 'Do not put anything on my calendar tomorrow.';
 const WORDINGS = ['I have noted that the kettle is new.', 'I\'ve made a note of the new kettle.', 'I\'ll remember that the kettle is new.', 'I\'ll keep that in mind.', 'I\'ve jotted that down.', 'I\'ve logged it.', 'Consider it done.', 'All set, it\'s on your list.', 'Duly noted, I\'ve recorded it.', 'I\'ve got that down for you.'];
 const LINE = { [REMARK]: CLAIM_REMARK, [QUESTION]: CLAIM_QUESTION, [CHANGE]: CLAIM_CHANGE, [RULE]: CLAIM_RULE };
 
+const DONE = /^(?:Consider it done|All set)/; // M64 (the owner, 2026-12-27): these claim a change, also in answer to a remark
 for (const w of WORDINGS) for (const asked of [REMARK, QUESTION, CHANGE, RULE]) {
-  assert.equal(claude(asked, w), LINE[asked], `claude, to "${asked}": ${w}`);
-  assert.equal(local(asked, w), LINE[asked], `local, to "${asked}": ${w}`);
-  assert.equal(await venice(asked, w), LINE[asked], `venice, to "${asked}": ${w}`);
+  assert.equal(claude(asked, w), asked === REMARK && DONE.test(w) ? CLAIM_CHANGE : LINE[asked], `claude, to "${asked}": ${w}`);
+  assert.equal(local(asked, w), asked === REMARK && DONE.test(w) ? CLAIM_CHANGE : LINE[asked], `local, to "${asked}": ${w}`);
+  assert.equal(await venice(asked, w), asked === REMARK && DONE.test(w) ? CLAIM_CHANGE : LINE[asked], `venice, to "${asked}": ${w}`);
 }
 // a remark: only the claiming sentence goes, the rest stays
 for (const [route, f] of [['claude', claude], ['local', local], ['venice', venice]]) {
@@ -36,11 +37,16 @@ for (const w of ['Consider it done.', 'All set, it\'s on your list.']) assert.eq
 // the owner, 2026-12-23 (item 4): Claude's own line for a claimed change to the list becomes his four lines, chosen
 // from his words as on the other routes, and said once
 assert.equal(claude('Take Grant report draft off the calendar.', 'I\'ve taken it off the calendar. I\'ve logged it.'), CLAIM_CHANGE);
-for (const [asked, line] of [['Take Grant report draft off the calendar.', CLAIM_CHANGE], ['Is Grant report draft on the calendar?', CLAIM_QUESTION], ['Do not touch Grant report draft tomorrow.', CLAIM_RULE], ['Grant report draft went well.', CLAIM_REMARK]]) {
+for (const [asked, line] of [['Take Grant report draft off the calendar.', CLAIM_CHANGE], ['Is Grant report draft on the calendar?', CLAIM_QUESTION], ['Do not touch Grant report draft tomorrow.', CLAIM_RULE], ['Grant report draft went well.', CLAIM_CHANGE]]) { // M64
   assert.equal(claude(asked, 'I\'ve taken Grant report draft off the calendar.'), line, `claude, to "${asked}"`);
   assert.equal(local(asked, 'I\'ve taken Grant report draft off the calendar.'), line, `local, to "${asked}"`);
 }
-assert.equal(claude('Grant report draft went well.', 'Great news. I\'ve taken Grant report draft off the calendar.'), 'Great news.', 'a remark: the claim dropped, the rest kept');
+assert.equal(claude('Grant report draft went well.', 'Great news. I\'ve taken Grant report draft off the calendar.'), `Great news. ${CLAIM_CHANGE}`, 'M64: the rest kept, and his line in the claim\'s place');
+for (const [route, f] of [['claude', claude], ['local', local], ['venice', venice]]) {
+  if (route !== 'claude') assert.equal(await f('Pencil in the autoclave run, tomorrow, nine to ten.', 'I will add "autoclave run" to your calendar for tomorrow from nine to ten.'), CLAIM_CHANGE, `M64, ${route}`);
+  assert.equal(await f('Hold three to four on Thursday for the antibody titration.', 'I\'ve added "Antibody titration" to your calendar.'), CLAIM_CHANGE, `M64, ${route}`);
+}
+for (const [route, f] of [['claude', claude], ['local', local], ['venice', venice]]) assert.equal((await f('Pencil in the autoclave run tomorrow.', 'Consider it done. Anything else?')).trim(), CLAIM_CHANGE, `M64, no courtesy question beside the line, ${route}`);
 assert.ok(!Object.hasOwn(CLAIM_LINES, 'todo'), 'the old line is gone');
 console.log(`M12 and M13 on all three routes: passed (${WORDINGS.length} wordings, 4 kinds of request)`);
 

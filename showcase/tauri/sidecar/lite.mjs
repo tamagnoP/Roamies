@@ -13,7 +13,7 @@
 // and the placed times into the real tools' arguments, and the request loop.
 import { NEITHER_THERE } from './appread.mjs'; // BROKEN M45
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
-import { BLOCK_OR_DEADLINE, NOTHING_BOOKED, NOT_SAVED, verbAlone, QUESTIONS, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOTHING_BOOKED, NOT_SAVED, NOT_YOUR_CALENDAR, othersCalendar, verbAlone, QUESTIONS, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { entryOf } from './livingtable.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
@@ -94,7 +94,7 @@ export function liteState({ name, now = Date.now(), facts = null }) {
  *  (the request's check); confirm({ tool, args, question }) → true (yes), false (no) or null (no answer), asked
  *  before a change is saved, when given. → { ok, text, say } (say: the line for him, for a tool that changes
  *  something), { ask } (a code-worded line), or { declined: 'no' | 'none', tool, args, question } (shown, not saved). */
-export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null, hidden = () => false, noteThere = null, blockOf = async (id) => (await planOf('today')).find((b) => b.todo === id) ?? null }) { // blockOf(id): its block as it is now, on any day ({ minutes }) // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
+export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null, owner = [], hidden = () => false, noteThere = null, blockOf = async (id) => (await planOf('today')).find((b) => b.todo === id) ?? null }) { // blockOf(id): its block as it is now, on any day ({ minutes }) // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
   const fail = (e) => ({ ok: false, text: String(e?.message ?? e).slice(0, 600) });
   const run = async (name, args, signal) => {
     const t = tool(name);
@@ -129,6 +129,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
     // Feature 14: the file tools read; no time, day or to-do is placed for them.
     if (name === 'read_file') return run(name, { path: String(a.file ?? a.path ?? '') }, signal);
     if (name === 'find_files') return run(name, { name: String(a.name ?? '') }, signal);
+    if (['schedule_block', 'move_block', 'unschedule_block'].includes(name) && othersCalendar(said(), owner)) return { ask: `${NOT_YOUR_CALENDAR} ${NOT_SAVED}`, by: 'code' }; // BROKEN M67
     const titled = ['update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority'].includes(name);
     const found = titled ? await find(a.todo) : null;
     if (found?.ask) return found;
@@ -360,10 +361,10 @@ export const WRITTEN_CALL = 'I couldn\'t do that here. Nothing was changed.';
 export const WRITTEN_CALL_AFTER = 'I couldn\'t do the rest of that here; nothing more was changed.';
 /** The actions code decided that need nothing from the model: done by code alone (show is a read and never asks).
  *  Round 2, item 6: a block booked for an open to-do and a block moved, too. */
-export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app', 'readnote', 'editnote', 'linknote', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'priority', 'addnote']; // BROKEN M15: 'priority'; round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route; E6b: its tags and projects are written by code, on every route
+export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app', 'readnote', 'editnote', 'linknote', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'priority', 'addnote', 'notefor']; // BROKEN M15: 'priority'; round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route; E6b: its tags and projects are written by code, on every route
 /** Round 4, E6b: the actions that need no to-do of Ladoa's list in his sentence (the task is named in his own
  *  words, and may be one the app has and the list hasn't). */
-const NO_TODO_NEEDED = ['show', 'open', 'app', 'readnote', 'editnote', 'addnote', 'tagon', 'tagoff', 'inproject', 'projecttodo'];
+const NO_TODO_NEEDED = ['show', 'open', 'app', 'readnote', 'editnote', 'addnote', 'notefor', 'tagon', 'tagoff', 'inproject', 'projecttodo'];
 
 /** What a call runs when code decided the action (checks.mjs's DECIDED): code's tool, with the to-do whose whole
  *  title is in his sentence (a change to a to-do is decided only then), the app as he named it, and the model's text
@@ -435,7 +436,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   // Part of a title: shown first for a yes, always (the owner, 2026-12-04); with no way to ask, not code's.
   const forYes = !!(d0.partial || d0.stated || d0.fresh || d0.yes); // the owner, 2026-12-26: a due day only stated, too; a new block whose title code took from his sentence, and a to-do dropped
   if (forYes && !confirm) return null;
-  const added = d0.action === 'addnote' ? { title: d0.note, content: d0.text, append: true, near: true, ...(d0.loose ? { only: true } : {}) } : null; // BROKEN 45 and M17: his words for the title and the text, always shown for a yes
+  const added = d0.action === 'addnote' ? { title: d0.note, content: d0.text, append: true, near: true, ...(d0.loose ? { only: true } : {}) } : d0.action === 'notefor' ? { title: d0.note, content: d0.text } : null; // BROKEN 45 and M17: his words for the title and the text, always shown for a yes
   if (added && !confirm) return null;
   // Round 4, E4: the three note actions code decides from his words — the title he used, and for a change his own
   // quoted words (the app still shows it before anything is saved).
@@ -459,7 +460,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
     return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED, { shown: { tool: res.tool, args: res.args, question: res.question } });
   }
   calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}), ...(forYes || (added && res.ok) ? { shown: true, answer: 'yes', ...(entry ? { entry } : {}) } : {}) });
-  if (res.ask) return done('ask', res.ask);
+  if (res.ask) return done(res.by ?? 'ask', res.ask);
   if (added && !res.ok) return done('code', refusedAs(res.text));
   if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));
   if (d0.action === 'show') return done('code', dayReply(res.text) || 'Nothing is on the calendar that day.');
@@ -525,7 +526,7 @@ export async function shapeRequest({ said, run, shapes, now = Date.now(), hours 
   const res = await run(s.tool, args, (n, a, o) => c.place(n, a, o), undefined, { confirm });
   const call = { name: s.tool, args, by: 'shape' };
   if (res.declined) return { by: res.declined === 'no' ? 'declined' : 'unanswered', reply: NOT_SAVED, calls: [{ ...call, ok: false, shown: true, answer: res.declined }], shown: { tool: res.tool, args: res.args, question: res.question }, shape: s, answer: res.declined };
-  if (res.ask) return { by: 'ask', reply: res.ask, calls: [{ ...call, ok: false, asked: true }], shape: s, answer: null };
+  if (res.ask) return { by: res.by ?? 'ask', reply: res.ask, calls: [{ ...call, ok: false, asked: true }], shape: s, answer: null };
   if (!res.ok) return { by: 'code', reply: `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`, calls: [{ ...call, ok: false, shown: true, answer: 'yes' }], shape: s, answer: 'yes' };
   c.result(s.tool, res);
   return { by: 'shape', reply: c.lines.join(' ') || res.say || 'Done.', calls: [{ ...call, ok: true, shown: true, answer: 'yes' }], shape: s, answer: 'yes' };
@@ -638,7 +639,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
         }
       }
       const res = await run(callName, callArgs, place, undefined, { confirm: ask, offer: confirm });
-      if (res.ask) { out.calls.push({ name: callName, args: callArgs, ok: false, asked: true, by }); stop = { by: 'ask', reply: res.ask }; messages.push({ role: 'tool', tool_call_id: c.id, content: 'Asked him.' }); continue; }
+      if (res.ask) { out.calls.push({ name: callName, args: callArgs, ok: false, asked: true, by }); stop = { by: res.by ?? 'ask', reply: res.ask }; messages.push({ role: 'tool', tool_call_id: c.id, content: 'Asked him.' }); continue; }
       if (res.declined) {
         out.calls.push({ name: callName, args: callArgs, ok: false, by, shown: true, answer: res.declined });
         out.shown = { tool: res.tool, args: res.args, question: res.question };
@@ -675,7 +676,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
         return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED);
       }
       out.calls.push({ name: reading.tool, args: reading.args, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : { shown: true, answer: 'yes' }) });
-      if (res.ask) return done('ask', res.ask);
+      if (res.ask) return done(res.by ?? 'ask', res.ask);
       if (res.ok) { check.result(reading.tool, res); return done('code', check.lines.join(' ')); }
       return done('code', `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
     }

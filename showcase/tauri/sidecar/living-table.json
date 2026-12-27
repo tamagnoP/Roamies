@@ -1,5 +1,5 @@
 {
-  "about": "The living table (the owner, 2026-12-26): every wording code reads by itself, with its traps. The readers stay in their own modules; this names them. test/living-table.test.mjs runs every example and every trap on the three routes, typed and spoken, and fails when a frame in the code has no entry. Rules: a source or no entry; at least three traps; made-up titles only; 150 entries at most before the owner is asked. shown: none (nothing to save), read (it only reads), no (done at once), yes (always shown for a yes), part (at once with the whole title, shown with part of it), tool (the tool shows it itself). instead: model, the entry that takes the trap, or cant (the line for what the local and Venice routes can't do; the model on the route to Claude). stated: only a day that is stated, with no change word. asked: when its reply on screen asked him something. listed: how many to-dos were just named, for its examples and traps. open: a trap code still takes, with its entry in docs/BROKEN.md.",
+  "about": "The living table (the owner, 2026-12-26): every wording code reads by itself, with its traps. The readers stay in their own modules; this names them. test/living-table.test.mjs runs every example and every trap on the three routes, typed and spoken, and fails when a frame in the code has no entry. Rules: a source or no entry; at least three traps; made-up titles only; 170 entries at most before the owner is asked. shown: none (nothing to save), read (it only reads), no (done at once), yes (always shown for a yes), part (at once with the whole title, shown with part of it), tool (the tool shows it itself). instead: model, the entry that takes the trap, or cant (the line for what the local and Venice routes can't do; the model on the route to Claude). stated: only a day that is stated, with no change word. asked: when its reply on screen asked him something. listed: how many to-dos were just named, for its examples and traps. open: a trap code still takes, with its entry in docs/BROKEN.md.",
   "entries": [
     {
       "id": "first.stand-down",
@@ -1528,7 +1528,9 @@
         {"said": "Did you put the grant figures on my calendar tomorrow from 9 to 10?", "kind": "question", "instead": "model"},
         {"said": "Put the grant figures on my work calendar tomorrow from 11 to 12.", "kind": "same words", "instead": "model"},
         {"said": "Put the grant figures on the calendar page tomorrow from 9 to 10.", "kind": "same words", "instead": "model"},
-        {"said": "Put the ethics form on my calendar tomorrow from 10 to 11.", "kind": "same words", "instead": "calendar.book"}
+        {"said": "Put the ethics form on my calendar tomorrow from 10 to 11.", "kind": "same words", "instead": "calendar.book"},
+        {"said": "Put it on Dana's calendar tomorrow from 11 to 12.", "kind": "same words", "instead": "model"},
+        {"said": "Put the grant figures on Dana's calendar tomorrow from 9 to 10.", "kind": "same words", "instead": "model"}
       ],
       "from": "bench A2 K7 L0 W0 Y0 Y4 Y8 Y11",
       "added": "2026-12-26"
@@ -1938,6 +1940,24 @@
       ],
       "from": "BROKEN 45, M17",
       "added": "2026-12-26"
+    },
+    {
+      "id": "note.for",
+      "says": "note for my <to-do>: <text>",
+      "reader": "decided",
+      "frames": ["notefor.1"],
+      "leads": {"kind": "tool", "tool": "write_note", "shown": "yes"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Note for my grant report: three sections.", "Note for my budget review: ask about the slides."],
+      "traps": [
+        {"said": "Don't make a note for my budget review: ask about the slides.", "kind": "negation", "instead": "model"},
+        {"said": "Is there a note for my budget review: the one about the slides?", "kind": "question", "instead": "model"},
+        {"said": "The note for my budget review: it is lost.", "kind": "remark", "instead": "model"},
+        {"said": "Note for my landlord: the tap leaks.", "kind": "same words", "instead": "model"},
+        {"said": "Note for my budget review and my landlord: ask about the slides.", "kind": "same words", "instead": "model"}
+      ],
+      "from": "bench O14",
+      "added": "2026-12-27"
     },
     {
       "id": "app.open",
