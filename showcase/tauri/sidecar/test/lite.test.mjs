@@ -33,7 +33,7 @@ const PLAN = [{ todo: 'k3f9', title: 'Budget review', start: at(25, 10), minutes
   const seen = [];
   const tool = (n) => ({ execute: async (a) => { seen.push([n, a]); return `ok ${n}`; } });
   let said = '';
-  const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '## Plan', now: () => NOW, said: () => said, planOf: async (d) => (d === 'today' ? PLAN : []), dueOf: async (id) => (id === 'c4' ? { ms: at(27, 0), dayOnly: true } : null) });
+  const run = createLiteRunner({ tool, todos: async () => TODOS, readDaily: async () => '## Plan', now: () => NOW, said: () => said, planOf: async (d) => (d === 'today' ? PLAN : []), dueOf: async (id) => (id === 'c4' ? { ms: at(27, 0), dayOnly: true } : null), owner: ['Jarvis', 'Office'] });
   const go = (s, name, args) => { said = s; const c = createRequestCheck({ said: s, now: NOW }); return run(name, args, (n, a, o) => c.place(n, a, o)); };
   let r = await go('Remind me in 20 minutes to call Anna.', 'remember_commitment', { text: 'call Anna' });
   assert.deepEqual(seen.pop(), ['remember_commitment', { text: 'call Anna', due: '2026-11-25T14:25:00', kind: 'reminder' }]);
@@ -79,6 +79,14 @@ const PLAN = [{ todo: 'k3f9', title: 'Budget review', start: at(25, 10), minutes
     assert.deepEqual(await go(s, 'schedule_block', { todo }), { ask: 'What goes on the calendar? Nothing was changed.' }, `${s} ${todo}`);
   assert.equal(seen.length, 0);
   for (const [s, todo] of [['Book Friday from 1 to 3 to write.', 'Write'], ['Book Friday from 1 to 3 for the clear-out.', 'Clear-out'], ['Book Friday from 1 to 3 to clear the bench.', 'Clear the bench'], ['Book Friday from 1 to 3 for lunch.', 'Lunch'], ['Book Friday from 1 to 3 for planning.', 'Planning']]) { await go(s, 'schedule_block', { todo }); assert.deepEqual(seen.pop(), ['schedule_block', { title: todo, date: 'friday', start: '13:00', end: '15:00' }], s); }
+  // BROKEN M67 (the owner, 2026-12-27): another person's calendar is not his: nothing is shown, whatever the model calls it
+  const NOT_YOURS = { ask: 'I can only change your own calendar. Nothing was changed.', by: 'code' };
+  for (const [s, todo] of [['Put it on Dana\'s calendar tomorrow from 11 to 12.', 'Dana'], ['Put it on Dana’s calendar tomorrow from 11 to 12.', 'it'], ['Put the stock check into my wife\'s calendar tomorrow from 11 to 12.', 'stock check'], ['Put the stock check on her calendar tomorrow from 11 to 12.', 'stock check'], ['Add the budget review to Dana and Marco\'s work calendar tomorrow at 3.', 'budget review'], ['Put the stock check on Danas calendar tomorrow from 11 to 12.', 'stock check'], ['Put the stock check in James\' diary tomorrow from 11 to 12.', 'stock check'], ['Put it on Dana\'s calendar tomorrow.', 'Dana']]) assert.deepEqual(await go(s, 'schedule_block', { todo }), NOT_YOURS, s);
+  assert.deepEqual(await go('Move the budget review on Dana\'s calendar to 4.', 'move_block', { todo: 'budget review' }), NOT_YOURS); assert.deepEqual(await go('Take the budget review off Dana\'s calendar.', 'unschedule_block', { todo: 'budget review' }), NOT_YOURS);
+  assert.equal(seen.length, 0);
+  // his own: "my", "the", a day's, both his and another's, and a person who is only what the block is about
+  for (const [s, todo] of [['Put the stock check into tomorrow\'s calendar from 11 to 12.', 'stock check'], ['Put the stock check on my calendar tomorrow from 11 to 12.', 'stock check'], ['Put lunch with Dana on the calendar tomorrow from 11 to 12.', 'lunch with Dana'], ['Put Dana\'s talk in my calendar tomorrow from 11 to 12.', 'Dana\'s talk'], ['Book tomorrow from 11 to 12 for Dana\'s calendar clean-up.', 'Dana\'s calendar clean-up'], ['Put the stock check on my calendar and on Dana\'s calendar tomorrow from 11 to 12.', 'stock check'], ['Put the stock check on Office\'s calendar tomorrow from 11 to 12.', 'stock check']])
+    { await go(s, 'schedule_block', { todo }); assert.deepEqual(seen.pop(), ['schedule_block', { title: todo, date: 'tomorrow', start: '11:00', end: '12:00' }], s); }
   await go('Book half an hour for the email backlog tomorrow at 4.', 'schedule_block', { todo: 'Book half an hour for the email backlog tomorrow at 4' });
   assert.deepEqual(seen.pop(), ['schedule_block', { title: 'email backlog', date: 'tomorrow', start: '16:00', minutes: 30 }]);
   await go('Book an hour for the Friday seminar prep tomorrow at 3.', 'schedule_block', { todo: 'Friday seminar prep' });

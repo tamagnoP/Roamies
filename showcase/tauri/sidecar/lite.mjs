@@ -13,7 +13,7 @@
 // and the placed times into the real tools' arguments, and the request loop.
 import { NEITHER_THERE } from './appread.mjs'; // BROKEN M45
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
-import { BLOCK_OR_DEADLINE, NOTHING_BOOKED, NOT_SAVED, verbAlone, QUESTIONS, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOTHING_BOOKED, NOT_SAVED, NOT_YOUR_CALENDAR, othersCalendar, verbAlone, QUESTIONS, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { entryOf } from './livingtable.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
@@ -129,6 +129,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
     // Feature 14: the file tools read; no time, day or to-do is placed for them.
     if (name === 'read_file') return run(name, { path: String(a.file ?? a.path ?? '') }, signal);
     if (name === 'find_files') return run(name, { name: String(a.name ?? '') }, signal);
+    if (['schedule_block', 'move_block', 'unschedule_block'].includes(name) && othersCalendar(said(), owner)) return { ask: `${NOT_YOUR_CALENDAR} ${NOT_SAVED}`, by: 'code' }; // BROKEN M67
     const titled = ['update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority'].includes(name);
     const found = titled ? await find(a.todo) : null;
     if (found?.ask) return found;
@@ -459,7 +460,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
     return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED, { shown: { tool: res.tool, args: res.args, question: res.question } });
   }
   calls.push({ name: callName, args: callArgs, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : {}), ...(forYes || (added && res.ok) ? { shown: true, answer: 'yes', ...(entry ? { entry } : {}) } : {}) });
-  if (res.ask) return done('ask', res.ask);
+  if (res.ask) return done(res.by ?? 'ask', res.ask);
   if (added && !res.ok) return done('code', refusedAs(res.text));
   if (!res.ok) return done('code', d0.action === 'show' ? `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}.` : failed(res, 'it failed'));
   if (d0.action === 'show') return done('code', dayReply(res.text) || 'Nothing is on the calendar that day.');
@@ -525,7 +526,7 @@ export async function shapeRequest({ said, run, shapes, now = Date.now(), hours 
   const res = await run(s.tool, args, (n, a, o) => c.place(n, a, o), undefined, { confirm });
   const call = { name: s.tool, args, by: 'shape' };
   if (res.declined) return { by: res.declined === 'no' ? 'declined' : 'unanswered', reply: NOT_SAVED, calls: [{ ...call, ok: false, shown: true, answer: res.declined }], shown: { tool: res.tool, args: res.args, question: res.question }, shape: s, answer: res.declined };
-  if (res.ask) return { by: 'ask', reply: res.ask, calls: [{ ...call, ok: false, asked: true }], shape: s, answer: null };
+  if (res.ask) return { by: res.by ?? 'ask', reply: res.ask, calls: [{ ...call, ok: false, asked: true }], shape: s, answer: null };
   if (!res.ok) return { by: 'code', reply: `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`, calls: [{ ...call, ok: false, shown: true, answer: 'yes' }], shape: s, answer: 'yes' };
   c.result(s.tool, res);
   return { by: 'shape', reply: c.lines.join(' ') || res.say || 'Done.', calls: [{ ...call, ok: true, shown: true, answer: 'yes' }], shape: s, answer: 'yes' };
@@ -638,7 +639,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
         }
       }
       const res = await run(callName, callArgs, place, undefined, { confirm: ask, offer: confirm });
-      if (res.ask) { out.calls.push({ name: callName, args: callArgs, ok: false, asked: true, by }); stop = { by: 'ask', reply: res.ask }; messages.push({ role: 'tool', tool_call_id: c.id, content: 'Asked him.' }); continue; }
+      if (res.ask) { out.calls.push({ name: callName, args: callArgs, ok: false, asked: true, by }); stop = { by: res.by ?? 'ask', reply: res.ask }; messages.push({ role: 'tool', tool_call_id: c.id, content: 'Asked him.' }); continue; }
       if (res.declined) {
         out.calls.push({ name: callName, args: callArgs, ok: false, by, shown: true, answer: res.declined });
         out.shown = { tool: res.tool, args: res.args, question: res.question };
@@ -675,7 +676,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
         return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED);
       }
       out.calls.push({ name: reading.tool, args: reading.args, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : { shown: true, answer: 'yes' }) });
-      if (res.ask) return done('ask', res.ask);
+      if (res.ask) return done(res.by ?? 'ask', res.ask);
       if (res.ok) { check.result(reading.tool, res); return done('code', check.lines.join(' ')); }
       return done('code', `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
     }

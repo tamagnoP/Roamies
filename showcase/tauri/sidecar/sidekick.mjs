@@ -30,7 +30,7 @@ import {
 } from './store.mjs';
 import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
-import { CLAIM_CHANGE, verbAlone, verbTitleLine, alreadyLine, bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion, changeQuestion, kindFor, matchTitle, readingForYes, reminderLine, sameNamed, updateLine } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
+import { CLAIM_CHANGE, OTHERS_CALENDAR_LINE, othersCalendar, verbAlone, verbTitleLine, alreadyLine, bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion, changeQuestion, kindFor, matchTitle, readingForYes, reminderLine, sameNamed, updateLine } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { createLiveBlocks, stripLive } from './live.mjs';
 import { foldInput, foldPrompt, memoryInput, memoryPrompt, oneShot, parseBrain, transcript } from './brain.mjs';
@@ -1317,6 +1317,7 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
     if (!g) { logLine('model_change', { tool: t.name, how: 'one' }); return ONE_CHANGE_RESULT; }
     return entriesRun(g, t, ctx, rest);
   }
+  if (['schedule_block', 'move_block', 'unschedule_block'].includes(t.name) && othersCalendar(askNow.text, [personaName(), userName])) throw new Error(OTHERS_CALENDAR_LINE); // BROKEN M67
   let p = { args, placed: [], kept: [] };
   try { const c = settingsNow().calendar; p = placeModelTimes(t.name, args, { said: askNow.text, now: Date.now(), hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, title: titleOf(String(args?.id ?? args?.todo ?? '')) ?? String(args?.title ?? ''), booked: t.name === 'move_block' || !!tryv(() => cal.blocks()[args?.todo], null) }); } catch { p = { args, placed: [], kept: [] }; }
   // The owner, 2026-12-05: a bare number in his sentence and no time code could place ("actually make it 5"): asked,
@@ -2614,7 +2615,7 @@ function codeRunner(text, { onRun = () => {}, items: given = null, choose = null
   const real = (name) => { const t = tools.find((x) => x.name === name); return t ? { execute: (a, ctx) => { onRun({ name, args: a }); return t.execute(a, { ...ctx, seePrivate: true, heard: text }); } } : null; };
   // BROKEN M59: the calendar's line for him (onSay), as on the local and Venice routes, never its text for the model ("…, and on the to-do list as c12")
   const blockLine = (name) => async (a) => { let said = ''; const r = String(await real(name).execute(a, { onSay: (l) => { said = String(l ?? ''); } }) ?? ''); return { text: r, say: said || r.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim() }; };
-  const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf, blockOf: async (id) => b[id] ?? null, choose, noteThere: (t, o) => notes.there(t, { ...o, seePrivate: true }) }); // nothing of it reaches Claude
+  const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf, blockOf: async (id) => b[id] ?? null, choose, owner: [personaName(), userName], noteThere: (t, o) => notes.there(t, { ...o, seePrivate: true }) }); // nothing of it reaches Claude
   return { run, items, open, hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null) };
 }
 /** The living table, step 2 (the owner, 2026-12-25, his answer 14): his noes to what an entry of the list showed, counted in

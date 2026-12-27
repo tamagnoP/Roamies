@@ -535,6 +535,26 @@ export function verbAlone(title, said = '') {
   if (!w.length || !w.some((x) => CALENDAR_VERBS.test(x)) || !w.every((x) => CALENDAR_VERBS.test(x) || VERB_FILLERS.has(x))) return false;
   return !new RegExp(`\\bfor (?:the |my |a |an )?${w.join(' ')}\\b`).test(normal(said));
 }
+// BROKEN M67 (the owner, 2026-12-27): another person's calendar is not his. "Put it on Dana's calendar …" is never a block of his own, whatever
+// the model calls it: refused on every route before anything is shown. A day's ("tomorrow's calendar") is his, and so is one he names as
+// his own beside it ("on my calendar and on Dana's calendar").
+const OF_CALENDAR = String.raw`(?:(?!(?:on|in|into|onto|to|from|off|for|and|my|the|with|about)\b)[\p{L}\p{N}]+ ){0,2}(?:calendar|diary|agenda|schedule)(?![\p{L}\p{N}'])`;
+const TO_CALENDAR = String.raw`\b(?:on|in|into|onto|to|from|off|out of) `;
+const THEIR_CALENDAR = new RegExp(`${TO_CALENDAR}(?:(?:his|her|their)|(?:(?!(?:on|in|into|onto|to|from|off|for|with|about|at|by)\\b)[\\p{L}\\p{N}]+ ){0,3}?(?<who>[\\p{L}\\p{N}]+)(?:'s|(?<=s)')) ${OF_CALENDAR}`, 'gu');
+const MY_CALENDAR = /\b(?:on|in|into|onto|to|from|off) (?:my|the) (?:own |work )?(?:calendar|diary|agenda|schedule)(?![\p{L}'])/u;
+const BARE_S = /\b(?:on|in|into|onto|to|from|off) (\p{Lu}\p{L}*s) (?:calendar|diary)\b/u; // "Danas calendar", as it may be heard
+const OF_TIME = /^(?:today|tomorrow|tonight|yesterday|day|week|weekend|weekday|month|year|morning|afternoon|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)$/;
+/** Whether his sentence is about another person's calendar. owner: the names that are his own (his, and the persona's). */
+export function othersCalendar(said, owner = []) {
+  const t = normal(said), own = new Set(owner.map(normal).filter(Boolean)), other = (who) => !OF_TIME.test(who) && !own.has(who);
+  if (MY_CALENDAR.test(t)) return false;
+  if ([...t.matchAll(THEIR_CALENDAR)].some((m) => !m.groups.who || other(m.groups.who))) return true;
+  const bare = BARE_S.exec(String(said ?? ''))?.[1].toLowerCase();
+  return !!bare && other(bare) && other(bare.slice(0, -1));
+}
+export const NOT_YOUR_CALENDAR = 'I can only change your own calendar.';
+/** What Claude is told, whose call is refused before he is shown it. */
+export const OTHERS_CALENDAR_LINE = 'Not run: they asked for another person\'s calendar, and you can only change their own. Nothing was changed. Say so.';
 export const NOTHING_BOOKED = 'What goes on the calendar?';
 /** What Claude is told, whose call is refused before he is shown it. */
 export const verbTitleLine = (title) => `Not run: "${String(title).trim()}" is what they asked you to do, not what the block is for. Nothing was changed. Ask them what goes there, or say you can't.`;

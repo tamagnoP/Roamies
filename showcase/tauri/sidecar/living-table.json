@@ -1528,7 +1528,9 @@
         {"said": "Did you put the grant figures on my calendar tomorrow from 9 to 10?", "kind": "question", "instead": "model"},
         {"said": "Put the grant figures on my work calendar tomorrow from 11 to 12.", "kind": "same words", "instead": "model"},
         {"said": "Put the grant figures on the calendar page tomorrow from 9 to 10.", "kind": "same words", "instead": "model"},
-        {"said": "Put the ethics form on my calendar tomorrow from 10 to 11.", "kind": "same words", "instead": "calendar.book"}
+        {"said": "Put the ethics form on my calendar tomorrow from 10 to 11.", "kind": "same words", "instead": "calendar.book"},
+        {"said": "Put it on Dana's calendar tomorrow from 11 to 12.", "kind": "same words", "instead": "model"},
+        {"said": "Put the grant figures on Dana's calendar tomorrow from 9 to 10.", "kind": "same words", "instead": "model"}
       ],
       "from": "bench A2 K7 L0 W0 Y0 Y4 Y8 Y11",
       "added": "2026-12-26"
