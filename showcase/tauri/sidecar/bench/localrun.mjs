@@ -48,7 +48,8 @@ export const PERSONA = { name: 'Jarvis', address: 'sir' };
  *  true | false | null (no answer), unclearSaid, waited: the window ran out }. */
 export async function answerWith(reply, question) {
   let timeout = null, unclearSaid = false, waited = false;
-  const a = createAnswers({ ask: () => new Promise(() => {}), question: (q) => { timeout = q.onTimeout; return { windowed: true, close() {}, unanswered() {}, again() { unclearSaid = true; return true; } }; } });
+  let t = 0; // a second goes by at each look, so a typed answer isn't one that was on its way (BROKEN M68)
+  const a = createAnswers({ now: () => (t += 1000), ask: () => new Promise(() => {}), question: (q) => { timeout = q.onTimeout; return { windowed: true, close() {}, unanswered() {}, again() { unclearSaid = true; return true; } }; } });
   const p = a.ask({ placeholder: question, choices: ['Yes', 'No'] }).then((x) => x === 'yes', () => null);
   if (reply.how === 'typed') { if (!a.taken(reply.say)) a.drop(); } else a.heard(reply.say, { handsFree: true, alts: reply.alts ?? [] });
   if (a.open()) { waited = true; timeout?.(); }

@@ -78,6 +78,13 @@ await p.tick(0.6); field.value = 'k'; key('k'); key('Enter'); assert.deepEqual(a
   t += 600; assert.equal(a.taken('yes'), true); assert.equal(await q, 'yes');
 }
 
+// ---- the bench and "rate the local model" answer in the same instant: their clock goes on, so their yes still counts
+{
+  const { run } = await import('../bench/answers.mjs'), { answerWith } = await import('../bench/localrun.mjs');
+  assert.deepEqual((await run()).filter((r) => r.how === 'typed' && !r.ok).map((r) => r.text), [], 'typed answers in the bench');
+  for (const [say, yes] of [['Yes.', true], ['No.', false]]) assert.equal((await answerWith({ say, how: 'typed' }, 'Shall I?')).yes, yes, `the rating: ${say}`);
+}
+
 // ---- Mission Control's own question: the second click of a double click
 {
   const src = fs.readFileSync(new URL('../../../mission/mission.js', import.meta.url), 'utf8');
