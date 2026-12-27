@@ -29,6 +29,7 @@ export const PRIVATE_WORD = '[private]';
 export const argLengths = (args) => Object.fromEntries(Object.entries(args && typeof args === 'object' ? args : {}).map(([k, v]) => [k, typeof v === 'string' ? v.length : (JSON.stringify(v) ?? '').length]));
 /** A tool's result (or error), for the activity log: its length only. */
 export const resultLength = (r) => (typeof r === 'string' ? r : (JSON.stringify(r ?? '') ?? '')).length;
+const MARKED = /^private:\s*(["']?)(?:true|yes)\1\s*$/i; // `private: true`, as Ladoa writes it; True, yes, and either in quotes too (the owner, 2026-12-27)
 /** The private mark in a note's front matter (BROKEN M65): 'private', 'open', or 'unknown' when the header doesn't end within
  *  the text. whole: the text is the whole file (its last line counts too). Only the header is looked at, never the body. */
 function markIn(text, whole) {
@@ -39,7 +40,7 @@ function markIn(text, whole) {
   let mark = 'open';
   for (const line of lines.slice(1)) {
     if (/^---\s*$/.test(line)) return mark;
-    if (/^private:\s*true\s*$/.test(line)) mark = 'private';
+    if (MARKED.test(line)) mark = 'private';
   }
   return mark === 'private' ? mark : 'unknown';
 }
@@ -110,4 +111,4 @@ export const liftQuestion = (title) => `Lift the private mark from "${title}"? C
 export const LIFT_NONE = 'No private to-do or note has that title. Nothing was changed.';
 
 /** The note's text with its private mark lifted (`private: true` becomes `private: false` in the front matter). */
-export const unmarkNote = (text) => String(text).replace(/^(---\r?\n(?:[^\n]*\r?\n)*?)private:\s*true(\s*\r?\n)/, '$1private: false$2');
+export const unmarkNote = (text) => String(text).replace(/^(---\r?\n(?:[^\n]*\r?\n)*?)private:\s*(?:(["']?)(?:true|yes)\2)(\s*\r?\n)/i, '$1private: false$3');

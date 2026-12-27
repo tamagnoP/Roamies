@@ -93,6 +93,16 @@ assert.match(await tool('read_note').execute({ title: '2026-11-26' }, { seePriva
   assert.equal(privateFile(at('Not there')), true, 'gone since it was listed');
   assert.deepEqual(['Long links', 'Very long', 'Edge', 'Windows', 'With a BOM'].map((t) => markOf(at(t))), Array(5).fill('private'));
   assert.deepEqual(['No end', 'Too long', 'Not there'].map((t) => markOf(at(t))), Array(3).fill('unknown'));
+  // the mark written another way (the owner, 2026-12-27): True, yes, and either in quotes
+  const ways = ['True', 'TRUE', 'yes', 'Yes', '"true"', "'true'", '"True"', '"yes"'];
+  for (const v of ways) {
+    const text = `---\ncreated: 2026-12-01 10:00\nprivate: ${v}\n---\n\nThe tremor, in passing.\n`; put('Another way', text);
+    assert.equal(markOf(at('Another way')), 'private', v); assert.ok(privateNote(text), v); assert.ok(privateNote(text.replace(/\n/g, '\r\n')), `${v}, from Windows`);
+    const r = await search('tremor'); assert.doesNotMatch(r, /Another way|in passing/, v); await assert.rejects(tool('read_note').execute({ title: 'Another way' }), /There's no note called/, v);
+    assert.equal(unmarkNote(text), text.replace(`private: ${v}`, 'private: false'), `${v}: lifted as the other is`);
+  }
+  for (const v of ['false', 'no', 'No', '"false"', '', 'yes, partly', 'truely', '"true', 'not yet']) { put('Another way', `---\nprivate: ${v}\n---\n\nx\n`); assert.equal(markOf(at('Another way')), 'open', v); }
+  fs.rmSync(at('Another way'));
   // not private: no header, a whole header with no mark (short or long), the words in the body, an empty note
   put('Plain', 'The biopsy room is on the second floor.\nprivate: true\n---\n');
   put('Whole', '---\ncreated: 2026-12-01 10:00\n---\n\nbiopsy room\nprivate: true\n---\nmore\n');
