@@ -80,13 +80,19 @@ function strayAt(w, j) {
 const NAME_BEFORE = new Set(['the', 'a', 'my', 'our', 'your', 'his', 'her']);
 // BROKEN M60 (the living table, step 4): an hour with nothing in front of it ("tomorrow, eleven to twelve") is a time when it starts its
 // part of the sentence, or follows a day, and "to", "until" or "till" and another time come after it.
-const SPAN_WORDS = new Set(['to', 'until', 'till']);
+const SPAN_WORDS = new Set(['to', 'until', 'till']), PART_END = /[,;!?–—]+|:(?!\d)|\.(?!\d)|\s-\s/;
 /** The places in his words where a part of the sentence starts: after a comma, a colon, a full stop, a dash. */
 function partStarts(text, count) {
   const at = new Set([0]);
   let k = 0;
-  for (const part of String(text ?? '').split(/[,;!?–—]+|:(?!\d)|\.(?!\d)|\s-\s/)) { k += normal(part).split(' ').filter(Boolean).length; at.add(k); }
+  for (const part of String(text ?? '').split(PART_END)) { k += normal(part).split(' ').filter(Boolean).length; at.add(k); }
   return k === count ? at : new Set([0]);
+}
+/** His sentence with a title's words as "it", his commas kept where the title has none (BROKEN M60: they say where a part starts). */
+function withoutTitle(said, title) {
+  if (!title || !` ${normal(said)} `.includes(` ${title} `)) return said;
+  const parts = ` ${String(said).split(PART_END).map(normal).filter(Boolean).join(' , ')} `, plain = ` ${normal(said)} `;
+  return (parts.includes(` ${title} `) ? parts : plain).replace(` ${title} `, ' it ').trim();
 }
 // BROKEN M61: a part of the day said after its day ("Monday morning from nine to eleven") says which hours they are. Read so when the
 // hours he said fall in it (a morning from five); when they don't, or he said none, it stays a word code can't place.
@@ -482,7 +488,7 @@ export function placeTimes(action, said, opts = {}) { const { missing, partial, 
 export function readPlaces(action, said, { now = Date.now(), dayStart = 540, dayEnd = 1080, title = '' } = {}) {
   const o = { now, dayStart, dayEnd };
   const t = title ? normal(title) : '';
-  const text = t && ` ${normal(said)} `.includes(` ${t} `) ? ` ${normal(said)} `.replace(` ${t} `, ' it ').trim() : said;
+  const text = withoutTitle(said, t);
   const read = readTimes(text, o), g = grouped(read.times), rule = PLACES[action] ?? PLACES.none;
   if ((action === 'book' || action === 'move') && !g.length) { const n = bareNumber(said, { ...o, title }); if (n) return { ask: `${bareQuestion(n)} Nothing was changed yet.`, bare: n }; }
   const r = rule.place(g, o, said);

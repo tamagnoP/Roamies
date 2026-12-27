@@ -7,6 +7,8 @@
 // four spent sentences and the first run of step 3, never from these.
 // Committed with their hash (test/bench-both.test.mjs) before anything else of step 4 was built. THEIR FIRST RUN, ON THE LOCAL ROUTE AND ON
 // CLAUDE'S, IS THE NUMBER THAT COUNTS. No entry of the living table is built from them.
+// SPENT (2026-12-27, after that run): Y11, which showed that BROKEN M60's fix lost his commas once the title was known. It stays in its
+// place until another is written. Nothing below is changed.
 // Never change a sentence, its world or what should happen because of what a run shows.
 //
 // WORLD, TASKS: as in 2026-12-26-2.mjs. REPLACES: the bench task (a set's letter and the task's place in it, from 0), which keeps its
