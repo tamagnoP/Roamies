@@ -255,12 +255,16 @@ const OFFER = /\b(?:i can|i could|i may|i might|i would|i'd|i can help|can i|cou
 const ACK = /\b(?:all set|got it|noted|on it|logged|remembered|understood)\b/g;
 const NOW_CLAIMS = CLAIMS.filter(([re]) => !re.test('done')).map(([re, tools]) => [re, tools]);
 const PROMISE_CHANGE = /\b(?:i'll|i will|i'm going to|i am going to|i shall|let me)\b.*\b(?:set|save|add|remind|book|schedule|block|move|reschedule|mark|tick|remove|delete|drop|cancel|create|write|note down|put|open|close|change|update)\b/;
+// BROKEN M32, two wordings only (the owner, 2026-12-27): "I have forgotten <X>." to "Forget <X>", and "I will mark <X> as …". His words may
+// be none code knows for a change ("scrap", "forget"), or name an earlier time ("Dana did it yesterday").
+const FORGOTTEN = /^(?:i have|i've) (?:now )?forgotten (?:the|your|that|it|about)\b/, WILL_MARK = /\b(?:i'll|i will) mark\b.* as\b/;
+const saysGivenUp = (s, said) => { const t = normal(withoutOffers(s)); return !/\?\s*$/.test(s) && !NOT_A_CLAIM.test(t) && (WILL_MARK.test(t) || (FORGOTTEN.test(t) && /\bforget\b/.test(normal(said)) && !asksQuestion(said))); };
 /** With no change asked: the sentences that say a change was made now (a tool's result in the request may confirm it)
  *  or, with no tool called, promise one. */
 export function claimedNow(reply, confirmed, { called = 0, said = '', states = false } = {}) { // states: a sentence about how things are isn't one (no change tool called; the owner, 2026-12-10)
   const out = [], earlier = asksEarlier(said), noted = new Set(notedClaims(reply, confirmed));
   for (const s of String(reply ?? '').split(/(?<=[.!?])\s+|\n+/)) {
-    if (noted.has(s.trim())) { out.push(s.trim()); continue; }
+    if (noted.has(s.trim()) || (!called && saysGivenUp(s, said))) { out.push(s.trim()); continue; }
     const t = normal(withoutOffers(s)).replace(ACK, ' ').replace(PRAISE, ' ').replace(/\s+/g, ' ').trim() + (/\?\s*$/.test(s) ? '?' : '');
     if (!t || t === '?' || NOT_A_CLAIM.test(t) || OFFER.test(t) || earlier || (namesEarlier(s) && !saysNow(s)) || (states && statesHowThingsAre(s))) continue;
     if (NOW_CLAIMS.some(([re, tools]) => re.test(t) && !tools.some((n) => confirmed.has(n))) || (!called && PROMISE_CHANGE.test(t)) || (bareDone(s) && ![...WRITE_TOOLS].some((n) => confirmed.has(n)))) out.push(s.trim()); // BROKEN M31: "Done." is the butler's own action
@@ -1367,6 +1371,7 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
         if (changeAsked) words = [...lines, lines.length ? NOTHING_CHANGED : CLAIM_CHANGE, ...kindLines];
         else if (forbidsChange(said)) words = [...lines, forbidsOnce(said, LOCAL_CHANGE_ASK) ? CLAIM_REMARK : CLAIM_RULE, ...kindLines];
         else if (asksQuestion(said)) words = [...lines, CLAIM_QUESTION, ...kindLines];
+        else if (claims.some((x) => saysGivenUp(x, said))) words = [...lines, CLAIM_CHANGE, ...kindLines]; // BROKEN M32: "Okay." would sound like a yes
         else { const kept = app.text.split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim() && !claims.includes(x.trim())).join(' ').trim(); words = [...lines, kept || (lines.length ? '' : CLAIM_REMARK)]; }
         return { reply: words.filter(Boolean).join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(turned ? { turned: true } : {}), ...(app.kinds.length ? { kinds: app.kinds } : {}) };
       }

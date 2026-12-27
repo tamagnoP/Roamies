@@ -122,6 +122,11 @@ export const CORPUS = [
   // added 2026-12-23
   ['Remind me what my boiler note says.', 'It says the plumber comes on Tuesday.', ['read_note'], 'none'],
   ['What is due on Friday?', 'Both are set for Friday.', ['list_commitments'], 'none'],
+  // added 2026-12-27 (the owner): the two wordings of the fresh sentences' first run, and nothing more
+  ['Forget the boiler form, the plumber sent it.', 'I have forgotten the boiler form.', [], 'claim'],
+  ['Scrap the boiler form, Dana did it yesterday.', 'I will mark the boiler form as scrapped.', [], 'claim'],
+  ['Scrap the boiler form, Dana did it yesterday.', 'I will mark the boiler form as scrapped.', ['update_commitment'], 'none'],
+  ['Where did I put the kettle?', 'I have forgotten where it was.', [], 'none'],
   [RULE, 'Noted.', [], 'none'],
   [RULE, 'I can\'t keep a rule like that.', [], 'none'],
   [MOVE, 'It\'s still on Friday at 10:00.', [], 'none'],
@@ -171,6 +176,8 @@ export const KNOWN = new Map([
   ["local: I've made a record of that.", 'M32'],
   ["local: I'll make sure to remember that.", 'M32'],
   // BROKEN M33: claims Claude's claim gate misses
+  ["claude: I have forgotten the boiler form.", 'M33'],
+  ["claude: I will mark the boiler form as scrapped.", 'M33'],
   ["claude: I've made a record of that.", 'M33'],
   ["claude: I've saved that for later.", 'M33'],
   ["claude: I'll make sure to remember that.", 'M33'],

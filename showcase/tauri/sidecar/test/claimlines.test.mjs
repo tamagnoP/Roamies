@@ -18,6 +18,17 @@ assert.equal(CLAIM_QUESTION, 'I can\'t answer that here.');
 assert.equal(CLAIM_REMARK, 'Okay.');
 assert.equal(CLAIM_RULE, 'I can\'t keep a rule like that. Nothing was changed.');
 
+// ---- M32, two wordings only (the owner, 2026-12-27): "I have forgotten …" to "Forget …", and "I will mark … as …", also when his sentence
+// names an earlier time; he hears that nothing was done, not "Okay."
+{
+  const say = (said, reply, ran = null) => { const c = createRequestCheck({ said, now: NOW, items: [...TODOS, { id: 'r5t8', title: 'Travel claim' }, { id: 'q9c2', title: 'Freezer inventory' }] }); if (ran) c.result(ran, { ok: true, text: `ran ${ran}` }); const f = c.finish(reply); return f.by === 'replaced' ? f.reply : null; };
+  assert.equal(say('Forget the travel claim, finance already paid it.', 'I have forgotten the travel claim.'), CLAIM_CHANGE);
+  assert.equal(say('Forget the travel claim, finance already paid it.', 'I\'ve forgotten the travel claim.'), CLAIM_CHANGE);
+  assert.equal(say('Scrap the freezer inventory, Dana did it yesterday.', 'I will mark the freezer inventory as scrapped.'), CLAIM_CHANGE);
+  assert.equal(say('Scrap the freezer inventory.', 'I\'ll mark the freezer inventory as scrapped.'), CLAIM_CHANGE);
+  assert.equal(say('Scrap the freezer inventory, Dana did it yesterday.', 'I will mark the freezer inventory as scrapped.', 'update_commitment'), null, 'a change that ran');
+  for (const [said, reply] of [['Where did I put the kettle?', 'I have forgotten where it was.'], ['Did I ever forget the travel claim?', 'I have forgotten nothing.'], ['Forget the travel claim, finance already paid it.', 'Shall I drop the travel claim from your list?'], ['Forget the travel claim, finance already paid it.', 'I have not forgotten it.'], ['Scrap the freezer inventory, Dana did it yesterday.', 'Tell me which one and I will mark it as scrapped.']]) assert.equal(say(said, reply), null, `${said} ${reply}`);
+}
 // ---- M12: the four wordings are claims when nothing was saved
 const none = new Set();
 for (const s of ['I have noted that the kettle is new.', 'I\'ve noted the new kettle.', 'I\'ve made a note of the new kettle.', 'I have made a note of that.', 'I\'ll remember that the kettle is new.', 'I will remember the kettle.', 'I\'ll keep that in mind.', 'I will keep it in mind.', 'Great, I have noted the current state of your list.']) {
