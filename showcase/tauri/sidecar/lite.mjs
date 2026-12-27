@@ -15,6 +15,7 @@ import { NEITHER_THERE } from './appread.mjs'; // BROKEN M45
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
 import { BLOCK_OR_DEADLINE, NOTHING_BOOKED, NOT_SAVED, verbAlone, QUESTIONS, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { entryOf } from './livingtable.mjs';
+import { createRefusals, refusedLine } from './refusals.mjs'; // BROKEN M72
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
 import { shortOf } from './describe.mjs';
@@ -391,7 +392,7 @@ const refusedAs = (text) => { const why = heardText(text) || 'it failed'; return
  *  about a change the model chose (the yes/no bubble, its answer window, never kept); confirmChanges false saves
  *  those at once. The first call sends the opening as messages and his newest message as the server's transient
  *  context, so the server reuses the opening; later calls of the same request carry it as an ordinary message.
- *  → { reply, by ('code' | 'model' | 'tools' | 'ask' | 'one' | 'declined' | 'unanswered' | 'replaced' | 'steps' |
+ *  → { reply, by ('code' | 'model' | 'tools' | 'ask' | 'one' | 'declined' | 'unanswered' | 'replaced' | 'steps' | 'refused' |
  *  'empty' | 'action'), calls: [{ name, args, ok, asked, by: 'code' | 'model', shown }], shown: { tool, args, question }
  *  (the change shown for a yes), action (by 'action': 'open_mission_control', for open naming Mission Control; code
  *  opens Ladoa's own window),
@@ -575,6 +576,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     seeded = true;
   }
   let retried = false;
+  const refusals = createRefusals();
   turns: for (;;) { // BROKEN M13: one more model turn at most, after a claim with no tool run (afterClaim 'both')
   for (let step = 0; step <= maxSteps; step++) {
     const r = await chat(step === 0 && !seeded ? liteBody(model, [system], { transient_context: newest, ...withMore }) : liteBody(model, messages, withMore));
@@ -595,6 +597,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     if (one) { out.calls.push(...r.toolCalls.map((c) => ({ name: c.name, args: c.args, ok: false, notRun: true }))); return done('one', [...check.lines, one].join(' ')); }
     messages.push({ role: 'assistant', content: r.content || null, tool_calls: r.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.args } })) });
     let stop = null, again = false;
+    const from = out.calls.length;
     for (const c of r.toolCalls) {
       let args = {};
       try { args = JSON.parse(c.args || '{}'); } catch { args = null; }
@@ -655,6 +658,8 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     }
     if (stop) return done(stop.by, [...check.lines, stop.reply].join(' '));
     if (!again) return done('tools', check.lines.join(' '));
+    refusals.turn();
+    if (refusals.end(step, out.calls.slice(from).some((c) => c.ok))) return done('refused', [...check.lines, failedChange ? refusedAs(failedChange) : refusedLine(refusals.count, out.calls.some((c) => c.ok && check.changes(c.name)))].join(' '));
   }
   // A tool call written out as text: never shown, spoken or run; a code-worded line instead.
   if (writtenCall(out.reply)) { out.written = true; return done('written', check.lines.length ? [...check.lines, WRITTEN_CALL_AFTER].join(' ') : WRITTEN_CALL); }
