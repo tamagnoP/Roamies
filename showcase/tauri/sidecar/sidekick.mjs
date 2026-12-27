@@ -21,7 +21,7 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync, statfsSync } f
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
+import { appendRow, linesFrom } from './lines.mjs'; // BROKEN M74
 import {
   addCommitment, addFact, applyFold, approxTokens, archiveFolded, clearFacts, clearFinished, compactTrigger, fitContext, flushWrites, forgetFact, isSummary, listItems, listFacts, makeCommitment, nextDue, factsFor, planFold,
   touchFacts, forDisk, forProvider, loadLatestSession, newSession, openCommitments, pruneSessions, readJson, renameCommitment, saveSession, takeDueReminders, updateCommitment, writeJson,
@@ -2985,7 +2985,7 @@ const logLine = (kind, data) => {
   track.feed(kind, data); // Mission Control's new look: the kind and its flags only (track.mjs)
   const now = new Date(), day = now.toLocaleDateString('en-CA');
   const line = `${now.toISOString()} ${kind} ${typeof data === 'string' ? data : JSON.stringify(data)}\n`;
-  fs.mkdir(LOG_DIR, { recursive: true, mode: 0o700 }).then(() => fs.appendFile(path.join(LOG_DIR, `${day}.log`), line, { mode: 0o600 })).catch(() => {});
+  appendRow(path.join(LOG_DIR, `${day}.log`), line).catch(() => {});
 };
 stood = createStandDown({ home: HOME, dir: () => DIR, log: (kind, data) => logLine(kind, data) }); // Local-only build (feature 33)
 // Local-only build (feature 31): the quiet queue. What went out of date is told by the kind's own rule: a check-in
@@ -3445,7 +3445,7 @@ function logUsage(rec) {
   const day = new Date().toDateString();
   if (usageToday.day !== day) Object.assign(usageToday, { day, requests: 0, tokens: 0 });
   usageToday.requests++; usageToday.tokens += rec.in + rec.cacheWrite + rec.out;
-  fs.appendFile(USAGE_FILE, JSON.stringify(rec) + '\n', { mode: 0o600 }).catch(() => {});
+  appendRow(USAGE_FILE, JSON.stringify(rec) + '\n').catch(() => {});
   menu();
 }
 // usage.jsonl only grows: past ~512 KB keep the last 90 days, rewritten atomically.
@@ -4789,12 +4789,12 @@ async function onGuide(m) {
 }
 
 // ---------- main ----------
-createInterface({ input: process.stdin }).on('line', (line) => {
+linesFrom(process.stdin, (line) => {
   let m;
   try { m = JSON.parse(line); } catch { return; }
   // The owner, 2026-11-28: nothing throws out of this handler (a throw here used to end the process).
   try { shellMessage(m); } catch (e) { failed(`message ${String(m?.type ?? '').slice(0, 30)}`, e); }
-}).on('close', onShellClosed);
+}, onShellClosed);
 function shellMessage(m) {
   if (m.type === 'menu') onMenu(m.id).catch((e) => console.error('menu', e));
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }

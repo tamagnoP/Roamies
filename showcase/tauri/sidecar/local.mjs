@@ -11,6 +11,7 @@
 // The server's own words never reach the owner or the model: a failure is a code-worded line in the caller.
 
 import http from 'node:http';
+import { createLines } from './lines.mjs';
 import { Readable } from 'node:stream';
 const PORT_MIN = 1024, PORT_MAX = 65535;
 export const STREAM_BROKE = /tool arguments changed after they were streamed/i;
@@ -101,36 +102,32 @@ const whole = (calls) => Object.values(calls).map((c, i) => ({ id: c.id || `call
 
 /** Reads a server-sent-events body. → { content, toolCalls, usage, timings, firstMs, error } */
 export async function readStream(res, t0, onText, onChunk) { // exported for Venice (venice.mjs), the same server-sent events
-  const dec = new TextDecoder();
-  let buf = '', content = '', usage = null, timings = null, firstMs = null, error = null;
+  let content = '', usage = null, timings = null, firstMs = null, error = null;
   const calls = {};
-  for await (const chunk of res.body) {
-    onChunk?.();
-    buf += dec.decode(chunk, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (!line.startsWith('data:')) continue;
-      const data = line.slice(5).trim();
-      if (data === '[DONE]') continue;
-      let j;
-      try { j = JSON.parse(data); } catch { continue; }
-      if (j.error) { error = String(j.error?.message ?? j.error); continue; }
-      if (j.usage) usage = j.usage;
-      if (j.timings) timings = j.timings;
-      const d = j.choices?.[0]?.delta;
-      if (!d) continue;
-      if ((d.content || d.tool_calls) && firstMs == null) firstMs = performance.now() - t0;
-      if (d.content) { content += d.content; onText?.(d.content); }
-      for (const tc of d.tool_calls ?? []) {
-        const k = tc.index ?? 0;
-        calls[k] ??= { id: '', name: '', args: '' };
-        if (tc.id) calls[k].id = tc.id;
-        if (tc.function?.name) calls[k].name += tc.function.name;
-        if (tc.function?.arguments) calls[k].args += tc.function.arguments;
-      }
+  const lines = createLines((l) => { // BROKEN M74: the last piece counts without a line break after it
+    const line = l.trim();
+    if (!line.startsWith('data:')) return;
+    const data = line.slice(5).trim();
+    if (data === '[DONE]') return;
+    let j;
+    try { j = JSON.parse(data); } catch { return; }
+    if (j.error) { error = String(j.error?.message ?? j.error); return; }
+    if (j.usage) usage = j.usage;
+    if (j.timings) timings = j.timings;
+    const d = j.choices?.[0]?.delta;
+    if (!d) return;
+    if ((d.content || d.tool_calls) && firstMs == null) firstMs = performance.now() - t0;
+    if (d.content) { content += d.content; onText?.(d.content); }
+    for (const tc of d.tool_calls ?? []) {
+      const k = tc.index ?? 0;
+      calls[k] ??= { id: '', name: '', args: '' };
+      if (tc.id) calls[k].id = tc.id;
+      if (tc.function?.name) calls[k].name += tc.function.name;
+      if (tc.function?.arguments) calls[k].args += tc.function.arguments;
     }
-  }
+  });
+  for await (const chunk of res.body) { onChunk?.(); lines.push(Buffer.from(chunk)); }
+  lines.end();
   return { content, toolCalls: whole(calls), usage, timings, firstMs, error };
 }
 

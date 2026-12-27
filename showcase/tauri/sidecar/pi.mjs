@@ -33,6 +33,8 @@ import { CHECK_AGAIN_TIMES, DONE_WORDS as CHECK_DONE_WORDS, NOT_YET_WORDS, SKIP_
 import { samePair, writeChords } from './platform.mjs'; // queue item 5: the shortcuts in settings/listening.json
 import { MOVED, STRICT } from './switches.mjs';
 import { withoutTokens } from './diagnostics.mjs'; // BROKEN M73
+import { createLines, rowsOf } from './lines.mjs'; // BROKEN M74
+import { StringDecoder } from 'node:string_decoder';
 import { isRunnableName } from './safety.mjs'; // MINI-1, M2: a runnable name is never an app name
 import { SHOW_CHOICES as LAYING_CHOICES, SKIP_WHY as LAYING_SKIPS } from './layingout.mjs'; // feature 45: shown in the reference files
 import { FORGET_WORDS, KEEP_DAYS as FACT_KEEP_DAYS, LIST_AGAIN_DAYS, STALE_DAYS, STATE_WORDS, TEST_WORDS, WHY as FACT_WHY } from './facts.mjs'; // the owner's second queue, item 3: shown in the reference files
@@ -1376,25 +1378,22 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         j.problem = e.message.stopReason === 'error' ? String(e.message.errorMessage ?? 'the model returned an error') : '';
       }
     };
-    let buf = '';
-    child.stdout.on('data', (d) => {
-      buf += d.toString('utf8');
-      for (let at; (at = buf.indexOf('\n')) >= 0;) {
-        const line = buf.slice(0, at).replace(/\r$/, ''); buf = buf.slice(at + 1);
-        if (!line.trim()) continue;
-        let e;
-        try { e = JSON.parse(line); } catch { write({ type: 'ladoa_unparsed', line: clip(line, 2000) }); continue; }
-        j.events++;
-        if (e.type !== 'message_update') write(line); // the streaming deltas are left out; message_end has the whole text
-        try { onEvent(e); } catch (err) { console.error('pi event', err); }
-      }
+    const events = createLines((line) => { // BROKEN M74
+      let e;
+      try { e = JSON.parse(line); } catch { write({ type: 'ladoa_unparsed', line: clip(line, 2000) }); return; }
+      j.events++;
+      if (e.type !== 'message_update') write(line); // the streaming deltas are left out; message_end has the whole text
+      try { onEvent(e); } catch (err) { console.error('pi event', err); }
     });
-    child.stderr.on('data', (d) => { j.stderr = (j.stderr + d.toString('utf8')).slice(-4000); });
+    child.stdout.on('data', (d) => events.push(d));
+    const errs = new StringDecoder('utf8');
+    child.stderr.on('data', (d) => { j.stderr = (j.stderr + errs.write(d)).slice(-4000); });
     const timer = setTimeout(() => { j.problem = `it ran for over ${settings.maxMinutes} minutes, so I stopped it`; j.stopped = 'timeout'; group.end(); }, settings.maxMinutes * 60_000);
     let finished = false;
     const finish = (code, spawnError) => {
       if (finished) return;
       finished = true;
+      events.end(); // a last line with no line break after it
       clearTimeout(timer); clearTimeout(stepTimer); updates.stop();
       group.end(); // pi has gone: nothing it started stays, whatever still holds its output open
       // Feature 24: pi couldn't load the extension (it stops before doing anything): started again without it.
@@ -1640,8 +1639,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     try {
       const s = loadSettings(home), prefix = stamp(day).slice(0, 10);
       for (const f of fs.readdirSync(placesOf(home).piRecords).filter((n) => n.startsWith(prefix) && n.endsWith('.jsonl')).sort()) {
-        const rows = fs.readFileSync(path.join(placesOf(home).piRecords, f), 'utf8').split('\n').filter(Boolean);
-        let first, lastRow; try { first = JSON.parse(rows[0]); lastRow = JSON.parse(rows.at(-1)); } catch { continue; }
+        const rows = rowsOf(fs.readFileSync(path.join(placesOf(home).piRecords, f), 'utf8')), first = rows[0], lastRow = rows.at(-1);
         if (!isHandoffRow(first)) continue;
         out.push({ time: `${f.slice(11, 13)}:${f.slice(13, 15)}`, mode: first.mode, prompt: clip(String(first.prompt ?? ''), 160), status: isResultRow(lastRow) ? lastRow.status : 'unfinished' });
       }

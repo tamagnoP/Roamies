@@ -10,6 +10,7 @@
 // 19:24), with where it came from; it is named apart in the answer. Never any of its content. "What left the Mac today?" is answered from it by code (leftLine) and never sent to a model.
 import fs from 'node:fs';
 import { SMALL_WORDS, saidAlone } from './phrases.mjs';
+import { appendLine, rowsOf } from './lines.mjs'; // BROKEN M74
 
 export const KINDS = ['request', 'briefing', 'piSummary', 'piUpdate', 'fold', 'memory', 'handover', 'warmup', 'pi', 'own', 'signInFailed', 'download', 'models']; // models: Venice's list of models read with the key (round 3, item 3, step 4)
 /** Whether a request's error is a failed sign-in (the provider or the claude program refused the login). Such a
@@ -124,12 +125,12 @@ export function createLedger({ file, keepDays = () => 90, now = () => Date.now()
     record(o) {
       let line;
       try { line = ledgerLine({ t: now(), ...o }); } catch (e) { log('ledger_failed', { why: String(e.message).slice(0, 120) }); return null; }
-      try { fs.appendFileSync(file, `${JSON.stringify(line)}\n`, { mode: 0o600 }); } catch (e) { log('ledger_failed', { why: String(e.code ?? e.message).slice(0, 120) }); }
+      try { appendLine(file, JSON.stringify(line)); } catch (e) { log('ledger_failed', { why: String(e.code ?? e.message).slice(0, 120) }); }
       if (now() - checked > 6 * 3600_000) { checked = now(); this.prune(); }
       return line;
     },
     lines() {
-      try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; }
+      try { return rowsOf(fs.readFileSync(file, 'utf8')); } catch { return []; }
     },
     left() { return leftLine(this.lines(), now()); },
     /** Lines older than keepDays go, rewritten atomically. */

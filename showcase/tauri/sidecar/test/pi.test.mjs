@@ -24,6 +24,10 @@ if (args.includes('-e')) fs.appendFileSync(JSON.parse(/const RECORD = (".*?");/.
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 out({ type: 'session', version: 3, id: 'sess-1', cwd: process.cwd() });
 out({ type: 'agent_start' });
+if (prompt.includes('ODD LINES')) { // BROKEN M74: separators inside, a letter cut in two, and no line break at the end
+  const b = Buffer.from(JSON.stringify({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'One\u2028two caf\u00e9.' }], stopReason: 'stop' } })), cut = b.indexOf(0xc3) + 1;
+  process.stdout.write(b.subarray(0, cut)); setTimeout(() => process.stdout.write(b.subarray(cut)), 60); return;
+}
 if (prompt.includes('HANG')) { setInterval(() => {}, 1000); return; }
 if (prompt.includes('SLOW')) { out({ type: 'tool_execution_start', toolCallId: 's1', toolName: 'bash', args: { command: 'pip install pandas' } }); out({ type: 'tool_execution_end', toolCallId: 's1', toolName: 'bash', result: {}, isError: false }); setInterval(() => {}, 1000); return; }
 if (prompt.includes('BOOM')) { process.stderr.write('auth: token expired\\n'); process.exit(3); }
@@ -463,6 +467,15 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   const oldRec = path.join(placesIn(home).piRecords, `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}_235900_old_read.jsonl`);
   fs.writeFileSync(oldRec, `${JSON.stringify({ type: 'roamies_handoff', mode: 'read', prompt: 'from before the rename' })}\n${JSON.stringify({ type: 'roamies_result', status: 'done' })}\n`);
   assert.ok(pi.tasksOn(today).some((t) => t.prompt === 'from before the rename' && t.status === 'done'), 'an old record is read');
+  { // BROKEN M74: a record cut off by a power cut is still a hand-off, unfinished
+    const f = path.join(placesIn(home).piRecords, `${fs.readdirSync(placesIn(home).piRecords).sort().at(-1).slice(0, 17)}_998_read.jsonl`);
+    fs.writeFileSync(f, `${JSON.stringify({ type: 'ladoa_handoff', at: today.toISOString(), mode: 'read', prompt: 'cut off by the power' })}\n{"type":"tool_exec`);
+    assert.deepEqual(pi.tasksOn(today).filter((t) => t.prompt === 'cut off by the power').map((t) => t.status), ['unfinished']); fs.rmSync(f);
+  }
+  { // BROKEN M74: what pi says is whole
+    answer = 'yes'; told.length = 0; await tool('ask_pi').execute({ prompt: 'ODD LINES', mode: 'read' }, {}); await settled();
+    assert.equal(told.at(-1).t, "Here's what pi came back with:\n\nOne\u2028two caf\u00e9.");
+  }
   fs.rmSync(oldRec);
   assert.ok(isHandoffRow({ type: 'ladoa_handoff' }) && isHandoffRow({ type: 'roamies_handoff' }) && !isHandoffRow({ type: 'handoff' }));
   assert.ok(isResultRow({ type: 'ladoa_result' }) && isResultRow({ type: 'roamies_result' }) && !isResultRow({ type: 'ladoa_handoff' }));

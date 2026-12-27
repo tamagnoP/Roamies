@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { placesOf, unmoved } from './paths.mjs';
+import { appendRow } from './lines.mjs'; // BROKEN M74
 
 const PLACES = placesOf(os.homedir());
 export const DIR = PLACES.memory;
@@ -101,7 +102,7 @@ export async function archiveFolded(id, messages) {
   if (!messages.length || UNMOVED || !/^\d{8}-\d{6}-[a-z0-9]{6}$/.test(id)) return;
   await fs.mkdir(SESSIONS, { recursive: true, mode: 0o700 });
   const at = Date.now();
-  await fs.appendFile(path.join(SESSIONS, `${id}.folded.jsonl`), messages.map((m) => JSON.stringify({ at, ...m })).join('\n') + '\n', { mode: 0o600 });
+  await appendRow(path.join(SESSIONS, `${id}.folded.jsonl`), messages.map((m) => JSON.stringify({ at, ...m })).join('\n') + '\n');
 }
 
 // Screenshots stay in memory for the current turn only: never written to disk. The marker says the
