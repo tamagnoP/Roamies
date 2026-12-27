@@ -83,6 +83,9 @@ assert.ok(!nearName(['jarvis'], 'Jarvis') && nearName(['travis'], 'Jarvis') && !
   const helper = read('../../src-tauri/voice/main.swift');
   assert.match(helper, /\.filter \{ !\$0\.isEmpty && \$0\.count <= 60 \}\.prefix\(100\)\)/, 'the helper takes 100');
   assert.match(helper, /check\("context words: at most 100"/);
+  // BROKEN 42: the name in his settings comes first, whatever it is, and no other persona's
+  assert.equal(wordList({ persona: 'Friday', owner: 'Tiago' })[0], 'Friday'); assert.ok(!wordList({ persona: 'Friday' }).some((w) => /jarvis/i.test(w)));
+  assert.match(side, /return wordList\(\{ persona: s\.persona\.name,/);
 }
 assert.ok(phraseWords('Jarvis').length === 1);
 console.log('hearing: passed');
