@@ -21,7 +21,7 @@
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
 import { clockSaid, parseWhen, writtenTimes, ymd } from './daily.mjs';
-import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, forbidsOnce, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, onlyOffers, stillClaims, withoutOffers } from './claims.mjs';
+import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, claimsChange, forbidsChange as forbidsLocal, forbidsOnce, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, politeAsk, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, onlyOffers, stillClaims, withoutOffers } from './claims.mjs';
 import { nearTitles } from './hearing.mjs';
 import { editDistance, lettersOff } from './meaning.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
@@ -1408,13 +1408,13 @@ export function createRequestCheck({ said, now = Date.now(), hours = { dayStart:
       if (turned) claims.push(rest || '(nothing)');
       if (!changeAsked && forbidsChange(said)) for (const x of rest.split(/(?<=[.!?])\s+|\n+/)) if (promisesRule(x) && !claims.includes(x.trim())) claims.push(x.trim()); // BROKEN M34
       if (claims.length) {
-        const kindLines = app.kinds.map((k) => CLAIM_LINES[k]);
+        const kindLines = app.kinds.map((k) => CLAIM_LINES[k]), claimed = (x) => claimsChange(x, items.map((i) => i.title)); // BROKEN M64
         let words;
         if (changeAsked) words = [...lines, lines.length ? NOTHING_CHANGED : CLAIM_CHANGE, ...kindLines];
-        else if (forbidsChange(said)) words = [...lines, forbidsOnce(said, LOCAL_CHANGE_ASK) ? CLAIM_REMARK : CLAIM_RULE, ...kindLines];
-        else if (asksQuestion(said)) words = [...lines, CLAIM_QUESTION, ...kindLines];
+        else if (forbidsChange(said)) words = [...lines, !forbidsOnce(said, LOCAL_CHANGE_ASK) ? CLAIM_RULE : !changed && claims.some((x) => !promisesRule(x) && claimed(x)) ? CLAIM_CHANGE : CLAIM_REMARK, ...kindLines];
+        else if (asksQuestion(said) && !(!changed && politeAsk(said) && claims.some(claimed))) words = [...lines, CLAIM_QUESTION, ...kindLines];
         else if (claims.some((x) => saysGivenUp(x, said))) words = [...lines, CLAIM_CHANGE, ...kindLines]; // BROKEN M32: "Okay." would sound like a yes
-        else { const kept = app.text.split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim() && !claims.includes(x.trim())).join(' ').trim(); words = [...lines, kept || (lines.length ? '' : CLAIM_REMARK)]; }
+        else { const kept = app.text.split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim() && !claims.includes(x.trim())).join(' ').trim(); words = [...lines, kept, !changed && claims.some(claimed) ? CLAIM_CHANGE : kept || lines.length ? '' : CLAIM_REMARK]; }
         return { reply: words.filter(Boolean).join(' '), by: 'replaced', replaced: claims.length + app.kinds.length, changeClaimed: true, ...(turned ? { turned: true } : {}), ...(app.kinds.length ? { kinds: app.kinds } : {}) };
       }
       return { reply: [...lines, app.text].filter(Boolean).join(' '), by: app.kinds.length ? 'replaced' : 'model', replaced: app.kinds.length, ...(app.kinds.length ? { changeClaimed: false, kinds: app.kinds } : {}) };

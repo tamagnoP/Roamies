@@ -433,7 +433,7 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
     ['the mission went well', 'Great, I saved that for you.'],
     ['Remind me about the seminar.', 'Noted.'],
     ['Book the poster.', 'I can book that for you. It is booked.'],
-  ]) { const out = await req(said, reply); assert.deepEqual([out.by, out.reply, out.changeClaimed], ['replaced', asksLocalChange(said) ? CLAIM_CHANGE : CLAIM_REMARK, true], said); }
+  ]) { const out = await req(said, reply); assert.deepEqual([out.by, out.reply, out.changeClaimed], ['replaced', CLAIM_CHANGE, true], said); } // BROKEN M64: also where code knows no word of his for a change
   // BROKEN M12 (the owner, 2026-12-22): "I have noted …" with nothing saved, no change asked: dropped, "Okay." when
   // nothing is left (the must-not of 2026-12-03 kept it)
   { const out = await req('the mission went well', 'I have noted the current status of your commitments.'); assert.deepEqual([out.by, out.reply], ['replaced', CLAIM_REMARK]); }

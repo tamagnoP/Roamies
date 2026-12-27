@@ -2,7 +2,7 @@
 //   M12: "I have noted", "I've made a note", "I'll remember" and "I'll keep that in mind" are claims when no tool saved
 //        anything; "Noted." alone stays an acknowledgment.
 //   M13: what is said in place of a claim. A change asked: "I didn't do that, so nothing was changed. Say it again?"
-//        A question asked: "I can't answer that here." A remark: the claiming sentences dropped, "Okay." if nothing is
+//        A question asked: "I can't answer that here." A remark: the claiming sentences dropped, "Okay." if nothing is (M64: only when no change was claimed)
 //        left. A change asked and no tool ran: code's own reading shown for a yes first; a second model turn only where
 //        code has none (afterClaim 'both', measured on the bench before he chooses).
 // Made-up sentences only. Written before the change.
@@ -69,6 +69,31 @@ for (const x of ['Do not put anything on my calendar tomorrow.', 'Don\'t book an
 for (const x of ['The kettle arrived this morning.', 'Don\'t worry, the kettle is fine.', 'Never been better.', 'Don\'t you think the kettle is loud?', 'Never mind.', 'Never mind the budget review, drop it.', 'Don\'t let me forget the ethics form, put it on my list.', 'Don\'t remind me about the plants any more.']) assert.equal(forbidsChange(x), false, x);
 assert.equal(fin('Don\'t worry, the kettle is fine.', 'I have noted that the kettle is fine.').reply, CLAIM_REMARK, 'a plain remark keeps "Okay."');
 assert.equal(fin('Never been better.', 'I\'ll remember that.').reply, CLAIM_REMARK);
+// ---- M64 (the owner, 2026-12-27): the model claimed a change and nothing ran: his line for that, never "Okay.", also when code knows none of
+// his words for a change. The first seven are the replacements' first run (living-table-4.md), with the model's own words.
+{
+  const L = [...TODOS, { id: 'r2', title: 'Reading list' }, { id: 'a6', title: 'Conference abstract' }, { id: 'y3m6', title: 'Abstract for Lisbon' }];
+  const say = (said, reply, tools = []) => { const c = createRequestCheck({ said, now: NOW, items: L }); for (const [n, ok] of tools) c.result(n, { ok, text: `ran ${n}`, say: `ran ${n}` }); return c.finish(reply).reply; };
+  for (const [said, reply] of [
+    ['Friday eleven to twelve belongs to the poster abstract, protect it.', 'I will add "poster abstract" to your calendar for Friday from eleven to twelve.'],
+    ['Hold three to four on Thursday for the antibody titration.', 'I will add "antibody titration" to your to-do list for Thursday.'],
+    ['The lab tour for the new students is tomorrow, two to three in the afternoon. Calendar, please.', 'I will add the lab tour for the new students to your calendar.'],
+    ['Pencil in the autoclave run, tomorrow, nine to ten in the morning.', 'I will add "autoclave run" to your calendar for tomorrow from nine to ten.'],
+    ['Nobody\'s planning the reading list any more, so scratch it.', 'I have dropped the reading list task.'],
+    ['Nobody\'s planning the conference abstract any more, so scratch it.', 'I have dropped the conference abstract task.'],
+    ['I\'m not going to do the abstract for Lisbon after all, the deadline passed.', 'I have noted that you are dropping the abstract for Lisbon.'],
+    ['Pencil in the autoclave run tomorrow.', 'I have noted it and added it to your calendar.'],
+    ['Pencil in the autoclave run tomorrow.', 'Consider it done.'],
+    ['Can you slot the cryostat service in on Friday, ten until eleven?', 'I will add the cryostat service to your calendar for Friday.'],
+    ['Don\'t tag anything for now.', 'I have added the tag "lab" to your budget review.'],
+  ]) assert.equal(say(said, reply), CLAIM_CHANGE, `${said} | ${reply}`);
+  assert.equal(say('Pencil in the autoclave run tomorrow.', 'Good plan. I have added it to your calendar.'), `Good plan. ${CLAIM_CHANGE}`, 'the rest stays, and the line is heard');
+  assert.equal(say('Pencil in the autoclave run tomorrow.', 'I have added it. I have booked it too.'), CLAIM_CHANGE, 'once');
+  // what was only noted, in answer to a remark, claims no change; nor a promise to leave something be; a question keeps its line
+  for (const [said, reply] of [['The raspberry pi arrived.', 'I have noted that the raspberry pi arrived.'], ['The grant report draft went well.', 'I have noted that it went well.'], ['Don\'t brief me now.', 'I will not brief you now.'], ['Don\'t tag anything for now.', 'I have noted the current status of your to-dos and today\'s calendar blocks.']]) assert.equal(say(said, reply), CLAIM_REMARK, said);
+  assert.equal(say('How long will the budget review take?', 'The budget review is scheduled for one hour.'), CLAIM_QUESTION);
+  assert.equal(say('Pencil in the autoclave run tomorrow.', 'I have added it. I have dropped the reading list too.', [['schedule_block', true]]), 'ran schedule_block I have added it.', 'a change ran: its line and what it backs, as before');
+}
 assert.equal(fin('Do not put anything on my calendar tomorrow.', 'Okay, I will not put anything on your calendar tomorrow.').reply, CLAIM_RULE, 'BROKEN M34 (2026-12-23): a promise to keep the rule is replaced');
 assert.equal(fin('Do not put anything on my calendar tomorrow.', 'Okay.').by, 'model', 'nothing claimed: kept');
 assert.equal(fin('The kettle arrived this morning.', 'Noted.').reply, 'Noted.', '"Noted." alone stays');

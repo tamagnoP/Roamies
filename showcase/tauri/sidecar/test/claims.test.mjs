@@ -46,7 +46,7 @@ function gate(asked = '') { const out = [], logs = []; const g = createClaimGate
   g.push('Test number one is marked as dropped. Its block is off the calendar too. Call me when you need me.');
   g.tool('update_commitment', false);
   assert.deepEqual(g.end(), ['todo']);
-  assert.equal(text(), 'Call me when you need me.', 'the owner, 2026-12-23 (item 4): his line for what he said; to a remark the claim is dropped');
+  assert.equal(text(), `${CLAIM_CHANGE} Call me when you need me.`, 'BROKEN M64 (the owner, 2026-12-27): a change claimed and none made gets his line for that, also after a remark; the rest stays');
   assert.deepEqual(logs, [['claim_replaced', { kind: 'todo' }]]);
 }
 {

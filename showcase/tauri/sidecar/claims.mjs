@@ -148,6 +148,17 @@ export function keptClaimOf(sentence) {
   if (!s || /\?\s*$/.test(raw) || NOT.test(s) || NOT_KEPT.test(s)) return null;
   return KEPT_SAID.test(s) ? 'noted' : DONE_SAID.test(s) ? 'doneSaid' : null;
 }
+// BROKEN M64 (the owner, 2026-12-27): a claimed change with nothing run gets CLAIM_CHANGE, never "Okay.", also when code knows none of his words
+// for a change ("Pencil in …", "… scratch it."). What was only noted ("I have noted that the raspberry pi arrived.") claims none, unless it
+// says beside it what was changed: a to-do he has, or the list or the calendar.
+const CHANGE_WORDS = /\b(?:add(?:ed|ing)|book(?:ed|ing)|schedul(?:ed|ing)|mov(?:ed|ing)|dropp(?:ed|ing)|remov(?:ed|ing)|delet(?:ed|ing)|cancell?(?:ed|ing)|clear(?:ed|ing)|mark(?:ed|ing)|tick(?:ed|ing)|tagg(?:ed|ing)|sav(?:ed|ing)|tak(?:en|ing)|put(?:ting)?)\b/;
+export function claimsChange(sentence, titles = []) {
+  if (keptClaimOf(sentence) !== 'noted') return true;
+  const rest = words(sentence).replace(KEPT_SAID, ' ');
+  return CHANGE_WORDS.test(rest) && (/\b(?:your|the) (?:to ?do )?(?:list|calendar)\b/.test(rest) || namesTitle(rest, titles));
+}
+/** Whether his words are a request put as a question ("Can you slot … in?"). */
+export const politeAsk = (said) => POLITE_ASK.test(words(said));
 // BROKEN M34 (the owner, 2026-12-23, item 3): to an instruction not to do something, a promise to keep it ("I'll keep
 // tomorrow clear for you.", "Understood, I won't book anything tomorrow.") gets CLAIM_RULE: the app can't keep one.
 const RULE_PROMISE = /\b(?:ill|i will|i wont|im going to|i am going to|im not going to|i shall)\b|\b(?:will|shall|wont) (?:stay|remain|be kept|be left|go|be (?:added|booked|put|scheduled))\b|\b(?:stays|remains|will stay|will remain|kept|is kept) (?:clear|free|empty|open)\b|\bnothing (?:will|gets|goes|lands)\b/;
@@ -362,12 +373,14 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
     // BROKEN M28 (the owner, 2026-12-22): a kept claim nothing backed gives way to his line for what he said, once; to
     // a remark it is only dropped ("Okay." when nothing else is said). The owner, 2026-12-23 (item 4): a claimed change
     // to the list the same.
-    let keptLine = null, dropped = false;
+    let keptLine = null, dropped = false, told = false; // told: BROKEN M64, his line for a claimed change, once
+    const open = ['remark', 'once'].includes(askedLine) || (askedLine === 'question' && politeAsk(asked));
     while (queue.length) {
       const q = queue.shift();
       if (!q.kind || done.has(q.kind)) { out(q.text); continue; }
       if (KEPT_KINDS.has(q.kind)) {
         if (!kinds.includes(q.kind)) { kinds.push(q.kind); log('claim_replaced', { kind: q.kind }); }
+        if (open && !told && !done.has('bare') && q.kind !== 'rule' && !(askedLine === 'once' && promisesRule(q.text)) && claimsChange(q.text, titles())) { told = true; keptLine = CLAIM_CHANGE; }
         keptLine ??= askedLine === 'change' && hasReading() ? ((wanted = true), '') : askedLine === 'once' && said ? '' : KEPT_LINES[askedLine]; // BROKEN M36: "Okay." only when nothing was said before it
         if (keptLine) { out(`${said && !/\s$/.test(lastOut) ? ' ' : ''}${keptLine}${/\n$/.test(q.text) ? '\n' : ''}`); gap = !/\n$/.test(q.text); keptLine = ''; }
         dropped = true;
