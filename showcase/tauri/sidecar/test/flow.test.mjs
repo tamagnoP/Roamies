@@ -1036,7 +1036,7 @@ writeSettings({ autoListenQuestions: true }); // queue item 5: off by default; t
   assert.match(host, /if \(ask\?\.choices\) return;/, 'a window opened, or reopened, over a bubble with buttons leaves it as it is'); assert.ok(!/sfx/.test(host), 'feature 21: no listening sound from the page')
   // a question between two things: the second button answers with what the sidecar gave (SECOND), and Y is not a yes there
   assert.match(host, /const second = choices && typeof m\.second === 'string' && m\.second \? m\.second : null;\n\s*const third = second && typeof m\.third === 'string' && m\.third \? m\.third : null;\n(?:\s*\/\/[^\n]*\n)*\s*const fourth = third && typeof m\.fourth === 'string' && m\.fourth \? m\.fourth : null;\n\s*const pick = \(i\) => \(i === 0 \? 'yes' : i === 1 && second \? second : i === 2 && third \? third : i === 3 && fourth \? fourth : null\);/, 'feature 25: a third button answers with what the sidecar gave it; the owner, 2026-11-29: a fourth too');
-  assert.match(host, /onChoose: \(i\) => finishAsk\(pick\(i\)\)/); assert.match(host, /if \(key === 'y' && !ask\.second\) finishAsk\('yes'\);/); assert.match(host, /finishAsk\(ask\.pick\(ask\.sel\)\);/);
+  assert.match(host, /onChoose: \(i\) => clicked\(pick\(i\)\)/); assert.match(host, /if \(key === 'y' && !ask\.second\) finishAsk\('yes'\);/); assert.match(host, /finishAsk\(ask\.pick\(ask\.sel\)\);/);
 }
 
 // ================= feature 33, stand down: the window closes, the exchange ends without its questions, and every open

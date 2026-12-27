@@ -35,7 +35,7 @@ const LINUX_ONLY_ENV: &[&str] = &["LADOA_SESSION", "LADOA_LAUNCH"];
 /// requests, taken out for the sidecar and every helper. LADOA_BG turned background mode off for opening apps and
 /// the hands helpers; it had no setting, so background mode is now always on.
 pub(crate) const CLEARED_ENV: &[&str] = &[
-    "NODE_OPTIONS",
+    "NODE_OPTIONS", "NODE_USE_ENV_PROXY",
     "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
     "http_proxy", "https_proxy", "all_proxy", "no_proxy",
     "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED", "SSL_CERT_FILE", "SSL_CERT_DIR",

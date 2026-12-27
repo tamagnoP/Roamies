@@ -12,7 +12,7 @@ export function page({ w = 1440, h = 900, safe = { top: 33, left: 0, bottom: 80,
   // The wall clock moves with the page's clock, from `wall` (a weekday's noon and a half minute): the orb's dial is
   // drawn again at the five-minute marks, so a test must never meet one by chance (feature 21).
   const PageDate = class extends Date { constructor(...a) { if (a.length) super(...a); else super(wall + clock - 1000); } static now() { return wall + clock - 1000; } };
-  const rafs = [], timers = [], listeners = {}, sent = [], invoked = [], made = [];
+  const rafs = [], timers = [], listeners = {}, sent = [], invoked = [], made = [], els = [];
   // Something that can be read, called and built without complaint: the parts of the browser nothing here depends on.
   const anything = () => new Proxy(function () {}, {
     get: (t, p) => (p === Symbol.toPrimitive ? () => 0 : p === 'then' ? undefined : (t[p] ??= anything())),
@@ -30,6 +30,7 @@ export function page({ w = 1440, h = 900, safe = { top: 33, left: 0, bottom: 80,
   };
   const el = (tag) => {
     const e = anything(), on = {};
+    els.push(e);
     Object.assign(e, { style: {}, width: 1, height: 1, tagName: tag, on, classList: { add() {}, remove() {}, contains: () => false, toggle() {} } });
     let ctx = null; // a closure, not a property: on the stand-in every property already reads as something
     e.getContext = () => (ctx ??= ctx2d());
@@ -49,7 +50,7 @@ export function page({ w = 1440, h = 900, safe = { top: 33, left: 0, bottom: 80,
     setInterval: (f, ms) => { timers.push({ id: tid, at: clock + ms, f, every: ms }); return tid++; },
     clearTimeout: (id) => { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
-    addEventListener: (n, f) => { (listeners[n] ??= []).push(f); }, removeEventListener() {},
+    addEventListener: (n, f, o) => { listeners[n] ??= []; if (o === true || o?.capture) listeners[n].unshift(f); else listeners[n].push(f); }, removeEventListener() {},
     dispatchEvent: (e) => { for (const f of listeners[e.type] ?? []) f(e); },
     Event: class { constructor(t) { this.type = t; } }, Image: class {}, Path2D: class { moveTo() {} lineTo() {} closePath() {} rect() {} arc() {} },
     location: { search: '' }, navigator: { platform: 'MacIntel', userAgent: '' },
@@ -80,7 +81,7 @@ export function page({ w = 1440, h = 900, safe = { top: 33, left: 0, bottom: 80,
   };
   const m = creature.mover, agent = creature.agent;
   return {
-    win, R, agent, creature, m, tick, sent, invoked, canvas, listeners, timers, made,
+    win, R, agent, creature, m, tick, sent, invoked, canvas, listeners, timers, made, els, now: () => clock,
     host: (msg) => win.__ladoaHost(msg),
     ptr: (x, y) => win.__ladoaPtr(x, y, clock), // the shell's cursor sample; it answers through set_hot
     hot: () => invoked.filter(([c]) => c === 'set_hot').at(-1)?.[1].hot ?? false,

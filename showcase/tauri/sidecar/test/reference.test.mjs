@@ -256,7 +256,7 @@ assert.match(startupSettings(home), /isn't valid JSON/); assert.deepEqual(limits
   // feature 31: a notice is said unasked: it goes through the speaking budget, and waits in the quiet queue when it
   // can't be given (stood down among others), so it is no longer held back for stand down here
   assert.ok(side.includes('settingsNotice(uiReady && !onboarding && (!!config.onboarded || guideClosed || UNMOVED))'), 'his finding 1 (2026-12-09): before the move there is no guide to wait for');
-  assert.match(side, /const startNotice = startupSettings\(HOME\);/);
+  assert.match(side, /const startNotice = \[startupSettings\(HOME\), /);
   assert.match(side, /: heldNotice\(startNotice, \(text\) => \{ logLine\('settings_notice', \{ chars: text\.length \}\); unasked\(\{ kind: 'notice', text, mood: 'concerned' \}\); \}\);/);
   // the owner, 2026-11-28: a file that can't be used gives the refusal line instead, said too, outside the budget
   assert.match(side, /\? heldNotice\(startTrouble\.message, \(\) => \{ const p = trouble\(\); if \(!p\) return; settingsBad = true; logLine\('settings_notice', \{ chars: p\.message\.length, refused: true \}\); settingsSay\(p\.message, p\.spoken\); \}\)/);

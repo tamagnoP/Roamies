@@ -115,7 +115,7 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
   for (const script of ['setup', 'uninstall']) assert.ok(!mods.some((g) => new RegExp(`from '\\./${script}\\.mjs'|import\\('\\./${script}\\.mjs`).test(read(g))), `no module of the sidecar loads ${script}.mjs`);
   const pi = read('pi.mjs');
   const fnText = (name) => { const a = pi.indexOf(`export function ${name}(`); return pi.slice(a, pi.indexOf('\n}\n', a)); };
-  const gitCalls = (name) => (fnText(name).match(/\bgit\(\[/g) ?? []).length;
+  const gitCalls = (name) => (fnText(name).match(/\bgit\(\[/g) ?? []).length + 1 + 2 * (fnText(name).match(/\btracked\(git, /g) ?? []).length; // and gitIn's own one, and tracked's two (BROKEN M70)
   assert.ok(gitCalls('snapshot') <= SNAPSHOT_GIT_CALLS && gitCalls('snapshot') >= SNAPSHOT_GIT_CALLS - 1, `snapshot: ${gitCalls('snapshot')} git commands, ${SNAPSHOT_GIT_CALLS} announced`);
   assert.ok(gitCalls('compareSnapshot') <= COMPARE_GIT_CALLS, `compareSnapshot: ${gitCalls('compareSnapshot')} git commands, ${COMPARE_GIT_CALLS} announced`);
   assert.match(pi, /hold\(SNAPSHOT_GIT_CALLS \* settings\.limits\.gitTimeoutSeconds, 'snapshot'\);\n\s+snap = snapshot\(/, 'announced right before the snapshot');

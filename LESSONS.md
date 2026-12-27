@@ -650,3 +650,21 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
   the sets run before it had changed, and with them what the model server had kept.
 - **Do differently:** before blaming or crediting a change, compare the requests, then run the old and the new code with the same sentences in the
   same order.
+
+## Two test runs at once share the Mac's temporary folder (the safety checks, 2026-12-27)
+
+- **What went wrong:** `test:all` failed on one branch while another's ran: "no hand-off folder left", and "no watcher is left". Nothing was broken: one test
+  counts folders in the temporary folder, one looked for a process by its command, and both found the other run's.
+- **Do differently:** a run beside another gets a `TMPDIR` of its own, and a test looks only for what it started itself.
+
+## Tools kept in /private/tmp are gone after a restart (the safety checks, 2026-12-27)
+
+- **What went wrong:** the power went, and the scripts that test, commit and measure a branch were gone, with the state of every run. They had to be read back out
+  of the session's log.
+- **Do differently:** keep them beside the results (`~/Documents/roamies-bench`), and have each run write there what it ran on and when it was done.
+
+## What runs beside the sandbox is part of it (BROKEN M70, 2026-12-27)
+
+- **What went wrong:** pi was confined, and the undo snapshot made for safety was not: git, started by Ladoa itself in the same folder, runs whatever that
+  folder's `.git` names, and pi may write there.
+- **Do differently:** for each program Ladoa starts itself in a folder that pi, or anyone else, can write, ask what in that folder can make it run something.

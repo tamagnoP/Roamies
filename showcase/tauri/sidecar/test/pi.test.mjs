@@ -24,6 +24,10 @@ if (args.includes('-e')) fs.appendFileSync(JSON.parse(/const RECORD = (".*?");/.
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 out({ type: 'session', version: 3, id: 'sess-1', cwd: process.cwd() });
 out({ type: 'agent_start' });
+if (prompt.includes('ODD LINES')) { // BROKEN M74: separators inside, a letter cut in two, and no line break at the end
+  const b = Buffer.from(JSON.stringify({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'One\u2028two caf\u00e9.' }], stopReason: 'stop' } })), cut = b.indexOf(0xc3) + 1;
+  process.stdout.write(b.subarray(0, cut)); setTimeout(() => process.stdout.write(b.subarray(cut)), 60); return;
+}
 if (prompt.includes('HANG')) { setInterval(() => {}, 1000); return; }
 if (prompt.includes('SLOW')) { out({ type: 'tool_execution_start', toolCallId: 's1', toolName: 'bash', args: { command: 'pip install pandas' } }); out({ type: 'tool_execution_end', toolCallId: 's1', toolName: 'bash', result: {}, isError: false }); setInterval(() => {}, 1000); return; }
 if (prompt.includes('BOOM')) { process.stderr.write('auth: token expired\\n'); process.exit(3); }
@@ -113,7 +117,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   await assert.rejects(tool('ask_pi').execute({ prompt: 'another', mode: 'read' }, {}), /still working/);
   await settled();
   const c = calls()[0];
-  assert.deepEqual(c.args, ['--mode', 'json', '--tools', 'read,grep,find,ls', '--', 'Count the functions in "segment.py"; $(touch pwned) `x`']);
+  assert.deepEqual(c.args, ['--mode', 'json', '--no-approve', '--tools', 'read,grep,find,ls', '--', 'Count the functions in "segment.py"; $(touch pwned) `x`']);
   assert.equal(c.cwd, work, 'a settings file that still names the settings folder means its workspace');
   assert.ok(!fs.existsSync(path.join(dir, 'pwned')), 'the prompt is never run as shell text');
   assert.deepEqual(said, ["Pi's reading segment.py…"]);
@@ -141,8 +145,8 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   assert.match(records().at(-1)[0].undo, /restore --source=refs\/ladoa\//);
   assert.match(pi.live(), /A snapshot from before pi's edits is kept as refs\/ladoa\//);
   const a = calls().at(-1).args;
-  assert.deepEqual([...a.slice(0, 2), ...a.slice(4)], ['--mode', 'json', '--session', 'sess-1', '--', 'The column is called label']);
-  assert.equal(a[2], '-e'); assert.match(a[3], /\/ladoa-handoff-[^/]+\/ladoa-leftovers\.ts$/, 'can edit: started with the extension'); assert.ok(!fs.existsSync(a[3]), 'its folder is removed after');
+  assert.deepEqual([...a.slice(0, 3), ...a.slice(5)], ['--mode', 'json', '--no-approve', '--session', 'sess-1', '--', 'The column is called label']);
+  assert.equal(a[3], '-e'); assert.match(a[4], /\/ladoa-handoff-[^/]+\/ladoa-leftovers\.ts$/, 'can edit: started with the extension'); assert.ok(!fs.existsSync(a[4]), 'its folder is removed after');
   assert.equal(pi.heard('send'), false, 'no bubble open: speech is not an answer');
 }
 { // talking while the Send bubble is open: the bubble closing is not a "no"; what's said decides
@@ -463,6 +467,15 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   const oldRec = path.join(placesIn(home).piRecords, `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}_235900_old_read.jsonl`);
   fs.writeFileSync(oldRec, `${JSON.stringify({ type: 'roamies_handoff', mode: 'read', prompt: 'from before the rename' })}\n${JSON.stringify({ type: 'roamies_result', status: 'done' })}\n`);
   assert.ok(pi.tasksOn(today).some((t) => t.prompt === 'from before the rename' && t.status === 'done'), 'an old record is read');
+  { // BROKEN M74: a record cut off by a power cut is still a hand-off, unfinished
+    const f = path.join(placesIn(home).piRecords, `${fs.readdirSync(placesIn(home).piRecords).sort().at(-1).slice(0, 17)}_998_read.jsonl`);
+    fs.writeFileSync(f, `${JSON.stringify({ type: 'ladoa_handoff', at: today.toISOString(), mode: 'read', prompt: 'cut off by the power' })}\n{"type":"tool_exec`);
+    assert.deepEqual(pi.tasksOn(today).filter((t) => t.prompt === 'cut off by the power').map((t) => t.status), ['unfinished']); fs.rmSync(f);
+  }
+  { // BROKEN M74: what pi says is whole
+    answer = 'yes'; told.length = 0; await tool('ask_pi').execute({ prompt: 'ODD LINES', mode: 'read' }, {}); await settled();
+    assert.equal(told.at(-1).t, "Here's what pi came back with:\n\nOne\u2028two caf\u00e9.");
+  }
   fs.rmSync(oldRec);
   assert.ok(isHandoffRow({ type: 'ladoa_handoff' }) && isHandoffRow({ type: 'roamies_handoff' }) && !isHandoffRow({ type: 'handoff' }));
   assert.ok(isResultRow({ type: 'ladoa_result' }) && isResultRow({ type: 'roamies_result' }) && !isResultRow({ type: 'ladoa_handoff' }));
@@ -613,7 +626,7 @@ esac
   r = await run('hang', 60, async (p) => { p.killNow(); });
   assert.ok(r.gone, 'as the process ends: killed outright');
   await sleep(1300);
-  const left = spawnSync('/usr/bin/pgrep', ['-f', 'while kill -0'], { encoding: 'utf8' }).stdout.trim();
+  const left = spawnSync('/usr/bin/pgrep', ['-P', String(process.pid), '-f', 'while kill -0'], { encoding: 'utf8' }).stdout.trim();
   assert.equal(left, '', 'no watcher is left once its hand-off is over');
   // the pieces
   assert.equal(KILL_AFTER_MS, 2000);

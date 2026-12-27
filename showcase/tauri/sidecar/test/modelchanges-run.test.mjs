@@ -55,6 +55,7 @@ async function standIn() {
     if (/pick out what to remember/.test(sys)) return { side: true, text: '{"facts": []}' };
     if (/You compress the older part/.test(sys)) return { side: true, text: '{"summary": "A short talk.", "facts": []}' };
     const u = lastUser(j), last = (j.messages ?? []).at(-1);
+    if (/the seismograph note/.test(JSON.stringify(j.messages))) return { tools: [['read_note', { title: `seismograph ${bodies.length}` }]] }; // BROKEN M72: never anything but a call that is refused
     if (last?.role === 'user' && Array.isArray(last.content) && last.content.some((p) => p.type === 'tool_result')) return { text: 'All done.' };
     if (/find an hour tomorrow at 3 for the grant report draft/i.test(u)) return { tools: [['schedule_block', { todo: 'c_gr', date: 'tomorrow', start: '14:00', minutes: 90 }]] };
     if (/the thesis chapter 2 and the budget review/i.test(u)) return { tools: [['schedule_block', { todo: 'c_th', date: 'tomorrow', start: '09:00', minutes: 60 }], ['schedule_block', { todo: 'c_bu', date: 'tomorrow', start: '10:00', minutes: 60 }]] };
@@ -366,7 +367,14 @@ try {
   assert.ok(schemaOf(anthropic.bodies.at(-1), 'schedule_block'), 'the tool itself is there');
   await log.settled();
 
-  assert.doesNotMatch(await log.settled(), /grant|thesis|budget|bank|institute/i, 'no words in the log');
+  // BROKEN M72 (the owner, 2026-12-27): a run of refused calls stops after five turns, not after the request's last (24), and he hears why
+  const n12 = anthropic.bodies.length;
+  from = await typed('What does the seismograph note say?');
+  await waitFor(() => /I tried that 5 times and each try was refused, so I stopped\. Nothing was changed\./.test(shownText(from)), 20_000, 'stopped, and said');
+  await log.has(/ refused_run \{"turn":\d+,"times":5\}/); await log.settled();
+  assert.ok(anthropic.bodies.length - n12 <= 6, `${anthropic.bodies.length - n12} requests`);
+
+  assert.doesNotMatch(await log.settled(), /grant|thesis|budget|bank|institute|seismograph/i, 'no words in the log');
 } finally {
   clearInterval(timer);
   await stopSidecar(side);

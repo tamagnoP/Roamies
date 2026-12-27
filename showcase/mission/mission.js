@@ -34,15 +34,17 @@
   }
   const button = (a) => el('button', { type: 'button', class: `btn${a.tone ? ` ${a.tone}` : ''}${a.small ? ' small' : ''}`, disabled: a.disabled, onclick: () => press(a) }, a.label);
 
+  let askedAt = 0; // BROKEN M68: the second click of a double click never answers the question the first one opened
+  const tooSoon = (e) => { const t = performance.now(), s = Number(e?.timeStamp); return (s > 0 && s < t ? s : t) - askedAt < 500; };
   function askFirst(question, yes) {
-    pendingConfirm = yes;
+    pendingConfirm = yes; askedAt = performance.now();
     $('confirm-q').textContent = question;
     $('confirm').hidden = false;
     $('confirm-no').focus();
   }
   const closeConfirm = () => { $('confirm').hidden = true; pendingConfirm = null; };
-  $('confirm-yes').addEventListener('click', () => { const f = pendingConfirm; closeConfirm(); f?.(); });
-  $('confirm-no').addEventListener('click', closeConfirm);
+  $('confirm-yes').addEventListener('click', (e) => { if (tooSoon(e)) return; const f = pendingConfirm; closeConfirm(); f?.(); });
+  $('confirm-no').addEventListener('click', (e) => { if (!tooSoon(e)) closeConfirm(); });
 
   function copyButton(text) {
     const note = el('span', { class: 'copied', 'aria-live': 'polite' });
@@ -238,7 +240,7 @@
   $('close').addEventListener('click', () => close('button'));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!$('confirm').hidden) { closeConfirm(); return; }
+      if (!$('confirm').hidden) { if (!tooSoon(e)) closeConfirm(); return; }
       close('esc');
       return;
     }

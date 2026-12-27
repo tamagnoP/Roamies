@@ -348,7 +348,7 @@ function systemsPi(s) {
       [
         ((a) => (a ? { ...a, boxed: true, actions: a.actions.map((x) => (x.act === 'pi_send' ? { ...x, tone: 'fill' } : x)) } : { title: 'Waiting for your send', note: 'No hand-off is waiting.' }))(approvalPanel(s)), // the new look: boxed in amber, Send filled
         { title: 'Earlier today', items: (p.today ?? []).map((h) => ({ text: clip(h.task, 160), sub: [hm(h.at), h.mode === 'edit' ? 'can edit' : 'read only', h.status].filter(Boolean).join(' · ') })),
-          note: (p.today ?? []).length ? '' : 'No hand-off today.', actions: [act('open', 'Open the records folder', { id: 'records' })] },
+          note: p.unread ? `${plural(p.unread, 'record')} of pi's couldn't be read, so this may not be all.` : (p.today ?? []).length ? '' : 'No hand-off today.', actions: [act('open', 'Open the records folder', { id: 'records' })] },
         ...(p.undo ? [{ title: 'Undo the last changes', note: `The project as it was before the hand-off of ${p.undo.when}. Ladoa doesn't run this; copy it into Terminal if you want the files back.`, code: p.undo.command, copy: p.undo.command }] : []),
       ],
       [
@@ -387,16 +387,16 @@ function privacyToday(s) {
   return {
     columns: [
       [
-        { title: longDate(s.now), stats: [
+        ...(s.ledgerProblem ? [{ title: longDate(s.now), note: `The record of what left this Mac couldn't be read (${s.ledgerProblem}), so today's numbers aren't known.` }] : [{ title: longDate(s.now), stats: [
           { big: num(t.out.length), text: `requests to ${t.to} · ${num(t.sent)} tokens, ${num(t.cached)} of them read from its cache` },
           { big: num(t.caps), text: `screen capture${t.caps === 1 ? '' : 's'} · ${plural(t.windows, 'window text')} · ${plural(t.files, 'file text')}${t.fileChars ? ` (${num(t.fileChars)} characters)` : ''}` },
           { big: num(t.mac.length), text: `answered on this Mac · ${num(t.priv)} of them private · ${plural(t.pi, 'hand-off')} to pi` },
-        ] },
+        ] }]),
         { title: 'The ledger', table: { head, rows: rows.slice(0, FIRST_LEDGER) }, ...(rows.length > FIRST_LEDGER ? { more: { label: `${plural(rows.length - FIRST_LEDGER, 'more line')} today`, table: { head, rows: rows.slice(FIRST_LEDGER) } } } : {}),
           note: "Times, sizes and kinds only; never what was said. Not counted, because Ladoa can't see them: what the claude program sends by itself, and pi's own requests." },
       ],
       [
-        { title: 'Left this Mac today', big: num(t.out.length), bigNote: `requests to ${t.to} · ${num(t.sent)} tokens${t.caps ? ` · ${plural(t.caps, 'screen capture')}` : ''}`, rows: t.out.slice(-3).reverse().map((l) => row(hm(l.t), `${tokensOf(l)} tokens${(l.captures?.screenshots ?? 0) + (l.captures?.marked ?? 0) ? ' · screen capture' : ''}`, { mono: true })), note: `This list shows only the time and size of each request, never what was in it.${t.lists ? ` Venice's list of models was read with the key ${t.lists === 1 ? 'once' : `${num(t.lists)} times`}.` : ''}` },
+        { title: 'Left this Mac today', big: s.ledgerProblem ? '?' : num(t.out.length), bigNote: s.ledgerProblem ? 'the record couldn\'t be read' : `requests to ${t.to} · ${num(t.sent)} tokens${t.caps ? ` · ${plural(t.caps, 'screen capture')}` : ''}`, rows: t.out.slice(-3).reverse().map((l) => row(hm(l.t), `${tokensOf(l)} tokens${(l.captures?.screenshots ?? 0) + (l.captures?.marked ?? 0) ? ' · screen capture' : ''}`, { mono: true })), note: `This list shows only the time and size of each request, never what was in it.${t.lists ? ` Venice's list of models was read with the key ${t.lists === 1 ? 'once' : `${num(t.lists)} times`}.` : ''}` },
       ],
     ],
   };
@@ -772,7 +772,7 @@ function nowPage(s) {
   ];
   const sc = s.selfCheck ?? {}, scn = (sc.problems ?? []).length;
   const bottom = [
-    { text: `left this Mac today: ${plural(t.out.length, 'request')} to ${t.to} · ${t.caps ? plural(t.caps, 'screen capture') : 'no screen captures'} · ${num(t.mac.length)} answered here`, link: link('Privacy →', 'privacy', 'today') },
+    { text: s.ledgerProblem ? 'left this Mac today: not known, the record couldn\'t be read' : `left this Mac today: ${plural(t.out.length, 'request')} to ${t.to} · ${t.caps ? plural(t.caps, 'screen capture') : 'no screen captures'} · ${num(t.mac.length)} answered here`, link: link('Privacy →', 'privacy', 'today') },
     !Number.isFinite(sc.at) ? { text: 'self-check: not run yet' } : scn ? { text: `self-check ${hm(sc.at)}: ${plural(scn, 'problem')}`, tone: 'amber' } : { text: `self-check ${hm(sc.at)} ok` },
   ];
   return { now: { kind, you: youHalf(s), ring: ringOf(s, kind), jarvis: jarvisHalf(s, kind), tracks: tracksOf(s), tiles, bottom } };

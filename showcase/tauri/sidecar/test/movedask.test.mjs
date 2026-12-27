@@ -64,7 +64,7 @@ const moveTo = async (p, { w = 1920, h = 1080, ox = 1440 } = {}) => {
   assert.deepEqual(answers(p), [], 'neither is answered by the move');
   assert.equal(shown(p), Q2, 'the one on screen before the move is on screen after it');
   p.agent.bubble.input.choices.onChoose(1);
-  await p.tick(0.5);
+  await p.tick(0.7); // past the first half second, when nothing answers it (BROKEN M68)
   assert.equal(shown(p), Q1, 'and the one put aside comes back when it is answered');
   p.agent.bubble.input.choices.onChoose(0);
   await p.tick(0.5);

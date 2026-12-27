@@ -21,11 +21,11 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync, statfsSync } f
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
+import { appendRow, linesFrom } from './lines.mjs'; // BROKEN M74
 import {
   addCommitment, addFact, applyFold, approxTokens, archiveFolded, clearFacts, clearFinished, compactTrigger, fitContext, flushWrites, forgetFact, isSummary, listItems, listFacts, makeCommitment, nextDue, factsFor, planFold,
   touchFacts, forDisk, forProvider, loadLatestSession, newSession, openCommitments, pruneSessions, readJson, renameCommitment, saveSession, takeDueReminders, updateCommitment, writeJson,
-  setCommitmentPrivate, setPrivateContext,
+  setCommitmentPrivate, setPrivateContext, listNotice, listProblem,
   copyMemory, editFacts, endFacts, keepFact, memoryWritable, oldListDoneAt, retireFact, setOldListDone, // Local-only build (the owner's second queue, item 3)
 } from './store.mjs';
 import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
@@ -69,7 +69,7 @@ import { editAsked, piAsked } from './piframe.mjs'; // round 4, E6d: the ask for
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, localNeeded, named, privateAsk as privatePhrase, privateOnLine, routeFor } from './route.mjs'; // feature 23, stage 4 // round 4, E6c: the local model's process follows what is needed, and the private line says what waking it costs
 import { SPOKEN, TYPED, firstOf } from './order.mjs'; // the living table, step 2
 import { countNoes, noesFrom } from './livingtable.mjs';
-import { SP, TOOLS as TOOLS_SETTING, isHandoffRow, isResultRow, readShapes, readState, writeShapes, writeState } from './pi.mjs';
+import { SP, TOOLS as TOOLS_SETTING, handoffsIn, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, listedCount, maskMessage, textKey, unmaskMessage } from './mask.mjs';
@@ -85,7 +85,7 @@ import { REFUSED_GUIDE, REFUSED_MENU, STRICT, applied, appliedKeys, menuHad, spo
 import { heldNotice, removedNotice, removedProtecting, startupSettings } from './reference.mjs'; // Local-only build: the reference files and the start-up notice
 import { NOTES_FOLDER, createNotes, createVault } from './notes.mjs';
 import { createFiles } from './files.mjs'; // Local-only build (feature 14): Ladoa reads files at the owner's request
-import { createDaily, isReviewAsk as reviewPhrase } from './daily.mjs'; // Local-only build (feature 18): the daily note
+import { createDaily, dailyText, isReviewAsk as reviewPhrase } from './daily.mjs'; // Local-only build (feature 18): the daily note
 import { PART_TWO_SECONDS, createHandover, handoverInput, handoverPrompt, isHandover, oneMoment, parsePartTwo } from './handover.mjs'; // and the handover
 import { WAKE_BEFORE_BRIEFING_MINUTES, createKokoro, voiceFor as kokoroVoiceFor } from './kokorovoice.mjs'; // Local-only build (feature 16): the natural voice
 import { PERSONA_DEFAULT, addressRule, createAddressClock, nameRule, opening, personaText, restyle, unaddressed } from './persona.mjs'; // Local-only build (feature 21a): the personality
@@ -107,7 +107,8 @@ import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local
 import { createGuard } from './guard.mjs'; // local-only build: apps that are never looked at // local-only build: notes in an Obsidian vault // local-only build: file work goes to pi
 import { activityLogs, buildReport, diagnosticsAbout, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
 import { ACTS, OPENABLE, PAGES, TABS, TEST_LINE, TIMED, buildPage, maskGroups, pageKey, workingDay } from './mission.mjs';
-import { localAddress } from './local.mjs'; // Local-only build: Mission Control's local model state, from the settings
+import { createRefusals, MOST_REFUSED_CLAUDE, refusedLine } from './refusals.mjs'; // BROKEN M72
+import { directFetch, localAddress } from './local.mjs'; // Local-only build: Mission Control's local model state, from the settings
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
@@ -629,7 +630,7 @@ async function rateLocal() {
     try {
       const problem = modelServer ? await modelServer.ensure() : '';
       if (problem) throw Object.assign(new Error(problem), { said: true });
-      const fetchImpl = (u, init) => netguard.withRoute('local', () => fetch(u, init));
+      const fetchImpl = (u, init) => netguard.withRoute('local', () => directFetch(u, init));
       const r = await rate({ address, fetchImpl });
       const key = rateKey(l, own, r.model);
       if (!key) throw new Error('no key');
@@ -824,7 +825,7 @@ const offerKokoroNotice = () => kokoroSaid(uiReady && !onboarding && (!!config.o
 // The owner, 2026-11-28: when the file can't be used, the start-up notice is the refusal line, said too (whatever
 // speakNotices says: it can't be read), and not counted against the speaking budget.
 const startTrouble = trouble();
-const startNotice = startupSettings(HOME); // the reference files is written either way
+const startNotice = [startupSettings(HOME), listNotice()].filter(Boolean).join(' '); // the reference files is written either way; BROKEN M75
 const settingsNotice = startTrouble
   ? heldNotice(startTrouble.message, () => { const p = trouble(); if (!p) return; settingsBad = true; logLine('settings_notice', { chars: p.message.length, refused: true }); settingsSay(p.message, p.spoken); })
   : heldNotice(startNotice, (text) => { logLine('settings_notice', { chars: text.length }); unasked({ kind: 'notice', text, mood: 'concerned' }); });
@@ -895,6 +896,7 @@ const cal = createCalendar({
   // for in the usual way, by the model, which is told of this one to-do because they said yes to it.
   book: ({ todo, title }) => enqueue(`(System, not ${userName}: in a bubble of the app's own, ${userName} has just said yes to booking a calendar block for the to-do "${title}" [${todo}], which is urgent and important and has no block. Ask them which day and what time, in one short sentence, and nothing else. When they answer, call schedule_block with todo "${todo}".)`, { byVoice: flow.spoken() }),
   todos: {
+    problem: listProblem,
     all: () => { const L = listItems(); return [...openCommitments().map((c) => ({ id: c.id, text: c.text, due: c.due ?? null, status: 'open', kind: c.kind ?? 'commitment', ...(c.private ? { private: true } : {}) })), ...[...L.today, ...L.later].filter((i) => i.done).map((i) => ({ id: i.id, text: i.text, due: i.due ?? null, status: 'done', kind: i.kind }))]; },
     update: async (id, change) => { await updateCommitment(id, change); menu(); scheduleReminders(); if (change?.status === 'done') doneInApp = true; },
     rename: async (id, text) => { await renameCommitment(id, text); menu(); },
@@ -2985,7 +2987,7 @@ const logLine = (kind, data) => {
   track.feed(kind, data); // Mission Control's new look: the kind and its flags only (track.mjs)
   const now = new Date(), day = now.toLocaleDateString('en-CA');
   const line = `${now.toISOString()} ${kind} ${typeof data === 'string' ? data : JSON.stringify(data)}\n`;
-  fs.mkdir(LOG_DIR, { recursive: true, mode: 0o700 }).then(() => fs.appendFile(path.join(LOG_DIR, `${day}.log`), line, { mode: 0o600 })).catch(() => {});
+  appendRow(path.join(LOG_DIR, `${day}.log`), line).catch(() => {});
 };
 stood = createStandDown({ home: HOME, dir: () => DIR, log: (kind, data) => logLine(kind, data) }); // Local-only build (feature 33)
 // Local-only build (feature 31): the quiet queue. What went out of date is told by the kind's own rule: a check-in
@@ -3110,13 +3112,14 @@ const modelServer = createModelServer({
 function modelServerPid() { return modelServer.pid; }
 process.on('exit', () => { try { modelServer.stop('quit'); } catch { /* not running */ } });
 const localRoute = createLocalRoute({
-  settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)), held: () => localHeld(), // held: round 3, item 3, step 2
+  settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => directFetch(u, init)), held: () => localHeld(), // held: round 3, item 3, step 2
   tool: (name) => tools.find((t) => t.name === name) ?? null,
   apps: () => appsOpened(), // BROKEN M42: matched by code only, never sent
   fields: (items) => todoFields({ items }), // the owner, 2026-12-10, item 2
   todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment', ...(c.private ? { private: true } : {}) })),
   blocks: () => cal.blocks(),
-  readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },
+  listProblem, // BROKEN M75
+  readDaily: async () => { const s = settingsNow(); return dailyText(path.join(s.vault, daily.today().rel), s.limits.noteMaxChars); },
   confirm: async ({ question }) => {
     try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
   },
@@ -3152,7 +3155,8 @@ const veniceRoute = createVeniceRoute({
   fields: (items) => todoFields({ mine: false, items }), // the owner, 2026-12-10, item 2: no private to-do, and no done one (its privacy isn't kept with it)
   todos: () => openCommitments().map((c) => ({ id: c.id, title: c.text, due: c.due ?? null, kind: c.kind ?? 'commitment', ...(c.private ? { private: true } : {}) })),
   blocks: () => cal.blocks(),
-  readDaily: async () => { const s = settingsNow(), rel = daily.today().rel; try { return (await fs.readFile(path.join(s.vault, rel), 'utf8')).slice(0, s.limits.noteMaxChars); } catch { return ''; } },
+  listProblem, // BROKEN M75
+  readDaily: async () => { const s = settingsNow(); return dailyText(path.join(s.vault, daily.today().rel), s.limits.noteMaxChars); },
   confirm: async ({ question }) => {
     try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
   },
@@ -3445,7 +3449,7 @@ function logUsage(rec) {
   const day = new Date().toDateString();
   if (usageToday.day !== day) Object.assign(usageToday, { day, requests: 0, tokens: 0 });
   usageToday.requests++; usageToday.tokens += rec.in + rec.cacheWrite + rec.out;
-  fs.appendFile(USAGE_FILE, JSON.stringify(rec) + '\n', { mode: 0o600 }).catch(() => {});
+  appendRow(USAGE_FILE, JSON.stringify(rec) + '\n').catch(() => {});
   menu();
 }
 // usage.jsonl only grows: past ~512 KB keep the last 90 days, rewritten atomically.
@@ -3732,10 +3736,12 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     watch = stallWatch(STALL_MS, () => { stalled = true; logLine('stalled', { turn, ms: Date.now() - use.t }); ctl.abort(); });
     timing.sent();
     oneCall.begin(); // the owner's second queue, item 4
+    const refusals = createRefusals({ most: MOST_REFUSED_CLAUDE });
+    let refusedOut = null, workedOnce = false; // BROKEN M72
     const callIds = () => { const m = agent.getMessages().at(-1); return m?.role === 'assistant' && Array.isArray(m.content) ? m.content.filter((p) => p.type === 'tool_call').map((p) => p.id) : null; };
     const callParts = () => { const m = agent.getMessages().at(-1); return m?.role === 'assistant' && Array.isArray(m.content) ? m.content.filter((p) => p.type === 'tool_call') : null; };
     apiCall = { open: true, out: 0 }; // round 2: the API route's call in flight (estimateCut)
-    for await (const e of agentEvents(agent.prompt(sent))) {
+    try { for await (const e of agentEvents(agent.prompt(sent))) {
       watch.event(e);
       if (apiCall) { if (e.type === 'turn_end') apiCall = { open: false, out: 0 }; else if (e.type === 'checkpoint') apiCall.open = true; else if (e.type === 'text_delta' || e.type === 'thinking_delta') apiCall.out += String(e.text ?? '').length; else if (e.type === 'toolcall_delta') apiCall.out += Math.max(0, +e.chars || 0); }
       watchdog.event(reqNow); // Local-only build (the watchdog): its last event, in the heartbeat
@@ -3749,6 +3755,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         doneWriting();
         heldBack();
         fresh = true;
+        refusals.turn();
         { const t = echo.flush(); claims.push(t); claims.flush(); lastReply += t; }
         reply.endTurn();
         spoken?.flush();
@@ -3786,6 +3793,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         use.tools++; use.names.push(e.name);
         askNow?.called.push(e.name); // the owner's second queue, item 5 (39a): a wording is learned only after one action tool and nothing else
         logLine('tool', { turn, id: e.toolCallId, name: e.name, args: argLengths(e.args ?? {}) }); // the owner, 2026-11-26: names and lengths only
+        refusals.start(e.toolCallId);
         toolNames.set(e.toolCallId, e.name); watchdog.tool(e.name); // the watchdog: the tool running, by name
         if (process.env.LADOA_USAGE) { toolT.set(e.toolCallId, Date.now()); console.error(`[tool] ${e.name} ${JSON.stringify(e.args ?? {}).slice(0, 160)}`); }
         ui({ kind: 'agent', e: { type: 'tool', id: e.toolCallId, anim: anim(e.name, e.args ?? {}) } });
@@ -3800,11 +3808,13 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
         if (process.env.LADOA_USAGE) console.error(`[tool_end] ${e.isError ? 'ERROR' : 'ok'} ${Date.now() - (toolT.get(e.toolCallId) ?? Date.now())}ms ${String(typeof e.result === 'string' ? e.result : JSON.stringify(e.result ?? '')).replace(/\s+/g, ' ').slice(0, 160)}`);
         ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolCallId, isError: e.isError } });
         if (agentRoute !== 'api' && oneCall.ends(e.toolCallId)) interruptQuietly(); // the owner's second queue, item 4: Claude's route ends here
+        if (!e.isError) workedOnce = true;
+        if (refusals.end(e.toolCallId, !e.isError) && !refusedOut && !controller.signal.aborted) { refusedOut = refusedLine(refusals.count, workedOnce); logLine('refused_run', { turn, times: refusals.count }); interruptQuietly(); }
       }
       else if (e.type === 'server_tool_call' && (spoken?.flush(), releaseBeat(true), voice?.beat(), true)) { use.names.push('web_search'); /* round 2, item 3: counted, for the core set's review */ ui({ kind: 'agent', e: { type: 'tool', id: e.id, anim: anim('web_search', {}) } }); activity.start(e.id, 'web_search', {}); mission(); }
       else if (e.type === 'server_tool_result') { ui({ kind: 'agent', e: { type: 'tool_end', id: e.toolUseId ?? e.id, isError: false } }); activity.end(e.toolUseId ?? e.id, false); mission(); }
       else if (e.type === 'error') throw e.error;
-    }
+    } } catch (err) { if (!refusedOut) throw err; } // stopped here, by code: its line is the reply
     if (brokeDuring) throw brokeDuring;
     doneWriting();
     heldBack();
@@ -3813,7 +3823,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     if (claims.readingWanted() && !controller.signal.aborted) await readingAfterClaim(text, (line) => { reply.push(`${claims.spoke() ? ' ' : ''}${line}`); lastReply = line; });
     // The owner's second queue, item 4 (onecall.mjs): the request ended after a tool with a fixed-shape result; its line,
     // worded by code, is the reply ('' when the tool said it already). Not after a stall.
-    const ended = stalled ? null : oneCall.line(), cut = controller.signal.aborted && ended === null;
+    const ended = stalled ? null : refusedOut ?? oneCall.line(), cut = controller.signal.aborted && ended === null;
     if (ended) { const line = sir(ended); reply.finish(); reply.emit({ type: 'text', text: `${lastReply.trim() ? '\n\n' : ''}${line}` }); lastReply = line; }
     if (ended !== null) { const e = oneCall.ended(); lastEnded = e ? { ...e, line: ended ? sir(ended) : '', program: agentRoute !== 'api', session: session?.id } : null; } // the owner, 2026-12-02
     if (mk) { const left = mk.leftovers(lastReply); if (left) logLine('mask_leftover', { count: left }); } // feature 34: shaped like a stand-in, matched none
@@ -4232,19 +4242,6 @@ function missionState() {
   if (pi.busy()) return 'Pi working';
   return 'At rest';
 }
-/** Today's hand-offs from pi's records (one file per hand-off, its first line the hand-off, a result line at the end). */
-function missionHandoffs(set, now) {
-  const day = new Date(now), key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}_`;
-  const dir = PLACES.piRecords;
-  const out = [];
-  for (const f of tryv(() => readdirSync(dir), []).filter((x) => x.startsWith(key) && x.endsWith('.jsonl')).sort().slice(-20)) {
-    const lines = tryv(() => readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean), []);
-    const first = tryv(() => JSON.parse(lines[0]), null), last = tryv(() => JSON.parse(lines.at(-1)), null);
-    if (!isHandoffRow(first)) continue;
-    out.push({ at: Date.parse(first.at), task: first.prompt, mode: first.mode, status: isResultRow(last) ? `${last.status}${last.ms ? ` · ${Math.round(last.ms / 1000)} s` : ''}` : 'running', undo: first.undo ?? null, end: last?.type === 'ladoa_result' && Number.isFinite(last.ms) ? Date.parse(first.at) + last.ms : null });
-  }
-  return out;
-}
 function missionSource() {
   const now = Date.now();
   const set = tryv(() => settingsNow(), null), lim = limitsFor(HOME), problem = trouble()?.message ?? null;
@@ -4260,7 +4257,7 @@ function missionSource() {
   const cur = getModel(config.model);
   const hs = tryv(() => handover.state(), null), address = set?.persona?.address ?? ''; // address: the owner's second queue, item 3
   if (hs) factsEnd();
-  const hands = set ? missionHandoffs(set, now) : [];
+  const hands = set ? handoffsIn(PLACES.piRecords, now) : [];
   const lastUndo = hands.filter((h) => h.undo).at(-1);
   const disk = tryv(() => statfsSync(HOME), null);
   return {
@@ -4273,7 +4270,7 @@ function missionSource() {
     calendar: set?.calendar ?? null, blocks, dueItems, due: { today: L.today.filter((i) => !i.done && i.due != null && !i.overdue).length, overdue: L.today.filter((i) => i.overdue).length },
     pending: tryv(() => flow.pending(), []),
     openItems: tryv(() => handover.openItems().map((i) => ({ ...i, text: shown(i.text, address) })), []), handover: hs?.last ? { ...hs.last, decided: (hs.last.decided ?? []).map((t) => shown(t, address)), remember: (hs.last.remember ?? []).map((t) => shown(t, address)) } : null, // the owner's second queue, item 3: "the owner" shown with his form of address
-    ledger: tryv(() => ledger.lines(), []), providerLabel: LABEL,
+    ledger: tryv(() => ledger.lines(), []), ledgerProblem: tryv(() => ledger.problem(), ''), providerLabel: LABEL,
     localChosen: localChosen(), veniceChosen: veniceChosen(), veniceOn: veniceUse(), venice: veniceUse() ? tryv(() => { const v = venice.stored(); return { on: true, now, key: veniceKeySaved, listAt: v?.at ?? null, models: v?.models.length ?? 0, usable: v ? v.models.filter((m) => !refusedWhy(m.id, v.models)).length : 0 }; }, { on: true, now }) : null, answering: localChosen() ? `${localName()} on this Mac, as you chose` : veniceChosen() ? `${veniceName(veniceChosen())} at Venice, as you chose` : signedIn ? `${cur?.name ?? 'Claude'} at Anthropic${privateMode() ? ` · private mode: ${localName()} on this Mac answers` : ''}` : 'Not signed in', localName: localName(), veniceName: veniceName(veniceChosen()), // addition (a): by its name and where it runs
     // Round 3, item 3, step 1: the chooser, from models.choices (settings/models.json) and the choice (state.json)
     chooser: tryv(() => { const c = choiceNow(); return { entries: c.models.choices.map((e) => ({ entry: e, name: answererOf(e).name, ...(isVeniceEntry(e) ? { id: veniceIdOf(e) } : {}), where: whereOf(e), usable: e === LOCAL_CHOICE ? !!set?.local?.address && !localHeld() : isVeniceEntry(e) ? !veniceChooseWhy(e) : signedIn && canRun(e), ...(e === LOCAL_CHOICE && localHeld() ? { held: true } : {}), ...(isVeniceEntry(e) ? { marks: veniceUse() ? (venice.stored() ? marksOf(venice.markOf(veniceIdOf(e))) : 'Venice\'s list not read yet') : 'off (venice.use)' } : {}) })), chosen: c.entry, thinking: c.thinking, ceiling: c.models.thinkingCeiling, everyday: c.models.thinking, effort: c.models.thinkingEffort }; }, null),
@@ -4294,7 +4291,7 @@ function missionSource() {
     tools: missionTab === 'tools' ? tryv(() => { const st = readState(DIR), core = session?.core ?? coreNow(); return toolsSnapshot({ sizes: toolSizes(), sent: session?.core && sentSizes ? sentSizes : measureTools(lookupSplit(core).sent), core, toolUse: st.toolUse, toolDays: st.toolDays, toolSince: st.toolSince, today: new Date().toLocaleDateString('en-CA'), wordings: wordingsNow().map((w) => ({ words: w.words.join(' '), action: w.action })) }); }, null) : null, // round 2, items 2 and 3
     wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), shapes: shapesData().shapes.map((x) => ({ id: String(x.id), words: shapeWords(x), action: shapeAction(x), learned: x.learned, used: x.used ?? 0, no: x.no ?? 0 })), learnShapes: tryv(() => settingsNow().understanding.learnShapes, null), // round 3, item 6 learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
-    pi: set ? { busy: pi.busy(), lastEnd: hands.filter((h) => Number.isFinite(h.end)).at(-1)?.end ?? null, today: hands, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
+    pi: set ? { busy: pi.busy(), lastEnd: hands.filter((h) => Number.isFinite(h.end)).at(-1)?.end ?? null, today: hands, unread: hands.unread ?? 0, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
     settingsProblem: problem, missing: (set?.missing ?? []).filter((n) => !spokenFor(n)), // queue item 5: the moved ones are noted in their own box
     unmoved: unmoved(HOME), moveCommand: moveCommandOf(HOME), settingsDir: tildeOf(PLACES.settings), settingsFiles: settingsFilesNow(set), // round 3, item 4 (rule 7)
@@ -4783,12 +4780,12 @@ async function onGuide(m) {
 }
 
 // ---------- main ----------
-createInterface({ input: process.stdin }).on('line', (line) => {
+linesFrom(process.stdin, (line) => {
   let m;
   try { m = JSON.parse(line); } catch { return; }
   // The owner, 2026-11-28: nothing throws out of this handler (a throw here used to end the process).
   try { shellMessage(m); } catch (e) { failed(`message ${String(m?.type ?? '').slice(0, 30)}`, e); }
-}).on('close', onShellClosed);
+}, onShellClosed);
 function shellMessage(m) {
   if (m.type === 'menu') onMenu(m.id).catch((e) => console.error('menu', e));
   else if (m.type === 'diagnostics') { shellInfo?.(m); shellInfo = null; }

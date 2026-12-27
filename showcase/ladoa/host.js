@@ -102,6 +102,20 @@
     if (e.key === 'Enter' && !e.isComposing && !(lines && e.shiftKey)) { e.preventDefault(); finishAsk(text); }
     else if (e.key === 'Escape') { e.preventDefault(); finishAsk(null); }
   };
+  // BROKEN M68 (the owner, 2026-12-27): a click or key already on its way when a question comes never answers it. Nothing
+  // counts in its first half second, by the time the press was made, and each press left out starts the half second
+  // again, so what he was typing elsewhere runs out first. A key held down never counts.
+  const EARLY_MS = 500;
+  let pointer = null; // the press under way: when it was made. None when a button is pressed without one (VoiceOver).
+  const madeAt = (e) => { const t = performance.now(), s = Number(e?.timeStamp); return s > 0 && s < t ? s : t; };
+  addEventListener('pointerdown', (e) => { pointer = { at: madeAt(e) }; }, true);
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { const p = pointer; setTimeout(() => { if (pointer === p) pointer = null; }, 50); }, true);
+  const early = (at, again = true) => {
+    if (at - ask.quiet >= EARLY_MS) return false;
+    if (again) ask.quiet = performance.now();
+    return true;
+  };
+  const clicked = (text) => { if (ask && !early(pointer?.at ?? performance.now())) finishAsk(text); };
   const finishAsk = (text) => {
     if (!ask) return;
     const { id, h, label } = ask;
@@ -154,9 +168,10 @@
     const autoFrom = performance.now(), autoMs = sendCard ? Math.max(0, Number(sendCard.auto) || 0) * 1000 : 0;
     const timer = () => (autoMs ? { auto: true, total: autoMs, left: autoMs - (performance.now() - autoFrom) } : answerWin ? { total: answerWin.total, left: answerWin.end - performance.now() } : null);
     const h = sendCard
-      ? Ladoa.sendCard.open(sendCard, { labels: choices, onChoose: (i) => finishAsk(pick(i)), timer, near: near() })
-      : a.prompt({ placeholder: question, mask: m.mask, onPress: focusField, choices, onChoose: (i) => finishAsk(pick(i)) });
-    ask = { m, id: m.id, h, choices, sel: -1, label: null, pick, second, text: question };
+      ? Ladoa.sendCard.open(sendCard, { labels: choices, onChoose: (i) => clicked(pick(i)), timer, near: near() })
+      : a.prompt({ placeholder: question, mask: m.mask, onPress: focusField, choices, onChoose: (i) => clicked(pick(i)) });
+    const mine = ask = { m, id: m.id, h, choices, sel: -1, label: null, pick, second, text: question, quiet: performance.now() };
+    requestAnimationFrame(() => { mine.quiet = Math.max(mine.quiet, performance.now()); }); // from when it is drawn
     showMore();
     if (m.ack) requestAnimationFrame(() => send({ type: 'ask_shown', id: m.id })); // round 3, item 2: drawn, before its question is said
     if (choices) { ask.label = field.getAttribute('aria-label'); field.setAttribute('aria-label', second ? `${question} Press Tab to choose and Enter to confirm, or N for neither.` : `${question} Press Y to allow or N to decline.`); }
@@ -172,6 +187,7 @@
     if (ask.choices) {
       if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
       e.preventDefault();
+      if (e.repeat || early(madeAt(e))) return;
       const n = ask.choices.length, key = e.key.toLowerCase();
       if (key === 'y' && !ask.second) finishAsk('yes');
       else if (key === 'n' || key === 'escape') finishAsk(null);
@@ -182,6 +198,7 @@
       } else if ((key === 'enter' || key === ' ') && ask.sel >= 0) finishAsk(ask.pick(ask.sel));
       return;
     }
+    if ((e.key === 'Enter' || e.key === 'Escape') && (e.repeat || early(madeAt(e), false))) { e.preventDefault(); return; }
     setTimeout(syncField, 0); // arrows, Home and End move the caret without an input event
     askKey(e, field.value);
   });
@@ -564,9 +581,11 @@
     dropAutoListen();
     const a = getAgent();
     if (!a || !up()) return;
-    if (ask) { finishAsk(null); return; }
+    const soon = ask && !ask.bar && early(performance.now()); // BROKEN M68: on its way before the question: it stops what was going on, and the question stays
+    if (ask && !soon) { finishAsk(null); return; }
     if (hearing) { hearing = false; send({ type: 'listen_cancel' }); return; }
     if (responding || Ladoa.voiceOut?.playing()) { send({ type: 'menu', id: 'stop' }); Ladoa.voiceOut?.stop(); return; }
+    if (soon) return;
     // A drawing on screen: Esc takes it all away (and the sidecar forgets its parts).
     if (Ladoa.ink?.busy) { Ladoa.ink.clear({ all: true }); send({ type: 'ink_cleared' }); return; }
     if (Ladoa.panel?.isOpen) Ladoa.panel.close();

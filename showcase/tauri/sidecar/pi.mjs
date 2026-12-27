@@ -32,6 +32,9 @@ import { QUEUE_ORDER, WAITING_PHRASES, WHY } from './quiet.mjs'; // feature 31: 
 import { CHECK_AGAIN_TIMES, DONE_WORDS as CHECK_DONE_WORDS, NOT_YET_WORDS, SKIP_BEFORE_START_MINUTES, STILL_WORDS } from './checkin.mjs'; // feature 25: shown in the reference files
 import { samePair, writeChords } from './platform.mjs'; // queue item 5: the shortcuts in settings/listening.json
 import { MOVED, STRICT } from './switches.mjs';
+import { withoutTokens } from './diagnostics.mjs'; // BROKEN M73
+import { createLines, rowsOf } from './lines.mjs'; // BROKEN M74
+import { StringDecoder } from 'node:string_decoder';
 import { isRunnableName } from './safety.mjs'; // MINI-1, M2: a runnable name is never an app name
 import { SHOW_CHOICES as LAYING_CHOICES, SKIP_WHY as LAYING_SKIPS } from './layingout.mjs'; // feature 45: shown in the reference files
 import { FORGET_WORDS, KEEP_DAYS as FACT_KEEP_DAYS, LIST_AGAIN_DAYS, STALE_DAYS, STATE_WORDS, TEST_WORDS, WHY as FACT_WHY } from './facts.mjs'; // the owner's second queue, item 3: shown in the reference files
@@ -776,6 +779,11 @@ function calendarDefaults() { return Object.fromEntries(Object.entries(CALENDAR)
 export function readState(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.state), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
 }
+/** Why state.json is there and can't be used, or '' (BROKEN M75): "damaged", or the system's reason. readState gives {} for it, which
+ *  is not the same as nothing planned. */
+export function stateProblem(dir) {
+  try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.state), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? '' : 'damaged'; } catch (e) { return e.code === 'ENOENT' ? '' : String(e.code ?? 'damaged'); }
+}
 // Round 3, item 4 (answer 8): before the move the sidecar writes nothing in the root but its records (holdWrites).
 let writesHeld = false;
 export const holdWrites = () => { writesHeld = true; };
@@ -791,7 +799,12 @@ export function writeWhole(file, text) {
     fs.renameSync(tmp, file);
   } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* not made */ } throw e; }
 }
-export const writeState = (dir, state) => { if (!writesHeld) writeWhole(path.join(dir, PATHS.state), `${JSON.stringify(state, null, 2)}\n`); };
+export const writeState = (dir, state) => {
+  if (writesHeld) return;
+  const file = path.join(dir, PATHS.state);
+  if (stateProblem(dir)) { try { fs.renameSync(file, `${file}.unread-${Date.now()}`); } catch { /* the write below says why */ } } // kept beside it, never written over
+  writeWhole(file, `${JSON.stringify(state, null, 2)}\n`);
+};
 /** Round 3, item 6: the sentence shapes Ladoa learned (shapes.mjs), in their own plain file beside state.json. */
 export function readShapes(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.shapes), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
@@ -1005,6 +1018,21 @@ export function projectProblem(dir, home) {
 export const isHandoffRow = (r) => r?.type === 'ladoa_handoff' || r?.type === 'roamies_handoff';
 export const isResultRow = (r) => r?.type === 'ladoa_result' || r?.type === 'roamies_result';
 
+/** Today's hand-offs from pi's records in dir (one file per hand-off, its first line the hand-off, a result line at the end), the
+ *  last 20, for Mission Control. unread: how many couldn't be read, the folder itself counting as one (BROKEN M75). */
+export function handoffsIn(dir, now) {
+  const d = new Date(now), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_`, out = Object.assign([], { unread: 0 });
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== 'ENOENT') out.unread = 1; }
+  for (const f of names.filter((x) => x.startsWith(key) && x.endsWith('.jsonl')).sort().slice(-20)) {
+    let rows; try { rows = rowsOf(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { out.unread++; continue; }
+    const first = rows[0], last = rows.at(-1);
+    if (!isHandoffRow(first)) continue;
+    out.push({ at: Date.parse(first.at), task: first.prompt, mode: first.mode, status: isResultRow(last) ? `${last.status}${last.ms ? ` · ${Math.round(last.ms / 1000)} s` : ''}` : 'running', undo: first.undo ?? null, end: last?.type === 'ladoa_result' && Number.isFinite(last.ms) ? Date.parse(first.at) + last.ms : null });
+  }
+  return out;
+}
+
 /** A snapshot of a project as it is now, kept as a git ref (refs/ladoa/<stamp>) without touching the branch, the
  *  index or any file: the tracked files as they are, plus new files up to 2 MB each that .gitignore doesn't exclude.
  *  { ref } on success, { why } when there's none (not a git repository, git missing, or it failed). */
@@ -1012,9 +1040,42 @@ export const isResultRow = (r) => r?.type === 'ladoa_result' || r?.type === 'roa
 export const GIT = '/usr/bin/git';
 // Local-only build (the watchdog, the owner, 2026-12-03): git runs synchronously, so the loop is blocked; the most
 // git commands each of the two makes, times limits.gitTimeoutSeconds, is announced to the shell first (hold).
-export const SNAPSHOT_GIT_CALLS = 12, COMPARE_GIT_CALLS = 8;
+export const SNAPSHOT_GIT_CALLS = 14, COMPARE_GIT_CALLS = 10;
+// BROKEN M70 (the owner, 2026-12-27): this git runs outside the sandbox, so nothing the folder's own .git names may run: no
+// hook, file watcher, filter, ssh or other transport, and nothing of a repository inside it. A filter defined in his own git
+// settings (git-lfs) stays; one defined in the folder is left empty, by the values git reads last.
+const GIT_OFF = [['core.fsmonitor', 'false'], ['core.hooksPath', '/dev/null'], ['core.sshCommand', '/usr/bin/false'], ['core.gitProxy', ''], ['core.alternateRefsCommand', ''], ['credential.helper', ''], ['protocol.allow', 'never'],
+  ['submodule.recurse', 'false'], ['diff.ignoreSubmodules', 'all'], ['gc.auto', '0'], ['maintenance.auto', 'false']];
+function gitIn(project, limits, first) {
+  const env = {};
+  for (const [k, v] of Object.entries(process.env)) if (!/^GIT_/.test(k) || /^GIT_(?:CONFIG_(?:GLOBAL|SYSTEM|NOSYSTEM)|CEILING_DIRECTORIES|DISCOVERY_ACROSS_FILESYSTEM)$/.test(k)) env[k] = v;
+  Object.assign(env, { GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '', GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: '/usr/bin/false', GIT_ASKPASS: '/usr/bin/false', GIT_OPTIONAL_LOCKS: '0' });
+  const off = (list) => { env.GIT_CONFIG_COUNT = String(list.length); list.forEach(([k, v], i) => { env[`GIT_CONFIG_KEY_${i}`] = k; env[`GIT_CONFIG_VALUE_${i}`] = v; }); };
+  const git = (args, opts = {}) => spawnSync(GIT, [...first, ...args], { cwd: project, encoding: 'utf8', timeout: limits.gitTimeoutSeconds * 1000, maxBuffer: 64 * 1024 * 1024, ...opts, env: { ...env, ...opts.env } });
+  off(GIT_OFF);
+  // scope, then name and value, each ended by a zero byte; "local" and "worktree" are the folder's own, with what they include
+  const parts = String(git(['config', '--show-scope', '-z', '--get-regexp', '^filter\\.']).stdout ?? '').split('\0'), mine = new Set();
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const m = /^filter\.([^]*)\.[^.]+$/.exec(parts[i + 1].split('\n')[0]);
+    if (m && !['global', 'system'].includes(parts[i])) mine.add(m[1]);
+  }
+  off([...GIT_OFF, ...[...mine].flatMap((n) => [['clean', ''], ['smudge', ''], ['process', ''], ['required', 'false']].map(([k, v]) => [`filter.${n}.${k}`, v]))]);
+  return git;
+}
+/** The repositories inside a project (its index's own word for them): left out, so git never looks into one. */
+const inner = (git, env) => String(git(['ls-files', '-s', '-z'], { env }).stdout ?? '').split('\0').filter((l) => l.startsWith('160000 ')).map((l) => l.slice(l.indexOf('\t') + 1));
+const tracked = (git, env) => { const list = inner(git, env); return git(['add', '-u', ...(list.length ? ['--', '.', ...list.map((p) => `:(exclude,literal,top)${p}`)] : [])], { env }); };
+/** What pi is told about the folder it works in (BROKEN M69): never the folder's own settings, extensions, packages, programs or
+ *  system prompt, whatever was trusted in Terminal before (AGENTS.md and CLAUDE.md are still read: words, not permissions). pi
+ *  reads "sessionDir" from the folder even so, so a folder that names one gets pi's own place for its session files, by path. */
+export function projectArgs(project, agentDir) {
+  let names = false;
+  try { const s = fs.readFileSync(path.join(project, '.pi', 'settings.json'), 'utf8'); try { names = 'sessionDir' in JSON.parse(s); } catch { names = true; } } catch (e) { names = e.code !== 'ENOENT' && e.code !== 'ENOTDIR'; }
+  let cwd = project; try { cwd = fs.realpathSync(project); } catch { /* as it is written */ }
+  return ['--no-approve', ...(names ? ['--session-dir', path.join(agentDir, 'sessions', `--${cwd.replace(/^[/\\]/, '').replace(/[/\\:]/g, '-')}--`)] : [])];
+}
 export function snapshot(project, stampText, { init = false, limits = limitDefaults() } = {}) {
-  const git = (args, opts = {}) => spawnSync(GIT, ['-c', 'user.name=Ladoa', '-c', 'user.email=ladoa@localhost', ...args], { cwd: project, encoding: 'utf8', timeout: limits.gitTimeoutSeconds * 1000, maxBuffer: 64 * 1024 * 1024, ...opts });
+  const git = gitIn(project, limits, ['-c', 'user.name=Ladoa', '-c', 'user.email=ladoa@localhost']);
   try {
     let inside = git(['rev-parse', '--is-inside-work-tree']);
     if (inside.error) return { why: 'git isn\'t installed' };
@@ -1022,11 +1083,11 @@ export function snapshot(project, stampText, { init = false, limits = limitDefau
     if (inside.status !== 0 || inside.stdout.trim() !== 'true') return { why: 'not a git repository' };
     const gitDir = path.resolve(project, git(['rev-parse', '--git-dir']).stdout.trim());
     const index = path.join(gitDir, `ladoa-index-${process.pid}-${Date.now()}`);
-    const env = { ...process.env, GIT_INDEX_FILE: index };
+    const env = { GIT_INDEX_FILE: index };
     try {
       const head = git(['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim();
       if (head && git(['read-tree', head], { env }).status !== 0) return { why: 'git couldn\'t read the last commit' };
-      if (git(['add', '-u'], { env }).status !== 0) return { why: 'git couldn\'t record the changed files' };
+      if (tracked(git, env).status !== 0) return { why: 'git couldn\'t record the changed files' };
       const fresh = git(['ls-files', '-o', '--exclude-standard', '-z'], { env }).stdout.split('\0').filter(Boolean)
         .filter((f) => { try { const st = fs.lstatSync(path.join(project, f)); return st.isFile() && st.size <= limits.snapshotMaxFileMB * 1024 * 1024; } catch { return false; } }).slice(0, limits.snapshotMaxFiles);
       if (fresh.length && git(['add', '--pathspec-from-file=-', '--pathspec-file-nul'], { env, input: fresh.join('\0') }).status !== 0) return { why: 'git couldn\'t record the new files' };
@@ -1044,15 +1105,15 @@ export function snapshot(project, stampText, { init = false, limits = limitDefau
  *  git's own objects) and compared with the snapshot's. A new file too big for a snapshot is listed as added when it
  *  was modified after since (ms). → { changes: [{ status: 'M'|'A'|'D'|'R', path, from }] } or { why }. */
 export function compareSnapshot(project, ref, { limits = limitDefaults(), since = 0 } = {}) {
-  const git = (args, opts = {}) => spawnSync(GIT, ['-c', 'core.quotepath=off', ...args], { cwd: project, encoding: 'utf8', timeout: limits.gitTimeoutSeconds * 1000, maxBuffer: 64 * 1024 * 1024, ...opts });
+  const git = gitIn(project, limits, ['-c', 'core.quotepath=off']);
   try {
     const gitDir = path.resolve(project, git(['rev-parse', '--git-dir']).stdout.trim());
     if (!ref || git(['rev-parse', '--verify', '-q', `${ref}^{commit}`]).status !== 0) return { why: 'no snapshot' };
     const index = path.join(gitDir, `ladoa-index-${process.pid}-${Date.now()}-after`);
-    const env = { ...process.env, GIT_INDEX_FILE: index };
+    const env = { GIT_INDEX_FILE: index };
     try {
       if (git(['read-tree', ref], { env }).status !== 0) return { why: 'git couldn\'t read the snapshot' };
-      if (git(['add', '-u'], { env }).status !== 0) return { why: 'git couldn\'t record the changed files' };
+      if (tracked(git, env).status !== 0) return { why: 'git couldn\'t record the changed files' };
       const big = [];
       const fresh = git(['ls-files', '-o', '--exclude-standard', '-z'], { env }).stdout.split('\0').filter(Boolean).filter((f) => {
         try { const st = fs.lstatSync(path.join(project, f)); if (!st.isFile()) return false; if (st.size <= limits.snapshotMaxFileMB * 1024 * 1024) return true; if (st.mtimeMs >= since) big.push(f); return false; } catch { return false; }
@@ -1296,7 +1357,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     // his own resources by path (privateRun). Ladoa's own extension, the read-only tool list and the session are
     // unchanged, and so is everything after "--".
     if (priv) { try { fs.mkdirSync(priv.agentDir, { recursive: true }); fs.writeFileSync(path.join(priv.agentDir, 'models.json'), `${JSON.stringify(priv.models, null, 2)}\n`); } catch (e) { log('pi_private_failed', { why: e.message }); } }
-    const args = [...(priv ? priv.args : []), '--mode', 'json', ...(mode === 'read' ? ['--tools', READ_TOOLS] : []), ...(lf ? ['-e', lf.extension] : []), ...(session ? ['--session', session] : []), '--', text];
+    const args = [...(priv ? priv.args : []), '--mode', 'json', ...projectArgs(project, priv?.agentDir ?? piAgentDir(process.env, home)), ...(mode === 'read' ? ['--tools', READ_TOOLS] : []), ...(lf ? ['-e', lf.extension] : []), ...(session ? ['--session', session] : []), '--', text];
     write({ type: 'ladoa_handoff', at: new Date(t0).toISOString(), project, mode, follow_up: !!session, approved_by: by, snapshot: snap?.ref ?? null, undo: snap?.ref ? `git -C "${project}" restore --source=${snap.ref} --worktree -- .` : null, prompt, command: [settings.pi, ...args.slice(0, -1), '<prompt>'], sandbox: box ? 'on' : settings.sandbox ? 'not applied' : 'off', docker: box ? box.docker : undefined });
     const env = priv ? { ...priv.env } : { ...process.env };
     if (path.isAbsolute(settings.pi)) env.PATH = `${path.dirname(settings.pi)}${path.delimiter}${env.PATH ?? ''}`; // node sits beside it
@@ -1342,25 +1403,22 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         j.problem = e.message.stopReason === 'error' ? String(e.message.errorMessage ?? 'the model returned an error') : '';
       }
     };
-    let buf = '';
-    child.stdout.on('data', (d) => {
-      buf += d.toString('utf8');
-      for (let at; (at = buf.indexOf('\n')) >= 0;) {
-        const line = buf.slice(0, at).replace(/\r$/, ''); buf = buf.slice(at + 1);
-        if (!line.trim()) continue;
-        let e;
-        try { e = JSON.parse(line); } catch { write({ type: 'ladoa_unparsed', line: clip(line, 2000) }); continue; }
-        j.events++;
-        if (e.type !== 'message_update') write(line); // the streaming deltas are left out; message_end has the whole text
-        try { onEvent(e); } catch (err) { console.error('pi event', err); }
-      }
+    const events = createLines((line) => { // BROKEN M74
+      let e;
+      try { e = JSON.parse(line); } catch { write({ type: 'ladoa_unparsed', line: clip(line, 2000) }); return; }
+      j.events++;
+      if (e.type !== 'message_update') write(line); // the streaming deltas are left out; message_end has the whole text
+      try { onEvent(e); } catch (err) { console.error('pi event', err); }
     });
-    child.stderr.on('data', (d) => { j.stderr = (j.stderr + d.toString('utf8')).slice(-4000); });
+    child.stdout.on('data', (d) => events.push(d));
+    const errs = new StringDecoder('utf8');
+    child.stderr.on('data', (d) => { j.stderr = (j.stderr + errs.write(d)).slice(-4000); });
     const timer = setTimeout(() => { j.problem = `it ran for over ${settings.maxMinutes} minutes, so I stopped it`; j.stopped = 'timeout'; group.end(); }, settings.maxMinutes * 60_000);
     let finished = false;
     const finish = (code, spawnError) => {
       if (finished) return;
       finished = true;
+      events.end(); // a last line with no line break after it
       clearTimeout(timer); clearTimeout(stepTimer); updates.stop();
       group.end(); // pi has gone: nothing it started stays, whatever still holds its output open
       // Feature 24: pi couldn't load the extension (it stops before doing anything): started again without it.
@@ -1386,6 +1444,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
       let status = 'done';
       if (j.stopped === true) status = 'stopped';
       else if (code === 127 || /command not found|No such file or directory/i.test(spawnError?.message ?? (code ? errText : ''))) { status = 'error'; j.problem = `I couldn't start pi ("${settings.pi}" wasn't found). Put its full path, from \`which pi\` in Terminal, as "pi" in ${tilde(settings.file, home)}.`; }
+      else if (code && !j.events && /--no-approve/.test(j.stderr)) { status = 'error'; j.problem = 'This pi is too old to be kept from a project folder\'s own settings and extensions, so nothing was run. Update pi to 0.79 or newer.'; }
       else if (j.problem || code || !j.reply) { status = 'error'; j.problem ||= errText || (code ? `pi exited with code ${code}` : 'pi finished without a reply'); }
       // Feature 41: after an edit hand-off, what changed since the snapshot, however it changed (git, by its full path).
       if (j.snapshot && status !== 'stopped') {
@@ -1393,7 +1452,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         const cmp = compareSnapshot(project, j.snapshot, { limits: settings.limits, since: t0 });
         if (cmp.changes) watch.compare(cmp.changes); else log('pi_compare_failed', { why: clip(String(cmp.why), 80) });
       }
-      last = { prompt: j.prompt, mode: j.mode, project: j.project, snapshot: j.snapshot, status, reply: j.reply, problem: status === 'error' ? j.problem : '', at: now(), told: '' };
+      last = { prompt: j.prompt, mode: j.mode, project: j.project, snapshot: j.snapshot, status, reply: j.reply, problem: status === 'error' ? withoutTokens(j.problem) : '', at: now(), told: '' };
       write({ type: 'ladoa_result', at: new Date(now()).toISOString(), status, exit: code ?? null, ms: now() - t0, steps: j.steps, reply: j.reply, problem: last.problem || undefined });
       log('pi_end', { status, ms: now() - t0, steps: j.steps, chars: j.reply.length });
       if (job === j) job = null;
@@ -1605,12 +1664,11 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     try {
       const s = loadSettings(home), prefix = stamp(day).slice(0, 10);
       for (const f of fs.readdirSync(placesOf(home).piRecords).filter((n) => n.startsWith(prefix) && n.endsWith('.jsonl')).sort()) {
-        const rows = fs.readFileSync(path.join(placesOf(home).piRecords, f), 'utf8').split('\n').filter(Boolean);
-        let first, lastRow; try { first = JSON.parse(rows[0]); lastRow = JSON.parse(rows.at(-1)); } catch { continue; }
+        const rows = rowsOf(fs.readFileSync(path.join(placesOf(home).piRecords, f), 'utf8')), first = rows[0], lastRow = rows.at(-1);
         if (!isHandoffRow(first)) continue;
         out.push({ time: `${f.slice(11, 13)}:${f.slice(13, 15)}`, mode: first.mode, prompt: clip(String(first.prompt ?? ''), 160), status: isResultRow(lastRow) ? lastRow.status : 'unfinished' });
       }
-    } catch { /* no records */ }
+    } catch (e) { if (e.code !== 'ENOENT') out.unread = true; } // BROKEN M75: not the same as nothing
     return out;
   }
 
@@ -1621,7 +1679,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     let s; try { s = loadSettings(home); } catch { return null; }
     const mins = d.getHours() * 60 + d.getMinutes(), today = stamp(d).slice(0, 10);
     const given = readState(s.dir).briefings ?? {};
-    const list = (tasks) => (tasks.length ? tasks.map((t) => `- ${t.time} (${t.mode === 'edit' ? 'could edit' : 'read only'}, ${t.status}): ${t.prompt}`).join('\n') : '- nothing');
+    const list = (tasks) => (tasks.length ? tasks.map((t) => `- ${t.time} (${t.mode === 'edit' ? 'could edit' : 'read only'}, ${t.status}): ${t.prompt}`).join('\n') : tasks.unread ? '- not known: pi\'s records couldn\'t be read (say that, never that there was nothing)' : '- nothing');
     const due = (kind, until) => s.briefings[kind] !== null && mins >= s.briefings[kind] && mins < until && given[kind] !== today;
     if (due('morning', s.briefings.morning + s.limits.morningBriefingWindowHours * 60)) {
       const y = new Date(d); y.setDate(y.getDate() - 1);

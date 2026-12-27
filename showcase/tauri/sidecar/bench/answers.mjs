@@ -34,7 +34,8 @@ export const ITEMS = [
 /** A yes/no question through the app's own answers.mjs: 'yes', 'no' or null (still open: no answer). */
 function oneWay(text, how, alts = []) {
   let out = 'open';
-  const a = createAnswers({ ask: () => new Promise(() => {}), question: () => ({ windowed: how === 'window', close() {}, unanswered() {}, again() { return true; } }) });
+  let t = 0; // a second goes by at each look, so a typed answer isn't one that was on its way (BROKEN M68)
+  const a = createAnswers({ now: () => (t += 1000), ask: () => new Promise(() => {}), question: () => ({ windowed: how === 'window', close() {}, unanswered() {}, again() { return true; } }) });
   a.ask({ placeholder: 'Shall I?', choices: ['Yes', 'No'] }).then((x) => { out = x === 'yes' ? 'yes' : 'no'; }, () => { out = null; });
   if (how === 'typed') { if (!a.taken(text)) a.drop(); } else a.heard(text, { handsFree: how === 'window', alts });
   return new Promise((r) => setImmediate(() => r(out === 'open' ? null : out)));
