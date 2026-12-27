@@ -81,8 +81,9 @@ only there.
 - **Also today:** Claude is told how many private notes there are ("Private: … 1 note made in private mode"). That was your decision in feature
   23, and I leave it.
 - **Folder names already reach Claude and Venice today, without the map.** A search that finds a note outside the Notes folder says where it is:
-  "Stringer 2021 (in Papers)" (`notes.mjs` `shownIn`, also in the list of a to-do's notes). Your answer 2 is about the map, so this plan leaves it
-  as it is until you decide. **Open question, for you.**
+  "Stringer 2021 (in Papers)" (`notes.mjs` `shownIn`, also in the list of a to-do's notes). **This stays as it is, on every route** (your
+  decision). The folder belongs to a note you asked that provider to search for, and it tells two notes with one title apart. Private notes are left
+  out of those results before a folder is named, so a folder holding only private notes is never named there.
 
 ### What is stored
 
@@ -112,7 +113,9 @@ may have it too. A sentence for guarantee 1 is shown to you then, before anythin
 6. Making the map writes, renames and opens for writing nothing in the vault.
 7. A link inside the vault that leads outside it is never followed.
 8. A folder with only private notes is not named in Mission Control before Show private, nor in code's answer on Claude's or Venice's route.
-9. The local model's prompt and every tool's description are the same, byte for byte.
+9. A search result, and the list of a to-do's notes, name the folder of a note they found, as today. On Claude's and Venice's routes they never name
+   a folder that holds only private notes, also when the search's words are in one of them.
+10. The local model's prompt and every tool's description are the same, byte for byte.
 
 **The bench would measure:** the vault tasks (set O), which must not get worse; ten new sentences that name a folder or a kind, right or wrong;
 the characters of note text sent for each search, before and after; and the time to make the map on a made-up vault of 5,000 notes.
@@ -307,10 +310,10 @@ You say "morning start", and it is shown whole once more, name and steps: `Keep 
 | **What a step may be** | Only a sentence **code reads by itself** (the living table). So a routine asks no model |
 | **First version** | Only steps that show: the day, the matrix, the inbox, projects, tags, a briefing, what carried over |
 | **Later** | A new to-do, a reminder, a block. **Each is shown for your yes every time it runs** |
-| **Never a step** | **Opening an app, ever** (your answer 10). A task for pi, a file, changing a note, forget, stand down, company, private mode, "use …", another routine |
+| **Never a step of a learned routine** | **Opening an app, ever** (your answer 10). A task for pi, a file, changing a note, forget, stand down, company, private mode, "use …", another routine |
 | **A step naming one to-do** | Not taken. It would be useless once that to-do is done |
 | **The name** | 2 to 5 words. Not a fixed phrase, a wording code reads, a word of yes, no or send, a title, a masked word, or a name in your settings |
-| **Super Productivity is closed** | It isn't opened for a routine: the step says it is closed, and the routine goes on. Guarantee 2 lets it be opened only when your own words ask for what is in it, and "morning start" doesn't |
+| **Super Productivity is closed** | It isn't opened for a learned routine: the step says it is closed, and the routine goes on. Guarantee 2 lets it be opened only when your own words ask for what is in it, and "morning start" doesn't |
 | **A step that fails** | The routine stops there and says which step |
 | **"Stand down"** | Stops it at once, as everything else |
 
@@ -326,8 +329,25 @@ You say "morning start", and it is shown whole once more, name and steps: `Keep 
 | Same name | **Yours wins** | The name is refused when offered |
 
 **One runner for both.** A routine in your settings whose every step code reads, and only shows something, runs by code on all three routes. Any other
-works on Claude's route as today, and the other two say so in one line, where now they don't know it at all. No app is opened as a step of a
-routine in your settings either, on any route: that step says you can ask for the app yourself.
+works on Claude's route as today, and the other two say so in one line, where now they don't know it at all.
+
+**A routine in your settings that names an app.** Take `"start a research session": ["open Zotero", …]`, the example in `LOCAL-ONLY.md`. This is read
+in the code, not run:
+
+| | Claude's route | The local model and Venice |
+|---|---|---|
+| **Today** | Claude is told the steps, and to do each as if you had said it. It calls `open`, and **the app opens at once, with no question.** Code checks only that it is an app's name (`pi.mjs` `gateTools`, `safety.mjs` `checkOpen`). "Only when the user names the app" is a line to Claude, not a check by code | They aren't told of the routine |
+| **After 3.1, as first built** | The same as today. The runner takes only routines whose every step shows something, so this one still goes to Claude | One line that this routine works on Claude's route only |
+| **After 3.1, if no routine may ever open an app** | **A change:** the app no longer opens, and that step says you can ask for it yourself | The same line |
+
+- **A thing to check at the same time:** when Claude calls `open` alone in its turn, code ends the request there with "Zotero is open."
+  (`onecall.mjs`). As I read it, the steps after it then don't run.
+- **Super Productivity is a smaller case of the same:** today a step that asks for your inbox opens it when it is closed (`read_app`). A runner that
+  doesn't open it would be a change too.
+
+> **Question for you at step 3.1. Nothing is decided yet.** May a routine you wrote in your settings open an app: (a) at once, as today, (b) after your
+> yes each time, or (c) never? And may it open Super Productivity to answer a step? I recommend (a), and yes to the second: you wrote the steps
+> yourself, and nothing you use today is lost. Until you answer, a routine with either kind of step is not taken by the runner.
 
 ### What exists today
 
@@ -348,7 +368,8 @@ Nothing of it leaves the Mac. The words in the offer come from memory, from the 
 
 ### Guarantees
 
-- **2, 3, 5, 6 and 7:** not touched, because no step may be a file, an app or a task for pi, and no app is opened to answer a step.
+- **2, 3, 5, 6 and 7:** not touched, because no step may be a file, an app or a task for pi, and no app is opened to answer a step. (For a
+  learned routine. One in your settings that names an app: the question above.)
 - **8:** the name is an answer to a question of Ladoa's, taken by code. No model gets it.
 - **11:** one more Forget, shown in part 2.
 - **The rule "A change a model chose is shown for a yes"** in `CLAUDE.md`, only when steps may change something (step 3.4):
@@ -376,7 +397,8 @@ Nothing of it leaves the Mac. The words in the offer come from memory, from the 
 8. The words of a sequence are in no file before the yes.
 9. No routine writes a rule, a setting or code. `settings/day.json` is never written.
 10. What a routine's steps answered is not put into the history a provider gets with the next request.
-11. No routine, learned or in your settings, ever opens an app: not as a step, and not Super Productivity to answer one.
+11. No learned routine ever opens an app: not as a step, and not Super Productivity to answer one. For a routine in your settings the test is written
+    after your answer at step 3.1.
 
 **The bench would measure:** ten made-up weeks of requests, with the right sequence offered and no other; each routine giving the same as its sentences said
 one by one, word for word; its name in ten other sentences, 0 taken; and no request to any model while one runs.
@@ -389,7 +411,7 @@ Identical, as no model is asked. **The local model gains** routines at all: toda
 
 | # | Branch | What | Size |
 |---|---|---|---|
-| 3.1 | `routine-runner` | The runner, for routines in your settings whose steps code reads and only show; one line for the others off Claude's route. One entry in the living table | medium |
+| 3.1 | `routine-runner` | The runner, for routines in your settings whose steps code reads and only show; one line for the others off Claude's route. One entry in the living table. **Starts with the question above, about apps** | medium |
 | 3.2 | `routine-seen` | The counting, by key only. Nothing is offered; the day's log says how often it would have been. **Built before the install, read after** | small |
 | 3.3 | `routine-keep` | The offer, the name, the file, the panel with Forget. Steps that only show | medium |
 | 3.4 | `routine-changes` | Steps that add a to-do, a reminder or a block, each with its yes | medium |
@@ -554,16 +576,19 @@ entries. This plan adds five (the map 1, corrections 2, routines 1, saved questi
 | 7 | A wrong change: code says what still stands | Yes, until the undo record of A5 |
 | 8 | One reader of corrections | Yes: 2.1 first, the mishearings on it after |
 | 9 | Routines: only steps that show at first | Yes |
-| 10 | An app as a step | Never |
+| 10 | An app as a step | Never, in a learned routine. One in his settings: asked at step 3.1 |
 | 11 | Counted silently first | Yes. The two weeks start with real use after the install |
 | 12 | The lists and their fields in B6's plan | Yes |
 | 13 | Guarantee 11's sentences | Each is shown to him again when its part is built. Nothing in `CLAUDE.md` changes now |
 | 14 | The living table's limit | 170. The builder changes the number |
 | 15 | His own corrections and questions | Through the chat, some now and the rest after the install. Until then 2.2 and 4.2 build no frames from guesses |
 
-**One question is left, from answer 2:** a search result names the folder of a note it found ("Stringer 2021 (in Papers)"), to Claude and Venice
-too, today. Should that stop on those two routes? I recommend yes, as it is what answer 2 says of the map. What is lost: of two notes with the same
-title, the model can no longer say which is where. Until you answer, nothing about it changes.
+**Two points after them:**
+
+- **The folder named in a search result stays as it is, on every route.** It belongs to a note he asked that provider to search for, and it tells two
+  notes with one title apart. Answer 2 is about the map only. A folder holding only private notes is still never named to Claude or Venice.
+- **A routine in his settings that names an app is not decided.** Answer 10 holds for learned routines. What such a routine does today, and the
+  question to ask him at step 3.1, are in part 3.
 
 ---
 
@@ -597,7 +622,7 @@ Give them the next free numbers (the last on `mini` was M64 at `5e5b48d`).
 | 3 | 3.2 | `routine-seen` | nothing. **In before the install** |
 | 4 | the mishearings | by their own plan, `living-table.md` section 7 | 2.1, and his yes to their own sentence |
 | 5 | 2.2, 2.3 | `lessons-keep`, `lessons-private` | 2.1, and his corrections. Not in yet: go on with 6 |
-| 6 | 3.1 | `routine-runner` | nothing |
+| 6 | 3.1 | `routine-runner` | his answer to the question in part 3: may a routine in his settings open an app? Without it, a routine with a step that opens an app, or reads Super Productivity, stays as it is today |
 | 7 | 1.2, 1.3, 1.4 | `vault-map`, `vault-map-ask`, `vault-map-search` | 1.1 |
 | 8 | 2.4 | `lessons-things` | 2.3 |
 | 9 | 3.3, 3.4 | `routine-keep`, `routine-changes` | 3.1, two weeks of his real use with 3.2 in it, and his word on the number |
@@ -610,12 +635,12 @@ Give them the next free numbers (the last on `mini` was M64 at `5e5b48d`).
 | **1.1** | A private note with 20 links of 100 characters is private. A note that can't be read is private. A header with no end within what was read is private. A note with no header, and one with a whole header and no mark, are not. `search_notes`, `read_note` and `notes_for` give none of the private ones without `seePrivate`. In private mode nothing is added to a note that counts as private only because its mark couldn't be read |
 | **1.2** | The map of a made-up vault: folders, counts, dates and whose they are, as `ours` says. No title in it. Making it writes nothing. A link that leads outside is not followed. The number Claude is told leaves private notes out. The panel names no folder with only private notes before Show private |
 | **1.3** | "What is in my vault?" is answered with no request to a model, on all three routes. The answer is in no request to Claude or Venice after it. The entry's traps, three at least |
-| **1.4** | "Search my Teaching notes for …" opens only notes in that folder. A folder that doesn't exist: the search is as today. After an empty search the local model gets the line, and the requests to Claude and Venice have none of it |
+| **1.4** | "Search my Teaching notes for …" opens only notes in that folder. A folder that doesn't exist: the search is as today. A result still names the folder of a note it found, on every route; with the only match in a folder of private notes, the results to Claude and Venice don't name that folder. After an empty search the local model gets the line, and the requests to Claude and Venice have none of it |
 | **2.1** | "No, I meant" and a to-do's name does the last request again with that to-do, shown for a yes. "No, I meant the other task" with two possible takes the other; with three it asks which. What was already changed is said and not put back. "No, I meant it kindly." and "I meant to call Marco." are left alone. Nothing is read as a correction after `limits.mentionedMinutes`, or with a question open. Nothing is written to any file |
 | **2.2** | A yes to the question with both sides keeps the lesson; a no, or silence, keeps nothing. The nickname then stands for the whole title on all three routes, and a change through it is shown for a yes. The "said" side is refused when it is a title, a number, a time, a masked word or "it". The lesson ends with its to-do, and after two noes. No tool can write the file. Forget takes out one lesson and touches nothing else. In private mode nothing is offered until 2.3 is in |
 | **2.3** | A lesson made in private mode is kept with `private: true`, and is hidden until Show private. It is not used on Claude's or Venice's route, nor is any lesson whose to-do is now private: the title is in no request to them |
 | **2.4** | A nickname for a project, a tag and a note works for reading. It never counts as naming a note to be changed, a file or an app |
-| **3.1** | A routine in the settings whose steps all show gives the same answers as its sentences said one by one, on all three routes, with no request to a model. Its name inside a longer sentence, or after "don't", runs nothing. No app is opened by a step, also when the settings name one. "Stand down" stops it. What it answered goes into no provider's history |
+| **3.1** | A routine in the settings whose steps all show gives the same answers as its sentences said one by one, on all three routes, with no request to a model. Its name inside a longer sentence, or after "don't", runs nothing. A routine in the settings that names an app does on Claude's route what it did before, until he has answered; then the test says his answer. "Stand down" stops it. What it answered goes into no provider's history |
 | **3.2** | The same three requests on three days count once. Another order, or a gap over two minutes, doesn't. The file holds a key and days, never a word. Nothing is counted in private mode. Nothing is offered or said. Keys older than 30 days are gone |
 | **3.3** | The offer shows every step, and only the second yes, with name and steps, saves. A name that is a fixed phrase, a title or a name in the settings is refused. A step added to the file by hand that isn't allowed is not run. `settings/day.json` is never written. Forget takes out one routine |
 | **3.4** | Each change in a step has its own yes, every time. One yes never covers two. A no stops that change and nothing is saved for it |
