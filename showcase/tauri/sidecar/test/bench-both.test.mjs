@@ -331,6 +331,9 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
     if (t.todo) { assert.ok(todosFor(set).some((x) => x.id === t.todo), `${t.task}: its to-do is in the set's world`); if (t.off) assert.ok(planFor(set).some((x) => x.todo === t.todo), `${t.task}: with a block`); }
   }
   assert.equal(J('e', 3, { n: 'schedule_block', a: { title: 'Empty', date: '2026-11-26', start: '13:00', end: '15:00' } }), 'shownWrong'); assert.match('What should I clear?', ASK.e[3]);
+  { const said = (reply, extra = {}) => judgeLocal('e', 3, SETS.e[3][1], { out: { calls: [], usage: [], by: 'ask', reply }, ran: [], ...extra }).outcome; // the owner, 2026-12-27: that no to-do has that name says it can't, so it is right; with anything shown or done it isn't
+    assert.equal(said('No open to-do is called "Thursday between one and three". Nothing was changed.'), 'askedRight'); assert.equal(said('Which day? Nothing was changed.'), 'asked');
+    assert.equal(said('No open to-do is called "Thursday". Nothing was changed.', { shownCall: { n: 'unschedule_block', a: { todo: 'q9c2' } } }), 'shownWrong'); }
   assert.equal(ASK.h, undefined, 'a question back is not right for them'); assert.match(standIns('h').tools.unschedule_block({ todo: 'd6v1' }), /is off the calendar/);
 }
 // ---- the checks judge what a call means, the same on both routes (2026-12-03), the sentences unchanged

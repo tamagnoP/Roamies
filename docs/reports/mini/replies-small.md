@@ -1,6 +1,6 @@
 # "Okay." with nothing done, "nine o'clock to ten", a note for a to-do, and Dana's calendar
 
-2026-12-27, branch `replies-small`, into `mini`. Status: **built**, waiting for the owner's review. Entries **M63**, **M64** and **M67** in `docs/BROKEN.md`.
+2026-12-27, branch `replies-small`, into `mini`. Status: **accepted** (2026-12-27). Entries **M63**, **M64** and **M67** in `docs/BROKEN.md`.
 
 ## What was built
 
@@ -56,7 +56,7 @@
 
 - The local model had answered them once before, at 17:10, when I looked at M64's replies. I saw only the replies code had replaced; none of the five was among them.
 - **e3 on the local model:** nothing was booked or shown. You hear: `No open to-do is called "Thursday between one and three". Nothing was changed.` The bench counts it
-  as wrong, because the model tried to take a block off. By your words for it ("it asks or says it can't") I read it as right. I left the bench alone: question 1.
+  as wrong, because the model tried to take a block off. By your words for it ("it asks or says it can't") I read it as right. It counts as right since your answer.
 
 ## What is spent
 
@@ -64,10 +64,10 @@
 - **W0, Y3, Y10, L0, L8, L9 and f1:** M64's test uses these sentences with the model's own replies. Only the line you hear after a miss changed. Whether each
   counts as right didn't.
 
-## Questions
+## The questions, answered (2026-12-27)
 
-1. **e3:** shall the bench count "No open to-do is called …" as right there? It would then be 5 of 5 on the local model.
-2. **The seven sentences M64's test uses:** do they need replacing? I recommend no: what they measure didn't change.
+1. **e3:** "No open to-do is called …" counts as right there. The five are **5 of 5** on the local model too, the 46 older ones 38.
+2. **The seven sentences M64's test uses** stay.
 
 ## Venice
 

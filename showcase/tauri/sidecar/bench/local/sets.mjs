@@ -761,6 +761,7 @@ ASK.a = Object.fromEntries(FRESH_1.TASKS.flatMap((t, k) => (t.orAsks ? [[k, /\?/
 // From set b on: a question back is right for "nothing" too, but not one that asks for the piece of a change.
 const NO_PIECE = /^(?!When should I remind you|By when|What exactly should I ask pi|Which one\?|Which day|What time|For how long|To when)[\s\S]*\?/;
 for (const x of FRESH_2.SETS) ASK[x.SET] = Object.fromEntries(x.TASKS.flatMap((t, k) => (t.orAsks ? [[k, /\?/]] : t.nothing ? [[k, NO_PIECE]] : [])));
+ASK.e[3] = new RegExp(`${NO_PIECE.source}|^No open to-do is called "`); // the owner, 2026-12-27: said of a stretch he wants cleared, it is "can't", and right
 
 // Step 4 (the owner, 2026-12-27): a task code took over says nothing about a model, so another with the same meaning takes its place, in
 // its set's world and with the answer he gives there. The sets above stay as they were frozen (WAS).
