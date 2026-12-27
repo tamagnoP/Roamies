@@ -915,6 +915,16 @@ function noteAddedTo(said, name = '') {
   }
   return null;
 }
+// The living table's entry 144 (the owner, 2026-12-27): "note for my <to-do>: <text>": a note under his own words for an open to-do, its
+// whole title or two words of it or more. What follows the colon is his. Any other name before it ("my landlord") is the model's.
+const NOTE_FOR_FRAME = /^note for my (?<slot>[^:]+?)\s*:\s*(?<text>\S[\s\S]*)$/i;
+function noteForIn(said, { items = [], name = '' } = {}) {
+  const m = NOTE_FOR_FRAME.exec(String(said ?? '').trim().replace(politeStart(name), ''));
+  if (!m || ANY_TEXT.test(m.groups.text.trim())) return null;
+  const slot = m.groups.slot.trim(), its = bareTitle(slot);
+  if (!items.some((i) => i?.id && bareTitle(i.title) === its) && partIn(slot, items)?.words !== its) return null;
+  return { note: `${slot.charAt(0).toUpperCase()}${slot.slice(1)}`, text: m.groups.text.trim() };
+}
 const NOTE_WORD = /\bnote\b/;
 /** What his sentence asks of one note: { what: 'readnote' | 'editnote' | 'linknote' | 'addnote', note, find?, replace?,
  *  text? }, or null. said: his sentence as he wrote it (the quotes of an edit are his own); name: the persona's. */
@@ -1017,6 +1027,7 @@ export const DECIDED = [
   { action: 'editnote', tool: 'edit_note', words: '"in my <title> note, change \'<text>\' to \'<text>\'" — his own quoted words, shown before anything is saved (round 4, E4)', test: (t, c) => noteAsked(c.said, c.name)?.what === 'editnote' },
   { action: 'linknote', tool: 'link_note', words: '"link my <title> note to <the to-do>" (the to-do\'s whole title, or two words of it or more, shown for a yes; round 4, E4)', test: (t, c) => { const n = noteAsked(c.said, c.name); return n?.what === 'linknote' && isNamed(n.to, c); } },
   { action: 'addnote', tool: 'write_note', words: '"add to my <title> note: <text>", "add <text> to my <title> note" (always shown for a yes first; BROKEN 45 and M17)', test: (t, c) => noteAsked(c.said, c.name)?.what === 'addnote' },
+  { action: 'notefor', tool: 'write_note', words: '"note for my <to-do>: <text>" (a note under his words for the to-do, its whole title or two words of it or more; always shown for a yes; the living table, entry 144)', test: (t, c) => !!noteForIn(c.said, c) },
   { action: 'open', tool: 'open', words: '"open <app>": the whole sentence, the app named in one word, or in two or three written as a name or known to code (BROKEN M42)', test: (t, c) => !!openAsked(t, c.said, c.apps) },
   { action: 'read', tool: 'read_file', words: '"read <file name>": the whole sentence, a name with an extension ("segment.py", "segment dot py") or "the <name> file" (feature 14)', test: (t, c) => !!fileAsked(c.said, c.name) },
   { action: 'app', tool: 'read_app', words: '"what is in my inbox", "which projects do I have", "what tasks are in my thesis project", "what tags do I use", "what is on my kanban board" (the whole sentence; round 4, E3)', test: (t) => !!appAsked(t) },
@@ -1032,7 +1043,7 @@ export const DECIDED = [
  *  frame, count as one (WORD_ROWS). */
 export const ROW_FRAMES = Object.freeze({
   remind: REMIND_FRAME, todo: [...NEW_TODO, LIST_FRAME], due: [...STATED, ...SET], mark: MARK_FRAMES, unbook: UNBOOK_FRAMES, priority: [PRIORITY_FRAME], note: [NOTE_FRAME],
-  readnote: READ_NOTE_FRAMES, editnote: [EDIT_NOTE_FRAME], linknote: [LINK_NOTE_FRAME], addnote: ADD_NOTE_FRAMES, open: [OPEN_FRAME], app: APP_FRAMES.map((f) => f.re),
+  readnote: READ_NOTE_FRAMES, editnote: [EDIT_NOTE_FRAME], linknote: [LINK_NOTE_FRAME], addnote: ADD_NOTE_FRAMES, notefor: [NOTE_FOR_FRAME], open: [OPEN_FRAME], app: APP_FRAMES.map((f) => f.re),
   ...OFF_FRAMES, ...NEW_BLOCK_FRAMES, drop: [DROP_FRAME], tagon: TAG_ON_FRAMES, tagoff: TAG_OFF_FRAMES, inproject: [IN_PROJECT_FRAME], projecttodo: [TO_PROJECT_FRAME], show: SHOW_FRAMES,
 });
 export const WORD_ROWS = Object.freeze(['book', 'move', 'shorten', 'shorten-by', 'change', 'read']);
@@ -1083,9 +1094,10 @@ export function decideAction(said, { items = [], now = Date.now(), dayStart = 54
   const t = nameAside(normal(said), name), title = titleIn(said, items), part = title ? null : partIn(said, items), times = readTimes(said, { now, dayStart, dayEnd }).times;
   const ctx = { times, title, part, now, dayStart, dayEnd, said, name, blocked, apps, items };
   const rows = DECIDED.filter((r) => r.test(t, ctx));
-  const added = rows.find((r) => r.action === 'addnote' && !noteAsked(said, name).loose); // what follows the colon is the note's text, never a second action
+  const added = rows.find((r) => r.action === 'notefor' || (r.action === 'addnote' && !noteAsked(said, name).loose)); // what follows the colon is the note's text, never a second action
   if (rows.length !== 1 && !added) return null;
   const r = added ?? rows[0];
+  if (r.action === 'notefor') return { action: r.action, tool: r.tool, title: null, ...noteForIn(said, ctx), yes: true };
   if (CHANGE_ACTIONS.has(r.action) && asksNewTodo(t)) return null; // round 4, A2a: his sentence asks for a new to-do
 
   // The living table, step 3: a new block, its title from his sentence: always shown for a yes

@@ -17,7 +17,7 @@ const READERS = new Set([...FIRST, ...TYPED, ...SPOKEN, ...ON_ROUTE]);
 const LEAD = { action: 'action', tool: 'tool', question: 'question', line: 'line', named: 'then' };
 
 // ---- the list itself
-assert.ok(entries.length <= 150, `${entries.length} entries: past 150 the owner is asked first`);
+assert.ok(entries.length <= 170, `${entries.length} entries: past 170 the owner is asked first`);
 assert.equal(new Set(entries.map((e) => e.id)).size, entries.length, 'each id once');
 for (const e of entries) {
   assert.match(e.id, /^[a-z]+\.[a-z-]+$/, e.id);

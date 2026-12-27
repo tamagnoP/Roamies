@@ -598,6 +598,13 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
     return { by: out.by, reply: out.reply, ran, shown, asked: f.bodies.length };
   };
   const ADD = ['write_note', { title: 'Lab meeting', content: 'the room moved to B2.', append: true }];
+  // entry 144 (the owner, 2026-12-27): "note for my <to-do>: <text>", as bench O14 expects: shown, then saved; no model asked
+  const FOR = 'Note for my budget review: ask about the slides.', SAVE = 'Save the note "Budget review": "ask about the slides"?';
+  assert.deepEqual(await go(FOR), { by: 'code', reply: 'Saved the note "Budget review".', ran: [['write_note', { title: 'Budget review', content: 'ask about the slides.' }]], shown: [SAVE], asked: 0 });
+  assert.deepEqual(await go(FOR, { yes: false }), { by: 'declined', reply: 'Nothing was changed.', ran: [], shown: [SAVE], asked: 0 });
+  assert.deepEqual((await go(FOR, { there: () => ({ title: 'Budget review' }) })).shown, ['There is already a note called "Budget review". Add to it: "ask about the slides"?']);
+  { const r = await go(FOR, { there: () => ({ title: 'Budget review', refusal: 'Nothing was saved: "Budget review" is Office\'s own note.' }) }); assert.deepEqual([r.by, r.ran, r.shown], ['code', [], []]); assert.match(r.reply, /^Nothing was saved/); }
+  assert.equal(await codeRequest({ said: FOR, run: async () => { throw new Error('never run'); }, now: NOW, items: TODOS, confirm: null }), null, 'no way to ask: not code\'s');
   assert.deepEqual(await go('Add to my Lab meeting note: the room moved to B2.'), { by: 'code', reply: 'Added to the note "Lab meeting".', ran: [ADD], shown: ['Add to the note "Lab meeting": "the room moved to B2"?'], asked: 0 });
   assert.deepEqual(await go('Add to my lab note: the room moved to B2.'), { by: 'code', reply: 'Added to the note "Lab meeting".', ran: [ADD], shown: ['Add to the note "Lab meeting": "the room moved to B2"?'], asked: 0 }, 'the one note with that word, by its whole title');
   assert.deepEqual(await go('Add to my Lab meeting note: the room moved to B2.', { yes: false }), { by: 'declined', reply: 'Nothing was changed.', ran: [], shown: ['Add to the note "Lab meeting": "the room moved to B2"?'], asked: 0 });

@@ -23,7 +23,7 @@ that was tested stays in the app, in the repository, and keeps growing.
 | 2 | Yes: M39 to M42 first, tests first, each its own commit |
 | 3 | Yes: 36 and 37 go in with them |
 | 4 | Three traps for each entry |
-| 5 | Yes: 0 wrong on the everyday set, ten new entries a step, 150 before he is asked |
+| 5 | Yes: 0 wrong on the everyday set, ten new entries a step, 150 before he is asked (170 since 2026-12-27) |
 | 6 | Yes, shown for a yes, with the rule's new sentence as section 9 shows it |
 | 7 | Yes: "Shorten … by 15 minutes" with the whole title is done at once |
 | 8 | M38 alone first. The other five in a later step |
@@ -244,7 +244,7 @@ row: "due" with a whole title looks for its words anywhere in the sentence. The 
 - **At least two fixed words** that are more than "at", "on" or "for" (the learned shapes' rule already).
 - **No near words for a change.** Sounding alike is only for the harmless actions, as today.
 - **Ten new entries a step at most,** and none in a step where a trap is taken.
-- **150 entries in all.** Past that, he is asked first.
+- **170 entries in all** (his word of 2026-12-27; 150 until then). Past that, he is asked first.
 - **Not sure means the model.** A sentence two entries take goes to neither, unless an order is written down.
 
 ## 7. His own mishearings ("heard this, meant that")

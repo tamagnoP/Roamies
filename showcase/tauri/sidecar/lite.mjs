@@ -94,7 +94,7 @@ export function liteState({ name, now = Date.now(), facts = null }) {
  *  (the request's check); confirm({ tool, args, question }) → true (yes), false (no) or null (no answer), asked
  *  before a change is saved, when given. → { ok, text, say } (say: the line for him, for a tool that changes
  *  something), { ask } (a code-worded line), or { declined: 'no' | 'none', tool, args, question } (shown, not saved). */
-export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null, hidden = () => false, noteThere = null, blockOf = async (id) => (await planOf('today')).find((b) => b.todo === id) ?? null }) { // blockOf(id): its block as it is now, on any day ({ minutes }) // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
+export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null, owner = [], hidden = () => false, noteThere = null, blockOf = async (id) => (await planOf('today')).find((b) => b.todo === id) ?? null }) { // blockOf(id): its block as it is now, on any day ({ minutes }) // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
   const fail = (e) => ({ ok: false, text: String(e?.message ?? e).slice(0, 600) });
   const run = async (name, args, signal) => {
     const t = tool(name);
@@ -360,10 +360,10 @@ export const WRITTEN_CALL = 'I couldn\'t do that here. Nothing was changed.';
 export const WRITTEN_CALL_AFTER = 'I couldn\'t do the rest of that here; nothing more was changed.';
 /** The actions code decided that need nothing from the model: done by code alone (show is a read and never asks).
  *  Round 2, item 6: a block booked for an open to-do and a block moved, too. */
-export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app', 'readnote', 'editnote', 'linknote', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'priority', 'addnote']; // BROKEN M15: 'priority'; round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route; E6b: its tags and projects are written by code, on every route
+export const BY_CODE_ALONE = ['unbook', 'mark', 'due', 'open', 'show', 'book', 'move', 'app', 'readnote', 'editnote', 'linknote', 'tagon', 'tagoff', 'inproject', 'projecttodo', 'priority', 'addnote', 'notefor']; // BROKEN M15: 'priority'; round 4, E3: 'app' reads what is kept in Super Productivity, by code, on every route; E6b: its tags and projects are written by code, on every route
 /** Round 4, E6b: the actions that need no to-do of Ladoa's list in his sentence (the task is named in his own
  *  words, and may be one the app has and the list hasn't). */
-const NO_TODO_NEEDED = ['show', 'open', 'app', 'readnote', 'editnote', 'addnote', 'tagon', 'tagoff', 'inproject', 'projecttodo'];
+const NO_TODO_NEEDED = ['show', 'open', 'app', 'readnote', 'editnote', 'addnote', 'notefor', 'tagon', 'tagoff', 'inproject', 'projecttodo'];
 
 /** What a call runs when code decided the action (checks.mjs's DECIDED): code's tool, with the to-do whose whole
  *  title is in his sentence (a change to a to-do is decided only then), the app as he named it, and the model's text
@@ -435,7 +435,7 @@ export async function codeRequest({ said, run, now = Date.now(), hours = { daySt
   // Part of a title: shown first for a yes, always (the owner, 2026-12-04); with no way to ask, not code's.
   const forYes = !!(d0.partial || d0.stated || d0.fresh || d0.yes); // the owner, 2026-12-26: a due day only stated, too; a new block whose title code took from his sentence, and a to-do dropped
   if (forYes && !confirm) return null;
-  const added = d0.action === 'addnote' ? { title: d0.note, content: d0.text, append: true, near: true, ...(d0.loose ? { only: true } : {}) } : null; // BROKEN 45 and M17: his words for the title and the text, always shown for a yes
+  const added = d0.action === 'addnote' ? { title: d0.note, content: d0.text, append: true, near: true, ...(d0.loose ? { only: true } : {}) } : d0.action === 'notefor' ? { title: d0.note, content: d0.text } : null; // BROKEN 45 and M17: his words for the title and the text, always shown for a yes
   if (added && !confirm) return null;
   // Round 4, E4: the three note actions code decides from his words — the title he used, and for a change his own
   // quoted words (the app still shows it before anything is saved).
