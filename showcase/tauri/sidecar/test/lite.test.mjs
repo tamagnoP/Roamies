@@ -74,6 +74,11 @@ const PLAN = [{ todo: 'k3f9', title: 'Budget review', start: at(25, 10), minutes
   // title is its own words
   await go('Block Monday from 10 to 12 for the figure revisions.', 'schedule_block', { todo: 'Block Monday from 10 to 12 for the figure revisions' });
   assert.deepEqual(seen.pop(), ['schedule_block', { title: 'figure revisions', date: 'monday', start: '10:00', end: '12:00' }]);
+  // BROKEN M62 (the living table, step 4): what he asks to be done with the time is no title: nothing is shown, code asks what goes there
+  for (const [s, todo] of [['Clear Thursday from one to three.', 'Clear Thursday'], ['Clear Thursday from one to three.', 'Clear'], ['Free up Friday from 1 to 3.', 'free up'], ['Block it out on Friday from 1 to 3.', 'Block it out'], ['Keep Friday from 1 to 3 free.', 'keep free'], ['Please book Friday from 1 to 3.', 'Booking']])
+    assert.deepEqual(await go(s, 'schedule_block', { todo }), { ask: 'What goes on the calendar? Nothing was changed.' }, `${s} ${todo}`);
+  assert.equal(seen.length, 0);
+  for (const [s, todo] of [['Book Friday from 1 to 3 to write.', 'Write'], ['Book Friday from 1 to 3 for the clear-out.', 'Clear-out'], ['Book Friday from 1 to 3 to clear the bench.', 'Clear the bench'], ['Book Friday from 1 to 3 for lunch.', 'Lunch'], ['Book Friday from 1 to 3 for planning.', 'Planning']]) { await go(s, 'schedule_block', { todo }); assert.deepEqual(seen.pop(), ['schedule_block', { title: todo, date: 'friday', start: '13:00', end: '15:00' }], s); }
   await go('Book half an hour for the email backlog tomorrow at 4.', 'schedule_block', { todo: 'Book half an hour for the email backlog tomorrow at 4' });
   assert.deepEqual(seen.pop(), ['schedule_block', { title: 'email backlog', date: 'tomorrow', start: '16:00', minutes: 30 }]);
   await go('Book an hour for the Friday seminar prep tomorrow at 3.', 'schedule_block', { todo: 'Friday seminar prep' });

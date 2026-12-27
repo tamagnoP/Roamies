@@ -67,6 +67,7 @@ async function standIn() {
     // the owner, 2026-12-05 (the fixes after the second pass)
     if (/actually make the grant one 5/i.test(u)) return { tools: [['move_block', { todo: 'c_gr', minutes: 5 }]] };
     if (/the grant one should be twenty minutes shorter/i.test(u)) return { tools: [['move_block', { todo: 'c_gr', minutes: 40 }]] }; // BROKEN M57: worked out from the block
+    if (/\bclear Friday from one to three/i.test(u)) return { tools: [['schedule_block', { title: 'Clear', date: 'friday', start: '13:00', end: '15:00' }]] }; // BROKEN M62
     if (/my talk at the institute is on Tuesday, and the grant is due on Friday/i.test(u)) return { tools: [['remember_commitment', { text: 'Talk at the institute', due: '2030-01-08' }], ['remember_commitment', { text: 'Grant due', due: '2030-01-11' }]] };
     if (/that thesis thing is now due on Monday/i.test(u)) return { tools: [['update_commitment', { id: 'thesis chapter 2', due: '2030-01-07' }]] };
     if (/an hour for the thesis tomorrow at 9/i.test(u)) return { tools: [['schedule_block', { title: 'thesis chapter 2', date: 'tomorrow', start: '09:00', minutes: 60 }]] };
@@ -289,6 +290,11 @@ try {
   asks(from)[0].done = true; tell({ type: 'answer', id: asks(from)[0].id, text: 'no' });
   await log.has(/ model_change \{"tool":"move_block","how":"declined","placed":\[\],"kept":\["minutes"\],"args":\{"todo":"c_gr","minutes":40\}\}/);
   await log.settled();
+  // BROKEN M62 (the living table, step 4; 2026-12-27): "Clear" is what he asks for, no block's title: refused before it is shown, and Claude is told
+  from = await typed('Clear Friday from one to three.');
+  await waitFor(() => anthropic.bodies.some((b) => /Not run: \\?"Clear\\?" is what they asked you to do/.test(b)), 10_000, 'Claude is told why');
+  await log.settled(); assert.equal(asks(from).length, 0, 'nothing shown for a yes');
+  assert.ok(!Object.values((await stateOf.json(() => true, 'state.json')).calendar?.blocks ?? {}).some((b) => /^clear$/i.test(b?.title ?? '')), 'nothing booked');
   // two new entries in one turn: one question, both titles and times, saved on one yes, code's line, one model call
   const n8 = anthropic.bodies.length;
   from = await typed('My talk at the institute is on Tuesday, and the grant is due on Friday.');

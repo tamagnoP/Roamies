@@ -30,7 +30,7 @@ import {
 } from './store.mjs';
 import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
-import { CLAIM_CHANGE, alreadyLine, bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion, changeQuestion, kindFor, matchTitle, readingForYes, reminderLine, sameNamed, updateLine } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
+import { CLAIM_CHANGE, verbAlone, verbTitleLine, alreadyLine, bareAnswer, bareChoices, bareFilled, bareNumber, bareQuestion, changeQuestion, kindFor, matchTitle, readingForYes, reminderLine, sameNamed, updateLine } from './checks.mjs'; // Local-only build (feature 23): the private mark; round 2, item 7: a change Claude chose, shown for a yes
 import { resolveToolSchema } from '@kenkaiiii/gg-ai';
 import { createLiveBlocks, stripLive } from './live.mjs';
 import { foldInput, foldPrompt, memoryInput, memoryPrompt, oneShot, parseBrain, transcript } from './brain.mjs';
@@ -1340,6 +1340,7 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   // false (the owner, 2026-12-04): saved at once, still with code's times, one change per request and code's line.
   // The owner, 2026-12-05: the schema takes 1 minute and up; a block shorter than 5 minutes is refused here, by code,
   // before it is shown for a yes.
+  if (t.name === 'schedule_block' && !p.args?.todo && verbAlone(p.args?.title, askNow.text)) throw new Error(verbTitleLine(p.args.title)); // BROKEN M62: before it is shown for a yes
   if (t.name === 'schedule_block' || t.name === 'move_block') blockMinutes(p.args?.minutes);
   if (tryv(() => settingsNow().claude?.confirmChanges, true) === false) { logLine('model_change', { tool: t.name, how: 'run', asked: false, placed: p.placed, kept: p.kept, args: logged }); return t.execute(p.args, ctx, ...rest); }
   const question = changeQuestion({ tool: t.name, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? '', now: Date.now() }); // the owner, 2026-12-05: the stored title's capitals

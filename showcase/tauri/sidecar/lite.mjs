@@ -13,7 +13,7 @@
 // and the placed times into the real tools' arguments, and the request loop.
 import { NEITHER_THERE } from './appread.mjs'; // BROKEN M45
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
-import { BLOCK_OR_DEADLINE, NOT_SAVED, QUESTIONS, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, NOTHING_BOOKED, NOT_SAVED, verbAlone, QUESTIONS, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { entryOf } from './livingtable.mjs';
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
@@ -189,6 +189,7 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
           id ||= at[0].todo;
         }
         if (name === 'move_block' && !id) return noSuch(a.todo);
+        if (!id && verbAlone(a.todo, said())) return { ask: `${NOTHING_BOOKED} ${NOT_SAVED}` }; // BROKEN M62
         // BROKEN M38: "shorten … by 15 minutes": what is left of the block as it is; with nothing left, the length is asked
         if (pl.less) {
           const b = await blockOf(id), left = b ? b.minutes - pl.less : null;

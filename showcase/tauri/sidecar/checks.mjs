@@ -511,6 +511,20 @@ export function newBlockTitle(given, said, { now = Date.now(), dayStart = 540, d
   return s ? hisWords(given, s) : '';
 }
 
+// BROKEN M62 (the living table, step 4; the owner, 2026-12-27): what he asks to be done with the time ("Clear Thursday from one to three.") is
+// no title: a new block needs a thing it is for. On every route; a word he gives with "for" ("for moving") is one.
+const CALENDAR_VERBS = /^(?:clear|free|keep|hold|block|book|reserve|schedule|reschedule|put|set|save|move|push|shift|cancel|delete|remove|drop|take|add|make|leave|open)(?:d|ed|ing|p?ed|pp?ing)?$|^(?:booking|clearing|blocking|scheduling|cancell?ing|moving|reserving|removing|shifting|making|taking|setting|putting|saving|leaving|kept|held)$/;
+const VERB_FILLERS = new Set(['it', 'that', 'this', 'them', 'out', 'off', 'up', 'in', 'aside', 'away', 'the', 'my', 'a', 'an', 'please', 'calendar', 'on', 'free', 'clear', 'open']);
+/** Whether a new block's title is only the verb of his request. said: his sentence. */
+export function verbAlone(title, said = '') {
+  const w = normal(title).split(' ').filter(Boolean);
+  if (!w.length || !w.some((x) => CALENDAR_VERBS.test(x)) || !w.every((x) => CALENDAR_VERBS.test(x) || VERB_FILLERS.has(x))) return false;
+  return !new RegExp(`\\bfor (?:the |my |a |an )?${w.join(' ')}\\b`).test(normal(said));
+}
+export const NOTHING_BOOKED = 'What goes on the calendar?';
+/** What Claude is told, whose call is refused before he is shown it. */
+export const verbTitleLine = (title) => `Not run: "${String(title).trim()}" is what they asked you to do, not what the block is for. Nothing was changed. Ask them what goes there, or say you can't.`;
+
 /** A to-do named by its title, among items [{ id, title }]: an id, an exact title, or the one title that holds his
  *  words (one word only as a title's first word: "thesis" is "Thesis chapter 2", "review" is not "Budget review"),
  *  or whose words he used in full. → the item, { none: true }, or { ask } when more than one fits. */
