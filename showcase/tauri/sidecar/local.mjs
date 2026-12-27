@@ -10,6 +10,8 @@
 //
 // The server's own words never reach the owner or the model: a failure is a code-worded line in the caller.
 
+import http from 'node:http';
+import { Readable } from 'node:stream';
 const PORT_MIN = 1024, PORT_MAX = 65535;
 export const STREAM_BROKE = /tool arguments changed after they were streamed/i;
 
@@ -46,8 +48,31 @@ export function fullModelWhy(v) {
 }
 export const isFullModel = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && !fullModelWhy(v);
 
+/** A fetch for 127.0.0.1 with a connection of its own, so no proxy is used whatever the environment says (BROKEN M71; Node's own
+ *  fetch uses one under NODE_USE_ENV_PROXY). A plain http address and a text body; a redirect is an error. */
+export function directFetch(url, { method = 'GET', headers = {}, body, signal } = {}) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) { reject(signal.reason); return; }
+    const req = http.request(String(url), { method, headers: { ...headers, ...(body != null ? { 'content-length': Buffer.byteLength(body) } : {}) }, agent: new http.Agent({ keepAlive: false }) });
+    let res = null;
+    const stop = () => { const e = signal.reason; if (res) res.destroy(e); req.destroy(e); reject(e); };
+    signal?.addEventListener('abort', stop, { once: true });
+    const free = () => signal?.removeEventListener('abort', stop);
+    req.on('error', (e) => { free(); reject(e); });
+    req.on('response', (r) => {
+      res = r;
+      r.on('close', free);
+      if (r.statusCode >= 300 && r.statusCode < 400) { r.resume(); reject(new TypeError('local: refused, the server answered with a redirect')); return; }
+      const none = r.statusCode === 204 || r.statusCode === 205;
+      if (none) r.resume();
+      resolve(new Response(none ? null : Readable.toWeb(r), { status: r.statusCode, headers: Object.entries(r.headers).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : [[k, v]])) }));
+    });
+    req.end(body ?? undefined);
+  });
+}
+
 /** A fetch that reaches only the address: any other URL is refused before a connection is made. */
-export function guardedFetch(address, fetchImpl = globalThis.fetch) {
+export function guardedFetch(address, fetchImpl = directFetch) {
   const base = localAddress(address);
   return async (url, init) => {
     const u = String(url);

@@ -107,7 +107,7 @@ import { createPageRebuild, SETTLE_HOLD_SECONDS } from './rebuild.mjs'; // Local
 import { createGuard } from './guard.mjs'; // local-only build: apps that are never looked at // local-only build: notes in an Obsidian vault // local-only build: file work goes to pi
 import { activityLogs, buildReport, diagnosticsAbout, reportDir, reportName, reveal, run, scrubConfig, tail } from './diagnostics.mjs';
 import { ACTS, OPENABLE, PAGES, TABS, TEST_LINE, TIMED, buildPage, maskGroups, pageKey, workingDay } from './mission.mjs';
-import { localAddress } from './local.mjs'; // Local-only build: Mission Control's local model state, from the settings
+import { directFetch, localAddress } from './local.mjs'; // Local-only build: Mission Control's local model state, from the settings
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
@@ -629,7 +629,7 @@ async function rateLocal() {
     try {
       const problem = modelServer ? await modelServer.ensure() : '';
       if (problem) throw Object.assign(new Error(problem), { said: true });
-      const fetchImpl = (u, init) => netguard.withRoute('local', () => fetch(u, init));
+      const fetchImpl = (u, init) => netguard.withRoute('local', () => directFetch(u, init));
       const r = await rate({ address, fetchImpl });
       const key = rateKey(l, own, r.model);
       if (!key) throw new Error('no key');
@@ -3109,7 +3109,7 @@ const modelServer = createModelServer({
 function modelServerPid() { return modelServer.pid; }
 process.on('exit', () => { try { modelServer.stop('quit'); } catch { /* not running */ } });
 const localRoute = createLocalRoute({
-  settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => fetch(u, init)), held: () => localHeld(), // held: round 3, item 3, step 2
+  settings: settingsNow, userName, server: modelServer, fetchImpl: (u, init) => netguard.withRoute('local', () => directFetch(u, init)), held: () => localHeld(), // held: round 3, item 3, step 2
   tool: (name) => tools.find((t) => t.name === name) ?? null,
   apps: () => appsOpened(), // BROKEN M42: matched by code only, never sent
   fields: (items) => todoFields({ items }), // the owner, 2026-12-10, item 2
