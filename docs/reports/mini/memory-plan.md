@@ -1,6 +1,7 @@
 # Memory and notes (plan only)
 
-Branch `plan-memory`, made from `mini` at `8283de2`. Status: **waiting for the owner's answers** (the questions are at the end).
+Branch `plan-memory`, made from `mini` at `8283de2`. Status: **accepted by the owner, with his answers
+worked in** (the list is near the end). Still a plan: nothing is built. The builder reads the last section, "For the builder", and the part being built.
 
 Nothing was built, and no bench, test, app or model was run. What is said about today comes from reading the code. Every example is made up.
 
@@ -8,7 +9,7 @@ Nothing was built, and no bench, test, app or model was run. What is said about 
 
 | Part | What it is | What a model is told |
 |---|---|---|
-| 1. The map | Code counts the vault's folders and says whose they are | Nothing, unless you ask about your notes |
+| 1. The map | Code counts the vault's folders and says whose they are | Claude and Venice: nothing. The local model: one line, after a search that found nothing |
 | 2. Lessons | "By 'the report' I mean Grant report draft", kept after your yes | Never the list of lessons |
 | 3. Routines | Sentences you say in a row, kept under a name after your yes | Nothing |
 | 4. Saved questions | A filter code can run again: which list, which period, count, sum or list | Nothing once it is saved |
@@ -18,14 +19,16 @@ Nothing was built, and no bench, test, app or model was run. What is said about 
 - **None of the four can widen what Ladoa may do.** Each ends in something code already does, with the checks it has today.
 - **No model can write, change or remove** a lesson, a routine or a saved question.
 
-**Two things I found while reading, for `docs/BROKEN.md`.** I may not write there, so the builder should enter them:
+**Two things I found while reading, for `docs/BROKEN.md`.** I may not write there, so the builder enters them (the
+rows are ready in the last section):
 
 | | What | How I know |
 |---|---|---|
 | **A private note can be taken for an ordinary one** | `privacy.mjs` `privateFile` reads a note's first 2,048 bytes. Ladoa writes `private: true` after the note's links (`header.mjs` `FIELDS`), and there can be 20 links. With 20 links of about 100 characters the header is 2,280 bytes, the mark is missed, and a search on Claude's or Venice's route can give the note's text | I ran the two pure functions on made-up headers, in memory. 20 links of 80 characters are still caught. It takes long links, so it is rare |
 | **Your routines in the settings work on Claude's route only** | `routines` in `settings/day.json` is told to Claude (`pi.mjs` `live`). The local and Venice routes never see it | Read in the code; not run |
 
-The first one has to be fixed before part 1, because the map trusts the same mark.
+The first one is fixed before anything else here, by the builder (your answer 1). A second way to the same fault goes with it: when a note can't
+be read, `privateFile` says "not private".
 
 ---
 
@@ -54,7 +57,7 @@ Yours. Never added to; a note you name is changed only after you say save
 | | |
 |---|---|
 | **How long, in full** | One line a folder, 40 at most, two levels deep. For code and Mission Control |
-| **How long, for a model** | One line: names and counts, 12 folders and 600 characters at most, then "and N more" |
+| **How long, for the local model** | One line: names and counts, 12 folders and 600 characters at most, then "and N more" |
 | **When it is made** | At your first request about your notes after a start. Never on a timer, never by opening a page |
 | **When it is made again** | At a later request about your notes, if a file was added, changed or removed. Only changed files have their header read again |
 
@@ -62,10 +65,10 @@ Yours. Never added to; a note you name is changed only after you say save
 
 | | Sees |
 |---|---|
-| Code, on every route | All of it. It answers "what folders are in my vault?" itself, and that answer isn't put into the history Venice gets with your next request |
+| Code, on every route | All of it. It answers "what folders are in my vault?" itself, and that answer goes into no provider's history. On Claude's and Venice's routes the answer leaves private notes out and says how many, as code's other answers do |
 | Mission Control | All of it. A folder with only private notes has no name until you press Show private |
 | The local model | The one line, only at the end of a notes search that found nothing. Nothing in its prompt |
-| Claude and Venice | The same line in the same case, and only when your words ask for your notes (`readsask.mjs`). Private notes are not in the counts, and a folder with only private notes is not named. Words on the masking list are swapped |
+| Claude and Venice | **Nothing of it** (your answer 2). Only the number of notes that Claude is told today stays, now without the private ones |
 
 **The gain is mostly code's:** when you name a folder or a kind ("search my Teaching notes for …", "my meeting notes about …"), code searches
 only there.
@@ -77,6 +80,9 @@ only there.
 - **Already sent to Claude today:** the vault's place and its number of notes. That number counts private notes too. In this plan it no longer does.
 - **Also today:** Claude is told how many private notes there are ("Private: … 1 note made in private mode"). That was your decision in feature
   23, and I leave it.
+- **Folder names already reach Claude and Venice today, without the map.** A search that finds a note outside the Notes folder says where it is:
+  "Stringer 2021 (in Papers)" (`notes.mjs` `shownIn`, also in the list of a to-do's notes). Your answer 2 is about the map, so this plan leaves it
+  as it is until you decide. **Open question, for you.**
 
 ### What is stored
 
@@ -85,29 +91,27 @@ Nothing. The map is in memory only and is made again after a restart. A file wou
 ### Guarantees
 
 - **2 (what Ladoa reads and writes):** not touched. The map is made only for a request of yours, and writes nothing.
-- **1 (what leaves the Mac):** its text says nothing about the vault's folders. I propose to write the rule down. It only limits.
+- **1 (what leaves the Mac):** it keeps its words, because nothing of the map leaves the Mac.
 
-| Old | New, added at the end of guarantee 1 |
-|---|---|
-| (nothing on this) | What the conversation holds of the vault: with every request, its place and the number of notes that aren't private. The names of its folders, with their counts, reach a provider only in a request whose words ask for his notes, never because a request was made. No private note is in a count, and a folder that holds only private notes is never named. |
+**This can be asked again.** If the bench shows that the line after an empty search helps the local model, you can be asked whether Claude and Venice
+may have it too. A sentence for guarantee 1 is shown to you then, before anything is built.
 
 ### How you see it and forget it
 
 - **See:** Day → Remembered, in the panel "In the vault" that is there now, with the time it was made. Before that: "Not made yet. Ask what is in
   your vault."
-- **Forget:** nothing is kept, so there is nothing to forget. A folder you never want named to a provider goes in a new setting,
-  `vaultMapLeaveOut` in `settings/privacy.json`, a list you write yourself.
+- **Forget:** nothing is kept, so there is nothing to forget. No setting is needed either, as no provider sees the map.
 
 ### The must-not tests
 
-1. A private note is never in a count, a date or a name that Claude or Venice is sent.
-2. A folder with only private notes is never named to Claude or Venice, nor hinted at ("and 1 more").
-3. A private note with 20 long links is still private.
-4. A request that doesn't ask for notes sends no folder name on any route.
+1. Nothing of the map is ever in a request to Claude or Venice: no folder name, no count, no date, and not code's own answer about the vault.
+2. The number of notes Claude is told never counts a private one.
+3. A private note with 20 long links is still private. So is a note that can't be read, and one whose header doesn't end within what was read.
+4. The local model gets the line only after a notes search that found nothing, never with another request.
 5. The map never holds a note's title or a line of its text.
 6. Making the map writes, renames and opens for writing nothing in the vault.
 7. A link inside the vault that leads outside it is never followed.
-8. A folder in `vaultMapLeaveOut`, or a word on the masking list, never reaches a provider.
+8. A folder with only private notes is not named in Mission Control before Show private, nor in code's answer on Claude's or Venice's route.
 9. The local model's prompt and every tool's description are the same, byte for byte.
 
 **The bench would measure:** the vault tasks (set O), which must not get worse; ten new sentences that name a folder or a kind, right or wrong;
@@ -115,23 +119,25 @@ the characters of note text sent for each search, before and after; and the time
 
 ### The three routes, and the local model
 
-The same code answers and narrows on all three. Only what may be shown differs: private notes on the local route alone, as today. **The local
-model gains** the most: it gets fewer, better lines from a search, and is not asked at all for what is in the vault.
+The same code answers and narrows on all three. Two things differ: private notes are shown on the local route alone, as today, and only the local
+model may get the one line. **It gains** the most: it gets fewer, better lines from a search, and is not asked at all for what is in the vault.
 
 ### Steps
 
 | # | Branch | What | Size |
 |---|---|---|---|
-| 1.1 | `private-mark-whole` | The private mark is found however long the header is, test first | small |
+| 1.1 | `private-mark-whole` | The private mark is found in a long header too. **When a note can't be read, or its header doesn't end within what was read, the note counts as private.** A note with no header is ordinary, as now. Test first | small |
 | 1.2 | `vault-map` | The map in `vaultmap.mjs`, with its tests; the panel in Mission Control; the count sent to Claude without private notes | small |
 | 1.3 | `vault-map-ask` | "What is in my vault?" by code: one entry in the living table | small |
-| 1.4 | `vault-map-search` | A search in the folder or kind you name; the one line after an empty search | medium |
+| 1.4 | `vault-map-search` | A search in the folder or kind you name, on every route; the one line after an empty search, on the local route only | medium |
 
 ### Still a guess
 
 - That the walk is fast enough on your vault. I did not look at it and don't know its size.
 - That the line after an empty search helps the local model. If the bench says no, only code uses the map.
 - That two levels of folders are enough.
+- How often step 1.1 hides an ordinary note. A note of yours that starts with a line `---` and has no second one looks like a header that never
+  ends, so Claude and Venice won't find it. That is the safe side, and the local model still does.
 
 ---
 
@@ -155,7 +161,7 @@ model gains** the most: it gets fewer, better lines from a search, and is not as
 | Code | Does the request again with the right one, **always shown for your yes** |
 | Code, after that | `When you say "the report", shall I take it as "Grant report draft" from now on?` Yes or No |
 
-- **"No, I meant the other task"** is put right the same way when only two were possible, else "Which one?" with their names.
+- **"No, I meant the other task"** (your own sentence) is put right the same way when only two were possible, else "Which one?" with their names.
 - **A correction can be put right with nothing kept.** If you had said the wrong to-do's full name, there is no nickname to learn, and nothing is
   offered.
 - **What was already changed is not put back by itself.** Code says it: `"Budget review" is still on Friday at 10:00.` Putting back exactly needs
@@ -172,6 +178,7 @@ model gains** the most: it gets fewer, better lines from a search, and is not as
 | When it is used | After the fixed phrases, code puts the full title in place of your words, as it does for "that one" today (`mentioned.mjs`). Then the sentence is read as always |
 | When it changes something | Always shown for your yes, also with a whole title |
 | When it ends | When its to-do is done or dropped, or after two noes in a row |
+| Asking for them by voice | No. Mission Control is enough (your answer 6) |
 
 ### Beside the mishearings: one correction, one list
 
@@ -189,7 +196,7 @@ model gains** the most: it gets fewer, better lines from a search, and is not as
 - It is a to-do, a project, a tag or a note: a lesson.
 - It is both, or neither: the request is put right and nothing is kept.
 
-**One door for both:** a single module reads the correction, so this and the mishearings should be built on the same reader. **And the facts:** after
+**One door for both** (your answer 8): a single module reads the correction. It is built in 2.1, and the mishearings are built on it after. **And the facts:** after
 a conversation, Claude's memory pass could keep "he calls it the report" as a fact. Code drops a fact that repeats a lesson.
 
 ### What exists today
@@ -212,13 +219,13 @@ with the title you meant in it, when a model has to be asked.
 
 ### Guarantees
 
-- **1:** a to-do's title may reach the provider when you name it. With a lesson, you name it by a nickname you taught. I read that as naming
-  it, as "that one" is today. No word changes, but it is your call (question 5).
+- **1:** a to-do's title may reach the provider when you name it. **A nickname you taught counts as naming it,** as
+  "that one" does today (your answer 5). A private lesson, or a private to-do, never does on Claude's or Venice's route. No word changes.
 - **2 (files, apps, a note you name):** a lesson never counts as naming. Changing a note, reading a file and opening an app still need the
   name in your own words. No word changes.
 - **3, 8 and 9:** not touched. A lesson never reaches pi, an answer to a question or a fixed phrase, and never holds a masked word.
-- **11 (Mission Control only shows):** Forget on a lesson is a new control, so its words change. Shown here once for parts 2 to 4, and each
-  sentence is written only when its part is built.
+- **11 (Mission Control only shows):** Forget on a lesson is a new control, so its words change. Shown here once for parts 2 to 4. **Nothing in
+  `CLAUDE.md` changes now:** each sentence is shown to you again when its part is built, and written only then (your answer 13).
 
 | Old | New |
 |---|---|
@@ -261,8 +268,9 @@ conversation: which to-do you mean by another name. After the lesson it gets the
 
 | # | Branch | What | Size |
 |---|---|---|---|
-| 2.1 | `correct-now` | "No, I meant …" and "no, the other one": the request done again, for a yes. Nothing kept. Two entries in the living table | medium |
-| 2.2 | `lessons-keep` | `lessons.mjs`, the file, the offer, the panel with Forget. To-dos only | medium |
+| 2.1 | `correct-now` | The one reader of corrections, with the two forms of your own sentence: "no, I meant" and a name, and "no, I meant the other task". The request is done again, for a yes. Nothing kept. Two entries in the living table | medium |
+| – | (the mishearings) | Built on 2.1's reader, by their own plan: `living-table.md`, section 7 | – |
+| 2.2 | `lessons-keep` | `lessons.mjs`, the file, the offer, the panel with Forget. To-dos only. **No frame is built from a guess:** until your own corrections are in, no way of correcting is read beyond the two of 2.1 | medium |
 | 2.3 | `lessons-private` | The private mark. Until this is in, nothing is offered in private mode | small |
 | 2.4 | `lessons-things` | Projects, tags and notes to read | small |
 
@@ -270,7 +278,7 @@ conversation: which to-do you mean by another name. After the lesson it gets the
 
 ### Still a guess
 
-- How you really correct it. I have only the one sentence in your task. The first frames need five or six real ones from you, with the names changed.
+- How you really correct it. I have only the one sentence in your task. Yours come through the chat, some now and the rest after the install.
 - That most corrections are about *which thing*. If they are about *what to do* ("no, a note, not a to-do"), the shapes should grow instead.
 - That a lesson that ends with its to-do is what you want.
 
@@ -299,7 +307,7 @@ You say "morning start", and it is shown whole once more, name and steps: `Keep 
 | **What a step may be** | Only a sentence **code reads by itself** (the living table). So a routine asks no model |
 | **First version** | Only steps that show: the day, the matrix, the inbox, projects, tags, a briefing, what carried over |
 | **Later** | A new to-do, a reminder, a block. **Each is shown for your yes every time it runs** |
-| **Never a step** | A task for pi, a file, opening an app, changing a note, forget, stand down, company, private mode, "use …", another routine |
+| **Never a step** | **Opening an app, ever** (your answer 10). A task for pi, a file, changing a note, forget, stand down, company, private mode, "use …", another routine |
 | **A step naming one to-do** | Not taken. It would be useless once that to-do is done |
 | **The name** | 2 to 5 words. Not a fixed phrase, a wording code reads, a word of yes, no or send, a title, a masked word, or a name in your settings |
 | **Super Productivity is closed** | It isn't opened for a routine: the step says it is closed, and the routine goes on. Guarantee 2 lets it be opened only when your own words ask for what is in it, and "morning start" doesn't |
@@ -317,8 +325,9 @@ You say "morning start", and it is shown whole once more, name and steps: `Keep 
 | Where | `settings/day.json` | `state/routines.json` |
 | Same name | **Yours wins** | The name is refused when offered |
 
-**One runner for both.** A routine in your settings whose every step code reads would run by code on all three routes. Any other works on Claude's
-route as today, and the other two say so in one line, where now they don't know it at all.
+**One runner for both.** A routine in your settings whose every step code reads, and only shows something, runs by code on all three routes. Any other
+works on Claude's route as today, and the other two say so in one line, where now they don't know it at all. No app is opened as a step of a
+routine in your settings either, on any route: that step says you can ask for the app yourself.
 
 ### What exists today
 
@@ -367,7 +376,7 @@ Nothing of it leaves the Mac. The words in the offer come from memory, from the 
 8. The words of a sequence are in no file before the yes.
 9. No routine writes a rule, a setting or code. `settings/day.json` is never written.
 10. What a routine's steps answered is not put into the history a provider gets with the next request.
-11. A routine never opens Super Productivity, or any other app, to answer a step.
+11. No routine, learned or in your settings, ever opens an app: not as a step, and not Super Productivity to answer one.
 
 **The bench would measure:** ten made-up weeks of requests, with the right sequence offered and no other; each routine giving the same as its sentences said
 one by one, word for word; its name in ten other sentences, 0 taken; and no request to any model while one runs.
@@ -380,12 +389,13 @@ Identical, as no model is asked. **The local model gains** routines at all: toda
 
 | # | Branch | What | Size |
 |---|---|---|---|
-| 3.1 | `routine-runner` | The runner, for routines in your settings whose steps code reads; one line for the others off Claude's route. One entry in the living table | medium |
-| 3.2 | `routine-seen` | The counting, by key only. Nothing is offered; the day's log says how often it would have been | small |
+| 3.1 | `routine-runner` | The runner, for routines in your settings whose steps code reads and only show; one line for the others off Claude's route. One entry in the living table | medium |
+| 3.2 | `routine-seen` | The counting, by key only. Nothing is offered; the day's log says how often it would have been. **Built before the install, read after** | small |
 | 3.3 | `routine-keep` | The offer, the name, the file, the panel with Forget. Steps that only show | medium |
 | 3.4 | `routine-changes` | Steps that add a to-do, a reminder or a block, each with its yes | medium |
 
-**After 3.2, wait two weeks** and look at the number. If nothing repeats, 3.3 isn't worth building.
+**3.2 doesn't need 3.1, and is built before the install.** The two weeks start when you begin real use, not when it is merged. The number is read after
+them. If nothing repeats, 3.3 isn't worth building.
 
 ### Still a guess
 
@@ -452,8 +462,8 @@ B6 is "one catalogue every model sees and uses" (`docs/ROUND-4.md`). It is parke
 | One source that names each action and the routes that have it | yes |
 | A small slice of it for each request, with "nothing" in it, and a prompt on the local route that doesn't grow | yes |
 | A grade for each action, so "only reads" is known by code | yes |
-| **The lists and their fields as rows of that source** | **no: to be added to its plan** |
-| **Each read able to give its rows to code**, not only a text for a model | **no: to be added** |
+| **The lists and their fields as rows of that source** | no. **B6's plan must hold it** (your answer 12) |
+| **Each read able to give its rows to code**, not only a text for a model | no. **B6's plan must hold it:** without it the lists can be named and not counted |
 
 With the slice, a model can choose the list, the period and the sum from a few lines. That is the only thing it does here, once, and code checks it.
 **If B6 fails its bar,** a smaller version is still possible: code makes the filter from the model's one read call, as the shapes do now. It
@@ -509,50 +519,107 @@ offline. **That is the local model's gain:** counting and adding are what a smal
 | # | Branch | What | Size |
 |---|---|---|---|
 | 4.1 | `ask-filter` | The filter, its checks and its runner on made-up lists. No sentence reaches it | medium |
-| 4.2 | `ask-todos-blocks` | To-dos and blocks: the first answer, "how", the offer, the file, the panel. One entry in the living table | large |
+| 4.2 | `ask-todos-blocks` | To-dos and blocks: the first answer, "how", the offer, the file, the panel. One entry in the living table. **No frame is built from a guess:** until your own questions are in, this step waits | large |
 | 4.3 | `ask-notes-app` | Notes, from the map, and Super Productivity's tasks | medium |
 | 4.4 | `ask-done` | Finished to-dos, from the daily notes | medium |
 
 ### Still a guess
 
-- What you ask often. Your own ten questions, with the names changed, would decide which list comes first.
+- What you ask often. Your own questions, which come through the chat, decide which list comes first.
 - How far back the calendar's blocks go. I did not find a rule for how long past ones stay.
 - That B6 is built in the form its text has now.
 
 ---
 
-## The order, and one limit to know about
+## The order, and the living table's limit
 
-**1.1 first**, as it is a privacy fault. Then **2.1, 2.2, 2.3** (corrections happen most), **3.1, 3.2**, the rest of part 1, the rest of 2 and 3, and
-part 4 after B6. Each step is one branch and one pull request into `mini`, tests first, with the bar the work file already sets.
+**1.1 first**, as it is a privacy fault. Then **2.1**, and **3.2 before the install**. The whole order is in the last section. Each step is one branch
+and one pull request into `mini`, tests first, with the bar the work file already sets.
 
-**The living table has 143 entries, and you asked to be asked at 150.** This plan adds five: the map 1, corrections 2, routines 1, saved questions 1. Hearing
-your lessons by voice would be a sixth (question 6), and the mishearings need one more. That is 149 or 150, with nothing left for new wordings.
+**The living table's limit goes from 150 to 170** (your answer 14); everything else about it stays, also at most ten new entries a step. It has 143
+entries. This plan adds five (the map 1, corrections 2, routines 1, saved questions 1) and the mishearings one: 149.
 
 ---
 
-## Questions for you
+## The owner's answers
 
-1. **The private mark (1.1): fixed first, before anything else here?** I recommend yes.
-2. **The map: may Claude and Venice see your folder names at all?** I recommend yes, but only when your words ask for your notes and a search found
-   nothing, with the new sentence in guarantee 1. The other way is that only code uses them.
-3. **The map: kept in memory only, with no file?** I recommend yes.
-4. **Lessons: only "what you call a thing", with no free text?** I recommend yes. Free text would have to be read by a model, and could carry an
-   instruction.
-5. **Lessons: does a nickname you taught count as naming the to-do,** so its title may go to Claude or Venice in that request? I recommend yes, as
-   "that one" does today. The other way is that a lesson helps code only, on those two routes.
-6. **Lessons: do you want to ask for them by voice** ("what have you learned from me?"), or is Mission Control enough? I recommend Mission Control. It
-   also saves one entry.
-7. **A wrong change you correct: is it enough that code says what still stands,** until the undo record of A5 is built? I recommend yes.
-8. **Mishearings and lessons: built on one reader of corrections,** with 2.1 first and the mishearings after it? I recommend yes.
-9. **Routines: only steps that show, at first?** I recommend yes, with changes in 3.4, each with its own yes, and the rule's new words then.
-10. **Routines: opening an app as a step?** I recommend no. Guarantee 2 wants the app named in the request itself, and "morning start" doesn't name it.
-11. **Routines: count silently for two weeks (3.2) before anything is offered?** I recommend yes.
-12. **Saved questions: may the lists and their fields be added to B6's plan** when it is written? I recommend yes. Without them part 4 has to build its
-    own catalogue, which is what B6 is meant to prevent.
-13. **Guarantee 11: one sentence for each new Forget, written when its part is built and shown to you again then?** I recommend yes, as you decided for the
-    mishearings.
-14. **The living table's 150:** may this plan use the last places, or do you want a higher number first? I recommend 170, with everything else about
-    the limit as it is.
-15. **Will you give me your own sentences,** names changed: five or six corrections and ten questions you ask often? Parts 2 and 4 are guesses without
-    them. I recommend you give them to the chat, which writes them in before anything is built, as with the fresh sentences.
+| # | About | Answer |
+|---|---|---|
+| 1 | The private mark | Fixed first, by the builder. A note that can't be read, or whose header doesn't end within what was read, counts as private |
+| 2 | Folder names for Claude and Venice | **No, not yet.** Code uses the map on every route, and the local model may get the one line after an empty search. Guarantee 1 keeps its words |
+| 3 | The map in memory only | Yes |
+| 4 | Lessons: only "what I call a thing" | Yes |
+| 5 | A nickname counts as naming the to-do | Yes, as "that one" does. A private lesson or a private to-do never does on Claude's or Venice's route |
+| 6 | Lessons by voice | No, Mission Control is enough |
+| 7 | A wrong change: code says what still stands | Yes, until the undo record of A5 |
+| 8 | One reader of corrections | Yes: 2.1 first, the mishearings on it after |
+| 9 | Routines: only steps that show at first | Yes |
+| 10 | An app as a step | Never |
+| 11 | Counted silently first | Yes. The two weeks start with real use after the install |
+| 12 | The lists and their fields in B6's plan | Yes |
+| 13 | Guarantee 11's sentences | Each is shown to him again when its part is built. Nothing in `CLAUDE.md` changes now |
+| 14 | The living table's limit | 170. The builder changes the number |
+| 15 | His own corrections and questions | Through the chat, some now and the rest after the install. Until then 2.2 and 4.2 build no frames from guesses |
+
+**One question is left, from answer 2:** a search result names the folder of a note it found ("Stringer 2021 (in Papers)"), to Claude and Venice
+too, today. Should that stop on those two routes? I recommend yes, as it is what answer 2 says of the map. What is lost: of two notes with the same
+title, the model can no longer say which is where. Until you answer, nothing about it changes.
+
+---
+
+## For the builder
+
+Read this section and the part you are building, nothing else here.
+
+### Two rows for `docs/BROKEN.md`
+
+Give them the next free numbers (the last on `mini` was M64 at `5e5b48d`).
+
+| # | Short name | Should happen | Happens | Routes | Where it shows | Cause | Whose | State |
+|---|---|---|---|---|---|---|---|---|
+| M? | A private note can be taken for an ordinary one | A note marked private is never read, searched or named for Claude or Venice | With a header longer than 2,048 bytes (20 links of about 100 characters) the mark is missed, and a search can give the note's title and text. A note that can't be read counts as not private too | Claude, Venice | Reading the code for the memory plan; the two pure functions on made-up headers, in memory, no app and no model | `privacy.mjs` `privateFile` reads the first 2,048 bytes, `header.mjs` writes `private` after the links, and its `catch` gives `false` | code | open: step 1.1 of `docs/reports/mini/memory-plan.md` |
+| M? | His routines in the settings work on Claude's route only | A routine in `settings/day.json` runs when its name is said, or he hears why it can't | Only Claude is told of them; the local model and Venice get the name as an ordinary sentence | local, Venice | Reading the code for the memory plan; not run | `pi.mjs` `live` gives them to Claude alone | code | open: step 3.1 of the same plan |
+
+### What holds for every step
+
+- One branch from `mini`, one pull request into `mini`, the tests below written first and seen to fail.
+- No change to a guarantee's words. Before 2.2, 3.3 and 4.2 are built, show him their Forget sentence for guarantee 11 again; before 3.4, the new words
+  of the rule on changes shown for a yes. Without his yes, stop.
+- The local model's prompt and every tool's description stay the same, byte for byte.
+- His own sentences reach you through the chat. None of them goes into this report.
+
+### The order
+
+| | Step | Branch | Waits for |
+|---|---|---|---|
+| 1 | 1.1 | `private-mark-whole` | nothing |
+| 2 | 2.1 | `correct-now` | nothing. The living table's limit goes to 170 here: `test/living-table.test.mjs`, and the line in `living-table.md` |
+| 3 | 3.2 | `routine-seen` | nothing. **In before the install** |
+| 4 | the mishearings | by their own plan, `living-table.md` section 7 | 2.1, and his yes to their own sentence |
+| 5 | 2.2, 2.3 | `lessons-keep`, `lessons-private` | 2.1, and his corrections. Not in yet: go on with 6 |
+| 6 | 3.1 | `routine-runner` | nothing |
+| 7 | 1.2, 1.3, 1.4 | `vault-map`, `vault-map-ask`, `vault-map-search` | 1.1 |
+| 8 | 2.4 | `lessons-things` | 2.3 |
+| 9 | 3.3, 3.4 | `routine-keep`, `routine-changes` | 3.1, two weeks of his real use with 3.2 in it, and his word on the number |
+| 10 | 4.1 to 4.4 | `ask-filter`, `ask-todos-blocks`, `ask-notes-app`, `ask-done` | B6, with the lists, their fields and rows for code in it. 4.2 also waits for his questions, 4.3 for 1.2 |
+
+### The tests each step starts with
+
+| Step | First tests |
+|---|---|
+| **1.1** | A private note with 20 links of 100 characters is private. A note that can't be read is private. A header with no end within what was read is private. A note with no header, and one with a whole header and no mark, are not. `search_notes`, `read_note` and `notes_for` give none of the private ones without `seePrivate`. In private mode nothing is added to a note that counts as private only because its mark couldn't be read |
+| **1.2** | The map of a made-up vault: folders, counts, dates and whose they are, as `ours` says. No title in it. Making it writes nothing. A link that leads outside is not followed. The number Claude is told leaves private notes out. The panel names no folder with only private notes before Show private |
+| **1.3** | "What is in my vault?" is answered with no request to a model, on all three routes. The answer is in no request to Claude or Venice after it. The entry's traps, three at least |
+| **1.4** | "Search my Teaching notes for …" opens only notes in that folder. A folder that doesn't exist: the search is as today. After an empty search the local model gets the line, and the requests to Claude and Venice have none of it |
+| **2.1** | "No, I meant" and a to-do's name does the last request again with that to-do, shown for a yes. "No, I meant the other task" with two possible takes the other; with three it asks which. What was already changed is said and not put back. "No, I meant it kindly." and "I meant to call Marco." are left alone. Nothing is read as a correction after `limits.mentionedMinutes`, or with a question open. Nothing is written to any file |
+| **2.2** | A yes to the question with both sides keeps the lesson; a no, or silence, keeps nothing. The nickname then stands for the whole title on all three routes, and a change through it is shown for a yes. The "said" side is refused when it is a title, a number, a time, a masked word or "it". The lesson ends with its to-do, and after two noes. No tool can write the file. Forget takes out one lesson and touches nothing else. In private mode nothing is offered until 2.3 is in |
+| **2.3** | A lesson made in private mode is kept with `private: true`, and is hidden until Show private. It is not used on Claude's or Venice's route, nor is any lesson whose to-do is now private: the title is in no request to them |
+| **2.4** | A nickname for a project, a tag and a note works for reading. It never counts as naming a note to be changed, a file or an app |
+| **3.1** | A routine in the settings whose steps all show gives the same answers as its sentences said one by one, on all three routes, with no request to a model. Its name inside a longer sentence, or after "don't", runs nothing. No app is opened by a step, also when the settings name one. "Stand down" stops it. What it answered goes into no provider's history |
+| **3.2** | The same three requests on three days count once. Another order, or a gap over two minutes, doesn't. The file holds a key and days, never a word. Nothing is counted in private mode. Nothing is offered or said. Keys older than 30 days are gone |
+| **3.3** | The offer shows every step, and only the second yes, with name and steps, saves. A name that is a fixed phrase, a title or a name in the settings is refused. A step added to the file by hand that isn't allowed is not run. `settings/day.json` is never written. Forget takes out one routine |
+| **3.4** | Each change in a step has its own yes, every time. One yes never covers two. A no stops that change and nothing is saved for it |
+| **4.1** | A filter with an unknown list, field or word is not run. The runner is given no tool. The made-up lists give the known counts and sums: empty, a private item, over midnight, the week's edges. A list that can't be read is said, never 0 |
+| **4.2** | Nothing is offered when code's answer and the one he heard differ. The question is kept only after "how" was said and he said yes. Other slots give the right answer with no model. "How many hours did I spend …" is not taken. Private items are left out on Claude's and Venice's routes, with their number said. Nothing from private mode is kept |
+| **4.3** | Notes by folder and kind from the map, with private ones only on the local route. With Super Productivity closed, that is the answer |
+| **4.4** | Finished to-dos from made-up daily notes, with the days that have no note named. The answer is in no request to a provider |
