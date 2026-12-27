@@ -46,6 +46,7 @@ for (const [route, f] of [['claude', claude], ['local', local], ['venice', venic
   if (route !== 'claude') assert.equal(await f('Pencil in the autoclave run, tomorrow, nine to ten.', 'I will add "autoclave run" to your calendar for tomorrow from nine to ten.'), CLAIM_CHANGE, `M64, ${route}`);
   assert.equal(await f('Hold three to four on Thursday for the antibody titration.', 'I\'ve added "Antibody titration" to your calendar.'), CLAIM_CHANGE, `M64, ${route}`);
 }
+for (const [route, f] of [['claude', claude], ['local', local], ['venice', venice]]) assert.equal((await f('Pencil in the autoclave run tomorrow.', 'Consider it done. Anything else?')).trim(), CLAIM_CHANGE, `M64, no courtesy question beside the line, ${route}`);
 assert.ok(!Object.hasOwn(CLAIM_LINES, 'todo'), 'the old line is gone');
 console.log(`M12 and M13 on all three routes: passed (${WORDINGS.length} wordings, 4 kinds of request)`);
 

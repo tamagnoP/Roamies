@@ -207,7 +207,7 @@ try {
   await ended(n, 'typed'); await log.settled();
   assert.equal(listens(from).length, 0, 'typed: no window');
   // none for a courtesy question
-  local.answers.push({ content: 'Done. Anything else?' });
+  local.answers.push({ content: 'The sun is out over the lab. Anything else?' }); // no claim in it (BROKEN M64)
   n = dones(await log.settled()); from = spoken('Say something cheerful.');
   await ended(n, 'courtesy'); await log.has(/ auto_listen_skipped \{"turn":"local","why":"courtesy"\}\n/);
   await log.settled();

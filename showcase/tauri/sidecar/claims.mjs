@@ -157,6 +157,8 @@ export function claimsChange(sentence, titles = []) {
   const rest = words(sentence).replace(KEPT_SAID, ' ');
   return CHANGE_WORDS.test(rest) && (/\b(?:your|the) (?:to ?do )?(?:list|calendar)\b/.test(rest) || namesTitle(rest, titles));
 }
+/** "Anything else?" and the like: left out beside CLAIM_CHANGE, which asks him to say it again (M64). */
+export const onlyCourtesy = (sentence) => /\?["'”’)\]]*\s*$/.test(String(sentence ?? '')) && COURTESY_QUESTIONS.some((re) => re.test(words(sentence)));
 /** Whether his words are a request put as a question ("Can you slot … in?"). */
 export const politeAsk = (said) => POLITE_ASK.test(words(said));
 // BROKEN M34 (the owner, 2026-12-23, item 3): to an instruction not to do something, a promise to keep it ("I'll keep
@@ -377,6 +379,7 @@ export function createClaimGate({ emit, titles = () => [], log = () => {}, asked
     const open = ['remark', 'once'].includes(askedLine) || (askedLine === 'question' && politeAsk(asked));
     while (queue.length) {
       const q = queue.shift();
+      if (told && !q.kind && onlyCourtesy(q.text)) continue;
       if (!q.kind || done.has(q.kind)) { out(q.text); continue; }
       if (KEPT_KINDS.has(q.kind)) {
         if (!kinds.includes(q.kind)) { kinds.push(q.kind); log('claim_replaced', { kind: q.kind }); }

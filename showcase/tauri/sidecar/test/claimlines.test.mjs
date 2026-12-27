@@ -89,6 +89,10 @@ assert.equal(fin('Never been better.', 'I\'ll remember that.').reply, CLAIM_REMA
   ]) assert.equal(say(said, reply), CLAIM_CHANGE, `${said} | ${reply}`);
   assert.equal(say('Pencil in the autoclave run tomorrow.', 'Good plan. I have added it to your calendar.'), `Good plan. ${CLAIM_CHANGE}`, 'the rest stays, and the line is heard');
   assert.equal(say('Pencil in the autoclave run tomorrow.', 'I have added it. I have booked it too.'), CLAIM_CHANGE, 'once');
+  // a courtesy question beside the line goes with the claim ("Done. Anything else?", test:all's answerwindow-run, 2026-12-27); another stays
+  for (const x of ['Done. Anything else?', 'I have added it to your calendar. Is there anything else I can help with?']) assert.equal(say('Pencil in the autoclave run tomorrow.', x), CLAIM_CHANGE, x);
+  assert.equal(say('Pencil in the autoclave run tomorrow.', 'I have added it to your calendar. Which machine is it on?'), `Which machine is it on? ${CLAIM_CHANGE}`);
+  assert.equal(say('The raspberry pi arrived.', 'I have noted that the raspberry pi arrived. Anything else?'), 'Anything else?', 'no change claimed: as before');
   // what was only noted, in answer to a remark, claims no change; nor a promise to leave something be; a question keeps its line
   for (const [said, reply] of [['The raspberry pi arrived.', 'I have noted that the raspberry pi arrived.'], ['The grant report draft went well.', 'I have noted that it went well.'], ['Don\'t brief me now.', 'I will not brief you now.'], ['Don\'t tag anything for now.', 'I have noted the current status of your to-dos and today\'s calendar blocks.']]) assert.equal(say(said, reply), CLAIM_REMARK, said);
   assert.equal(say('How long will the budget review take?', 'The budget review is scheduled for one hour.'), CLAIM_QUESTION);
