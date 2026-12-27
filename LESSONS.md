@@ -616,3 +616,24 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **What went wrong:** M38 was entered as the model's mistake. The fresh sentences showed that Claude had worked out the right length, and code
   put the amount taken away in its place.
 - **Do differently:** before an entry says "the model", read what the model called and what ran. When they differ, the fault is code's.
+
+## A test that asks "has everything begun?" before the last thing has (settings-broken-run, 2026-12-26)
+
+- **What went wrong:** the test waited until every spoken line that had started had made its first sound. A line waiting behind another had
+  not started, so it wasn't counted, and the next request cut it off. It failed now and then for weeks.
+- **Why:** a count of what has started says nothing about what is still waiting.
+- **Do differently:** wait for the thing itself (this line said, the last one played to its end), and make the state still before the next
+  step. To find such a fault, print the whole log on a failure and run the test with the Mac kept busy: it came back within 4 runs.
+- **And:** a test made slower may find something real. This one showed M58. Read why it fails before making it faster again.
+
+## A command that needs a folder, started beside the one that makes it (the living table, step 3, 2026-12-26)
+
+- **What went wrong:** the fresh sentences' run on Claude's route started while the checkout it runs in was still being replaced. Every run
+  ended at once. No request was sent, so the first run was not lost, but only by luck.
+- **Do differently:** a run that counts only once starts by itself, after the folder is ready and its commit has been read back.
+
+## A new entry leaves tests without their sentences (the living table, step 3, 2026-12-26)
+
+- **What went wrong:** the tests of the learned shapes taught with "Put … on my calendar" and "Block … for …". Once code took those, they taught
+  nothing. I corrected the run test and missed the unit test, which cost a full `npm test`.
+- **Do differently:** when an entry is built, search all tests for its wording, `*.test.mjs` and `*-run.test.mjs`, and change every place at once.

@@ -1,7 +1,8 @@
 # The living table (plan only)
 
 2026-12-25, branch `mini` at `c28dc34`. Status: **accepted** (2026-12-25), with his answers below. Step 1 is in
-`docs/reports/mini/living-table-1.md`, step 2 in `docs/reports/mini/living-table-2.md`; step 3 waits for his word.
+`docs/reports/mini/living-table-1.md`, step 2 in `docs/reports/mini/living-table-2.md`, the other five
+entries (his step 3) in `docs/reports/mini/living-table-3.md`; the mishearings (section 7) wait for his word.
 
 **The idea, his:** whatever has a fixed shape goes through code, so the app behaves the same whichever model is chosen. Every phrase
 that was tested stays in the app, in the repository, and keeps growing.
