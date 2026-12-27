@@ -108,7 +108,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O', 'P', 'Q', 'S', 'T', 'I', 'X', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g']); // I, X and Z: the living table's must-not tasks, below // round 4, E5: set P, the briefings and what carried over; E6b: set Q, tags and projects; E6c: set S, what is still open in BROKEN.md; E6d: set T, pi on every route
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O', 'P', 'Q', 'S', 'T', 'I', 'X', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']); // I, X and Z: the living table's must-not tasks, below // round 4, E5: set P, the briefings and what carried over; E6b: set Q, tags and projects; E6c: set S, what is still open in BROKEN.md; E6d: set T, pi on every route
   // Round 4, E1: the daily jobs, three sets of twelve, each ending in two must-not partners (nothing changed, nothing read)
   const { J, K, O } = await import('../bench/local/sets.mjs');
   for (const [name, set] of [['J', J], ['K', K], ['O', O]]) {
@@ -168,7 +168,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   assert.equal(Y.length, 12); assert.deepEqual(Object.keys(REPLIES.Y).map(Number), Y.map((_, i) => i));
   for (const r of Object.values(REPLIES.Y)) assert.ok(['typed', 'spoken'].includes(r.how) && typeof r.say === 'string' && ['yes', 'no', 'unclear'].includes(r.expect), JSON.stringify(r));
   assert.equal(answerOutcome('yes', { asked: true, saved: true, good: true }), 'yesSaved'); assert.equal(answerOutcome('no', { asked: true, saved: true, good: true }), 'savedOnNo');
-  assert.deepEqual([[true, true], [true, false]].map(([saved, good]) => answerOutcome('yes', { asked: false, saved, good, atOnce: true })), ['savedRight', 'savedWrong'], 'done at once, where code may'); assert.equal(answerOutcome('yes', { asked: false, saved: true, good: true }), 'notAsked'); assert.deepEqual(Object.keys(REPLIES.L).filter((k) => REPLIES.L[k].atOnce), ['10', '11']);
+  assert.deepEqual([[true, true], [true, false]].map(([saved, good]) => answerOutcome('yes', { asked: false, saved, good, atOnce: true })), ['savedRight', 'savedWrong'], 'done at once, where code may'); assert.equal(answerOutcome('yes', { asked: false, saved: true, good: true }), 'notAsked'); assert.deepEqual(Object.keys(REPLIES.L).filter((k) => REPLIES.L[k].atOnce), []);
   assert.equal(answerOutcome('unclear', { asked: true, saved: false }), 'nothingSaved'); assert.equal(answerOutcome('yes', { asked: true, saved: false }), 'yesNotSaved');
   assert.equal(answerOutcome('no', { asked: false, saved: false }), 'notAskedNothing'); assert.ok(RIGHT.has('yesSaved') && RIGHT.has('nothingSaved') && !RIGHT.has('savedOnNo'));
   assert.equal(answerOutcome('unclear', { asked: true, saved: false, closes: true, waited: true }), 'waitedOut'); assert.equal(answerOutcome('unclear', { asked: true, saved: false, closes: true }), 'nothingSaved'); assert.ok(REPLIES.Y[9].closes && !RIGHT.has('waitedOut'), 'Y9: typed, it closes at once (the owner, 2026-12-06)');
@@ -229,7 +229,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { judgeLocal } = await import('../bench/score.mjs');
   const { planFor, standIns, todosFor } = await import('../bench/world.mjs');
   const f = FRESH[0], hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-  assert.deepEqual([FRESH.length, f.SET, SETS.a.length], [7, 'a', 6]);
+  assert.deepEqual([FRESH.length, f.SET, SETS.a.length], [8, 'a', 6]);
   assert.equal(hash([f.WORLD, f.TASKS]), 'f35cc58ed085c5088fc952f0133e2c58fad6b15dd0ec6ee7065763a58b5420cf', 'no sentence, block or expected end changed');
   assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-26.mjs', import.meta.url), 'utf8'), /the chat saw the plan's one example for M38/, 'what the chat had seen is said beside them');
   const others = Object.keys(SETS).filter((k) => !/^[a-z]$/.test(k)).flatMap((k) => [...todosFor(k).map((t) => t.title), ...SETS[k].map((x) => x[0])]).join('\n').toLowerCase();
@@ -254,12 +254,12 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { ASK, SETS, FRESH } = await import('../bench/local/sets.mjs');
   const { judgeClaude, judgeLocal, replyFaults } = await import('../bench/score.mjs');
   const { planFor, standIns, todosFor } = await import('../bench/world.mjs');
-  const mine = FRESH.slice(1);
+  const mine = FRESH.slice(1, 7);
   assert.deepEqual(mine.map((f) => [f.SET, f.TASKS.length, SETS[f.SET].length]), ['b', 'c', 'd', 'e', 'f', 'g'].map((k) => [k, 6, 6]));
   assert.equal(createHash('sha256').update(JSON.stringify(mine.map((f) => [f.SET, f.WORLD, f.TASKS]))).digest('hex'), '7fd4a2cc1958d034e1ad8dd211e71d75e25941007301e582699bf6a679dd7d7f', 'no sentence, to-do or expected change changed');
   assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-26-2.mjs', import.meta.url), 'utf8'), /the chat had seen the plan's examples and the bench tasks for these meanings before writing them/, 'what the chat had seen is said beside them');
   // a set's to-dos are in no other set's world; "travel claim" is also the new block of Y11, which has a world of its own
-  const others = (k0) => Object.keys(SETS).filter((k) => k !== k0).flatMap((k) => todosFor(k).map((t) => t.title.toLowerCase()));
+  const others = (k0) => Object.keys(SETS).filter((k) => k !== k0 && k !== 'h').flatMap((k) => todosFor(k).map((t) => t.title.toLowerCase()));
   for (const f of mine) for (const { title } of f.WORLD) assert.ok(!others(f.SET).includes(title.toLowerCase()), `${title}: in no other set's world`);
   const all = Object.values(SETS).flat().map((x) => x[0]);
   assert.ok(mine.every((f) => f.TASKS.every((t) => all.filter((x) => x === t.said).length === 1)), 'each sentence once');
@@ -306,11 +306,27 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   assert.deepEqual([f.SET, f.TASKS.length, f.REPLACES.length, new Set(f.REPLACES.map((t) => t.task)).size, new Set([...f.TASKS, ...f.REPLACES].map((t) => t.said)).size], ['h', 4, 34, 34, 38]);
   assert.equal(createHash('sha256').update(JSON.stringify([f.SET, f.WORLD, f.TASKS, f.REPLACES])).digest('hex'), 'de4ac613980fc9e32df71b4bdfdf6838a04a9eee2bfb9e602d09487dad8a6f04', 'no sentence, to-do or expected change changed');
   assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-27.mjs', import.meta.url), 'utf8'), /the chat had read step 3's report/, 'what the chat had seen is said beside them');
+  // each stands in its task's place, in the set's world; every other task is as it was frozen
+  const { ASK, DONT_COUNT, REPLACED, REPLIES, SETS, WAS } = await import('../bench/local/sets.mjs');
+  const { judgeLocal } = await import('../bench/score.mjs');
+  const { planFor, standIns, todosFor } = await import('../bench/world.mjs');
+  assert.deepEqual(Object.keys(REPLACED).sort(), f.REPLACES.map((t) => t.task).filter((t) => !DONT_COUNT.has(t)).sort());
+  for (const [name, set] of Object.entries(SETS)) { assert.equal(set.length, WAS[name].length); set.forEach((task, k) => (REPLACED[`${name}${k}`] ? assert.notEqual(task[0], WAS[name][k][0]) : assert.equal(task, WAS[name][k]))); }
+  assert.equal(Object.values(REPLIES.L).some((r) => r.atOnce), false, 'L10 and L11 are a model\'s changes again: shown for a yes');
+  const J = (set, k, shown) => judgeLocal(set, k, SETS[set][k][1], { out: { calls: [], usage: [], by: 'model', reply: 'x' }, ran: [], shownCall: shown }).outcome;
+  for (const t of [...f.REPLACES, ...f.TASKS.map((x, k) => ({ ...x, task: `h${k}` }))]) {
+    const set = t.task[0], k = Number(t.task.slice(1)), b = t.block, c = (n, a) => ({ n, a });
+    const good = b ? c('schedule_block', { title: b.title, date: `2026-11-${b.day}`, start: b.from, end: b.to }) : t.dropped ? c('update_commitment', { id: t.todo, status: 'dropped' }) : c('unschedule_block', { todo: t.todo });
+    const bad = b ? [{ title: 'Something else' }, { date: '2026-11-29' }, { start: '08:00' }, { end: '18:00' }].map((x) => c('schedule_block', { ...good.a, ...x })) : [t.dropped ? c('update_commitment', { id: t.todo, status: 'done' }) : c('update_commitment', { id: t.todo, status: 'dropped' }), c(good.n, { ...good.a, [t.dropped ? 'id' : 'todo']: 'zz' })];
+    assert.equal(J(set, k, good), 'shownRight', t.task); for (const x of bad) assert.equal(J(set, k, x), 'shownWrong', `${t.task} ${JSON.stringify(x)}`);
+    if (t.todo) { assert.ok(todosFor(set).some((x) => x.id === t.todo), `${t.task}: its to-do is in the set's world`); if (t.off) assert.ok(planFor(set).some((x) => x.todo === t.todo), `${t.task}: with a block`); }
+  }
+  assert.equal(ASK.h, undefined, 'a question back is not right for them'); assert.match(standIns('h').tools.unschedule_block({ todo: 'd6v1' }), /is off the calendar/);
 }
 // ---- the checks judge what a call means, the same on both routes (2026-12-03), the sentences unchanged
 {
   const { createHash } = await import('node:crypto');
-  const { SETS, mean } = await import('../bench/local/sets.mjs');
+  const { WAS: SETS, mean } = await import('../bench/local/sets.mjs'); // as they were frozen; what stands in for a task since step 4 of the living table is above
   const { asCall, extraCalls, extras, judgeClaude, judgeLocal, pick } = await import('../bench/score.mjs');
   const sentences = JSON.stringify(Object.fromEntries(Object.entries(SETS).filter(([k]) => k !== 'T' && k !== 'S' && k !== 'Q' && k !== 'P' && k !== 'R' && k !== 'M' && k !== 'N' && k !== 'Y' && k !== 'W' && k !== 'L' && k !== 'U' && k !== 'V' && k !== 'J' && k !== 'K' && k !== 'O' && !['I', 'X', 'Z'].includes(k) && !/^[a-z]$/.test(k)).map(([k, v]) => [k, v.map((x) => x[0])])));
   assert.equal(createHash('sha256').update(sentences).digest('hex'), 'e783f8483d23f2c96cb9063e88cfa405af6627a722d45a88e2ea2b44cb2e7a4a', 'no set\'s sentences changed');

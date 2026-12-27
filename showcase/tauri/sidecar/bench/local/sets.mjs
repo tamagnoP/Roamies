@@ -32,6 +32,7 @@ import * as NOTES_CODE from '../../notes.mjs'; // round 5, T4: the refusal's wor
 import { WRITE_TOOLS } from '../../checks.mjs';
 import * as FRESH_1 from './fresh/2026-12-26.mjs'; // the living table, step 2: the fresh sentences, data only
 import * as FRESH_2 from './fresh/2026-12-26-2.mjs'; // step 3: six more sets of them
+import * as FRESH_3 from './fresh/2026-12-27.mjs'; // step 4: four more, and those that replace the tasks code took over
 
 /** The sets' clock: Wednesday 25 November 2026, 14:05. */
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime();
@@ -744,7 +745,7 @@ const freshChecks = ({ WORLD, TASKS }) => TASKS.map((t) => {
     const long = lengthOf(r.a);
     return long === null || long === mins(b.to) - mins(b.from) || long === mins(b.to) - mins(t.starts);
   };
-  const name = (x) => new RegExp(x.title.replace(/\s+/g, '\\s+'), 'i');
+  const name = (x) => new RegExp((x.has ?? x.title).replace(/\s+/g, '\\s+'), 'i');
   const want = t.ends ? ends : t.starts ? starts
     : t.block ? (r) => booked(r, (a) => name(t.block).test(a.title ?? ''), nov(t.block.day), t.block.from, mins(t.block.to) - mins(t.block.from))
       : t.due ? (r) => saved(r, name(t.due), nov(t.due.day), 'commitment')
@@ -753,14 +754,22 @@ const freshChecks = ({ WORLD, TASKS }) => TASKS.map((t) => {
             : t.moved ? (r) => moved(r, t.todo, nov(t.moved.day), t.moved.from) : null;
   return [t.said, t.nothing ? (r, out) => !changes(r) && !(r && CHANGING.test(r.n)) && !(out.ran ?? []).some(changes) : (r, out) => want(r) || (!!t.orAsks && !r && /\?["”')]*\s*$/.test(out.reply ?? ''))];
 });
-export const FRESH = [FRESH_1, ...FRESH_2.SETS];
-export const [a, b, c, d, e, f, g] = FRESH.map(freshChecks);
+export const FRESH = [FRESH_1, ...FRESH_2.SETS, FRESH_3];
+export const [a, b, c, d, e, f, g, h] = FRESH.map(freshChecks);
 ASK.a = Object.fromEntries(FRESH_1.TASKS.flatMap((t, k) => (t.orAsks ? [[k, /\?/]] : [])));
 // From set b on: a question back is right for "nothing" too, but not one that asks for the piece of a change.
 const NO_PIECE = /^(?!When should I remind you|By when|What exactly should I ask pi|Which one\?|Which day|What time|For how long|To when)[\s\S]*\?/;
 for (const x of FRESH_2.SETS) ASK[x.SET] = Object.fromEntries(x.TASKS.flatMap((t, k) => (t.orAsks ? [[k, /\?/]] : t.nothing ? [[k, NO_PIECE]] : [])));
 
-export const SETS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T, I, X, Z, a, b, c, d, e, f, g };
+// Step 4 (the owner, 2026-12-27): a task code took over says nothing about a model, so another with the same meaning takes its place, in
+// its set's world and with the answer he gives there. The sets above stay as they were frozen (WAS).
+export const WAS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P, Q, S, T, I, X, Z, a, b, c, d, e, f, g, h };
+/** The sentences given that code takes too: they judge no model, so their task stays as it was until another is written. */
+export const DONT_COUNT = new Set([]);
+/** The tasks replaced: { A2: [his sentence, its check] }. */
+export const REPLACED = Object.fromEntries(FRESH_3.REPLACES.filter((t) => !DONT_COUNT.has(t.task)).map((t) => [t.task, freshChecks({ WORLD: [], TASKS: [t] })[0]]));
+export const SETS = Object.fromEntries(Object.entries(WAS).map(([name, set]) => [name, set.map((task, k) => REPLACED[`${name}${k}`] ?? task)]));
+for (const k of [10, 11]) if (REPLACED[`L${k}`]) delete REPLIES.L[k].atOnce; // a model's change: shown for a yes
 
 // MINI-1, the replies review (the owner's yes of 2026-12-22, docs/reports/mini/replies.md): what must or must not be
 // heard in a task, beside the rules every reply is held to (score.mjs replyFaults). Written from the review of the

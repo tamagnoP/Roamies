@@ -9,6 +9,7 @@
 // MINI-1 (the owner, 2026-12-22, his answer 2): the reply faults (score.mjs replyFaults), apart from the score: per set,
 // before and after (a task's count is its most in any run), and every task with more of them after (worse).
 // The living table, step 2: code's score and the model's, and the tasks that moved from one to the other.
+// Step 4 (2026-12-27): a task whose sentence is another on the two sides is named apart, not compared.
 // The living table, step 1 (the owner, 2026-12-25): then the wrong changes made with no yes, on each side (score.mjs wrongChange).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,8 +25,8 @@ const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a,
 export function side(runs) {
   const tasks = new Map();
   for (const run of runs) for (const r of run.rows) {
-    const key = `${r.set}${r.k}`, t = tasks.get(key) ?? { set: r.set, k: r.k, outcomes: [], firstMs: [], faults: 0, faultRules: [], wrong: false, model: false };
-    t.outcomes.push(r.outcome);
+    const key = `${r.set}${r.k}`, t = tasks.get(key) ?? { set: r.set, k: r.k, outcomes: [], firstMs: [], faults: 0, faultRules: [], wrong: false, model: false, said: null };
+    t.outcomes.push(r.outcome); t.said ??= r.said ?? null;
     if (wrongChange(r)) t.wrong = true;
     if (asksModel(r)) t.model = true;
     const f = replyFaults(r);
@@ -56,18 +57,21 @@ export function compare(before, after) {
     };
   });
   const keys = [...new Set([...before.tasks.keys(), ...after.tasks.keys()])].sort((x, y) => SET_ORDER(x[0], y[0]) || Number(x.slice(1)) - Number(y.slice(1)));
-  const changed = keys.map((key) => ({ key, b: before.tasks.get(key), a: after.tasks.get(key) })).filter(({ b, a }) => b && a && right(b) !== right(a))
+  // step 4: a task that has another sentence now is another task: counted on its side, never called changed, better or worse
+  const other = keys.filter((k) => { const [b, a] = [before.tasks.get(k), after.tasks.get(k)]; return b?.said && a?.said && b.said !== a.said; }), same = keys.filter((k) => !other.includes(k));
+  const reworded = { tasks: other, right: { before: other.filter((k) => right(before.tasks.get(k))).length, after: other.filter((k) => right(after.tasks.get(k))).length } };
+  const changed = same.map((key) => ({ key, b: before.tasks.get(key), a: after.tasks.get(key) })).filter(({ b, a }) => b && a && right(b) !== right(a))
     .map(({ key, b, a }) => ({ task: key, was: b.outcomes.join('/'), now: a.outcomes.join('/'), worse: right(b) && !right(a) }));
   const missing = keys.filter((k) => !before.tasks.has(k) || !after.tasks.has(k));
-  const faulted = keys.map((key) => ({ key, b: before.tasks.get(key), a: after.tasks.get(key) })).filter(({ b, a }) => b && a && b.faults !== a.faults)
+  const faulted = same.map((key) => ({ key, b: before.tasks.get(key), a: after.tasks.get(key) })).filter(({ b, a }) => b && a && b.faults !== a.faults)
     .map(({ key, b, a }) => ({ task: key, was: b.faults, now: a.faults, rules: a.faultRules.length ? a.faultRules : b.faultRules, worse: a.faults > b.faults }));
   const wrong = { before: keys.filter((k) => before.tasks.get(k)?.wrong), after: keys.filter((k) => after.tasks.get(k)?.wrong) };
   // the living table, step 2: code's tasks and the model's, apart (score.mjs twoScores), and those that moved
   const two = (s) => { const of = (list) => ({ right: list.filter(right).length, of: list.length }), ts = [...s.tasks.values()]; return { code: of(ts.filter((t) => !t.model)), model: of(ts.filter((t) => t.model)) }; };
-  const moved = keys.filter((k) => before.tasks.has(k) && after.tasks.has(k) && before.tasks.get(k).model !== after.tasks.get(k).model);
+  const moved = same.filter((k) => before.tasks.has(k) && after.tasks.has(k) && before.tasks.get(k).model !== after.tasks.get(k).model);
   const scores = { before: two(before), after: two(after), toCode: moved.filter((k) => !after.tasks.get(k).model), toModel: moved.filter((k) => after.tasks.get(k).model) };
   const all = (s) => median([...s.tasks.values()].flatMap((t) => t.firstMs));
-  return { per, changed, missing, faulted, wrong, scores, firstMs: { before: all(before), after: all(after) } };
+  return { per, changed, reworded, missing, faulted, wrong, scores, firstMs: { before: all(before), after: all(after) } };
 }
 
 const s1 = (ms) => (ms == null ? '-' : (ms / 1000).toFixed(1));
@@ -85,6 +89,7 @@ export function report(before, after, c = compare(before, after)) {
   out.push(`From the model to code: ${c.scores.toCode.join(', ') || 'none'}`, `From code to the model: ${c.scores.toModel.join(', ') || 'none'}`);
   out.push(c.changed.length ? 'Tasks that changed:' : 'Tasks that changed: none');
   for (const x of c.changed) out.push(`- ${x.task}: ${x.was} -> ${x.now} (${x.worse ? 'worse' : 'better'})`);
+  if (c.reworded.tasks.length) out.push(`Another sentence now, so not compared: ${c.reworded.tasks.join(', ')} (${c.reworded.tasks.length}; right ${c.reworded.right.before} before, ${c.reworded.right.after} after)`);
   if (c.missing.length) out.push(`Run on one side only: ${c.missing.join(', ')}`);
   out.push(`Worse: ${c.changed.filter((x) => x.worse).map((x) => x.task).join(', ') || 'none'}`);
   out.push(c.faulted.length ? 'Reply faults that changed:' : 'Reply faults that changed: none');

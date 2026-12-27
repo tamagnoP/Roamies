@@ -47,6 +47,12 @@ try {
   assert.match(text, /^before: claude; claude-opus-5-5 \(MODEL\); 6 requests$/m);
   assert.match(text, /^\| All \| 6 \| 5 \| 5 \| 0 \| 1 \| 2\.5 \| 2\.5 \| 0 \| 0 \|$/m); // MINI-1: the reply faults beside them
   assert.match(text, /^Worse: A1$/m);
+  // the living table, step 4 (2026-12-27): another sentence in a task's place is another task: named apart, never better or worse
+  const said = (words, outcome) => side([{ route: 'local', model: 'm', rows: [{ ...row('A', 0, outcome), said: words }, { ...row('A', 1, 'right'), said: 'the same' }] }]);
+  const r = compare(said('Put it there.', 'right'), said('Slot it in.', 'miss'));
+  assert.deepEqual([r.changed, r.reworded], [[], { tasks: ['A0'], right: { before: 1, after: 0 } }]);
+  assert.match(report(said('Put it there.', 'right'), said('Slot it in.', 'miss')), /^Another sentence now, so not compared: A0 \(1; right 1 before, 0 after\)$/m);
+  assert.deepEqual(compare(said('Put it there.', 'right'), said('Put it there.', 'miss')).changed.map((x) => x.task), ['A0']); assert.doesNotMatch(text, /Another sentence/);
   // a task run twice on one side is right there only when both runs are
   put('twice', { route: 'claude', model: 'm', rows: [row('A', 0, 'right'), row('A', 0, 'miss')] });
   assert.deepEqual(compare(side(readRuns(path.join(dir, 'twice'))), a).changed.find((x) => x.task === 'A0'), { task: 'A0', was: 'right/miss', now: 'right', worse: false });

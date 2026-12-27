@@ -3,7 +3,7 @@
 // local model server and a stand-in Super Productivity on this Mac. Run: npm run test:all.
 //   - Ladoa's own server, set to a model written out in full and not rated: "use the local model" is refused, a
 //     private request sends nothing to it ("isn't rated yet"), the chooser can't pick it, Mission Control says so.
-//   - A server Ladoa doesn't start: "rate the local model" runs the made-up tasks on it (27 a model is asked in), keeps the score in
+//   - A server Ladoa doesn't start: "rate the local model" runs the made-up tasks on it (49 a model is asked in), keeps the score in
 //     state.json (models.ratings), says it beside Gemma 4 E4B's, and Mission Control shows it; nothing goes to Anthropic.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -161,15 +161,15 @@ try {
   // ---- a server Ladoa doesn't start: rated on "rate the local model"
   await setLocal((l) => { l.start.python = ''; l.start.model = 'e4b'; });
   from = await typed('Rate the local model.');
-  await waitFor(() => /Rating the local model on 27 made-up tasks, on this Mac(?:, sir)?\./.test(said(from)), 5000, 'started');
-  await waitFor(() => /Rated: gemma-4-e4b got \d+ of 27 of the made-up tasks right(?:, sir)?\. Gemma 4 E4B, which Ladoa ships with, got 26 of 27\./.test(said(from)), 120_000, 'rated');
+  await waitFor(() => /Rating the local model on 49 made-up tasks, on this Mac(?:, sir)?\./.test(said(from)), 5000, 'started');
+  await waitFor(() => /Rated: gemma-4-e4b got \d+ of 49 of the made-up tasks right(?:, sir)?\. Gemma 4 E4B, which Ladoa ships with, got 26 of 27\./.test(said(from)), 120_000, 'rated');
   const r = state().models.ratings['served:gemma-4-e4b'];
-  assert.equal(r.of, 27); assert.ok(Number.isInteger(r.right)); assert.equal(r.label, 'gemma-4-e4b');
-  assert.ok(local.requests.length >= 27, 'the made-up tasks went to the local model'); assert.equal(anthropic.bodies.length, 0, 'nothing to Anthropic');
+  assert.equal(r.of, 49); assert.ok(Number.isInteger(r.right)); assert.equal(r.label, 'gemma-4-e4b');
+  assert.ok(local.requests.length >= 49, 'the made-up tasks went to the local model'); assert.equal(anthropic.bodies.length, 0, 'nothing to Anthropic');
   assert.ok(local.requests.every((b) => !/Ethics form|Lab inventory/.test(JSON.stringify(b))), 'nothing of his: the sets\' own to-dos');
-  await log.has(new RegExp(` local_rated \\{"right":${r.right},"of":27,"ms":\\d+\\}`));
+  await log.has(new RegExp(` local_rated \\{"right":${r.right},"of":49,"ms":\\d+\\}`));
   tell({ type: 'mission_open', page: 'systems', tab: 'models' });
-  await waitFor(() => missionHas(`${r.right} of 27 (Gemma 4 E4B: 26 of 27)`), 5000, 'shown beside Gemma\'s');
+  await waitFor(() => missionHas(`${r.right} of 49 (Gemma 4 E4B: 26 of 27)`), 5000, 'shown beside Gemma\'s');
   tell({ type: 'mission_close', why: 'test' }); await log.settled();
   from = await typed('use the local model');
   await waitFor(() => /Switched to .+ on this Mac/i.test(said(from)), 5000, 'a server he set up: chosen as before');

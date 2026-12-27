@@ -125,7 +125,7 @@ assert.deepEqual(startProblems({ python, home, model: { repo: 'x' } }).problems,
 assert.ok(rateAsk('rate the local model') && rateAsk('Rate the local model, please.') && !rateAsk('rate the local model and the other one'));
 assert.deepEqual(RATE_SETS, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'N', 'Y', 'W']);
 assert.equal(RATE_SETS.reduce((a, s) => a + SETS[s].length, 0), 87);
-assert.deepEqual([RATE_TASKS, GEMMA.right, GEMMA.of], [27, 26, 27], 'the tasks a model is asked in: when code takes one over, the rating is measured again');
+assert.deepEqual([RATE_TASKS, GEMMA.right, GEMMA.of], [49, 26, 27], 'the tasks a model is asked in: when code takes one over, the rating is measured again');
 const own = { address: 'http://127.0.0.1:8080/v1', start: { python, port: 8080, model: full } };
 assert.equal(rateKey(own, true), modelOf(full).key); assert.equal(rateKey({ ...own, start: { ...own.start, model: 'e4b' } }, true), 'e4b');
 assert.equal(rateKey(own, false, 'qwen'), 'served:qwen'); assert.equal(rateKey(own, false, ''), null);

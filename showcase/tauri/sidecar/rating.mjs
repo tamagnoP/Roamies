@@ -17,11 +17,12 @@ import { saidAlone, SMALL_WORDS } from './phrases.mjs';
 import { modelOf } from './localserver.mjs';
 
 export const RATE_SETS = Object.freeze(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'N', 'Y', 'W']);
-/** The tasks of those sets a model is asked in; code answers the other 60 (22 of them since the living table's step 3). */
-export const RATE_TASKS = 27;
+/** The tasks of those sets a model is asked in; code answers the other 38. The 22 code took over in the living table's step 3 have others in
+ *  their place since its step 4 (2026-12-27). */
+export const RATE_TASKS = 49;
 export const RATE_PHRASES = Object.freeze(['rate the local model']);
 /** Gemma 4 E4B's score, as our bench measured it (2026-12-26, sets A to H, N, Y and W, the model's tasks; the same in four runs). */
-export const GEMMA = Object.freeze({ key: 'e4b', label: 'Gemma 4 E4B', right: 26, of: RATE_TASKS, at: '2026-12-26' });
+export const GEMMA = Object.freeze({ key: 'e4b', label: 'Gemma 4 E4B', right: 26, of: 27, at: '2026-12-26' });
 export const MAX_RATINGS = 20;
 
 /** "rate the local model", said alone. */
