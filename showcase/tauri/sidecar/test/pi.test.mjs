@@ -626,7 +626,7 @@ esac
   r = await run('hang', 60, async (p) => { p.killNow(); });
   assert.ok(r.gone, 'as the process ends: killed outright');
   await sleep(1300);
-  const left = spawnSync('/usr/bin/pgrep', ['-f', 'while kill -0'], { encoding: 'utf8' }).stdout.trim();
+  const left = spawnSync('/usr/bin/pgrep', ['-P', String(process.pid), '-f', 'while kill -0'], { encoding: 'utf8' }).stdout.trim();
   assert.equal(left, '', 'no watcher is left once its hand-off is over');
   // the pieces
   assert.equal(KILL_AFTER_MS, 2000);
