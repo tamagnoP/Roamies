@@ -116,7 +116,7 @@ async function typed(text) {
   const from = out.length;
   tell({ type: 'menu', id: 'ask' });
   await waitFor(() => page(from).some((m) => m.kind === 'ask' && m.bar), 3000, 'the ask field');
-  await new Promise((r) => setTimeout(r, 300)); // words sent within a quarter second of a question are not its answer (BROKEN M68)
+  await log.settled(); // words sent within a quarter second of a question are not its answer (BROKEN M68)
   tell({ type: 'answer', id: page(from).find((m) => m.kind === 'ask' && m.bar).id, text });
   return from;
 }
