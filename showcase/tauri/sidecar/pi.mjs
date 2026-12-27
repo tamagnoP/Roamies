@@ -779,6 +779,11 @@ function calendarDefaults() { return Object.fromEntries(Object.entries(CALENDAR)
 export function readState(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.state), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
 }
+/** Why state.json is there and can't be used, or '' (BROKEN M75): "damaged", or the system's reason. readState gives {} for it, which
+ *  is not the same as nothing planned. */
+export function stateProblem(dir) {
+  try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.state), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? '' : 'damaged'; } catch (e) { return e.code === 'ENOENT' ? '' : String(e.code ?? 'damaged'); }
+}
 // Round 3, item 4 (answer 8): before the move the sidecar writes nothing in the root but its records (holdWrites).
 let writesHeld = false;
 export const holdWrites = () => { writesHeld = true; };
@@ -794,7 +799,12 @@ export function writeWhole(file, text) {
     fs.renameSync(tmp, file);
   } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* not made */ } throw e; }
 }
-export const writeState = (dir, state) => { if (!writesHeld) writeWhole(path.join(dir, PATHS.state), `${JSON.stringify(state, null, 2)}\n`); };
+export const writeState = (dir, state) => {
+  if (writesHeld) return;
+  const file = path.join(dir, PATHS.state);
+  if (stateProblem(dir)) { try { fs.renameSync(file, `${file}.unread-${Date.now()}`); } catch { /* the write below says why */ } } // kept beside it, never written over
+  writeWhole(file, `${JSON.stringify(state, null, 2)}\n`);
+};
 /** Round 3, item 6: the sentence shapes Ladoa learned (shapes.mjs), in their own plain file beside state.json. */
 export function readShapes(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.shapes), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
@@ -1007,6 +1017,21 @@ export function projectProblem(dir, home) {
 // records from before the rename keep roamies_handoff and roamies_result, and are still read.
 export const isHandoffRow = (r) => r?.type === 'ladoa_handoff' || r?.type === 'roamies_handoff';
 export const isResultRow = (r) => r?.type === 'ladoa_result' || r?.type === 'roamies_result';
+
+/** Today's hand-offs from pi's records in dir (one file per hand-off, its first line the hand-off, a result line at the end), the
+ *  last 20, for Mission Control. unread: how many couldn't be read, the folder itself counting as one (BROKEN M75). */
+export function handoffsIn(dir, now) {
+  const d = new Date(now), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_`, out = Object.assign([], { unread: 0 });
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== 'ENOENT') out.unread = 1; }
+  for (const f of names.filter((x) => x.startsWith(key) && x.endsWith('.jsonl')).sort().slice(-20)) {
+    let rows; try { rows = rowsOf(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { out.unread++; continue; }
+    const first = rows[0], last = rows.at(-1);
+    if (!isHandoffRow(first)) continue;
+    out.push({ at: Date.parse(first.at), task: first.prompt, mode: first.mode, status: isResultRow(last) ? `${last.status}${last.ms ? ` · ${Math.round(last.ms / 1000)} s` : ''}` : 'running', undo: first.undo ?? null, end: last?.type === 'ladoa_result' && Number.isFinite(last.ms) ? Date.parse(first.at) + last.ms : null });
+  }
+  return out;
+}
 
 /** A snapshot of a project as it is now, kept as a git ref (refs/ladoa/<stamp>) without touching the branch, the
  *  index or any file: the tracked files as they are, plus new files up to 2 MB each that .gitignore doesn't exclude.
@@ -1643,7 +1668,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         if (!isHandoffRow(first)) continue;
         out.push({ time: `${f.slice(11, 13)}:${f.slice(13, 15)}`, mode: first.mode, prompt: clip(String(first.prompt ?? ''), 160), status: isResultRow(lastRow) ? lastRow.status : 'unfinished' });
       }
-    } catch { /* no records */ }
+    } catch (e) { if (e.code !== 'ENOENT') out.unread = true; } // BROKEN M75: not the same as nothing
     return out;
   }
 
@@ -1654,7 +1679,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     let s; try { s = loadSettings(home); } catch { return null; }
     const mins = d.getHours() * 60 + d.getMinutes(), today = stamp(d).slice(0, 10);
     const given = readState(s.dir).briefings ?? {};
-    const list = (tasks) => (tasks.length ? tasks.map((t) => `- ${t.time} (${t.mode === 'edit' ? 'could edit' : 'read only'}, ${t.status}): ${t.prompt}`).join('\n') : '- nothing');
+    const list = (tasks) => (tasks.length ? tasks.map((t) => `- ${t.time} (${t.mode === 'edit' ? 'could edit' : 'read only'}, ${t.status}): ${t.prompt}`).join('\n') : tasks.unread ? '- not known: pi\'s records couldn\'t be read (say that, never that there was nothing)' : '- nothing');
     const due = (kind, until) => s.briefings[kind] !== null && mins >= s.briefings[kind] && mins < until && given[kind] !== today;
     if (due('morning', s.briefings.morning + s.limits.morningBriefingWindowHours * 60)) {
       const y = new Date(d); y.setDate(y.getDate() - 1);

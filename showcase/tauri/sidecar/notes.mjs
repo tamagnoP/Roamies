@@ -302,17 +302,18 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
 
   /** Every note in the vault: { title, file, rel, mtime }. Folders starting with a dot (.obsidian, .trash) are skipped. */
   function all(dir) {
-    const out = [], most = limitsFor(home).notesSearched, titleOnly = limitsFor(home).noteTitleOnlyBytes;
+    const out = Object.assign([], { unread: [] }), most = limitsFor(home).notesSearched, titleOnly = limitsFor(home).noteTitleOnlyBytes;
     const walk = (d, depth) => {
       if (depth > 8 || out.length >= most) return;
       let entries;
-      try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+      // BROKEN M75: what is there and can't be read is said, never counted as nothing
+      try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { if (d === dir) throw new Error(`The notes vault couldn't be read (${e.code ?? e.message}), so I can't say what is in it.`); out.unread.push(path.relative(dir, d)); return; }
       for (const e of entries) {
         if (e.name.startsWith('.')) continue;
         const f = path.join(d, e.name);
         if (e.isDirectory()) walk(f, depth + 1);
         else if (e.isFile() && /\.md$/i.test(e.name) && out.length < most) {
-          let st; try { st = fs.statSync(f); } catch { continue; }
+          let st; try { st = fs.statSync(f); } catch (e) { if (e.code !== 'ENOENT') { const at = path.relative(dir, d) || 'its top'; if (!out.unread.includes(at)) out.unread.push(at); } continue; }
           out.push({ title: e.name.replace(/\.md$/i, ''), file: f, rel: path.relative(dir, f), mtime: st.mtimeMs, size: st.size, titleOnly: st.size > titleOnly });
         }
       }
@@ -321,6 +322,12 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     return out;
   }
 
+  /** BROKEN M75: what couldn't be read, as a line's end: '' when all of it was. shut: the titles of notes that couldn't be. */
+  const unreadLine = (list, shut = []) => {
+    const say = (xs, one, many, where = '') => (xs.length ? `${xs.length} ${xs.length === 1 ? one : many}${where} couldn't be read, so ${xs.length === 1 ? 'it wasn\'t' : 'they weren\'t'} searched: ${xs.slice(0, 3).join(', ')}${xs.length > 3 ? ` and ${xs.length - 3} more` : ''}.` : '');
+    const t = [say(list.unread ?? [], 'folder', 'folders', ' in the vault'), say(shut, 'note', 'notes')].filter(Boolean).join(' ');
+    return t ? `\n(${t})` : '';
+  };
   /** The note a title means: the exact title (any case), else the only one containing it. */
   function find(notes, title) {
     const want = noteName(title).toLowerCase();
@@ -333,7 +340,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     return { error: `There's no note called "${title}". search_notes finds what there is.` };
   }
 
-  const text = (n) => { try { return n.titleOnly ? '' : fs.readFileSync(n.file, 'utf8'); } catch { return ''; } };
+  const text = (n) => { try { return n.titleOnly ? '' : fs.readFileSync(n.file, 'utf8'); } catch { n.shut = true; return ''; } };
   /** Round 4, E4: a note's header, read on its own: the first HEADER_BYTES of the file, never its whole text. */
   function headerOf(n) {
     if (n.header) return n.header;
@@ -365,7 +372,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
       const to = new RegExp(`\\[\\[(?:${esc(TASKS_FOLDER)}/${esc(page)}${byTitle.has(page.toLowerCase()) ? '' : `|${esc(page)}`})(?:[|#\\]])`, 'i');
       for (const n of notes) if (!found.has(n.title.toLowerCase()) && to.test(text(n))) found.set(n.title.toLowerCase(), n);
       return [...found.values()].sort((a, b) => b.mtime - a.mtime);
-    } catch { return []; }
+    } catch (e) { return Object.assign([], { problem: String(e?.message ?? e) }); }
   }
 
   // ---- round 4, E4 (the owner, 2026-12-14)
@@ -482,7 +489,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
       execute: async ({ query }, ctx) => {
         const dir = vault(), every = all(dir), notes = ctx?.seePrivate ? every : every.filter((n) => !privateFile(n.file));
         const unseen = every.length - notes.length ? `\n(${every.length - notes.length} private note${every.length - notes.length === 1 ? '' : 's'} not searched: made in private mode.)` : '';
-        if (!notes.length) return `The vault has no notes yet.${unseen}`;
+        if (!notes.length) return `${every.length || every.unread.length ? 'There are no notes I can search.' : 'The vault has no notes yet.'}${unseen}${unreadLine(every)}`;
         const day = (ms) => new Date(ms).toISOString().slice(0, 10);
         const terms = [...new Set(String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean))].slice(0, 8);
         if (!terms.length) return `${notes.length} note${notes.length === 1 ? '' : 's'}. Most recently changed:\n${notes.sort((a, b) => b.mtime - a.mtime).slice(0, 20).map((n) => `- ${n.title} (${day(n.mtime)})`).join('\n')}${unseen}`;
@@ -506,7 +513,8 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         }
         // Notes with every word come first; if none has them all, ones with any.
         const full = scored.filter((s) => s.all), pool = (full.length ? full : scored).sort((a, b) => b.score - a.score || b.n.mtime - a.n.mtime);
-        if (!pool.length) return `No note mentions "${query}".${unseen}`;
+        const shutLine = () => unreadLine(every, notes.filter((n) => n.shut).map((n) => n.title));
+        if (!pool.length) return `No note mentions "${query}".${unseen}${shutLine()}`;
         const most = limitsFor(home).notesShown;
         // A note its header answered is still never opened: what it is about is already in the header, and that one
         // line is what goes with its title.
@@ -514,7 +522,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         const head = full.length ? '' : `No note has all of those words; these have some:\n`;
         noteText(ctx, shown.reduce((a, x) => a + x.lines.join('\n').length, 0)); // feature 14: the lines quoted
         log('note_search', { notes: notes.length, opened, shown: shown.length, chars: shown.reduce((a, x) => a + x.lines.join('\n').length, 0) });
-        return `${head}${shown.map((s) => `- ${s.n.title}${shownIn(s.n.rel)} (note last changed ${day(s.n.mtime)})${s.lines.length ? `\n${s.lines.join('\n')}` : ''}`).join('\n')}${pool.length > most ? `\n…and ${pool.length - most} more.` : ''}${unseen}`;
+        return `${head}${shown.map((s) => `- ${s.n.title}${shownIn(s.n.rel)} (note last changed ${day(s.n.mtime)})${s.lines.length ? `\n${s.lines.join('\n')}` : ''}`).join('\n')}${pool.length > most ? `\n…and ${pool.length - most} more.` : ''}${unseen}${shutLine()}`;
       },
     },
     {
@@ -522,8 +530,8 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
       description: `Read one note from ${userName}'s vault by its title (as search_notes gave it). Use when they ask what a note says.`,
       parameters: z.object({ title: z.string() }),
       execute: async ({ title }, ctx) => {
-        const { note, error } = find(all(vault()).filter((n) => ctx?.seePrivate || !privateFile(n.file)), title);
-        if (error) throw new Error(error);
+        const every = all(vault()), { note, error } = find(every.filter((n) => ctx?.seePrivate || !privateFile(n.file)), title);
+        if (error) throw new Error(`${error}${unreadLine(every)}`);
         const body = seen(fs.readFileSync(note.file, 'utf8'), ctx), most = limitsFor(home).noteMaxChars;
         noteText(ctx, Math.min(body.length, most)); // feature 14: counted for the ledger
         return `# ${note.title}\n\n${body.length > most ? `${body.slice(0, most)}\n[Cut off: the note is longer than this.]` : body}`;
@@ -555,6 +563,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         if (!todoId) throw new Error('Which to-do? Give its id (list_commitments has them).');
         const list = linkedNotes(todoId, { seePrivate: !!ctx?.seePrivate });
         log('notes_for', { notes: list.length });
+        if (list.problem) throw new Error(list.problem); // BROKEN M75
         if (!list.length) return 'No note is linked to that to-do yet.';
         return `${list.length} note${list.length === 1 ? '' : 's'} about that to-do:\n${list.slice(0, 20).map((n) => `- ${n.title}${shownIn(n.rel)}`).join('\n')}${list.length > 20 ? `\n…and ${list.length - 20} more.` : ''}`;
       },
@@ -699,7 +708,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
 
   /** A line for the model's live state. */
   function live() {
-    try { const dir = vault(); const n = all(dir).length; return `- Notes vault: ${tilde(dir, fs.realpathSync(home))} (${n} note${n === 1 ? '' : 's'}).`; } catch (e) { return `- Notes vault: not usable (${e.message}).`; }
+    try { const dir = vault(); const list = all(dir), n = list.length; return `- Notes vault: ${tilde(dir, fs.realpathSync(home))} (${n} note${n === 1 ? '' : 's'}).${unreadLine(list).replace('\n', ' ')}`; } catch (e) { return `- Notes vault: not usable (${e.message}).`; }
   }
 
   /** BROKEN M17 (replies step 3): the note a title means, before a change to it is shown to him: { title } when write_note

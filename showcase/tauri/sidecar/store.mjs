@@ -42,6 +42,7 @@ export function writeJson(file, data, { backup = false } = {}) {
 /** Resolves once every write queued so far has landed (or failed), so quitting never cuts one off. */
 export const flushWrites = () => Promise.all([...chains.values()]);
 
+const unreadable = new Map(); // a file → why it couldn't be read
 /** Reads JSON; missing → null. Unparseable → moved aside, then the .bak is tried. */
 export function readJson(file, { backup = false } = {}) {
   const tryRead = (f) => JSON.parse(readFileSync(f, 'utf8'));
@@ -49,6 +50,13 @@ export function readJson(file, { backup = false } = {}) {
     return tryRead(file);
   } catch (e) {
     if (e.code === 'ENOENT') return backup && existsSync(`${file}.bak`) ? safeBak(file) : null;
+    // BROKEN M75: a file that is there and can't be read is not a damaged one: it stays where it is, and nothing is written over it.
+    if (e.code) {
+      const b = backup ? safeBak(file) : null;
+      console.error(`[store] ${path.basename(file)} couldn't be read (${e.code})${b ? '; its backup is used, and nothing is saved over it' : ''}`);
+      unreadable.set(file, e.code);
+      return b;
+    }
     const aside = `${file}.corrupt-${Date.now()}`;
     try { renameSync(file, aside); } catch {}
     console.error(`[store] ${path.basename(file)} was unreadable; kept it as ${path.basename(aside)}`);
@@ -244,10 +252,12 @@ function newId(prefix) {
 }
 
 let memory = null;
+let memoryProblem = ''; // why the list can't be shown at all (no backup either)
 let memoryReadOnly = false; // written by a newer app: leave the file alone rather than downgrade it
 const loadMemory = () => {
   if (memory) return memory;
   const m = readJson(MEMORY, { backup: true });
+  if (unreadable.has(MEMORY)) { memoryReadOnly = true; memoryProblem = m ? '' : unreadable.get(MEMORY); }
   if (typeof m?.version === 'number' && m.version > 1) {
     memoryReadOnly = true;
     console.error(`[store] memory.json is version ${m.version}, newer than this app; not saving memory this run`);
@@ -257,6 +267,8 @@ const loadMemory = () => {
   return memory;
 };
 const saveMemory = () => (memoryReadOnly || UNMOVED ? Promise.resolve() : writeJson(MEMORY, memory, { backup: true }));
+/** Why the to-do list can't be read, or '' (BROKEN M75): it is then not known, which is not the same as empty. */
+export const listProblem = () => (loadMemory(), memoryProblem);
 /** Local-only build (the owner's second queue, item 3): whether memory.json can be written this run. */
 export const memoryWritable = () => (loadMemory(), !memoryReadOnly);
 

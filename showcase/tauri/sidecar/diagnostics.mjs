@@ -79,7 +79,7 @@ export function scrubConfig(value, key = '') {
   return value;
 }
 
-/** The last `max` bytes of a file, from the first whole line; '' when it's missing. */
+/** The last `max` bytes of a file, from the first whole line; '' when it's missing. One that can't be read says so. */
 export async function tail(file, max) {
   let fh;
   try {
@@ -91,8 +91,8 @@ export async function tail(file, max) {
     let text = buf.toString('utf8');
     if (start > 0) text = `[… ${Math.round(start / 1024)} KB of older lines left out …]\n${text.slice(text.indexOf('\n') + 1)}`;
     return text;
-  } catch {
-    return '';
+  } catch (e) {
+    return e?.code === 'ENOENT' ? '' : `(there, but it couldn't be read: ${e?.code ?? e?.message ?? 'no reason given'})`; // BROKEN M75
   } finally {
     await fh?.close().catch(() => {});
   }

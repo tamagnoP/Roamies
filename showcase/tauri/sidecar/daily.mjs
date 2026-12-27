@@ -37,6 +37,9 @@
 // the handover's part one. pi's work is not in it (it stays in the records folder). Nothing here makes a request
 // to the model, and nothing of the note goes to it.
 // A day starts at "calendar.dayTurnsAt": before that time, it is still the day before.
+import { closeSync, openSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import os from 'node:os';
 import { FIRST, SECOND, only, unfilled, whichButton } from './answers.mjs';
 import { SMALL_WORDS, saidAlone } from './phrases.mjs';
@@ -44,6 +47,11 @@ import { dayChoice, nextDays } from './calendar.mjs';
 import { createVault } from './notes.mjs';
 import { loadSettings, readState, writeState } from './pi.mjs';
 
+/** Today's daily note for the local and Venice routes, at most `most` characters: '' when it isn't made yet. One that is there and
+ *  can't be read is said to be so (BROKEN M75). */
+export async function dailyText(file, most) {
+  try { return (await readFile(file, 'utf8')).slice(0, most); } catch (e) { if (e.code === 'ENOENT') return ''; throw new Error(`Today's daily note couldn't be read (${e.code ?? e.message}).`); }
+}
 export const COMING_DAYS = 14; // "Coming up": the deadlines in this many days after today
 export const KEEP_DAYS = 14; // what is kept in state.json about each day
 export const TICKS_MINUTES = 5; // the recent daily notes are read for ticked boxes at most this often
@@ -611,8 +619,9 @@ export function createDaily({ home = os.homedir(), userName = 'the user', todos 
    *  counted or guessed: a note Ladoa didn't write a line for isn't there. → [titles], oldest first. */
   function notesOn(key) {
     try {
-      const s = settings(), text = vault.read(`${s.dailyFolder}/${String(key)}.md`) ?? '';
+      const s = settings(), rel = `${s.dailyFolder}/${String(key)}.md`, text = vault.read(rel) ?? '';
       const out = [];
+      if (!text) { try { closeSync(openSync(path.join(s.vault, rel), 'r')); } catch (e) { if (e.code !== 'ENOENT') out.unread = true; } } // BROKEN M75
       for (const m of text.matchAll(/^- \d{2}:\d{2} Note: \[\[([^\]]+)\]\]/gm)) { const t = oneLine(m[1]); if (t && !out.includes(t)) out.push(t); }
       return out;
     } catch { return []; }

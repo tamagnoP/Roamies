@@ -127,14 +127,14 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
 
   /** Walks the folders, never following a link, skipping SKIPPED_FOLDERS and what may not be read. visit(file, real
    *  path, stat) → true to stop. At most limits.fileSearchFiles files. → whether it stopped at the cap. */
-  function walk(dirs, s, visit) {
+  function walk(dirs, s, visit, unread = []) { // unread: gets the folders that couldn't be read (BROKEN M75)
     let seen = 0;
     const most = s.limits.fileSearchFiles, done = new Set();
     const go = (dir, depth) => {
       if (depth > 30 || done.has(dir)) return false;
       done.add(dir);
       let entries;
-      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return false; }
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { unread.push(dir); return false; }
       entries.sort((a, b) => a.name.localeCompare(b.name));
       for (const e of entries) {
         const f = path.join(dir, e.name);
@@ -143,7 +143,7 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
         if (!e.isFile()) continue;
         if (++seen > most) return true;
         if (refusal(f, s)) continue;
-        let st; try { st = fs.lstatSync(f); } catch { continue; }
+        let st; try { st = fs.lstatSync(f); } catch (e) { if (e.code !== 'ENOENT' && !unread.includes(dir)) unread.push(dir); continue; }
         if (visit(f, st)) return true;
       }
       return false;
@@ -152,6 +152,12 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
     for (const d of dirs) if (checkRead(d, realHome(), { recursive: true }).level !== 'block' && go(d, 0)) return true;
     return false;
   }
+  /** What a search couldn't read, as its last line: '' when all of it was. */
+  const unreadLine = (dirs, shut = []) => {
+    const say = (xs, one, many) => (xs.length ? `${xs.length} ${xs.length === 1 ? one : many} couldn't be read, so ${xs.length === 1 ? 'it wasn\'t' : 'they weren\'t'} searched: ${xs.slice(0, 3).map((x) => tilde(x, home)).join(', ')}${xs.length > 3 ? ` and ${xs.length - 3} more` : ''}.` : '');
+    const t = [say(dirs, 'folder', 'folders'), say(shut, 'file', 'files')].filter(Boolean).join(' ');
+    return t ? `\n(${t})` : '';
+  };
   /** The folder a tool works in: the one given (checked), else the current project. → real path. */
   function folder(dir, s) {
     const at = dir ? given(dir, s) : s.project, old = oldPathLine(at, home), r = real(at);
@@ -280,11 +286,11 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
         const want = String(name ?? '').trim().toLowerCase();
         if (!want) throw new Error('Find which file? Give part of its name.');
         const glob = /[*?]/.test(want) ? new RegExp(`^${want.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`) : null;
-        const dirs = dir ? [folder(dir, s)] : roots(s), most = s.limits.fileMatches, hits = [];
-        const capped = walk(dirs, s, (f) => { const n = path.basename(f); if (glob ? glob.test(n.toLowerCase()) : nameHas(n, want)) hits.push(f); return hits.length > most; });
+        const dirs = dir ? [folder(dir, s)] : roots(s), most = s.limits.fileMatches, hits = [], unread = [];
+        const capped = walk(dirs, s, (f) => { const n = path.basename(f); if (glob ? glob.test(n.toLowerCase()) : nameHas(n, want)) hits.push(f); return hits.length > most; }, unread);
         log('file_tool', { tool: 'find_files', found: Math.min(hits.length, most) });
-        if (!hits.length) return `No file with "${name}" in its name${dir ? ` in ${tilde(dirs[0], home)}` : ` in ${userName}'s project folders`}${capped ? ` (I stopped after ${s.limits.fileSearchFiles} files: limits.fileSearchFiles)` : ''}.`;
-        return `${hits.slice(0, most).map((h) => tilde(h, home)).join('\n')}${hits.length > most ? `\n…and more: say which folder.` : ''}${capped && hits.length <= most ? `\n(I stopped after ${s.limits.fileSearchFiles} files: limits.fileSearchFiles.)` : ''}`;
+        if (!hits.length) return `No file with "${name}" in its name${dir ? ` in ${tilde(dirs[0], home)}` : ` in ${userName}'s project folders`}${capped ? ` (I stopped after ${s.limits.fileSearchFiles} files: limits.fileSearchFiles)` : ''}.${unreadLine(unread)}`;
+        return `${hits.slice(0, most).map((h) => tilde(h, home)).join('\n')}${hits.length > most ? `\n…and more: say which folder.` : ''}${capped && hits.length <= most ? `\n(I stopped after ${s.limits.fileSearchFiles} files: limits.fileSearchFiles.)` : ''}${unreadLine(unread)}`;
       },
     },
     {
@@ -296,17 +302,17 @@ export function createFiles({ home = os.homedir(), userName = 'the user', heard 
         const want = String(text ?? '').trim().toLowerCase();
         if (want.length < 2) throw new Error('Search for what? Give at least two characters.');
         room(st, s);
-        const r = folder(dir, s), most = s.limits.fileMatches, found = [];
+        const r = folder(dir, s), most = s.limits.fileMatches, found = [], unread = [], shut = [];
         const capped = walk([r], s, (f, lst) => {
           if (lst.size > s.limits.fileSearchBytes || lst.nlink > 1) return false;
           let body;
-          try { const { fd } = openChecked(f, s); try { body = fs.readFileSync(fd, 'utf8'); } finally { fs.closeSync(fd); } } catch { return false; }
+          try { const { fd } = openChecked(f, s); try { body = fs.readFileSync(fd, 'utf8'); } finally { fs.closeSync(fd); } } catch (e) { if (e.code) shut.push(f); return false; }
           const lines = body.split('\n');
           for (let i = 0; i < lines.length; i++) if (lines[i].toLowerCase().includes(want)) { found.push({ f, n: i + 1, line: lines[i].trim().slice(0, 200) }); if (found.length >= most) return true; }
           return false;
-        });
+        }, unread);
         const files = [...new Set(found.map((x) => x.f))];
-        if (!found.length) { log('file_tool', { tool: 'search_files', files: 0 }); return `No file in ${tilde(r, home)} has "${text}"${capped ? ` (I stopped after ${s.limits.fileSearchFiles} files: limits.fileSearchFiles)` : ''}.`; }
+        if (!found.length) { log('file_tool', { tool: 'search_files', files: 0 }); return `No file in ${tilde(r, home)} has "${text}"${capped ? ` (I stopped after ${s.limits.fileSearchFiles} files: limits.fileSearchFiles)` : ''}.${unreadLine(unread, shut)}`; }
         let ok = new Set(files);
         if (s.fileContents !== 'free') {
           const named = files.filter((f) => namedIn(words, path.basename(f))), rest = files.filter((f) => !named.includes(f) && !st.declined.has(f));

@@ -64,20 +64,23 @@ const PLAN_MAX = 6;
  *  hand-offs), newTime, waiting, kept } → the morning briefing, a few short sentences. */
 export function morningText(f, seed) {
   const t = f.todos ?? {}, out = [pick(MORNING.hello, seed, 0)];
-  if (!t.open) out.push(pick(MORNING.clear, seed, 1));
+  if (f.listUnread) out.push('I couldn\'t read your to-do list, so I don\'t know what is open.'); // BROKEN M75
+  else if (!t.open) out.push(pick(MORNING.clear, seed, 1));
   else {
     const due = [t.today ? `${t.today} due today` : '', t.overdue ? `${t.overdue} overdue` : ''].filter(Boolean);
     out.push(pick(MORNING.open, seed, 1)(t.open, due.length ? `: ${and(due)}` : ', none due today'));
   }
   const plan = f.plan ?? [];
-  if (!plan.length) out.push(pick(MORNING.free, seed, 2));
+  if (f.planUnread) out.push('I couldn\'t read today\'s plan.');
+  else if (!plan.length) out.push(pick(MORNING.free, seed, 2));
   else {
     const items = plan.slice(0, PLAN_MAX).map((b) => `${b.private ? 'a private block' : `"${b.title}"`} at ${hm(b.start)}${b.kept ? ', not booked yet' : ''}`);
     out.push(pick(MORNING.plan, seed, 2)(and(plan.length > PLAN_MAX ? [...items, `${plan.length - PLAN_MAX} more`] : items)));
   }
   if (f.taken) out.push(`Super Productivity has ${n(f.taken, 'other stretch', 'other stretches')} taken by tasks of your own.`);
   const pi = f.pi ?? [];
-  if (pi.length) out.push(`Yesterday pi had ${n(pi.length, 'task')}: ${and(piParts(pi))}.`);
+  if (pi.unread) out.push('I couldn\'t read what pi was asked yesterday.');
+  else if (pi.length) out.push(`Yesterday pi had ${n(pi.length, 'task')}: ${and(piParts(pi))}.`);
   if (f.newTime) out.push(`${n(f.newTime, 'to-do')} ${f.newTime === 1 ? 'needs' : 'need'} a new time; I'll ask about ${f.newTime === 1 ? 'it' : 'each'} in a moment.`);
   if (f.waiting) out.push(`${cap(n(f.waiting, 'question'))} ${f.waiting === 1 ? 'is' : 'are'} still waiting for your answer.`);
   if (f.kept) out.push(`${cap(n(f.kept, 'block'))} ${f.kept === 1 ? 'waits' : 'wait'} for Super Productivity to open.`);
@@ -88,7 +91,7 @@ export function morningText(f, seed) {
  *  the app on their own, as before. */
 export function eveningText(f, seed) {
   const pi = f.pi ?? [];
-  return [pick(EVENING.hello, seed, 0), pi.length ? `Pi was asked for ${n(pi.length, 'thing')} today: ${and(piParts(pi))}.` : pick(EVENING.none, seed, 1)].join(' ');
+  return [pick(EVENING.hello, seed, 0), pi.unread ? 'I couldn\'t read what pi was asked today.' : pi.length ? `Pi was asked for ${n(pi.length, 'thing')} today: ${and(piParts(pi))}.` : pick(EVENING.none, seed, 1)].join(' ');
 }
 
 /** facts: { day (the key of the day it came from), decided: [], remember: [], items: [{ text, day }] (open, oldest
@@ -97,12 +100,13 @@ export function eveningText(f, seed) {
 export function carriedText(f, seed) {
   const decided = (f.decided ?? []).filter(Boolean), remember = (f.remember ?? []).filter(Boolean);
   const items = (f.items ?? []).filter((i) => i?.text), notes = (f.notes ?? []).filter(Boolean);
-  if (!decided.length && !remember.length && !items.length && !notes.length) return pick(CARRIED.nothing, seed, 0);
+  const shut = f.notes?.unread ? 'I couldn\'t read that day\'s note.' : ''; // BROKEN M75
+  if (!shut && !decided.length && !remember.length && !items.length && !notes.length) return pick(CARRIED.nothing, seed, 0);
   const out = [`${pick(CARRIED.hello, seed, 0)}${f.day ? `, ${dayLong(f.day)}` : ''}:`];
   const kept = [...decided, ...remember].map((x) => String(x).replace(/\s+/g, ' ').trim().replace(/\.$/, ''));
   if (kept.length) out.push(`${and(kept.map((k) => `${k}`))}.`);
   if (notes.length) out.push(`You wrote ${and(notes.map((n) => `"${n}"`))}.`);
-  if (!kept.length && !notes.length) out.push(NOTHING_KEPT);
+  if (shut) out.push(shut); else if (!kept.length && !notes.length) out.push(NOTHING_KEPT);
   if (!items.length) out.push(pick(CARRIED.none, seed, 1));
   else {
     const named = items.slice(0, OPEN_MOST).map((i) => `"${String(i.text).replace(/\s+/g, ' ').trim()}"${i.day ? ` (since ${dayLong(i.day)})` : ''}`);

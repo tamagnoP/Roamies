@@ -34,7 +34,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { FIRST, MOVE_WORDS, NEW_WORDS, SECOND, SECOND_WORDS, THAT_WORDS, byButton, whichButton } from './answers.mjs';
-import { NUDGE, SP, limitsFor, loadSettings, readState, writeState } from './pi.mjs';
+import { NUDGE, SP, limitsFor, loadSettings, readState, stateProblem, writeState } from './pi.mjs';
 import { withoutTokens } from './diagnostics.mjs'; // BROKEN M73
 import { ALREADY_IN, ALREADY_TAGGED, APP_READS, BOARDS_NOT_GIVEN, INBOX, NOT_BROUGHT, NOT_SAID_YES, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noSuchTask, noTaskLine, notLinked, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from './appread.mjs'; // round 4, E3: what is read of the app, by code; E6b: its tags and projects, written by code
 import { createOpener } from './openapp.mjs'; // round 4, E3 (guarantee 2): the app is opened to be read, and said
@@ -1165,7 +1165,8 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       execute: async ({ date }, ctx) => {
         const day = dayFrom(await dayAsked(date, { what: `"${String(date).trim()}"` }), now());
         if (!day) throw new Error(DATE_HOW);
-        const pre = await fresh('read the calendar');
+        const pre = await fresh('read the calendar'), why = stateProblem(settings().dir);
+        if (why) throw new Error(`What Ladoa keeps of the calendar couldn't be read (${why}), so I can't say what is on it.`); // BROKEN M75
         const list = await todos.all();
         const { mine, theirs } = dayBlocks(day, get(), list);
         if (!pre) keepSaid(ctx, dayLine(day, mine, theirs, Array.isArray(list) ? list : []));
@@ -1293,11 +1294,12 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     try { cal = get(); } catch { cal = blank(); }
     const n = now(), every = listNow(), all = seePrivate ? every : every.filter((t) => !t.private), open = all.filter((t) => t.status === 'open'), done = all.length - open.length;
     const count = (f) => open.filter((t) => DUE[f](t, n)).length;
+    const unread = todos.problem?.() ?? '', planUnread = stateProblem(settings().dir); // BROKEN M75
     const plan = todayPlan(cal, every); // a private block stays in the plan, its title hidden (redact)
     const taken = lastOk ? dayBlocks(new Date(dayStart(n)), cal).theirs.length : 0;
     return [
-      `To-do list, in outline: ${open.length} open: ${count('today')} due today, ${count('week')} due this week, ${count('overdue')} overdue, ${count('none')} without a date.${done ? ` ${done} done today.` : ''}`,
-      plan.length ? `Planned for today: ${plan.map((b) => `${span(b)} ${quote(b.title)} [${b.todo}]${b.kept ? ' (slot kept, not booked yet)' : ''}`).join('; ')}.` : 'Nothing is planned for today.',
+      unread ? `The to-do list couldn't be read (${unread}): say that, never that it is empty.` : `To-do list, in outline: ${open.length} open: ${count('today')} due today, ${count('week')} due this week, ${count('overdue')} overdue, ${count('none')} without a date.${done ? ` ${done} done today.` : ''}`,
+      plan.length ? `Planned for today: ${plan.map((b) => `${span(b)} ${quote(b.title)} [${b.todo}]${b.kept ? ' (slot kept, not booked yet)' : ''}`).join('; ')}.` : planUnread ? `Today's plan couldn't be read (${planUnread}): say that, never that nothing is planned.` : 'Nothing is planned for today.',
       ...(taken ? [`${taken} other stretch${taken === 1 ? '' : 'es'} of today ${taken === 1 ? 'is' : 'are'} taken in Super Productivity by tasks that aren't on the to-do list.`] : []),
       ...(droppedOpen().length ? [`${droppedOpen().length} to-do${droppedOpen().length === 1 ? ' was' : 's were'} dropped here but ${droppedOpen().length === 1 ? 'its task is' : 'their tasks are'} still open in Super Productivity (list_commitments with words finds ${droppedOpen().length === 1 ? 'it' : 'them'}).`] : []),
       'This outline is all you are given of the list: no other title is sent to you. When they ask what is open or how the list stands, say these numbers and today\'s plan first; the details are there if they ask. A to-do\'s title or id comes from list_commitments with a filter (due, words, quadrant), and only when they ask about those to-dos or name one. The app reminds them itself when a to-do comes due, in its own words, and tells you nothing of it: when they answer such a reminder without naming the to-do ("done", "push it an hour"), find it with list_commitments, due "overdue" or "today".',
@@ -1312,7 +1314,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     const count = (f) => open.filter((t) => DUE[f](t, n)).length;
     const priv = new Set(every.filter((t) => t.private).map((t) => t.id));
     const plan = todayPlan(cal, every).map((b) => ({ title: b.title, start: b.start, minutes: b.minutes, kept: b.kept, private: priv.has(b.todo) }));
-    return { todos: { open: open.length, today: count('today'), overdue: count('overdue') }, plan, taken: lastOk ? dayBlocks(new Date(dayStart(n)), cal).theirs.length : 0 };
+    return { ...(todos.problem?.() ? { listUnread: true } : {}), ...(stateProblem(settings().dir) ? { planUnread: true } : {}), todos: { open: open.length, today: count('today'), overdue: count('overdue') }, plan, taken: lastOk ? dayBlocks(new Date(dayStart(n)), cal).theirs.length : 0 };
   }
   /** For the morning briefing: the same outline, as a note for the model. */
   const dayNote = () => `\nTheir to-do list now:\n${outline()}\nSay it in a sentence or two.`;
@@ -1326,6 +1328,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     parameters: z.object({ due: z.string().optional(), words: z.string().max(200).optional(), quadrant: z.enum([...Object.keys(QUADRANT_ARGS), 'unsorted']).optional(), skip: z.number().int().min(0).max(10_000).optional() }),
     execute: async ({ due, words, quadrant: q, skip = 0 } = {}, ctx) => {
       const said = [];
+      if (todos.problem?.()) throw new Error(`The to-do list couldn't be read (${todos.problem()}), so I can't say what is on it.`); // BROKEN M75
       let picked = listNow().filter((t) => t.status === 'open');
       // Local-only build (feature 23): Claude never sees a private to-do (privacy.mjs); the local route does.
       const hidden = ctx?.seePrivate ? 0 : picked.filter((t) => t.private).length;

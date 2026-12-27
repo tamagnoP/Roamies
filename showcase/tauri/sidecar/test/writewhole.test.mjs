@@ -73,7 +73,7 @@ try {
 
   // 5. In the sources: no write of state.json or shapes.json in place.
   const pi = fs.readFileSync(path.join(SIDECAR, 'pi.mjs'), 'utf8');
-  assert.match(pi, /export const writeState = \(dir, state\) => \{ if \(!writesHeld\) writeWhole\(/);
+  assert.match(pi, /export const writeState = \(dir, state\) => \{\n  if \(writesHeld\) return;\n(?:  [^\n]*\n){2,3}  writeWhole\(/);
   assert.match(pi, /export const writeShapes = \(dir, data\) => \{ if \(!writesHeld\) writeWhole\(/);
   for (const name of fs.readdirSync(SIDECAR).filter((n) => n.endsWith('.mjs'))) {
     const t = fs.readFileSync(path.join(SIDECAR, name), 'utf8');

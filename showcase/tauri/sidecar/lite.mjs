@@ -80,7 +80,8 @@ export function liteState({ name, now = Date.now(), facts = null }) {
   const d = new Date(now);
   const when = `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const parts = [`Now: ${when}.`];
-  if (facts) {
+  if (facts?.unread) parts.push(`The to-do list couldn't be read (${facts.unread}): say that, never that it is empty.`); // BROKEN M75
+  else if (facts) {
     parts.push(`To-dos: ${facts.open} open, ${facts.today} due today, ${facts.week} this week, ${facts.overdue} overdue, ${facts.none} without a date.`);
     const hm = (ms) => { const x = new Date(ms); return `${pad(x.getHours())}:${pad(x.getMinutes())}`; };
     parts.push(facts.plan?.length ? `Today's blocks: ${facts.plan.map((b) => `"${b.title}" ${hm(b.start)} to ${hm(b.start + b.minutes * 60_000)}`).join('; ')}.` : 'Nothing is on the calendar today.');

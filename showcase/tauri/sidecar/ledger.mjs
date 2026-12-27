@@ -132,7 +132,9 @@ export function createLedger({ file, keepDays = () => 90, now = () => Date.now()
     lines() {
       try { return rowsOf(fs.readFileSync(file, 'utf8')); } catch { return []; }
     },
-    left() { return leftLine(this.lines(), now()); },
+    /** Why the file can't be read, or '' (BROKEN M75): one that isn't there holds nothing yet. */
+    problem() { try { fs.closeSync(fs.openSync(file, 'r')); return ''; } catch (e) { return e.code === 'ENOENT' ? '' : String(e.code ?? e.message); } },
+    left() { const why = this.problem(); return why ? `I can't say what left the Mac today: the record of it couldn't be read (${why}).` : leftLine(this.lines(), now()); },
     /** Lines older than keepDays go, rewritten atomically. */
     prune() {
       try {
