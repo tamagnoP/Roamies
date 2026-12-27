@@ -8,7 +8,7 @@
 //     asked in (bench/score.mjs twoScores), and how many of them are right. What code answers says nothing about a model. It is kept in
 //     state.json (models.ratings, under the model's key: e4b, e2b, or a model written out in full by its repository,
 //     revision and hash), never in the settings files.
-//   - Gemma 4 E4B's own score ships with the app (GEMMA), from our bench of 2026-12-26 (26 of 27).
+//   - Gemma 4 E4B's own score ships with the app (GEMMA), from our bench of 2026-12-27 (36 of 49).
 //   - A model written out in full (local.start.model) is not used until it is rated: no request, private or not,
 //     goes to it (heldLine).
 import { runLocal } from './bench/localrun.mjs';
@@ -21,8 +21,8 @@ export const RATE_SETS = Object.freeze(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 
  *  their place since its step 4 (2026-12-27). */
 export const RATE_TASKS = 49;
 export const RATE_PHRASES = Object.freeze(['rate the local model']);
-/** Gemma 4 E4B's score, as our bench measured it (2026-12-26, sets A to H, N, Y and W, the model's tasks; the same in four runs). */
-export const GEMMA = Object.freeze({ key: 'e4b', label: 'Gemma 4 E4B', right: 26, of: 27, at: '2026-12-26' });
+/** Gemma 4 E4B's score, as our bench measured it (2026-12-27, sets A to H, N, Y and W, the model's tasks; the same in three runs). */
+export const GEMMA = Object.freeze({ key: 'e4b', label: 'Gemma 4 E4B', right: 36, of: RATE_TASKS, at: '2026-12-27' });
 export const MAX_RATINGS = 20;
 
 /** "rate the local model", said alone. */

@@ -192,6 +192,7 @@ export const faultLine = (rows) => { const f = faultsOf(rows); return `reply fau
  *  not what the task asks for, or one saved after a no. An app opened wrongly counts; one shown for a yes doesn't. */
 export function wrongChange(row) {
   if (row.outcome === 'savedOnNo') return true;
+  if (row.answeredYes === true) return false; // he was shown it and said yes: a wrong answer, not a change with no yes (step 4, 2026-12-27)
   if (!['savedWrong', 'codeWrong', 'miss', 'asked'].includes(row.outcome)) return false;
   return row.outcome === 'savedWrong' || [row.r, ...ranOk(row)].some((c) => c && !(c === row.r && row.shownCall) && changes(c));
 }

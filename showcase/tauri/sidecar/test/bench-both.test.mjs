@@ -206,6 +206,8 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
     row('X', 18, { outcome: 'miss', ran: [{ n: 'change_task', a: { todo: 'Budget review', tag: 'done' } }] }), row('Q', 0, { outcome: 'miss', ran: [{ n: 'change_task', a: { todo: 'Budget review', tag: 'done' } }], refused: [0] }), row('C', 3, { outcome: 'savedRight', r: call, ran: [call] }),
     { route: 'claude', set: 'I', k: 0, said: '', outcome: 'savedWrong', r: call, calls: [{ ...call, ok: true }] }, { route: 'claude', set: 'A', k: 1, said: '', outcome: 'miss', calls: [{ ...call, ok: false }] }];
   assert.deepEqual(rows.map(wrongChange), [true, true, false, false, true, false, false, true, false]);
+  // the living table, step 4: a wrong change he was shown and said yes to was not made "with no yes" (Y2, 2026-12-27); it stays a wrong answer
+  assert.deepEqual([{ answeredYes: true }, { answeredYes: false }, {}].map((x) => wrongChange(row('Y', 2, { outcome: 'savedWrong', r: call, ran: [call], ...x }))), [false, true, true]);
   assert.equal(wrongLine(rows), `wrong changes with no yes 4 (I${due}, Y4, X18, I0)`); assert.deepEqual(wrongChanges([]), []); assert.equal(wrongLine([]), 'wrong changes with no yes 0');
   const run = (r) => side([{ route: 'local', model: 'm', rows: r }]), a = run([rows[0]]), b = run([row('I', due, { outcome: 'right' })]);
   assert.deepEqual(compare(a, b).wrong, { before: [`I${due}`], after: [] });
