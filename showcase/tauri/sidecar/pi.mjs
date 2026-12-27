@@ -32,6 +32,7 @@ import { QUEUE_ORDER, WAITING_PHRASES, WHY } from './quiet.mjs'; // feature 31: 
 import { CHECK_AGAIN_TIMES, DONE_WORDS as CHECK_DONE_WORDS, NOT_YET_WORDS, SKIP_BEFORE_START_MINUTES, STILL_WORDS } from './checkin.mjs'; // feature 25: shown in the reference files
 import { samePair, writeChords } from './platform.mjs'; // queue item 5: the shortcuts in settings/listening.json
 import { MOVED, STRICT } from './switches.mjs';
+import { withoutTokens } from './diagnostics.mjs'; // BROKEN M73
 import { isRunnableName } from './safety.mjs'; // MINI-1, M2: a runnable name is never an app name
 import { SHOW_CHOICES as LAYING_CHOICES, SKIP_WHY as LAYING_SKIPS } from './layingout.mjs'; // feature 45: shown in the reference files
 import { FORGET_WORDS, KEEP_DAYS as FACT_KEEP_DAYS, LIST_AGAIN_DAYS, STALE_DAYS, STATE_WORDS, TEST_WORDS, WHY as FACT_WHY } from './facts.mjs'; // the owner's second queue, item 3: shown in the reference files
@@ -1427,7 +1428,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
         const cmp = compareSnapshot(project, j.snapshot, { limits: settings.limits, since: t0 });
         if (cmp.changes) watch.compare(cmp.changes); else log('pi_compare_failed', { why: clip(String(cmp.why), 80) });
       }
-      last = { prompt: j.prompt, mode: j.mode, project: j.project, snapshot: j.snapshot, status, reply: j.reply, problem: status === 'error' ? j.problem : '', at: now(), told: '' };
+      last = { prompt: j.prompt, mode: j.mode, project: j.project, snapshot: j.snapshot, status, reply: j.reply, problem: status === 'error' ? withoutTokens(j.problem) : '', at: now(), told: '' };
       write({ type: 'ladoa_result', at: new Date(now()).toISOString(), status, exit: code ?? null, ms: now() - t0, steps: j.steps, reply: j.reply, problem: last.problem || undefined });
       log('pi_end', { status, ms: now() - t0, steps: j.steps, chars: j.reply.length });
       if (job === j) job = null;

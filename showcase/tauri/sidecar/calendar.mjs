@@ -35,6 +35,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { FIRST, MOVE_WORDS, NEW_WORDS, SECOND, SECOND_WORDS, THAT_WORDS, byButton, whichButton } from './answers.mjs';
 import { NUDGE, SP, limitsFor, loadSettings, readState, writeState } from './pi.mjs';
+import { withoutTokens } from './diagnostics.mjs'; // BROKEN M73
 import { ALREADY_IN, ALREADY_TAGGED, APP_READS, BOARDS_NOT_GIVEN, INBOX, NOT_BROUGHT, NOT_SAID_YES, NOT_TAGGED, addedLine, appLine, exactName, inboxOf, matrixOf, noSuchName, noSuchTask, noTaskLine, notLinked, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from './appread.mjs'; // round 4, E3: what is read of the app, by code; E6b: its tags and projects, written by code
 import { createOpener } from './openapp.mjs'; // round 4, E3 (guarantee 2): the app is opened to be read, and said
 import { dayWords } from './when.mjs';
@@ -68,7 +69,7 @@ const stamp = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v :
 const minutes = (ms) => (typeof ms === 'number' && ms > 0 ? Math.round(ms / 60_000) : 0);
 const quote = (t) => `"${t}"`;
 /** Text from the app or from an error, made safe to show: short, and with nothing in it that could be the token. */
-const scrub = (t) => String(t ?? '').replace(/[A-Za-z0-9]{32,}/g, '[…]').replace(/\s+/g, ' ').trim().slice(0, 200);
+const scrub = (t) => withoutTokens(String(t ?? '')).replace(/[A-Za-z0-9]{32,}/g, '[…]').replace(/\s+/g, ' ').trim().slice(0, 200);
 const pad = (n) => String(n).padStart(2, '0');
 const hm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const span = (b) => `${hm(b.start)} to ${hm(b.start + b.minutes * 60_000)}`;
