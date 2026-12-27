@@ -17,7 +17,7 @@ Run on `5e5b48d`, with stand-ins and made-up files. **None held whole; two held 
 | 7 | "Could not reach it" is never shown as "empty" | **held** for Super Productivity; failed for files | "The vault has no notes yet.", "Nothing went to the provider today." and six more, for files that were there and couldn't be read |
 
 **The one that matters most is git in check 2.** pi may write in the project, `.git` included. An edit hand-off could have left a program there that ran,
-with your rights, at the next one. I found no sign that it happened, and I didn't look in your projects.
+with your rights, at the next one. I didn't look in your projects, so I can't say whether that ever happened.
 
 ## What each does now
 
