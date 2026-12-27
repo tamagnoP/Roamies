@@ -19,7 +19,7 @@
 // so links added by hand count too. Which page is which to-do's is kept in state.json ("taskPages"). Two to-dos with
 // one title get "Title (2)"; a new title adds a line, since nothing is renamed in the vault.
 import { HEADER_BYTES, byLadoa, cleanAbout, cleanKind, cleanTags, firstLine, headerMatch, headerText, linksIn, splitHeader, withLinks } from './header.mjs'; // round 4, E4: the header on every note
-import { privateFile } from './privacy.mjs'; // feature 23: the private mark on notes
+import { markOf, privateFile } from './privacy.mjs'; // feature 23: the private mark on notes
 import { FILLER_WORDS, firstButton, only, unfilled } from './answers.mjs'; // feature 14: the words that save a note's edit
 import { namedIn } from './files.mjs'; // feature 14: a note named in his words
 import fs from 'node:fs';
@@ -438,6 +438,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
         if (there) {
           if (!append) throw new Error(`A note called "${there.title}" already exists. Add to it with append true, or pick another title.`);
           // Feature 23: private text goes only into a private note; Claude never adds to one.
+          if (privateNow() && markOf(there.file) === 'unknown') throw new Error(`I can't tell whether "${there.title}" is private, because its header can't be read to its end. Nothing was added: in private mode, save this as a new note.`); // BROKEN M65
           if (privateNow() && !privateFile(there.file)) throw new Error(`"${there.title}" isn't private: in private mode, save this as a new note.`);
           if (!privateNow() && !ctx?.seePrivate && privateFile(there.file)) throw new Error(`A note called "${there.title}" already exists and can't be added to from here. Pick another title.`);
           const page = todoId ? pages.make(todoId) : null;

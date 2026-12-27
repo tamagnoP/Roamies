@@ -29,10 +29,40 @@ export const PRIVATE_WORD = '[private]';
 export const argLengths = (args) => Object.fromEntries(Object.entries(args && typeof args === 'object' ? args : {}).map(([k, v]) => [k, typeof v === 'string' ? v.length : (JSON.stringify(v) ?? '').length]));
 /** A tool's result (or error), for the activity log: its length only. */
 export const resultLength = (r) => (typeof r === 'string' ? r : (JSON.stringify(r ?? '') ?? '')).length;
-/** Whether a note's text marks it private (its front matter has `private: true`). */
-export const privateNote = (text) => /^---\r?\n(?:[^\n]*\r?\n)*?private:\s*true\s*\r?\n(?:[^\n]*\r?\n)*?---/.test(String(text ?? ''));
-/** Whether a note file is private. */
-export function privateFile(file) { try { const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(2048); const n = fs.readSync(fd, b, 0, 2048, 0); fs.closeSync(fd); return privateNote(b.subarray(0, n).toString('utf8')); } catch { return false; } }
+const MARKED = /^private:\s*(["']?)(?:true|yes)\1\s*$/i; // `private: true`, as Ladoa writes it; True, yes, and either in quotes too (the owner, 2026-12-27)
+/** The private mark in a note's front matter (BROKEN M65): 'private', 'open', or 'unknown' when the header doesn't end within
+ *  the text. whole: the text is the whole file (its last line counts too). Only the header is looked at, never the body. */
+function markIn(text, whole) {
+  const lines = String(text ?? '').replace(/^\uFEFF/, '').split('\n');
+  if (!whole) lines.pop(); // it may be cut
+  if (!lines.length) return 'unknown';
+  if (!/^---\s*$/.test(lines[0])) return 'open';
+  let mark = 'open';
+  for (const line of lines.slice(1)) {
+    if (/^---\s*$/.test(line)) return mark;
+    if (MARKED.test(line)) mark = 'private';
+  }
+  return mark === 'private' ? mark : 'unknown';
+}
+/** Whether a note's text marks it private (its front matter has `private: true`), or its header never ends. */
+export const privateNote = (text) => markIn(text, true) !== 'open';
+export const HEADER_MOST = 1 << 20; // of a note's file, the most read to find its header's end
+/** A note file's mark: 'private', 'open', or 'unknown' when it can't be read or its header doesn't end within HEADER_MOST. */
+export function markOf(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    for (let most = 4096; ; most *= 16) {
+      const b = Buffer.alloc(Math.min(most, HEADER_MOST, size)), n = fs.readSync(fd, b, 0, b.length, 0);
+      if (n < b.length) return 'unknown';
+      const mark = markIn(b.toString('utf8'), n === size);
+      if (mark !== 'unknown' || n === size || n >= HEADER_MOST) return mark;
+    }
+  } catch { return 'unknown'; } finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch { /* read already */ } } }
+}
+/** Whether a note file counts as private: marked, or not known (the owner, 2026-12-27). */
+export const privateFile = (file) => markOf(file) !== 'open';
 
 const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Text for Claude with every private title in it replaced by PRIVATE_WORD (any case, whole words; titles under 3
@@ -81,4 +111,4 @@ export const liftQuestion = (title) => `Lift the private mark from "${title}"? C
 export const LIFT_NONE = 'No private to-do or note has that title. Nothing was changed.';
 
 /** The note's text with its private mark lifted (`private: true` becomes `private: false` in the front matter). */
-export const unmarkNote = (text) => String(text).replace(/^(---\r?\n(?:[^\n]*\r?\n)*?)private:\s*true(\s*\r?\n)/, '$1private: false$2');
+export const unmarkNote = (text) => String(text).replace(/^(---\r?\n(?:[^\n]*\r?\n)*?)private:\s*(?:(["']?)(?:true|yes)\2)(\s*\r?\n)/i, '$1private: false$3');
