@@ -20,7 +20,8 @@
 // question (pieces.mjs, when the code has it; before the model on both routes) by voice, the model's question or the
 // local route's code check after the model as his next request (the local route with that exchange as its history, as
 // the app's keeps its own). Each row counts the requests the task took (requests).
-// TASKS=H9,B1: only these tasks (a set's letter and the task's place in it, from 0); bench/rounds.mjs.
+// TASKS=H9,B1: only these tasks (a set's letter and the task's place in it, from 0); bench/rounds.mjs. TASKS=I0-14: from one to
+//   another, both included (bench/venice-all.sh, 2026-12-27).
 //   Round 4, E2: on every route. On Claude's route one task per run is how a task is measured on its own: the home,
 //   the to-dos and the calendar are fresh for each run, so an earlier task's change can't decide a later one.
 // uses it with WARM=0 (no warm-up) to compare variants.
@@ -110,7 +111,7 @@ if (process.env.LOG) {
   const fd = fs.openSync(process.env.LOG, 'a');
   process.stdout.write = (chunk, enc, cb) => { fs.writeSync(fd, typeof chunk === 'string' ? chunk : Buffer.from(chunk)); (typeof enc === 'function' ? enc : cb)?.(); return true; };
 }
-const TASKS = new Set((process.env.TASKS || '').split(',').map((s) => s.trim()).filter(Boolean));
+const TASKS = new Set((process.env.TASKS || '').split(',').map((s) => s.trim()).filter(Boolean).flatMap((s) => { const m = /^([A-Za-z])(\d+)-(\d+)$/.exec(s); return m && +m[2] <= +m[3] ? Array.from({ length: +m[3] - +m[2] + 1 }, (_, i) => `${m[1]}${+m[2] + i}`) : [s]; }));
 const NAMES = TASKS.size ? [...new Set([...TASKS].map((t) => t[0]))] : (process.env.SETS || 'A,B,C,D,E,F,G,H').split(',').map((s) => s.trim()).filter(Boolean);
 for (const t of TASKS) if (!/^[A-Za-z]\d+$/.test(t) || !SETS[t[0]]?.[Number(t.slice(1))]) throw new Error(`no task ${t}`);
 for (const n of NAMES) if (!SETS[n]) throw new Error(`no set ${n}`);

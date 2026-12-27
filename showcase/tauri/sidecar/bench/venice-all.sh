@@ -10,7 +10,9 @@
 # its tasks need the drawing, matrix, note-edit, priority, sync and folder tools, which Venice is not given (the
 # owner's decision of 2026-12-10, ROADMAP.md). Each run is one group of sets and stops itself before 40 requests (a
 # "STOP before" line names the first task not run); before and after alternate group by group, so both see the same
-# hour. 19 runs a side, so at most 1,520 requests in all; far fewer in practice, as code answers many tasks.
+# hour. 22 runs a side, so at most 1,760 requests in all; far fewer in practice, as code answers many tasks.
+# The owner, 2026-12-27: sets I, X and Z take about 1.7 requests a task, so each runs in two halves; whole, they were cut at the cap
+# on 2026-12-26, and 20 tasks ran on one side only.
 # The key is read from the Keychain through the installed app's helper (secret-get venice), never printed or written;
 # the list of models is read once per run, then only POST /api/v1/chat/completions to api.venice.ai. Each commit is
 # taken into a temporary folder, removed at the end. At the end: bench/compare.mjs, task by task. A before commit
@@ -33,7 +35,7 @@ if [ -z "$BEFORE" ] || [ -z "$AFTER" ]; then echo "usage: bash $0 <before commit
 B=$(git -C "$REPO" rev-parse --short "$BEFORE^{commit}") || exit 2
 A=$(git -C "$REPO" rev-parse --short "$AFTER^{commit}") || exit 2
 OUT="${OUT:-$HOME/Documents/roamies-reports/venice-bench/$(date +%Y%m%d-%H%M)-$B-$A}"
-GROUPS_=(U V A,B C,D E,F G H M N Y W L I X Z a b,c d,e f,g,h)
+GROUPS_=(U V A,B C,D E,F G H M N Y W L I0-14 I15-28 X0-13 X14-27 Z0-13 Z14-27 a,h b,c d,e f,g)
 TB=$(mktemp -d); TA=$(mktemp -d)
 trap 'rm -rf "$TB" "$TA"' EXIT
 for pair in "$TB:$B" "$TA:$A"; do
@@ -72,7 +74,8 @@ for S in "${GROUPS_[@]}"; do
     T=$TB; [ $side = after ] && T=$TA
     L="$OUT/$side/run-${S//,/}.log"
     : > "$L"
-    (cd "$T/showcase/tauri/sidecar" && ROUTE=venice MODEL=qwen-4-35b-a3b THINK=low MAX=40 SETS=$S OUT="$OUT/$side" LOG="$L" node bench/both.mjs 2>>"$L")
+    WHAT=SETS; [[ "$S" =~ [0-9] ]] && WHAT=TASKS # part of a set ("I0-14")
+    (cd "$T/showcase/tauri/sidecar" && ROUTE=venice MODEL=qwen-4-35b-a3b THINK=low MAX=40 OUT="$OUT/$side" LOG="$L" env "$WHAT=$S" node bench/both.mjs 2>>"$L")
     echo "$side $S: exit $?"
     grep -hE '^(SET|TOTAL|STOP)|Error' "$L" | cut -c1-300 | sed 's/^/  /'
     if grep -q '^STOP at' "$L"; then echo "Stopped: a request failed on the key. Nothing more is run."; exit 2; fi
