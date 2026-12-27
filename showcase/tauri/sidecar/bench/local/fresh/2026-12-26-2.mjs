@@ -8,7 +8,8 @@
 // Committed with their hash (test/bench-both.test.mjs) before the entries were built. THEIR FIRST RUN IS THE NUMBER THAT COUNTS.
 // Once one is used to change code it is spent: it moves into the entry's examples or traps, and a new one is written.
 // SPENT (the owner, 2026-12-27): c0, c1, e1 and g1, which became tests of BROKEN M60 and M61. Set h (2026-12-27.mjs) has others for
-// them. Nothing below is changed.
+// them. And e3, which became a test of BROKEN M62, and f0 and f2, of M32's two wordings: others are still to be written. Nothing
+// below is changed.
 // Never change a sentence, its world or what should happen because of what a run shows.
 //
 // WORLD: the to-dos the sentences name, with their blocks. day: of November 2026 (today is Wednesday the 25th, 14:05); no day: on

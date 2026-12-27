@@ -637,3 +637,16 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **What went wrong:** the tests of the learned shapes taught with "Put … on my calendar" and "Block … for …". Once code took those, they taught
   nothing. I corrected the run test and missed the unit test, which cost a full `npm test`.
 - **Do differently:** when an entry is built, search all tests for its wording, `*.test.mjs` and `*-run.test.mjs`, and change every place at once.
+
+## A reader tested with less than the routes give it (BROKEN M60, the living table, step 4, 2026-12-27)
+
+- **What went wrong:** the tests of "an hour after a comma" passed, and the app still didn't read it. Every route gives the to-do's name with the
+  sentence, and taking the name out threw the commas away. A sentence of the first run showed it, and was spent on it.
+- **Do differently:** test a reader through the call the routes make, with everything they pass, and at least once through the whole route.
+
+## The local model's answer can depend on the sentences before it (the living table, step 4, 2026-12-27)
+
+- **What went wrong:** a sentence that had been right became wrong, and it looked like the new code's doing. The request was the same byte for byte: only
+  the sets run before it had changed, and with them what the model server had kept.
+- **Do differently:** before blaming or crediting a change, compare the requests, then run the old and the new code with the same sentences in the
+  same order.

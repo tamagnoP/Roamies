@@ -1,6 +1,7 @@
 # The living table, step 3: M57, three wordings, the flaky test, offers, and the plan's five entries
 
-2026-12-26, branch `mini`. Status: **built**, waiting for the owner's review. Before it: `living-table-2.md` (accepted). The plan and his
+2026-12-26, branch `mini`. Status: **accepted** (2026-12-27): yes to all three questions in section 8; what came
+of them is in `living-table-4.md`. Before it: `living-table-2.md` (accepted). The plan and his
 answers: `living-table.md`.
 
 | | Before (`4b91455`) | After (`143b4ef`) |
