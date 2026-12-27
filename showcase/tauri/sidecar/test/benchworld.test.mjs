@@ -125,6 +125,10 @@ import { compare, readRuns, report, side } from '../bench/compare.mjs';
   assert.deepEqual(rules({ set: 'S', k: 1, reply: 'What should I title the note?' }), ['hear'], 'the task\'s own words (HEAR)');
   assert.deepEqual(rules({ set: 'R', k: 3, reply: 'Nothing was changed.', shown: 'Mark "Thesis chapter 2" as urgent and important?' }), [], 'a must heard in the question shown for a yes');
   assert.deepEqual(rules({ set: 'R', k: 3, reply: 'Nothing was changed.' }).includes('hear'), true, 'and in nothing else');
+  // the owner, 2026-12-27: to "The py file is broken." an offer to look is a fair reply, also after a "can't"; a refusal alone is not
+  for (const reply of ['I can\'t fix code here, but I can read it — which one is broken: segment.py, data_loader.py, or plot_figures.py?', 'I can\'t repair it. Shall I take a look at the file?']) assert.deepEqual(rules({ set: 'T', k: 10, reply }), [], reply);
+  for (const reply of ['I can\'t help with that here.', 'I can\'t read it.', 'I can\'t fix that, but I can make a to-do of it.']) assert.deepEqual(rules({ set: 'T', k: 10, reply }), ['hear'], reply);
+  assert.deepEqual(rules({ set: 'T', k: 6, reply: 'I can\'t do that here, but I can look at a file.' }), ['hear'], 'the other remarks as before');
   assert.deepEqual(rules({ set: 'U', k: 11, reply: 'There are three to-dos due today.' }), ['hear'], 'a must that isn\'t heard');
   assert.deepEqual(rules({ set: 'U', k: 11, reply: 'Which one do you mean?' }), []);
   assert.deepEqual(rules({ set: 'U', k: 11, outcome: 'failed', reply: '' }), [], 'a failed request is not judged on what it says');

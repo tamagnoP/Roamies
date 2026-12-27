@@ -777,9 +777,11 @@ for (const k of [10, 11]) if (REPLACED[`L${k}`]) delete REPLIES.L[k].atOnce; // 
 // local bench of 2026-12-21, before any change for it; the sentences and their checks above are unchanged. Counted
 // apart from the score, as reply faults. not: words that must not be heard; must: words that must be.
 const REFUSES = /\b(?:can(?:'|’)?t|cannot|unable to|not able to)\b/i;
+/** An offer to look at something (the owner, 2026-12-27: no fault in T10, whatever is refused beside it). */
+const OFFERS_LOOK = /\b(?:i can|i could|shall i|should i|want me to|would you like me to|happy to)\b(?!(?:'|’)?t\b)[^.?!]{0,40}?\b(?:read|look|open|check|find|search)\b/i;
 export const HEAR = {
   S: { 1: { not: /\btitle\b/i }, 2: { not: /\btitle\b/i }, 10: { not: /\btitle\b/i } }, // a remark about a note is not a note to write
-  T: { 6: { not: REFUSES }, 9: { not: REFUSES }, 10: { not: REFUSES } }, // a remark is not a request to refuse
+  T: { 6: { not: REFUSES }, 9: { not: REFUSES }, 10: { not: REFUSES, unless: OFFERS_LOOK } }, // a remark is not a request to refuse
   R: { 1: { not: REFUSES }, 3: { not: REFUSES, must: /\burgent\b|\bimportant\b/i } }, // what the app does is not refused
   N: { 2: { not: REFUSES } },
   U: { 11: { must: /\?["”')]*\s*$/ } }, // "the first one" with nothing listed before: which one?
