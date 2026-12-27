@@ -298,6 +298,15 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   // Claude's leg writes the same world into its stand-in app: every to-do of the set, a block where it has one
   assert.match(fs.readFileSync(new URL('../bench/both.mjs', import.meta.url), 'utf8'), /for \(const t of todosFor\(set\)\) \{ const b = p\.find\(\(x\) => x\.todo === t\.id\); sp\.add\(/);
 }
+// ---- the living table, step 4 (the owner, 2026-12-27): four fresh sentences and 34 for the bench tasks code took over, frozen before
+// anything else of the step was built
+{
+  const { createHash } = await import('node:crypto');
+  const f = await import('../bench/local/fresh/2026-12-27.mjs');
+  assert.deepEqual([f.SET, f.TASKS.length, f.REPLACES.length, new Set(f.REPLACES.map((t) => t.task)).size, new Set([...f.TASKS, ...f.REPLACES].map((t) => t.said)).size], ['h', 4, 34, 34, 38]);
+  assert.equal(createHash('sha256').update(JSON.stringify([f.SET, f.WORLD, f.TASKS, f.REPLACES])).digest('hex'), 'de4ac613980fc9e32df71b4bdfdf6838a04a9eee2bfb9e602d09487dad8a6f04', 'no sentence, to-do or expected change changed');
+  assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-27.mjs', import.meta.url), 'utf8'), /the chat had read step 3's report/, 'what the chat had seen is said beside them');
+}
 // ---- the checks judge what a call means, the same on both routes (2026-12-03), the sentences unchanged
 {
   const { createHash } = await import('node:crypto');
