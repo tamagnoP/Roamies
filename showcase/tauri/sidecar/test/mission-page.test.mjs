@@ -32,7 +32,8 @@ const document = {
   getElementById: (id) => ids.get(id), addEventListener: (t, f) => { (docListeners[t] ??= []).push(f); }, title: '',
 };
 const invoke = async (cmd, args) => { if (cmd === 'sidecar_send') sent.push(JSON.parse(JSON.stringify(args.msg))); else invoked.push(JSON.parse(JSON.stringify([cmd, args]))); }; // across the VM's realm: plain copies
-const ctx = { window: { __TAURI__: { core: { invoke } }, devicePixelRatio: 2 }, document, Node: Node_, navigator: {}, requestAnimationFrame: (f) => f(), console };
+let clock = 0; // each look at it is a second later: nothing here is pressed too soon (test/early-press.test.mjs has that)
+const ctx = { window: { __TAURI__: { core: { invoke } }, devicePixelRatio: 2 }, document, Node: Node_, navigator: {}, requestAnimationFrame: (f) => f(), performance: { now: () => (clock += 1000) }, console };
 ctx.window.document = document;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../../../mission/mission.js', import.meta.url), 'utf8'), ctx);

@@ -27,7 +27,7 @@ async function joined(extra = {}) {
       signal?.addEventListener('abort', () => { pending.delete(id); p.host({ kind: 'cancel_ask', id }); end(null); }, { once: true });
     });
   };
-  const answers = createAnswers({ ask, retext: (text) => p.host({ kind: 'ask_text', text }), more: (n) => p.host({ kind: 'ask_more', n }), ...extra });
+  const answers = createAnswers({ now: (() => { let t = 0; return () => (t += 1000); })(), ask, retext: (text) => p.host({ kind: 'ask_text', text }), more: (n) => p.host({ kind: 'ask_more', n }), ...extra });
   const settle = async () => {
     for (let i = 0; i < 5; i++) {
       await p.tick(0.5);

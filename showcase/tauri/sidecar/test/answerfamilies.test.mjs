@@ -6,7 +6,7 @@ import { createAnswers, okayAlone, spokenAnswer } from '../answers.mjs';
 
 function oneWay(text, how) {
   let o = 'open';
-  const a = createAnswers({ ask: () => new Promise(() => {}), question: () => ({ windowed: how === 'window', close() {}, unanswered() {}, again() { return true; } }) });
+  const a = createAnswers({ now: (() => { let t = 0; return () => (t += 1000); })(), ask: () => new Promise(() => {}), question: () => ({ windowed: how === 'window', close() {}, unanswered() {}, again() { return true; } }) });
   a.ask({ placeholder: 'Shall I?', choices: ['Yes', 'No'] }).then((x) => { o = x === 'yes' ? 'yes' : 'no'; }, () => { o = null; });
   if (how === 'typed') { if (!a.taken(text)) a.drop(); } else a.heard(text, { handsFree: how === 'window', alts: [] });
   return new Promise((r) => setImmediate(() => r(o === 'open' ? 'neither' : o ?? 'neither')));

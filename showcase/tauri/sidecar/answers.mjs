@@ -170,6 +170,9 @@ export class Unanswered extends Error {
     this.name = 'Unanswered';
   }
 }
+/** BROKEN M68 (the owner, 2026-12-27): words typed and sent within this of a question being shown were on their way before
+ *  he could read it: a new request, never its answer (the page does the same for clicks and keys, host.js). */
+export const EARLY_MS = 250;
 /** The one line after a request's question ran out of time (the owner, 2026-12-05). */
 export const NO_ANSWER = 'No answer, so nothing was changed.';
 /** What a question says aloud when it gives no wording of its own: its first line. */
@@ -204,7 +207,7 @@ export const heardShape = (text) => { const w = plain(text).split(' ').filter(Bo
  *     is shown and nothing spoken reaches one.
  *   standDown(): the questions still waiting are closed unanswered and kept (keep()); → how many were kept.
  */
-export function createAnswers({ ask, log = () => {}, question = null, retext = () => {}, heardChars = () => 80, limit = () => 120, more = () => {}, keep = () => false }) {
+export function createAnswers({ ask, log = () => {}, question = null, retext = () => {}, heardChars = () => 80, limit = () => 120, more = () => {}, keep = () => false, now = () => Date.now() }) {
   // question: flow.mjs's (says the question, opens the answer window, keeps it when unanswered). retext(text): the
   // open bubble's text, changed on screen. Without them it is the bubble as it was before feature 22. more(n): how
   // many questions wait behind the one on screen. keep(pending): flow.mjs's, for one closed at stand down unshown.
@@ -213,7 +216,7 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
   const top = () => (line[0]?.up && !line[0].other ? line[0] : null); // this file's question on screen
   let told = -1;
   const count = () => { const n = Math.max(0, line.length - 1); if (n !== told) { told = n; more(n); } };
-  function next() { const h = line[0]; if (h && !h.up && !covered) { h.up = true; h.show(); } count(); } // none is shown while he has the page
+  function next() { const h = line[0]; if (h && !h.up && !covered) { h.up = true; h.at = now(); h.show(); } count(); } // none is shown while he has the page
   function leave(x) { const i = line.indexOf(x); if (i < 0) return false; line.splice(i, 1); if (i === 0) next(); else count(); return true; }
   function join(x) { line.push(x); if (line.length === 1) next(); else count(); }
   function askSpoken(opts, signal) {
@@ -316,7 +319,7 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
      *  (it is settled); false otherwise, with nothing shown (the caller drops the question and the words go on). */
     taken(text) {
       const e = top();
-      if (!e) return false;
+      if (!e || now() - e.at < EARLY_MS) return false;
       const a = e.judge(text, false);
       if (!a) return false;
       e.settle(a[0], 'typed');

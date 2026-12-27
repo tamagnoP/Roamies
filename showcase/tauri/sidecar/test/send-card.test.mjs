@@ -101,7 +101,7 @@ R.sendCard.close();
   assert.match(pi, /const card = \{ canEdit: mode === 'edit', sandboxed: sandboxed === null \? null : !!sandboxed, where, prompt: body, followUp: !!followUp, notes: notes\.map\(String\), auto \};\n(?:\s*\/\/[^\n]*\n)*\s*let shown = [^\n]*\n\s*const drawn = [^\n]*\n\s*const clicked = ask\(\{ placeholder: `\$\{head\}\\n\\n\$\{body\}`, choices: buttons, send: card, \.\.\.\(editYes \? \{ onShown: \(\) => shown\(\) \} : \{\}\) \}, signals\)/, 'the same question and buttons, with its parts');
   assert.match(pi, /sandboxed: settings\.sandbox \? !!box : false, yesByVoice: settings\.editYesByVoice === true, listed, privateLine \}/, 'sandboxed: only when the sandbox was applied');
   assert.match(host, /const sendCard = choices && m\.send && typeof m\.send === 'object' && Ladoa\.sendCard \? m\.send : null;/);
-  assert.match(host, /\? Ladoa\.sendCard\.open\(sendCard, \{ labels: choices, onChoose: \(i\) => finishAsk\(pick\(i\)\), timer, near: near\(\) \}\)\n\s*: a\.prompt\(/, 'the same answers as the bubble\'s buttons');
+  assert.match(host, /\? Ladoa\.sendCard\.open\(sendCard, \{ labels: choices, onChoose: \(i\) => clicked\(pick\(i\)\), timer, near: near\(\) \}\)\n\s*: a\.prompt\(/, 'the same answers as the bubble\'s buttons');
   assert.match(host, /ask\.h\.placeholder\?\.\(m\.text, m\.heard\)/);
   assert.match(fs.readFileSync(new URL('../../../desktop.html', import.meta.url), 'utf8'), /<script src="ladoa\/agent-panel\.js"><\/script>\n<script src="ladoa\/send-card\.js"><\/script>/);
   const core = fs.readFileSync(new URL('../../../ladoa/core.js', import.meta.url), 'utf8');
