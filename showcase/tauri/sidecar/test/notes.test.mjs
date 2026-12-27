@@ -165,6 +165,9 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   fs.writeFileSync(path.join(vault, 'Secret plan.md'), '---\nprivate: true\n---\n\nSee [[Tasks/Send slides]].\n');
   assert.equal(n3.linkedNotes('c1').length, 3, 'a private note is left out'); assert.equal(n3.linkedNotes('c1', { seePrivate: true }).length, 4);
   fs.rmSync(path.join(vault, 'Secret plan.md'));
+  fs.writeFileSync(path.join(vault, 'Secret plan.md'), `---\nabout: ${'x'.repeat(3000)}\nprivate: true\n---\n\nSee [[Tasks/Send slides]].\n`); // BROKEN M65: the mark past the first 2,048 bytes
+  assert.doesNotMatch(await t3('notes_for').execute({ task: 'c1' }), /Secret plan/); assert.match(await t3('notes_for').execute({ task: 'c1' }, { seePrivate: true }), /Secret plan/);
+  fs.rmSync(path.join(vault, 'Secret plan.md'));
   assert.deepEqual(n3.linkedNotes('c9'), [], 'no page: none');
   // A page deleted by hand is made again at the next link, named for the title it has now.
   fs.rmSync(path.join(vault, 'Tasks', 'Send slides.md'));
@@ -229,6 +232,9 @@ assert.deepEqual(told, ['Told once', 'Told once'], 'made and added to; a refused
   // a private one is there only for a route that may see it
   fs.writeFileSync(path.join(vault, 'Notes', 'Quiet.md'), '---\ncreated: 2026-11-30 10:00\nabout: quiet\nprivate: true\n---\nHush.\n');
   assert.equal(n.there('Quiet'), null); assert.deepEqual(n.there('Quiet', { seePrivate: true }), { title: 'Quiet' });
+  // BROKEN M65: a title on another route, with the mark past the first 2,048 bytes
+  fs.writeFileSync(path.join(vault, 'Notes', 'Quiet and long.md'), `---\ncreated: 2026-11-30 10:00\nabout: quiet\nlinks: ["[[${'x'.repeat(3000)}]]"]\nprivate: true\n---\nHush.\n`);
+  assert.equal(n.there('Quiet and long'), null); fs.rmSync(path.join(vault, 'Notes', 'Quiet and long.md'));
   for (const f of ['Quiet.md', 'Fresh paint.md']) fs.rmSync(path.join(vault, 'Notes', f));
   // shown without the Notes folder, as before
   assert.match(await n.tools.find((t) => t.name === 'search_notes').execute({ query: 'fresh' }), /^- Fresh idea \(note last changed \d{4}/);

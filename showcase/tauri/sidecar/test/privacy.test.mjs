@@ -71,6 +71,48 @@ const found = await tool('search_notes').execute({ query: 'results' });
 assert.doesNotMatch(found, /oncology/); assert.match(found, /Met Bo about results/);
 assert.doesNotMatch(await tool('read_note').execute({ title: '2026-11-26' }), /oncology/);
 assert.match(await tool('read_note').execute({ title: '2026-11-26' }, { seePrivate: true }), /oncology/);
+// BROKEN M65: the mark is found however long the header is, and a note whose mark can't be known counts as private.
+{
+  const { markOf, privateFile } = await import('../privacy.mjs');
+  const at = (t) => path.join(vault, 'Notes', `${t}.md`), put = (t, text) => fs.writeFileSync(at(t), text);
+  const links = (n, chars) => Array.from({ length: n }, (_, k) => `[[Reading about the freezer ${String(k).padStart(2, '0')} ${'x'.repeat(chars - 28)}]]`);
+  const search = (query, ctx) => tool('search_notes').execute({ query }, ctx);
+  privNow = true;
+  await tool('write_note').execute({ title: 'Long links', content: `Ask about the biopsy.\n${links(20, 100).join('\n')}` }, { seePrivate: true });
+  privNow = false;
+  assert.ok(fs.readFileSync(at('Long links'), 'utf8').indexOf('\nprivate: true\n') > 2048, 'the mark is past the first 2,048 bytes');
+  put('Very long', `---\ncreated: 2026-12-01 10:00\naliases:\n${'  - a name for it, é\n'.repeat(12000)}private: true\n---\n\nThe biopsy again.\n`);
+  put('Edge', `---\nabout: ${'é'.repeat(2030)}\nprivate: true\n---\n\nThe biopsy, a third time.\n`); // the mark across the end of a read
+  put('Windows', '---\r\ncreated: 2026-12-01 10:00\r\nprivate: true\r\n---\r\n\r\nThe biopsy, from elsewhere.\r\n');
+  put('With a BOM', '\uFEFF---\ncreated: 2026-12-01 10:00\nprivate: true\n---\n\nThe biopsy, with a mark before the header.\n');
+  put('No end', '---\ncreated: 2026-12-01 10:00\nabout: the biopsy\n\nThe header never ends.\n');
+  put('Too long', `---\nabout: the biopsy\n${'x: y\n'.repeat(300000)}---\n\nbiopsy\n`); // no end within what is read
+  put('Unreadable', '---\ncreated: 2026-12-01 10:00\n---\n\nbiopsy\n'); fs.chmodSync(at('Unreadable'), 0);
+  const hidden = ['Long links', 'Very long', 'Edge', 'Windows', 'With a BOM', 'No end', 'Too long', ...(process.getuid?.() === 0 ? [] : ['Unreadable'])];
+  for (const t of hidden) assert.equal(privateFile(at(t)), true, t);
+  assert.equal(privateFile(at('Not there')), true, 'gone since it was listed');
+  assert.deepEqual(['Long links', 'Very long', 'Edge', 'Windows', 'With a BOM'].map((t) => markOf(at(t))), Array(5).fill('private'));
+  assert.deepEqual(['No end', 'Too long', 'Not there'].map((t) => markOf(at(t))), Array(3).fill('unknown'));
+  // not private: no header, a whole header with no mark (short or long), the words in the body, an empty note
+  put('Plain', 'The biopsy room is on the second floor.\nprivate: true\n---\n');
+  put('Whole', '---\ncreated: 2026-12-01 10:00\n---\n\nbiopsy room\nprivate: true\n---\nmore\n');
+  put('Whole and long', `---\ncreated: 2026-12-01 10:00\nlinks: [${links(20, 300).map((l) => `"${l}"`).join(', ')}]\n---\n\nbiopsy room\n`);
+  put('Lifted', '---\ncreated: 2026-12-01 10:00\nprivate: false\n---\n\nbiopsy room\n');
+  put('Header only', '---\ncreated: 2026-12-01 10:00\n---'); put('Empty', ''); put('Dashes', '----\nbiopsy room\n');
+  for (const t of ['Plain', 'Whole', 'Whole and long', 'Lifted', 'Header only', 'Empty', 'Dashes']) assert.equal(markOf(at(t)), 'open', t);
+  // Claude's and Venice's calls (no seePrivate): neither the titles nor the text
+  for (const q of ['biopsy', '', 'header never ends']) { const r = await search(q); for (const t of hidden) assert.ok(!r.includes(t), `${q}: ${t}`); assert.doesNotMatch(r, /Ask about the biopsy|biopsy again|third time/); assert.match(r, new RegExp(`\\(${hidden.length} private notes not searched`)); }
+  { const r = await search('biopsy'); for (const t of ['Plain', 'Whole', 'Lifted']) assert.ok(r.includes(`- ${t} (`), t); }
+  for (const t of hidden) { await assert.rejects(tool('read_note').execute({ title: t }), /There's no note called/, t); await assert.rejects(tool('write_note').execute({ title: t, content: 'x', append: true }), /can't be added to from here/, t); assert.equal(notes.there(t), null); }
+  assert.match(await tool('read_note').execute({ title: 'Long links' }, { seePrivate: true }), /Ask about the biopsy/, 'the local route sees it');
+  // in private mode nothing is added to a note that counts as private only because its mark isn't known
+  privNow = true;
+  for (const t of ['No end', 'Too long']) { const was = fs.readFileSync(at(t), 'utf8'); await assert.rejects(tool('write_note').execute({ title: t, content: 'private words', append: true }, { seePrivate: true }), /can't tell whether .* is private/, t); assert.equal(fs.readFileSync(at(t), 'utf8'), was); }
+  assert.match(await tool('write_note').execute({ title: 'Long links', content: 'more of it', append: true }, { seePrivate: true }), /^Added to the note "Long links"/);
+  privNow = false;
+  assert.equal(markOf(at('Long links')), 'private', 'still marked after an addition');
+}
+
 fs.rmSync(home, { recursive: true, force: true });
 // after a Claude reply given a list or count of the to-dos (a list tool, or a reply that counts them), the app's line
 {
