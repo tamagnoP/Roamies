@@ -20,12 +20,13 @@
 //     promises an action ("I'll", "I will", "noted", "I have").
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
-import { clockSaid, parseWhen, writtenTimes as written, ymd } from './daily.mjs';
+import { clockSaid, parseWhen, writtenTimes, ymd } from './daily.mjs';
 import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, forbidsChange as forbidsLocal, forbidsOnce, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, onlyOffers, stillClaims, withoutOffers } from './claims.mjs';
 import { nearTitles } from './hearing.mjs';
 import { editDistance, lettersOff } from './meaning.mjs';
 import { notARead } from './readsask.mjs'; // round 4, E6c: the word "note" that is not his vault (BROKEN 3, 4 and 34)
 
+const written = (t) => writtenTimes(t, { spans: true });
 /** Words as they are compared: lower case, spacing and punctuation aside (a colon between digits stays: "16:30"). */
 export const normal = (t) => String(t ?? '').toLowerCase().replace(/[’‘`]/g, '\'').replace(/(\d):(\d)/g, '$1\u0000$2').replace(/[^\p{L}\p{N}'\u0000]+/gu, ' ').replace(/\u0000/g, ':').replace(/\s+/g, ' ').trim();
 // ---- his sentence: the times, days and lengths in it ----
@@ -77,14 +78,43 @@ function strayAt(w, j) {
   return (/^\d{1,2}$/.test(x) || HOUR_NAMES.includes(x)) && BEFORE_A_TIME.has(prev);
 }
 const NAME_BEFORE = new Set(['the', 'a', 'my', 'our', 'your', 'his', 'her']);
+// BROKEN M60 (the living table, step 4): an hour with nothing in front of it ("tomorrow, eleven to twelve") is a time when it starts its
+// part of the sentence, or follows a day, and "to", "until" or "till" and another time come after it.
+const SPAN_WORDS = new Set(['to', 'until', 'till']);
+/** The places in his words where a part of the sentence starts: after a comma, a colon, a full stop, a dash. */
+function partStarts(text, count) {
+  const at = new Set([0]);
+  let k = 0;
+  for (const part of String(text ?? '').split(/[,;!?–—]+|:(?!\d)|\.(?!\d)|\s-\s/)) { k += normal(part).split(' ').filter(Boolean).length; at.add(k); }
+  return k === count ? at : new Set([0]);
+}
+// BROKEN M61: a part of the day said after its day ("Monday morning from nine to eleven") says which hours they are. Read so when the
+// hours he said fall in it (a morning from five); when they don't, or he said none, it stays a word code can't place.
+const DAY_PARTS = { morning: ['in the morning', 300, 720], afternoon: ['in the afternoon', 720, 1080], evening: ['in the evening', 1020, 1440], night: ['at night', 1080, 1440] };
+function dayPartRead(w, out, used, o) {
+  const days = out.filter((x) => x.kind === 'day'), clocks = out.filter((x) => x.kind === 'clock'), i = days[0]?.end, part = DAY_PARTS[w[i]];
+  if (days.length !== 1 || !part || used.has(i) || !clocks.length || out.some((x) => x.kind === 'rel')) return;
+  const [words, from, until] = part, mins = (t) => clockSaid(t, { ...o, asWritten: false, laterDay: true }), texts = [];
+  let last = -1;
+  for (const c of clocks) {
+    const text = [`${c.text} ${words}`, c.text].find((t) => { const m = mins(t); return m !== null && (last < 0 ? m >= from && m < until : m > last); });
+    if (!text) return;
+    last = mins(text); texts.push(text);
+  }
+  clocks.forEach((c, k) => { c.text = texts[k]; });
+  used.add(i);
+}
 /** The times, days and lengths in what he said, read by the parsers the tools use, in order, and the words about
  *  time that none of them read (`stray`). A weekday after "the", "a", "my" ("the Friday seminar") is a name, not a
- *  day: it is not read, and is stray.
+ *  day: it is not read, and is stray. span: an hour with nothing in front of it, the start of a stretch (BROKEN M60).
  *  → { times: [{ kind: 'day' | 'clock' | 'rel' | 'length', text (his words), before and after (the words beside it), minutes (a
  *  length) }], stray: [words], words: [his words as read], used: Set of the indices of the words in a time } */
 export function readTimes(said, { now = Date.now(), dayStart = 540, dayEnd = 1080 } = {}) {
   const w = normal(written(said)).split(' ').filter(Boolean).map((x) => x.replace(/^(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)'s$/, '$1')), out = [];
-  const used = new Set();
+  const used = new Set(), starts = partStarts(written(said), w.length);
+  /** BROKEN M60: whether the hour at i starts a stretch ("eleven to twelve"), with nothing in front of it. */
+  const opens = (i) => (starts.has(i) || (used.has(i - 1) && out.at(-1)?.kind === 'day') || (!!DAY_PARTS[w[i - 1]] && out.at(-1)?.kind === 'day' && out.at(-1).end === i - 1)) && SPAN_WORDS.has(w[i + 1])
+    && [4, 3, 2, 1].some((n) => i + 2 + n <= w.length && w.slice(i + 2, i + 2 + n).every((x) => CLOCK_VOCAB.has(x) || isNum(x)) && startSaid(w.slice(i + 2, i + 2 + n).join(' '), { dayStart, dayEnd }));
   for (let i = 0; i < w.length;) {
     let found = null;
     for (let n = Math.min(6, w.length - i); n >= 1 && !found; n--) {
@@ -98,11 +128,14 @@ export function readTimes(said, { now = Date.now(), dayStart = 540, dayEnd = 108
       if (part.every((x) => CLOCK_VOCAB.has(x) || isNum(x)) && startSaid(span, { dayStart, dayEnd })) {
         const bare = n === 1 && (/^\d{1,2}$/.test(span) || HOUR_NAMES.includes(span));
         if (!bare || BEFORE_A_TIME.has(prev)) found = { kind: 'clock', text: span, n };
+        else if (opens(i)) found = { kind: 'clock', text: span, n, span: true };
         break;
       }
     }
-    if (found) { found.before = w[i - 1] ?? ''; found.after = w[i + found.n] ?? ''; out.push(found); for (let k = i; k < i + found.n; k++) used.add(k); i += found.n; delete found.n; } else i++;
+    if (found) { found.before = w[i - 1] ?? ''; found.after = w[i + found.n] ?? ''; found.end = i + found.n; out.push(found); for (let k = i; k < i + found.n; k++) used.add(k); i += found.n; delete found.n; } else i++;
   }
+  dayPartRead(w, out, used, { dayStart, dayEnd });
+  for (const x of out) delete x.end;
   // "o'clock", "am" and "pm" after a time read, and "the"/"of" inside a date, are part of it.
   const stray = w.filter((x, j) => !used.has(j) && strayAt(w, j) && !(['oclock', 'o\'clock', 'am', 'pm'].includes(x) && used.has(j - 1)));
   return { times: out, stray, words: w, used };
@@ -329,6 +362,8 @@ export function grouped(times) {
     return { ...t, group: g };
   });
 }
+/** The end of a stretch whose start had nothing in front of it ("to Friday, two to three"). */
+const spanEnd = (g, x) => x.kind === 'clock' && !!g[g.indexOf(x) - 1]?.span;
 const ofKind = (xs, kind) => xs.filter((x) => x.kind === kind);
 /** One of a kind at most: → the one, null, or false when there are more. */
 const one = (xs, kind) => { const k = ofKind(xs, kind); return k.length > 1 ? false : k[0] ?? null; };
@@ -356,7 +391,7 @@ function calendarDay(x, opts) {
 /** Whether a calendar day (calendarDay's date) is after today: its bare hours are read as on a later day (daily.mjs). */
 const laterDay = (date, now = Date.now()) => { if (!date) return false; const d = dayFrom(date, now), n = new Date(now); return !!d && d > new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
 /** Where an old and a new group are: with a *to* group, the times before it are where the thing is now. */
-const oldNew = (g) => (g.some((x) => x.group === 'to') ? [g.filter((x) => x.group !== 'to'), g.filter((x) => x.group === 'to')] : [g.filter((x) => x.group === 'from'), g.filter((x) => x.group !== 'from')]);
+const oldNew = (g) => (g.some((x) => x.span) && g.some((x) => x.group === 'to') && !g.some((x) => x.group === 'from') ? [[], g] : g.some((x) => x.group === 'to') ? [g.filter((x) => x.group !== 'to'), g.filter((x) => x.group === 'to')] : [g.filter((x) => x.group === 'from'), g.filter((x) => x.group !== 'from')]);
 
 // BROKEN M57 (the living table, step 3): a length is a block's own only when he gives it as that. One said beside these words is a
 // difference (taken away, added, later), and for a block that is there it needs a word that gives it ("to", "for", "it"), another
@@ -399,7 +434,7 @@ export const PLACES = {
   move: { takes: 'from: day, clock; to: day, clock, end or length; shorten by: length', needs: 'something new', place: (g, o, said) => {
     const [was, next] = oldNew(g);
     const wd = one(was, 'day'), wc = one(was, 'clock');
-    const nd = one(next, 'day'), ns = next.filter((x) => x.kind === 'clock' && !END_WORDS.has(x.before)), ne = next.filter((x) => x.kind === 'clock' && END_WORDS.has(x.before)), nl = one(next, 'length');
+    const nd = one(next, 'day'), ends = (x) => END_WORDS.has(x.before) || spanEnd(g, x), ns = next.filter((x) => x.kind === 'clock' && !ends(x)), ne = next.filter((x) => x.kind === 'clock' && ends(x)), nl = one(next, 'length');
     const d = nd ? calendarDay(nd, o) : null, fd = wd ? calendarDay(wd, o) : null;
     const on = { ...o, laterDay: laterDay(d?.date, o.now) }, start = ns.length === 1 ? startSaid(ns[0].text, on) : null, end = ne.length === 1 ? startSaid(ne[0].text, on) : null, from = wc ? startSaid(wc.text, { ...o, laterDay: laterDay(fd?.date ?? d?.date, o.now) }) : null;
     const by = !!nl && !isNewLength(nl, g, said), less = !!nl && !end && (nl.before === 'by' ? /\bshorten\b|\bcut\b.* short by\b/.test(normal(said)) : nl.after === 'off' && ['take', 'knock'].includes(nl.before));
@@ -408,8 +443,14 @@ export const PLACES = {
     const used = [...(d?.date ? [nd] : []), ...(start ? ns : []), ...(places.end ? ne : []), ...(places.minutes || places.less ? [nl] : []), ...(fd?.date ? [wd] : []), ...(from ? [wc] : [])];
     return { places, used, ask: d?.ask ?? fd?.ask, missing: next.length ? [] : ['new'] };
   } },
-  // taken off the calendar: no time.
-  unbook: { takes: '', needs: '', place: () => ({ places: {}, used: [], missing: [] }) },
+  // taken off the calendar: a day or an hour he says is where the block is now (BROKEN M61; code checks it against the calendar).
+  unbook: { takes: 'day, clock', needs: '', place: (g, o) => {
+    const day = one(g, 'day'), clock = one(g, 'clock');
+    if (day === false || clock === false || (!day && !clock)) return { places: {}, used: [], missing: [] };
+    const d = day ? calendarDay(day, o) : null, at = clock ? startSaid(clock.text, { ...o, laterDay: laterDay(d?.date, o.now) }) : null;
+    if (d?.ask) return { places: {}, used: [], ask: d.ask, missing: [] };
+    return { places: { from: { date: d?.date ?? 'today', ...(at ? { clock: at } : {}) } }, used: [...(d?.date ? [day] : []), ...(at ? [clock] : [])], missing: [] };
+  } },
   // what is on a day: one day, today when none is said.
   show: { takes: 'day', needs: '', place: (g, o) => { const day = one(g, 'day'), d = day ? calendarDay(day, o) : null; return { places: { date: d?.date ?? (day ? undefined : 'today') }, used: d?.date ? [day] : [], ask: d?.ask, missing: [] }; } },
   // to-dos found by a day he names, "this week" or "overdue".

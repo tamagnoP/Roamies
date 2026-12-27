@@ -101,14 +101,15 @@ const HOUR_N = Object.fromEntries(HOUR_WORDS.map((h, k) => [h, k + 1]));
 const MIN_N = { five: 5, ten: 10, twenty: 20, 'twenty five': 25, 'twenty-five': 25 };
 const hourOf = (x) => (/^\d+$/.test(x) ? +x : HOUR_N[x]);
 const HOUR_RE = '(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
-export function writtenTimes(said) {
+export function writtenTimes(said, { spans = false } = {}) { // spans (checks.mjs, BROKEN M60): "Friday, 2 to 3" and "tomorrow, ten to eleven" are two hours, not 2:58 or 10:50
   return String(said ?? '')
     .replace(/\b(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)['’]s\b/gi, '$1')
     .replace(/\b([ap])\.\s?m\b\.?/gi, '$1m').replace(/\b(\d{1,2}(?::\d{2})?)(am|pm)\b/gi, '$1 $2')
     .replace(/\b(\d+)[.,](\d+)\s*(hours?|hrs?)\b/gi, (_, a, b, u) => `${Math.round(parseFloat(`${a}.${b}`) * 60)} minutes`)
     .replace(/\b(\d{1,2})\.(\d{2})\b/g, '$1:$2')
-    .replace(new RegExp(`(\\w+ )?\\b(five|ten|twenty five|twenty-five|twenty|\\d{1,2})(?: minutes)? (past|to) ${HOUR_RE}\\b`, 'gi'), (all, lead = '', m, dir, h) => {
+    .replace(new RegExp(`(\\w+ )?\\b(five|ten|twenty five|twenty-five|twenty|\\d{1,2})(?: minutes)? (past|to) ${HOUR_RE}\\b`, 'gi'), (all, lead = '', m, dir, h, at, text) => {
       if (dir.toLowerCase() === 'to' && lead && !/^(at|by|around|about|until|till|before|after) $/i.test(lead)) return all;
+      if (spans && !lead && dir.toLowerCase() === 'to' && !/minutes/i.test(all) && (/^\d+$/.test(m) ? +m <= 12 : /^(?:five|ten)$/i.test(m)) && (/[,;:]\s*$/.test(text.slice(0, at)) || (/^\d+$/.test(m) && ![5, 10].includes(+m)))) return all;
       const mins = /^\d+$/.test(m) ? +m : MIN_N[m.toLowerCase()], hr = hourOf(h.toLowerCase());
       if (!mins || mins >= 60 || !hr || hr > 12) return all;
       return lead + (dir.toLowerCase() === 'past' ? `${hr}:${String(mins).padStart(2, '0')}` : `${hr === 1 ? 12 : hr - 1}:${String(60 - mins).padStart(2, '0')}`);

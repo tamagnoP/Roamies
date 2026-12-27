@@ -83,6 +83,9 @@ const PLAN = [{ todo: 'k3f9', title: 'Budget review', start: at(25, 10), minutes
   await go('Move the 3 o\'clock from 3 to 5.', 'move_block', { todo: 'the 3 o\'clock' }); assert.deepEqual(seen.pop(), ['move_block', { todo: 'p2x7', start: '17:00' }], 'no title: the only block there');
   assert.deepEqual(await go('Move the budget review from 3 to 5.', 'move_block', { todo: 'budget review' }), { ask: 'Which block do you mean? Nothing was changed.' }, 'the title and the time disagree');
   assert.deepEqual(await go('Move it from 4 to 5.', 'move_block', { todo: 'it' }), { ask: 'Which block do you mean? Nothing was changed.' }, 'nothing there');
+  // BROKEN M61: the day or hour he says is where the block is: taken off when it is there, asked about when it isn't
+  for (const s of ['Take the budget review out of today for now, I\'ll find another slot later.', 'Take the budget review at 10 off for now.']) { await go(s, 'unschedule_block', { todo: 'budget review' }); assert.deepEqual(seen.pop(), ['unschedule_block', { todo: 'k3f9' }], s); }
+  for (const s of ['Take the budget review out of tomorrow for now.', 'Take the budget review at 11 off for now.']) assert.deepEqual(await go(s, 'unschedule_block', { todo: 'budget review' }), { ask: 'Which block do you mean? Nothing was changed.' }, s);
   await go('Push the budget review to Thursday at 9.', 'move_block', { todo: 'budget review' }); assert.deepEqual(seen.pop(), ['move_block', { todo: 'k3f9', date: 'thursday', start: '09:00' }]);
   assert.deepEqual(await go('Move the poster to Thursday.', 'move_block', { todo: 'poster' }), { ask: 'No open to-do is called "poster". Nothing was changed.' });
   assert.deepEqual(await go('Take the garden party off the calendar for now.', 'unschedule_block', { todo: 'the garden party.' }), { ask: 'No open to-do is called "garden party". Nothing was changed.' });

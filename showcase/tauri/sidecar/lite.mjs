@@ -203,7 +203,9 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
           return changed(await run(name, args, signal));
         }, !!found.private);
       }
-      case 'unschedule_block': return found.none ? noSuch(a.todo) : commit(name, { todo: found.id }, found.private ? '' : found.title, async () => changed(await run(name, { todo: found.id }, signal)), !!found.private);
+      case 'unschedule_block':
+        if (!found.none && pl.from && !(await planOf(pl.from.date)).some((b) => b.todo === found.id && (!pl.from.clock || hm(b.start) === pl.from.clock))) return { ask: 'Which block do you mean? Nothing was changed.' }; // BROKEN M61: his day isn't the block's
+        return found.none ? noSuch(a.todo) : commit(name, { todo: found.id }, found.private ? '' : found.title, async () => changed(await run(name, { todo: found.id }, signal)), !!found.private);
       case 'set_priority': { // BROKEN M15: by code only (checks.mjs priorityAsked); the local model has no tool for it
         if (found.none) return noSuch(a.todo);
         const flags = { ...(typeof a.urgent === 'boolean' ? { urgent: a.urgent } : {}), ...(typeof a.important === 'boolean' ? { important: a.important } : {}) }, args = { todo: found.id, ...flags };
