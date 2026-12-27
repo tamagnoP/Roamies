@@ -130,6 +130,8 @@ pub(crate) fn spawn_sidecar(app: &AppHandle) {
         fallback_menu(app, "Ladoa is missing a part; reinstall it");
         return;
     };
+    // BROKEN M76: what the last one asked goes with it, before the new one can ask anything.
+    to_overlays(app, &json!({ "kind": "asker_gone" }));
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     let stderr = log_stdio(LOG_SIDECAR);
     let hands = helper_binary("ladoa-hands").map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
@@ -190,6 +192,10 @@ pub(crate) fn spawn_sidecar(app: &AppHandle) {
         *app.state::<Sidecar>().0.lock().unwrap() = None;
         if QUITTING.load(Ordering::SeqCst) || GENERATION.load(Ordering::SeqCst) != generation {
             return;
+        }
+        {
+            let app2 = app.clone();
+            let _ = app.run_on_main_thread(move || to_overlays(&app2, &json!({ "kind": "asker_gone" })));
         }
         if fired.load(Ordering::SeqCst) {
             let b = beat.lock().unwrap();
