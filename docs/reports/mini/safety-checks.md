@@ -1,6 +1,6 @@
 # Seven safety checks
 
-2026-12-27, branch `safety-checks`, into `mini`. Status: **built**, waiting for the owner's review. Entries **M68** to **M75** in `docs/BROKEN.md`.
+2026-12-27, branch `safety-checks`, into `mini`. Status: **accepted** (2026-12-27). Entries **M68** to **M75** in `docs/BROKEN.md`.
 
 ## Held or failed, before any fix
 
