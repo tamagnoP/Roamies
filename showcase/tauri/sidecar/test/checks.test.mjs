@@ -177,6 +177,10 @@ for (const [said, start, end, date] of [['Tomorrow, eleven to twelve, vendor cal
   assert.deepEqual(P('book', said).places, { date, start, end }, said);
 // the same with the title known, as every route asks: his commas count then too (Y11 of the replacements showed they were lost)
 for (const [said, title] of [['Get the stock check into Friday\'s calendar, one to two.', 'stock check'], ['Friday, please, one to two, the stock-check.', 'stock check'], ['Put the stock check, one to two, on Friday.', 'Stock check']]) assert.deepEqual(P('book', said, { title }).places, { date: 'friday', start: '13:00', end: '14:00' }, said);
+// BROKEN M63 (the owner, 2026-12-27): "o'clock" after the first hour, or both
+for (const [said, title] of [['I want the calendar to show the mouse room induction tomorrow, nine o\'clock to ten.', 'mouse room induction'], ['Tomorrow, nine o\'clock to ten o\'clock, stock check.', 'stock check'], ['Tomorrow nine oclock till ten, the stock check.', 'stock check'], ['Tomorrow, 9 o’clock until 10, stock check.', '']])
+  assert.deepEqual(P('book', said, { title }).places, { date: 'tomorrow', start: '09:00', end: '10:00' }, said);
+for (const said of ['Tomorrow, nine o\'clock, stock check.', 'Move the nine o\'clock to the small room tomorrow.', 'The nine o\'clock to Lisbon leaves tomorrow.']) assert.ok(!readTimes(said, { now: NOW }).times.some((x) => x.kind === 'clock'), said);
 assert.deepEqual(P('book', 'Book tests, one to two on Friday from 3 to 4.', { title: 'tests, one to two' }).places, { date: 'friday', start: '15:00', end: '16:00' }, 'a title with a comma in it: its hours are not times');
 assert.deepEqual(P('move', 'Push the stock check to Friday, two to three.'), { places: { date: 'friday', start: '14:00', end: '15:00' } });
 assert.deepEqual(readTimes('Tomorrow, twenty to three, stock check.', { now: NOW }).times.map((x) => x.text), ['tomorrow', '2:40'], 'a time, not two'); assert.deepEqual(readTimes('at ten to eleven', { now: NOW }).times.map((x) => x.text), ['10:50']);

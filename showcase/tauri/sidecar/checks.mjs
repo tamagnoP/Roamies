@@ -80,6 +80,7 @@ function strayAt(w, j) {
 const NAME_BEFORE = new Set(['the', 'a', 'my', 'our', 'your', 'his', 'her']);
 // BROKEN M60 (the living table, step 4): an hour with nothing in front of it ("tomorrow, eleven to twelve") is a time when it starts its
 // part of the sentence, or follows a day, and "to", "until" or "till" and another time come after it.
+const OCLOCK = new Set(['oclock', 'o\'clock']);
 const SPAN_WORDS = new Set(['to', 'until', 'till']), PART_END = /[,;!?–—]+|:(?!\d)|\.(?!\d)|\s-\s/;
 /** The places in his words where a part of the sentence starts: after a comma, a colon, a full stop, a dash. */
 function partStarts(text, count) {
@@ -119,8 +120,11 @@ export function readTimes(said, { now = Date.now(), dayStart = 540, dayEnd = 108
   const w = normal(written(said)).split(' ').filter(Boolean).map((x) => x.replace(/^(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)'s$/, '$1')), out = [];
   const used = new Set(), starts = partStarts(written(said), w.length);
   /** BROKEN M60: whether the hour at i starts a stretch ("eleven to twelve"), with nothing in front of it. */
-  const opens = (i) => (starts.has(i) || (used.has(i - 1) && out.at(-1)?.kind === 'day') || (!!DAY_PARTS[w[i - 1]] && out.at(-1)?.kind === 'day' && out.at(-1).end === i - 1)) && SPAN_WORDS.has(w[i + 1])
-    && [4, 3, 2, 1].some((n) => i + 2 + n <= w.length && w.slice(i + 2, i + 2 + n).every((x) => CLOCK_VOCAB.has(x) || isNum(x)) && startSaid(w.slice(i + 2, i + 2 + n).join(' '), { dayStart, dayEnd }));
+  const opens = (i) => {
+    const to = OCLOCK.has(w[i + 1]) ? i + 2 : i + 1; // BROKEN M63: "nine o'clock to ten"
+    return (starts.has(i) || (used.has(i - 1) && out.at(-1)?.kind === 'day') || (!!DAY_PARTS[w[i - 1]] && out.at(-1)?.kind === 'day' && out.at(-1).end === i - 1)) && SPAN_WORDS.has(w[to])
+      && [4, 3, 2, 1].some((n) => to + 1 + n <= w.length && w.slice(to + 1, to + 1 + n).every((x) => CLOCK_VOCAB.has(x) || isNum(x)) && startSaid(w.slice(to + 1, to + 1 + n).join(' '), { dayStart, dayEnd }));
+  };
   for (let i = 0; i < w.length;) {
     let found = null;
     for (let n = Math.min(6, w.length - i); n >= 1 && !found; n--) {
