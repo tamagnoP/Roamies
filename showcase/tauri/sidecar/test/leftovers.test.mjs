@@ -158,7 +158,7 @@ assert.equal(t.r.notice, endedNotice(1), 'the notice is passed on by itself, to 
 assert.ok(!t.pi.live().includes('I ended it') && !t.pi.live().includes('left 1 process'), 'the model is not told: the live state has pi\'s reply only');
 assert.ok(alive(t.ids.escaped), 'a process that moved itself to a new session is not caught (as documented)');
 assert.deepEqual(left(), [], 'the folder is removed');
-assert.equal(calls()[0][2], '-e', 'pi was given the extension');
+assert.ok(calls()[0].includes('-e'), 'pi was given the extension');
 cleanup(t.ids);
 
 t = await run('bash hang', { act: async (p) => { await p.tools.find((x) => x.name === 'stop_pi').execute({}, {}); } });

@@ -113,7 +113,7 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   await assert.rejects(tool('ask_pi').execute({ prompt: 'another', mode: 'read' }, {}), /still working/);
   await settled();
   const c = calls()[0];
-  assert.deepEqual(c.args, ['--mode', 'json', '--tools', 'read,grep,find,ls', '--', 'Count the functions in "segment.py"; $(touch pwned) `x`']);
+  assert.deepEqual(c.args, ['--mode', 'json', '--no-approve', '--tools', 'read,grep,find,ls', '--', 'Count the functions in "segment.py"; $(touch pwned) `x`']);
   assert.equal(c.cwd, work, 'a settings file that still names the settings folder means its workspace');
   assert.ok(!fs.existsSync(path.join(dir, 'pwned')), 'the prompt is never run as shell text');
   assert.deepEqual(said, ["Pi's reading segment.py…"]);
@@ -141,8 +141,8 @@ const records = () => fs.readdirSync(placesIn(home).piRecords).sort().map((f) =>
   assert.match(records().at(-1)[0].undo, /restore --source=refs\/ladoa\//);
   assert.match(pi.live(), /A snapshot from before pi's edits is kept as refs\/ladoa\//);
   const a = calls().at(-1).args;
-  assert.deepEqual([...a.slice(0, 2), ...a.slice(4)], ['--mode', 'json', '--session', 'sess-1', '--', 'The column is called label']);
-  assert.equal(a[2], '-e'); assert.match(a[3], /\/ladoa-handoff-[^/]+\/ladoa-leftovers\.ts$/, 'can edit: started with the extension'); assert.ok(!fs.existsSync(a[3]), 'its folder is removed after');
+  assert.deepEqual([...a.slice(0, 3), ...a.slice(5)], ['--mode', 'json', '--no-approve', '--session', 'sess-1', '--', 'The column is called label']);
+  assert.equal(a[3], '-e'); assert.match(a[4], /\/ladoa-handoff-[^/]+\/ladoa-leftovers\.ts$/, 'can edit: started with the extension'); assert.ok(!fs.existsSync(a[4]), 'its folder is removed after');
   assert.equal(pi.heard('send'), false, 'no bubble open: speech is not an answer');
 }
 { // talking while the Send bubble is open: the bubble closing is not a "no"; what's said decides

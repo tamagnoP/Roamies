@@ -1012,9 +1012,42 @@ export const isResultRow = (r) => r?.type === 'ladoa_result' || r?.type === 'roa
 export const GIT = '/usr/bin/git';
 // Local-only build (the watchdog, the owner, 2026-12-03): git runs synchronously, so the loop is blocked; the most
 // git commands each of the two makes, times limits.gitTimeoutSeconds, is announced to the shell first (hold).
-export const SNAPSHOT_GIT_CALLS = 12, COMPARE_GIT_CALLS = 8;
+export const SNAPSHOT_GIT_CALLS = 14, COMPARE_GIT_CALLS = 10;
+// BROKEN M70 (the owner, 2026-12-27): this git runs outside the sandbox, so nothing the folder's own .git names may run: no
+// hook, file watcher, filter, ssh or other transport, and nothing of a repository inside it. A filter defined in his own git
+// settings (git-lfs) stays; one defined in the folder is left empty, by the values git reads last.
+const GIT_OFF = [['core.fsmonitor', 'false'], ['core.hooksPath', '/dev/null'], ['core.sshCommand', '/usr/bin/false'], ['core.gitProxy', ''], ['core.alternateRefsCommand', ''], ['credential.helper', ''], ['protocol.allow', 'never'],
+  ['submodule.recurse', 'false'], ['diff.ignoreSubmodules', 'all'], ['gc.auto', '0'], ['maintenance.auto', 'false']];
+function gitIn(project, limits, first) {
+  const env = {};
+  for (const [k, v] of Object.entries(process.env)) if (!/^GIT_/.test(k) || /^GIT_(?:CONFIG_(?:GLOBAL|SYSTEM|NOSYSTEM)|CEILING_DIRECTORIES|DISCOVERY_ACROSS_FILESYSTEM)$/.test(k)) env[k] = v;
+  Object.assign(env, { GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '', GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: '/usr/bin/false', GIT_ASKPASS: '/usr/bin/false', GIT_OPTIONAL_LOCKS: '0' });
+  const off = (list) => { env.GIT_CONFIG_COUNT = String(list.length); list.forEach(([k, v], i) => { env[`GIT_CONFIG_KEY_${i}`] = k; env[`GIT_CONFIG_VALUE_${i}`] = v; }); };
+  const git = (args, opts = {}) => spawnSync(GIT, [...first, ...args], { cwd: project, encoding: 'utf8', timeout: limits.gitTimeoutSeconds * 1000, maxBuffer: 64 * 1024 * 1024, ...opts, env: { ...env, ...opts.env } });
+  off(GIT_OFF);
+  // scope, then name and value, each ended by a zero byte; "local" and "worktree" are the folder's own, with what they include
+  const parts = String(git(['config', '--show-scope', '-z', '--get-regexp', '^filter\\.']).stdout ?? '').split('\0'), mine = new Set();
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const m = /^filter\.([^]*)\.[^.]+$/.exec(parts[i + 1].split('\n')[0]);
+    if (m && !['global', 'system'].includes(parts[i])) mine.add(m[1]);
+  }
+  off([...GIT_OFF, ...[...mine].flatMap((n) => [['clean', ''], ['smudge', ''], ['process', ''], ['required', 'false']].map(([k, v]) => [`filter.${n}.${k}`, v]))]);
+  return git;
+}
+/** The repositories inside a project (its index's own word for them): left out, so git never looks into one. */
+const inner = (git, env) => String(git(['ls-files', '-s', '-z'], { env }).stdout ?? '').split('\0').filter((l) => l.startsWith('160000 ')).map((l) => l.slice(l.indexOf('\t') + 1));
+const tracked = (git, env) => { const list = inner(git, env); return git(['add', '-u', ...(list.length ? ['--', '.', ...list.map((p) => `:(exclude,literal,top)${p}`)] : [])], { env }); };
+/** What pi is told about the folder it works in (BROKEN M69): never the folder's own settings, extensions, packages, programs or
+ *  system prompt, whatever was trusted in Terminal before (AGENTS.md and CLAUDE.md are still read: words, not permissions). pi
+ *  reads "sessionDir" from the folder even so, so a folder that names one gets pi's own place for its session files, by path. */
+export function projectArgs(project, agentDir) {
+  let names = false;
+  try { const s = fs.readFileSync(path.join(project, '.pi', 'settings.json'), 'utf8'); try { names = 'sessionDir' in JSON.parse(s); } catch { names = true; } } catch (e) { names = e.code !== 'ENOENT' && e.code !== 'ENOTDIR'; }
+  let cwd = project; try { cwd = fs.realpathSync(project); } catch { /* as it is written */ }
+  return ['--no-approve', ...(names ? ['--session-dir', path.join(agentDir, 'sessions', `--${cwd.replace(/^[/\\]/, '').replace(/[/\\:]/g, '-')}--`)] : [])];
+}
 export function snapshot(project, stampText, { init = false, limits = limitDefaults() } = {}) {
-  const git = (args, opts = {}) => spawnSync(GIT, ['-c', 'user.name=Ladoa', '-c', 'user.email=ladoa@localhost', ...args], { cwd: project, encoding: 'utf8', timeout: limits.gitTimeoutSeconds * 1000, maxBuffer: 64 * 1024 * 1024, ...opts });
+  const git = gitIn(project, limits, ['-c', 'user.name=Ladoa', '-c', 'user.email=ladoa@localhost']);
   try {
     let inside = git(['rev-parse', '--is-inside-work-tree']);
     if (inside.error) return { why: 'git isn\'t installed' };
@@ -1022,11 +1055,11 @@ export function snapshot(project, stampText, { init = false, limits = limitDefau
     if (inside.status !== 0 || inside.stdout.trim() !== 'true') return { why: 'not a git repository' };
     const gitDir = path.resolve(project, git(['rev-parse', '--git-dir']).stdout.trim());
     const index = path.join(gitDir, `ladoa-index-${process.pid}-${Date.now()}`);
-    const env = { ...process.env, GIT_INDEX_FILE: index };
+    const env = { GIT_INDEX_FILE: index };
     try {
       const head = git(['rev-parse', '--verify', '-q', 'HEAD']).stdout.trim();
       if (head && git(['read-tree', head], { env }).status !== 0) return { why: 'git couldn\'t read the last commit' };
-      if (git(['add', '-u'], { env }).status !== 0) return { why: 'git couldn\'t record the changed files' };
+      if (tracked(git, env).status !== 0) return { why: 'git couldn\'t record the changed files' };
       const fresh = git(['ls-files', '-o', '--exclude-standard', '-z'], { env }).stdout.split('\0').filter(Boolean)
         .filter((f) => { try { const st = fs.lstatSync(path.join(project, f)); return st.isFile() && st.size <= limits.snapshotMaxFileMB * 1024 * 1024; } catch { return false; } }).slice(0, limits.snapshotMaxFiles);
       if (fresh.length && git(['add', '--pathspec-from-file=-', '--pathspec-file-nul'], { env, input: fresh.join('\0') }).status !== 0) return { why: 'git couldn\'t record the new files' };
@@ -1044,15 +1077,15 @@ export function snapshot(project, stampText, { init = false, limits = limitDefau
  *  git's own objects) and compared with the snapshot's. A new file too big for a snapshot is listed as added when it
  *  was modified after since (ms). → { changes: [{ status: 'M'|'A'|'D'|'R', path, from }] } or { why }. */
 export function compareSnapshot(project, ref, { limits = limitDefaults(), since = 0 } = {}) {
-  const git = (args, opts = {}) => spawnSync(GIT, ['-c', 'core.quotepath=off', ...args], { cwd: project, encoding: 'utf8', timeout: limits.gitTimeoutSeconds * 1000, maxBuffer: 64 * 1024 * 1024, ...opts });
+  const git = gitIn(project, limits, ['-c', 'core.quotepath=off']);
   try {
     const gitDir = path.resolve(project, git(['rev-parse', '--git-dir']).stdout.trim());
     if (!ref || git(['rev-parse', '--verify', '-q', `${ref}^{commit}`]).status !== 0) return { why: 'no snapshot' };
     const index = path.join(gitDir, `ladoa-index-${process.pid}-${Date.now()}-after`);
-    const env = { ...process.env, GIT_INDEX_FILE: index };
+    const env = { GIT_INDEX_FILE: index };
     try {
       if (git(['read-tree', ref], { env }).status !== 0) return { why: 'git couldn\'t read the snapshot' };
-      if (git(['add', '-u'], { env }).status !== 0) return { why: 'git couldn\'t record the changed files' };
+      if (tracked(git, env).status !== 0) return { why: 'git couldn\'t record the changed files' };
       const big = [];
       const fresh = git(['ls-files', '-o', '--exclude-standard', '-z'], { env }).stdout.split('\0').filter(Boolean).filter((f) => {
         try { const st = fs.lstatSync(path.join(project, f)); if (!st.isFile()) return false; if (st.size <= limits.snapshotMaxFileMB * 1024 * 1024) return true; if (st.mtimeMs >= since) big.push(f); return false; } catch { return false; }
@@ -1296,7 +1329,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
     // his own resources by path (privateRun). Ladoa's own extension, the read-only tool list and the session are
     // unchanged, and so is everything after "--".
     if (priv) { try { fs.mkdirSync(priv.agentDir, { recursive: true }); fs.writeFileSync(path.join(priv.agentDir, 'models.json'), `${JSON.stringify(priv.models, null, 2)}\n`); } catch (e) { log('pi_private_failed', { why: e.message }); } }
-    const args = [...(priv ? priv.args : []), '--mode', 'json', ...(mode === 'read' ? ['--tools', READ_TOOLS] : []), ...(lf ? ['-e', lf.extension] : []), ...(session ? ['--session', session] : []), '--', text];
+    const args = [...(priv ? priv.args : []), '--mode', 'json', ...projectArgs(project, priv?.agentDir ?? piAgentDir(process.env, home)), ...(mode === 'read' ? ['--tools', READ_TOOLS] : []), ...(lf ? ['-e', lf.extension] : []), ...(session ? ['--session', session] : []), '--', text];
     write({ type: 'ladoa_handoff', at: new Date(t0).toISOString(), project, mode, follow_up: !!session, approved_by: by, snapshot: snap?.ref ?? null, undo: snap?.ref ? `git -C "${project}" restore --source=${snap.ref} --worktree -- .` : null, prompt, command: [settings.pi, ...args.slice(0, -1), '<prompt>'], sandbox: box ? 'on' : settings.sandbox ? 'not applied' : 'off', docker: box ? box.docker : undefined });
     const env = priv ? { ...priv.env } : { ...process.env };
     if (path.isAbsolute(settings.pi)) env.PATH = `${path.dirname(settings.pi)}${path.delimiter}${env.PATH ?? ''}`; // node sits beside it
@@ -1386,6 +1419,7 @@ export function createPi({ home = os.homedir(), userName = 'the user', hold = ()
       let status = 'done';
       if (j.stopped === true) status = 'stopped';
       else if (code === 127 || /command not found|No such file or directory/i.test(spawnError?.message ?? (code ? errText : ''))) { status = 'error'; j.problem = `I couldn't start pi ("${settings.pi}" wasn't found). Put its full path, from \`which pi\` in Terminal, as "pi" in ${tilde(settings.file, home)}.`; }
+      else if (code && !j.events && /--no-approve/.test(j.stderr)) { status = 'error'; j.problem = 'This pi is too old to be kept from a project folder\'s own settings and extensions, so nothing was run. Update pi to 0.79 or newer.'; }
       else if (j.problem || code || !j.reply) { status = 'error'; j.problem ||= errText || (code ? `pi exited with code ${code}` : 'pi finished without a reply'); }
       // Feature 41: after an edit hand-off, what changed since the snapshot, however it changed (git, by its full path).
       if (j.snapshot && status !== 'stopped') {

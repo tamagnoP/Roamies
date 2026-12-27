@@ -157,7 +157,7 @@ delete process.env.LADOA_ROOT;
     path.join(SHOWCASE, 'onboarding', 'onboarding.js'), path.join(SIDECAR, 'bundle.sh'), path.join(SIDECAR, 'kokoro_server.py'),
   ];
   const OLD = /roamies-pi|roamies-vault|\.gg[/\\]sidekick|'\.gg', 'sidekick'|join\("\.gg"\)|sidekick\.json|sidekick(?:-voice|-guide)?\.log/;
-  const SETTINGS_JSON = /(?<![-\w])settings\.json(?!\.lock)|settings\.default\.json/;
+  const SETTINGS_JSON = /(?<![-\w])(?<!'\.pi', ')settings\.json(?!\.lock)|settings\.default\.json/; // pi's own, in a project's .pi folder, keeps its name (BROKEN M69)
   for (const f of sources) {
     read(f).split('\n').forEach((l, i) => {
       assert.ok(!OLD.test(l), `${path.relative(SHOWCASE, f)}:${i + 1}: a place from before the move: ${l.trim().slice(0, 120)}`);
