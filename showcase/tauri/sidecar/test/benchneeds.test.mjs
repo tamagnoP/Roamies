@@ -17,6 +17,10 @@ try {
   // ---- the sidecar as it is: everything the bench's run imports is there
   assert.deepEqual(missing(SIDECAR), [], 'this commit has every file its own bench imports');
 
+  // ---- a before commit older than round 4's B1 has no kinds.mjs: only the local route uses it, so his Venice runs can still start
+  // from the commit of his last one (2026-12-28: they couldn't)
+  { const only = path.join(dir, 'only'); fs.cpSync(path.join(SIDECAR, 'bench'), path.join(only, 'bench'), { recursive: true }); const all = missing(only); assert.ok(all.includes('lite.mjs')); assert.ok(!all.includes('kinds.mjs'), 'optional'); }
+
   // ---- a made-up sidecar: what counts as an import, and what doesn't
   const s = path.join(dir, 'side');
   put(s, 'bench/both.mjs', [
