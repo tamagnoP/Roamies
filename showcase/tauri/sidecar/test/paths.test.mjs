@@ -40,7 +40,7 @@ delete process.env.LADOA_ROOT;
   assert.equal(p.root, '/Users/x/Ladoa'); assert.equal(rootOf('/Users/x'), '/Users/x/Ladoa');
   const rel = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, path.relative(p.root, v)]));
   assert.deepEqual(rel, {
-    root: '', settings: 'settings', reference: 'reference', vault: 'vault', versions: 'note-versions', state: 'state', stateFile: 'state/state.json', appFile: 'state/app.json', shapesFile: 'state/shapes.json',
+    root: '', settings: 'settings', reference: 'reference', vault: 'vault', versions: 'note-versions', state: 'state', stateFile: 'state/state.json', appFile: 'state/app.json', shapesFile: 'state/shapes.json', routinesFile: 'state/routines.json',
     memory: 'memory', memoryFile: 'memory/memory.json', conversations: 'conversations', records: 'records', activity: 'records/activity', ledger: 'records/ledger.jsonl', usage: 'records/usage.jsonl',
     sidecarLog: 'records/sidecar.log', voiceLog: 'records/voice.log', guideLog: 'records/guide.log', stuck: 'records/stuck', moveLog: 'records/move.log',
     pi: 'pi', piRecords: 'pi/records', pending: 'pi/pending.txt', workspace: 'pi/workspace', voiceModels: 'voice-models', reports: 'reports',

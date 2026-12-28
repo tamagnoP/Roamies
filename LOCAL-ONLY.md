@@ -523,6 +523,9 @@ the settings files:
     "answerWindowSeconds": 10,
     "questionSeconds": 120,
     "mentionedMinutes": 5,
+    "routineGapMinutes": 2,
+    "routineDays": 3,
+    "routineKeepDays": 30,
     "ownQuestionGapSeconds": 120,
     "exchangeEndSeconds": 20,
     "pendingKeepHours": 24,
@@ -752,6 +755,9 @@ the settings files:
   | `answerWindowSeconds` | 10 | 3 to 30 | Seconds the microphone stays open by itself after Roamies has asked something. |
   | `questionSeconds` | 120 | 30 to 600, whole | Seconds any question inside a request waits for an answer, typed or spoken: a change shown for a yes, a missing piece, which to-do, a bare number, the calendar's own (an overlap, "move it or a second one?", which Friday), files' "read this file?", forget and lift. Then nothing is done, the request ends, one line says so ("No answer, so nothing was changed."), and the question isn't kept for later. pi's Send bubble keeps its own rules. |
   | `mentionedMinutes` | 5 | 0 to 60, whole; 0 is off | Minutes the to-dos Jarvis named or showed are kept, for "that one", "the first one", "both" and the like in your next request (see "What was just mentioned"). |
+  | `routineGapMinutes` | 2 | 1 to 30, whole | Minutes between two requests that still count as one after the other, when Ladoa counts what you ask for in the same order (see "What you ask for in the same order"). |
+  | `routineDays` | 3 | 2 to 14, whole | On how many days the same requests in the same order must have come before that counts as one. |
+  | `routineKeepDays` | 30 | 7 to 120, whole | Days such a day is kept. |
   | `ownQuestionGapSeconds` | 120 | 0 to 1800, whole; 0 is no gap | Seconds between two questions Roamies starts by itself (a wording to learn, the open items, the daily note's, a check-in, laying out, the calendar's sync and first-time questions, a pending question asked again), and after start-up: one at a time, never chained (round 3, item 1; see "Conversation flow"). |
   | `exchangeEndSeconds` | 20 | 5 to 600 | Quiet seconds after Roamies' last reply that end an exchange. |
   | `pendingKeepHours` | 24 | 1 to 720 | Hours a question nobody answered is kept before it is dropped. |
@@ -2267,6 +2273,24 @@ and the conversation so far. Two things keep that from growing without end.
   it before anything is shown or written, and he hears that nothing was changed (`forbids.mjs`, 2026-12-28). What he
   asks for by forbidding ("Don't let me miss the dentist.", "Don't let anyone book me on Friday from two to four.") may
   still be added or booked after his yes, and never the opposite. In doubt nothing is shown.
+- **"What is in my vault?"** (the memory plan, steps 1.2 to 1.4, 2026-12-28; `vaultmap.mjs`). Answered by code on every route:
+  the folders, whose they are and how many notes each has. Mission Control shows the same under Day → Remembered. It is
+  made at your first request about your notes, kept in memory only, and holds no note's title. Claude and Venice get
+  nothing of it, not in their history either; on their routes private notes are only counted as left out, and the number
+  of notes Claude is told no longer counts them. A search in a folder or of a kind you name ("my Teaching notes", "my
+  meeting notes about …") looks only there; with none of that kind, everywhere. After a search that found nothing, the
+  local model alone is given the folders' names.
+- **"No, I meant …"** (the memory plan, step 2.1, 2026-12-28; `corrections.mjs`). Right after a change to a to-do or its block
+  was shown or made, "No, I meant the grant report draft." shows the same change with that to-do, for a yes, on every
+  route, with no request. "No, I meant the other task." takes the other one it could have been, or asks which. What was
+  already changed is said and stays (`"Budget review" is still due Monday 30 November, 10:00.`). It counts only in your next
+  request, within `limits.mentionedMinutes`, with no question open; any other "I meant …" goes on as you said it. A
+  private to-do is meant only where the local model answers. Nothing is kept.
+- **What you ask for in the same order** (step 3.2; `routines.mjs`). Counted only: nothing is offered, said or run. Two to six
+  requests code reads by itself and that only show something, each within `limits.routineGapMinutes` of the last, on
+  `limits.routineDays` days within `limits.routineKeepDays`: the activity log then has one line, `routine_seen`, with how many
+  steps. `~/Ladoa/state/routines.json` holds a one-way key of each order and its days, never your words. Nothing is
+  counted in private mode.
 - **"Undo"** (the owner, 2026-12-28; `undo.mjs`). "Undo" or "undo that", said or typed alone, puts back the last change code
   made from his words, on every route, by code, with no request: done, a due time, a block booked, moved or taken off, a
   reminder or a to-do just made. He hears what it is again ("The block for "Budget review" is back: Friday 27 November,

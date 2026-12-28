@@ -1,5 +1,5 @@
 {
-  "about": "The living table (the owner, 2026-12-26): every wording code reads by itself, with its traps. The readers stay in their own modules; this names them. test/living-table.test.mjs runs every example and every trap on the three routes, typed and spoken, and fails when a frame in the code has no entry. Rules: a source or no entry; at least three traps; made-up titles only; 170 entries at most before the owner is asked. shown: none (nothing to save), read (it only reads), no (done at once), yes (always shown for a yes), part (at once with the whole title, shown with part of it), tool (the tool shows it itself). instead: model, the entry that takes the trap, or cant (the line for what the local and Venice routes can't do; the model on the route to Claude). stated: only a day that is stated, with no change word. asked: when its reply on screen asked him something. listed: how many to-dos were just named, for its examples and traps. open: a trap code still takes, with its entry in docs/BROKEN.md.",
+  "about": "The living table (the owner, 2026-12-26): every wording code reads by itself, with its traps. The readers stay in their own modules; this names them. test/living-table.test.mjs runs every example and every trap on the three routes, typed and spoken, and fails when a frame in the code has no entry. Rules: a source or no entry; at least three traps; made-up titles only; 170 entries at most before the owner is asked. shown: none (nothing to save), read (it only reads), no (done at once), yes (always shown for a yes), part (at once with the whole title, shown with part of it), tool (the tool shows it itself). instead: model, the entry that takes the trap, or cant (the line for what the local and Venice routes can't do; the model on the route to Claude). stated: only a day that is stated, with no change word. asked: when its reply on screen asked him something. listed: how many to-dos were just named, for its examples and traps. corrects: a change to a to-do was just shown or made. open: a trap code still takes, with its entry in docs/BROKEN.md.",
   "entries": [
     {
       "id": "first.stand-down",
@@ -196,6 +196,148 @@
       ],
       "from": "test/ledger.test.mjs",
       "added": "2026-12-26"
+    },
+    {
+      "id": "phrase.vault",
+      "says": "what is in my vault?",
+      "reader": "vault",
+      "leads": {
+        "kind": "line",
+        "line": "the vault",
+        "shown": "none"
+      },
+      "routes": [
+        "local",
+        "venice",
+        "claude"
+      ],
+      "examples": [
+        "What is in my vault?",
+        "What folders are in my vault?"
+      ],
+      "traps": [
+        {
+          "said": "Don't tell me what is in my vault.",
+          "kind": "negation",
+          "instead": "model"
+        },
+        {
+          "said": "Is anything in my vault?",
+          "kind": "question",
+          "instead": "model"
+        },
+        {
+          "said": "My vault is a mess.",
+          "kind": "remark",
+          "instead": "model"
+        },
+        {
+          "said": "What is in my vault about antibodies?",
+          "kind": "same words",
+          "instead": "model"
+        }
+      ],
+      "from": "docs/reports/mini/memory-plan.md, step 1.3; test/vaultmap.test.mjs",
+      "added": "2026-12-28"
+    },
+    {
+      "id": "correct.name",
+      "says": "no, I meant <to-do>, right after a change was shown or made",
+      "reader": "correct",
+      "frames": [
+        "correct.2"
+      ],
+      "leads": {
+        "kind": "tool",
+        "tool": "move_block",
+        "shown": "yes"
+      },
+      "routes": [
+        "local",
+        "venice",
+        "claude"
+      ],
+      "corrects": true,
+      "examples": [
+        "No, I meant the grant report draft.",
+        "No, sorry, I meant the grant report draft."
+      ],
+      "traps": [
+        {
+          "said": "No, I didn't mean the grant report draft.",
+          "kind": "negation",
+          "instead": "model"
+        },
+        {
+          "said": "Did I mean the grant report draft?",
+          "kind": "question",
+          "instead": "model"
+        },
+        {
+          "said": "I meant to call Marco.",
+          "kind": "remark",
+          "instead": "model"
+        },
+        {
+          "said": "No, I meant it kindly.",
+          "kind": "same words",
+          "instead": "model"
+        },
+        {
+          "said": "No, I meant the budget review.",
+          "kind": "same words",
+          "instead": "model"
+        }
+      ],
+      "from": "the owner's own sentence, docs/reports/mini/memory-plan.md, step 2.1; test/corrections.test.mjs",
+      "added": "2026-12-28"
+    },
+    {
+      "id": "correct.other",
+      "says": "no, I meant the other task, right after a change was shown or made",
+      "reader": "correct",
+      "frames": [
+        "correct.1"
+      ],
+      "leads": {
+        "kind": "tool",
+        "tool": "move_block",
+        "shown": "yes"
+      },
+      "routes": [
+        "local",
+        "venice",
+        "claude"
+      ],
+      "corrects": true,
+      "listed": 2,
+      "examples": [
+        "No, I meant the other task."
+      ],
+      "traps": [
+        {
+          "said": "Don't take the other task.",
+          "kind": "negation",
+          "instead": "model"
+        },
+        {
+          "said": "Did I mean the other task?",
+          "kind": "question",
+          "instead": "model"
+        },
+        {
+          "said": "The other task is harder.",
+          "kind": "remark",
+          "instead": "model"
+        },
+        {
+          "said": "No, I meant the other day.",
+          "kind": "same words",
+          "instead": "model"
+        }
+      ],
+      "from": "the owner's own sentence, docs/reports/mini/memory-plan.md, step 2.1; test/corrections.test.mjs",
+      "added": "2026-12-28"
     },
     {
       "id": "phrase.undo",

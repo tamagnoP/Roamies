@@ -15,7 +15,7 @@ import {
   getModelsForProvider, resolveClaudeCodeBinary, signInWithClaudeCode,
 } from '@kenkaiiii/gg-core';
 import { execFile, execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, statfsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,7 +27,7 @@ import {
   touchFacts, forDisk, forProvider, loadLatestSession, newSession, openCommitments, pruneSessions, readJson, renameCommitment, saveSession, takeDueReminders, updateCommitment, writeJson,
   setCommitmentPrivate, setPrivateContext, listNotice, listProblem,
   copyMemory, editFacts, endFacts, keepFact, memoryWritable, oldListDoneAt, retireFact, setOldListDone, // Local-only build (the owner's second queue, item 3)
-  commitmentOf, restoreCommitment,
+  commitmentOf, parseDue, restoreCommitment,
 } from './store.mjs';
 import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
@@ -70,7 +70,7 @@ import { editAsked, piAsked } from './piframe.mjs'; // round 4, E6d: the ask for
 import { BACK_AGAIN, LOCAL_TAG, PRIVATE_OFF, PRIVATE_TAG, cantLocally, cantOnVenice, createAnnouncer, isNetworkError, localNeeded, named, privateAsk as privatePhrase, privateOnLine, routeFor } from './route.mjs'; // feature 23, stage 4 // round 4, E6c: the local model's process follows what is needed, and the private line says what waking it costs
 import { SPOKEN, TYPED, firstOf } from './order.mjs'; // the living table, step 2
 import { countNoes, noesFrom } from './livingtable.mjs';
-import { SP, TOOLS as TOOLS_SETTING, handoffsIn, readShapes, readState, writeShapes, writeState } from './pi.mjs';
+import { SP, TOOLS as TOOLS_SETTING, handoffsIn, readRoutines, writeRoutines, readShapes, readState, writeShapes, writeState } from './pi.mjs';
 import { addShape, answered as shapeAnswer, askedNow as shapesAskedNow, forgotLine, learnQuestion, oneChangeOf, shapeAction, shapeKey, shapeOf, shapeWords, shapesFrom } from './shapes.mjs'; // round 3, item 6: the sentence shapes
 import { innerCall, splitTools } from './lookup.mjs'; // Local-only build (round 2, item 3): Claude's core set and the look-up
 import { WEB_OFF, assignNumbers, cleanMask, createMasker, isWebAsk, listedCount, maskMessage, textKey, unmaskMessage } from './mask.mjs';
@@ -115,8 +115,11 @@ import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: 
 import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { WHICH_QUESTION, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
 import { CHANGING, forbidLine, stopsChange } from './forbids.mjs'; // BROKEN M80
+import { isVaultAsk } from './vaultmap.mjs'; // the memory plan, step 1.3
+import { REDOES, readCorrection, redone, stillLine } from './corrections.mjs'; // step 2.1
+import { createRoutineCount } from './routines.mjs'; // step 3.2
 import { UNDO_FAILED, createUndo, isUndoAsk, undoneLines } from './undo.mjs'; // "undo" (the owner, 2026-12-28)
-import { codeRequest, createLiteRunner, shapeReplay, shapeRequest } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
+import { codeRequest, createLiteRunner, heardText, shapeReplay, shapeRequest } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { createMentions, nameNote, referTo, thirdLevel, WHICH_ONE } from './mentioned.mjs';
 import { installedAppNames, nearInstalled } from './installedapps.mjs'; // guarantee 2, the owner, 2026-12-10 // follow-ups (the owner, 2026-12-09, item 3): what was just mentioned
@@ -888,12 +891,22 @@ const answers = createAnswers({ ask, log: (kind, data) => logLine(kind, data), q
 // "Undo" (undo.mjs): the last change code made from his words. yesses: the calendar's own questions answered while a change ran ("Put it
 // there anyway?"); a change made after one is one he said yes to, which "undo" leaves alone.
 let yesses = 0, changing = 0;
-const undo = createUndo({ minutes: () => settingsNow().limits.mentionedMinutes, read: (id) => {
+const undoRead = (id) => {
   const c = commitmentOf(id);
   if (!c) return null;
   const b = tryv(() => cal.blocks()[id], null), l = tryv(() => cal.state().links?.[id]?.local, null);
   return { title: c.text, private: !!c.private, status: c.status, due: c.due ?? null, remindedAt: c.remindedAt ?? null, start: b?.start ?? null, minutes: (l?.minutes ?? b?.minutes) || null, kept: !!b?.kept, urgent: !!l?.urgent, important: !!l?.important };
-} });
+};
+const undo = createUndo({ minutes: () => settingsNow().limits.mentionedMinutes, read: undoRead });
+// A correction (corrections.mjs, the memory plan, step 2.1): the last change to a to-do shown or made, in memory, for his next request
+// only. asked: his requests so far.
+let askedN = 0, lastChange = null;
+const keepChange = (tool, args, said, done) => { const id = args?.id ?? args?.todo; if (REDOES.has(tool)) lastChange = { tool, args, id: typeof id === 'string' ? id : null, title: (typeof id === 'string' ? titleOf(id) : null) ?? String(args?.title ?? ''), said: String(said ?? ''), done, at: Date.now(), n: askedN }; };
+// What he asks for in the same order (routines.mjs, step 3.2): counted by key only, never in private mode. lastShown: what code just showed.
+let lastShown = null;
+const routineCount = createRoutineCount({ load: () => readRoutines(DIR), save: (d) => writeRoutines(DIR, d), newSalt: () => randomBytes(8).toString('hex'), log: (kind, data) => logLine(kind, data),
+  limits: () => { const s = settingsNow(); return { gapMinutes: s.limits.routineGapMinutes, days: s.limits.routineDays, keepDays: s.limits.routineKeepDays }; } });
+const routineStep = (what) => { if (!tryv(() => privateMode(), true)) routineCount.step(what); };
 let doneInApp = false; // feature 18: the sync running now found a to-do done in Super Productivity (doneLines)
 // Local-only build (the owner, 2026-12-02): test-only (TEST_ONLY_ENV in sidecar.rs; compiled out of the bundle): the
 // port of a stand-in Super Productivity, so that a test never holds or reaches the real one (127.0.0.1:3876,
@@ -1362,6 +1375,7 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   let yes = null, late = false;
   const spoken = wordedSpoken({ tool: t.name, ask: modelAsk, given: args, args: p.args, bubble: question, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? String(p.args?.text ?? p.args?.title ?? '') }) ?? question;
   try { yes = (await answers.ask({ placeholder: question, spoken, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
+  keepChange(t.name, p.args, askNow?.text, yes === true);
   if (yes !== true) { logLine('model_change', { tool: t.name, how: yes === false ? 'declined' : late ? 'timedOut' : 'unanswered', placed: p.placed, kept: p.kept, args: logged }); return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
   logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: logged });
   const learnt = await claudeShape(t.name, args, { tool: t.name, args: p.args }); // round 3, item 6
@@ -1502,14 +1516,20 @@ tools.splice(0, tools.length, ...tools.map((t) => (!CHANGING.has(t.name) || NO_C
   const after = mine ? undo.before(typeof id === 'string' ? [id] : []) : null;
   let out;
   changing++; try { out = await t.execute(args, ctx, ...rest); } finally { changing--; }
+  if (!ctx?.toolCallId) keepChange(t.name, args, ctx?.heard, true); // Claude's own: where its times are placed (the check above)
   const changed = mine ? after(tryv(() => openCommitments().map((c) => c.id), []).filter((x) => !open.has(x))) : !/^Not |^Nothing /.test(String(out ?? ''));
   if (changed && !mine) undo.other(t.name === 'edit_note' ? 'note' : 'other');
   else if (changed && ctx?.toolCallId) undo.other(tryv(() => settingsNow().claude?.confirmChanges, true) === false ? 'other' : 'yes');
   return out;
 } })));
+tools.splice(0, tools.length, ...tools.map((t) => (!['show_day', 'read_app'].includes(t.name) ? t : { ...t, execute: async (args, ctx, ...rest) => { const out = await t.execute(args, ctx, ...rest); if (!ctx?.toolCallId) lastShown = `${t.name} ${JSON.stringify(args ?? {})}`; return out; } }))); // routines.mjs
 /** At the end of a request on the local or Venice route, or one code did: its change stays undoable only when code made it from his words
  *  and nothing was asked for a yes. from: yesses as it began. */
-function undoSettled(calls, from) {
+function undoSettled(calls, from, shown = null, said = '') {
+  if (shown && (calls ?? []).some((c) => c.answer === 'no' || c.answer === 'none')) keepChange(shown.tool, shown.args, said, false); // shown and not saved: "No, I meant …" can still be about it
+  const step = (calls ?? []).at(-1);
+  if (step?.ok && step.by === 'code' && lastShown && ['show_day', 'read_app'].includes(step.name)) routineStep(lastShown);
+  lastShown = null;
   const last = (calls ?? []).filter((c) => c.ok && UNDOABLE.has(c.name)).at(-1);
   if (last && (yesses !== from || last.shown)) undo.other('yes'); else if (last && last.by !== 'code') undo.other('other');
 }
@@ -2044,6 +2064,7 @@ function actionDone(action, byVoice, said = '') {
   else if (action === 'check') checkAsked(byVoice);
   else if (action === 'brief') briefAsked(byVoice, said); // round 4, E5
   else if (action === 'carried') carriedAsked(byVoice);
+  if (action === 'brief' || action === 'carried') routineStep(action);
 }
 /** One of the fixed phrases, which are never learned (fixed.mjs): stand down, company, private mode, back to Claude, and
  *  "use Claude", "use Venice", "use the local model". */
@@ -2676,6 +2697,56 @@ function noesCounted(calls) {
     for (const entry of r.twice) logLine('entry_noes', { entry, row: r.noes[entry].row, no: r.noes[entry].no });
   } catch (e) { console.error('noes', e?.name ?? 'error'); }
 }
+/** "What is in my vault?": code answers from the map (vaultmap.mjs). Private notes are counted on the local model's route only. The answer
+ *  names folders, so it goes into no provider's history: the local model's alone keeps it. */
+function vaultAsked(text, byVoice) {
+  if (!isVaultAsk(text, standPhrase()[1])) return false;
+  if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
+  const priv = tryv(() => privateMode(), false), mine = priv || tryv(() => localChosen(), false);
+  let line = '';
+  try { notes.tools.length; notes.map.make(); line = notes.map.answer({ seePrivate: mine }); } catch { line = 'I can\'t read the vault right now.'; }
+  logLine('vault_asked', { folders: tryv(() => notes.map.folders({ seePrivate: mine }).length, 0) }); // never a folder's name
+  if (mine) localRoute.remember({ said: text, reply: line, private: priv });
+  aloud(sir(line), 'happy'); flow.settle();
+  return true;
+}
+/** "No, I meant …" about the last change shown or made (corrections.mjs), in his next request, within limits.mentionedMinutes, with nothing
+ *  asked: shown again for a yes with the to-do he meant. A private to-do is meant only where the local model answers. */
+function correctAsked(text, byVoice) {
+  const l = lastChange;
+  let r = null;
+  try {
+    if (!l || l.n !== askedN - 1 || Date.now() - l.at > settingsNow().limits.mentionedMinutes * 60_000 || answers.open() || pi.bubble()) return false;
+    const mine = privateMode() || localChosen(), items = openCommitments().filter((c) => mine || !c.private).map((c) => ({ id: c.id, title: c.text }));
+    r = readCorrection(text, { last: l, items, near: mentions.list(privateMode()).map((x) => (typeof x === 'string' ? x : x.id)) });
+  } catch { return false; }
+  if (!r) return false;
+  if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
+  logLine('correction', { how: r.how, of: l.tool, made: !!l.done, asked: !!r.which });
+  correctGo(text, l, r).catch((e) => { console.error('correction', e?.name ?? 'error'); aloud(sir('That couldn\'t be done; nothing was changed.'), 'concerned'); flow.settle(); });
+  return true;
+}
+async function correctGo(said, l, r) {
+  const end = (line, mood) => { codeExchange(said, line); aloud(sir(line), mood); flow.settle(); };
+  const now = l.id ? undoRead(l.id) : null, still = stillLine(l, now, (ms) => whenWords(ms));
+  let to = r.to ?? null, late = false;
+  if (r.which) {
+    const rows = r.which.map((x) => ({ name: x.title })), q = whichQuestion(r.which);
+    let a = null;
+    try { a = await answers.ask({ placeholder: q, spoken: q, choices: whichChoices(r.which), clicks: [...rows.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "none of these"', limit: true, parse: (s) => (isWhichNone(s, standPhrase()[1]) ? { kind: 'none' } : pickRow(s, rows, { persona: personaName() })) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
+    if (a?.kind === 'pick') to = r.which[a.row];
+  }
+  if (!to) { end([NOT_SAVED, still].filter(Boolean).join(' '), 'concerned'); return; }
+  const call = redone(l, to), a = call.args, due = a.due ? parseDue(a.due) : null;
+  const places = { ...(a.date ? { date: a.date } : {}), ...(a.start ? { start: a.start } : {}), ...(a.end ? { end: a.end } : {}), ...(a.minutes ? { minutes: a.minutes } : {}), ...(Number.isFinite(due) ? { due: { ms: due, dayOnly: /^\d{4}-\d{2}-\d{2}$/.test(String(a.due)) } } : {}) };
+  const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = !!e.timedOut; return null; } throw e; } };
+  const { run } = codeRunner(l.said);
+  const res = await run(call.tool, { todo: to.id, ...(a.status ? { status: a.status } : {}), ...(typeof a.urgent === 'boolean' ? { urgent: a.urgent } : {}), ...(typeof a.important === 'boolean' ? { important: a.important } : {}) }, () => ({ places }), undefined, { confirm });
+  undo.other('yes');
+  if (res.ok) noteCodeDid(call.tool, a);
+  const line = res.ok ? res.say || res.text : res.ask ?? (res.declined ? (late ? NO_ANSWER : NOT_SAVED) : `That didn't work: ${heardText(res.text).replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
+  end([line, still].filter(Boolean).join(' '), res.ok ? 'happy' : 'concerned');
+}
 /** "Undo" or "undo that", said or typed alone: the last change code made from his words goes back (undo.mjs), by code. */
 function undoAsked(text, byVoice) {
   if (!isUndoAsk(text, standPhrase()[1])) return false;
@@ -2722,7 +2793,7 @@ async function codeDid(text, byVoice) {
   if (!out) return false;
   if (late || requestLate) out.reply = NO_ANSWER; // the owner, 2026-12-05: its question, or a tool's, ran out of time
   for (const call of out.calls) if (!call.asked) codeUsed(call.name);
-  noesCounted(out.calls); undoSettled(out.calls, asked0);
+  noesCounted(out.calls); undoSettled(out.calls, asked0, out.shown, text);
   const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content'].includes(k)));
   const ran = out.calls.at(-1);
   logLine('code_did', { tool: ran?.name ?? null, by: out.by, ok: !!ran?.ok, ...(ran?.shown ? { shown: true } : {}), ...(lastRun ? { args: shown(lastRun.args) } : ran?.shown ? { args: shown(ran.args) } : {}) });
@@ -3352,7 +3423,7 @@ async function localPrompt(text, byVoice, why, priv, note = null, namedOne = nul
       const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh, note, named: namedOne }).finally(() => { privateRequest = false; });
       localLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2 (a shape's: shapeAnswered)
-      noesCounted(out.calls); undoSettled(out.calls, asked0);
+      noesCounted(out.calls); undoSettled(out.calls, asked0, out.shown, text);
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
       if (out.shapeConflict) logLine('shape_conflict', {});
       if (out.learn && sh?.learn) learnedLocal = { shape: out.learn, byVoice };
@@ -3410,7 +3481,7 @@ async function venicePrompt(text, byVoice, id, kind = 'request', note = null, na
       const out = await veniceRoute.request(text, { id, level, signal: ctl.signal, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh, note });
       veniceLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how);
-      noesCounted(out.calls); undoSettled(out.calls, asked0);
+      noesCounted(out.calls); undoSettled(out.calls, asked0, out.shown, text);
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
       if (out.shapeConflict) logLine('shape_conflict', {});
       if (out.learn && sh?.learn) learned = { shape: out.learn, byVoice };
@@ -4369,6 +4440,7 @@ function missionSource() {
     oldFacts: tryv(() => oldFacts(listFacts({ all: true }), { now, address, doneAt: oldListDoneAt() }), { due: false, items: [] }), // the owner's second queue, item 3 (K6): shown only, never said
     tools: missionTab === 'tools' ? tryv(() => { const st = readState(DIR), core = session?.core ?? coreNow(); return toolsSnapshot({ sizes: toolSizes(), sent: session?.core && sentSizes ? sentSizes : measureTools(lookupSplit(core).sent), core, toolUse: st.toolUse, toolDays: st.toolDays, toolSince: st.toolSince, today: new Date().toLocaleDateString('en-CA'), wordings: wordingsNow().map((w) => ({ words: w.words.join(' '), action: w.action })) }); }, null) : null, // round 2, items 2 and 3
     wordings: wordingsNow().map((w) => ({ id: String(w.id), words: w.words.join(' '), action: MEANING_ACTIONS[w.action].label, learned: w.learned, used: w.used ?? 0 })), shapes: shapesData().shapes.map((x) => ({ id: String(x.id), words: shapeWords(x), action: shapeAction(x), learned: x.learned, used: x.used ?? 0, no: x.no ?? 0 })), learnShapes: tryv(() => settingsNow().understanding.learnShapes, null), // round 3, item 6 learn: tryv(() => settingsNow().understanding.learn, null), // the owner's second queue, item 5 (39a)
+    vaultMap: tryv(() => notes.map.rows({ seePrivate: !!missionPrivate }), null), // the memory plan, step 1.2: as it was last made; opening the page makes nothing
     vault: set?.vault ? tildeOf(set.vault) : null, dailyNote: set?.vault ? `${set.dailyFolder ?? 'Daily'}/${new Date(now).toISOString().slice(0, 10)}` : null,
     pi: set ? { busy: pi.busy(), lastEnd: hands.filter((h) => Number.isFinite(h.end)).at(-1)?.end ?? null, today: hands, unread: hands.unread ?? 0, undo: lastUndo ? { when: new Date(lastUndo.at).toTimeString().slice(0, 5), command: lastUndo.undo } : null, project: tildeOf(set.project), projects: (set.projects ?? []).length, readOnly: (set.readOnly ?? []).length, maxMinutes: set.maxMinutes, docker: (set.docker ?? []).length > 0, sandbox: set.sandbox !== false } : { busy: pi.busy() },
     guards: { lastSnapshot: lastUndo ? `today, ${new Date(lastUndo.at).toTimeString().slice(0, 5)}` : null, neverLook: set?.neverLook?.length ?? null, neverLookNames: set?.neverLook ?? [], answerWindow: lim.answerWindowSeconds },
@@ -4694,6 +4766,7 @@ let snapping = false;
 /** The app's own readers of his sentence, before any route: each says whether it took it. The order is order.mjs's (the living
  *  table, step 2), typed and spoken. alts: the recogniser's alternatives, for the meaning table only. */
 function readersOf(text, byVoice, alts = []) {
+  askedN++; if (tryv(() => privateMode(), true)) routineCount.skip(); else routineCount.request();
   const heard = () => { if (byVoice) ui({ kind: 'heard' }); };
   return {
     // Local-only build (feature 18): "review my day" (daily.mjs, said alone) is the app's to answer, not the model's.
@@ -4717,6 +4790,10 @@ function readersOf(text, byVoice, alts = []) {
     find: () => { const fq = finder.ask(text, personaName()); if (!fq) return false; heard(); if (byVoice) flow.start(); findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); return true; },
     // Round 2, item 5: a request that lacks one piece code can ask for: asked by code, no model.
     piece: () => pieceAsked(byVoice ? text : text.trim(), byVoice),
+    // "What is in my vault?" said alone (the memory plan, step 1.3): by code, from the map, on every route.
+    vault: () => vaultAsked(text, byVoice),
+    // "No, I meant …" (step 2.1; corrections.mjs): the last change shown again with the to-do he meant.
+    correct: () => correctAsked(text, byVoice),
     // "Undo" said alone (the owner, 2026-12-28; undo.mjs): the last change code made from his words goes back.
     undo: () => undoAsked(text, byVoice),
   };

@@ -25,12 +25,14 @@ import { rateAsk } from '../rating.mjs';
 import { cantLocally, cantOnVenice, privateAsk } from '../route.mjs';
 import { isCheckAsk } from '../selfcheck.mjs';
 import { isStandDown, isWake, standWords } from '../standdown.mjs';
+import { FRAMES as CORRECT_FRAMES, readCorrection } from '../corrections.mjs';
 import { isUndoAsk } from '../undo.mjs';
+import { isVaultAsk } from '../vaultmap.mjs';
 import { veniceGate } from '../veniceroute.mjs';
 
 export const ROUTES = ['local', 'venice', 'claude'];
 /** Every frame in the code, by its name in living-table.json, and the rows and readers that go by words alone. */
-export const FRAMES = new Map(Object.entries({ ...ROW_FRAMES, done: DONE_FRAMES, which: WHICH_FRAMES.map((f) => f[1]), mentioned: IT_FRAMES, piece: [BOOK, PUT], field: FIELD_FRAMES.map((f) => f[0]), find: [WHERE, FIND, WHICH], pi: PI_FRAMES, lift: LIFT })
+export const FRAMES = new Map(Object.entries({ ...ROW_FRAMES, done: DONE_FRAMES, which: WHICH_FRAMES.map((f) => f[1]), mentioned: IT_FRAMES, piece: [BOOK, PUT], field: FIELD_FRAMES.map((f) => f[0]), find: [WHERE, FIND, WHICH], correct: CORRECT_FRAMES, pi: PI_FRAMES, lift: LIFT })
   .flatMap(([k, list]) => list.map((re, i) => [`${k}.${i + 1}`, re])));
 export const WORDS = WORD_ROWS;
 
@@ -53,7 +55,7 @@ const WORLD = { ...OF_L, tools: Object.fromEntries(Object.keys(OF_L.tools).map((
  *  → { reader, frames: the frames that fitted there, action (of a decided row, by its name in the table), kind: 'action' |
  *  'tool' | 'question' | 'line' | 'named', what, shown: a change shown for a yes, partial: named by part of its title, stated:
  *  a due day only stated, entry: the one the app counts his no for }, or { reader: 'model' }. */
-export async function walk(said, { how = 'typed', route = 'local', listed = 0, asked = false } = {}) {
+export async function walk(said, { how = 'typed', route = 'local', listed = 0, asked = false, corrects = false } = {}) { // corrects: a change to a to-do was just shown (corrections.mjs)
   const near = ['k3f9', 'p2x7'].slice(0, listed), levels = [[], [], near.map((id) => ITEMS.find((i) => i.id === id))];
   let out = null;
   const took = (reader, kind, what, more = {}) => { out = { reader, kind, what, shown: false, frames: [...hits], ...more }; return true; };
@@ -104,6 +106,8 @@ export async function walk(said, { how = 'typed', route = 'local', listed = 0, a
     },
     find: () => { hits = new Set(); return !!findAsk(said, { persona: NAME }) && took('find', 'action', 'find'); },
     piece: () => pieceOf(said),
+    vault: () => isVaultAsk(said, fill) && took('vault', 'line', 'the vault'),
+    correct: () => { const r = corrects && asking(() => readCorrection(said, { last: { tool: 'move_block', id: 'k3f9', title: 'Budget review', said: 'Move the numbers to Friday at 10.', args: { todo: 'k3f9' } }, items: ITEMS, near })); return !!r && took('correct', 'tool', 'move_block', { shown: true }); },
     undo: () => isUndoAsk(said, fill) && took('undo', 'action', 'undo'),
   };
   if (firstOf(how === 'typed' ? TYPED : SPOKEN, middle)) return completed ? goOn(...completed) : out;

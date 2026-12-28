@@ -63,7 +63,7 @@ const READ_TOOLS = 'read,grep,find,ls';
 // The sizes, times and counts are settings ("limits" in settings/limits.json, see LIMITS below); none lives only here.
 // The folder Ladoa keeps beside the owner's settings, and what is in it.
 // Round 3, item 4: the places are paths.mjs's; state.json and shapes.json are in ~/Ladoa/state.
-const PATHS = { state: 'state.json', shapes: 'shapes.json', workspace: 'workspace' };
+const PATHS = { state: 'state.json', shapes: 'shapes.json', routines: 'routines.json', workspace: 'workspace' };
 
 // Tools taken out of Ladoa: files and commands are pi's job.
 export const REMOVED = new Set(['read_file', 'list_files', 'search_files', 'write_file', 'edit_file', 'run_command', 'fetch_url']);
@@ -404,6 +404,9 @@ export const LIMITS = {
   answerFinishSeconds: { default: 12, min: 1, max: 30 }, // round 4, E6 (the owner, 2026-12-17): the longest a window waits past its end while he is still speaking, so he is never cut off mid-answer
   questionSeconds: { default: 120, min: 30, max: 600, whole: true }, // the owner, 2026-12-05: how long a request's question waits for an answer; then nothing is saved and the request ends
   mentionedMinutes: { default: 5, min: 0, max: 60, whole: true, zero: 'off: "it", "that one" and the like go on as said' }, // follow-ups (the owner, 2026-12-09, item 3): how long the to-dos Jarvis named are kept for "that one", "the first one" and the like in his next request
+  routineGapMinutes: { default: 2, min: 1, max: 30, whole: true }, // the memory plan, step 3.2 (routines.mjs): requests further apart than this aren't one after the other
+  routineDays: { default: 3, min: 2, max: 14, whole: true }, // on how many days he must have asked for the same in the same order
+  routineKeepDays: { default: 30, min: 7, max: 120, whole: true }, // how long a day it was seen on counts
   ownQuestionGapSeconds: { default: 120, min: 0, max: 1800, whole: true, zero: 'no gap: one may follow the last at once, and come right after start-up' }, // round 3, item 1 (the owner, 2026-12-06): questions code starts by itself (a wording to learn, the open items, check-ins, the calendar's, a pending one asked again) come one at a time, this long after the last one ended and after start-up
   exchangeEndSeconds: { default: 20, min: 5, max: 600 }, // quiet time after Ladoa's last reply that ends an exchange (a pending question is then raised)
   pendingKeepHours: { default: 24, min: 1, max: 720 }, // a question nobody answered is dropped when it is older than this
@@ -809,6 +812,11 @@ export const writeState = (dir, state) => {
 export function readShapes(dir) {
   try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.shapes), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
 }
+/** The memory plan, step 3.2: what he asks for in the same order, by key only (routines.mjs). */
+export function readRoutines(dir) {
+  try { const s = JSON.parse(fs.readFileSync(path.join(dir, PATHS.routines), 'utf8')); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; }
+}
+export const writeRoutines = (dir, data) => { if (!writesHeld) writeWhole(path.join(dir, PATHS.routines), `${JSON.stringify(data, null, 2)}\n`); };
 export const writeShapes = (dir, data) => { if (!writesHeld) writeWhole(path.join(dir, PATHS.shapes), `${JSON.stringify(data, null, 2)}\n`); };
 
 /** Round 3, item 4: reads the 8 settings files in ~/Ladoa/settings (paths.mjs SETTINGS_FILES). Ladoa never writes

@@ -7,7 +7,7 @@
 //     reference/               the defaults, one file per settings file; written by Ladoa, never read
 //     vault/                   the Obsidian vault
 //     note-versions/           the previous version of each note Ladoa changed; never deleted
-//     state/                   state.json, app.json, shapes.json
+//     state/                   state.json, app.json, shapes.json, routines.json
 //     memory/                  memory.json and its backups
 //     conversations/           Claude's conversations
 //     records/                 activity/, ledger.jsonl, usage.jsonl, sidecar.log, voice.log, guide.log, stuck/, move.log
@@ -77,7 +77,7 @@ export function placesOf(home = os.homedir(), root = rootOf(home)) {
   return {
     root,
     settings: at('settings'), reference: at('reference'), vault: at('vault'), versions: at('note-versions'),
-    state: at('state'), stateFile: at('state', 'state.json'), appFile: at('state', 'app.json'), shapesFile: at('state', 'shapes.json'),
+    state: at('state'), stateFile: at('state', 'state.json'), appFile: at('state', 'app.json'), shapesFile: at('state', 'shapes.json'), routinesFile: at('state', 'routines.json'),
     memory: at('memory'), memoryFile: at('memory', 'memory.json'), conversations: at('conversations'),
     records: at('records'), activity: at('records', 'activity'), ledger: at('records', 'ledger.jsonl'), usage: at('records', 'usage.jsonl'),
     sidecarLog: at('records', 'sidecar.log'), voiceLog: at('records', 'voice.log'), guideLog: at('records', 'guide.log'), stuck: at('records', 'stuck'), moveLog: at('records', 'move.log'),
@@ -107,7 +107,7 @@ export const ROOT_PLACES = Object.freeze([
   ['vault', 'the notes: daily notes, task and project pages, free notes', 'made and added to only in its four folders; a note you name is changed after you say save'],
   ['versions', 'the previous version of each note Ladoa changed', 'written, never deleted'],
   ['memory', 'memory.json and its backups', 'written'],
-  ['state', 'state.json, app.json, shapes.json', 'written'],
+  ['state', 'state.json, app.json, shapes.json, routines.json', 'written'],
   ['conversations', 'Claude\'s conversations', 'written'],
   ['records', 'the activity log, the ledger, the usage, the error output', 'written'],
   ['pi', 'pi\'s records, the questions waiting, pi\'s workspace', 'written'],
