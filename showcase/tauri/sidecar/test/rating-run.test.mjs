@@ -153,7 +153,7 @@ try {
   await waitFor(() => /The local model \(Qwen3-4B-4bit\) isn't rated yet, so nothing was sent to it(?:, sir)?\. Say "rate the local model" first\./.test(said(from)), 8000, 'held');
   assert.equal(local.requests.length, 0, 'nothing sent to it'); assert.equal(anthropic.bodies.length, 0, 'nor to Anthropic');
   tell({ type: 'mission_open', page: 'systems', tab: 'models' });
-  await waitFor(() => missionHas('this Mac, nothing sent out · not rated yet') && missionHas('not yet (Gemma 4 E4B: 37 of 49)') && missionHas('Not used until it is rated: say \\"rate the local model\\".'), 5000, 'Mission Control says so');
+  await waitFor(() => missionHas('this Mac, nothing sent out · not rated yet') && missionHas('not yet (Gemma 4 E4B: 47 of 49)') && missionHas('Not used until it is rated: say \\"rate the local model\\".'), 5000, 'Mission Control says so');
   tell({ type: 'mission_act', act: 'model_choose', id: 'local' }); await log.settled();
   assert.notEqual(state().models?.chosen, 'local', 'nor from the chooser');
   tell({ type: 'mission_close', why: 'test' }); await log.settled();
@@ -162,14 +162,14 @@ try {
   await setLocal((l) => { l.start.python = ''; l.start.model = 'e4b'; });
   from = await typed('Rate the local model.');
   await waitFor(() => /Rating the local model on 49 made-up tasks, on this Mac(?:, sir)?\./.test(said(from)), 5000, 'started');
-  await waitFor(() => /Rated: gemma-4-e4b got \d+ of 49 of the made-up tasks right(?:, sir)?\. Gemma 4 E4B, which Ladoa ships with, got 37 of 49\./.test(said(from)), 120_000, 'rated');
+  await waitFor(() => /Rated: gemma-4-e4b got \d+ of 49 of the made-up tasks right(?:, sir)?\. Gemma 4 E4B, which Ladoa ships with, got 47 of 49\./.test(said(from)), 120_000, 'rated');
   const r = state().models.ratings['served:gemma-4-e4b'];
   assert.equal(r.of, 49); assert.ok(Number.isInteger(r.right)); assert.equal(r.label, 'gemma-4-e4b');
   assert.ok(local.requests.length >= 49, 'the made-up tasks went to the local model'); assert.equal(anthropic.bodies.length, 0, 'nothing to Anthropic');
   assert.ok(local.requests.every((b) => !/Ethics form|Lab inventory/.test(JSON.stringify(b))), 'nothing of his: the sets\' own to-dos');
   await log.has(new RegExp(` local_rated \\{"right":${r.right},"of":49,"ms":\\d+\\}`));
   tell({ type: 'mission_open', page: 'systems', tab: 'models' });
-  await waitFor(() => missionHas(`${r.right} of 49 (Gemma 4 E4B: 37 of 49)`), 5000, 'shown beside Gemma\'s');
+  await waitFor(() => missionHas(`${r.right} of 49 (Gemma 4 E4B: 47 of 49)`), 5000, 'shown beside Gemma\'s');
   tell({ type: 'mission_close', why: 'test' }); await log.settled();
   from = await typed('use the local model');
   await waitFor(() => /Switched to .+ on this Mac/i.test(said(from)), 5000, 'a server he set up: chosen as before');
