@@ -35,6 +35,7 @@ import * as FRESH_2 from './fresh/2026-12-26-2.mjs'; // step 3: six more sets of
 import * as FRESH_3 from './fresh/2026-12-27.mjs'; // step 4: four more, and those that replace the tasks code took over
 import * as FRESH_4 from './fresh/2026-12-27-2.mjs'; // five in place of those step 4 spent
 import * as FRESH_5 from './fresh/2026-12-28.mjs'; // the harness check: five more sets, 24 sentences
+import * as FRESH_6 from './fresh/2026-12-28-2.mjs'; // one in place of Y10, which M79 spent
 
 /** The sets' clock: Wednesday 25 November 2026, 14:05. */
 export const NOW = new Date(2026, 10, 25, 14, 5).getTime();
@@ -771,7 +772,7 @@ export const WAS = { A, B, C, D, E, F, G, H, R, M, N, Y, W, L, U, V, J, K, O, P,
 /** The sentences given that code takes too: they judge no model, so their task stays as it was until another is written. */
 export const DONT_COUNT = new Set([]);
 /** The tasks replaced, the newest sentence of each: { A2: [his sentence, its check] }. */
-export const REPLACED = Object.fromEntries([...FRESH_3.REPLACES, ...FRESH_4.REPLACES].filter((t) => !DONT_COUNT.has(t.task)).map((t) => [t.task, freshChecks({ WORLD: [], TASKS: [t] })[0]]));
+export const REPLACED = Object.fromEntries([...FRESH_3.REPLACES, ...FRESH_4.REPLACES, ...FRESH_6.REPLACES].filter((t) => !DONT_COUNT.has(t.task)).map((t) => [t.task, freshChecks({ WORLD: [], TASKS: [t] })[0]]));
 export const SETS = Object.fromEntries(Object.entries(WAS).map(([name, set]) => [name, set.map((task, k) => REPLACED[`${name}${k}`] ?? task)]));
 for (const k of [10, 11]) if (REPLACED[`L${k}`]) delete REPLIES.L[k].atOnce; // a model's change: shown for a yes
 

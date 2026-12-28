@@ -317,9 +317,13 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   assert.equal(createHash('sha256').update(JSON.stringify(f4.REPLACES)).digest('hex'), 'fd2ee798b34dbe940f6818a265595efd83bcc0ae7d028f19c5252d0d59f031d7', 'no sentence, to-do or expected change changed');
   assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-27-2.mjs', import.meta.url), 'utf8'), /the chat had read step 4's report/, 'what the chat had seen is said beside them');
   assert.deepEqual(f4.REPLACES.map((t) => t.task), ['Y0', 'Y11', 'e3', 'f0', 'f2']);
-  const now4 = [...f.REPLACES.filter((t) => !f4.REPLACES.some((x) => x.task === t.task)), ...f4.REPLACES];
+  // one more in place of Y10 (2026-12-28), frozen before anything of the branch forbids-change was built
+  const f6 = await import('../bench/local/fresh/2026-12-28-2.mjs');
+  assert.equal(createHash('sha256').update(JSON.stringify(f6.REPLACES)).digest('hex'), '5d74cf5bfbab9013defc49a40f1855a518f3b9525eaab23bc4853e944fa8e4e3', 'no sentence or expected change changed');
+  assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-28-2.mjs', import.meta.url), 'utf8'), /the chat had read the harness check's report/, 'what the chat had seen is said beside it');
+  const later = [...f4.REPLACES, ...f6.REPLACES], now4 = [...f.REPLACES.filter((t) => !later.some((x) => x.task === t.task)), ...later];
   assert.deepEqual(Object.keys(REPLACED).sort(), now4.map((t) => t.task).filter((t) => !DONT_COUNT.has(t)).sort());
-  for (const t of f4.REPLACES) assert.equal(SETS[t.task[0]][Number(t.task.slice(1))][0], t.said, `${t.task}: the newest sentence stands`);
+  for (const t of later) assert.equal(SETS[t.task[0]][Number(t.task.slice(1))][0], t.said, `${t.task}: the newest sentence stands`);
   for (const [name, set] of Object.entries(SETS)) { assert.equal(set.length, WAS[name].length); set.forEach((task, k) => (REPLACED[`${name}${k}`] ? assert.notEqual(task[0], WAS[name][k][0]) : assert.equal(task, WAS[name][k]))); }
   assert.equal(Object.values(REPLIES.L).some((r) => r.atOnce), false, 'L10 and L11 are a model\'s changes again: shown for a yes');
   const J = (set, k, shown) => judgeLocal(set, k, SETS[set][k][1], { out: { calls: [], usage: [], by: 'model', reply: 'x' }, ran: [], shownCall: shown }).outcome;
