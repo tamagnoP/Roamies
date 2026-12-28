@@ -15,7 +15,7 @@ import { NEITHER_THERE } from './appread.mjs'; // BROKEN M45
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
 import { BLOCK_OR_DEADLINE, CLAIM_CHANGE, NOTHING_BOOKED, NOT_SAVED, NOT_YOUR_CALENDAR, othersCalendar, verbAlone, QUESTIONS, alreadyLine, readTimes, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { entryOf } from './livingtable.mjs';
-import { INSTEAD_OF, blockName, kindBody, namesCalendar, readKind } from './kinds.mjs'; // round 4, B1
+import { INSTEAD_OF, blockName, hisOwn, kindBody, namesCalendar, readKind } from './kinds.mjs'; // round 4, B1
 import { forbidLine, stopsChange } from './forbids.mjs'; // BROKEN M80
 import { createRefusals, refusedLine } from './refusals.mjs'; // BROKEN M72
 import { blockMinutes, dayFrom } from './calendar.mjs';
@@ -600,8 +600,8 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     const k = picked.k;
     let call = null;
     if (from && !INSTEAD_OF[k?.key]?.includes(from)) return null;
-    if (k?.key === 'giveup') { const t = [named, k.name].map((x) => (x ? matchTitle(x, items) : null)).find((x) => x?.title); if (t) call = { name: 'update_commitment', args: { todo: t.title, status: 'dropped' } }; }
-    if (k?.key === 'block') { const title = blockName(k.name, said, { now, ...hours }); if (title) call = { name: 'schedule_block', args: { todo: title } }; }
+    if (k?.key === 'giveup') { const t = [named, k.name].map((x) => (x ? matchTitle(x, items) : null)).find((x) => x?.title); if (t && hisOwn('giveup', said, t.title)) call = { name: 'update_commitment', args: { todo: t.title, status: 'dropped' } }; }
+    if (k?.key === 'block') { const title = blockName(k.name, said, { now, ...hours }); if (title && hisOwn('block', said)) call = { name: 'schedule_block', args: { todo: title } }; }
     const dry = call && await dryOf(call.name, call.args);
     if (!dry || (k.key === 'block' && !(dry.args.start && (dry.args.end || dry.args.minutes)))) return null;
     out.kind.used = true;

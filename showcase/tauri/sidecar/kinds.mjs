@@ -4,6 +4,7 @@
 // the times and shows the change for his yes. The list knows kinds, never sentences: no bench sentence's words are in it
 // (test/kinds.test.mjs). The server can't force the answer's shape while its drafter runs, so what isn't on the list is dropped here.
 import { newBlockTitle, normal, readTimes, verbAlone } from './checks.mjs';
+import { askedIn } from './forbids.mjs';
 
 export const KINDS = Object.freeze([
   { letter: 'A', key: 'block', says: 'he gives a stretch of time, or a start and a length, for something. It goes on his calendar, or that time is kept for it.' },
@@ -85,3 +86,39 @@ export function blockName(name, said, o = {}) {
   if (!left.some((w) => !POINTERS.has(w)) || readTimes(t, o).times.length || verbAlone(t, said)) return '';
   return t;
 }
+
+// The owner, 2026-12-28: the list never offers a block or a dropped to-do for a remark: something that already happened ("We were booked
+// solid from nine to one"), or that is said about somebody else ("My aunt dropped her allotment"). A small model can't be relied
+// on for that, so code asks for the words that make it his request now: what to do, time he wants or gives, or that he gives the to-do up.
+const MY_TIME = /\b(?:belongs? to|goes to|is (?:all )?(?:mine|for|reserved for|taken for|kept for|set aside for|blocked for|taken))\b/;
+const PLEASE = /\b(?:calendar|diary|agenda) please\b|\b(?:needs? to be|has to be|should be|must be|belongs?) (?:on|in) (?:my|the) (?:calendar|diary|agenda)\b/;
+const I_WANT = /\b(?:i (?:need|want|must have|would like)|id like|any chance of|can i have|could i have)\b/, NOBODY = /^(?:.*\b(?:day|noon|till|until|to) )?(?:nobody|no one) (?:gets|should|can|may|is to)\b/;
+const ELSE_FOR = /\b(?:for|to) (?:(?:his|her|their|him|them|us)\b|(?:the |my |our )?[\p{L}\p{N}]+'s\b|the [\p{L}\p{N}]+s (?:in|at|from|of)\b)/u;
+const I_GIVE_UP = /\b(?:im|i am) (?:not (?:going to|doing|bothering)|never going to|done (?:with|trying)|giving up)\b|\bi (?:wont|will not|will never|no longer|dont|do not|give up)\b|\bive (?:given up|decided against|decided not|changed my mind|had enough)\b|\b(?:im|i am) doing any ?more\b/;
+const IT_GOES = /\b(?:can go|can come off|(?:doesnt|does not|dont) (?:have|need) to (?:stay|be there|be on)|(?:isnt|is not|is no longer|no longer) (?:needed|worth|mine|my job|necessary|relevant|happening)|is dead|is off|wont happen)\b/;
+const SOMEONE_SAYS = /\b(?:says|said|thinks|thought|told|asked|wants|if|when|maybe|perhaps|may|might)\b/;
+const theirs = (s, title) => { const t = spoken(title); return !!t && new RegExp(`\\b(?:his|her|their|[\\p{L}\\p{N}]+'s) (?:[\\p{L}\\p{N}]+ )?${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'u').test(normal(s)); };
+const spoken = (x) => normal(x).replace(/^(?:the|my|a|an) /, '');
+const plain = (x) => normal(x).replace(/['’]/g, '');
+
+// More that opens as an order here, where the sentence already holds a time or a to-do of his; and any other word right before a day
+// ("Ringfence Friday morning"), unless it tells of the past or is somebody.
+const ORDER = /^(?:(?:please|and|so|but|just|ok|okay|then|now)\s+)*(?:give|get|keep (?:it|that|this|them)|forget (?:it|that|about))\b/;
+const BEFORE_DAY = /^(?!(?:he|she|they|we|i|you|it|last|every|each|on|by|from|this|that|the|a|my|his|her|their|our|spent|had|was|were|took|got|ran|lost|went|made|kept|held)\b)(?!\p{L}+ed\b)\p{L}+ (?:on )?(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b(?!.*\b(?:was|were|is|are|had|has|ran|went)\b)/u;
+/** Whether his own words make it his request, for the two kinds the list may offer. title: the to-do it would drop. */
+export function hisOwn(kind, said, title = '') {
+  if (askedIn(said)) return true;
+  const parts = String(said ?? '').split(/[;.!?]+(?!\d)|,/).map(plain).filter(Boolean), s = plain(said);
+  if (parts.some((c) => ORDER.test(c))) return true;
+  if (kind === 'block') {
+    if (BEFORE_DAY.test(s)) return true;
+    if (PLEASE.test(s) || parts.some((c) => I_WANT.test(c) && !SOMEONE_SAYS.test(c.split(I_WANT)[0])) || parts.some((c) => NOBODY.test(c))) return true;
+    // a time that is given to something: nothing but the time stands before it, and it isn't somebody else's
+    const m = MY_TIME.exec(s);
+    if (!m || ELSE_FOR.test(normal(said))) return false;
+    const r = readTimes(s.slice(0, m.index)); return r.times.some((x) => x.kind === 'clock') && !r.words.some((w, i) => !r.used.has(i) && r.stray.includes(w)) && r.words.every((w, i) => r.used.has(i) || TIME_SMALL.has(w));
+  }
+  if (kind === 'giveup') return !theirs(said, title) && parts.some((c) => (I_GIVE_UP.test(c) || IT_GOES.test(c)) && !SOMEONE_SAYS.test(c));
+  return false;
+}
+const TIME_SMALL = new Set(['from', 'to', 'till', 'until', 'between', 'and', 'on', 'at', 'the', 'morning', 'afternoon', 'evening', 'that', 'time', 'it', 'oclock', 'noon']);

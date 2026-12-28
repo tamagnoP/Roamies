@@ -27,8 +27,8 @@ const LET_ANYONE = new RegExp(`\\b${NEG} let (?:anyone|anybody|people|them|other
 const TAKES_TIME = /^(?:book me|(?:take|touch|have|steal|grab|use|claim|fill|get) (?:it|that|this|those|them|me|my time|the time|(?:that|this|those|my) (?:hours?|time|slot|morning|afternoon|evening))|disturb|interrupt|bother)\b(?!.*\b(?:off|away|out)\b)/;
 const FOR_WHAT = /\b(?:thats|that is|its|it is|theyre) (?:for|my|the)\b/, TAKES_ANY = /^(?:book|put|schedule|plan) (?:anything|something)\b/;
 // Where he asks: a clause that opens with what to do. "Mark is still on it" and "book club is on Friday" don't.
-const ASKS = new RegExp(`${LEAD}(?:(?:(?:can|could|would|will) you|please|just|instead|rather|go ahead and|lets|i (?:need|want) you to|(?:i would|id) like you to)\\s+)*(?:${VERBS.replace('|touch|forget to', '')}|stick|pencil|slot|pop|squeeze|fit|scrap|scratch|strike|bin|lose|wipe|ditch|get rid of|let (?:it|that|them) go|give me|hold|reserve|guard|protect|free up|free|swap|hand over)\\b(?! (?:not|sure)\\b)(?!(?: \\w+){0,2} (?:is|was|are|were|has|had|says|said|wants|will)\\b)`);
-const GIVE_TIME = /^(?:.*\bi (?:need|want|would like)|.*\bid like|keep|.*\bkeep)\b/;
+const ASKS = new RegExp(`${LEAD}(?:(?:(?:can|could|would|will) you|please|just|instead|rather|go ahead and|lets|i (?:need|want) you to|(?:i would|id) like you to)\\s+)*(?:${VERBS.replace('|touch|forget to', '')}|stick|pencil|slot|pop|squeeze|fit|scrap|scratch|strike|bin|lose|wipe|ditch|get rid of|let (?:it|that|them) go|give me|hold|reserve|guard|protect|free up|free|swap|hand over)\\b(?! (?:not|sure (?:you|not|that you|nobody|no one))\\b)(?!(?: \\w+){0,2} (?:is|was|are|were|has|had|says|said|wants|will)\\b)`);
+const GIVE_TIME = /^(?:.*\bi (?:need|want|would like)|.*\bid like|keep|.*(?<!\bto )\bkeep)\b/;
 
 const PARTS = /([,;.!?]+(?!\d)|:(?!\d)|\s(?:and then|then|but|and)\s)/i;
 /** His sentence's clauses, sorted: what he asks for (wants), what he forbids (not), what he asks for by forbidding (kept). What follows a
@@ -69,6 +69,8 @@ const KIND = {
 };
 const SAME = /\b(?:make|instead|rather|swap)\b/, POINTS = /\b(?:it|that|this|them|those|one)\b/;
 
+/** Whether a clause of his sentence says what to do ("keep that", "get rid of it"), and nothing in it says it is over. */
+export const askedIn = (said) => { const { wants, kept } = sorted(said); return kept.length > 0 || wants.some((c) => !/\b(?:was|were|had|ran|went)\b/.test(c)); };
 /** Whether a call must be stopped because his sentence forbids it. tool: the tool's name; status: 'done' or 'dropped'; title: the to-do
  *  it is about, when there is one. */
 export function stopsChange(said, { tool = '', status = '', title = '' } = {}) {

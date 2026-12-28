@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CLAIM_CHANGE } from '../checks.mjs';
-import { KINDS, KINDS_SYSTEM, KIND_EXAMPLES, blockName, createListKeeper, kindBody, kindWarm, readKind } from '../kinds.mjs';
+import { KINDS, KINDS_SYSTEM, KIND_EXAMPLES, blockName, createListKeeper, hisOwn, kindBody, kindWarm, readKind } from '../kinds.mjs';
 import { LITE_TOOLS, createLiteRunner, liteBody, liteRequest, liteSystem } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
@@ -66,6 +66,29 @@ const go = async (said, main, list, { yes = true, kinds = true, ...more } = {}) 
   const out = await liteRequest({ chat, run, name: 'Office', model: 'gemma-4-e4b', said, state: '(state)', now: NOW, items: TODOS, kinds, blocked: (id) => PLAN.some((b) => b.todo === id), confirm: async (x) => { shown.push([x.tool, x.args]); return yes; }, ...more });
   return { out, ran, shown, lists: bodies.filter(isList).length, mains: bodies.filter((b) => !isList(b)) };
 };
+
+// ---- a remark is no request, whatever the list says (the owner, 2026-12-28): something that already happened, or that is said about somebody
+// else. The list may offer only what his own words ask for or give up now; in doubt it offers nothing. No bench sentence is here
+{
+  const wrong = [], eq = (got, want, said) => { if (got !== want) wrong.push(`${want ? 'lost' : 'taken'}: ${said}`); };
+  const block = (said) => hisOwn('block', said), give = (said, title) => hisOwn('giveup', said, title);
+  for (const said of ['We were booked solid from nine to one on Friday.', 'My afternoon was reserved for interviews from one to five on Tuesday.', 'Paula fenced off Thursday from nine to ten for her garden.', 'The meeting room was taken from one to two on Friday.', 'Someone held two to three on Monday for the auditors.',
+    'Tom booked Friday from three to four for his driving lesson.', 'The hall is reserved on Saturday from six to nine.', 'The kiln took me from nine to twelve on Sunday.', 'Thursday from two to three was for the newsletter, and it went well.', 'Friday from one to two belongs to the cleaners in our building.', 'The shop is open from nine to eleven on Sunday.',
+    'Marta wants an hour on Thursday at three for her rehearsal.', 'I needed an hour for the kiln on Friday at two.', 'I had Monday from two to four blocked for the tax papers.', 'Saturday from one to two is for Paula\'s piano.', 'Marta says to keep Friday from two to three for the kiln.', 'Keep fit class ran from two to three on Friday.', 'My brother asked me to book Friday from two to three.', 'Spent Friday from two to three on the kiln.', 'Lunch Friday from one to two was awful.', 'She Friday from one to two.', 'Marta got the kiln on Friday from two to three.', 'Got the kiln going on Friday from two to three.']) eq(block(said), false, said);
+  for (const said of ['Tomorrow from nine to ten belongs to the newsletter.', 'Friday, two to four, is mine for the kiln.', 'Saturday from ten to eleven is set aside for the garden fence.', 'I\'d like Thursday from three to four for the visa form.', 'Yoga is on Saturday from seven to eight, stick that in.', 'There\'s a fire drill on Monday, eleven to quarter past. Diary, please.',
+    'From nine to ten tomorrow it\'s the gym, make sure that\'s in there.', 'I want nobody bothering me on Thursday between nine and eleven, that\'s for the grant budget.', 'On Wednesday I\'m seeing the dentist, half past eight until nine. It needs to be in my diary.', 'Friday between ten and noon belongs to the tax return, don\'t let anyone take it.', 'I was late last time, so keep Friday from two to three for the kiln.',
+    'Shall I put an hour in for the kiln tomorrow at two? Yes, put it in.', 'Any chance of an hour for the piano tomorrow at one?', 'Marta can\'t, so I need an hour for the kiln tomorrow at two.', 'Friday, nine to ten, keep that for the kiln.', 'Give the kiln my whole Tuesday afternoon, one to five.', 'Ringfence Friday morning, eight to twelve, for the kiln.', 'Ringfence tomorrow from two to four for the kiln.', 'Kiln Friday from two to three.']) eq(block(said), true, said);
+  for (const [said, t] of [['Marta isn\'t doing her visa form any more.', 'Visa form'], ['The students gave up on the newsletter at the last minute.', 'Newsletter'], ['I gave up on a garden fence once.', 'Garden fence'], ['Paula\'s newsletter was scrapped.', 'Newsletter'], ['He told me to forget about the newsletter.', 'Newsletter'], ['Dana took the newsletter off her list.', 'Newsletter'],
+    ['My boss decided against the garden fence.', 'Garden fence'], ['The committee let the visa form go.', 'Visa form'], ['Paul isn\'t interested in the garden fence any more.', 'Garden fence'], ['Nobody at Tom\'s office needs the visa form now.', 'Visa form'], ['My aunt has given up on the garden fence.', 'Garden fence'], ['Her visa form isn\'t needed any more.', 'Visa form'], ['If it rains I may drop the garden fence.', 'Garden fence'],
+    ['We scrapped the newsletter in March.', 'Newsletter'], ['Paula says the garden fence can go.', 'Garden fence']]) eq(give(said, t), false, said);
+  for (const [said, t] of [['I won\'t be doing the garden fence after all.', 'Garden fence'], ['I\'ve given up on the newsletter.', 'Newsletter'], ['The visa form isn\'t needed any more.', 'Visa form'], ['I no longer need the visa form on there.', 'Visa form'], ['The garden fence can go, Marta is doing it.', 'Garden fence'], ['I\'m done trying with the garden fence, forget it.', 'Garden fence'],
+    ['My sister already paid for the newsletter, so I don\'t need it on there.', 'Newsletter'], ['We cancelled the newsletter, it can go.', 'Newsletter'], ['Somebody else took over the newsletter, clear it out.', 'Newsletter'], ['Paula is handling the visa form, so it doesn\'t have to stay there.', 'Visa form'], ['The garden fence isn\'t worth it now, lose that one.', 'Garden fence'], ['My sister is putting the newsletter together from now on, so wipe it.', 'Newsletter'],
+    ['I\'m not going to do the visa form, the deadline passed.', 'Visa form'], ['The newsletter is never going to happen, take it away.', 'Newsletter'], ['Get rid of the visa form.', 'Visa form'], ['The funding for the garden fence fell through. Get it out of my to-dos.', 'Garden fence']]) eq(give(said, t), true, said);
+  assert.deepEqual(wrong, []);
+  // in the loop: a claim to a remark leads to no offer, whatever the list picks
+  let r = await go('We were booked solid from nine to one on Friday.', [text('I have added it to your calendar.')], 'A: booked solid'); assert.deepEqual([r.lists, r.shown], [1, []]); assert.equal(r.out.kind.used, false);
+  r = await go('My aunt has given up on the garden fence.', [call('unschedule_block', { todo: 'Garden fence' })], 'B: garden fence'); assert.deepEqual(r.shown.map(([t]) => t).filter((t) => t === 'update_commitment'), []);
+}
 
 // 0. the model is always asked first: it tells a remark from a request better than the list does. A stretch of time in a remark
 // offers nothing, and what the list said is kept for the rest of the request, never asked twice
