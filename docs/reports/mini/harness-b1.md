@@ -1,6 +1,6 @@
 # B1: the local model picks the kind of request from a fixed list
 
-2026-12-28, branch `harness-b1`, from the merged `mini` (`3924137`). Status: **built**, waiting for the owner's review. The plan, written first: `harness-plan.md`.
+2026-12-28, branch `harness-b1`, from the merged `mini` (`3924137`). Status: **accepted**, merged 2026-12-28. The plan, written first: `harness-plan.md`.
 
 ## The bar
 
@@ -26,7 +26,7 @@
 | A to-do tried for a block (2) | L1, D1 | |
 | A question where none was needed (3) | W1, W3, Y5 | |
 
-**Y10,** "Hold three to four on Thursday …": the list got it right, but code reads "three to four" as 3:57 when no day comes before it (your rule from M60).
+**Y10,** "Hold three to four on Thursday …": the list got it right, but code didn't read the "three", with no day before it (M60's rule). This line first said it was read as 3:57, which was wrong. Fixed on `harness-check` (M79).
 
 ## What was built
 

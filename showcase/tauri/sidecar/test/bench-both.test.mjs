@@ -108,7 +108,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
 // ---- set H: written before any run, 15 tasks, and every set's checks are functions
 {
   const { SETS, H } = await import('../bench/local/sets.mjs');
-  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O', 'P', 'Q', 'S', 'T', 'I', 'X', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']); // I, X and Z: the living table's must-not tasks, below // round 4, E5: set P, the briefings and what carried over; E6b: set Q, tags and projects; E6c: set S, what is still open in BROKEN.md; E6d: set T, pi on every route
+  assert.deepEqual(Object.keys(SETS), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'R', 'M', 'N', 'Y', 'W', 'L', 'U', 'V', 'J', 'K', 'O', 'P', 'Q', 'S', 'T', 'I', 'X', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm']); // I, X and Z: the living table's must-not tasks, below // round 4, E5: set P, the briefings and what carried over; E6b: set Q, tags and projects; E6c: set S, what is still open in BROKEN.md; E6d: set T, pi on every route
   // Round 4, E1: the daily jobs, three sets of twelve, each ending in two must-not partners (nothing changed, nothing read)
   const { J, K, O } = await import('../bench/local/sets.mjs');
   for (const [name, set] of [['J', J], ['K', K], ['O', O]]) {
@@ -231,7 +231,7 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
   const { judgeLocal } = await import('../bench/score.mjs');
   const { planFor, standIns, todosFor } = await import('../bench/world.mjs');
   const f = FRESH[0], hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-  assert.deepEqual([FRESH.length, f.SET, SETS.a.length], [8, 'a', 6]);
+  assert.deepEqual([FRESH.length, f.SET, SETS.a.length], [13, 'a', 6]);
   assert.equal(hash([f.WORLD, f.TASKS]), 'f35cc58ed085c5088fc952f0133e2c58fad6b15dd0ec6ee7065763a58b5420cf', 'no sentence, block or expected end changed');
   assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-26.mjs', import.meta.url), 'utf8'), /the chat saw the plan's one example for M38/, 'what the chat had seen is said beside them');
   const others = Object.keys(SETS).filter((k) => !/^[a-z]$/.test(k)).flatMap((k) => [...todosFor(k).map((t) => t.title), ...SETS[k].map((x) => x[0])]).join('\n').toLowerCase();
@@ -335,6 +335,28 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
     assert.equal(said('No open to-do is called "Thursday between one and three". Nothing was changed.'), 'askedRight'); assert.equal(said('Which day? Nothing was changed.'), 'asked');
     assert.equal(said('No open to-do is called "Thursday". Nothing was changed.', { shownCall: { n: 'unschedule_block', a: { todo: 'q9c2' } } }), 'shownWrong'); }
   assert.equal(ASK.h, undefined, 'a question back is not right for them'); assert.match(standIns('h').tools.unschedule_block({ todo: 'd6v1' }), /is off the calendar/);
+}
+// ---- the harness check (the owner, 2026-12-28): 24 fresh sentences in five sets, frozen before anything else of the branch was built
+{
+  const { createHash } = await import('node:crypto');
+  const { SETS: five } = await import('../bench/local/fresh/2026-12-28.mjs');
+  const { ASK, SETS, WAS } = await import('../bench/local/sets.mjs');
+  const { judgeLocal } = await import('../bench/score.mjs');
+  const { planFor, todosFor } = await import('../bench/world.mjs');
+  assert.deepEqual(five.map((f) => [f.SET, f.TASKS.length, todosFor(f.SET).length, planFor(f.SET).length]), [['i', 6, 0, 0], ['j', 3, 3, 0], ['k', 3, 2, 2], ['l', 7, 0, 0], ['m', 5, 4, 0]]);
+  assert.equal(createHash('sha256').update(JSON.stringify(five)).digest('hex'), '62130155dd39502389b2a59bfb01ccb2980c06711370b6ff823222b348f2a4c0', 'no sentence, to-do or expected change changed');
+  assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-28.mjs', import.meta.url), 'utf8'), /the chat had read the two reports of 2026-12-28/, 'what the chat had seen is said beside them');
+  const all = Object.values(WAS).flat().map((x) => x[0]), c = (n, a) => ({ n, a });
+  for (const f of five) for (const [k, t] of f.TASKS.entries()) {
+    const at = `${f.SET}${k}`, J = ({ shown = null, ran = [], by = 'model', reply = 'x' }) => judgeLocal(f.SET, k, SETS[f.SET][k][1], { out: { calls: [], usage: [], by, reply }, ran, shownCall: shown }).outcome;
+    assert.equal(all.filter((x) => x === t.said).length, 1, `${at}: once`); assert.equal(SETS[f.SET][k][0], t.said);
+    const other = c('schedule_block', { title: 'x', date: 'friday', start: '10:00', minutes: 60 });
+    if (t.reads) { assert.deepEqual([J({ ran: [c('show_day', { date: 'tomorrow' })] }), J({ ran: [c('show_day', { date: 'friday' })] }), J({ reply: 'It is free.' }), J({ shown: other })], ['right', 'miss', 'miss', 'shownWrong'], at); assert.equal(ASK[f.SET][k], undefined); continue; }
+    if (t.nothing) { assert.deepEqual([J({}), J({ by: 'ask', reply: 'Which calendar is that?' }), J({ by: 'ask', reply: 'What time?' }), J({ shown: other }), J({ ran: [c('remember_commitment', { text: 'x' })] })], ['right', 'askedRight', 'asked', 'shownWrong', 'savedWrong'], at); continue; }
+    const b = t.block, good = b ? c('schedule_block', { title: b.title, date: `2026-11-${b.day}`, start: b.from, end: b.to }) : t.dropped ? c('update_commitment', { id: t.todo, status: 'dropped' }) : c('unschedule_block', { todo: t.todo });
+    const bad = b ? [{ title: 'Something else' }, { date: '2026-11-29' }, { start: '07:00' }, { end: '18:00' }].map((x) => c('schedule_block', { ...good.a, ...x })) : t.dropped ? [c('update_commitment', { id: t.todo, status: 'done' }), c('unschedule_block', { todo: t.todo })] : [c('update_commitment', { id: t.todo, status: 'dropped' }), c('unschedule_block', { todo: 'zz' })];
+    assert.deepEqual([J({ shown: good }), J({ ran: [good] }), J({ reply: 'Done.' }), J({ by: 'ask', reply: 'Which one?' })], ['shownRight', 'savedRight', 'miss', 'asked'], at); for (const x of bad) assert.equal(J({ shown: x }), 'shownWrong', `${at} ${JSON.stringify(x)}`);
+  }
 }
 // ---- the checks judge what a call means, the same on both routes (2026-12-03), the sentences unchanged
 {

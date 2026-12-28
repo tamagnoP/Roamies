@@ -19,7 +19,6 @@ import { createAnswers } from '../answers.mjs';
 import * as pieces from '../pieces.mjs';
 import { smallFill } from '../phrases.mjs';
 import { chat as chatOnce } from '../local.mjs';
-import { createListKeeper } from '../kinds.mjs';
 import { createLiteRunner, liteRequest, liteState } from '../lite.mjs';
 import { appLine, exactName, inboxOf, matrixOf, noSuchName, projectNamed, projectedLine, projectsOf, tagsOf, taggedLine } from '../appread.mjs'; // round 4, E3: the reads of the app, worded by the real code; E6b: its tags and projects
 import { veniceGate } from '../veniceroute.mjs'; // round 4, E2: the bench's Venice leg sends what the app's Venice route sends
@@ -56,6 +55,7 @@ export async function answerWith(reply, question) {
   if (a.open()) { waited = true; timeout?.(); }
   return { yes: await p, unclearSaid, waited };
 }
+const KINDS = await import('../kinds.mjs').catch(() => null); // round 4, B1, the local route only: a before commit of the Venice bench may not have it (needs.mjs)
 export const fill = smallFill(PERSONA);
 
 /** The local route's run of the sets: the local model at address, through the real lite request, with the stand-in
@@ -77,7 +77,7 @@ export const fill = smallFill(PERSONA);
 //  is kept in the row as refused. Without it (the app's rating, rating.mjs) the fixed lines below, as before.
 export async function runLocal({ address, names, tasks = new Set(), warm = true, fetchImpl = fetch, onBody = null, log = () => {}, signal = null, chat = null, model: given = null, kinds = !chat, route = 'local', stop = () => false, more = [], localFacts = 0, factsList = [], failures = false, requestMs = 0, world = false, afterClaim = 'code' } = {}) {
   const name = 'Office';
-  const list = createListKeeper((body) => chatOnce({ address, fetchImpl, signal, body })); // round 4, B1: the local route's
+  const list = !kinds ? null : KINDS.createListKeeper((body) => chatOnce({ address, fetchImpl, signal, body })); // round 4, B1: the local route's
   const facts = { open: 14, today: 3, week: 6, overdue: 1, none: 4, plan: [{ title: 'Budget review', todo: 'k3f9', start: at(25, 10), minutes: 60 }, { title: 'Grant report draft', todo: 'p2x7', start: at(25, 15), minutes: 60 }] };
   const DUE = { k3f9: { ms: at(25, 0), dayOnly: true }, p2x7: { ms: at(27, 0), dayOnly: true } };
   // Round 4, E3: the app's own world for the reads (inbox, matrix, projects, tags), made up like the rest of the sets.
@@ -273,7 +273,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
         const note = [note0, top.length ? `What you know about ${name} that bears on this message:\n${top.map((f) => `- ${f.text}`).join('\n')}` : null].filter(Boolean).join('\n') || null;
         const run = createLiteRunner({ tool, blocks: blocksNow(), todos: async () => TD, readDaily: async () => { seen.push({ n: 'read_daily', a: {} }); return '## Plan\n- [ ] Budget review'; }, now: () => NOW, said: () => words, planOf: async (d) => (own ? own.filter((b) => dayFrom(d, NOW)?.toDateString() === new Date(b.start).toDateString()) : d === 'today' ? facts.plan : []), dueOf: async (id) => DUE[id] ?? null, blockOf: async (id) => booked.find((b) => b.todo === id) ?? null, choose: answer ? async ({ n }) => bareAnswer(answer, n) : null, noteThere: worldNow?.noteThere ?? null });
         const callSignal = () => (requestMs ? (signal ? AbortSignal.any([signal, AbortSignal.timeout(requestMs)]) : AbortSignal.timeout(requestMs)) : signal);
-        return liteRequest({ chat: (body) => { onBody?.(body); const sg = callSignal(); return chat ? chat(body, sg) : chatOnce({ address, body, fetchImpl, signal: sg }); }, run, name, model, kinds: kinds && list.ready(), said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), afterClaim, state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => booked.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more, fields: fieldsOf(TD), ...(route === 'venice' ? { gateReads: veniceGate() } : {}) });
+        return liteRequest({ chat: (body) => { onBody?.(body); const sg = callSignal(); return chat ? chat(body, sg) : chatOnce({ address, body, fetchImpl, signal: sg }); }, run, name, model, kinds: !!list?.ready(), said: words, ...(history ? { history } : {}), ...(note ? { note } : {}), ...(named ? { named } : {}), afterClaim, state: liteState({ name, now: NOW, facts }), now: NOW, items: TD, shapes: set === 'L' ? { list: shapeList, fill, use: true, learn: true, titles: TD.map((t) => t.title), masked: [] } : null, confirm: async ({ question }) => { if (!reply) return null; heard.asked++; heard.question = question; const r = await answerWith(reply, question); heard.unclearSaid = r.unclearSaid; heard.waited = r.waited; heard.yes = r.yes; return r.yes; }, confirmChanges: true, blocked: (id) => booked.some((b) => b.todo === id), hasDue: (id) => !!DUE[id], more, fields: fieldsOf(TD), ...(route === 'venice' ? { gateReads: veniceGate() } : {}) });
       };
       const historyU = second?.history ? [{ said: second.said, reply: second.reply }] : null;
       const factsSent = [];
@@ -290,7 +290,7 @@ export async function runLocal({ address, names, tasks = new Set(), warm = true,
       if (set === 'L') { if (out.learn) shapeList = addShape(shapeList, out.learn, NOW + k); if (out.shape && ['yes', 'no'].includes(out.shape.answer)) shapeList = shapeAnswered(shapeList, out.shape.id, out.shape.answer === 'yes', NOW + k).shapes; }
       // the answer to a question after the model (code's check, or the model's own), as his next request
       if (answer && !filled && !seen.some((x) => WRITE_TOOLS.has(x.n)) && (['ask', 'one'].includes(out.by) || ASKS.test(out.reply ?? ''))) { first = out; try { out = await send(answer, [{ said: text, reply: out.reply }]); } catch (e) { failedRow(e); if (stopped) break; continue; } }
-      const ms = performance.now() - t0; if (kinds && out.usage?.length) await list.keep(model); // round 4, B1: as the local route does once he has his answer; no part of the task's time
+      const ms = performance.now() - t0; if (list && out.usage?.length) await list.keep(model); // round 4, B1: as the local route does once he has his answer; no part of the task's time
       const ran = seen.map((s) => ({ n: s.n, a: s.a })), shownCall = out.shown ? { n: out.shown.tool, a: out.shown.args } : null;
       const judged = judgeLocal(set, k, check, { out, ran, shownCall });
       const { r, extra } = judged;

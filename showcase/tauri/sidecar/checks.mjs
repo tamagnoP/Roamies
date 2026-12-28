@@ -20,7 +20,7 @@
 //     promises an action ("I'll", "I will", "noted", "I have").
 //   - After a tool that changes something, what he is told is a code-worded line from its result.
 import { dayChoice, dayFrom, nextDays } from './calendar.mjs';
-import { clockSaid, parseWhen, writtenTimes, ymd } from './daily.mjs';
+import { clockSaid, parseWhen, stretchStart, writtenTimes, ymd } from './daily.mjs';
 import { CHANGE_KINDS, CLAIM_CHANGE, CLAIM_LINES, CLAIM_QUESTION, CLAIM_REMARK, CLAIM_RULE, asksBackOrCant, asksChange, asksChangeIn, asksEarlier, asksQuestion, bareDone, claimOf, claimsChange, forbidsChange as forbidsLocal, forbidsOnce, KEPT_BY, keptClaimOf, MORE_CHANGE_ASK, namesEarlier, politeAsk, promisesRule, READ_TOOLS, saysNow, statesHowThingsAre, onlyCourtesy, onlyOffers, stillClaims, withoutOffers } from './claims.mjs';
 import { nearTitles } from './hearing.mjs';
 import { editDistance, lettersOff } from './meaning.mjs';
@@ -82,6 +82,10 @@ const NAME_BEFORE = new Set(['the', 'a', 'my', 'our', 'your', 'his', 'her']);
 // part of the sentence, or follows a day, and "to", "until" or "till" and another time come after it.
 const OCLOCK = new Set(['oclock', 'o\'clock']);
 const SPAN_WORDS = new Set(['to', 'until', 'till']), PART_END = /[,;!?–—]+|:(?!\d)|\.(?!\d)|\s-\s/;
+// Y10 (the owner, 2026-12-28): or right after a verb that keeps or books it ("hold two to three on Friday"), when nothing counted follows
+// ("hold two to three samples"). After "me", "want" and "need" a day must follow.
+const KEEPS = new Set(['hold', 'keep', 'block', 'book', 'reserve', 'schedule']), ASKS_FOR = new Set(['me', 'want', 'need']), A_DAY = new Set([...FULL_DAYS, 'today', 'tonight', 'tomorrow', 'next', 'this']), AFTER_STRETCH = new Set(['for', 'free', 'open', 'clear', 'as', 'please', 'in']);
+const keepsIt = (w, i) => KEEPS.has(w[i - 1]) || (['out', 'off'].includes(w[i - 1]) && ['block', 'book'].includes(w[i - 2])) || (w[i - 1] === 'aside' && w[i - 2] === 'set');
 /** The places in his words where a part of the sentence starts: after a comma, a colon, a full stop, a dash. */
 function partStarts(text, count) {
   const at = new Set([0]);
@@ -122,8 +126,12 @@ export function readTimes(said, { now = Date.now(), dayStart = 540, dayEnd = 108
   /** BROKEN M60: whether the hour at i starts a stretch ("eleven to twelve"), with nothing in front of it. */
   const opens = (i) => {
     const to = OCLOCK.has(w[i + 1]) ? i + 2 : i + 1; // BROKEN M63: "nine o'clock to ten"
-    return (starts.has(i) || (used.has(i - 1) && out.at(-1)?.kind === 'day') || (!!DAY_PARTS[w[i - 1]] && out.at(-1)?.kind === 'day' && out.at(-1).end === i - 1)) && SPAN_WORDS.has(w[to])
-      && [4, 3, 2, 1].some((n) => to + 1 + n <= w.length && w.slice(to + 1, to + 1 + n).every((x) => CLOCK_VOCAB.has(x) || isNum(x)) && startSaid(w.slice(to + 1, to + 1 + n).join(' '), { dayStart, dayEnd }));
+    const last = [4, 3, 2, 1].find((n) => to + 1 + n <= w.length && w.slice(to + 1, to + 1 + n).every((x) => CLOCK_VOCAB.has(x) || isNum(x)) && startSaid(w.slice(to + 1, to + 1 + n).join(' '), { dayStart, dayEnd }));
+    if (!SPAN_WORDS.has(w[to]) || !last) return false;
+    const next = to + 1 + last + (OCLOCK.has(w[to + 1 + last]) ? 1 : 0), day = A_DAY.has(w[w[next] === 'on' ? next + 1 : next]);
+    if (keepsIt(w, i) && (day || next === w.length || starts.has(next) || AFTER_STRETCH.has(w[next]))) return true;
+    if (ASKS_FOR.has(w[i - 1]) && day) return true;
+    return starts.has(i) || (used.has(i - 1) && out.at(-1)?.kind === 'day') || (!!DAY_PARTS[w[i - 1]] && out.at(-1)?.kind === 'day' && out.at(-1).end === i - 1);
   };
   for (let i = 0; i < w.length;) {
     let found = null;
@@ -336,6 +344,8 @@ export function startSaid(text, opts = {}) {
   return m === null ? null : hhmm(m);
 }
 
+/** BROKEN M78: a stretch's start, with what its end says of the part of the day (daily.mjs stretchStart). → HH:MM or null */
+const startBefore = (first, last, opts) => { const m = stretchStart(first.text, last.text, opts); return m === null ? null : hhmm(m); };
 /** When a time falls, said back by code: "at 14:25", "tomorrow at 09:00", "on Friday 27 November", "on Friday 27
  *  November, 11:00". */
 export function whenLine(ms, dayOnly, now = Date.now()) {
@@ -436,7 +446,7 @@ export const PLACES = {
   // booked: one day; "from X to Y" is start and end, "at X for N" start and length, "X until Y" start and end.
   book: { takes: 'day, clock, clock, length', needs: 'day, start, length', place: (g, o) => {
     const day = one(g, 'day'), starts = g.filter((x) => x.kind === 'clock' && x.group !== 'to'), ends = g.filter((x) => x.kind === 'clock' && x.group === 'to'), said1 = one(g, 'length'), len = said1 && (TAKEN.has(said1.before) || TAKEN_AFTER.has(said1.after)) ? null : said1; // BROKEN M57
-    const d = day ? calendarDay(day, o) : null, oo = { ...o, laterDay: laterDay(d?.date, o.now) }, start = starts.length === 1 ? startSaid(starts[0].text, oo) : null, end = ends.length === 1 ? startSaid(ends[0].text, oo) : null;
+    const d = day ? calendarDay(day, o) : null, oo = { ...o, laterDay: laterDay(d?.date, o.now) }, end = ends.length === 1 ? startSaid(ends[0].text, oo) : null, start = starts.length !== 1 ? null : end ? startBefore(starts[0], ends[0], oo) : startSaid(starts[0].text, oo);
     const used = [...(d && !d.ask ? [day] : []), ...(start ? starts : []), ...(end && !len ? ends : []), ...(len && !ends.length ? [len] : [])];
     const missing = [...(day === null ? ['day'] : []), ...(!starts.length ? ['start'] : []), ...(!ends.length && !len ? ['length'] : [])];
     return { places: { date: d?.date, start, ...(used.includes(ends[0]) ? { end } : {}), ...(len && used.includes(len) ? { minutes: len.minutes } : {}) }, used, ask: d?.ask, missing };
@@ -450,7 +460,7 @@ export const PLACES = {
     const wd = one(was, 'day'), wc = one(was, 'clock');
     const nd = one(next, 'day'), ends = (x) => END_WORDS.has(x.before) || spanEnd(g, x), ns = next.filter((x) => x.kind === 'clock' && !ends(x)), ne = next.filter((x) => x.kind === 'clock' && ends(x)), nl = one(next, 'length');
     const d = nd ? calendarDay(nd, o) : null, fd = wd ? calendarDay(wd, o) : null;
-    const on = { ...o, laterDay: laterDay(d?.date, o.now) }, start = ns.length === 1 ? startSaid(ns[0].text, on) : null, end = ne.length === 1 ? startSaid(ne[0].text, on) : null, from = wc ? startSaid(wc.text, { ...o, laterDay: laterDay(fd?.date ?? d?.date, o.now) }) : null;
+    const on = { ...o, laterDay: laterDay(d?.date, o.now) }, end = ne.length === 1 ? startSaid(ne[0].text, on) : null, start = ns.length !== 1 ? null : end ? startBefore(ns[0], ne[0], on) : startSaid(ns[0].text, on), from = wc ? startSaid(wc.text, { ...o, laterDay: laterDay(fd?.date ?? d?.date, o.now) }) : null;
     const by = !!nl && !isNewLength(nl, g, said), less = !!nl && !end && (nl.before === 'by' ? /\bshorten\b|\bcut\b.* short by\b/.test(normal(said)) : nl.after === 'off' && ['take', 'knock'].includes(nl.before));
     const places = { ...(d?.date ? { date: d.date } : {}), ...(start ? { start } : {}), ...(end && !nl ? { end } : {}), ...(nl && !end && !by ? { minutes: nl.minutes } : {}), ...(less ? { less: nl.minutes } : {}) };
     if (wd || wc) places.from = { date: fd?.date ?? d?.date ?? 'today', ...(from ? { clock: from } : {}) };
