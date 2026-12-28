@@ -41,9 +41,10 @@ export function createVaultMap({ list, ours = () => false, kindOf = () => null, 
       f.n++; f.newest = Math.max(f.newest, n.mtime); if (n.kind) f.kinds.set(n.kind, (f.kinds.get(n.kind) ?? 0) + 1);
       by.set(name, f);
     };
+    const tops = new Map(), whose = (n) => { const t = n.parts[0] ?? ''; if (!tops.has(t)) tops.set(t, !!ours(n.rel)); return tops.get(t); }; // asked once a folder: it reads the settings
     for (const n of notes ?? []) {
       if (n.private && !seePrivate) continue;
-      const mine = !!ours(n.rel);
+      const mine = whose(n);
       if (n.parts.length) into(n.parts[0], false, mine, n); else into('', false, false, n);
       if (n.parts.length > 1) into(n.parts.slice(0, 2).join('/'), true, mine, n);
     }

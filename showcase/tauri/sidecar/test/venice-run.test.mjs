@@ -227,13 +227,13 @@ try {
 
   // ---- "What is in my vault?" (the memory plan, step 1.3): by code, and nothing of it in what Venice gets after it
   { const v = path.join(home, 'Ladoa', 'vault', 'Zebrafish'); fs.mkdirSync(v, { recursive: true }); fs.writeFileSync(path.join(v, 'Tanks.md'), 'Text.'); const n = venice.chats.length;
-    from = await typed('What is in my vault?'); await until(() => /Zebrafish \(1\)/.test(said(from)), 8000, 'the vault'); assert.equal(venice.chats.length, n, 'nothing sent');
-    await request('Name a metal.'); assert.equal(venice.chats.length, n + 1); assert.ok(!/Zebrafish|Tanks|What is in my vault/.test(JSON.stringify(venice.chats)), 'not in its history either'); fs.rmSync(v, { recursive: true }); }
+    from = await typed('What is in my vault?'); await until(() => /Zebrafish \(1\)/.test(said(from)), 8000, 'the vault'); assert.equal(venice.chats.length, n, 'nothing sent'); fs.rmSync(v, { recursive: true }); } // the next request is checked below
 
   // ---- checked before every request
   await oldList();
   from = await request('Name a colour.');
   assert.equal(venice.lists, 2, 'a day old: read again'); assert.equal(venice.chats.length, 4);
+  assert.ok(!/Zebrafish|Tanks|What is in my vault/.test(JSON.stringify(venice.chats)), 'nothing about the vault in what Venice got, nor in its history');
   venice.list = listOf('anonymized'); await oldList();
   from = await request('Name a fruit.');
   assert.match(said(from), /Venice marks qwen-4-35b-a3b anonymized: it passes your words on to another company, so nothing was sent\./); assert.equal(venice.chats.length, 4, 'refused: nothing sent');
