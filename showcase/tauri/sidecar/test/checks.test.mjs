@@ -7,6 +7,7 @@ import {
   oneChange, placeTimes, promised, readPlaces, readTimes, reminderByCode, reminderLine, startSaid, todoByCode, timesIn, titleIn, unconfirmed, updateLine, whenLine, whenSaid,
   appClaims, asksLocalChange, claimedNow, partIn,
 } from '../checks.mjs';
+import { parseWhen, writtenTimes } from '../daily.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
 const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -185,6 +186,21 @@ assert.deepEqual(P('book', 'Book tests, one to two on Friday from 3 to 4.', { ti
 assert.deepEqual(P('move', 'Push the stock check to Friday, two to three.'), { places: { date: 'friday', start: '14:00', end: '15:00' } });
 assert.deepEqual(readTimes('Tomorrow, twenty to three, stock check.', { now: NOW }).times.map((x) => x.text), ['tomorrow', '2:40'], 'a time, not two'); assert.deepEqual(readTimes('at ten to eleven', { now: NOW }).times.map((x) => x.text), ['10:50']);
 for (const said of ['Add figures two to four to the poster.', 'Read chapters three to five.', 'I need one to help me.', 'On Friday two people come.', 'Two of them left.', 'Friday, one more thing.']) assert.ok(!readTimes(said, { now: NOW }).times.some((x) => x.kind === 'clock' && x.text === readTimes(said, { now: NOW }).words.find((w) => /^(?:one|two|three)$/.test(w))), said);
+// Y10 (the owner, 2026-12-28): a stretch with no day before it, right after the verb that keeps it: both hours are read, not the second alone
+for (const [said, start, end, date] of [['Hold two to three on Friday for the stock check.', '14:00', '15:00', 'friday'], ['Hold 2 to 3 on Friday for the stock check.', '14:00', '15:00', 'friday'], ['Please keep ten to eleven free on Friday for the stock check.', '10:00', '11:00', 'friday'], ['Block out five to six tomorrow for the stock check.', '17:00', '18:00', 'tomorrow'], ['Book one until half past two for the stock check on Friday.', '13:00', '14:30', 'friday'], ['Set aside nine o\'clock to ten on Friday for the stock check.', '09:00', '10:00', 'friday'], ['Reserve two to three, Friday, stock check.', '14:00', '15:00', 'friday'], ['Give me two to three on Friday for the stock check.', '14:00', '15:00', 'friday'], ['At 2 to 3 on Friday, stock check.', '14:00', '15:00', 'friday']])
+  assert.deepEqual(P('book', said).places, { date, start, end }, said);
+for (const said of ['Hold two to three samples back on Friday.', 'Book two to three people for Friday.', 'Keep two to three copies.', 'Give me two to three ideas for Friday.', 'Take out two to three on Friday.', 'Add figures two to three on Friday.', 'Keep one to yourself.', 'Give me two to three.']) assert.ok(!readTimes(said, { now: NOW }).times.some((x) => x.span), said);
+// minutes before an hour are said as five, ten, twenty (or "3 minutes to 4"): any other number up to twelve is an hour, on every reading
+for (const [said, out] of [['3 to 4', '3 to 4'], ['at 3 to 4 tomorrow', 'at 3 to 4 tomorrow'], ['by 11 to 12', 'by 11 to 12'], ['3 minutes to 4', '3:57'], ['at 10 to 4', 'at 3:50'], ['five to four', '3:55'], ['at 20 to 4', 'at 3:40'], ['7 past 4', '4:07']]) assert.equal(writtenTimes(said), out, said);
+assert.equal(parseWhen('3 to 4 tomorrow', { now: NOW }), null, 'no moment to do it: asked again, not 15:57'); assert.equal(new Date(parseWhen('ten to four tomorrow', { now: NOW }).start).getMinutes(), 50);
+// BROKEN M78 (the owner, 2026-12-28): "pm" or a part of the day after the second hour holds for the first too, when it is then still the earlier one
+for (const [said, start, end] of [['Book the stock check on Saturday from 7 to 8 pm.', '19:00', '20:00'], ['Book the stock check on Saturday, seven to eight in the evening.', '19:00', '20:00'], ['Book the stock check on Saturday from eight to nine at night.', '20:00', '21:00'], ['Book the stock check on Saturday from half past seven until nine in the evening.', '19:30', '21:00'], ['Book the stock check on Saturday between 8:15 and 9 pm.', '20:15', '21:00'], ['Book the stock check on Saturday from 5 to 6 in the morning.', '05:00', '06:00'], ['Book the stock check on Saturday from 5 to 7 am.', '05:00', '07:00'], ['Book the stock check on Saturday from one to two in the afternoon.', '13:00', '14:00'],
+  // not when it would come after the second, when he says which himself, or on the 24-hour clock
+  ['Book the stock check on Saturday from 9 to 5 pm.', '09:00', '17:00'], ['Book the stock check on Saturday from 11 to 1 pm.', '11:00', '13:00'], ['Book the stock check on Saturday from 11 to 12 pm.', '11:00', '12:00'], ['Book the stock check on Saturday from 7 am to 8 pm.', '07:00', '20:00'], ['Book the stock check on Saturday from 07:00 to 8 pm.', '07:00', '20:00'], ['Book the stock check on Saturday from seven in the morning to eight in the evening.', '07:00', '20:00'], ['Book the stock check on Saturday from 8 to 9.', '08:00', '09:00']])
+  assert.deepEqual(P('book', said).places, { date: 'saturday', start, end }, said);
+assert.deepEqual(P('book', 'Book the stock check today from 7 to 8 pm.').places, { date: 'today', start: '19:00', end: '20:00' });
+assert.deepEqual(P('move', 'Move the stock check to Saturday, seven to eight in the evening.').places, { date: 'saturday', start: '19:00', end: '20:00' });
+assert.equal(P('move', 'Move the stock check from 7 to 8 pm.').places.from.clock, '07:00', 'where it is now is not a stretch: as he said it, checked against the calendar');
 assert.deepEqual(P('show', 'What have I got on Friday?'), { places: { date: 'friday' } });
 assert.deepEqual(P('show', 'What is on my calendar?'), { places: { date: 'today' } });
 assert.deepEqual(P('show', 'What is on Friday at 3?'), { ask: 'I couldn\'t place "3" for that. Nothing was changed: could you say it again?' });

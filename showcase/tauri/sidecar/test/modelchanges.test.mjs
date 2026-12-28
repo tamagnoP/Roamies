@@ -12,6 +12,8 @@ assert.deepEqual(P('schedule_block', { todo: 'p2x7', date: 'tomorrow', start: '1
   { args: { todo: 'p2x7', date: 'tomorrow', start: '15:00', minutes: 60 }, placed: ['date', 'start', 'minutes'], kept: [] });
 assert.deepEqual(P('move_block', { todo: 'k3f9', start: '10:00', end: '11:45' }, 'Move the budget review from 10 to quarter to twelve.', 'Budget review').args, { todo: 'k3f9', start: '11:45' }, 'from 10: where it is now; the model\'s end goes');
 assert.deepEqual(P('schedule_block', { todo: 't5', date: 'friday', start: '13:00', minutes: 60 }, 'Put the thesis chapter on my calendar on Friday from 1 to 3.', 'Thesis chapter 2').args, { todo: 't5', date: 'friday', start: '13:00', end: '15:00' });
+// BROKEN M78 (the owner, 2026-12-28): his "pm" holds for both hours, so code no longer puts 07:00 over Claude's 19:00
+for (const said of ['Put the stock check on my calendar on Saturday from 7 to 8 pm.', 'The stock check is on Saturday, seven to eight in the evening, calendar it.']) assert.deepEqual(P('schedule_block', { title: 'Stock check', date: 'saturday', start: '19:00', end: '20:00' }, said, 'Stock check').args, { title: 'Stock check', date: 'saturday', start: '19:00', end: '20:00' }, said);
 // a reminder: its kind and due time from his words
 assert.deepEqual(P('remember_commitment', { text: 'Call the bank', due: '2030-01-01T09:00:00' }, 'I need to call the bank, remind me at 4.').args, { text: 'Call the bank', due: '2026-11-25T16:00:00', kind: 'reminder' });
 assert.deepEqual(P('remember_commitment', { text: 'Call Anna', kind: 'reminder', due: 'in 20m' }, 'Remind me in 20 minutes to call Anna.').args, { text: 'Call Anna', kind: 'reminder', due: '2026-11-25T14:25:00' });

@@ -117,7 +117,8 @@ export function writtenTimes(said, { spans = false } = {}) { // spans (checks.mj
     .replace(/\b(\d{1,2})\.(\d{2})\b/g, '$1:$2')
     .replace(new RegExp(`(\\w+ )?\\b(five|ten|twenty five|twenty-five|twenty|\\d{1,2})(?: minutes)? (past|to) ${HOUR_RE}\\b`, 'gi'), (all, lead = '', m, dir, h, at, text) => {
       if (dir.toLowerCase() === 'to' && lead && !/^(at|by|around|about|until|till|before|after) $/i.test(lead)) return all;
-      if (spans && !lead && dir.toLowerCase() === 'to' && !/minutes/i.test(all) && (/^\d+$/.test(m) ? +m <= 12 : /^(?:five|ten)$/i.test(m)) && (/[,;:]\s*$/.test(text.slice(0, at)) || (/^\d+$/.test(m) && ![5, 10].includes(+m)))) return all;
+      if (dir.toLowerCase() === 'to' && !/minutes/i.test(all) && /^\d+$/.test(m) && +m <= 12 && ![5, 10].includes(+m)) return all; // Y10 (the owner, 2026-12-28): "3 to 4" is never 3:57
+      if (spans && !lead && dir.toLowerCase() === 'to' && !/minutes/i.test(all) && (/^\d+$/.test(m) ? +m <= 12 : /^(?:five|ten)$/i.test(m)) && /[,;:]\s*$/.test(text.slice(0, at))) return all;
       const mins = /^\d+$/.test(m) ? +m : MIN_N[m.toLowerCase()], hr = hourOf(h.toLowerCase());
       if (!mins || mins >= 60 || !hr || hr > 12) return all;
       return lead + (dir.toLowerCase() === 'past' ? `${hr}:${String(mins).padStart(2, '0')}` : `${hr === 1 ? 12 : hr - 1}:${String(60 - mins).padStart(2, '0')}`);
@@ -160,6 +161,15 @@ function timePart(str) {
     return m[1] === 'quarter to' ? { h: h - 1 || 12, m: 45, mer } : { h, m: m[1] === 'half past' ? 30 : 15, mer };
   }
   return null;
+}
+/** BROKEN M78 (the owner, 2026-12-28): a stretch's first hour as said, with the "pm" or the part of the day its end has ("7 to 8 pm" is
+ *  19:00 to 20:00). As it is when it says its own, is on the 24-hour clock, or would no longer come before the end ("9 to 5 pm").
+ *  → minutes after midnight, or null when either isn't a time */
+export function stretchStart(first, last, { dayStart = 540, dayEnd = 1080, laterDay = false } = {}) {
+  const a = timePart(words(first, false)), b = timePart(words(last, false)), mins = (t) => minutesOf(t, false, dayStart, dayEnd, laterDay);
+  if (!a || !b) return null;
+  const own = mins(a), with2 = b.mer && !a.mer && !a.exact && a.h >= 1 && a.h <= 12 ? mins({ ...a, mer: b.mer }) : null;
+  return with2 !== null && with2 < mins(b) ? with2 : own;
 }
 /** The minutes after midnight a time means. Without am, pm, "in the morning", "tonight" and the like, an hour from 1
  *  to 6 is the afternoon (the owner, 2026-11-30: "half past four" said at night is 16:30, tomorrow when it has passed

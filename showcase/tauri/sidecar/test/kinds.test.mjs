@@ -120,6 +120,12 @@ for (const s of ['I\'d like the garden fence gone from my calendar.', 'The garde
   const r = await go('Ringfence tomorrow from two to four for the rebuttal letter.', [call('remember_commitment', { text: 'rebuttal letter' })], 'A: the rebuttal letter');
   assert.deepEqual(r.shown.map(([t, a]) => [t, a.title, a.start, a.end]), [['schedule_block', 'rebuttal letter', '14:00', '16:00']]);
 }
+// a stretch with no day in front of it (Y10; the owner, 2026-12-28): both hours are read, so the block is whole
+{
+  const r = await go('Reserve two to three on Friday for the kiln repair.', [text('I have added the kiln repair to your list for Friday.')], 'A: kiln repair');
+  assert.deepEqual(r.shown.map(([t, a]) => [t, a.title, a.start, a.end]), [['schedule_block', 'kiln repair', '14:00', '15:00']]);
+  const m = await go('Hold two to three tiles back for the kiln repair on Friday.', [text('I have added the kiln repair to your list for Friday.')], 'A: kiln repair'); assert.deepEqual(m.shown, [], 'a count, no stretch'); assert.equal(m.out.reply, CLAIM_CHANGE);
+}
 // 4. a question where none was needed; one about something missing stays
 {
   const r = await go('Tomorrow at one I need an hour with the oscilloscope.', [text('Shall I add "oscilloscope" to your calendar for tomorrow at one?')], 'A: oscilloscope');
