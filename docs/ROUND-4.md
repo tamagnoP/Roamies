@@ -351,7 +351,7 @@ Stop: compact.
 
 ### B1. The model picks from a fixed list (bench only)
 
-Status: parked (was open)
+Status: built for the local route on branch `harness-b1` (2026-12-28), waiting for the owner's review. Plan: `docs/reports/mini/harness-plan.md`; report: `docs/reports/mini/harness-b1.md`.
 
 The model answers with one name from a fixed list of actions that includes "nothing", at temperature 0, with a few must-not sentences as examples in the prompt. Check first what the local server supports for a forced choice, and say so.
 

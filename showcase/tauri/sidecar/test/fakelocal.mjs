@@ -5,7 +5,7 @@
 import http from 'node:http';
 
 export async function startFakeLocal({ model = 'gemma-4-e4b', answers = [], reuse = true } = {}) {
-  const requests = [];
+  const requests = [], lists = [], kinds = [], warms = []; // round 4, B1: the list's requests, what they get in turn, and the ones that only keep its opening
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (d) => { body += d; }).on('end', () => {
@@ -15,8 +15,9 @@ export async function startFakeLocal({ model = 'gemma-4-e4b', answers = [], reus
       const opening = JSON.stringify(b.messages?.[0] ?? '').length, all = JSON.stringify(b.messages ?? []).length + String(b.transient_context ?? '').length;
       const usage = { prompt_tokens: Math.ceil(all / 4), completion_tokens: 3, prompt_tokens_details: { cached_tokens: reuse ? Math.floor(opening / 4) : 0 } };
       const warm = b.max_tokens === 1 || b.max_tokens === 24;
-      if (!warm) requests.push(b);
-      const a = warm ? { content: 'Ready.' } : answers.shift() ?? { content: '' };
+      const list = String(b.messages?.[0]?.content ?? '').startsWith('You sort one sentence');
+      if (!warm) requests.push(b); else if (list) (b.max_tokens === 1 ? warms : lists).push(b);
+      const a = warm ? { content: list && b.max_tokens > 1 ? kinds.shift() ?? 'H: -' : 'Ready.' } : answers.shift() ?? { content: '' };
       const calls = (a.calls ?? []).map(([name, args], i) => ({ index: i, id: `t${requests.length}_${i}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }));
       if (a.hang) { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.flushHeaders(); return; }
       if (b.stream) {
@@ -29,5 +30,5 @@ export async function startFakeLocal({ model = 'gemma-4-e4b', answers = [], reus
     });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return { address: `http://127.0.0.1:${server.address().port}/v1`, requests, answers, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
+  return { address: `http://127.0.0.1:${server.address().port}/v1`, requests, answers, lists, kinds, warms, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
 }

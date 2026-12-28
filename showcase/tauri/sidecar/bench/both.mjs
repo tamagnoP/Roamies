@@ -167,7 +167,7 @@ async function localRoute() {
   const port = Number(process.argv[2] || 8099), address = `http://127.0.0.1:${port}/v1`;
   const onBody = process.env.BODIES ? (body) => fs.appendFileSync(process.env.BODIES, `${JSON.stringify(body)}\n`) : null;
   const localFacts = Number(process.env.LOCAL_FACTS ?? 0) || 0;
-  const { model, rows, stopped } = await runLocal({ address, names: NAMES, tasks: TASKS, warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line), localFacts, factsList: localFacts ? benchFacts(NOW) : [], failures: true, requestMs: LOCAL_STALL_MS, world: WORLD, afterClaim: AFTER_CLAIM });
+  const { model, rows, stopped } = await runLocal({ address, names: NAMES, tasks: TASKS, kinds: process.env.KINDS !== 'off', warm: process.env.WARM !== '0', onBody, log: (line) => console.log(line), localFacts, factsList: localFacts ? benchFacts(NOW) : [], failures: true, requestMs: LOCAL_STALL_MS, world: WORLD, afterClaim: AFTER_CLAIM });
   await codeSaid(rows);
   faultLines(rows);
   return { route: 'local', model, modelFrom: namedModel('local', process.env, model).from, facts: FACTS, localFacts, stopped, rows };
