@@ -13,8 +13,9 @@
 // and the placed times into the real tools' arguments, and the request loop.
 import { NEITHER_THERE } from './appread.mjs'; // BROKEN M45
 import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4: the header's three model fields, checked before they are passed on (a model's own tool call may still carry them)
-import { BLOCK_OR_DEADLINE, NOTHING_BOOKED, NOT_SAVED, NOT_YOUR_CALENDAR, othersCalendar, verbAlone, QUESTIONS, alreadyLine, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
+import { BLOCK_OR_DEADLINE, CLAIM_CHANGE, NOTHING_BOOKED, NOT_SAVED, NOT_YOUR_CALENDAR, othersCalendar, verbAlone, QUESTIONS, alreadyLine, readTimes, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { entryOf } from './livingtable.mjs';
+import { INSTEAD_OF, blockName, kindBody, namesCalendar, readKind } from './kinds.mjs'; // round 4, B1
 import { createRefusals, refusedLine } from './refusals.mjs'; // BROKEN M72
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
@@ -24,6 +25,7 @@ import { argsOf, fitAll, fitShape, READS, shapeOf } from './shapes.mjs'; // roun
 import { WHICH_ONE, pointsAtNothing, withName } from './mentioned.mjs'; // the follow-ups' second review, answer b
 import { fieldAnswer } from './fieldanswers.mjs'; // the owner, 2026-12-10, item 2
 import { withoutThinking } from './think.mjs'; // MINI-1, M3
+import { onlyOffers } from './claims.mjs';
 import { READ_KIND, READ_NOT_NOW, READ_QUESTION, READ_REFUSED, notARead, readAsk } from './readsask.mjs'; // round 4, A2a: a note, the day's note or a file is read only when his words ask for it
 
 export const LITE_MAX_TOKENS = 200;
@@ -545,7 +547,8 @@ export async function liteRequest(o) {
   if (holder.learnt && c.length === 1 && c[0].ok && c[0].by === 'model' && c[0].shown && c[0].answer === 'yes' && c[0].name === holder.learnt.tool) out.learn = holder.learnt;
   return out;
 }
-async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [], named = null, fields = null, gateReads = null, afterClaim = 'code', apps = [] }) { // afterClaim (BROKEN M13): 'code', 'both' (and a second model turn where code has no reading) or 'off' // gateReads: round 4, A2a, the kinds gated on Venice's route (readsask.mjs gatedKinds); null on the local route // fields: what code holds of each to-do (item 2) // named: the one to-do code resolved, put in front of a reply that leaves it out (the owner, 2026-12-10, answer b) // persona: its name, which may come before "remind me" and the other frames
+async function liteRequestOnce({ chat, run, name, model, said, state, history = [], note = null, maxSteps = 4, now = Date.now(), hours = { dayStart: 540, dayEnd: 1080 }, items = [], confirm = async () => null, confirmChanges = true, persona = '', blocked = () => false, hasDue = () => false, shapes = null, holder = {}, more = [], named = null, fields = null, gateReads = null, afterClaim = 'code', apps = [], kinds = false }) { // kinds: round 4, B1, the local route only
+  // afterClaim (BROKEN M13): 'code', 'both' (and a second model turn where code has no reading) or 'off' // gateReads: round 4, A2a, the kinds gated on Venice's route (readsask.mjs gatedKinds); null on the local route // fields: what code holds of each to-do (item 2) // named: the one to-do code resolved, put in front of a reply that leaves it out (the owner, 2026-12-10, answer b) // persona: its name, which may come before "remind me" and the other frames
   const system = { role: 'system', content: liteSystem(name) }, newest = liteMessage({ name, said, state, history, note });
   // Venice's tools, proposed (2026-12-08), measured by the bench only (TOOLS=actions): more, tools with no arguments
   // that end the request as an action code does, as open naming Mission Control does. Nothing passes more in the app.
@@ -578,6 +581,42 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     seeded = true;
   }
   let retried = false;
+  // Round 4, B1 (the owner, 2026-12-27; kinds.mjs): where the model's own answer can't stand, it picks the kind of request from a
+  // fixed list, once in a request at most. Used only when it is whole: a to-do given up that is on the list, or a stretch of time
+  // for something he named; always shown for a yes. Anything else leaves what he hears as it was.
+  const dryOf = async (n, a) => { try { return (await run.dry(n, a, place))?.dry ?? null; } catch { return null; } };
+  let picked = null; // what the list gave: { k }, kept for the rest of the request
+  const listed = async (named = '', from = null) => { // named: the to-do as the model named it; from: what it would take the place of
+    if (!kinds || typeof run?.dry !== 'function') return null;
+    if (!picked) {
+      picked = { k: null };
+      const t0 = performance.now(), kind = out.kind = { key: null, ms: 0, used: false };
+      try { const r = await chat(kindBody(model, said)); out.usage.push(r.usage ?? null); picked.k = readKind(withoutThinking(r.content)); } catch (e) { if (['AbortError', 'TimeoutError'].includes(e?.name)) throw e; }
+      kind.ms = Math.round(performance.now() - t0); kind.key = picked.k?.key ?? null;
+    }
+    const k = picked.k;
+    let call = null;
+    if (from && !INSTEAD_OF[k?.key]?.includes(from)) return null;
+    if (k?.key === 'giveup') { const t = [named, k.name].map((x) => (x ? matchTitle(x, items) : null)).find((x) => x?.title); if (t) call = { name: 'update_commitment', args: { todo: t.title, status: 'dropped' } }; }
+    if (k?.key === 'block') { const title = blockName(k.name, said, { now, ...hours }); if (title) call = { name: 'schedule_block', args: { todo: title } }; }
+    const dry = call && await dryOf(call.name, call.args);
+    if (!dry || (k.key === 'block' && !(dry.args.start && (dry.args.end || dry.args.minutes)))) return null;
+    out.kind.used = true;
+    return call;
+  };
+  /** A change code offers in place of what the model said: shown for a yes, then made. → the request's end. */
+  const offer = async (tool, args, placed, by) => {
+    const res = await run(tool, args, placed, undefined, { confirm });
+    if (res.declined) {
+      out.calls.push({ name: tool, args, ok: false, by, shown: true, answer: res.declined });
+      out.shown = { tool: res.tool, args: res.args, question: res.question };
+      return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED);
+    }
+    out.calls.push({ name: tool, args, ok: !!res.ok, by, ...(res.ask ? { asked: true } : { shown: true, answer: 'yes' }) });
+    if (res.ask) return done(res.by ?? 'ask', res.ask);
+    if (res.ok) { check.result(tool, res); return done(by, check.lines.join(' ')); }
+    return done('code', `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
+  };
   const refusals = createRefusals();
   turns: for (;;) { // BROKEN M13: one more model turn at most, after a claim with no tool run (afterClaim 'both')
   for (let step = 0; step <= maxSteps; step++) {
@@ -614,7 +653,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
       // is shown first. BROKEN M48: an action code does alone (codeRequest) and gave back is not code's any more: a note
       // that isn't there ("add milk to my shopping list note").
       const d = check.changes(c.name) && !BY_CODE_ALONE.includes(check.decided?.action) ? check.decided : null;
-      const callName = d ? d.tool : c.name, callArgs = d ? decidedCall(d, c.name, args) : args, by = d ? 'code' : 'model';
+      let callName = d ? d.tool : c.name, callArgs = d ? decidedCall(d, c.name, args) : args, by = d ? 'code' : 'model', first = null; // first: the model's own call, where the list's took its place
       const ask0 = !d && check.changes(callName) && confirmChanges ? confirm : null;
       // Round 3, item 6: after his yes, before it runs (the to-dos as they were), code's replay of the shape it teaches.
       const ask = ask0 && shapes?.learn ? async (q) => {
@@ -642,17 +681,22 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
           continue;
         }
       }
-      const res = await run(callName, callArgs, place, undefined, { confirm: ask, offer: confirm });
+      // B1: a block is taken off only once the list has said it isn't given up; a question of code's about what the model
+      // chose is asked only once the list has nothing whole to show.
+      const instead = (l) => { first = { name: callName, args: callArgs }; callName = l.name; callArgs = l.args; by = 'list'; };
+      if (kinds && by === 'model' && callName === 'unschedule_block' && !namesCalendar(said) && await dryOf(callName, callArgs)) { const l = await listed(callArgs.todo, callName); if (l) instead(l); }
+      let res = await run(callName, callArgs, place, undefined, { confirm: by === 'list' ? confirm : ask, offer: confirm });
+      if (kinds && res.ask && by === 'model' && res.by !== 'code' && Object.values(INSTEAD_OF).some((x) => x.includes(callName))) { const l = await listed(callArgs.todo, callName); if (l) { instead(l); res = await run(callName, callArgs, place, undefined, { confirm }); } }
       if (res.ask) { out.calls.push({ name: callName, args: callArgs, ok: false, asked: true, by }); stop = { by: res.by ?? 'ask', reply: res.ask }; messages.push({ role: 'tool', tool_call_id: c.id, content: 'Asked him.' }); continue; }
       if (res.declined) {
-        out.calls.push({ name: callName, args: callArgs, ok: false, by, shown: true, answer: res.declined });
+        out.calls.push({ name: callName, args: callArgs, ok: false, by, ...(first ? { model: first } : {}), shown: true, answer: res.declined });
         out.shown = { tool: res.tool, args: res.args, question: res.question };
         check.called();
         stop = { by: res.declined === 'no' ? 'declined' : 'unanswered', reply: NOT_SAVED };
         messages.push({ role: 'tool', tool_call_id: c.id, content: 'Not saved.' });
         continue;
       }
-      out.calls.push({ name: callName, args: callArgs, ok: !!res.ok, by, ...(d ? { model: { name: c.name, args } } : {}), ...(ask ? { shown: true, answer: 'yes' } : {}) });
+      out.calls.push({ name: callName, args: callArgs, ok: !!res.ok, by, ...(d ? { model: { name: c.name, args } } : first ? { model: first } : {}), ...(ask || first ? { shown: true, answer: 'yes' } : {}) });
       check.result(callName, res);
       if (check.changes(callName)) failedChange = res.ok ? '' : String(res.text || 'it failed');
       if (!(res.ok && check.changes(callName))) { again = true; if (res.ok) { lastRead = res.text; lastReadName = callName; } }
@@ -675,16 +719,7 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
     const reading = confirmChanges ? readingForYes(said, { items, now, ...hours, name: persona }) : null;
     if (reading) {
       out.afterClaim = 'code';
-      const res = await run(reading.tool, reading.args, () => ({ action: reading.action, places: reading.due ? { due: reading.due } : {} }), undefined, { confirm });
-      if (res.declined) {
-        out.calls.push({ name: reading.tool, args: reading.args, ok: false, by: 'code', shown: true, answer: res.declined });
-        out.shown = { tool: res.tool, args: res.args, question: res.question };
-        return done(res.declined === 'no' ? 'declined' : 'unanswered', NOT_SAVED);
-      }
-      out.calls.push({ name: reading.tool, args: reading.args, ok: !!res.ok, by: 'code', ...(res.ask ? { asked: true } : { shown: true, answer: 'yes' }) });
-      if (res.ask) return done(res.by ?? 'ask', res.ask);
-      if (res.ok) { check.result(reading.tool, res); return done('code', check.lines.join(' ')); }
-      return done('code', `That didn't work: ${(heardText(res.text) || 'it failed').replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
+      return offer(reading.tool, reading.args, () => ({ action: reading.action, places: reading.due ? { due: reading.due } : {} }), 'code');
     }
     if (afterClaim === 'both') {
       retried = true; out.afterClaim = 'model';
@@ -692,6 +727,12 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
       seeded = true; out.reply = '';
       continue turns;
     }
+  }
+  // B1: nothing was called, and he would hear that nothing was done, a question or an offer: with a time he gave (only ever
+  // a block then: a to-do that is only named asks for nothing).
+  if (kinds && !out.calls.length && ((f.replaced && f.reply.includes(CLAIM_CHANGE)) || (!f.replaced && (/\?["”')\]]*\s*$/.test(f.reply) || f.reply.split(/(?<=[.!?])\s+|\n+/).some(onlyOffers)) && readTimes(said, { now, ...hours }).times.length))) {
+    const l = await listed('', f.replaced ? null : 'question');
+    if (l) return offer(l.name, l.args, place, 'list');
   }
   if (f.replaced) { out.replaced = f.replaced; out.changeClaimed = !!f.changeClaimed; } // the owner, 2026-12-05: logged, never the words
   // Round 5, T4: a change the tool refused, and nothing from the model after it: the refusal, in code's words, worded

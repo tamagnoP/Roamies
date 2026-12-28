@@ -1,7 +1,7 @@
 #!/bin/bash
 # Feature 23: starts mlx_vlm.server for the bench exactly as Ladoa would (serverCommand in localserver.mjs: the
-# pinned files by path, 127.0.0.1 only, offline, the prefix cache in memory with 6 checkpoints), under /usr/bin/time.
-# server.sh <e4b|e2b> <port> <log> [draft]   (APC_CHECKPOINT_ENTRIES=<n> overrides the 6, and DRAFT_BLOCK_SIZE=<n>
+# pinned files by path, 127.0.0.1 only, offline, the prefix cache in memory with 12 checkpoints), under /usr/bin/time.
+# server.sh <e4b|e2b> <port> <log> [draft]   (APC_CHECKPOINT_ENTRIES=<n> overrides the 12, and DRAFT_BLOCK_SIZE=<n>
 # the drafter's block size, for a comparison only)
 set -eu
 here="$(cd "$(dirname "$0")/../.." && pwd)"

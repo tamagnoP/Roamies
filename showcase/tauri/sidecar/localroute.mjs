@@ -14,6 +14,7 @@ import { stallWatch } from './agentstream.mjs';
 import { LOCAL_STALL_LINE, LOCAL_STALL_MS } from './watchdog.mjs';
 import { withoutThinking } from './think.mjs'; // MINI-1, M3
 import { createLiteRunner, heardText, liteRequest, liteState } from './lite.mjs';
+import { createListKeeper } from './kinds.mjs'; // round 4, B1
 import { liveCalls, liveCheck, modelLabel } from './localserver.mjs';
 import { dayFrom } from './calendar.mjs';
 
@@ -40,11 +41,27 @@ export function liteFacts(todos, blocks, now = Date.now()) {
  *   ledger lines say so), ready() → '' or the
  *   problem, reset() (the server was started again: check it again), history() }
  */
-export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), fields = () => null, apps = () => [], readDaily = async () => '', listProblem = () => '', confirm = async () => null, choose = null, noteThere = null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS, held = () => '' } = {}) {
+export function createLocalRoute({ settings, userName = 'the user', server = null, tool, todos = () => [], blocks = () => ({}), fields = () => null, apps = () => [], readDaily = async () => '', listProblem = () => '', keepAfterMs = 3000, confirm = async () => null, choose = null, noteThere = null, record = () => {}, log = () => {}, now = () => Date.now(), fetchImpl, stallMs = LOCAL_STALL_MS, held = () => '' } = {}) {
   // The ledger's name for the model: the one local.start names (e4b, e2b) when Ladoa started the server.
   const label = (model) => { try { const st = settings().local.start; return st?.python ? modelLabel(st.model) : model; } catch { return model; } };
   let checked = null; // { address, problem, model }: the live check of the server at that address
   const history = [];
+  // Round 4, B1: the list the model picks a kind of request from is asked now and then, and the server forgets its opening after a
+  // few other requests (1.1 s to read again, 0.4 s when it is there). So it is sent again once he has his answer and has started to
+  // hear it, and never when he speaks again first.
+  let keeping = null;
+  const letGo = () => { if (keeping) { clearTimeout(keeping.timer); keeping.stop.abort(); keeping = null; } };
+  const list = createListKeeper(async (body) => {
+    const res = await chatOnce({ address: keeping.address, signal: keeping.stop.signal, fetchImpl, body });
+    record({ kind: 'warmup', where: 'mac', provider: 'local', model: label(body.model) });
+    return res;
+  });
+  const keepList = (address, model) => {
+    letGo();
+    const mine = keeping = { address, stop: new AbortController(), timer: null };
+    mine.timer = setTimeout(() => { list.keep(model).catch(() => { /* he spoke, or the server is gone: after the next request */ }).finally(() => { if (keeping === mine) keeping = null; }); }, keepAfterMs);
+    mine.timer.unref?.();
+  };
   let turns = 0; // feature 14: each request is its own "this request" for the file tools
   async function ready() {
     const s = settings().local, address = localAddress(s.address);
@@ -64,12 +81,13 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     try { r = await liveCheck({ ...liveCalls(address, fetchImpl), model, name: userName }); } catch (e) { return { problem: NOT_ANSWERING, retry: true, why: String(e?.message ?? e).slice(0, 120) }; }
     record({ kind: 'warmup', where: 'mac', provider: 'local', model: label(model) });
     log('local_checked', { ms: now() - t0, problem: !!r.problem, cached: r.cached ?? null });
-    checked = { address, model, problem: r.problem, starts: server?.starts ?? 0 };
+    checked = { address, model, problem: r.problem, starts: server?.starts ?? 0 }; list.reset();
     return checked;
   }
   async function request(said, { signal: outer, private: priv = false, only = null, onEvent = () => {}, shapes = null, note = null, named = null } = {}) { // named: the one to-do code resolved (lite.mjs withName; the owner, 2026-12-10, answer b) // note: code's line naming the to-do it resolved (mentioned.mjs nameNote) // shapes: round 3, item 6 (lite.mjs) // only: the to-do he picked by code (round 2, item 6): others with its title are left out
     const r = await ready();
     if (r.problem) { if (r.retry) checked = null; return { problem: r.problem }; }
+    letGo();
     // The two-minute limit (the owner, 2026-12-03): armed once the server is ready; paused while a tool runs.
     const stop = new AbortController(), signal = outer ? AbortSignal.any([outer, stop.signal]) : stop.signal;
     let stalled = false, held = 0;
@@ -98,7 +116,7 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
     try {
       out = await liteRequest({
         chat: async (body) => { const res = await chatOnce({ address, body, signal, fetchImpl, onChunk: seen }); record({ kind: 'request', where: 'mac', provider: 'local', model: label(r.model), private: priv, ...taken(), tokens: { new: (res.usage?.prompt_tokens ?? 0) - (res.usage?.prompt_tokens_details?.cached_tokens ?? 0), cacheRead: res.usage?.prompt_tokens_details?.cached_tokens ?? 0, out: res.usage?.completion_tokens ?? 0 } }); return res; },
-        run, name: userName, model: r.model, said, note, named, state: liteState({ name: userName, now: now(), facts: listProblem() ? { unread: listProblem() } : liteFacts(open, b, now()) }),
+        run, name: userName, model: r.model, said, note, named, kinds: list.ready(), state: liteState({ name: userName, now: now(), facts: listProblem() ? { unread: listProblem() } : liteFacts(open, b, now()) }),
         history: history.slice(-local.historyExchanges), maxSteps: local.maxSteps, now: now(), hours, items,
         confirm: async (p) => paused(() => confirm(p)), confirmChanges: local.confirmChanges, persona: s.persona?.name ?? '', blocked: (id) => !!b?.[id], hasDue: (id) => open.some((t) => t.id === id && t.due != null), shapes, apps: apps(), fields: (() => { try { return fields(items); } catch { return null; } })(), // the owner, 2026-12-10, item 2
       });
@@ -111,8 +129,10 @@ export function createLocalRoute({ settings, userName = 'the user', server = nul
       return { problem: NOT_ANSWERING };
     }
     watch.stop();
-    log('local_request', { ms: now() - t0, by: out.by, ...(out.shape ? { shape: true } : {}), ...(out.named ? { named: true } : {}), ...(out.by === 'replaced' ? { changeClaimed: !!out.changeClaimed } : {}), calls: out.calls.map((c) => c.name), steps: out.usage.length, firstMs: out.firstMs, retries: out.noStreamRetries });
+    log('local_request', { ms: now() - t0, by: out.by, ...(out.shape ? { shape: true } : {}), ...(out.named ? { named: true } : {}), ...(out.by === 'replaced' ? { changeClaimed: !!out.changeClaimed } : {}), calls: out.calls.map((c) => c.name), steps: out.usage.length, firstMs: out.firstMs, retries: out.noStreamRetries, ...(out.kind ? { kind: out.kind.key, kindMs: out.kind.ms, kindUsed: out.kind.used } : {}) });
     if (out.reply) history.push({ said, reply: out.reply, at: now(), private: !!priv });
+    list.used(out.usage.length - (out.kind ? 1 : 0)); if (out.kind) list.asked();
+    if (out.usage.length) keepList(address, r.model);
     while (history.length > 20) history.shift();
     return out;
   }
