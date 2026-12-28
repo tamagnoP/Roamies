@@ -70,6 +70,11 @@ async function standIn() {
     if (/the grant one should be twenty minutes shorter/i.test(u)) return { tools: [['move_block', { todo: 'c_gr', minutes: 40 }]] }; // BROKEN M57: worked out from the block
     if (/\bclear Friday from one to three/i.test(u)) return { tools: [['schedule_block', { title: 'Clear', date: 'friday', start: '13:00', end: '15:00' }]] }; // BROKEN M62
     if (/on Dana's calendar on Friday/i.test(u)) return { tools: [['schedule_block', { title: 'Stock check', date: 'friday', start: '11:00', end: '12:00' }]] }; // BROKEN M67
+    // BROKEN M80: whatever Claude calls for a sentence that forbids it
+    if (/Do not put anything on my calendar tomorrow/i.test(u)) return { tools: [['write_note', { title: 'Tomorrow', content: 'Keep the calendar empty.' }]] };
+    if (/Don't drop the budget review/i.test(u)) return { tools: [['update_commitment', { id: 'c_bu', status: 'dropped' }]] };
+    if (/Never book the budget review before ten/i.test(u)) return { tools: [['show_day', { date: 'tomorrow' }], ['schedule_block', { todo: 'c_bu', date: 'tomorrow', start: '09:00', minutes: 60 }]] };
+    if (/Don't let me miss the dentist/i.test(u)) return { tools: [['remember_commitment', { text: 'Dentist', due: '2030-01-04T15:00:00', kind: 'reminder' }]] };
     if (/my talk at the institute is on Tuesday, and the grant is due on Friday/i.test(u)) return { tools: [['remember_commitment', { text: 'Talk at the institute', due: '2030-01-08' }], ['remember_commitment', { text: 'Grant due', due: '2030-01-11' }]] };
     if (/that thesis thing is now due on Monday/i.test(u)) return { tools: [['update_commitment', { id: 'thesis chapter 2', due: '2030-01-07' }]] };
     if (/an hour for the thesis tomorrow at 9/i.test(u)) return { tools: [['schedule_block', { title: 'thesis chapter 2', date: 'tomorrow', start: '09:00', minutes: 60 }]] };
@@ -302,6 +307,19 @@ try {
   await waitFor(() => anthropic.bodies.some((b) => /Not run: they asked for another person's calendar/.test(b)), 10_000, 'Claude is told why');
   await log.settled(); assert.equal(asks(from).length, 0, 'nothing shown for a yes');
   assert.ok(!Object.values((await stateOf.json(() => true, 'state.json')).calendar?.blocks ?? {}).some((b) => /stock check/i.test(b?.title ?? '')), 'nothing booked');
+  // BROKEN M80 (the owner, 2026-12-28): a sentence that forbids a change: nothing shown, nothing saved, a note included, and he hears so
+  for (const [said, tool] of [['Do not put anything on my calendar tomorrow.', 'write_note'], ['Don\'t drop the budget review.', 'update_commitment'], ['Never book the budget review before ten.', 'schedule_block']]) {
+    from = await typed(said);
+    await waitFor(() => page(from).some((m) => /Nothing was changed\./.test(JSON.stringify(m))), 10_000, `${said}: he hears it`);
+    await log.has(new RegExp(` forbidden \\{"tool":"${tool}"\\}`)); await log.settled();
+    assert.equal(asks(from).length, 0, `${said}: nothing shown for a yes`);
+  }
+  assert.ok(!fs.readdirSync(home, { recursive: true }).some((f) => /Tomorrow\.md$/.test(String(f))), 'no note written');
+  assert.ok((await mem()).commitments.some((c) => c.id === 'c_bu' && c.status !== 'dropped'), 'the to-do stays');
+  // what he asks for by forbidding is still shown
+  from = await typed('Don\'t let me miss the dentist on Friday at three.');
+  await waitFor(() => asks(from).length > 0, 10_000, 'shown for a yes'); assert.match(asks(from)[0].placeholder, /Dentist/);
+  asks(from)[0].done = true; tell({ type: 'answer', id: asks(from)[0].id, text: 'no' }); await log.settled();
   // two new entries in one turn: one question, both titles and times, saved on one yes, code's line, one model call
   const n8 = anthropic.bodies.length;
   from = await typed('My talk at the institute is on Tuesday, and the grant is due on Friday.');

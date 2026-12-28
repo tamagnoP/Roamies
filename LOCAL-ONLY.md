@@ -2262,6 +2262,11 @@ and the conversation so far. Two things keep that from growing without end.
   my list", "stick that on my to-do list") changes no open to-do, however near a title in it looks, on any of the
   three routes (round 4, A2a, the owner, 2026-12-12): code takes no action, and whatever the model then chooses is
   shown for a yes as usual. The same words stop "it" and "that" from standing for a to-do just mentioned.
+  A sentence that forbids a change ("Don't drop the newsletter.", "Do not put anything on my calendar tomorrow.", "Never
+  book me before ten.") gets none, on any of the three routes: whatever tool the model calls, a note included, code stops
+  it before anything is shown or written, and he hears that nothing was changed (`forbids.mjs`, 2026-12-28). What he
+  asks for by forbidding ("Don't let me miss the dentist.", "Don't let anyone book me on Friday from two to four.") may
+  still be added or booked after his yes, and never the opposite. In doubt nothing is shown.
 - **Part of a title** (the owner, 2026-12-04). A block booked, moved, changed or taken off the calendar, a due time,
   or done (these three since his answer 4 on item 7), for a to-do named by two words or more in a row of its title
   ("the thesis chapter" for "Thesis chapter 2"), when exactly one open to-do has those words; for a due time, only

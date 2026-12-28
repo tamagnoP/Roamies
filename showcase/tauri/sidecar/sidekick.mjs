@@ -113,6 +113,7 @@ import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { WHICH_QUESTION, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
+import { CHANGING, forbidLine, stopsChange } from './forbids.mjs'; // BROKEN M80
 import { codeRequest, createLiteRunner, shapeReplay, shapeRequest } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { createMentions, nameNote, referTo, thirdLevel, WHICH_ONE } from './mentioned.mjs';
@@ -1363,7 +1364,7 @@ function claimReading(said) {
   const items = tryv(() => openCommitments().filter((c) => !c.private).map((c) => ({ id: c.id, title: c.text })), []);
   const c = tryv(() => settingsNow().calendar, null);
   const r = tryv(() => readingForYes(said, { items, now: Date.now(), dayStart: c?.dayStart ?? 540, dayEnd: c?.dayEnd ?? 1080, name: personaName() }), null);
-  if (!r) return null;
+  if (!r || stopsChange(said, { tool: r.tool, title: r.args?.todo })) return null; // BROKEN M80
   const pad = (n) => String(n).padStart(2, '0'), at = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const due = r.due ? (r.due.dayOnly ? at(r.due.ms) : `${at(r.due.ms)}T${pad(new Date(r.due.ms).getHours())}:${pad(new Date(r.due.ms).getMinutes())}:00`) : undefined;
   if (r.tool === 'update_commitment') { const same = sameNamed(r.args?.todo, items); return same && due ? { reading: r, args: { id: same.id, due }, title: same.title } : null; }
@@ -1468,6 +1469,19 @@ tools.splice(0, tools.length, ...tools.map((t) => (!TODO_ARGS[t.name] ? t : { ..
   if (swapped.length) logLine('todo_by_title', { tool: t.name, count: swapped.length });
   return t.execute(given, ctx, ...rest);
 } })));
+// BROKEN M80 (the owner, 2026-12-28): a sentence of his that forbids a change ("don't …") gets none, whatever Claude calls, a note
+// included: asked here, before the tool shows or writes anything. He hears so, and the request ends (endsHere).
+const forbidden = new Set();
+tools.splice(0, tools.length, ...tools.map((t) => (!CHANGING.has(t.name) ? t : { ...t, execute: async (args, ctx, ...rest) => {
+  const said = askNow?.text ?? '';
+  if (!ctx?.toolCallId || ctx?.seePrivate || !said || said.startsWith('(')) return t.execute(args, ctx, ...rest);
+  const id = args?.id ?? args?.todo;
+  if (!stopsChange(said, { tool: t.name, status: args?.status, title: (typeof id === 'string' ? titleOf(id) ?? id : null) ?? args?.title ?? '' })) return t.execute(args, ctx, ...rest);
+  const line = forbidLine(said);
+  logLine('forbidden', { tool: t.name });
+  forbidden.add(ctx.toolCallId); entryLines.set(ctx.toolCallId, line);
+  return `Not run: they said not to. Nothing was changed. The app has told them: "${line}"`;
+} })));
 const ourTools = tools.map((t) => t.name); // the owner's second queue, item 3: a fact naming one of them is about testing
 // Local-only build (round 2, item 3, the owner's 2c): the values the catalogue's descriptions hold (describe.mjs).
 const DESCRIBE_VALUES = { u: userName, titlesShown: SP.titlesShown, columns: DRAW_LIMITS.columns, rows: DRAW_LIMITS.rows, nodes: DRAW_LIMITS.nodes, questions: DRAW_LIMITS.questions, cardsShown: DRAW_LIMITS.cardsShown,
@@ -1505,6 +1519,7 @@ async function endsHere(name, args, raw, sent, ctx, out, before) {
   if (line === null) return out;
   // Round 2, item 7: after a change Claude chose in his own request, code's line ends the request, alone in its turn or
   // not (one change per request: a second one in the turn was not run).
+  if (forbidden.delete(ctx.toolCallId)) { oneCall.end(ctx.toolCallId, line, { tool: name, result: raw }); return agentRoute === 'api' ? { content: out, endRun: true } : out; } // BROKEN M80: whatever else the turn called
   const change = MODEL_CHANGES.has(name) && !!askNow?.own;
   if (!change && raw !== QUESTION_LATE_RESULT && !(await oneCall.single(ctx.toolCallId))) { logLine('one_call', { tool: name, ended: false }); return out; } // a question that ran out of time ends the request (the owner, 2026-12-05)
   oneCall.end(ctx.toolCallId, line, { tool: name, result: raw }); // the owner, 2026-12-02: what ended it, for the next request
