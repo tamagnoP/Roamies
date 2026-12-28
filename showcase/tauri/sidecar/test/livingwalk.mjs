@@ -25,6 +25,7 @@ import { rateAsk } from '../rating.mjs';
 import { cantLocally, cantOnVenice, privateAsk } from '../route.mjs';
 import { isCheckAsk } from '../selfcheck.mjs';
 import { isStandDown, isWake, standWords } from '../standdown.mjs';
+import { isUndoAsk } from '../undo.mjs';
 import { veniceGate } from '../veniceroute.mjs';
 
 export const ROUTES = ['local', 'venice', 'claude'];
@@ -103,6 +104,7 @@ export async function walk(said, { how = 'typed', route = 'local', listed = 0, a
     },
     find: () => { hits = new Set(); return !!findAsk(said, { persona: NAME }) && took('find', 'action', 'find'); },
     piece: () => pieceOf(said),
+    undo: () => isUndoAsk(said, fill) && took('undo', 'action', 'undo'),
   };
   if (firstOf(how === 'typed' ? TYPED : SPOKEN, middle)) return completed ? goOn(...completed) : out;
   return onRoute(said, route);

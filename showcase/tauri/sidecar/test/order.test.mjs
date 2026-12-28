@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { FIRST, ON_ROUTE, SPOKEN, TYPED, firstOf } from '../order.mjs';
 
-assert.deepEqual(TYPED, ['done', 'which', 'review', 'waiting', 'left', 'check', 'meaning', 'mentioned', 'find', 'piece']);
-assert.deepEqual(SPOKEN, ['review', 'waiting', 'left', 'check', 'meaning', 'done', 'which', 'mentioned', 'find', 'piece']);
+assert.deepEqual(TYPED, ['done', 'which', 'review', 'waiting', 'left', 'check', 'meaning', 'mentioned', 'find', 'undo', 'piece']);
+assert.deepEqual(SPOKEN, ['review', 'waiting', 'left', 'check', 'meaning', 'done', 'which', 'mentioned', 'find', 'undo', 'piece']);
 assert.deepEqual([...TYPED].sort(), [...SPOKEN].sort(), 'the same readers');
 { // the first that takes it ends it; the ones after aren't asked
   const asked = [], takers = Object.fromEntries(TYPED.map((n) => [n, () => { asked.push(n); return n === 'left'; }]));

@@ -27,6 +27,7 @@ import {
   touchFacts, forDisk, forProvider, loadLatestSession, newSession, openCommitments, pruneSessions, readJson, renameCommitment, saveSession, takeDueReminders, updateCommitment, writeJson,
   setCommitmentPrivate, setPrivateContext, listNotice, listProblem,
   copyMemory, editFacts, endFacts, keepFact, memoryWritable, oldListDoneAt, retireFact, setOldListDone, // Local-only build (the owner's second queue, item 3)
+  commitmentOf, restoreCommitment,
 } from './store.mjs';
 import { OWNER, aboutTesting, backstop, corrects, createForget, dateTie, oldFacts, saidFrom, shown, todoTie, withSaidDate } from './facts.mjs'; // Local-only build (the owner's second queue, item 3): memory
 import { LIFT_NONE, PRIVATE_WORD, argLengths, liftAsk, liftQuestion, listedTodos, privateAfter, privateCount, redact, redactResult, resultLength, unmarkNote } from './privacy.mjs';
@@ -114,6 +115,7 @@ import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: 
 import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { WHICH_QUESTION, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
 import { CHANGING, forbidLine, stopsChange } from './forbids.mjs'; // BROKEN M80
+import { UNDO_FAILED, createUndo, isUndoAsk, undoneLines } from './undo.mjs'; // "undo" (the owner, 2026-12-28)
 import { codeRequest, createLiteRunner, shapeReplay, shapeRequest } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { createMentions, nameNote, referTo, thirdLevel, WHICH_ONE } from './mentioned.mjs';
@@ -805,7 +807,7 @@ const pi = createPi({
       played: quietAgain,
     });
   },
-  log: (kind, data) => { logLine(kind, data); if (kind === 'pi_start') ledger.record({ kind: 'pi', where: 'provider' }); }, // feature 32: each hand-off; pi's own requests are not counted
+  log: (kind, data) => { logLine(kind, data); if (kind === 'pi_start') { ledger.record({ kind: 'pi', where: 'provider' }); undo.other('pi'); } }, // feature 32: each hand-off; pi's own requests are not counted
   onChange: () => { menu(); piMark(); },
 });
 // Local-only build: at start-up the reference files is written beside the owner's the settings files (every setting with
@@ -883,6 +885,15 @@ const files = createFiles({ home: HOME, userName, heard: () => ownWords, turn: (
 // Local-only build: the calendar's bubbles take a spoken yes or no as well as a click (answers.mjs).
 let requestOn = 0, requestLate = false; // inRequest, askInRequest (below)
 const answers = createAnswers({ ask, log: (kind, data) => logLine(kind, data), question: (q) => flow.question({ ...q, brief: spokenForm(q.brief) }), retext: (text) => ui({ kind: 'ask_text', text: sir(text, { again: true }) }), heardChars: () => limitsFor(HOME).heardLineChars, limit: () => limitsFor(HOME).questionSeconds, more: (n) => ui({ kind: 'ask_more', n }), keep: (k) => flow.keep(k) }); // the owner, 2026-12-05: a request's question (limit: true) waits limits.questionSeconds at most
+// "Undo" (undo.mjs): the last change code made from his words. yesses: the calendar's own questions answered while a change ran ("Put it
+// there anyway?"); a change made after one is one he said yes to, which "undo" leaves alone.
+let yesses = 0, changing = 0;
+const undo = createUndo({ minutes: () => settingsNow().limits.mentionedMinutes, read: (id) => {
+  const c = commitmentOf(id);
+  if (!c) return null;
+  const b = tryv(() => cal.blocks()[id], null), l = tryv(() => cal.state().links?.[id]?.local, null);
+  return { title: c.text, private: !!c.private, status: c.status, due: c.due ?? null, remindedAt: c.remindedAt ?? null, start: b?.start ?? null, minutes: (l?.minutes ?? b?.minutes) || null, kept: !!b?.kept, urgent: !!l?.urgent, important: !!l?.important };
+} });
 let doneInApp = false; // feature 18: the sync running now found a to-do done in Super Productivity (doneLines)
 // Local-only build (the owner, 2026-12-02): test-only (TEST_ONLY_ENV in sidecar.rs; compiled out of the bundle): the
 // port of a stand-in Super Productivity, so that a test never holds or reaches the real one (127.0.0.1:3876,
@@ -1175,8 +1186,8 @@ async function doneByCode(target, said = '') {
     if (a?.kind !== 'pick') { codeExchange(said, `${q} Nothing was marked done.`); flow.settle(); return; } // no answer: nothing is changed
     t = t.which[a.row];
   }
-  const linked = !!tryv(() => cal.state().links?.[t.id], null);
-  await markDone(t.id); // as a check-in's "Done": a block still to come is freed first, then Super Productivity follows
+  const linked = !!tryv(() => cal.state().links?.[t.id], null), noted = undo.before([t.id]);
+  await markDone(t.id); noted(); // as a check-in's "Done": a block still to come is freed first, then Super Productivity follows
   noteCodeDid('update_commitment', { id: t.id, status: 'done' }); // the owner, 2026-12-04
   const r = linked ? await cal.sync('change').catch(() => ({ ok: false })) : null;
   const line = doneLine(t.title, !linked ? 'only' : r?.ok ? 'both' : 'here');
@@ -1482,6 +1493,26 @@ tools.splice(0, tools.length, ...tools.map((t) => (!CHANGING.has(t.name) ? t : {
   forbidden.add(ctx.toolCallId); entryLines.set(ctx.toolCallId, line);
   return `Not run: they said not to. Nothing was changed. The app has told them: "${line}"`;
 } })));
+// "Undo" (undo.mjs): what each change to a to-do was before it, noted here, where every route's changes pass. Claude's own calls have
+// an id; of the others, code's and the local and Venice models', whether code made it from his words is known when the request ends (undoSettled). One a model chose on
+// Claude's route is never undone; nor is what this can't put back.
+const UNDOABLE = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority']), NO_CHANGE = new Set(['open', 'stand_down', 'stop_pi', 'switch_project', 'sync_todos', 'review_day', 'ask_pi']);
+tools.splice(0, tools.length, ...tools.map((t) => (!CHANGING.has(t.name) || NO_CHANGE.has(t.name) ? t : { ...t, execute: async (args, ctx, ...rest) => {
+  const mine = UNDOABLE.has(t.name), id = args?.id ?? args?.todo, open = new Set(tryv(() => openCommitments().map((c) => c.id), []));
+  const after = mine ? undo.before(typeof id === 'string' ? [id] : []) : null;
+  let out;
+  changing++; try { out = await t.execute(args, ctx, ...rest); } finally { changing--; }
+  const changed = mine ? after(tryv(() => openCommitments().map((c) => c.id), []).filter((x) => !open.has(x))) : !/^Not |^Nothing /.test(String(out ?? ''));
+  if (changed && !mine) undo.other(t.name === 'edit_note' ? 'note' : 'other');
+  else if (changed && ctx?.toolCallId) undo.other(tryv(() => settingsNow().claude?.confirmChanges, true) === false ? 'other' : 'yes');
+  return out;
+} })));
+/** At the end of a request on the local or Venice route, or one code did: its change stays undoable only when code made it from his words
+ *  and nothing was asked for a yes. from: yesses as it began. */
+function undoSettled(calls, from) {
+  const last = (calls ?? []).filter((c) => c.ok && UNDOABLE.has(c.name)).at(-1);
+  if (last && (yesses !== from || last.shown)) undo.other('yes'); else if (last && last.by !== 'code') undo.other('other');
+}
 const ourTools = tools.map((t) => t.name); // the owner's second queue, item 3: a fact naming one of them is about testing
 // Local-only build (round 2, item 3, the owner's 2c): the values the catalogue's descriptions hold (describe.mjs).
 const DESCRIBE_VALUES = { u: userName, titlesShown: SP.titlesShown, columns: DRAW_LIMITS.columns, rows: DRAW_LIMITS.rows, nodes: DRAW_LIMITS.nodes, questions: DRAW_LIMITS.questions, cardsShown: DRAW_LIMITS.cardsShown,
@@ -2577,7 +2608,7 @@ function restChain(text, byVoice) {
 }
 /** Several to-dos marked done by code at once ("mark them done"), as doneByCode marks one: one line. */
 async function doneMany(said, list) {
-  const titles = [];
+  const titles = [], noted = undo.before(list.map((t) => t.id));
   let linked = false;
   for (const t of list) {
     linked = linked || !!tryv(() => cal.state().links?.[t.id], null);
@@ -2585,6 +2616,7 @@ async function doneMany(said, list) {
     noteCodeDid('update_commitment', { id: t.id, status: 'done' });
     titles.push(`"${String(t.title).replace(/\s+/g, ' ').trim()}"`);
   }
+  noted();
   codeUsed('update_commitment');
   const r = linked ? await cal.sync('change').catch(() => ({ ok: false })) : null;
   const line = `${titles.length > 2 ? `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}` : titles.join(' and ')} are done${!linked ? '' : r?.ok ? ', here and in Super Productivity' : '; Super Productivity gets them when it\'s open'}.`;
@@ -2644,8 +2676,38 @@ function noesCounted(calls) {
     for (const entry of r.twice) logLine('entry_noes', { entry, row: r.noes[entry].row, no: r.noes[entry].no });
   } catch (e) { console.error('noes', e?.name ?? 'error'); }
 }
+/** "Undo" or "undo that", said or typed alone: the last change code made from his words goes back (undo.mjs), by code. */
+function undoAsked(text, byVoice) {
+  if (!isUndoAsk(text, standPhrase()[1])) return false;
+  const a = undo.ask();
+  if (a.pass) return false; // a note's change: "undo" goes on as before, to undo_note_edit
+  if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
+  logLine('undo', { n: a.list?.length ?? 0 });
+  const tell = (line, mood) => { codeExchange(text, line); aloud(sir(line), mood); flow.settle(); };
+  if (a.line) { tell(a.line, 'concerned'); return true; }
+  undo.clear();
+  undoNow(a.list).then((later) => tell(`${undoneLines(a.list, { dayEnd: settingsNow().calendar.dayEnd })}${later ? ' Super Productivity follows when it\'s open.' : ''}`, 'happy')).catch((e) => { console.error('undo', e?.name ?? 'error'); tell(UNDO_FAILED, 'concerned'); });
+  return true;
+}
+/** Puts them back, here first; Super Productivity follows, as with any change. → whether it still has to */
+async function undoNow(list) {
+  let later = false;
+  for (const x of list) {
+    const linked = () => !!tryv(() => cal.state().links?.[x.id] ?? cal.state().retired?.[x.id], null), was = linked(), { start, minutes, ...own } = x.back;
+    if (x.made) { const c = await updateCommitment(x.id, { status: 'dropped' }); menu(); scheduleReminders(); if (c) cal.changed(c); noteCodeDid('undo', { id: x.id, status: 'dropped' }); continue; } // as "drop it": nothing is deleted in Super Productivity
+    if (Object.keys(own).length) { await restoreCommitment(x.id, own); menu(); scheduleReminders(); if (was) later = !(await cal.sync('change').catch(() => null))?.ok; }
+    if (start !== undefined) {
+      const set = await cal.setLocal(x.id, { start, minutes });
+      if (set === false) throw new Error('no task for it');
+      later = !(await cal.sync('change').catch(() => null))?.ok;
+    }
+    noteCodeDid('undo', { id: x.id, ...(x.back.status ? { status: x.back.status } : {}), ...(x.back.due ? { due: whenWords(x.back.due) } : {}), ...(start ? { start: whenWords(start), minutes } : {}) });
+  }
+  return later;
+}
 async function codeDid(text, byVoice) {
   let out = null, lastRun = null, before = null, late = false;
+  const asked0 = yesses;
   try {
     const open = openCommitments();
     before = new Set(open.map((x) => x.id));
@@ -2660,7 +2722,7 @@ async function codeDid(text, byVoice) {
   if (!out) return false;
   if (late || requestLate) out.reply = NO_ANSWER; // the owner, 2026-12-05: its question, or a tool's, ran out of time
   for (const call of out.calls) if (!call.asked) codeUsed(call.name);
-  noesCounted(out.calls);
+  noesCounted(out.calls); undoSettled(out.calls, asked0);
   const shown = (a) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !['text', 'title', 'target', 'app', 'content'].includes(k)));
   const ran = out.calls.at(-1);
   logLine('code_did', { tool: ran?.name ?? null, by: out.by, ok: !!ran?.ok, ...(ran?.shown ? { shown: true } : {}), ...(lastRun ? { args: shown(lastRun.args) } : ran?.shown ? { args: shown(ran.args) } : {}) });
@@ -3286,10 +3348,11 @@ async function localPrompt(text, byVoice, why, priv, note = null, namedOne = nul
       privateRequest = !!priv;
       const sh = shapesFor({ answer: nextAnswer, priv: !!priv }); // round 3, item 6
       if (note) logLine('name_note', { route: 'local' });
+      const asked0 = yesses;
       const out = await localRoute.request(text, { signal: ctl.signal, private: !!priv, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh, note, named: namedOne }).finally(() => { privateRequest = false; });
       localLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how); // round 2, item 2 (a shape's: shapeAnswered)
-      noesCounted(out.calls);
+      noesCounted(out.calls); undoSettled(out.calls, asked0);
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
       if (out.shapeConflict) logLine('shape_conflict', {});
       if (out.learn && sh?.learn) learnedLocal = { shape: out.learn, byVoice };
@@ -3343,10 +3406,11 @@ async function venicePrompt(text, byVoice, id, kind = 'request', note = null, na
     else {
       const sh = shapesFor({ answer: nextAnswer, priv: false }); // round 3, item 6
       if (note) logLine('name_note', { route: 'venice' });
+      const asked0 = yesses;
       const out = await veniceRoute.request(text, { id, level, signal: ctl.signal, only: pickedOnly(text), onEvent: () => watchdog.event(reqNow), shapes: sh, note });
       veniceLast = out;
       for (const how of ['model', 'code']) toolUsed((out.calls ?? []).filter((c) => !c.notRun && c.by !== 'shape' && (c.by === 'code' ? 'code' : 'model') === how).map((c) => c.name), how);
-      noesCounted(out.calls);
+      noesCounted(out.calls); undoSettled(out.calls, asked0);
       const forgot = out.shape ? shapeAnswered(out.shape) : '';
       if (out.shapeConflict) logLine('shape_conflict', {});
       if (out.learn && sh?.learn) learned = { shape: out.learn, byVoice };
@@ -3592,7 +3656,7 @@ async function dayTurn(byVoice) {
 async function inRequest(run) { requestOn++; requestLate = false; try { return await run(); } finally { requestOn--; } }
 function askInRequest(opts, signal) {
   const limited = requestOn > 0 && opts?.limit === undefined ? { ...opts, limit: true } : opts;
-  return answers.ask(limited, signal).catch((e) => { if (e?.name === 'Unanswered' && e.timedOut) requestLate = true; throw e; });
+  return answers.ask(limited, signal).then((a) => { if (changing && !opts?.parse && !opts?.which) yesses++; return a; }).catch((e) => { if (e?.name === 'Unanswered' && e.timedOut) requestLate = true; throw e; });
 }
 async function prompt(text, image = null, note = '', byVoice = false, briefing = null, kind = 'request') {
   // Local-only build (feature 33): a request still waiting when stand down began is not made (the owner's own next
@@ -4653,6 +4717,8 @@ function readersOf(text, byVoice, alts = []) {
     find: () => { const fq = finder.ask(text, personaName()); if (!fq) return false; heard(); if (byVoice) flow.start(); findAsked(fq).catch((e) => console.error('find', e?.name ?? 'error')); return true; },
     // Round 2, item 5: a request that lacks one piece code can ask for: asked by code, no model.
     piece: () => pieceAsked(byVoice ? text : text.trim(), byVoice),
+    // "Undo" said alone (the owner, 2026-12-28; undo.mjs): the last change code made from his words goes back.
+    undo: () => undoAsked(text, byVoice),
   };
 }
 // Words said while ⌃⌥ was held, maybe with an area marked by drawing on the screen at the same time.

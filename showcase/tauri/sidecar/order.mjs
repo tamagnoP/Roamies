@@ -4,8 +4,8 @@
 // test/living-table.test.mjs runs every example and every trap of living-table.json in both. Pure: names only.
 
 /** The readers between the closing phrases and the route: the first that takes his sentence ends it. */
-export const TYPED = Object.freeze(['done', 'which', 'review', 'waiting', 'left', 'check', 'meaning', 'mentioned', 'find', 'piece']);
-export const SPOKEN = Object.freeze(['review', 'waiting', 'left', 'check', 'meaning', 'done', 'which', 'mentioned', 'find', 'piece']);
+export const TYPED = Object.freeze(['done', 'which', 'review', 'waiting', 'left', 'check', 'meaning', 'mentioned', 'find', 'undo', 'piece']);
+export const SPOKEN = Object.freeze(['review', 'waiting', 'left', 'check', 'meaning', 'done', 'which', 'mentioned', 'find', 'undo', 'piece']);
 /** Before them, the same for both: the stand-down phrase, Mission Control's, company, small words alone, "wake up", a closing phrase. */
 export const FIRST = Object.freeze(['standDown', 'mission', 'company', 'filler', 'wake', 'closing']);
 /** On the route, before any model, the same for both (sidekick.mjs promptRun, lite.mjs codeRequest): private mode, "use …", the rating,

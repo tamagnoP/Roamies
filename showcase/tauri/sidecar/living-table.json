@@ -198,6 +198,50 @@
       "added": "2026-12-26"
     },
     {
+      "id": "phrase.undo",
+      "says": "undo / undo that",
+      "reader": "undo",
+      "leads": {
+        "kind": "action",
+        "action": "undo",
+        "shown": "none"
+      },
+      "routes": [
+        "local",
+        "venice",
+        "claude"
+      ],
+      "examples": [
+        "Undo.",
+        "Undo that.",
+        "Can you undo that, please?"
+      ],
+      "traps": [
+        {
+          "said": "Don't undo that.",
+          "kind": "negation",
+          "instead": "model"
+        },
+        {
+          "said": "Can I undo that?",
+          "kind": "question",
+          "instead": "model"
+        },
+        {
+          "said": "I can't undo the lid.",
+          "kind": "remark",
+          "instead": "model"
+        },
+        {
+          "said": "Undo my last edit to the Lab meeting note.",
+          "kind": "same words",
+          "instead": "model"
+        }
+      ],
+      "from": "the owner, 2026-12-28; test/undo.test.mjs",
+      "added": "2026-12-28"
+    },
+    {
       "id": "phrase.check",
       "says": "is everything all right?",
       "reader": "check",
