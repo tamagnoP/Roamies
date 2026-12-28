@@ -1,6 +1,6 @@
 # Three small faults
 
-2026-12-28, branch `small-faults`, from the merged `mini` (`3924137`). Status: **built**, waiting for the owner's review.
+2026-12-28, branch `small-faults`, from the merged `mini` (`3924137`). Status: **accepted**, merged 2026-12-28.
 
 | | Commit | What you hear or see |
 |---|---|---|

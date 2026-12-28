@@ -351,7 +351,7 @@ Stop: compact.
 
 ### B1. The model picks from a fixed list (bench only)
 
-Status: built for the local route on branch `harness-b1` (2026-12-28), waiting for the owner's review. Plan: `docs/reports/mini/harness-plan.md`; report: `docs/reports/mini/harness-b1.md`.
+Status: built for the local route and merged (2026-12-28). Plan: `docs/reports/mini/harness-plan.md`; report: `docs/reports/mini/harness-b1.md`.
 
 The model answers with one name from a fixed list of actions that includes "nothing", at temperature 0, with a few must-not sentences as examples in the prompt. Check first what the local server supports for a forced choice, and say so.
 
@@ -363,7 +363,7 @@ Stop: compact (or chat reviews first if it passes).
 
 ### B2. A second narrow question (bench only)
 
-Status: parked (was open)
+Status: parked (was open). What it would still add, and why not now: `docs/reports/mini/harness-check.md`, section 4
 
 After the model picks an action, ask it once more, yes or no, whether he was asking for that. Measure the same sets, with and without B1's change.
 
