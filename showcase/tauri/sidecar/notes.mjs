@@ -301,6 +301,17 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     return r;
   }
 
+  let walked = null; // the vault as it was last walked, for titles()
+  /** The titles of his notes, the last changed first, for the recogniser's word list (hearing.mjs): from the last time the vault was gone
+   *  through, so nothing is read again for it (once at start). Not the day's notes nor the to-dos' pages. Private ones, and those whose mark
+   *  can't be read, only with seePrivate. */
+  function titles({ seePrivate = false, most = 100 } = {}) {
+    try {
+      const skip = [loadSettings(home).dailyFolder, TASKS_FOLDER], out = [];
+      for (const n of [...(walked ?? all(vault()))].filter((n) => !skip.includes(n.rel.split(path.sep)[0])).sort((a, b) => b.mtime - a.mtime)) { if (out.length >= most) break; if (seePrivate || !privateFile(n.file)) out.push(n.title); }
+      return out;
+    } catch { return []; }
+  }
   /** Every note in the vault: { title, file, rel, mtime }. Folders starting with a dot (.obsidian, .trash) are skipped. */
   function all(dir) {
     const out = Object.assign([], { unread: [] }), most = limitsFor(home).notesSearched, titleOnly = limitsFor(home).noteTitleOnlyBytes;
@@ -320,6 +331,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
       }
     };
     walk(dir, 0);
+    walked = out;
     return out;
   }
 
@@ -744,5 +756,5 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     } catch { return null; }
   }
 
-  return { tools, live, pages, linkedNotes, there, map, mapNow };
+  return { tools, live, pages, linkedNotes, there, map, mapNow, titles };
 }

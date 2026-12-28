@@ -1,8 +1,8 @@
 // The owner's second queue, item 6, step 5 (2026-12-01, moved up): correct the hearing before any model sees it.
 // Three parts, all pure (no state, no I/O):
 // - wordList: the words the Mac's recogniser is told to expect, made from his data (the persona's name and his, the
-//   fixed phrases, the apps he has opened through Jarvis, his project folders, the masking list's names, the open to-dos' titles, soonest due first; private
-//   titles only with understanding.privateTitles). At most 100 (Apple's advice for contextual strings). The voice helper
+//   fixed phrases, the apps he has opened through Jarvis, his project folders, the masking list's names, the open to-dos' titles, soonest due first, and the
+//   titles of the notes changed last; private titles only with understanding.privateTitles, and never where a provider's model answers). At most 100 (Apple's advice for contextual strings). The voice helper
 //   keeps it in memory for its next session; it is never logged, kept on disk or sent anywhere.
 // - nearTitles: a title near what he said where a title is expected (the done words' slot). Code never acts on one:
 //   it is shown for a yes ("Did you mean …?").
@@ -11,7 +11,7 @@
 import { editDistance, lettersOff, soundKey } from './meaning.mjs';
 import { phraseWords } from './phrases.mjs';
 
-export const WORD_LIST = Object.freeze({ most: 100, longest: 60 });
+export const WORD_LIST = Object.freeze({ most: 100, longest: 60, notes: 25 }); // notes: places kept for his notes' titles, when he has that many
 /** The fixed words: the app's names and the phrases answered by code that hold a name or an unusual word. */
 export const FIXED_WORDS = Object.freeze(['Mission Control', 'Super Productivity', 'Claude', 'private mode', 'back to Claude', 'we have company', 'alone again']);
 
@@ -21,13 +21,14 @@ const base = (p) => clean(String(p ?? '').replace(/\/+$/, '').split('/').pop());
 /**
  * The word list, in order of weight, without repeats (case aside), each at most WORD_LIST.longest letters.
  * todos: [{ text, due, private }] (open ones); due: a time in ms or null (no date: after the dated ones, in the order
- * given). privateTitles: include the private to-dos' titles (default: left out).
+ * given). privateTitles: include the private to-dos' titles (default: left out). notes: his notes' titles, the last changed first, the
+ * private ones left out by whoever gives them; they take what the to-dos leave, and at least WORD_LIST.notes places.
  */
-export function wordList({ persona = '', owner = '', standDown = '', apps = [], projects = [], masked = [], todos = [], privateTitles = false } = {}) {
+export function wordList({ persona = '', owner = '', standDown = '', apps = [], projects = [], masked = [], todos = [], notes = [], privateTitles = false } = {}) {
   const out = [], seen = new Set();
-  const add = (s) => {
+  const add = (s, most = WORD_LIST.most) => {
     const w = clean(s);
-    if (!w || w.length > WORD_LIST.longest || !/\p{L}/u.test(w) || seen.has(w.toLowerCase()) || out.length >= WORD_LIST.most) return;
+    if (!w || w.length > WORD_LIST.longest || !/\p{L}/u.test(w) || seen.has(w.toLowerCase()) || out.length >= most) return;
     seen.add(w.toLowerCase());
     out.push(w);
   };
@@ -39,7 +40,9 @@ export function wordList({ persona = '', owner = '', standDown = '', apps = [], 
   for (const m of masked) add(m);
   const open = todos.filter((t) => t && clean(t.text) && (privateTitles || !t.private));
   const dated = open.filter((t) => Number.isFinite(t.due)).sort((a, b) => a.due - b.due), undated = open.filter((t) => !Number.isFinite(t.due));
-  for (const t of [...dated, ...undated]) add(t.text);
+  const kept = Math.min(WORD_LIST.notes, notes.filter((n) => clean(n) && clean(n).length <= WORD_LIST.longest && /\p{L}/u.test(n)).length);
+  for (const t of [...dated, ...undated]) add(t.text, WORD_LIST.most - kept);
+  for (const n of notes) add(n);
   return out;
 }
 
