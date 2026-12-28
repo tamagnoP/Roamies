@@ -123,7 +123,7 @@ export function planSetup({ home = os.homedir(), python = null, noPython = false
     else if (d !== P.root) there.push(tilde(d, home));
   }
   // the Python environment (Q8, Q11, B1)
-  let env = { state: 'off' };
+  let env = { state: 'off', local: cur.localPython, voice: cur.kokoroPython };
   const envSt = lstat(P.python);
   if (envSt) env = { state: 'there', python: P.pythonBin, versions: { mlx_vlm: installedVersion(P.pythonBin, 'mlx_vlm'), mlx: installedVersion(P.pythonBin, 'mlx'), mlx_audio: installedVersion(P.pythonBin, 'mlx_audio') } };
   else if (!noPython) {
@@ -182,6 +182,15 @@ export function planSetup({ home = os.homedir(), python = null, noPython = false
   return { home, P, problems, make, there, env, models, notes, earlier: lstat(vault)?.isDirectory() ? earlierNotes(vault) : [], vault };
 }
 
+/** The environment left out: what the settings name for the local model and the natural voice, and what stays off (BROKEN 46). */
+function leftOut({ local, voice }, home) {
+  const start = 'The Python environment is left out (--no-python)', named = (v) => typeof v === 'string' && !!v.trim(), at = (v) => expand(v, home);
+  if (!named(local) && !named(voice)) return `${start}: the local model and the natural voice stay off until kokoro.python and local.start.python name a Python.`;
+  if (named(local) && local === voice && fs.existsSync(at(local))) return `${start}. The local model and the natural voice keep the Python your settings name: ${tilde(at(local), home)}.`;
+  const say = (what, key, v) => (!named(v) ? `${what} stays off until ${key} names a Python.` : fs.existsSync(at(v)) ? `${what} keeps the Python your settings name: ${tilde(at(v), home)}.` : `${what} stays off: the Python ${key} names, ${tilde(at(v), home)}, isn't there.`);
+  return `${start}. ${say('The local model', 'local.start.python', local)} ${say('The natural voice', 'kokoro.python', voice)}`;
+}
+
 /** The plan as lines. */
 export function planLines(plan) {
   const { home, P } = plan, out = [];
@@ -196,7 +205,7 @@ export function planLines(plan) {
   }
   if (plan.there.length) out.push('', `Already there, left as it is: ${plan.there.join(', ')}.`);
   if (plan.env.state === 'there') out.push('', `The Python environment is there, left as it is: mlx_vlm ${plan.env.versions.mlx_vlm ?? 'not installed'}, mlx ${plan.env.versions.mlx ?? 'not installed'}, mlx_audio ${plan.env.versions.mlx_audio ?? 'not installed'} (tested: ${TESTED.mlx_vlm}, ${TESTED.mlx}, ${TESTED_VOICE.mlx_audio}).`);
-  if (plan.env.state === 'off') out.push('', 'The Python environment is left out (--no-python): the local model and the natural voice stay off until kokoro.python and local.start.python name a Python.');
+  if (plan.env.state === 'off') out.push('', leftOut(plan.env, home));
   for (const n of plan.notes) out.push('', n);
   if (plan.models.length) {
     out.push('', 'The model files, in ~/.cache/huggingface/hub (the setup downloads none):');

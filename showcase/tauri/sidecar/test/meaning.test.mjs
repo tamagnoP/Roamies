@@ -220,8 +220,9 @@ assert.match(fs.readFileSync(new URL('../../src-tauri/src/main.rs', import.meta.
 const helper = fs.readFileSync(new URL('../../src-tauri/voice/main.swift', import.meta.url), 'utf8');
 assert.match(helper, /ctx\.contextualStrings\[\.general\] = words\n\s*do \{ try await analyzer\.setContext\(ctx\) \}/);
 assert.match(helper, /if !alts\.isEmpty \{ msg\["alts"\] = alts \}/);
-// Round 5, T3, Q5: the words the app listens for take "Ladoa" in place of "Roamies" (the fixed "JARVIS" is BROKEN 42)
-assert.match(helper, /req\.contextualStrings = \["Ladoa", "JARVIS"\] \+ Context\.words/);
+// Round 5, T3, Q5: the words the app listens for take "Ladoa" in place of "Roamies"; the persona's name comes with the word list, from the settings (BROKEN 42)
+assert.match(helper, /req\.contextualStrings = \["Ladoa"\] \+ Context\.words/);
+assert.ok(!/JARVIS/.test(helper), 'no persona\'s name is fixed in the helper');
 for (const f of ['../answers.mjs', '../findany.mjs', '../meaning.mjs', '../facts.mjs']) { const t = fs.readFileSync(new URL(f, import.meta.url), 'utf8'); assert.ok(/'ladoa'|\|ladoa\||'Ladoa'/.test(t), f); assert.ok(!/roamie/i.test(t), `${f}: no "Roamies" left`); }
 assert.ok(!/roamie/i.test(helper), 'nor in the voice helper');
 

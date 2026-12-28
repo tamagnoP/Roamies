@@ -253,7 +253,7 @@ final class LegacyRecognizer: Recognizer {
         if rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
         if #available(macOS 13, *) { req.addsPunctuation = true }
         req.taskHint = .dictation
-        req.contextualStrings = ["Ladoa", "JARVIS"] + Context.words
+        req.contextualStrings = ["Ladoa"] + Context.words // the persona's name, as the settings have it, is the first of them
         task = rec.recognitionTask(with: req) { [weak self] result, error in
             DispatchQueue.main.async {
                 if let result {

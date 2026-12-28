@@ -170,7 +170,7 @@
     const h = sendCard
       ? Ladoa.sendCard.open(sendCard, { labels: choices, onChoose: (i) => clicked(pick(i)), timer, near: near() })
       : a.prompt({ placeholder: question, mask: m.mask, onPress: focusField, choices, onChoose: (i) => clicked(pick(i)) });
-    const mine = ask = { m, id: m.id, h, choices, sel: -1, label: null, pick, second, text: question, quiet: performance.now() };
+    const mine = ask = { m, id: m.id, h, card: !!sendCard, choices, sel: -1, label: null, pick, second, text: question, quiet: performance.now() };
     requestAnimationFrame(() => { mine.quiet = Math.max(mine.quiet, performance.now()); }); // from when it is drawn
     showMore();
     if (m.ack) requestAnimationFrame(() => send({ type: 'ask_shown', id: m.id })); // round 3, item 2: drawn, before its question is said
@@ -515,7 +515,10 @@
     if (m.kind === 'esc') { onEsc(); return; }
     if (m.kind === 'summon') {
       // ⌃⌥S toggles; the menu's Show Sidekick only ever shows.
+      // BROKEN M76: a question in its bubble is closed as Esc closes it, never hidden while still open. The next one put
+      // aside is shown then, so it isn't sent away.
       const a = getAgent();
+      if (!m.show && a.visible && ask && !ask.bar && !ask.card) { if (early(performance.now())) return; finishAsk(null); if (ask) return; }
       if (m.show || !a.visible) a.show({ summoned: true });
       else a.hide({ dismiss: true }); // Local-only build: the key still sends it away, also from its home
       return;
@@ -526,6 +529,7 @@
     else if (m.kind === 'ask_text') { if (ask && !ask.bar && ask.choices) { ask.text = m.text; ask.h.placeholder?.(m.text, m.heard); showMore(); } }
     else if (m.kind === 'ask_more') { more = Math.max(0, Number(m.n) || 0); showMore(); }
     else if (m.kind === 'cancel_ask') { const i = aside.findIndex((x) => x.id === m.id); if (i >= 0) aside.splice(i, 1); if (ask?.id === m.id) { ask.id = null; finishAsk(null); } }
+    else if (m.kind === 'asker_gone') { aside.length = 0; more = 0; answerWin = null; if (ask) { ask.id = null; finishAsk(null); } } // BROKEN M76: from the shell, the sidecar that asked has stopped
     else if (m.kind === 'agent') onAgent(m.e);
     else if (m.kind === 'voice') onVoice(m);
     else if (m.kind === 'list') Ladoa.ink?.reminders(m);
