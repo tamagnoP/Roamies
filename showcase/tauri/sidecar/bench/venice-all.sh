@@ -5,12 +5,12 @@
 #
 #   bash showcase/tauri/sidecar/bench/venice-all.sh <before commit> <after commit>
 #
-# The sets: A to H, M, N, Y, W, L, U and V, and I, X and Z (the living table's must-not tasks, 2026-12-25), and a to h (its fresh sentences, 2026-12-26 and 2026-12-27), the same tasks as the local route and Claude's, scored the same way: both
+# The sets: A to H, M, N, Y, W, L, U and V, and I, X and Z (the living table's must-not tasks, 2026-12-25), and a to m (the fresh sentences, 2026-12-26 to 2026-12-28), the same tasks as the local route and Claude's, scored the same way: both
 # sides run the AFTER commit's bench (bench/ and its sets) on their own app code. Set R can't run on Venice's route:
 # its tasks need the drawing, matrix, note-edit, priority, sync and folder tools, which Venice is not given (the
 # owner's decision of 2026-12-10, ROADMAP.md). Each run is one group of sets and stops itself before 40 requests (a
 # "STOP before" line names the first task not run); before and after alternate group by group, so both see the same
-# hour. 22 runs a side, so at most 1,760 requests in all; far fewer in practice, as code answers many tasks.
+# hour. 24 runs a side, so at most 1,920 requests in all; far fewer in practice, as code answers many tasks.
 # The owner, 2026-12-27: sets I, X and Z take about 1.7 requests a task, so each runs in two halves; whole, they were cut at the cap
 # on 2026-12-26, and 20 tasks ran on one side only.
 # The key is read from the Keychain through the installed app's helper (secret-get venice), never printed or written;
@@ -35,7 +35,7 @@ if [ -z "$BEFORE" ] || [ -z "$AFTER" ]; then echo "usage: bash $0 <before commit
 B=$(git -C "$REPO" rev-parse --short "$BEFORE^{commit}") || exit 2
 A=$(git -C "$REPO" rev-parse --short "$AFTER^{commit}") || exit 2
 OUT="${OUT:-$HOME/Documents/roamies-reports/venice-bench/$(date +%Y%m%d-%H%M)-$B-$A}"
-GROUPS_=(U V A,B C,D E,F G H M N Y W L I0-14 I15-28 X0-13 X14-27 Z0-13 Z14-27 a,h b,c d,e f,g)
+GROUPS_=(U V A,B C,D E,F G H M N Y W L I0-14 I15-28 X0-13 X14-27 Z0-13 Z14-27 a,h b,c d,e f,g i,j,k l,m)
 TB=$(mktemp -d); TA=$(mktemp -d)
 trap 'rm -rf "$TB" "$TA"' EXIT
 for pair in "$TB:$B" "$TA:$A"; do
