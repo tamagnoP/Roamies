@@ -1,6 +1,6 @@
 # The harness check: 24 fresh sentences, two time faults, your Venice runs, and B2
 
-2026-12-28, branch `harness-check`, from the merged `mini` (`2f4d417`). Status: **built**, waiting for the owner's review.
+2026-12-28, branch `harness-check`, from the merged `mini` (`2f4d417`). Status: **accepted**, merged 2026-12-28.
 
 ## 1. The 24 fresh sentences
 
