@@ -292,10 +292,9 @@ Python your settings name today. Making `~/Ladoa/python` is a later section of i
   - the vault's missing folders (`Notes/`, perhaps `Tasks/` and `Projects/`);
   - `Tasks.base` and `Notes.base`.
 - `Already there, left as it is:` with your folders and settings files.
-- `The Python environment is left out (--no-python): the local model and the natural voice stay off until
-  kokoro.python and local.start.python name a Python.` That line is said whatever your settings name (BROKEN 46).
-  If they name a Python, as yours should, the voice and the local model are not off; the check after the setup shows
-  what they name.
+- `The Python environment is left out (--no-python). The local model and the natural voice keep the Python your settings
+  name: …` with its path. If it says one of them `stays off`, stop and tell the chat: your settings name no Python for it,
+  or the file isn't there.
 - The model files, each `there`. If one says `missing`, stop and tell the chat (they are in
   `~/.cache/huggingface/hub`, which the move doesn't touch).
 - `Notes Ladoa wrote before its folders, at the vault's top level (N): …`. Keep this list for step 14.
