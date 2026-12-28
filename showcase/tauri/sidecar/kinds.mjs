@@ -40,12 +40,14 @@ export const KINDS_SYSTEM = `You sort one sentence that a man says to his assist
 /** The list's request for one sentence. extra: what the model's every request carries (lite.mjs NO_THINKING). */
 export const kindBody = (model, said, extra = /gemma-4/i.test(String(model ?? '')) ? { logit_bias: { 100: -100 } } : {}) => ({ ...(model ? { model } : {}), temperature: 0, max_tokens: 24, enable_thinking: false, ...extra, messages: [{ role: 'system', content: KINDS_SYSTEM }, { role: 'user', content: `He says: "${String(said ?? '').replace(/\s+/g, ' ').trim()}"` }] });
 
-/** The list's opening alone, sent now and then so the server still has it when it is needed (localroute.mjs). n: any count; the
- *  words after the opening differ each time, or the server keeps the whole and not the opening. Nothing of his is in it. */
-export const kindWarm = (model, n = 0) => ({ ...kindBody(model, ['Good.', 'Fine.', 'Right.', 'Well.'][n % 4]), max_tokens: 1 });
+const WARM_WORDS = Object.freeze('Apple Bread Cloud Door Eagle Flute Glass Horse Ink Jam Kite Lemon Moon Nest Olive Paper Queen River Salt Tiger Umbrella Violin Window Zebra'.split(' '));
+/** The list's opening alone, sent now and then so the server still has it when it is needed (localroute.mjs). n: a count. The word
+ *  after the opening is another each time: the server keeps an opening only up to where two requests part, and one word sent again
+ *  before it is forgotten would be found whole, and the opening let go. Nothing of his is in it. */
+export const kindWarm = (model, n = 0) => ({ ...kindBody(model, WARM_WORDS[n % WARM_WORDS.length]), max_tokens: 1 });
 
 /** Keeps the list's opening ready on the server, and knows whether it is. Read anew it takes 1.1 s; ready, the list answers in 0.4 s. The
- *  server keeps 6 checkpoints, so a few requests later it is gone. send(body) → { usage }.
+ *  server keeps 12 checkpoints, so some requests later it is gone. send(body) → { usage }.
  *  → { ready(): ask the list now?; used(n): n requests of the model's were made; asked(): the list was; keep(model): send the opening;
  *  reset(): the server was started again } */
 export function createListKeeper(send) {

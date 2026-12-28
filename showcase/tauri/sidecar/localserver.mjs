@@ -6,7 +6,7 @@
 //   - The server is the one tested: its version is read from its installed files, never by running anything
 //     (`versionProblem`).
 //   - How it is started is fixed here (`serverCommand`): 127.0.0.1 only, offline, the prefix cache in memory only and
-//     with room for 6 checkpoints, the pinned files by path.
+//     with room for 12 checkpoints, the pinned files by path.
 //   - Before use, the warm-up doubles as a live check (`liveCheck`): the prefix cache is on and not on disk, the
 //     opening is kept apart from the request by `transient_context`, and it is still reused after a request with a
 //     tool round (at the server's default of 2 checkpoints it is not).
@@ -38,8 +38,9 @@ export const MODELS = Object.freeze({
 export const DRAFTS = Object.freeze({
   e4b: Object.freeze({ repo: 'mlx-community/gemma-4-E4B-it-assistant-bf16', revision: '844e008e06ef5562bdb89428d851d0634d119dcd', weights: '12875062fc25c51e8fa9b62abd2de7ad48b7d63f8559d5d604fbd5a3d6bcff16', files: ['config.json', 'model.safetensors', 'tokenizer.json', 'tokenizer_config.json'], blockSize: 4 }),
 });
-/** The server's environment that was tested: offline, the prefix cache in memory only, 6 checkpoints. */
-export const SERVER_ENV = Object.freeze({ HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1', APC_ENABLED: '1', APC_DISK_ENABLED: '0', APC_CHECKPOINT_ENTRIES: '6' });
+/** The server's environment that was tested: offline, the prefix cache in memory only, 12 checkpoints (about 36 MB each; 6 until round 4's B1, whose list has an opening of
+ *  its own: with 6 the two pushed each other out, and the model's took 2 s to read again). */
+export const SERVER_ENV = Object.freeze({ HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1', APC_ENABLED: '1', APC_DISK_ENABLED: '0', APC_CHECKPOINT_ENTRIES: '12' });
 
 /** Where a pinned repository's files are: its revision's folder in the model cache. */
 export const snapshotDir = (home, pin) => path.join(home, '.cache', 'huggingface', 'hub', `models--${pin.repo.replace('/', '--')}`, 'snapshots', pin.revision);
@@ -170,7 +171,7 @@ export async function liveCheck({ post, stats, model, name, clock = () => perfor
   const after = await post({ ...warmBody(model, name), transient_context: `(From the app, not said by ${name}. A third warm-up: answer with one word.)` });
   const ms = Math.round(clock() - t0), cached = [cachedOf(again), cachedOf(after)];
   if (!promptOf(first) || promptOf(again) <= promptOf(first) || cachedOf(again) < REUSED_SHARE * promptOf(again)) return { problem: 'The local model server doesn\'t keep the opening apart from the request (transient_context), which was tested.', ms, cached };
-  if (cachedOf(after) < REUSED_SHARE * promptOf(after)) return { problem: 'The local model server lost the opening after a request with a tool round: it isn\'t keeping 6 checkpoints (APC_CHECKPOINT_ENTRIES), which was tested.', ms, cached };
+  if (cachedOf(after) < REUSED_SHARE * promptOf(after)) return { problem: 'The local model server lost the opening after a request with a tool round: it isn\'t keeping 12 checkpoints (APC_CHECKPOINT_ENTRIES), which was tested.', ms, cached };
   return { problem: '', ms, cached };
 }
 /** liveCheck's two calls, at the local address only. */

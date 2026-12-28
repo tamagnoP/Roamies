@@ -55,12 +55,12 @@ assert.deepEqual(startProblems({ python, home, model: 'e2b' }).notes, ['No draft
 assert.match(startProblems({ python, home, model: 'e2b' }).problems[0], /gemma-4-e2b-it-4bit at revision 2387675 is not on this Mac/);
 assert.deepEqual(startProblems({ python: '/nowhere/bin/python', home }).problems.length, 1);
 
-// ---- how it is started: fixed, 127.0.0.1, offline, the cache in memory with 6 checkpoints, the files by path
+// ---- how it is started: fixed, 127.0.0.1, offline, the cache in memory with 12 checkpoints (6 until round 4's B1), the files by path
 const c = serverCommand({ python, home, port: 8099 });
 assert.equal(c.cmd, python);
 assert.deepEqual(c.args, ['-m', 'mlx_vlm.server', '--host', '127.0.0.1', '--port', '8099', '--model', snapshotDir(home, MODELS.e4b), '--log-level', 'WARNING', '--draft-model', snapshotDir(home, DRAFTS.e4b), '--draft-kind', 'mtp', '--draft-block-size', '4']);
-assert.deepEqual(c.env, { HOME: home, PATH: '/usr/bin:/bin', HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1', APC_ENABLED: '1', APC_DISK_ENABLED: '0', APC_CHECKPOINT_ENTRIES: '6' });
-assert.equal(SERVER_ENV.APC_CHECKPOINT_ENTRIES, '6');
+assert.deepEqual(c.env, { HOME: home, PATH: '/usr/bin:/bin', HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1', APC_ENABLED: '1', APC_DISK_ENABLED: '0', APC_CHECKPOINT_ENTRIES: '12' });
+assert.equal(SERVER_ENV.APC_CHECKPOINT_ENTRIES, '12');
 assert.ok(!serverCommand({ python, home, port: 8099, draft: false }).args.includes('--draft-model'));
 assert.ok(!serverCommand({ python, home, port: 8099, model: 'e2b' }).args.includes('--draft-model'), 'no drafter for E2B');
 
@@ -77,7 +77,7 @@ assert.equal(f.bodies.length, 5);
 assert.equal(JSON.stringify(f.bodies[0].messages), JSON.stringify(f.bodies[4].messages), 'the same opening each time');
 assert.ok(f.bodies[2].transient_context && f.bodies[3].messages.some((m) => m.role === 'tool'), 'a request as the app makes one, then its tool round');
 r = await liveCheck({ ...fake([[1204, 0], [1212, 1176], [1210, 1190], [1258, 1209], [1205, 0]]), model: 'm', name: 'Office' });
-assert.match(r.problem, /lost the opening after a request with a tool round: it isn't keeping 6 checkpoints \(APC_CHECKPOINT_ENTRIES\)/);
+assert.match(r.problem, /lost the opening after a request with a tool round: it isn't keeping 12 checkpoints \(APC_CHECKPOINT_ENTRIES\)/);
 r = await liveCheck({ ...fake([[1150, 0], [1150, 1150], [1150, 1150], [1200, 1150], [1150, 1150]]), model: 'm', name: 'Office' });
 assert.match(r.problem, /doesn't keep the opening apart from the request \(transient_context\)/, 'a longer transient part that changes nothing: it was not read');
 r = await liveCheck({ ...fake([[1204, 0], [1212, 0], [1210, 0], [1258, 0], [1205, 0]]), model: 'm', name: 'Office' });

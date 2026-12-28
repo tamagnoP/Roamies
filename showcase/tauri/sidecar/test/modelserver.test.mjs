@@ -53,7 +53,7 @@ assert.equal(spawned.length, 1); const s0 = spawned[0];
 assert.equal(s0.cmd, '/usr/bin/sandbox-exec'); assert.equal(s0.args[0], '-p'); assert.equal(s0.args[2], python);
 assert.deepEqual(s0.args.slice(3, 9), ['-m', 'mlx_vlm.server', '--host', '127.0.0.1', '--port', '8080']);
 assert.ok(s0.args.includes('--draft-model'), 'the drafter, its files being here');
-assert.equal(s0.opts.shell, false); assert.equal(s0.opts.env.HF_HUB_OFFLINE, '1'); assert.equal(s0.opts.env.APC_CHECKPOINT_ENTRIES, '6'); assert.equal(s0.opts.env.PATH, '/usr/bin:/bin');
+assert.equal(s0.opts.shell, false); assert.equal(s0.opts.env.HF_HUB_OFFLINE, '1'); assert.equal(s0.opts.env.APC_CHECKPOINT_ENTRIES, '12'); assert.equal(s0.opts.env.PATH, '/usr/bin:/bin');
 assert.deepEqual([server.running, server.pid, server.starts], [true, 4242, 1]);
 assert.equal(await server.ensure(), ''); assert.equal(spawned.length, 1, 'running: not started again');
 // asleep after local.start.sleepAfterMinutes without a request

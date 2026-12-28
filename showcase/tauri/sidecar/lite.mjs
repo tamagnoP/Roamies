@@ -585,19 +585,23 @@ async function liteRequestOnce({ chat, run, name, model, said, state, history = 
   // fixed list, once in a request at most. Used only when it is whole: a to-do given up that is on the list, or a stretch of time
   // for something he named; always shown for a yes. Anything else leaves what he hears as it was.
   const dryOf = async (n, a) => { try { return (await run.dry(n, a, place))?.dry ?? null; } catch { return null; } };
-  const listed = async (named = '', from = null) => { // named: the to-do as the model named it; from: the call it would take the place of
-    if (!kinds || out.kind || typeof run?.dry !== 'function') return null;
-    const t0 = performance.now(), kind = out.kind = { key: null, ms: 0, used: false };
-    let k = null;
-    try { const r = await chat(kindBody(model, said)); out.usage.push(r.usage ?? null); k = readKind(withoutThinking(r.content)); } catch (e) { if (['AbortError', 'TimeoutError'].includes(e?.name)) throw e; }
-    kind.ms = Math.round(performance.now() - t0); kind.key = k?.key ?? null;
+  let picked = null; // what the list gave: { k }, kept for the rest of the request
+  const listed = async (named = '', from = null) => { // named: the to-do as the model named it; from: what it would take the place of
+    if (!kinds || typeof run?.dry !== 'function') return null;
+    if (!picked) {
+      picked = { k: null };
+      const t0 = performance.now(), kind = out.kind = { key: null, ms: 0, used: false };
+      try { const r = await chat(kindBody(model, said)); out.usage.push(r.usage ?? null); picked.k = readKind(withoutThinking(r.content)); } catch (e) { if (['AbortError', 'TimeoutError'].includes(e?.name)) throw e; }
+      kind.ms = Math.round(performance.now() - t0); kind.key = picked.k?.key ?? null;
+    }
+    const k = picked.k;
     let call = null;
     if (from && !INSTEAD_OF[k?.key]?.includes(from)) return null;
     if (k?.key === 'giveup') { const t = [named, k.name].map((x) => (x ? matchTitle(x, items) : null)).find((x) => x?.title); if (t) call = { name: 'update_commitment', args: { todo: t.title, status: 'dropped' } }; }
     if (k?.key === 'block') { const title = blockName(k.name, said, { now, ...hours }); if (title) call = { name: 'schedule_block', args: { todo: title } }; }
     const dry = call && await dryOf(call.name, call.args);
     if (!dry || (k.key === 'block' && !(dry.args.start && (dry.args.end || dry.args.minutes)))) return null;
-    kind.used = true;
+    out.kind.used = true;
     return call;
   };
   /** A change code offers in place of what the model said: shown for a yes, then made. → the request's end. */

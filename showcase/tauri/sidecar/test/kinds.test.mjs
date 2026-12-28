@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CLAIM_CHANGE } from '../checks.mjs';
-import { KINDS, KINDS_SYSTEM, KIND_EXAMPLES, blockName, createListKeeper, kindBody, readKind } from '../kinds.mjs';
+import { KINDS, KINDS_SYSTEM, KIND_EXAMPLES, blockName, createListKeeper, kindBody, kindWarm, readKind } from '../kinds.mjs';
 import { LITE_TOOLS, createLiteRunner, liteBody, liteRequest, liteSystem } from '../lite.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(); // a Wednesday
@@ -44,6 +44,7 @@ assert.equal(name('reserve', 'Reserve Friday morning, eight to twelve.'), '', 'o
   const k = createListKeeper(async (b) => { if (gone) throw new Error('gone'); sent.push(b); return { usage: { prompt_tokens_details: { cached_tokens: cached.shift() ?? 516 } } }; });
   assert.equal(k.ready(), false, 'not before it was sent');
   await k.keep('m'); assert.equal(sent.length, 2, 'the first time twice: the opening is kept apart from the second on'); assert.equal(k.ready(), true);
+  { const first = Array.from({ length: 24 }, (_, i) => kindWarm('m', i).messages[1].content.replace(/^He says: "/, '').slice(0, 3)); assert.equal(new Set(first).size, 24, 'they differ from the first letters on, and come back only once the server (12 checkpoints) has let the old ones go'); }
   assert.notEqual(sent[0].messages[1].content, sent[1].messages[1].content); assert.equal(sent[0].max_tokens, 1);
   k.used(2); assert.equal(k.ready(), true); k.used(2); assert.equal(k.ready(), false, 'a few requests on, the server has let it go');
   await k.keep('m'); assert.equal(sent.length, 3); assert.equal(k.ready(), true);
@@ -66,6 +67,12 @@ const go = async (said, main, list, { yes = true, kinds = true, ...more } = {}) 
   return { out, ran, shown, lists: bodies.filter(isList).length, mains: bodies.filter((b) => !isList(b)) };
 };
 
+// 0. the model is always asked first: it tells a remark from a request better than the list does. A stretch of time in a remark
+// offers nothing, and what the list said is kept for the rest of the request, never asked twice
+{
+  let r = await go('The bridge is shut from one to two on Saturday.', [text('I can\'t help with that here.')], null); assert.deepEqual([r.lists, r.shown.length, r.out.reply], [0, 0, 'I can\'t help with that here.']);
+  r = await go('The newsletter goes from one to two on Saturday.', [call('update_commitment', { todo: 'Newsletter' })], 'E: newsletter'); assert.equal(r.lists, 1); assert.deepEqual(r.shown, []);
+}
 // 1. a claim with nothing done
 {
   const said = 'Yoga is on Saturday from one to two in the afternoon, stick that in.', want = ['schedule_block', { title: 'Yoga', date: '2026-11-28', start: '13:00', end: '14:00' }];
