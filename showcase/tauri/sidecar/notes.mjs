@@ -18,7 +18,7 @@
 // and the day. notes_for finds the notes from both sides (the page's links, and the notes that link to the page),
 // so links added by hand count too. Which page is which to-do's is kept in state.json ("taskPages"). Two to-dos with
 // one title get "Title (2)"; a new title adds a line, since nothing is renamed in the vault.
-import { HEADER_BYTES, byLadoa, cleanAbout, cleanKind, cleanTags, firstLine, headerMatch, headerText, linksIn, splitHeader, withLinks } from './header.mjs'; // round 4, E4: the header on every note
+import { HEADER_BYTES, KINDS as NOTE_KINDS, byLadoa, cleanAbout, cleanKind, cleanTags, firstLine, headerMatch, headerText, linksIn, splitHeader, withLinks } from './header.mjs'; // round 4, E4: the header on every note
 import { markOf, privateFile } from './privacy.mjs'; // feature 23: the private mark on notes
 import { FILLER_WORDS, firstButton, only, unfilled } from './answers.mjs'; // feature 14: the words that save a note's edit
 import { namedIn } from './files.mjs'; // feature 14: a note named in his words
@@ -276,6 +276,7 @@ export function createTaskPages({ home = os.homedir(), userName = 'the user', to
 // Feature 14: heard() → his words in this request ('' when the app made it); ask(opts) → the bubble (answers.mjs);
 // counted(kind, chars) → the ledger's count of a note's text sent; onEdited(title) → the daily note's Log line;
 // persona() → the persona's name (said around "save").
+import { createVaultMap } from './vaultmap.mjs'; // the memory plan, steps 1.2 to 1.4
 export function createNotes({ home = os.homedir(), userName = 'the user', log = () => {}, now = () => Date.now(), onNote = () => {}, todos = () => [], privateNow = () => false, onPrivate = () => {}, heard = () => '', ask = async () => null, counted = () => {}, onEdited = () => {}, persona = () => '', source = () => null, projectFor = () => null, mayOffer = () => true } = {}) {
   // Round 4, E4: source() -> 'voice' or 'typed', how the request came in; projectFor(todoId) -> the project the
   // to-do is in, in Super Productivity, or null (a note is never held up for it); mayOffer() -> whether the app may
@@ -322,6 +323,10 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     return out;
   }
 
+  // The map of the vault (vaultmap.mjs), in memory only: made at his first request about his notes, and again at a later one when a file
+  // was added, changed or removed.
+  const map = createVaultMap({ list: () => all(vault()), ours: (rel) => box.ours(String(rel).split(path.sep).join('/')), kindOf: (n) => cleanKind(headerOf(n).kind), isPrivate: (n) => privateFile(n.file), now });
+  const mapNow = (list) => { try { return map.make(list); } catch { return false; } };
   /** BROKEN M75: what couldn't be read, as a line's end: '' when all of it was. shut: the titles of notes that couldn't be,
    *  given only with seePrivate: whether such a note is private isn't known, so Claude and Venice get how many. */
   const unreadLine = (list, shut = [], named = true) => {
@@ -489,20 +494,26 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
       description: `Search ${userName}'s notes vault by words in titles and text; an empty query lists the most recently changed notes. Use when they ask what's in their notes, and before writing a note that should link to others. Returns titles with the matching lines; read_note gives a whole note.`,
       parameters: z.object({ query: z.string() }),
       execute: async ({ query }, ctx) => {
-        const dir = vault(), every = all(dir), notes = ctx?.seePrivate ? every : every.filter((n) => !privateFile(n.file));
-        const unseen = every.length - notes.length ? `\n(${every.length - notes.length} private note${every.length - notes.length === 1 ? '' : 's'} not searched: made in private mode.)` : '';
+        const dir = vault(), every = all(dir), open = ctx?.seePrivate ? every : every.filter((n) => !privateFile(n.file));
+        // The folder or the kind he names in this request ("my Teaching notes"): only those are searched. A folder of private notes only
+        // isn't one here on Claude's and Venice's routes, so it is never named. Of a kind none of them has: all, as most of his own have none.
+        mapNow(every);
+        const said = String(ctx?.heard ?? heard() ?? ''), where = map.narrow(said, { seePrivate: !!ctx?.seePrivate, kinds: NOTE_KINDS.filter((k) => k !== 'note') });
+        const within = !where ? null : where.folder ? open.filter((n) => n.rel.split(path.sep).join('/').startsWith(`${where.folder}/`)) : open.filter((n) => cleanKind(headerOf(n).kind) === where.kind);
+        const notes = within?.length ? within : open;
+        const unseen = every.length - open.length ? `\n(${every.length - open.length} private note${every.length - open.length === 1 ? '' : 's'} not searched: made in private mode.)` : '';
         if (!notes.length) return `${every.length || every.unread.length ? 'There are no notes I can search.' : 'The vault has no notes yet.'}${unseen}${unreadLine(every)}`;
         const day = (ms) => new Date(ms).toISOString().slice(0, 10);
-        const terms = [...new Set(String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean))].slice(0, 8);
+        const all_ = [...new Set(String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean))], named = new Set([...(notes === within ? where.words : []), 'notes', 'note', 'folder']);
+        const terms = (notes === within && all_.some((t) => !named.has(t)) ? all_.filter((t) => !named.has(t)) : all_).slice(0, 8);
         if (!terms.length) return `${notes.length} note${notes.length === 1 ? '' : 's'}. Most recently changed:\n${notes.sort((a, b) => b.mtime - a.mtime).slice(0, 20).map((n) => `- ${n.title} (${day(n.mtime)})`).join('\n')}${unseen}`;
         // Round 4, E4 (the owner, 2026-12-14): the headers and the titles first, by code and on the Mac. A note
         // whose header answers every word is never opened at all; any other note is searched by its text here, as
         // before, so no note today's search finds is lost. Either way the model gets the lines of notesShown notes
         // at most, where eight went before.
         const lines = (n, hit) => splitHeader(seen(text(n), ctx)).body.split('\n').filter((l) => l.trim() && !/^---\s*$/.test(l) && hit.some((t) => l.toLowerCase().includes(t))).slice(0, 3).map((l) => `  ${clip(l.trim(), 200)}`);
-        const scored = [];
-        let opened = 0;
-        for (const n of notes) {
+        let scored = [], opened = 0;
+        const look = (list) => { for (const n of list) {
           const head = headerMatch(headerOf(n), n.title, terms), title = n.title.toLowerCase();
           if (head.length === terms.length) { scored.push({ n, score: 1000 + head.length * 100, all: true, hit: head, by: 'header' }); continue; }
           opened++;
@@ -512,11 +523,14 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
           let score = hit.length * 100;
           for (const t of hit) { if (title.includes(t)) score += 20; score += Math.min(10, lower.split(t).length - 1); }
           scored.push({ n, score, all: hit.length === terms.length, hit, by: head.length ? 'header' : 'body' });
-        }
+        } };
+        look(notes);
+        if (!scored.length && notes === within && where.kind) look(open);
         // Notes with every word come first; if none has them all, ones with any.
         const full = scored.filter((s) => s.all), pool = (full.length ? full : scored).sort((a, b) => b.score - a.score || b.n.mtime - a.n.mtime);
         const shutLine = () => unreadLine(every, notes.filter((n) => n.shut).map((n) => n.title), !!ctx?.seePrivate);
-        if (!pool.length) return `No note mentions "${query}".${unseen}${shutLine()}`;
+        // The local model alone gets the map's one line, and only here: nothing was found (his answer 2 to the memory plan).
+        if (!pool.length) return `No note${notes === within && where.folder ? ` in ${where.folder}` : ''} mentions "${notes === within ? terms.join(' ') : query}".${unseen}${shutLine()}${ctx?.local && ctx?.seePrivate && map.line() ? `\n${map.line()}` : ''}`;
         const most = limitsFor(home).notesShown;
         // A note its header answered is still never opened: what it is about is already in the header, and that one
         // line is what goes with its title.
@@ -710,7 +724,7 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
 
   /** A line for the model's live state. */
   function live() {
-    try { const dir = vault(); const list = all(dir), n = list.length; return `- Notes vault: ${tilde(dir, fs.realpathSync(home))} (${n} note${n === 1 ? '' : 's'}).${unreadLine(list).replace('\n', ' ')}`; } catch (e) { return `- Notes vault: not usable (${e.message}).`; }
+    try { const dir = vault(); const list = all(dir), n = map.ordinary(list); return `- Notes vault: ${tilde(dir, fs.realpathSync(home))} (${n} note${n === 1 ? '' : 's'}).${unreadLine(list).replace('\n', ' ')}`; } catch (e) { return `- Notes vault: not usable (${e.message}).`; }
   }
 
   /** BROKEN M17 (replies step 3): the note a title means, before a change to it is shown to him: { title } when write_note
@@ -730,5 +744,5 @@ export function createNotes({ home = os.homedir(), userName = 'the user', log = 
     } catch { return null; }
   }
 
-  return { tools, live, pages, linkedNotes, there };
+  return { tools, live, pages, linkedNotes, there, map, mapNow };
 }

@@ -260,6 +260,8 @@ function dayItems(s) {
 }
 function dayHandover(s) { return { columns: [[handoverPanel(s)]] }; }
 const FIRST_FACTS = 5;
+/** The map of the vault (vaultmap.mjs): each folder, whose it is, how many notes, their kinds and the newest day; never a note's title. */
+const vaultRows = (m) => (!m?.at ? [row('Folders', 'Not made yet. Ask what is in your vault.')] : [...[...m.mine.map((f) => ['Ladoa writes here', f]), ...m.his.map((f) => ['Yours', f])].map(([whose, f]) => row(f.name, `${plural(f.n, 'note')}${f.kinds ? `: ${f.kinds}` : ''}${f.newest ? ` · last ${f.newest}` : ''} · ${whose}`)), row('As it was at', hm(m.at))]);
 function dayRemembered(s) {
   const facts = s.facts ?? [], old = s.oldFacts ?? { due: false, items: [] };
   const fact = (f) => ({ text: clip(f.text, 200), actions: [act('fact_forget', 'Forget', { id: f.id, ask: `Forget "${clip(f.text, 80)}"?` })] });
@@ -270,7 +272,7 @@ function dayRemembered(s) {
         { title: `Facts it remembers · ${num(facts.length)}`, items: facts.slice(0, FIRST_FACTS).map(fact), ...(facts.length > FIRST_FACTS ? { more: { label: `${num(facts.length - FIRST_FACTS)} more`, items: facts.slice(FIRST_FACTS).map(fact) } } : {}), note: facts.length ? '' : 'Nothing remembered yet.' },
       ],
       [
-        { title: 'In the vault', rows: [row('Vault', s.vault ?? 'none set', { mono: true }), row("Today's note", s.dailyNote ?? '', { mono: true })],
+        { title: 'In the vault', rows: [row('Vault', s.vault ?? 'none set', { mono: true }), row("Today's note", s.dailyNote ?? '', { mono: true }), ...vaultRows(s.vaultMap)],
           note: 'Notes are only ever added to. A note you name is changed after you see the change and say save. Nothing is deleted.', actions: s.dailyNote ? [act('open', "Show today's note in Finder", { id: 'daily' })] : [] },
       ],
     ],
