@@ -70,6 +70,7 @@ const EARLIER = /\b(?:yesterday|earlier|before|previously|last (?:time|night|wee
 const NOW_SAID = /\b(?:now|ive|i have|im|i am|ill|i will|has been|have been)\b/;
 const PRESENT = /\b(?:is|are|its|thats|being)\b/;
 const PAST = /\b(?:was|were|had|did|i [a-z]+ed|i (?:took|brought|stood|put|made|set|sent|got|ran|wrote|kept|left|gave|told|went|saw|shut|hid))\b/;
+export const spokenWords = (t) => words(t);
 const words = (t) => flat(t).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 /** Whether his words ask for a change: a change word, in a request rather than a question about how things are.
  *  more: more change words (the local route's tools: remind, save, note; checks.mjs). */
@@ -80,7 +81,7 @@ export function asksChange(asked, more = null) { const s = words(asked); return 
 // change ("Stop reminding me about the plants.", "Don't remind me about the plants any more.").
 const NEG_START = /^(?:(?:please|and|so|but|just|oh|ok|okay)\s+)*(?:do not|dont|never|no need to)\b(?! (?:you|i|we|been|ever|worry)\b)/;
 const NOT_NEG = /^(?:(?:please|and|so|but|just|oh|ok|okay)\s+)*(?:(?:do not|dont) (?:let (?:me|us) )?forget|never mind)\b/;
-const STOP_CHANGE = /\b(?:stop|quit) (?:reminding|nudging|pinging) me\b|\bno more reminders\b|\b(?:do not|dont) (?:remind|nudge|ping) me\b.*\b(?:any ?more|again|any longer)\b|\bno longer (?:remind|nudge) me\b/;
+export const STOP_CHANGE = /\b(?:stop|quit) (?:reminding|nudging|pinging) me\b|\bno more reminders\b|\b(?:do not|dont) (?:remind|nudge|ping) me\b.*\b(?:any ?more|again|any longer)\b|\bno longer (?:remind|nudge) me\b/;
 const CLAUSE_SPLIT = /[,;:.!?]+|\s(?:and then|then|but|and)\s/;
 // BROKEN M31 (the owner, 2026-12-23): a clause that asks to read, show or find asks for no change ("Read me my boiler
 // note.", "Remind me what my boiler note says.").

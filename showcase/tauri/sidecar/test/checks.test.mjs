@@ -201,6 +201,25 @@ for (const [said, start, end] of [['Book the stock check on Saturday from 7 to 8
 assert.deepEqual(P('book', 'Book the stock check today from 7 to 8 pm.').places, { date: 'today', start: '19:00', end: '20:00' });
 assert.deepEqual(P('move', 'Move the stock check to Saturday, seven to eight in the evening.').places, { date: 'saturday', start: '19:00', end: '20:00' });
 assert.equal(P('move', 'Move the stock check from 7 to 8 pm.').places.from.clock, '07:00', 'where it is now is not a stretch: as he said it, checked against the calendar');
+// BROKEN M81 (the owner, 2026-12-28): "tonight" says which hours the ones beside it are, for a block as for a reminder
+for (const [said, start, more] of [['Book the stock check tonight at 8 for an hour.', '20:00', { minutes: 60 }], ['Book the stock check tonight from 8 to 9.', '20:00', { end: '21:00' }], ['Tonight from ten to eleven is for the stock check.', '22:00', { end: '23:00' }], ['Book the stock check tonight from half past seven to nine.', '19:30', { end: '21:00' }],
+  ['Book the stock check at 8 tonight for an hour.', '20:00', { minutes: 60 }], ['Book the stock check at 8 for an hour tonight.', '20:00', { minutes: 60 }], ['Book the stock check tonight at 6 for an hour.', '18:00', { minutes: 60 }], ['Book the stock check tonight at 20:00 for an hour.', '20:00', { minutes: 60 }], ['Book the stock check tonight at 7 pm for an hour.', '19:00', { minutes: 60 }]])
+  assert.deepEqual(P('book', said).places, { date: '2026-11-25', start, ...more }, said);
+assert.deepEqual(P('move', 'Move the stock check to tonight at 9.').places, { date: '2026-11-25', start: '21:00' });
+assert.deepEqual(P('move', 'Move the stock check from 9 to tonight at 8.').places, { date: '2026-11-25', start: '20:00', from: { date: '2026-11-25', clock: '09:00' } }, 'where it is now is as he said it');
+assert.match(P('book', 'Book the stock check tonight from 11 to 1.').ask, /^I couldn't place "1/, 'past midnight: never 11:00 to 13:00');
+// not a time of tonight's: another day, no hour, a name
+assert.deepEqual(P('book', 'Book the stock check tomorrow at 8 for an hour.').places.start, '08:00'); assert.match(P('book', 'Book the stock check tonight for an hour.').ask, /^What time\?/); assert.deepEqual(P('book', 'Book the stock check today at 9 for an hour.').places.start, '09:00');
+// BROKEN M82 (the owner, 2026-12-28): twelve at night is midnight, the end of the day he names
+const dueAt = (said) => new Date(P('remind', said).places.due.ms).toString().slice(4, 21);
+for (const [said, at] of [['Remind me at twelve at night to look up.', 'Nov 26 2026 00:00'], ['Remind me at 12 at night to look up.', 'Nov 26 2026 00:00'], ['Remind me tonight at twelve to look up.', 'Nov 26 2026 00:00'], ['Remind me on Friday at twelve at night to look up.', 'Nov 28 2026 00:00'], ['Remind me at half past twelve at night to look up.', 'Nov 26 2026 00:30'],
+  ['Remind me at quarter to twelve at night to look up.', 'Nov 25 2026 23:45'], ['Remind me at eleven at night to look up.', 'Nov 25 2026 23:00'], ['Remind me at twelve tomorrow to look up.', 'Nov 26 2026 12:00'], ['Remind me at noon tomorrow to look up.', 'Nov 26 2026 12:00'], ['Remind me at 12 pm tomorrow to look up.', 'Nov 26 2026 12:00']]) assert.equal(dueAt(said), at, said);
+assert.deepEqual(P('book', 'Book the stock check on Friday from eleven to twelve at night.').places, { date: 'friday', start: '23:00', minutes: 60 });
+assert.deepEqual(P('book', 'Book the stock check tonight from ten to twelve.').places, { date: '2026-11-25', start: '22:00', minutes: 120 });
+assert.deepEqual(P('book', 'Book the stock check tomorrow night at twelve for an hour.').places, { date: '2026-11-27', start: '00:00', minutes: 60 });
+assert.deepEqual(P('book', 'Book the stock check on Friday from eleven to twelve.').places, { date: 'friday', start: '11:00', end: '12:00' }, 'no night said: noon');
+assert.deepEqual(P('book', 'Book the stock check on Friday from eleven to twelve in the morning.').places.start, '11:00');
+assert.equal(new Date(parseWhen('tonight at twelve', { now: NOW }).start).toString().slice(4, 21), 'Nov 26 2026 00:00');
 assert.deepEqual(P('show', 'What have I got on Friday?'), { places: { date: 'friday' } });
 assert.deepEqual(P('show', 'What is on my calendar?'), { places: { date: 'today' } });
 assert.deepEqual(P('show', 'What is on Friday at 3?'), { ask: 'I couldn\'t place "3" for that. Nothing was changed: could you say it again?' });

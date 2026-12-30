@@ -147,6 +147,8 @@ function dayPart(str, today) {
   }
   return null;
 }
+/** BROKEN M82 (the owner, 2026-12-28): twelve "at night" or "tonight" is midnight, at the end of the day he names (24:00), never noon. */
+const atNight = (t, part) => (t.h === 12 && ['at night', 'tonight'].includes(part) ? { ...t, mer: 'midnight' } : t);
 /** A time as said: → { h, m, mer, pm, exact } or null. exact: the hour written with a leading zero ("04:30"), the
  *  24-hour clock (the owner, 2026-12-01). */
 function timePart(str) {
@@ -154,11 +156,11 @@ function timePart(str) {
   if (t === 'noon' || t === 'midday') return { h: 12, m: 0, mer: 'pm' };
   const later = (x) => (x === 'in the morning' || x === 'this morning' ? 'am' : x ? 'pm' : null);
   let m;
-  if ((m = DIGIT_TIME.exec(t))) { const mer = m[4] === 'am' || m[4] === 'pm' ? m[4] : null; return { h: +m[1], m: m[2] ? +m[2] : m[3] ? +m[3] : 0, mer: mer ?? later(m[5]), exact: /^0\d$/.test(m[1]) }; }
-  if ((m = WORD_TIME.exec(t))) return { h: HOUR_WORDS.indexOf(m[1]) + 1, m: m[2] ? MINUTE_WORDS[m[2]] : 0, mer: m[3] ?? later(m[4]) };
+  if ((m = DIGIT_TIME.exec(t))) { const mer = m[4] === 'am' || m[4] === 'pm' ? m[4] : null; return atNight({ h: +m[1], m: m[2] ? +m[2] : m[3] ? +m[3] : 0, mer: mer ?? later(m[5]), exact: /^0\d$/.test(m[1]) }, mer ? null : m[5]); }
+  if ((m = WORD_TIME.exec(t))) return atNight({ h: HOUR_WORDS.indexOf(m[1]) + 1, m: m[2] ? MINUTE_WORDS[m[2]] : 0, mer: m[3] ?? later(m[4]) }, m[3] ? null : m[4]);
   if ((m = PAST_TIME.exec(t))) {
     const h = /^\d/.test(m[2]) ? +m[2] : HOUR_WORDS.indexOf(m[2]) + 1, mer = m[3] ?? later(m[4]);
-    return m[1] === 'quarter to' ? { h: h - 1 || 12, m: 45, mer } : { h, m: m[1] === 'half past' ? 30 : 15, mer };
+    return atNight(m[1] === 'quarter to' ? { h: h - 1 || 12, m: 45, mer } : { h, m: m[1] === 'half past' ? 30 : 15, mer }, m[3] ? null : m[4]);
   }
   return null;
 }
@@ -168,7 +170,7 @@ function timePart(str) {
 export function stretchStart(first, last, { dayStart = 540, dayEnd = 1080, laterDay = false } = {}) {
   const a = timePart(words(first, false)), b = timePart(words(last, false)), mins = (t) => minutesOf(t, false, dayStart, dayEnd, laterDay);
   if (!a || !b) return null;
-  const own = mins(a), with2 = b.mer && !a.mer && !a.exact && a.h >= 1 && a.h <= 12 ? mins({ ...a, mer: b.mer }) : null;
+  const own = mins(a), with2 = b.mer && !a.mer && !a.exact && a.h >= 1 && a.h <= 12 ? mins({ ...a, mer: b.mer === 'midnight' && a.h !== 12 ? 'pm' : b.mer }) : null;
   return with2 !== null && with2 < mins(b) ? with2 : own;
 }
 /** The minutes after midnight a time means. Without am, pm, "in the morning", "tonight" and the like, an hour from 1
@@ -180,6 +182,7 @@ export function stretchStart(first, last, { dayStart = 540, dayEnd = 1080, later
  *  whatever the working day ("at seven tomorrow" is 07:00; the owner, 2026-12-05). */
 function minutesOf({ h, m, mer, exact }, pm, dayStart, dayEnd, laterDay = false) {
   if (h > 23 || m > 59) return null;
+  if (mer === 'midnight') return 1440 + m;
   if (mer) { if (h < 1 || h > 12) return null; return ((h % 12) + (mer === 'pm' ? 12 : 0)) * 60 + m; }
   if (exact) return h * 60 + m;
   if (h === 0 || h > 12) return h * 60 + m;
@@ -228,7 +231,7 @@ export function parseWhen(text, { now = Date.now(), dayStart = 540, dayEnd = 108
         if (d.weekday) return { kind: 'day', day: new Date(d.day.getFullYear(), d.day.getMonth(), d.day.getDate() + 7) };
         return null;
       }
-      const mins = minutesOf(t, !!d?.pm, dayStart, dayEnd, !!d && d.day > today);
+      const mins = minutesOf(d?.pm && !t.mer && !t.exact ? atNight(t, 'tonight') : t, !!d?.pm, dayStart, dayEnd, !!d && d.day > today);
       if (mins === null) return null;
       const on = d ? d.day : today;
       let start = new Date(on.getFullYear(), on.getMonth(), on.getDate(), 0, mins).getTime();

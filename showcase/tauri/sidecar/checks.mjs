@@ -101,7 +101,7 @@ function withoutTitle(said, title) {
 }
 // BROKEN M61: a part of the day said after its day ("Monday morning from nine to eleven") says which hours they are. Read so when the
 // hours he said fall in it (a morning from five); when they don't, or he said none, it stays a word code can't place.
-const DAY_PARTS = { morning: ['in the morning', 300, 720], afternoon: ['in the afternoon', 720, 1080], evening: ['in the evening', 1020, 1440], night: ['at night', 1080, 1440] };
+const DAY_PARTS = { morning: ['in the morning', 300, 720], afternoon: ['in the afternoon', 720, 1080], evening: ['in the evening', 1020, 1440], night: ['at night', 1080, 1500] };
 function dayPartRead(w, out, used, o) {
   const days = out.filter((x) => x.kind === 'day'), clocks = out.filter((x) => x.kind === 'clock'), i = days[0]?.end, part = DAY_PARTS[w[i]];
   if (days.length !== 1 || !part || used.has(i) || !clocks.length || out.some((x) => x.kind === 'rel')) return;
@@ -114,6 +114,13 @@ function dayPartRead(w, out, used, o) {
   }
   clocks.forEach((c, k) => { c.text = texts[k]; });
   used.add(i);
+}
+// BROKEN M81 (the owner, 2026-12-28): "tonight" says which hours the ones he gives are ("tonight at 8" is 20:00), as in "at 8 tonight".
+// Not one that says where the thing is now, before "to tonight".
+function tonightRead(out) {
+  const days = out.filter((x) => x.kind === 'day'), k = out.indexOf(days[0]);
+  if (days.length !== 1 || days[0].text !== 'tonight') return;
+  out.forEach((x, i) => { if (x.kind === 'clock' && !(i < k && days[0].before === 'to') && !/ (?:am|pm|morning|afternoon|evening|night|tonight)$/.test(x.text) && clockSaid(`${x.text} tonight`, { asWritten: false }) !== null) x.text = `${x.text} tonight`; });
 }
 /** The times, days and lengths in what he said, read by the parsers the tools use, in order, and the words about
  *  time that none of them read (`stray`). A weekday after "the", "a", "my" ("the Friday seminar") is a name, not a
@@ -153,6 +160,7 @@ export function readTimes(said, { now = Date.now(), dayStart = 540, dayEnd = 108
     if (found) { found.before = w[i - 1] ?? ''; found.after = w[i + found.n] ?? ''; found.end = i + found.n; out.push(found); for (let k = i; k < i + found.n; k++) used.add(k); i += found.n; delete found.n; } else i++;
   }
   dayPartRead(w, out, used, { dayStart, dayEnd });
+  tonightRead(out);
   for (const x of out) delete x.end;
   // "o'clock", "am" and "pm" after a time read, and "the"/"of" inside a date, are part of it.
   const stray = w.filter((x, j) => !used.has(j) && strayAt(w, j) && !(['oclock', 'o\'clock', 'am', 'pm'].includes(x) && used.has(j - 1)));
@@ -511,7 +519,19 @@ export function readPlaces(action, said, { now = Date.now(), dayStart = 540, day
   const left = [...g.filter((x) => !r.used.includes(x)).map((x) => x.text), ...stray];
   if (left.length) return { ask: `I couldn't place ${quoteList([...new Set(left)])} for that. Nothing was changed: could you say it again?` };
   if (r.missing.length) return { ask: `${r.missing.map((m) => QUESTIONS[m]).join(' ')} Nothing was changed.`, missing: r.missing, partial: r.places };
-  return { places: r.places };
+  return atMidnight(r.places, now) ?? { ask: `I couldn't place ${quoteList(g.filter((x) => x.kind === 'clock').map((x) => x.text).slice(-1))} for that. Nothing was changed: could you say it again?` };
+}
+/** BROKEN M82: a block's hours at or after midnight (24:00 on) as the calendar takes them: one that starts there is on the next day, one
+ *  that ends there has its length. An end before its start ("tonight from 11 to 1") isn't placed. → { places } or null */
+function atMidnight(p, now) {
+  const mins = (t) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null), a = mins(p.start), b = mins(p.end);
+  if (!((a ?? 0) >= 1440 || (b ?? 0) >= 1440 || (/^\d{4}-/.test(p.date ?? '') && b !== null && a !== null && b <= a))) return { places: p };
+  if (a === null || (b !== null && b <= a)) return null;
+  const { end, ...q } = p;
+  if (b !== null) q.minutes = b - a;
+  if (a < 1440) return { places: q };
+  const d = p.date ? dayFrom(p.date, now) : null;
+  return d ? { places: { ...q, date: ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)), start: hhmm(a - 1440) } } : null;
 }
 
 const BOOK_VERB = /^(?:book|schedule|block(?: out)?|reserve|set aside|put|plan|make)\s+/;
