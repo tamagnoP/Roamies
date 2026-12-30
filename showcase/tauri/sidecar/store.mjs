@@ -366,6 +366,17 @@ export async function setCommitmentPrivate(id, on) {
   await saveMemory();
   return c;
 }
+// Local-only build ("undo", undo.mjs, 2026-12-28): one to-do as it is kept, whatever its status, and its status, due time and reminder put
+// back as they were, exactly (updateCommitment would mark a due time put back as one still to be reminded of).
+export const commitmentOf = (id) => { const c = loadMemory().commitments.find((x) => x.id === id); return c ? { ...c } : null; };
+export async function restoreCommitment(id, back = {}) {
+  const c = loadMemory().commitments.find((x) => x.id === id);
+  if (!c) return null;
+  for (const k of ['status', 'due', 'remindedAt']) if (k in back) c[k] = back[k];
+  if (back.status === 'open') delete c.doneAt;
+  await saveMemory();
+  return c;
+}
 export async function updateCommitment(id, { status, dueMs }) {
   const c = loadMemory().commitments.find((x) => x.id === id);
   if (!c) return null;

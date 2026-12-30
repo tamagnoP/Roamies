@@ -395,7 +395,7 @@ Stop: chat reviews first.
 
 ### A5. Grade two: done and announced, with undo
 
-Status: parked (was open). Only after the owner's yes to the wording in A2.
+Status: the undo is built on branch `undo` (2026-12-28), for changes code makes from his words: `docs/reports/mini/undo.md`. The rest (a model's change done at once when code agrees) stays parked.
 
 From A2 and the owner's answers (A2a): code writes one small record before a grade-two change (the tool, the to-do, the fields it is about to overwrite, the time), and "undo" reads it. The rule's new wording goes into `CLAUDE.md` with this step. The levelling of the three routes (items 1 and 2 of A2's section 6) is built here too.
 

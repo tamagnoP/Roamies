@@ -220,6 +220,11 @@ try {
   from = await typed('What left the Mac today?');
   await until(() => /To Venice: 3 requests, 3,600 tokens sent and 36 answered; its list of models, read once\./.test(said(from)), 8000, 'what left the Mac names Venice');
 
+  // ---- "undo" (the owner, 2026-12-28): by code on this route too, with nothing sent
+  { const n = venice.chats.length, due = () => { try { return JSON.parse(fs.readFileSync(P.memoryFile, 'utf8')).commitments.find((c) => c.id === 'c_bud').due; } catch { return undefined; } };
+    from = await request('Set the deadline for the budget review to Monday.'); await until(() => due() > 0, 8000, 'due by code');
+    from = await typed('Undo that.'); await until(() => /"Budget review" has no due time, as before\./.test(said(from)), 8000, 'undone'); assert.equal(due(), null); assert.equal(venice.chats.length, n, 'nothing sent'); }
+
   // ---- checked before every request
   await oldList();
   from = await request('Name a colour.');

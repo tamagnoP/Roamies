@@ -2267,6 +2267,14 @@ and the conversation so far. Two things keep that from growing without end.
   it before anything is shown or written, and he hears that nothing was changed (`forbids.mjs`, 2026-12-28). What he
   asks for by forbidding ("Don't let me miss the dentist.", "Don't let anyone book me on Friday from two to four.") may
   still be added or booked after his yes, and never the opposite. In doubt nothing is shown.
+- **"Undo"** (the owner, 2026-12-28; `undo.mjs`). "Undo" or "undo that", said or typed alone, puts back the last change code
+  made from his words, on every route, by code, with no request: done, a due time, a block booked, moved or taken off, a
+  reminder or a to-do just made. He hears what it is again ("The block for "Budget review" is back: Friday 27 November,
+  15:00 to 16:00."). What was there is noted before the change, in memory only, for `limits.mentionedMinutes`. Never a
+  change he said yes to, nor anything sent to pi; then he hears so, and an older change isn't put back in its stead. A
+  to-do that has changed since is left as it is. A to-do just made goes off the list as "drop it" does: its task in Super
+  Productivity is never deleted, and he is asked once whether to close it there. Urgent, important, tags and projects are
+  not put back (guarantee 1), nor is a line added to a note; an edit of a note keeps its own way back.
 - **Part of a title** (the owner, 2026-12-04). A block booked, moved, changed or taken off the calendar, a due time,
   or done (these three since his answer 4 on item 7), for a to-do named by two words or more in a row of its title
   ("the thesis chapter" for "Thesis chapter 2"), when exactly one open to-do has those words; for a due time, only

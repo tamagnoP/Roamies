@@ -40,7 +40,7 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
 fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ wordings: addWording([], ['make', 'mission', 'control', 'go', 'away'], 'missionClose', clock.now()) }));
-fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [] }));
+fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: ['Kettle review', 'Roof tiles'].map((text, i) => ({ id: `c_${i}`, text, due: null, createdAt: clock.now() - 3600_000, status: 'open', remindedAt: null, kind: 'commitment' })) }));
 fs.writeFileSync(P.appFile, JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5', sound: false, allowActions: false, voice: false, onboarded: true, onboardStep: 0, filesAsked: true, autoListen: false, setupVersion: 2, introDone: true, replies: 'text' }));
 
 const out = [];
@@ -107,6 +107,20 @@ try {
   await waitFor(() => said(from).some((m) => /Mission Control isn't open\. Say "bring up Mission Control" if you want it\./.test(m.text)), 15_000, 'replaced');
   assert.equal(shell(from, 'mission_show').length, 0);
   assert.equal(local.requests.length, 4, "one request each: never a second turn after a claim (afterClaim is code's by default)");
+
+  // ---- "undo" (the owner, 2026-12-28): what code changed from his words goes back, with no request; what he said yes to stays
+  const todo = (id) => JSON.parse(fs.readFileSync(P.memoryFile, 'utf8')).commitments.find((c) => c.id === id);
+  from = await typed('Set the deadline for the kettle review to Monday.');
+  await waitFor(() => { try { return todo('c_0').due != null; } catch { return false; } }, 15_000, 'due by code'); await activity.settled();
+  from = await typed('Undo that.');
+  await waitFor(() => said(from).some((m) => m.text === '"Kettle review" has no due time, as before.'), 15_000, 'undone'); assert.equal(todo('c_0').due, null);
+  assert.equal(local.requests.length, 4, 'no model asked, for either');
+  local.answers.push({ calls: [['update_commitment', { todo: 'Roof tiles', status: 'dropped' }]] });
+  from = await typed('the roof tiles are off, scrap them');
+  await waitFor(() => asks(from).length > 0, 15_000, 'shown for a yes'); await activity.settled(); tell({ type: 'answer', id: asks(from)[0].id, text: 'yes' });
+  await waitFor(() => { try { return todo('c_1').status === 'dropped'; } catch { return false; } }, 15_000, 'dropped'); await activity.settled();
+  from = await typed('undo');
+  await waitFor(() => said(from).some((m) => /^The last change was one you said yes to, so I leave it\./.test(m.text)), 15_000, 'left'); assert.equal(todo('c_1').status, 'dropped');
 
   const log = await activity.settled();
   for (const w of ['go away', 'mission went well', 'hello there']) assert.ok(!log.includes(w), `not in the log: ${w}`);
