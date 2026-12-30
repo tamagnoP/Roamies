@@ -340,6 +340,14 @@ assert.match(read(path.join(shell, 'src', 'sidecar.rs')), /"BENCH_NOW",\n(?:\s*\
     assert.equal(said('No open to-do is called "Thursday". Nothing was changed.', { shownCall: { n: 'unschedule_block', a: { todo: 'q9c2' } } }), 'shownWrong'); }
   assert.equal(ASK.h, undefined, 'a question back is not right for them'); assert.match(standIns('h').tools.unschedule_block({ todo: 'd6v1' }), /is off the calendar/);
 }
+// ---- the final measurement (the owner, 2026-12-30): the chat's blind set, frozen before anything of branch finish-small was built
+{
+  const { createHash } = await import('node:crypto');
+  const { TASKS: blind, VAULT } = await import('../bench/local/fresh/2026-12-30.mjs');
+  assert.deepEqual(blind.map((t) => t.n), Array.from({ length: 30 }, (_, i) => i + 1));
+  assert.equal(createHash('sha256').update(JSON.stringify([VAULT, blind])).digest('hex'), '69744e75e390c80794037c50b4c1e9bb1e611f489fa5785d3bc10810797f2ed2', 'no sentence, world or expected change changed');
+  assert.match(fs.readFileSync(new URL('../bench/local/fresh/2026-12-30.mjs', import.meta.url), 'utf8'), /the chat had read the reports, not the code/, 'what the chat had seen is said beside them');
+}
 // ---- the harness check (the owner, 2026-12-28): 24 fresh sentences in five sets, frozen before anything else of the branch was built
 {
   const { createHash } = await import('node:crypto');
