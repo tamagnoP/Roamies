@@ -16,7 +16,7 @@ import { cleanAbout, cleanKind, cleanTags } from './header.mjs'; // round 4, E4:
 import { BLOCK_OR_DEADLINE, CLAIM_CHANGE, NOTHING_BOOKED, NOT_SAVED, NOT_YOUR_CALENDAR, othersCalendar, verbAlone, QUESTIONS, alreadyLine, readTimes, readingForYes, sameNamed, bareFilled, bareQuestion, changeQuestion, createRequestCheck, givenTitle, kindFor, matchTitle, newBlockTitle, normal, priorityWords, reminderByCode, reminderLine, todoByCode, updateLine } from './checks.mjs';
 import { entryOf } from './livingtable.mjs';
 import { INSTEAD_OF, blockName, hisOwn, kindBody, namesCalendar, readKind } from './kinds.mjs'; // round 4, B1
-import { forbidLine, stopsChange } from './forbids.mjs'; // BROKEN M80
+import { stoppedLine, whyStopped } from './remarks.mjs'; // BROKEN M80, and the owner, 2026-12-30: somebody else's giving up, a remark and a note
 import { createRefusals, refusedLine } from './refusals.mjs'; // BROKEN M72
 import { blockMinutes, dayFrom } from './calendar.mjs';
 import { ymd } from './daily.mjs';
@@ -99,7 +99,7 @@ export function liteState({ name, now = Date.now(), facts = null }) {
  *  (the request's check); confirm({ tool, args, question }) → true (yes), false (no) or null (no answer), asked
  *  before a change is saved, when given. → { ok, text, say } (say: the line for him, for a tool that changes
  *  something), { ask } (a code-worded line), or { declined: 'no' | 'none', tool, args, question } (shown, not saved). */
-export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', planOf = async () => [], dueOf = async () => null, choose = null, owner = [], hidden = () => false, noteThere = null, blockOf = async (id) => (await planOf('today')).find((b) => b.todo === id) ?? null }) { // blockOf(id): its block as it is now, on any day ({ minutes }) // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
+export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', before = () => [], planOf = async () => [], dueOf = async () => null, choose = null, owner = [], hidden = () => false, noteThere = null, blockOf = async (id) => (await planOf('today')).find((b) => b.todo === id) ?? null }) { // before(): the exchanges before this one [{ said, reply }], for an answer to a question about a note (remarks.mjs) // blockOf(id): its block as it is now, on any day ({ minutes }) // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
   const fail = (e) => ({ ok: false, text: String(e?.message ?? e).slice(0, 600) });
   const run = async (name, args, signal) => {
     const t = tool(name);
@@ -131,7 +131,8 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
       }
       return exec();
     };
-    if (stopsChange(said(), { tool: name, status: a.status, title: a.todo })) return { ask: forbidLine(said()), by: 'code' }; // BROKEN M80: before anything is asked, shown or written, whoever called it
+    const why = whyStopped(said(), { tool: name, status: a.status, title: a.todo }, before()); // BROKEN M80: before anything is asked, shown or written, whoever called it
+    if (why) return { ask: stoppedLine(why, said()), by: 'code' };
     // Feature 14: the file tools read; no time, day or to-do is placed for them.
     if (name === 'read_file') return run(name, { path: String(a.file ?? a.path ?? '') }, signal);
     if (name === 'find_files') return run(name, { name: String(a.name ?? '') }, signal);

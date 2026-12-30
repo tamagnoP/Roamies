@@ -2277,6 +2277,10 @@ and the conversation so far. Two things keep that from growing without end.
   it before anything is shown or written, and he hears that nothing was changed (`forbids.mjs`, 2026-12-28). What he
   asks for by forbidding ("Don't let me miss the dentist.", "Don't let anyone book me on Friday from two to four.") may
   still be added or booked after his yes, and never the opposite. In doubt nothing is shown.
+  The same place holds two more kinds that ask for nothing (`remarks.mjs`, 2026-12-30): what somebody else gave up ("My
+  sister has given up on the garden fence.") drops, ticks off and unbooks nothing of his, unless he asks for it beside
+  that ("…, so drop it"); and a remark ("The lift is broken again.") gets no note, shown or saved, unless his words ask
+  for one or answer a question about one. He hears "Okay."
 - **"What is in my vault?"** (the memory plan, steps 1.2 to 1.4, 2026-12-28; `vaultmap.mjs`). Answered by code on every route:
   the folders, whose they are and how many notes each has. Mission Control shows the same under Day → Remembered. It is
   made at your first request about your notes, kept in memory only, and holds no note's title. Claude and Venice get
@@ -2286,9 +2290,12 @@ and the conversation so far. Two things keep that from growing without end.
   local model alone is given the folders' names.
 - **"No, I meant …"** (the memory plan, step 2.1, 2026-12-28; `corrections.mjs`). Right after a change to a to-do or its block
   was shown or made, "No, I meant the grant report draft." shows the same change with that to-do, for a yes, on every
-  route, with no request. "No, I meant the other task." takes the other one it could have been, or asks which. What was
-  already changed is said and stays (`"Budget review" is still due Monday 30 November, 10:00.`). It counts only in your next
-  request, within `limits.mentionedMinutes`, with no question open; any other "I meant …" goes on as you said it. A
+  route, with no request. "No, I meant the other task." takes the other one it could have been, or asks which. The first
+  change goes back at once where "undo" can put it back, and he hears that; what he had said yes to stays, as do urgent and
+  important (guarantee 1: a task's tags go back only when he says "undo"), and that is said
+  (`"Budget review" is still due Monday 30 November, 10:00.`). It also works while the first change is still on screen as a
+  question: that question closes and the other to-do is shown (2026-12-30). Otherwise it counts only in your next
+  request, within `limits.mentionedMinutes`; any other "I meant …" goes on as you said it. A
   private to-do is meant only where the local model answers. Nothing is kept.
 - **What you ask for in the same order** (step 3.2; `routines.mjs`). Counted only: nothing is offered, said or run. Two to six
   requests code reads by itself and that only show something, each within `limits.routineGapMinutes` of the last, on
@@ -2301,8 +2308,11 @@ and the conversation so far. Two things keep that from growing without end.
   15:00 to 16:00."). What was there is noted before the change, in memory only, for `limits.mentionedMinutes`. Never a
   change he said yes to, nor anything sent to pi; then he hears so, and an older change isn't put back in its stead. A
   to-do that has changed since is left as it is. A to-do just made goes off the list as "drop it" does: its task in Super
-  Productivity is never deleted, and he is asked once whether to close it there. Urgent, important, tags and projects are
-  not put back (guarantee 1), nor is a line added to a note; an edit of a note keeps its own way back.
+  Productivity is never deleted, and he is asked once whether to close it there. Urgent, important, a
+  tag and a project go back too (his yes to guarantee 1's words, 2026-12-30): that tag or that project alone, every other
+  tag staying as it is, and also when Claude made the change, as those are made with no yes. With Super Productivity
+  closed they can't be put back; he hears so and can say "undo" again. A line added to a note is not put back; an edit of
+  a note keeps its own way back.
 - **Part of a title** (the owner, 2026-12-04). A block booked, moved, changed or taken off the calendar, a due time,
   or done (these three since his answer 4 on item 7), for a to-do named by two words or more in a row of its title
   ("the thesis chapter" for "Thesis chapter 2"), when exactly one open to-do has those words; for a due time, only

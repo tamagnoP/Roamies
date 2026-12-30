@@ -57,6 +57,30 @@ for (const [why, line] of [['yes', UNDO_YES], ['pi', UNDO_PI], ['other', UNDO_CA
 { const w = world(); w.act('n2', { due: at(30, 18) }); w.list.get('n2').due = at(28, 9); assert.equal(w.undo.ask().line, '"Newsletter" has changed since, so I left it as it is. Nothing was changed.'); }
 { const w = world(); w.act('n2', { status: 'done' }); w.list.delete('n2'); assert.match(w.undo.ask().line, /has changed since/); }
 { const w = world(); w.act('n2', { due: at(30, 18) }); w.list.get('n2').important = false; assert.equal(w.undo.ask().list.length, 1, 'something else about it changed: what code changed still goes back'); }
-{ const w = world(); w.act('n2', { urgent: true }); assert.equal(w.undo.ask().line, UNDO_CANT); }
+{ // urgent and important (his yes to guarantee 1's words, 2026-12-30): as they were, with whether it had a place in the matrix
+  const w = world({ sorted: false }); w.act('n2', { urgent: true, sorted: true }); let r = w.undo.ask(); assert.deepEqual(r.list[0].back, { urgent: false, sorted: false }); assert.equal(undoneLines(r.list), '"Newsletter" is marked not urgent again.'); w.back(r); assert.equal(w.list.get('n2').urgent, false);
+  const x = world(); x.act('n2', { urgent: true, important: false }); assert.equal(undoneLines(x.undo.ask().list), '"Newsletter" is marked not urgent and important again.');
+  const z = world({ sorted: true, urgent: true }); z.act('n2', { status: 'done', urgent: null, important: null, sorted: null }); assert.deepEqual(z.undo.ask().list[0].back, { status: 'open' }, 'its task is closed there and no longer tied: its tags were never changed');
+  const y = world(); y.act('n2', { urgent: true }); y.list.get('n2').urgent = false; assert.match(y.undo.ask().line, /has changed since/);
+}
+{ // a tag and a project: kept by the calendar, which writes them back; the line says what the task has again
+  const rec = (more) => ({ todo: 'n2', task: 'sp1', ...more }), put = (more, over = {}) => { const w = world(over); const done = w.undo.before(['n2']); if (more.tag?.id === 'EM_URGENT') w.list.get('n2').urgent = true; assert.equal(done(null, [rec(more)]), true); return w.undo.ask().list; };
+  for (const [more, line] of [[{ tag: { id: 'F', title: 'Finance', off: false } }, 'The tag Finance is off "Newsletter" again.'], [{ tag: { id: 'F', title: 'Finance', off: true } }, '"Newsletter" has the tag Finance again.'], [{ project: { from: 'th', to: 're', title: 'Thesis' } }, '"Newsletter" is back in Thesis.'], [{ project: { from: 'INBOX_PROJECT', to: 're', title: '' } }, '"Newsletter" is back in the inbox.'],
+    [{ tag: { id: 'EM_URGENT', title: 'Urgent', off: false } }, 'The tag Urgent is off "Newsletter" again.']]) { const l = put(more); assert.equal(l.length, 1); assert.deepEqual(l[0].back, {}); assert.deepEqual(l[0].task, rec(more)); assert.equal(undoneLines(l), line); }
+  assert.equal(undoneLines(put({ tag: { id: 'F', title: 'Finance', off: false } }, { private: true })), 'The tag is off that to-do again.'); assert.equal(undoneLines(put({ project: { from: 'th', to: 're', title: 'Thesis' } }, { private: true })), 'That to-do is back in the project it was in.', 'nothing of a private one is named');
+}
+{ // only what the change itself was about: what a sync brought from the app beside it is his, and stays
+  const w = world({ important: false }), done = w.undo.before(['n2'], ['urgent', 'important', 'sorted']); Object.assign(w.list.get('n2'), { urgent: true, important: true, due: at(29, 9) }); done(null, [{ todo: 'n2', matrix: { urgent: false } }]);
+  assert.deepEqual(w.undo.ask().list[0].back, { urgent: false });
+  const x = world(), d2 = x.undo.before(['n2'], ['start', 'minutes']); Object.assign(x.list.get('n2'), { start: at(26, 9), due: at(29, 9) }); d2(); assert.deepEqual(x.undo.ask().list[0].back, { start: at(25, 16), minutes: 60 });
+}
+{ // what one request changed goes back together, the newest value found and the oldest put back; another request's change takes its place
+  let turn = 1; const list = new Map([['n2', { title: 'Newsletter', status: 'open', due: 5, urgent: false, important: false }]]), undo = createUndo({ read: (id) => (list.has(id) ? { ...list.get(id) } : null), now: () => at(25, 14), turn: () => turn });
+  const act = (ch, recs) => { const done = undo.before(['n2']); Object.assign(list.get('n2'), ch); done(null, recs); };
+  act({ due: 6 }); act({ due: 7, urgent: true }); act({}, [{ todo: 'n2', task: 'sp1', tag: { id: 'F', title: 'Finance', off: false } }]);
+  const l = undo.ask().list; assert.equal(l.length, 2); assert.deepEqual(l[0].back, { due: 5, urgent: false, remindedAt: null }); assert.equal(l[1].task.tag.id, 'F');
+  turn = 3; const d1 = undo.before(['n2'], ['due']); list.get('n2').due = 8; d1(); const d3 = undo.before(['n2'], ['urgent']); list.get('n2').urgent = false; d3(); assert.deepEqual(undo.ask().list[0].back, { due: 7, urgent: true, remindedAt: null });
+  turn = 2; act({ important: true }); assert.deepEqual(undo.ask().list.map((x) => x.back), [{ important: false }]);
+}
 { const w = world({ kept: true }); w.act('n2', { start: at(26, 9) }); assert.equal(w.undo.ask().line, UNDO_CANT, 'a block that was only waiting for Super Productivity'); }
 console.log('undo: passed');

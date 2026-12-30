@@ -187,6 +187,7 @@ export const heardShape = (text) => { const w = plain(text).split(' ').filter(Bo
  *   ask(opts, signal): the same bubble, with the hint under the question; resolves 'yes' or null, like a click.
  *     opts.which: { first: [phrases], second: [phrases], hint }: a question between two things. choices are the two;
  *     resolves FIRST, SECOND, or null for neither.
+ *     opts.instead(text): for words that are no answer: what to do in place of the question, or null (a change he puts right, "No, I meant …").
  *     opts.spoken: what is said aloud for it (else its first line). opts.always: said whenever replies are spoken,
  *     not only in an exchange started by voice (outside one it gets no answer window). opts.pending: { kind, brief, data }, what is kept
  *     when the answer window runs out; ask() then rejects with Unanswered.
@@ -222,12 +223,13 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
   function askSpoken(opts, signal) {
     const closing = new AbortController();
     const inner = signal ? AbortSignal.any([signal, closing.signal]) : closing.signal;
-    const { spoken, pending, which = null, always = false, parse = null, clicks = [], hint = '', limit: limited = false, ...shown } = opts;
+    const { spoken, pending, which = null, always = false, parse = null, clicks = [], hint = '', limit: limited = false, instead = null, ...shown } = opts;
     const button = (a) => { const w = whichButton(a, opts.choices); return w === FIRST ? clicks[0] ?? null : w === SECOND ? clicks[1] ?? null : a === THIRD ? clicks[2] ?? null : a === FOURTH ? clicks[3] ?? null : null; };
     return new Promise((resolve, reject) => {
       let timer = null;
       const entry = {
         own: !!(which || parse), // a question with answers of its own, not a yes/no
+        instead,
         up: false,
         pending: pending ?? null,
         // A spoken answer is taken once its question has been said (flow.mjs), or at once when it isn't said.
@@ -256,7 +258,7 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
           clearTimeout(timer);
           log('bubble_answer', { by });
           entry.window?.unanswered?.(by);
-          const e = new Unanswered(); if (by === 'time') e.timedOut = true; if (by === 'dropped') e.dropped = true;
+          const e = new Unanswered(); if (by === 'time') e.timedOut = true; if (by === 'dropped') e.dropped = true; if (by === 'corrected') e.corrected = true;
           reject(e);
           closing.abort();
         },
@@ -295,6 +297,16 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
   // What is said or typed goes only to this file's question on screen; a spoken word only when nothing of his own
   // covers it.
   const heardBy = () => (covered > 0 ? null : top());
+  /** The owner, 2026-12-30: words that are no answer but put the change asked about right ("No, I meant …"): the question gives way to what
+   *  its caller does with them (opts.instead). By code: none of them goes to a model. → whether they were */
+  const corrected = (e, text) => {
+    let go = null;
+    try { go = String(text ?? '').trim() ? e.instead?.(text) ?? null : null; } catch { go = null; }
+    if (!go) return false;
+    e.closed('corrected');
+    go();
+    return true;
+  };
   return {
     ask: askSpoken,
     open: () => line.some((x) => !x.other),
@@ -307,6 +319,7 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
       const a = e.judge(text, handsFree, alts);
       if (a && !e.ready()) { log('bubble_heard', { taken: false, early: true, ...heardShape(text) }); return true; } // its question is still being said
       if (a) { e.settle(a[0], 'voice'); return true; }
+      if (e.ready() && corrected(e, text)) return true;
       log('bubble_heard', { taken: false, ...heardShape(text), ...(handsFree ? { handsFree: true } : {}) });
       if (handsFree && !e.own && okayAlone(text)) log('okay_alone', {}); // a count, never the words
       // The owner, 2026-12-05: after a key press, words that aren't its answer close it, and go on as a new request.
@@ -321,7 +334,7 @@ export function createAnswers({ ask, log = () => {}, question = null, retext = (
       const e = top();
       if (!e || now() - e.at < EARLY_MS) return false;
       const a = e.judge(text, false);
-      if (!a) return false;
+      if (!a) return corrected(e, text);
       e.settle(a[0], 'typed');
       return true;
     },

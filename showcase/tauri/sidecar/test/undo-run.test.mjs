@@ -31,6 +31,8 @@ function startSP() {
       if (req.method === 'GET' && url.pathname === '/health') return send(200, { server: 'up', rendererReady: true });
       if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(401, { code: 'UNAUTHORIZED', message: 'Invalid authorization token.' });
       const id = url.pathname.startsWith('/tasks/') ? decodeURIComponent(url.pathname.slice(7)) : null;
+      if (req.method === 'GET' && url.pathname === '/projects') return send(200, [{ id: 'INBOX_PROJECT', title: 'Inbox' }, { id: 'thesis', title: 'Thesis' }]);
+      if (req.method === 'GET' && url.pathname === '/tags') return send(200, [{ id: 'EM_URGENT', title: 'Urgent' }, { id: 'EM_IMPORTANT', title: 'Important' }, { id: 'FINANCE', title: 'Finance' }]);
       if (req.method === 'GET' && url.pathname === '/tasks') return send(200, [...tasks.values()].filter((t) => url.searchParams.get('source') !== 'archived' && (url.searchParams.get('includeDone') === 'true' || !t.isDone)));
       if (req.method === 'POST' && url.pathname === '/tasks') { const t = { id: `sp${++seq}`, title: String(body.title).trim(), isDone: false, timeEstimate: 0, tagIds: [], projectId: 'INBOX_PROJECT', notes: '', created: Date.now(), ...Object.fromEntries(Object.entries(body).filter(([k]) => !['title', 'isIgnoreShortSyntax'].includes(k))) }; tasks.set(t.id, t); return send(201, t); }
       if (id && req.method === 'GET') return tasks.has(id) ? send(200, tasks.get(id)) : send(404, { code: 'TASK_NOT_FOUND', message: 'Task not found' });
@@ -50,6 +52,7 @@ async function standIn() {
     if (/You compress the older part/.test(sys)) return { side: true, text: '{"summary": "A short talk.", "facts": []}' };
     const last = (j.messages ?? []).at(-1);
     if (last?.role === 'user' && Array.isArray(last.content) && last.content.some((p) => p.type === 'tool_result')) return { text: 'All done.' };
+    if (/those receipts belong with finance/i.test(lastUser(j))) return { tools: [['use_tool', { name: 'change_task', args: { todo: 'c_th', tag: 'Finance' } }]] };
     if (/something about the bank by Friday/i.test(lastUser(j))) return { tools: [['remember_commitment', { text: 'Call the bank', due: '2030-01-04T09:00:00' }]] };
     return { text: 'Noted.' };
   };
@@ -171,6 +174,26 @@ try {
   await undo('Undo that.', async () => (await byText('call the clinic')).status === 'dropped', /"call the clinic" is off the list again\./i);
   await log.has(/ calendar_dropped_open /); // as any to-do dropped here: its task stays, and the app asks once, at a quiet moment, whether to close it there too
   assert.ok(task('call the clinic'), 'the task is still there'); assert.ok(!sp.methods.has('DELETE'), 'nothing deleted in the app');
+  // urgent and important, a tag, a project (his yes to guarantee 1's words, 2026-12-30): back, and every other tag stays
+  const th = () => task('Thesis chapter 2');
+  th().tagIds = ['EM_IMPORTANT']; await doIt('Mark the thesis chapter 2 as urgent.', async () => th().tagIds.includes('EM_URGENT'));
+  assert.deepEqual([...th().tagIds].sort(), ['EM_IMPORTANT', 'EM_URGENT']);
+  await undo('Undo that.', async () => !th().tagIds.includes('EM_URGENT'), /"Thesis chapter 2" is marked not urgent again\./); assert.deepEqual(th().tagIds, ['EM_IMPORTANT']);
+  await doIt('Tag the thesis chapter 2 as finance.', async () => th().tagIds.includes('FINANCE'));
+  await undo('Undo.', async () => !th().tagIds.includes('FINANCE'), /The tag Finance is off "Thesis chapter 2" again\./); assert.deepEqual(th().tagIds, ['EM_IMPORTANT']);
+  await undo('undo', async () => true, /There's no change of mine to undo\./);
+  await doIt('Put the thesis chapter 2 in the thesis project.', async () => th().projectId === 'thesis');
+  await undo('Undo that.', async () => th().projectId === 'INBOX_PROJECT', /"Thesis chapter 2" is back in the inbox\./);
+  // one he changed in the app since is left as it is
+  await doIt('Tag the thesis chapter 2 as finance.', async () => th().tagIds.includes('FINANCE')); th().tagIds = ['EM_IMPORTANT'];
+  await undo('Undo that.', async () => true, /"Thesis chapter 2" has changed since, so I left it as it is\. Nothing was changed\./); assert.deepEqual(th().tagIds, ['EM_IMPORTANT']);
+  // a tag Claude put on, at once, for his request: back the same way, with no request
+  await doIt('Those receipts belong with finance.', async () => th().tagIds.includes('FINANCE'));
+  await undo('Undo that.', async () => !th().tagIds.includes('FINANCE'), /The tag Finance is off "Thesis chapter 2" again\./);
+  // a new to-do in a project: off the list, as any he had just made
+  await doIt('Add a to-do to my thesis project: ring the printer.', async () => task('ring the printer')?.projectId === 'thesis');
+  await undo('Undo that.', async () => (await byText('ring the printer')).status === 'dropped', /"ring the printer" is off the list again\./i);
+  for (const q of asks(0).filter((x) => !x.done)) { q.done = true; tell({ type: 'answer', id: q.id, text: 'Leave it' }); } await log.settled();
   // a change he said yes to: a drop code reads from his words, and one Claude chose; the older one isn't put back in its stead
   await doIt('Mark the grant report draft as done.', async () => (await one('c_gr')).status === 'done');
   let from = await typed('Drop the budget review, I am not doing it.');

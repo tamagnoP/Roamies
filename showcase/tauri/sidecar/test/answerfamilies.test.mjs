@@ -20,4 +20,19 @@ for (const t of ["Not really.", "I'd rather you didn't.", 'Hold off for now.', '
 const NEITHER = ['Okay then.', 'Okay.', 'Whatever.', 'Whatever you think.', 'Sounds good, but not today.', 'That works, but move it to 4.', 'Not really sure.', 'Hold off, actually yes.', 'Uh huh, no.', 'Huh?', 'Mm.', 'Hmm.', 'Sounds good, no wait.', 'Hold on.', 'Is that what works?', 'What sounds good?'];
 for (const t of NEITHER) { await every(t, 'neither'); assert.equal(spokenAnswer(t), null, t); }
 assert.ok(okayAlone('Okay then.') && okayAlone('okay'), '"okay" alone is still counted, and no answer');
+// ---- "No, I meant …" while a change's question is on screen (the owner, 2026-12-30): his words are neither a yes nor a no; the caller of the
+// question says whether they put it right (instead), and the question gives way to that: typed, after a key press and in its answer window
+for (const how of ['typed', 'key', 'window']) {
+  let t = 0, went = 0, unclear = 0; const ends = [];
+  const a = createAnswers({ now: () => (t += 1000), ask: () => new Promise(() => {}), question: () => ({ windowed: true, close() {}, unanswered: (by) => ends.push(by), again: () => { unclear++; return true; } }) });
+  const say = (x) => (how === 'typed' ? a.taken(x) : a.heard(x, { handsFree: how === 'window' }));
+  const p = a.ask({ placeholder: 'Mark "A" as done?', choices: ['Yes', 'No'], instead: (x) => (/^No, I meant B/.test(x) ? () => { went++; } : null) }).then(() => 'answered', (e) => [e.name, !!e.corrected]);
+  assert.equal(say('No, I meant B.'), true, how); assert.deepEqual([went, a.open(), await p, ends, unclear], [1, false, ['Unanswered', true], ['corrected'], 0], how);
+  // anything else is as it was: a no is a no, and what is neither is neither
+  const q = a.ask({ placeholder: 'Mark "A" as done?', choices: ['Yes', 'No'], instead: () => null }); assert.equal(say('No.'), true); assert.equal(await q, null); assert.equal(went, 1);
+}
+{ // not while its question is still being said, and not one of two things asked by somebody else
+  let went = 0; const a = createAnswers({ ask: () => new Promise(() => {}), question: () => ({ windowed: true, ready: () => false, close() {}, again: () => true }) });
+  a.ask({ placeholder: 'Mark "A" as done?', choices: ['Yes', 'No'], instead: () => () => { went++; } }).catch(() => {}); a.heard('No, I meant B.', { handsFree: true }); assert.deepEqual([went, a.open()], [0, true]);
+}
 console.log(`the yes and no families, widened (item 3a): passed (${NEITHER.length} never a yes)`);
