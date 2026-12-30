@@ -1790,8 +1790,8 @@ take. At most 50 are kept, the oldest unused dropped first.
 - `nearly`: `true` or `false`: near words, and, since item 6, step 5, near titles and the name heard near.
 - `learn`: `"ask"`, `"quiet"` (learned without asking) or `"off"`. It protects what is kept on the Mac: a wrong value
   refuses requests until it is fixed.
-- `privateTitles` (item 6, step 5): `true` or `false` (default). `true`: the private to-dos' titles go into the word
-  list too. A wrong value leaves them out (the default), with the start-up line naming it.
+- `privateTitles` (item 6, step 5): `true` or `false` (default). `true`: the titles of private to-dos and
+  notes go into the word list too, while the local model answers; never while Claude or Venice does. A wrong value leaves them out (the default), with the start-up line naming it.
 - `learnShapes` (round 3, item 6): `"ask"` (default), `"quiet"` or `"off"`, for the sentence shapes below; `learn`
   stays for the wordings only. It protects too: a wrong value refuses requests until it is fixed.
 
@@ -1841,11 +1841,15 @@ Correcting what was heard before code or a model sees it. Three parts:
   name and `ownerName`; "Mission Control", "Super Productivity", "Claude", "private mode", "back to Claude", "we have
   company", "alone again"; the stand-down phrase; the apps you have opened through Jarvis (`state.json` →
   `appsOpened`, newest first; follow-ups, 2026-12-09); your projects' names; the masking list's names and forms; the open
-  to-dos' titles, soonest due first, undated last. A private to-do's title only with `understanding.privateTitles`.
+  to-dos' titles, soonest due first, undated last; and your notes' titles, the last changed first (2026-12-28; not the day's
+  notes nor the to-dos' pages), from the last time the vault was gone through for something else, with 25 places kept for
+  them. A private title, of a to-do or a note, only with `understanding.privateTitles`, and only while the local model
+  answers (private mode, or the local model chosen): never while Claude or Venice does.
   At most 100 entries (Apple's advice), each at most 60 letters. The small words (`smallwords.json`) aren't on it:
   the recogniser hears them without help, and they would take ten places.
   - **Where it goes:** to the voice helper only, with the voice's settings when the voice starts (`voice_config`'s
-    `context`), and again when it has changed (`voice_context`), checked once a minute, so at most once a minute. The
+    `context`), and again when it has changed (`voice_context`), checked once a minute, and at once when private
+    mode or the chosen model changes. The
     shell passes it on as `{"cmd":"context"}`; the helper keeps it in memory and tells the recogniser at its next
     session (`AnalysisContext.contextualStrings`). It is never logged, written to disk or sent anywhere else, and the
     recogniser runs on the Mac.

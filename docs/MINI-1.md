@@ -34,6 +34,8 @@ All rules in `CLAUDE.md` and `LESSONS.md` hold. The ones most often at stake her
 
 - Nothing of the owner's is touched: his home, his apps, his tokens. The app is not installed or started on this Mac. Never port 3876. No download without asking first.
 - Tests first. A build is finished only when `npm run test:all` passes three times in a row and no bench task is worse, task by task, on the local model and on Claude's route (Opus 5.5, at most 40 requests a run). Venice is the owner's to run: give him the command.
+- **From 2026-12-28 (the owner), per branch:** the bench once with both scores, the three trap sets, the everyday set, `test:all` once, Claude's daily sets once under 40 requests. Zero wrong changes on the trap sets stays the bar. If one run looks odd, that part is run again, and it is said. Three full rounds run only once, on the final merged `mini` before the install; no fresh sentences from the chat until then.
+- **Checkouts (the owner, 2026-12-28):** none in his home folder. Any further one goes under `~/Documents`, and he is asked first.
 - Every fix applies to all three routes. A step that can't be done on one says so, with the reason.
 - The prompt of the local model is not changed in this file's steps, unless a step says so. (One sentence added to it cost two tasks in round 4.)
 - Settings live in the settings files, never in code. Roamies never writes a settings file.

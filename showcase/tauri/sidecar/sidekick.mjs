@@ -601,6 +601,7 @@ function chooseModel(entry, by) {
   if (entry === LOCAL_CHOICE || isVeniceEntry(entry)) closeSpare(); else memoryAgain(); // no claude program waits while another is chosen; the passes that waited run now
   announcer.before(entry === LOCAL_CHOICE ? 'local' : isVeniceEntry(entry) ? 'venice' : 'claude', 'chosen'); // the switch is said here, not again before the next reply
   localProcess('online'); // round 4, E6c: an online model chosen stops the local model's process at once
+  tryv(() => contextTick(), null); // the word list, as with private mode
   menu(); mission();
   return `Switched to ${choiceName(entry)}.`;
 }
@@ -3349,6 +3350,7 @@ function setPrivateMode(on) {
   ui({ kind: 'private', on: !!on });
   logLine('private_mode', { on: !!on });
   localProcess('private');
+  tryv(() => contextTick(), null); // the word list at once: a private title is on it only where the local model answers
 }
 // Round 4, E6c (BROKEN 20, his note 11): the local model's process runs only while it is needed — private mode, the
 // local model chosen, or no network with local.whenOffline on. Choosing an online model stops it at once instead of
@@ -4542,8 +4544,9 @@ const voiceConfig = () => { const m = moved(), context = voiceContext(); context
  *  step 5: the word list made from his data (hearing.mjs); never logged, kept or sent anywhere but the voice helper. */
 function voiceContext() {
   try {
-    const s = settingsNow();
-    return wordList({ persona: s.persona.name, owner: s.ownerName, standDown: s.standDown.phrase, apps: appsOpened(), projects: s.projects.map((p) => p.name), masked: maskedWords(), todos: openCommitments().map((c) => ({ text: c.text, due: c.due ?? null, private: !!c.private })), privateTitles: s.understanding.privateTitles });
+    // A private title only where the local model answers: heard, it would go to the provider with his words (the owner, 2026-12-28).
+    const s = settingsNow(), priv = s.understanding.privateTitles === true && (privateMode() || localChosen());
+    return wordList({ persona: s.persona.name, owner: s.ownerName, standDown: s.standDown.phrase, apps: appsOpened(), projects: s.projects.map((p) => p.name), masked: maskedWords(), todos: openCommitments().map((c) => ({ text: c.text, due: c.due ?? null, private: !!c.private })), notes: notes.titles({ seePrivate: priv }), privateTitles: priv });
   } catch { return [...new Set(['Mission Control', 'Super Productivity', ...(personaName() ? [personaName()] : [])])]; }
 }
 // Sent again when it has changed (a to-do added or done, a setting edited), checked once a minute: at most one a minute.

@@ -23,6 +23,11 @@ const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
   assert.equal(many.at(-1), `task number ${WORD_LIST.most - 2 - FIXED_WORDS.length}`, 'the soonest kept, the rest cut');
   assert.ok(!wordList({ todos: [{ text: 'x'.repeat(61) }, { text: '12:30' }] }).some((s) => s.length > 60 || s === '12:30'), 'not too long, and holds a letter');
   assert.deepEqual(wordList({}), [...FIXED_WORDS], 'nothing of his: the fixed words');
+  // his notes' titles (the owner, 2026-12-28): after the to-dos, the last changed first; some places are kept for them however many to-dos there are
+  assert.deepEqual(wordList({ persona: 'Jarvis', todos: [{ text: 'Budget review', due: 1 }], notes: ['Agarose gels', 'budget review', '2026-11-20', 'x'.repeat(61), 'Kiln log'] }), ['Jarvis', ...FIXED_WORDS, 'Budget review', 'Agarose gels', 'Kiln log']);
+  const both = wordList({ todos: Array.from({ length: 200 }, (_, i) => ({ text: `task number ${i}`, due: i })), notes: Array.from({ length: 200 }, (_, i) => `note number ${i}`) });
+  assert.equal(both.length, 100); assert.equal(both.filter((x) => x.startsWith('note')).length, WORD_LIST.notes); assert.equal(both.at(-1), `note number ${WORD_LIST.notes - 1}`);
+  assert.equal(wordList({ todos: Array.from({ length: 200 }, (_, i) => ({ text: `task number ${i}`, due: i })), notes: ['Kiln log'] }).filter((x) => x.startsWith('task')).length, 100 - FIXED_WORDS.length - 1, 'only as many as he has');
 }
 
 // ---- near titles: shown for a yes. Must be near:
@@ -74,7 +79,10 @@ assert.ok(!nearName(['jarvis'], 'Jarvis') && nearName(['travis'], 'Jarvis') && !
   assert.match(side, /setInterval\(\(\) => whenReadable\('word list', contextTick\), 60_000\)/, 'checked once a minute');
   assert.match(side, /if \(k !== contextSent\) \{ contextSent = k; send\(\{ type: 'voice_context', words: w \}\); \}/, 'sent only when it has changed');
   assert.doesNotMatch(side, /logLine\([^)]*(?:voiceContext|contextSent|wordList)/, 'never logged');
-  assert.match(side, /privateTitles: s\.understanding\.privateTitles/);
+  // a private title only where the local model answers (the owner, 2026-12-28), and the list goes out at once when that changes
+  assert.match(side, /priv = s\.understanding\.privateTitles === true && \(privateMode\(\) \|\| localChosen\(\)\);/); assert.match(side, /notes: notes\.titles\(\{ seePrivate: priv \}\), privateTitles: priv \}\)/);
+  const swift = read('../../src-tauri/voice/main.swift'); assert.equal(swift.match(/contextualStrings/g).length, 2);
+  assert.match(swift, /if rec\.supportsOnDeviceRecognition \{ req\.contextualStrings = \["Ladoa"\] \+ Context\.words \}/, 'no word of it to a recogniser that isn\'t on this Mac');
   assert.match(side, /d = doneAsk\(text, \{ items, fill: standPhrase\(\)\[1\], near: nearItems\(items\) \}\)/);
   assert.match(side, /const q = t\.near \? nearQuestion\(t\.which\) : whichQuestion\(t\.which\)/, 'a near title is asked about');
   assert.match(side, /hint: t\.near && t\.which\.length === 1 \? '"yes" or "no"' :/);

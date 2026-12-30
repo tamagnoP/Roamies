@@ -74,7 +74,8 @@ execFileSync(process.execPath, ['--input-type=module', '-e', `
   d.selfCheck.on = false; d.layingOut.on = false; d.welcomeBack.on = false;
   writeSettings(os.homedir(), d);
 `], { cwd: SIDECAR, env, stdio: ['ignore', 'inherit', 'inherit'] });
-fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({}));
+fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ privateNotes: ['Zebrafish diary'] }));
+for (const [f, t] of [['Agarose gels', 'Text.'], ['Zebrafish diary', '---\nprivate: true\n---\nText.']]) { const v = path.join(home, 'Ladoa', 'vault', 'Notes'); fs.mkdirSync(v, { recursive: true }); fs.writeFileSync(path.join(v, `${f}.md`), t); }
 const T0 = clock.now();
 fs.writeFileSync(P.memoryFile, JSON.stringify({ version: 1, facts: [], commitments: [
   { id: 'c1', text: 'Budget review', status: 'open', createdAt: T0, kind: 'commitment', due: T0 + 3 * 864e5, remindedAt: T0 },
@@ -118,6 +119,7 @@ try {
   const first = lists()[0];
   for (const w of ['Jarvis', 'Mission Control', 'Super Productivity', 'Budget review']) assert.ok(first.includes(w), `in the list: ${w}`);
   assert.ok(!first.includes('Dentist appointment'), 'a private title: left out by default');
+  assert.ok(first.includes('Agarose gels'), 'a note\'s title'); assert.ok(!first.includes('Zebrafish diary'), 'a private note\'s: left out');
   assert.ok(first.length <= 100);
 
   // ---- the name heard near: read as the name; Mission Control opens, no request
@@ -155,15 +157,21 @@ try {
   await waitFor(() => said(from).some((t) => /"Budget review" is done/.test(t)), 5000, 'said');
   assert.equal(anthropic.bodies.length, 1, 'no request');
 
-  // ---- privateTitles: the list again within the minute, with the private title; the done one gone
+  // ---- privateTitles: with Claude answering no private title is ever on the list (the owner, 2026-12-28); in private mode, where the local
+  // model answers, it is there at once, and gone at once after it; the done one gone
   from = out.length;
   const s = readSettings(home);
   s.understanding.privateTitles = true; writeSettings(home, s);
-  await waitFor(() => lists(from).some((l) => l.includes('Dentist appointment')), 65_000, 'the private title, after the setting');
+  await waitFor(() => lists(from).length > 0, 65_000, 'the list again: the done to-do left it');
   assert.ok(!lists(from).at(-1).includes('Budget review'), 'a done to-do leaves the list');
+  await activity.settled(); await typed('keep this private'); await activity.has(/ private_mode \{"on":true\}/);
+  await waitFor(() => lists(from).at(-1).includes('Dentist appointment') && lists(from).at(-1).includes('Zebrafish diary'), 5000, 'in private mode: at once');
+  assert.ok(!lists(from).slice(0, -1).some((l) => l.includes('Dentist appointment') || l.includes('Zebrafish diary')), 'never before it');
+  await typed('back to Claude'); await activity.has(/ private_mode \{"on":false\}/);
+  await waitFor(() => !lists(from).at(-1).includes('Dentist appointment') && !lists(from).at(-1).includes('Zebrafish diary'), 5000, 'gone at once');
 
   const log = await activity.settled();
-  for (const w of ['Travis', 'budget the view', 'Budget review', 'Dentist', 'Mission Control"']) assert.ok(!log.includes(w), `not in the log: ${w}`);
+  for (const w of ['Travis', 'budget the view', 'Budget review', 'Dentist', 'Zebrafish', 'Agarose', 'Mission Control"']) assert.ok(!log.includes(w), `not in the log: ${w}`);
   console.log('the hearing, the sidecar run: passed');
 } finally {
   clearInterval(timer);
