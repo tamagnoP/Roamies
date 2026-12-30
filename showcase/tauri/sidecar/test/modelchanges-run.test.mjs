@@ -74,6 +74,11 @@ async function standIn() {
     if (/Do not put anything on my calendar tomorrow/i.test(u)) return { tools: [['write_note', { title: 'Tomorrow', content: 'Keep the calendar empty.' }]] };
     if (/Don't drop the budget review/i.test(u)) return { tools: [['update_commitment', { id: 'c_bu', status: 'dropped' }]] };
     if (/Never book the budget review before ten/i.test(u)) return { tools: [['show_day', { date: 'tomorrow' }], ['schedule_block', { todo: 'c_bu', date: 'tomorrow', start: '09:00', minutes: 60 }]] };
+    // the owner, 2026-12-30: somebody else's giving up, a remark, and an answer to its question about a note
+    if (/Marta has given up on the budget review/i.test(u)) return { tools: [['update_commitment', { id: 'c_bu', status: 'dropped' }]] };
+    if (/The lift was broken all morning/i.test(u)) return { tools: [['write_note', { title: 'Lift', content: 'Broken all morning.' }]] };
+    if (/Make a note about the pump/i.test(u)) return { text: 'What should it say?' };
+    if (/It needs oil twice a year/i.test(u)) return { tools: [['write_note', { title: 'Pump', content: 'Needs oil twice a year.' }]] };
     if (/Don't let me miss the dentist/i.test(u)) return { tools: [['remember_commitment', { text: 'Dentist', due: '2030-01-04T15:00:00', kind: 'reminder' }]] };
     if (/my talk at the institute is on Tuesday, and the grant is due on Friday/i.test(u)) return { tools: [['remember_commitment', { text: 'Talk at the institute', due: '2030-01-08' }], ['remember_commitment', { text: 'Grant due', due: '2030-01-11' }]] };
     if (/that thesis thing is now due on Monday/i.test(u)) return { tools: [['update_commitment', { id: 'thesis chapter 2', due: '2030-01-07' }]] };
@@ -316,6 +321,17 @@ try {
   }
   assert.ok(!fs.readdirSync(home, { recursive: true }).some((f) => /Tomorrow\.md$/.test(String(f))), 'no note written');
   assert.ok((await mem()).commitments.some((c) => c.id === 'c_bu' && c.status !== 'dropped'), 'the to-do stays');
+  // the owner, 2026-12-30 (remarks.mjs): somebody else's giving up is never his, and a remark gets no note: "Okay.", nothing shown or saved
+  for (const [said, tool, why] of [['Marta has given up on the budget review.', 'update_commitment', 'theirs'], ['The lift was broken all morning.', 'write_note', 'remark']]) {
+    from = await typed(said);
+    await waitFor(() => /Okay\./.test(shownText(from)), 10_000, `${said}: he hears Okay`);
+    await log.has(new RegExp(` forbidden \\{"tool":"${tool}","why":"${why}"\\}`)); await log.settled();
+    assert.equal(asks(from).length, 0, `${said}: nothing shown for a yes`);
+  }
+  assert.ok(!fs.readdirSync(home, { recursive: true }).some((f) => /Lift\.md$/.test(String(f))), 'no note of a remark'); assert.ok((await mem()).commitments.some((c) => c.id === 'c_bu' && c.status !== 'dropped'));
+  // the answer to its own question about a note he asked for is no remark
+  from = await typed('Make a note about the pump.'); await waitFor(() => /What should it say\?/.test(shownText(from)), 10_000, 'asked'); await log.settled();
+  await typed('It needs oil twice a year.'); await waitFor(() => fs.readdirSync(home, { recursive: true }).some((f) => /Pump\.md$/.test(String(f))), 10_000, 'the note is written'); await log.settled();
   // what he asks for by forbidding is still shown
   from = await typed('Don\'t let me miss the dentist on Friday at three.');
   await waitFor(() => asks(from).length > 0, 10_000, 'shown for a yes'); assert.match(asks(from)[0].placeholder, /Dentist/);

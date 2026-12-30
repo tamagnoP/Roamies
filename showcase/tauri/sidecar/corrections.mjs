@@ -1,9 +1,9 @@
 // A correction put right, nothing kept (docs/reports/mini/memory-plan.md, step 2.1). "No, I meant the grant report draft." and "No, I meant
 // the other task.", in his next request after a change to a to-do or its block: the same change is shown for a yes with the to-do he meant.
-// What was already changed is said and not put back. By code, on every route, with no model asked; the last change is in memory only, and
+// What was already changed goes back where "undo" can put it back (the owner, 2026-12-30), and else is said and stays. By code, on every route, with no model asked; the last change is in memory only, and
 // nothing is written to any file but the change he says yes to. Every other "I meant …" goes on as he said it. One reader, for the
 // mishearings too when they are built. Pure: the caller reads the list and makes the change.
-import { matchTitle, normal } from './checks.mjs';
+import { matchTitle, normal, priorityWords } from './checks.mjs';
 
 /** The changes that are about one to-do and can be made again with another. */
 export const REDOES = Object.freeze(new Set(['update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority']));
@@ -41,13 +41,16 @@ export function redone(last, to) {
   const { id: _i, todo: _t, title: _n, ...rest } = last.args ?? {};
   return { tool: last.tool, args: last.tool === 'update_commitment' ? { id: to.id, ...rest } : { todo: to.id, ...rest } };
 }
+/** Whether a correction puts it back. x: what undo.mjs ask() gave of it. A task's tags (urgent, important, any other) and its project go back
+ *  only when he says "undo": guarantee 1's words. */
+export const goesBack = (x) => !x.task && !['urgent', 'important', 'sorted'].some((f) => f in x.back);
 /** What stays as it was changed: '' when nothing was. now: the to-do as it is { title, private, status, due, start }; when: ms → words. */
 export function stillLine(last, now, when) {
   if (!last.done || !now) return '';
   const n = now.private ? 'The other one' : `"${String(now.title).replace(/\s+/g, ' ').trim()}"`;
   if (last.tool === 'unschedule_block') return now.start == null ? `${n} is still off the calendar.` : '';
   if (last.tool === 'schedule_block' || last.tool === 'move_block') return now.start != null ? `${n} is still on the calendar, ${when(now.start)}.` : '';
-  if (last.tool === 'set_priority') return `${n} is still marked as you had it.`;
+  if (last.tool === 'set_priority') return `${n} is still marked ${priorityWords(last.args ?? {})}.`;
   if (now.status !== 'open') return `${n} is still ${now.status}.`;
   return now.due != null ? `${n} is still due ${when(now.due)}.` : '';
 }

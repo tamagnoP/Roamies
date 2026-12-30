@@ -148,7 +148,7 @@ function dayPart(str, today) {
   return null;
 }
 /** BROKEN M82 (the owner, 2026-12-28): twelve "at night" or "tonight" is midnight, at the end of the day he names (24:00), never noon. */
-const atNight = (t, part) => (t.h === 12 && ['at night', 'tonight'].includes(part) ? { ...t, mer: 'midnight' } : t);
+const atNight = (t, part) => (t.h === 12 && ['at night', 'tonight'].includes(part) ? { ...t, mer: 'midnight' } : part === 'at night' && t.h >= 1 && t.h <= 5 ? { ...t, mer: 'small' } : t); // BROKEN M83 (the owner, 2026-12-30): one to five at night, small hours: after the day he names ("Friday at two at night" is Saturday 02:00)
 /** A time as said: → { h, m, mer, pm, exact } or null. exact: the hour written with a leading zero ("04:30"), the
  *  24-hour clock (the owner, 2026-12-01). */
 function timePart(str) {
@@ -170,7 +170,7 @@ function timePart(str) {
 export function stretchStart(first, last, { dayStart = 540, dayEnd = 1080, laterDay = false } = {}) {
   const a = timePart(words(first, false)), b = timePart(words(last, false)), mins = (t) => minutesOf(t, false, dayStart, dayEnd, laterDay);
   if (!a || !b) return null;
-  const own = mins(a), with2 = b.mer && !a.mer && !a.exact && a.h >= 1 && a.h <= 12 ? mins({ ...a, mer: b.mer === 'midnight' && a.h !== 12 ? 'pm' : b.mer }) : null;
+  const own = mins(a), with2 = b.mer && !a.mer && !a.exact && a.h >= 1 && a.h <= 12 ? mins({ ...a, mer: b.mer === 'small' ? (a.h === 12 ? 'midnight' : a.h <= 5 ? 'small' : 'pm') : b.mer === 'midnight' && a.h !== 12 ? 'pm' : b.mer }) : null;
   return with2 !== null && with2 < mins(b) ? with2 : own;
 }
 /** The minutes after midnight a time means. Without am, pm, "in the morning", "tonight" and the like, an hour from 1
@@ -183,6 +183,7 @@ export function stretchStart(first, last, { dayStart = 540, dayEnd = 1080, later
 function minutesOf({ h, m, mer, exact }, pm, dayStart, dayEnd, laterDay = false) {
   if (h > 23 || m > 59) return null;
   if (mer === 'midnight') return 1440 + m;
+  if (mer === 'small') return 1440 + h * 60 + m;
   if (mer) { if (h < 1 || h > 12) return null; return ((h % 12) + (mer === 'pm' ? 12 : 0)) * 60 + m; }
   if (exact) return h * 60 + m;
   if (h === 0 || h > 12) return h * 60 + m;
@@ -235,6 +236,7 @@ export function parseWhen(text, { now = Date.now(), dayStart = 540, dayEnd = 108
       if (mins === null) return null;
       const on = d ? d.day : today;
       let start = new Date(on.getFullYear(), on.getMonth(), on.getDate(), 0, mins).getTime();
+      if (!d && mins >= 1440) { const near = new Date(on.getFullYear(), on.getMonth(), on.getDate(), 0, mins - 1440).getTime(); if (near > now) start = near; } // no day named, said in that night: this one
       if (start <= now) {
         if (!d) start = new Date(on.getFullYear(), on.getMonth(), on.getDate() + 1, 0, mins).getTime();
         else if (d.weekday) start = new Date(on.getFullYear(), on.getMonth(), on.getDate() + 7, 0, mins).getTime();

@@ -465,7 +465,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
         const toApp = {}, toHere = {}, both = [];
         for (const f of FIELDS) {
           const l = local[f], r = remote[f], a = link.agreed[f];
-          if (l === r) { link.agreed[f] = l; continue; }
+          if (l === r) { if (link.agreed[f] !== l) { link.agreed[f] = l; save(); } continue; } // BROKEN M84: kept, or a tag he takes off in the app later comes back
           if (r !== a) { toHere[f] = r; if (l !== a) both.push(f); } else toApp[f] = l;
         }
         // The app's changes come here first.
@@ -1217,7 +1217,7 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     const cal = get();
     return (await todos.all()).filter((t) => t.status === 'open' && cal.links[t.id]).map((t) => { const l = cal.links[t.id]; return { id: t.id, title: t.text, urgent: l.local.urgent, important: l.local.important, sorted: !!l.sorted || l.local.urgent || l.local.important, block: l.local.start }; });
   }
-  const setFlags = (id, flags) => inTurn(() => edit((cal) => { const l = cal.links[id]; if (!l) return false; for (const f of ['urgent', 'important']) if (typeof flags[f] === 'boolean') l.local[f] = flags[f]; l.sorted = true; return true; }));
+  const setFlags = (id, flags) => inTurn(() => edit((cal) => { const l = cal.links[id]; if (!l) return false; for (const f of ['urgent', 'important']) if (typeof flags[f] === 'boolean') l.local[f] = flags[f]; if (flags.sorted === false) delete l.sorted; else l.sorted = true; return true; })); // sorted false: "undo" of one that had no place there
   /** Before the matrix is read or changed: mirrored, and in step with the app when it answers (without it, what is
    *  set here is kept and goes over at the next sync). */
   async function mirrored() {
@@ -1234,10 +1234,12 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       name: 'set_priority',
       description: 'Mark a to-do urgent or not, important or not (the Eisenhower matrix; in Super Productivity these are its two matrix tags). Use it when they say so ("that one is urgent and important", "the email isn\'t urgent"). Give only what they said; the other stays as it is.',
       parameters: z.object({ todo: z.string(), urgent: z.boolean().optional(), important: z.boolean().optional() }),
-      execute: async ({ todo, urgent, important }) => {
+      execute: async ({ todo, urgent, important }, ctx) => {
         if (urgent === undefined && important === undefined) throw new Error('Say which: urgent, important, or both.');
         const pre = await mirrored();
         const { t } = await todoFor(todo);
+        const was = get().links[todo];
+        ctx?.onWas?.({ todo, matrix: { ...(urgent === undefined ? {} : { urgent: !!was.local.urgent }), ...(important === undefined ? {} : { important: !!was.local.important }), sorted: !!was.sorted } }); // for "undo" (undo.mjs)
         await setFlags(todo, { urgent, important });
         const l = get().links[todo].local;
         log('calendar_priority', { set: 1 });
@@ -1524,11 +1526,12 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
       const tagId = String(tags.find((t) => String(t.title ?? '').trim() === use).id);
       if (!off && had.includes(tagId)) return ALREADY_TAGGED({ title: found.title, tag: use, before });
       if (off && !had.includes(tagId)) return NOT_TAGGED({ title: found.title, tag: use, before });
-      const next = off ? had.filter((x) => x !== tagId) : [...had, tagId];
+      const next = off ? had.filter((x) => x !== tagId) : [...had, tagId], sorted = !!get().links[found.todo]?.sorted;
       const w = await call('PATCH', `/tasks/${id}`, { tagIds: next }, `${off ? 'take the tag off' : 'add the tag to'} ${quote(found.title)}`);
       if (w.status === 404) return noSuchTask(named);
       await setFlags(found.todo, { urgent: next.includes(SP.urgentTag), important: next.includes(SP.importantTag) }); // the matrix mirror stays in step
       log('calendar_tag', { off: !!off }); // never the tag, never the task
+      ctx?.onWas?.({ todo: found.todo, task: found.task, sorted, tag: { id: tagId, title: use, off: !!off, at: off ? had.indexOf(tagId) : had.length } }); // for "undo" (undo.mjs)
       return settle(pre, taggedLine({ title: found.title, tag: use, off, before }));
     }
     const open = projects.filter((p) => p && !p.isArchived && String(p.title ?? '').trim());
@@ -1541,7 +1544,30 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     const w = await call('PATCH', `/tasks/${id}`, { projectId: String(to.id) }, `put ${quote(found.title)} in ${use}`);
     if (w.status === 404) return noSuchTask(named);
     log('calendar_project', { moved: true }); // never the project, never the task
+    if (raw.projectId) ctx?.onWas?.({ todo: found.todo, task: found.task, project: { from: String(raw.projectId), to: String(to.id), title: was && String(was.id) !== INBOX ? String(was.title).trim() : '' } });
     return settle(pre, projectedLine({ title: found.title, project: use, before: was && String(was.id) !== INBOX ? was.title : '' }));
+  }
+  /** "Undo" (his yes of 2026-12-30, guarantee 1): the tag or the project his last request changed on a task, as it was; every other tag as it
+   *  is now. rec: what changeTask gave onWas. → true, or false when it isn't as that change left it any more (nothing is written). */
+  async function putBack(rec) {
+    const r = await sync('tool');
+    if (!r.ok) throw new Down(r.why);
+    const { tasks, projects, tags } = await appLists(), raw = tasks.find((t) => String(t.id) === rec.task), id = encodeURIComponent(rec.task);
+    if (!raw || get().links[rec.todo]?.task !== rec.task) return false;
+    if (rec.project) {
+      if (String(raw.projectId ?? '') !== rec.project.to || !(rec.project.from === INBOX || projects.some((p) => p && !p.isArchived && String(p.id) === rec.project.from))) return false;
+      if ((await call('PATCH', `/tasks/${id}`, { projectId: rec.project.from }, 'put a task back in the project it was in')).status === 404) return false;
+      log('calendar_project', { back: true });
+    } else {
+      const { id: tag, off, at } = rec.tag, had = (Array.isArray(raw.tagIds) ? raw.tagIds : []).filter((x) => typeof x === 'string');
+      if (had.includes(tag) === off || (off && !tags.some((t) => String(t.id) === tag))) return false;
+      const next = off ? [...had.slice(0, at), tag, ...had.slice(at)] : had.filter((x) => x !== tag);
+      if ((await call('PATCH', `/tasks/${id}`, { tagIds: next }, 'put a task\'s tags back')).status === 404) return false;
+      await setFlags(rec.todo, { urgent: next.includes(SP.urgentTag), important: next.includes(SP.importantTag), ...(rec.sorted ? {} : { sorted: false }) });
+      log('calendar_tag', { back: true });
+    }
+    await sync('tool');
+    return true;
   }
   /** "Add a to-do to my thesis project: …" — a new to-do here, its task in the app, and that task put in the
    *  project he named. The project must be there already: none is ever created. */
@@ -1762,5 +1788,5 @@ export function createCalendar({ home = os.homedir(), todos, ask = async () => n
     return (cal.started ? `- Super Productivity: ${n} to-do${n === 1 ? '' : 's'} mirrored there as tasks (kept in step by the app, both ways).${cal.adopt ? ' Every open task they have in the app is on the to-do list too, whoever made it; the app adds new ones itself.' : ''}` : '- Super Productivity: the to-do list isn\'t mirrored there yet (sync_todos offers it).') + how + waits;
   }
 
-  return { projectOf, briefingFacts, said: (id) => { const s = saidFor.get(id) ?? null; saidFor.delete(id); return s; }, closedSince: () => closedAt, tools, wrap, sync, changed, setLocal, answered, askDeleted, askCloseToo, closeThere, droppedOpen, placeKept, kept, blocks, todayArcs, freeStarts, reschedule, resume, dayNote, outline, startup, takeHeld, hasHeld, hasLines, free, askOffer, offerStart, firstRun, adoptable, offerAdopt, live, there, others: () => others, state: get };
+  return { projectOf, briefingFacts, said: (id) => { const s = saidFor.get(id) ?? null; saidFor.delete(id); return s; }, closedSince: () => closedAt, tools, wrap, sync, changed, setLocal, setFlags, putBack, answered, askDeleted, askCloseToo, closeThere, droppedOpen, placeKept, kept, blocks, todayArcs, freeStarts, reschedule, resume, dayNote, outline, startup, takeHeld, hasHeld, hasLines, free, askOffer, offerStart, firstRun, adoptable, offerAdopt, live, there, others: () => others, state: get };
 }

@@ -114,11 +114,12 @@ import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
 import { WHICH_QUESTION, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
-import { CHANGING, forbidLine, stopsChange } from './forbids.mjs'; // BROKEN M80
+import { CHANGING } from './forbids.mjs'; // BROKEN M80
+import { stoppedLine, whyStopped } from './remarks.mjs'; // the owner, 2026-12-30: somebody else's giving up, a remark and a note
 import { isVaultAsk } from './vaultmap.mjs'; // the memory plan, step 1.3
-import { REDOES, readCorrection, redone, stillLine } from './corrections.mjs'; // step 2.1
+import { REDOES, goesBack, readCorrection, redone, stillLine } from './corrections.mjs'; // step 2.1
 import { createRoutineCount } from './routines.mjs'; // step 3.2
-import { UNDO_FAILED, createUndo, isUndoAsk, undoneLines } from './undo.mjs'; // "undo" (the owner, 2026-12-28)
+import { UNDO_CLOSED, UNDO_FAILED, changedSince, createUndo, isUndoAsk, undoneLines } from './undo.mjs'; // "undo" (the owner, 2026-12-28)
 import { codeRequest, createLiteRunner, heardText, shapeReplay, shapeRequest } from './lite.mjs'; // round 2, item 6: requests that need no model, on Claude's route too
 import { SMALL_PAIRS, isMissionClose, isMissionOpen } from './phrases.mjs';
 import { createMentions, nameNote, referTo, thirdLevel, WHICH_ONE } from './mentioned.mjs';
@@ -895,14 +896,18 @@ let yesses = 0, changing = 0;
 const undoRead = (id) => {
   const c = commitmentOf(id);
   if (!c) return null;
-  const b = tryv(() => cal.blocks()[id], null), l = tryv(() => cal.state().links?.[id]?.local, null);
-  return { title: c.text, private: !!c.private, status: c.status, due: c.due ?? null, remindedAt: c.remindedAt ?? null, start: b?.start ?? null, minutes: (l?.minutes ?? b?.minutes) || null, kept: !!b?.kept, urgent: !!l?.urgent, important: !!l?.important };
+  const b = tryv(() => cal.blocks()[id], null), link = tryv(() => cal.state().links?.[id], null), l = link?.local;
+  return { title: c.text, private: !!c.private, status: c.status, due: c.due ?? null, remindedAt: c.remindedAt ?? null, start: b?.start ?? null, minutes: (l?.minutes ?? b?.minutes) || null, kept: !!b?.kept, urgent: l ? !!l.urgent : null, important: l ? !!l.important : null, sorted: l ? !!link.sorted : null };
 };
-const undo = createUndo({ minutes: () => settingsNow().limits.mentionedMinutes, read: undoRead });
+const undo = createUndo({ minutes: () => settingsNow().limits.mentionedMinutes, read: undoRead, turn: () => askedN });
 // A correction (corrections.mjs, the memory plan, step 2.1): the last change to a to-do shown or made, in memory, for his next request
 // only. asked: his requests so far.
 let askedN = 0, lastChange = null;
-const keepChange = (tool, args, said, done) => { const id = args?.id ?? args?.todo; if (REDOES.has(tool)) lastChange = { tool, args, id: typeof id === 'string' ? id : null, title: (typeof id === 'string' ? titleOf(id) : null) ?? String(args?.title ?? ''), said: String(said ?? ''), done, at: Date.now(), n: askedN }; };
+const changeOf = (tool, args, said, done) => { const id = args?.id ?? args?.todo; return { tool, args, id: typeof id === 'string' ? id : null, title: (typeof id === 'string' ? titleOf(id) : null) ?? String(args?.title ?? ''), said: String(said ?? ''), done, at: Date.now(), n: askedN }; };
+const keepChange = (tool, args, said, done) => { if (REDOES.has(tool)) lastChange = changeOf(tool, args, said, done); };
+/** The question for a yes to a change, shown and said: answers.ask, and "No, I meant …" while it is on screen puts the change right (the owner,
+ *  2026-12-30): the question closes, the request it belongs to ends without a word, and the change is shown with the to-do he meant. */
+const askChange = ({ tool, args, said }, opts, signal) => answers.ask({ ...opts, instead: (text) => { const l = changeOf(tool, args, said, false), r = correctionIn(text, l); return r && (() => { askedN++; startCorrection(text, l, r); }); } }, signal);
 // What he asks for in the same order (routines.mjs, step 3.2): counted by key only, never in private mode. lastShown: what code just showed.
 let lastShown = null;
 const routineCount = createRoutineCount({ load: () => readRoutines(DIR), save: (d) => writeRoutines(DIR, d), newSalt: () => randomBytes(8).toString('hex'), log: (kind, data) => logLine(kind, data),
@@ -1200,8 +1205,8 @@ async function doneByCode(target, said = '') {
     if (a?.kind !== 'pick') { codeExchange(said, `${q} Nothing was marked done.`); flow.settle(); return; } // no answer: nothing is changed
     t = t.which[a.row];
   }
-  const linked = !!tryv(() => cal.state().links?.[t.id], null), noted = undo.before([t.id]);
-  await markDone(t.id); noted(); // as a check-in's "Done": a block still to come is freed first, then Super Productivity follows
+  const linked = !!tryv(() => cal.state().links?.[t.id], null), noted = undo.before([t.id], ABOUT('', { status: 'done' }));
+  await markDone(t.id); noted(); keepChange('update_commitment', { id: t.id, status: 'done' }, said, true); // as a check-in's "Done": a block still to come is freed first, then Super Productivity follows
   noteCodeDid('update_commitment', { id: t.id, status: 'done' }); // the owner, 2026-12-04
   const r = linked ? await cal.sync('change').catch(() => ({ ok: false })) : null;
   const line = doneLine(t.title, !linked ? 'only' : r?.ok ? 'both' : 'here');
@@ -1375,7 +1380,7 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   const question = changeQuestion({ tool: t.name, args: p.args, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? '', now: Date.now() }); // the owner, 2026-12-05: the stored title's capitals
   let yes = null, late = false;
   const spoken = wordedSpoken({ tool: t.name, ask: modelAsk, given: args, args: p.args, bubble: question, title: titleOf(String(p.args?.id ?? p.args?.todo ?? '')) ?? storedTitle(p.args?.title ?? p.args?.todo ?? p.args?.id) ?? String(p.args?.text ?? p.args?.title ?? '') }) ?? question;
-  try { yes = (await answers.ask({ placeholder: question, spoken, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
+  try { yes = (await askChange({ tool: t.name, args: p.args, said: askNow?.text }, { placeholder: question, spoken, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; if (e.corrected && askNow) askNow.corrected = true; }
   keepChange(t.name, p.args, askNow?.text, yes === true);
   if (yes !== true) { logLine('model_change', { tool: t.name, how: yes === false ? 'declined' : late ? 'timedOut' : 'unanswered', placed: p.placed, kept: p.kept, args: logged }); return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
   logLine('model_change', { tool: t.name, how: 'run', placed: p.placed, kept: p.kept, args: logged });
@@ -1390,7 +1395,7 @@ function claimReading(said) {
   const items = tryv(() => openCommitments().filter((c) => !c.private).map((c) => ({ id: c.id, title: c.text })), []);
   const c = tryv(() => settingsNow().calendar, null);
   const r = tryv(() => readingForYes(said, { items, now: Date.now(), dayStart: c?.dayStart ?? 540, dayEnd: c?.dayEnd ?? 1080, name: personaName() }), null);
-  if (!r || stopsChange(said, { tool: r.tool, title: r.args?.todo })) return null; // BROKEN M80
+  if (!r || whyStopped(said, { tool: r.tool, title: r.args?.todo })) return null; // BROKEN M80
   const pad = (n) => String(n).padStart(2, '0'), at = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const due = r.due ? (r.due.dayOnly ? at(r.due.ms) : `${at(r.due.ms)}T${pad(new Date(r.due.ms).getHours())}:${pad(new Date(r.due.ms).getMinutes())}:00`) : undefined;
   if (r.tool === 'update_commitment') { const same = sameNamed(r.args?.todo, items); return same && due ? { reading: r, args: { id: same.id, due }, title: same.title } : null; }
@@ -1401,7 +1406,7 @@ async function readingAfterClaim(said, emit) {
   if (!k) { emit(CLAIM_CHANGE); return; }
   const { reading: r, args, title } = k;
   let yes = tryv(() => settingsNow().claude?.confirmChanges, true) === false, late = false;
-  if (!yes) { try { yes = (await answers.ask({ placeholder: changeQuestion({ tool: r.tool, args, title, now: Date.now() }), spoken: null, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; } }
+  if (!yes) { try { yes = (await askChange({ tool: r.tool, args, said }, { placeholder: changeQuestion({ tool: r.tool, args, title, now: Date.now() }), spoken: null, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; if (e.corrected) return; } }
   logLine('claim_reading', { tool: r.tool, how: yes ? 'run' : late ? 'timedOut' : 'declined' });
   if (!yes) { emit(late ? NO_ANSWER : NOT_SAVED); return; }
   try { await tools.find((x) => x.name === r.tool).execute(args, { signal: controller?.signal }); } catch { emit(`That didn't work. ${NOT_SAVED}`); return; }
@@ -1420,7 +1425,7 @@ async function existingRun(same, args, ctx, rest) {
   if (tryv(() => settingsNow().claude?.confirmChanges, true) !== false) {
     const question = changeQuestion({ tool: 'update_commitment', args: up, title: same.title, now: Date.now() });
     let yes = null, late = false;
-    try { yes = (await answers.ask({ placeholder: question, spoken: null, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; }
+    try { yes = (await askChange({ tool: 'update_commitment', args: up, said: askNow?.text }, { placeholder: question, spoken: null, choices: ['Yes', 'No'], limit: true }, controller?.signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; if (e.corrected && askNow) askNow.corrected = true; }
     if (yes !== true) { logLine('model_change', { tool: 'update_commitment', how: yes === false ? 'declined' : late ? 'timedOut' : 'unanswered', existing: true }); return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT; }
   }
   logLine('model_change', { tool: 'update_commitment', how: 'run', existing: true });
@@ -1498,28 +1503,38 @@ tools.splice(0, tools.length, ...tools.map((t) => (!TODO_ARGS[t.name] ? t : { ..
 // BROKEN M80 (the owner, 2026-12-28): a sentence of his that forbids a change ("don't …") gets none, whatever Claude calls, a note
 // included: asked here, before the tool shows or writes anything. He hears so, and the request ends (endsHere).
 const forbidden = new Set();
+// His last exchanges with Claude, in memory: an answer to its question about a note he asked for is no remark (remarks.mjs remarkNote).
+// n: which of his requests (askedN); only the ones right before this one count.
+let talk = [];
+const keepTalk = (n, said, reply) => { talk = [...talk, { n, said, reply: String(reply ?? '') }].slice(-6); };
+const talkBefore = (n) => { const out = []; for (let k = (n ?? 0) - 1; ; k--) { const x = talk.findLast((t) => t.n === k); if (!x) return out; out.unshift(x); } };
 tools.splice(0, tools.length, ...tools.map((t) => (!CHANGING.has(t.name) ? t : { ...t, execute: async (args, ctx, ...rest) => {
   const said = askNow?.text ?? '';
   if (!ctx?.toolCallId || ctx?.seePrivate || !said || said.startsWith('(')) return t.execute(args, ctx, ...rest);
   const id = args?.id ?? args?.todo;
-  if (!stopsChange(said, { tool: t.name, status: args?.status, title: (typeof id === 'string' ? titleOf(id) ?? id : null) ?? args?.title ?? '' })) return t.execute(args, ctx, ...rest);
-  const line = forbidLine(said);
-  logLine('forbidden', { tool: t.name });
+  const why = whyStopped(said, { tool: t.name, status: args?.status, title: (typeof id === 'string' ? titleOf(id) ?? id : null) ?? args?.title ?? '' }, talkBefore(askNow?.n));
+  if (!why) return t.execute(args, ctx, ...rest);
+  const line = stoppedLine(why, said);
+  logLine('forbidden', { tool: t.name, ...(why === 'forbids' ? {} : { why }) });
   forbidden.add(ctx.toolCallId); entryLines.set(ctx.toolCallId, line);
-  return `Not run: they said not to. Nothing was changed. The app has told them: "${line}"`;
+  return `Not run: ${{ forbids: 'they said not to', theirs: 'they told you what somebody else gave up, and asked for nothing', remark: 'they made a remark, and asked for no note' }[why]}. Nothing was changed. The app has told them: "${line}"`;
 } })));
 // "Undo" (undo.mjs): what each change to a to-do was before it, noted here, where every route's changes pass. Claude's own calls have
 // an id; of the others, code's and the local and Venice models', whether code made it from his words is known when the request ends (undoSettled). One a model chose on
-// Claude's route is never undone; nor is what this can't put back.
-const UNDOABLE = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority']), NO_CHANGE = new Set(['open', 'stand_down', 'stop_pi', 'switch_project', 'sync_todos', 'review_day', 'ask_pi']);
+// Claude's route and he said yes to is never undone; nor is what this can't put back. Tags, projects and the matrix are changed at once, with no
+// yes, whoever calls it: they go back on every route (the owner, 2026-12-30).
+const UNDOABLE = new Set(['remember_commitment', 'update_commitment', 'schedule_block', 'move_block', 'unschedule_block', 'set_priority', 'change_task', 'add_to_project']), NO_CHANGE = new Set(['open', 'stand_down', 'stop_pi', 'switch_project', 'sync_todos', 'review_day', 'ask_pi']);
+const ABOUT = (name, a) => (['schedule_block', 'move_block', 'unschedule_block'].includes(name) ? ['start', 'minutes'] : name === 'set_priority' ? ['urgent', 'important', 'sorted'] : a?.status ? ['status', 'due', 'start', 'minutes'] : ['status', 'due']); // what a change is about: only that goes back
 tools.splice(0, tools.length, ...tools.map((t) => (!CHANGING.has(t.name) || NO_CHANGE.has(t.name) ? t : { ...t, execute: async (args, ctx, ...rest) => {
   const mine = UNDOABLE.has(t.name), id = args?.id ?? args?.todo, open = new Set(tryv(() => openCommitments().map((c) => c.id), []));
-  const after = mine ? undo.before(typeof id === 'string' ? [id] : []) : null;
+  const after = mine ? undo.before(typeof id === 'string' ? [id] : [], ABOUT(t.name, args)) : null;
+  const recs = [], from = yesses; // recs: the tags and projects written (calendar.mjs changeTask)
   let out;
-  changing++; try { out = await t.execute(args, ctx, ...rest); } finally { changing--; }
+  changing++; try { out = await t.execute(args, mine ? { ...ctx, onWas: (r) => recs.push(r) } : ctx, ...rest); } finally { changing--; }
   if (!ctx?.toolCallId) keepChange(t.name, args, ctx?.heard, true); // Claude's own: where its times are placed (the check above)
-  const changed = mine ? after(tryv(() => openCommitments().map((c) => c.id), []).filter((x) => !open.has(x))) : !/^Not |^Nothing /.test(String(out ?? ''));
+  const changed = mine ? after(tryv(() => openCommitments().map((c) => c.id), []).filter((x) => !open.has(x)), recs) : !/^Not |^Nothing /.test(String(out ?? ''));
   if (changed && !mine) undo.other(t.name === 'edit_note' ? 'note' : 'other');
+  else if (changed && ctx?.toolCallId && !MODEL_CHANGES.has(t.name)) { if (yesses !== from) undo.other('yes'); }
   else if (changed && ctx?.toolCallId) undo.other(tryv(() => settingsNow().claude?.confirmChanges, true) === false ? 'other' : 'yes');
   return out;
 } })));
@@ -2630,7 +2645,7 @@ function restChain(text, byVoice) {
 }
 /** Several to-dos marked done by code at once ("mark them done"), as doneByCode marks one: one line. */
 async function doneMany(said, list) {
-  const titles = [], noted = undo.before(list.map((t) => t.id));
+  const titles = [], noted = undo.before(list.map((t) => t.id), ABOUT('', { status: 'done' }));
   let linked = false;
   for (const t of list) {
     linked = linked || !!tryv(() => cal.state().links?.[t.id], null);
@@ -2711,42 +2726,61 @@ function vaultAsked(text, byVoice) {
   aloud(sir(line), 'happy'); flow.settle();
   return true;
 }
-/** "No, I meant …" about the last change shown or made (corrections.mjs), in his next request, within limits.mentionedMinutes, with nothing
- *  asked: shown again for a yes with the to-do he meant. A private to-do is meant only where the local model answers. */
+/** What his words correct about a change (corrections.mjs), or null. A private to-do is meant only where the local model answers. */
+function correctionIn(text, l) {
+  try {
+    const mine = privateMode() || localChosen(), items = openCommitments().filter((c) => mine || !c.private).map((c) => ({ id: c.id, title: c.text }));
+    return readCorrection(text, { last: l, items, near: mentions.list(privateMode()).map((x) => (typeof x === 'string' ? x : x.id)) });
+  } catch { return null; }
+}
+/** "No, I meant …" about the last change shown or made, in his next request, within limits.mentionedMinutes, with nothing asked (while the
+ *  change is still asked about: askChange): shown again for a yes with the to-do he meant. */
 function correctAsked(text, byVoice) {
   const l = lastChange;
-  let r = null;
-  try {
-    if (!l || l.n !== askedN - 1 || Date.now() - l.at > settingsNow().limits.mentionedMinutes * 60_000 || answers.open() || pi.bubble()) return false;
-    const mine = privateMode() || localChosen(), items = openCommitments().filter((c) => mine || !c.private).map((c) => ({ id: c.id, title: c.text }));
-    r = readCorrection(text, { last: l, items, near: mentions.list(privateMode()).map((x) => (typeof x === 'string' ? x : x.id)) });
-  } catch { return false; }
+  if (!l || l.n !== askedN - 1 || Date.now() - l.at > tryv(() => settingsNow().limits.mentionedMinutes, 0) * 60_000 || answers.open() || pi.bubble()) return false;
+  const r = correctionIn(text, l);
   if (!r) return false;
   if (byVoice) { ui({ kind: 'heard' }); flow.start(); }
-  logLine('correction', { how: r.how, of: l.tool, made: !!l.done, asked: !!r.which });
-  correctGo(text, l, r).catch((e) => { console.error('correction', e?.name ?? 'error'); aloud(sir('That couldn\'t be done; nothing was changed.'), 'concerned'); flow.settle(); });
+  startCorrection(text, l, r);
   return true;
 }
+/** The request the change belongs to ends first, quietly when it is still going. */
+function startCorrection(text, l, r) {
+  logLine('correction', { how: r.how, of: l.tool, made: !!l.done, asked: !!r.which });
+  interruptQuietly();
+  running = running.then(() => correctGo(text, l, r)).catch((e) => { console.error('correction', e?.name ?? 'error'); aloud(sir('That couldn\'t be done; nothing was changed.'), 'concerned'); flow.settle(); });
+}
+/** The first change goes back where "undo" can put it back (undo.mjs; the owner, 2026-12-30). → what is said of it, or '' when it stays. */
+async function firstBack(l) {
+  const a = l.done ? undo.ask() : null, mine = a?.turn === l.n ? (a.list ?? []).filter((x) => x.id === l.id) : [];
+  if (!mine.length || !mine.every(goesBack)) return '';
+  const again = undo.hold();
+  try {
+    const { later, left } = await undoNow(mine);
+    return left.length ? '' : `${undoneLines(mine, { dayEnd: settingsNow().calendar.dayEnd })}${later ? ' Super Productivity follows when it\'s open.' : ''}`;
+  } catch (e) { if (e?.undoClosed) again(); return ''; }
+}
 async function correctGo(said, l, r) {
+  const back = await firstBack(l), still = back || stillLine(l, l.id ? undoRead(l.id) : null, (ms) => whenWords(ms));
+  const but = (line) => (back ? [back, line.replace(/\b([Nn])othing was changed\b/, '$1othing else was changed')] : [line, still]).filter(Boolean).join(' '); // what went back is said before what wasn't done
   const end = (line, mood) => { codeExchange(said, line); aloud(sir(line), mood); flow.settle(); };
-  const now = l.id ? undoRead(l.id) : null, still = stillLine(l, now, (ms) => whenWords(ms));
-  let to = r.to ?? null, late = false;
+  let to = r.to ?? null, late = false, putRight = false;
   if (r.which) {
     const rows = r.which.map((x) => ({ name: x.title })), q = whichQuestion(r.which);
     let a = null;
     try { a = await answers.ask({ placeholder: q, spoken: q, choices: whichChoices(r.which), clicks: [...rows.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }], hint: '"the first", its name, or "none of these"', limit: true, parse: (s) => (isWhichNone(s, standPhrase()[1]) ? { kind: 'none' } : pickRow(s, rows, { persona: personaName() })) }); } catch (e) { if (e?.name !== 'Unanswered') throw e; }
     if (a?.kind === 'pick') to = r.which[a.row];
   }
-  if (!to) { end([NOT_SAVED, still].filter(Boolean).join(' '), 'concerned'); return; }
+  if (!to) { end(but(NOT_SAVED), 'concerned'); return; }
   const call = redone(l, to), a = call.args, due = a.due ? parseDue(a.due) : null;
   const places = { ...(a.date ? { date: a.date } : {}), ...(a.start ? { start: a.start } : {}), ...(a.end ? { end: a.end } : {}), ...(a.minutes ? { minutes: a.minutes } : {}), ...(Number.isFinite(due) ? { due: { ms: due, dayOnly: /^\d{4}-\d{2}-\d{2}$/.test(String(a.due)) } } : {}) };
-  const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = !!e.timedOut; return null; } throw e; } };
+  const confirm = async ({ tool, args, question }) => { try { return (await askChange({ tool, args, said: l.said }, { placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = !!e.timedOut; putRight = !!e.corrected; return null; } throw e; } };
   const { run } = codeRunner(l.said);
   const res = await run(call.tool, { todo: to.id, ...(a.status ? { status: a.status } : {}), ...(typeof a.urgent === 'boolean' ? { urgent: a.urgent } : {}), ...(typeof a.important === 'boolean' ? { important: a.important } : {}) }, () => ({ places }), undefined, { confirm });
-  undo.other('yes');
-  if (res.ok) noteCodeDid(call.tool, a);
+  if (putRight) { if (back) aloud(sir(back), 'happy'); return; } // corrected once more: that one goes on
+  if (res.ok) { undo.other('yes'); noteCodeDid(call.tool, a); } else keepChange(call.tool, a, l.said, false);
   const line = res.ok ? res.say || res.text : res.ask ?? (res.declined ? (late ? NO_ANSWER : NOT_SAVED) : `That didn't work: ${heardText(res.text).replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
-  end([line, still].filter(Boolean).join(' '), res.ok ? 'happy' : 'concerned');
+  end(res.ok ? [line, still].filter(Boolean).join(' ') : but(line), res.ok ? 'happy' : 'concerned');
 }
 /** "Undo" or "undo that", said or typed alone: the last change code made from his words goes back (undo.mjs), by code. */
 function undoAsked(text, byVoice) {
@@ -2757,28 +2791,43 @@ function undoAsked(text, byVoice) {
   logLine('undo', { n: a.list?.length ?? 0 });
   const tell = (line, mood) => { codeExchange(text, line); aloud(sir(line), mood); flow.settle(); };
   if (a.line) { tell(a.line, 'concerned'); return true; }
-  undo.clear();
-  undoNow(a.list).then((later) => tell(`${undoneLines(a.list, { dayEnd: settingsNow().calendar.dayEnd })}${later ? ' Super Productivity follows when it\'s open.' : ''}`, 'happy')).catch((e) => { console.error('undo', e?.name ?? 'error'); tell(UNDO_FAILED, 'concerned'); });
+  const again = undo.hold();
+  undoNow(a.list).then(({ later, left }) => {
+    const line = [undoneLines(a.list.filter((x) => !left.includes(x)), { dayEnd: settingsNow().calendar.dayEnd }), ...left.map(changedSince)].filter(Boolean).join(' ');
+    tell(`${line}${later ? ' Super Productivity follows when it\'s open.' : ''}`, left.length ? 'concerned' : 'happy');
+  }).catch((e) => { console.error('undo', e?.name ?? 'error'); if (e?.undoClosed) again(); tell(e?.undoClosed ? UNDO_CLOSED : UNDO_FAILED, 'concerned'); });
   return true;
 }
-/** Puts them back, here first; Super Productivity follows, as with any change. → whether it still has to */
+/** Puts them back, here first; Super Productivity follows, as with any change. A tag and a project are only there, so they are first: with
+ *  the app closed nothing is put back (undoClosed). → { later: whether it still has to follow, left: those he has changed since } */
 async function undoNow(list) {
   let later = false;
-  for (const x of list) {
-    const linked = () => !!tryv(() => cal.state().links?.[x.id] ?? cal.state().retired?.[x.id], null), was = linked(), { start, minutes, ...own } = x.back;
+  const left = [];
+  for (const x of list.filter((y) => y.task)) {
+    let ok = false;
+    try { ok = await cal.putBack(x.task); } catch (e) { throw x === list.find((y) => y.task) ? Object.assign(new Error('closed'), { undoClosed: true }) : e; }
+    if (ok) noteCodeDid('undo', { id: x.id }); else left.push(x);
+  }
+  for (const x of list.filter((y) => !y.task)) {
+    const linked = () => !!tryv(() => cal.state().links?.[x.id] ?? cal.state().retired?.[x.id], null), was = linked(), { start, minutes, urgent, important, sorted, ...own } = x.back;
     if (x.made) { const c = await updateCommitment(x.id, { status: 'dropped' }); menu(); scheduleReminders(); if (c) cal.changed(c); noteCodeDid('undo', { id: x.id, status: 'dropped' }); continue; } // as "drop it": nothing is deleted in Super Productivity
     if (Object.keys(own).length) { await restoreCommitment(x.id, own); menu(); scheduleReminders(); if (was) later = !(await cal.sync('change').catch(() => null))?.ok; }
+    const flags = Object.fromEntries(Object.entries({ urgent, important }).filter(([, v]) => typeof v === 'boolean'));
+    if (Object.keys(flags).length || sorted === false) {
+      if (await cal.setFlags(x.id, { ...flags, ...(sorted === false ? { sorted } : {}) }) === false) throw new Error('no task for it');
+      later = !(await cal.sync('change').catch(() => null))?.ok;
+    }
     if (start !== undefined) {
       const set = await cal.setLocal(x.id, { start, minutes });
       if (set === false) throw new Error('no task for it');
       later = !(await cal.sync('change').catch(() => null))?.ok;
     }
-    noteCodeDid('undo', { id: x.id, ...(x.back.status ? { status: x.back.status } : {}), ...(x.back.due ? { due: whenWords(x.back.due) } : {}), ...(start ? { start: whenWords(start), minutes } : {}) });
+    noteCodeDid('undo', { id: x.id, ...flags, ...(x.back.status ? { status: x.back.status } : {}), ...(x.back.due ? { due: whenWords(x.back.due) } : {}), ...(start ? { start: whenWords(start), minutes } : {}) });
   }
-  return later;
+  return { later, left };
 }
 async function codeDid(text, byVoice) {
-  let out = null, lastRun = null, before = null, late = false;
+  let out = null, lastRun = null, before = null, late = false, putRight = false; // putRight: "No, I meant …" took the question's place
   const asked0 = yesses;
   try {
     const open = openCommitments();
@@ -2788,9 +2837,10 @@ async function codeDid(text, byVoice) {
     reqSeq++; // "it" after this: the to-do code touched (doneAsked, whichAsked)
     // The owner, 2026-12-04: a to-do named by part of its title is shown first for a yes (the whole title, a private
     // one as "a private to-do"); no answer changes nothing.
-    const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = late || !!e.timedOut; return null; } throw e; } };
+    const confirm = async ({ tool, args, question }) => { try { return (await askChange({ tool, args, said: text }, { placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = late || !!e.timedOut; putRight = putRight || !!e.corrected; return null; } throw e; } };
     out = await codeRequest({ said: text, run, now: Date.now(), hours, items, persona: personaName(), blocked, hasDue, confirm, fields: tryv(() => todoFields({ items }), null), apps: appsOpened() });
   } catch (e) { console.error('code did', e?.name ?? 'error'); return false; }
+  if (putRight) return true; // nothing more is said of it: the correction goes on (startCorrection)
   if (!out) return false;
   if (late || requestLate) out.reply = NO_ANSWER; // the owner, 2026-12-05: its question, or a tool's, ran out of time
   for (const call of out.calls) if (!call.asked) codeUsed(call.name);
@@ -2871,12 +2921,13 @@ function shapeAnswered(fit) {
 async function shapeDid(text, byVoice) {
   const sh = shapesFor();
   if (!sh?.list.length) return false;
-  let out = null, late = false, lastRun = null;
+  let out = null, late = false, lastRun = null, putRight = false;
   try {
     const { run, items, hours, blocked, hasDue } = codeRunner(text, { onRun: (r) => { lastRun = r; } });
-    const confirm = async ({ question }) => { try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = late || !!e.timedOut; return null; } throw e; } };
+    const confirm = async ({ tool, args, question }) => { try { return (await askChange({ tool, args, said: text }, { placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = late || !!e.timedOut; putRight = putRight || !!e.corrected; return null; } throw e; } };
     out = await shapeRequest({ said: text, run, shapes: sh, now: Date.now(), hours, items, persona: personaName(), blocked, hasDue, confirm });
   } catch (e) { console.error('shape', e?.name ?? 'error'); return false; }
+  if (putRight) return true;
   if (out?.conflict) { logLine('shape_conflict', {}); return false; }
   if (!out) return false;
   reqSeq++;
@@ -3269,8 +3320,8 @@ const localRoute = createLocalRoute({
   blocks: () => cal.blocks(),
   listProblem, // BROKEN M75
   readDaily: async () => { const s = settingsNow(); return dailyText(path.join(s.vault, daily.today().rel), s.limits.noteMaxChars); },
-  confirm: async ({ question }) => {
-    try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
+  confirm: async ({ tool, args, question }) => {
+    try { return (await askChange({ tool, args, said: routeSaid }, { placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
   },
   choose: ({ n }) => askBare(n, () => { localLate = true; }),
   noteThere: (t, o) => notes.there(t, o), // BROKEN M17
@@ -3306,8 +3357,8 @@ const veniceRoute = createVeniceRoute({
   blocks: () => cal.blocks(),
   listProblem, // BROKEN M75
   readDaily: async () => { const s = settingsNow(); return dailyText(path.join(s.vault, daily.today().rel), s.limits.noteMaxChars); },
-  confirm: async ({ question }) => {
-    try { return (await answers.ask({ placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
+  confirm: async ({ tool, args, question }) => {
+    try { return (await askChange({ tool, args, said: routeSaid }, { placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
   },
   choose: ({ n }) => askBare(n, () => { localLate = true; }),
   noteThere: (t, o) => notes.there(t, o), // BROKEN M17
@@ -3402,8 +3453,9 @@ function replyListen(asks, reply, played, route) {
  *  'private'. Nothing here sends anything to the provider. */
 let localLast = null;
 let localLate = false; // the owner, 2026-12-05: a question in this local request ran out of time
+let routeSaid = ''; // his words in the local or Venice request being made, for a change it shows (askChange)
 async function localPrompt(text, byVoice, why, priv, note = null, namedOne = null) { // namedOne: the one to-do code resolved (the owner, 2026-12-10, answer b) // note: code's line naming the to-do it resolved (the follow-ups' review, item 1)
-  localLast = null; brokeDuring = null; localLate = false;
+  localLast = null; brokeDuring = null; localLate = false; routeSaid = text;
   let learnedLocal = null; // round 3, item 6: the shape this request's change teaches, offered after it
   busy = true; quiet = false; reqSeq++; flow.activity(); menu();
   controller = new AbortController();
@@ -3464,7 +3516,7 @@ async function localPrompt(text, byVoice, why, priv, note = null, namedOne = nul
  *  (the network), the local model answers when local.whenOffline is on, as it does for Claude. */
 let veniceLast = null;
 async function venicePrompt(text, byVoice, id, kind = 'request', note = null, namedOne = null) { // note, namedOne: as localPrompt's (namedOne only for its fallback to the local route)
-  veniceLast = null; brokeDuring = null; localLate = false;
+  veniceLast = null; brokeDuring = null; localLate = false; routeSaid = text;
   let learned = null, network = false;
   if (pickedPrivate(text)) { pickedOnly(text); logLine('private_unsent', { why: 'pick', route: 'venice' }); aloud('That to-do is private, so it isn\'t sent to Venice. Nothing was changed.', 'concerned'); flow.settle(); return; }
   busy = true; quiet = false; reqSeq++; flow.activity(); menu();
@@ -3811,7 +3863,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
   const mk = agentMasker?.active ? agentMasker : null; // Local-only build (feature 34): masking
   if (ownAsk && mk && agentRoute === 'api' && isWebAsk(text)) { logLine('web_off', {}); aloud(WEB_OFF, 'concerned'); flow.settle(); return; } // web search is off while the list has words
   busy = true; quiet = false; reqSeq++; autoTurn = null;
-  askNow = { text, byVoice, own: ownAsk && !briefing && kind === 'request', image: !!image, note: !!note, answer: nextAnswer, called: [], ran: null }; nextAnswer = false; // the owner's second queue, item 5 (39a)
+  askNow = { text, n: askedN, byVoice, own: ownAsk && !briefing && kind === 'request', image: !!image, note: !!note, answer: nextAnswer, called: [], ran: null }; nextAnswer = false; // the owner's second queue, item 5 (39a)
   flow.activity(); // Local-only build (feature 22): the exchange's quiet time starts again after this reply
   let replyDone = null; // resolves when the overlay reports that this reply has finished playing
   if (!text.startsWith('(')) activity.asked(text);
@@ -3971,11 +4023,11 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     doneWriting();
     heldBack();
     { const t = echo.flush(); claims.push(t); lastReply += t; }
-    claims.end(); claimGateNow = null;
-    if (claims.readingWanted() && !controller.signal.aborted) await readingAfterClaim(text, (line) => { reply.push(`${claims.spoke() ? ' ' : ''}${line}`); lastReply = line; });
+    if (!askNow?.corrected) claims.end(); claimGateNow = null; // corrected: "No, I meant …" took the place of its question, and nothing is said of it
+    if (claims.readingWanted() && !controller.signal.aborted && !askNow?.corrected) await readingAfterClaim(text, (line) => { reply.push(`${claims.spoke() ? ' ' : ''}${line}`); lastReply = line; });
     // The owner's second queue, item 4 (onecall.mjs): the request ended after a tool with a fixed-shape result; its line,
     // worded by code, is the reply ('' when the tool said it already). Not after a stall.
-    const ended = stalled ? null : refusedOut ?? oneCall.line(), cut = controller.signal.aborted && ended === null;
+    const ended = stalled || askNow?.corrected ? null : refusedOut ?? oneCall.line(), cut = controller.signal.aborted && ended === null;
     if (ended) { const line = sir(ended); reply.finish(); reply.emit({ type: 'text', text: `${lastReply.trim() ? '\n\n' : ''}${line}` }); lastReply = line; }
     if (ended !== null) { const e = oneCall.ended(); lastEnded = e ? { ...e, line: ended ? sir(ended) : '', program: agentRoute !== 'api', session: session?.id } : null; } // the owner, 2026-12-02
     if (mk) { const left = mk.leftovers(lastReply); if (left) logLine('mask_leftover', { count: left }); } // feature 34: shaped like a stand-in, matched none
@@ -4051,6 +4103,7 @@ async function promptRun(text, image, note, byVoice, briefing, kind) {
     if (!lastInput && session) lastInput = { session: session.id, tokens: approxTokens(session.messages) + Math.round(system().length / 3.6), measured: false };
     menu();
     if (askNow?.shape && oneChangeOf(askNow.called) === askNow.shape.tool) { const done = askNow; setImmediate(() => offerShape(done)); } // round 3, item 6: the shape his change taught
+    if (askNow?.own && lastReply) keepTalk(askNow.n, text, lastReply);
     { const then = afterRun, done = askNow; afterRun = null; askNow = null; if (then || done?.ran) setImmediate(() => { then?.(); offerWording(done); }); } // the owner's second queue, item 5 (39a)
   }
 }

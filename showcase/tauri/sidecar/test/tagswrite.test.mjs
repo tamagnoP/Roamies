@@ -231,10 +231,35 @@ await assert.rejects(() => change({ todo: 'Budget review' }), /Say which/);
   assert.equal(mine, 'Tagged "Clinic forms" as Finance. It had no tags.');
 }
 
+// ---- "undo" (the owner, 2026-12-30): what his last request changed goes back, that tag or that project alone, by a write to that task
+{
+  const kept = async (args) => { const recs = []; const out = line(await tool('change_task').execute(args, { seePrivate: true, onWas: (r) => recs.push(r) })); return { out, recs }; };
+  const t = [...app.tasks.values()].find((x) => x.title === 'Grant report draft'), sorted = () => !!cal.state().links[Object.keys(cal.state().links).find((k) => cal.state().links[k].task === t.id)].sorted;
+  t.tagIds = ['FIELDWORK', 'FINANCE']; t.projectId = 'INBOX_PROJECT'; const was0 = sorted();
+  // put on: off again, and every tag he put on since stays
+  let r = await kept({ todo: 'Grant report draft', tag: 'Urgent' }); assert.equal(r.recs.length, 1); assert.deepEqual(r.recs[0].tag, { id: 'EM_URGENT', title: 'Urgent', off: false, at: 2 });
+  t.tagIds = [...t.tagIds, 'EM_IMPORTANT']; assert.equal(await cal.putBack(r.recs[0]), true); assert.deepEqual(t.tagIds, ['FIELDWORK', 'FINANCE', 'EM_IMPORTANT']);
+  t.tagIds = ['FIELDWORK', 'FINANCE']; await cal.sync('tool');
+  // taken off: back where it was among the others, and the matrix as it was
+  r = await kept({ todo: 'Grant report draft', tag: 'Fieldwork', off: true }); assert.deepEqual(t.tagIds, ['FINANCE']); assert.equal(await cal.putBack(r.recs[0]), true); assert.deepEqual(t.tagIds, ['FIELDWORK', 'FINANCE']);
+  // changed since, or gone: left as it is
+  r = await kept({ todo: 'Grant report draft', tag: 'Important' }); t.tagIds = ['FIELDWORK']; const n = app.log.filter((x) => x.method === 'PATCH').length; assert.equal(await cal.putBack(r.recs[0]), false); assert.equal(app.log.filter((x) => x.method === 'PATCH').length, n, 'nothing written');
+  t.tagIds = ['FIELDWORK', 'FINANCE']; await cal.sync('tool');
+  // the project: the one it was in, the inbox too; never one that is gone
+  r = await kept({ todo: 'Grant report draft', project: 'Thesis' }); assert.deepEqual(r.recs[0].project, { from: 'INBOX_PROJECT', to: 'thesis', title: '' }); assert.equal(await cal.putBack(r.recs[0]), true); assert.equal(t.projectId, 'INBOX_PROJECT');
+  await change({ todo: 'Grant report draft', project: 'Thesis' }); r = await kept({ todo: 'Grant report draft', project: 'Reading' }); assert.equal(r.recs[0].project.title, 'Thesis');
+  const thesis = app.projects.find((x) => x.id === 'thesis'); thesis.isArchived = true; assert.equal(await cal.putBack(r.recs[0]), false); assert.equal(t.projectId, 'reading'); delete thesis.isArchived; assert.equal(await cal.putBack(r.recs[0]), true); assert.equal(t.projectId, 'thesis'); assert.equal(await cal.putBack(r.recs[0]), false, 'not twice');
+  // nothing changed: nothing noted
+  assert.equal((await kept({ todo: 'Grant report draft', project: 'Thesis' })).recs.length, 0); assert.equal((await kept({ todo: 'Grant report draft', tag: 'Finance' })).recs.length, 0);
+  // urgent and important, set without a tag named: as they were, whether it had a place in the matrix too
+  add('Loft'); await cal.sync('tool'); const id = list.at(-1).id, link = () => cal.state().links[id];
+  assert.equal(!!link().sorted, false); await tool('set_priority').execute({ todo: id, urgent: true }, {}); assert.equal(link().sorted, true); await cal.setFlags(id, { urgent: false, important: false, sorted: false }); await cal.sync('tool'); assert.deepEqual([link().local.urgent, !!link().sorted, tagsOf('Loft')], [false, false, []]);
+}
+
 // ---- 7. over the whole run
 assert.equal(app.log.some((r) => r.method === 'DELETE'), false, 'never a DELETE');
 assert.equal(app.log.some((r) => r.method !== 'GET' && /^\/(?:tags|projects)/.test(r.path)), false, 'never a write to the tags or the projects themselves');
-assert.deepEqual([...new Set(app.log.map((r) => `${r.method} ${r.path.replace(/^\/tasks\/.+/, '/tasks/:id')}`))].sort(), ['GET /health', 'GET /projects', 'GET /tags', 'GET /tasks', 'PATCH /tasks/:id', 'POST /tasks'].sort());
+assert.deepEqual([...new Set(app.log.map((r) => `${r.method} ${r.path.replace(/^\/tasks\/.+/, '/tasks/:id')}`))].sort(), ['GET /health', 'GET /projects', 'GET /tags', 'GET /tasks', 'GET /tasks/:id', 'PATCH /tasks/:id', 'POST /tasks'].sort());
 
 server.close();
 console.log('tags and projects written by code (E6b): passed');

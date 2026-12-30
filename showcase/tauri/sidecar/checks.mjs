@@ -101,7 +101,7 @@ function withoutTitle(said, title) {
 }
 // BROKEN M61: a part of the day said after its day ("Monday morning from nine to eleven") says which hours they are. Read so when the
 // hours he said fall in it (a morning from five); when they don't, or he said none, it stays a word code can't place.
-const DAY_PARTS = { morning: ['in the morning', 300, 720], afternoon: ['in the afternoon', 720, 1080], evening: ['in the evening', 1020, 1440], night: ['at night', 1080, 1500] };
+const DAY_PARTS = { morning: ['in the morning', 300, 720], afternoon: ['in the afternoon', 720, 1080], evening: ['in the evening', 1020, 1440], night: ['at night', 1080, 1800] };
 function dayPartRead(w, out, used, o) {
   const days = out.filter((x) => x.kind === 'day'), clocks = out.filter((x) => x.kind === 'clock'), i = days[0]?.end, part = DAY_PARTS[w[i]];
   if (days.length !== 1 || !part || used.has(i) || !clocks.length || out.some((x) => x.kind === 'rel')) return;

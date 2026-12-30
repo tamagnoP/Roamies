@@ -95,5 +95,5 @@ assert.equal(v('Which day?'), 'Which day would you like?');
 const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
 assert.match(side, /question: \(q\) => flow\.question\(\{ \.\.\.q, brief: spokenForm\(q\.brief\) \}\)/, 'every question of the bubble is said through its spoken form, both routes');
 assert.match(side, /const spokenForm = \(brief\) => \{ const max = limitsFor\(HOME\)\.spokenQuestionChars, b = String\(brief \?\? ''\), v = variant\(b\); return \(v\.length <= max \? v : b\)\.slice\(0, max\); \};/, 'code\'s own when the spoken form would be too long');
-assert.match(side, /\}\) \?\? question;\n\s*try \{ yes = \(await answers\.ask\(\{ placeholder: question, spoken,/, 'Claude\'s route: Claude\'s sentence first; the bubble code\'s');
+assert.match(side, /\}\) \?\? question;\n\s*try \{ yes = \(await askChange\(\{ tool: t\.name, args: p\.args, said: askNow\?\.text \}, \{ placeholder: question, spoken,/, 'Claude\'s route: Claude\'s sentence first; the bubble code\'s');
 console.log('code\'s questions in a few ways (round 3, item 2, part 9): passed');

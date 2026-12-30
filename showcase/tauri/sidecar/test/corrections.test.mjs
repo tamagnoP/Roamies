@@ -1,7 +1,7 @@
 // A correction put right, nothing kept (docs/reports/mini/memory-plan.md, step 2.1): what is read as one, and what isn't. In the real
 // sidecar: corrections-run.test.mjs. Made-up to-dos only. Run: npm test
 import assert from 'node:assert/strict';
-import { readCorrection, redone, stillLine } from '../corrections.mjs';
+import { goesBack, readCorrection, redone, stillLine } from '../corrections.mjs';
 
 const items = [{ id: 'b', title: 'Budget review' }, { id: 'g', title: 'Grant report draft' }, { id: 'l', title: 'Lab report' }, { id: 'v', title: 'Visa form' }];
 const moved = { tool: 'move_block', id: 'b', title: 'Budget review', said: 'Move the report to Friday at 10.', args: { todo: 'b', date: 'friday', start: '10:00' }, done: true };
@@ -32,4 +32,7 @@ assert.equal(stillLine(moved, now, when), '"Budget review" is still on the calen
 assert.equal(stillLine({ ...moved, done: false }, now, when), '', 'it was only shown');
 assert.equal(stillLine({ ...moved, tool: 'update_commitment' }, { ...now, status: 'done' }, when), '"Budget review" is still done.'); assert.equal(stillLine({ ...moved, tool: 'update_commitment' }, now, when), '"Budget review" is still due Friday 27 November, 10:00.');
 assert.equal(stillLine({ ...moved, tool: 'unschedule_block' }, { ...now, start: null }, when), '"Budget review" is still off the calendar.'); assert.match(stillLine(moved, { ...now, private: true }, when), /^The other one is still/);
+assert.equal(stillLine({ ...moved, tool: 'set_priority', args: { todo: 'b', urgent: true } }, now, when), '"Budget review" is still marked urgent.');
+// ---- guarantee 1: a task's tags are put back only when he says "undo" (his words of 2026-12-30), so not by a correction
+assert.deepEqual([{ back: { due: 1 } }, { back: { start: null, minutes: null } }, { back: { status: 'open' } }, { back: { urgent: false, sorted: false } }, { back: { important: true } }, { back: { due: 1, urgent: false } }, { back: {}, task: { tag: {} } }].map(goesBack), [true, true, true, false, false, false, false]);
 console.log('a correction put right: passed');

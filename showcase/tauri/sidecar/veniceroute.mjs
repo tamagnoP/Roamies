@@ -72,7 +72,7 @@ export function createVeniceRoute({ venice, settings, userName = 'the user', too
     const call = (name) => { const t = tool(name); return t ? { execute: async (a, ctx) => hideResult(await paused(() => t.execute(a, { ...ctx, signal, local: true, heard: said, turn, count }))) } : null; };
     // BROKEN M22: the calendar's line for him (onSay), never its text for the model ("…, and on the to-do list as c12").
     const blockLine = (name) => async (a) => { let said = ''; const text = hide(String(await paused(() => tool(name).execute(a, { signal, onSay: (l) => { said = String(l ?? ''); } })) ?? '')); return { text, say: said ? hide(said) : heardText(text) || plain(text) }; };
-    const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => hide(await readDaily()), now, said: () => said, planOf, dueOf, blockOf: async (id) => b?.[id] ?? null, owner: [s.persona?.name ?? '', userName], choose: choose ? (q) => paused(() => choose(q)) : null, noteThere, hidden: (t) => !matchTitle(t, all.filter((x) => x.private)).none });
+    const run = createLiteRunner({ tool: call, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => hide(await readDaily()), now, said: () => said, before: () => history, planOf, dueOf, blockOf: async (id) => b?.[id] ?? null, owner: [s.persona?.name ?? '', userName], choose: choose ? (q) => paused(() => choose(q)) : null, noteThere, hidden: (t) => !matchTitle(t, all.filter((x) => x.private)).none });
     const hours = { dayStart: s.calendar.dayStart, dayEnd: s.calendar.dayEnd };
     const t0 = now();
     let out;

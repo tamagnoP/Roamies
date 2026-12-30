@@ -87,7 +87,7 @@ assert.ok(ASK_FIELD.includes('Ask it as a question, "Shall I book …?" or "…:
 {
   const side = fs.readFileSync(new URL('../sidekick.mjs', import.meta.url), 'utf8');
   assert.match(side, /const \{ ask: modelAsk, \.\.\.args \} = args0 \?\? \{\};/, 'the field is taken off before anything runs');
-  assert.match(side, /try \{ yes = \(await answers\.ask\(\{ placeholder: question, spoken, choices: \['Yes', 'No'\], limit: true \}/, 'the bubble: code\'s question; said: the model\'s when it passed');
+  assert.match(side, /try \{ yes = \(await askChange\(\{ tool: t\.name, args: p\.args, said: askNow\?\.text \}, \{ placeholder: question, spoken, choices: \['Yes', 'No'\], limit: true \}/, 'the bubble: code\'s question; said: the model\'s when it passed');
   assert.match(side, /logLine\('question_worded', \{ tool, by: w\.ok \? 'model' : 'code', why: w\.ok \? null : w\.why \}\);/, 'logged without the words');
   assert.match(side, /const sentTools = wordQuestionTools\(/, 'the field only in what is sent to Claude');
   const lite = fs.readFileSync(new URL('../lite.mjs', import.meta.url), 'utf8');
