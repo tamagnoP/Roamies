@@ -37,7 +37,7 @@ These are the reasons the fork exists. A change that weakens one needs the owner
    and no app is named. What a sync has to say goes to a bubble, never into a tool's result. From a task in the app only title, done,
    start, length, deadline, its tags and the project it is in are read (and whether it repeats); only linked tasks are
    written to, only those fields, and a task's tags and its project are written only for a task the owner names in a
-   request he typed or spoke, or to put back, when he says "undo", what his last request changed, keeping every tag he did not ask about, and only with a tag or a project that is already
+   request he typed or spoke, or to put back, when he says "undo" or corrects it ("No, I meant …"), what his last request changed, keeping every tag he did not ask about, and only with a tag or a project that is already
    in the app: it creates neither; no task, tag or project is ever deleted. (His yes of 2026-12-17, round 4, E6b:
    [docs/reports/round-4/E6b-wording.md](docs/reports/round-4/E6b-wording.md).) One more field, for a task Ladoa made only (the owner,
    2026-11-29): its day (`dueDay`), read from the app's answer when Ladoa makes the task and from the task when its

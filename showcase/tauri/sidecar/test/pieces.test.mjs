@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { SPOKEN, TYPED } from '../order.mjs';
 import fs from 'node:fs';
-import { NEVER_MIND, PRIVATE_LABEL, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from '../pieces.mjs';
+import { NEVER_MIND, PRIVATE_LABEL, blockOrDeadline, lengthPiece, missingPiece, whichAnswer, whichLabels, whichToDo } from '../pieces.mjs';
 import { SETS } from '../bench/local/sets.mjs';
 
 const NOW = new Date(2026, 10, 25, 14, 5).getTime(), at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
@@ -143,4 +143,14 @@ assert.ok(!/logLine\('piece_[a-z]+', \{[^}]*(?:text|filled|question)/.test(side)
   assert.equal(C('Change the thesis chapter 2 to Friday.', { blocked: () => false, hasDue: () => false }), null, 'neither: the model\'s');
 }
 
+// BROKEN M86: "don't let me forget to" with no time: asked as for "remind me"
+{ const m = ask('Don\'t let me forget to call the plumber.'); assert.deepEqual([m.action, m.piece, m.question], ['remind', 'when', 'When should I remind you?']); assert.equal(m.fill(m.parse('5 pm')), 'Don\'t let me forget to call the plumber at 5 pm.'); }
+// BROKEN M85: how long a new block is, asked with the same buttons, for a move of a to-do that has none
+{
+  const q = lengthPiece('14:00');
+  assert.equal(q.question, 'That has no block yet. For how long?'); assert.deepEqual(q.choices, ['30 minutes', '1 hour', '2 hours', NEVER_MIND]); assert.equal(q.clicks.length, 4);
+  for (const [t, m] of [['an hour', 60], ['1 hour', 60], ['the first', 30], ['for 45 minutes', 45], ['um, two hours please', 120], ['until 3', 60], ['half an hour', 30]]) assert.equal(q.minutes(q.parse(t)), m, t);
+  assert.deepEqual(q.parse('never mind'), { kind: 'none' }); assert.equal(q.minutes({ kind: 'none' }), null); assert.equal(q.minutes(null), null); assert.equal(q.minutes({ kind: 'pick', row: 1 }), 60);
+  for (const t of ['yes', 'the plumber', '', 'tomorrow', 'No, I meant the grant report draft.']) assert.equal(q.parse(t), null, t);
+}
 console.log('missing pieces tests: passed');

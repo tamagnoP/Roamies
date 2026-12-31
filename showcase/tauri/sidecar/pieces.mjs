@@ -21,7 +21,7 @@
 //     deadline.
 //   - What is said counts only when it is a button's label, "the first" to "the third", "never mind", or a piece that
 //     completes his sentence by checks.mjs's own reading (placeTimes); anything else leaves the question open.
-import { dayFrom } from './calendar.mjs';
+import { dayFrom, minutesBetween } from './calendar.mjs';
 import { nearTitles } from './hearing.mjs';
 import { BLOCK_OR_DEADLINE, QUESTIONS, decideAction, nameAside, normal, placeTimes, readPlaces, readTimes } from './checks.mjs';
 import { hm, WEEKDAYS } from './when.mjs';
@@ -65,24 +65,37 @@ export function missingPiece(said, { items = [], now = Date.now(), dayStart = 54
   const complete = (fill) => { const s = `${base(said)} ${fill}${d?.stated ? ' now' : ''}`; return placeTimes(action, s, { ...hours, title }).places ? `${s}.` : null; };
   const kept = offers.filter(([, fill]) => complete(fill)).slice(0, 3);
   const choices = [...kept.map(([label]) => label), NEVER_MIND];
-  const parse = (text) => {
-    const said2 = cleanAnswer(text), p2 = said2.toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();
-    if (!p2) return null;
-    if (NONE_WORDS.test(p2)) return { kind: 'none' };
-    const ord = /^(?:the )?(first|second|third|1st|2nd|3rd)(?: one)?$/.exec(p2);
-    if (ord) return ORDINALS[ord[1]] < kept.length ? { kind: 'pick', row: ORDINALS[ord[1]] } : null;
-    const row = kept.findIndex(([label]) => label.toLowerCase().replace(/[^a-z0-9:]+/g, ' ').trim() === p2);
-    if (row >= 0) return { kind: 'pick', row };
-    const leads = /^(?:at|in|on|by|for|from|today|tomorrow|tonight|next)\b/i.test(said2) ? [''] : [...(BEFORE[piece] ?? []), ''];
-    for (const lead of leads) if (complete(`${lead}${said2}`)) return { kind: 'said', fill: `${lead}${said2}` };
-    return null;
-  };
+  const parse = pieceParser(piece, kept, complete);
   const fill = (a) => (a?.kind === 'pick' && kept[a.row] ? complete(kept[a.row][1]) : a?.kind === 'said' ? complete(a.fill) : null);
   return {
     action, piece, question: QUESTIONS[piece], choices,
     clicks: [...kept.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }],
     hint: kept.length ? `"the first", ${piece === 'length' ? 'a length' : piece === 'day' || piece === 'due' ? 'a day' : 'a time'}, or "never mind"` : `${piece === 'length' ? 'a length' : piece === 'day' || piece === 'due' ? 'a day' : 'a time'}, or "never mind"`,
     parse, fill,
+  };
+}
+
+/** His answer to a question for a piece: a button's label, "the first", "never mind", or words that complete his sentence. */
+const pieceParser = (piece, kept, complete) => (text) => {
+  const said2 = cleanAnswer(text), p2 = said2.toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();
+  if (!p2) return null;
+  if (NONE_WORDS.test(p2)) return { kind: 'none' };
+  const ord = /^(?:the )?(first|second|third|1st|2nd|3rd)(?: one)?$/.exec(p2);
+  if (ord) return ORDINALS[ord[1]] < kept.length ? { kind: 'pick', row: ORDINALS[ord[1]] } : null;
+  const row = kept.findIndex(([label]) => label.toLowerCase().replace(/[^a-z0-9:]+/g, ' ').trim() === p2);
+  if (row >= 0) return { kind: 'pick', row };
+  const leads = /^(?:at|in|on|by|for|from|today|tomorrow|tonight|next)\b/i.test(said2) ? [''] : [...(BEFORE[piece] ?? []), ''];
+  for (const lead of leads) if (complete(`${lead}${said2}`)) return { kind: 'said', fill: `${lead}${said2}` };
+  return null;
+};
+/** BROKEN M85 (the owner, 2026-12-31): a block moved that isn't there is a new one; how long it is, when neither his words nor the to-do says:
+ *  the same buttons as for a booking. start: HH:MM, for "until 11". minutes(answer) → the length, or null. */
+export function lengthPiece(start) {
+  const said = (fill) => { const p = placeTimes('book', `tomorrow at ${start} ${fill}`).places; try { return p ? p.minutes ?? minutesBetween(p.start, p.end) : null; } catch { return null; } };
+  return {
+    question: `That has no block yet. ${QUESTIONS.length}`, choices: [...LENGTHS.map(([label]) => label), NEVER_MIND], clicks: [...LENGTHS.map((_, row) => ({ kind: 'pick', row })), { kind: 'none' }],
+    hint: '"the first", a length, or "never mind"', parse: pieceParser('length', LENGTHS, said),
+    minutes: (a) => (a?.kind === 'pick' ? said(LENGTHS[a.row][1]) : a?.kind === 'said' ? said(a.fill) : null),
   };
 }
 

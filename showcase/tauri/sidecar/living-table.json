@@ -1455,6 +1455,23 @@
       "added": "2026-12-26"
     },
     {
+      "id": "remind.forget",
+      "says": "don't let me forget to <text> <when>",
+      "reader": "reminder",
+      "frames": ["remind.3"],
+      "leads": {"kind": "tool", "tool": "remember_commitment", "shown": "no"},
+      "routes": ["local", "venice", "claude"],
+      "examples": ["Don't let me forget to call Anna at 5.", "Do not let me forget to water the plants tomorrow at 9."],
+      "traps": [
+        {"said": "Please don't let me forget Anna at 5.", "kind": "same words", "instead": "model"},
+        {"said": "Don't let her forget to call Anna at 5.", "kind": "negation", "instead": "model"},
+        {"said": "Did you let me forget to call Anna at 5?", "kind": "question", "instead": "model"},
+        {"said": "You let me forget to call Anna at 5.", "kind": "remark", "instead": "model"}
+      ],
+      "from": "BROKEN M86",
+      "added": "2026-12-31"
+    },
+    {
       "id": "todo.new",
       "says": "to-do: <text> / add a to-do to <text>",
       "reader": "todo",

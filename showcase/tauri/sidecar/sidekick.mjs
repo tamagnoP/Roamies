@@ -113,7 +113,7 @@ import { directFetch, localAddress } from './local.mjs'; // Local-only build: Mi
 import { z } from 'zod';
 import { createClaimGate } from './claims.mjs'; // the owner, 2026-11-28 21:26: claims nothing backed are replaced
 import { doneAsk, doneLine, isWhichNone, nearQuestion, sameTitle, whichChoices, whichIt, whichQuestion } from './donewords.mjs'; // the owner, 2026-11-28 21:26: the done words, by code on both routes
-import { WHICH_QUESTION, blockOrDeadline, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
+import { WHICH_QUESTION, blockOrDeadline, lengthPiece, missingPiece, whichAnswer, whichLabels, whichToDo } from './pieces.mjs'; // round 2, item 5: code asks for a missing piece, on both routes; item 6: which to-do
 import { CHANGING } from './forbids.mjs'; // BROKEN M80
 import { stoppedLine, whyStopped } from './remarks.mjs'; // the owner, 2026-12-30: somebody else's giving up, a remark and a note
 import { isVaultAsk } from './vaultmap.mjs'; // the memory plan, step 1.3
@@ -1367,6 +1367,7 @@ tools.splice(0, tools.length, ...tools.map((t) => (!MODEL_CHANGES.has(t.name) ? 
   // The owner, 2026-12-23 (item 5): a new to-do Claude makes with a name already on the list: code offers the existing
   // one (its due date, shown for a yes), never a second; with no day, he is told it is there and nothing is saved.
   if (t.name === 'remember_commitment') { const same = existingTodo(p.args?.text, p.args?.kind); if (same) return existingRun(same, p.args, ctx, rest); }
+  if (t.name === 'move_block' && openCommitments().some((c) => c.id === p.args?.todo && !c.private) && tryv(() => !cal.blocks()[p.args.todo], false)) return newBlockRun(p, args, modelAsk, ctx, rest); // BROKEN M85
   const known = (v) => (typeof v === 'string' && titleOf(v) != null ? v : 'unknown'); // an id the model gave that is no to-do's may be words
   const logged = Object.fromEntries(Object.entries(shown(p.args)).filter(([k]) => [...(TIME_FIELDS[t.name] ?? []), 'id', 'todo', 'kind', 'status'].includes(k)).map(([k, v]) => [k, k === 'id' || k === 'todo' ? known(v) : v]));
   // A change Claude chose is shown first for a yes, as on the local route: code's question from the call as it would
@@ -1411,6 +1412,25 @@ async function readingAfterClaim(said, emit) {
   if (!yes) { emit(late ? NO_ANSWER : NOT_SAVED); return; }
   try { await tools.find((x) => x.name === r.tool).execute(args, { signal: controller?.signal }); } catch { emit(`That didn't work. ${NOT_SAVED}`); return; }
   emit(r.tool === 'update_commitment' ? updateLine({ title, ms: r.due.ms, dayOnly: !!r.due.dayOnly, now: Date.now() }) : reminderLine({ text: args.text, kind: 'commitment', ms: r.due?.ms ?? null, dayOnly: !!r.due?.dayOnly, now: Date.now() }));
+}
+/** BROKEN M85 (the owner, 2026-12-31), as on the local route (lite.mjs): a move Claude chose for a to-do with no block is a new block, always shown for a
+ *  yes. With no day or no time for it, Claude is told at once that there is none. p: the call with code's times; given: as Claude made it. */
+async function newBlockRun(p, given, modelAsk, ctx, rest) {
+  const tool = 'schedule_block', id = p.args.todo, title = titleOf(id), signal = controller?.signal;
+  if (!(p.args.date && p.args.start)) throw new Error(`"${title}" has no block to move. schedule_block places one.`);
+  let args = p.args, yes = null, late = false;
+  const corrected = () => { if (askNow) askNow.corrected = true; };
+  const minutes = args.end || args.minutes != null ? null : lengthKnown(id) ?? await askLength({ start: args.start, tool, args }, askNow?.text, { late: () => { late = true; }, corrected, signal });
+  if (minutes) args = { ...args, minutes };
+  if (args.end || args.minutes != null) {
+    blockMinutes(args.minutes);
+    const question = changeQuestion({ tool, args, title, now: Date.now() });
+    try { yes = (await askChange({ tool, args, said: askNow?.text }, { placeholder: question, spoken: wordedSpoken({ tool, ask: modelAsk, given, args, bubble: question, title }) ?? question, choices: ['Yes', 'No'], limit: true }, signal)) === 'yes'; } catch (e) { if (e?.name !== 'Unanswered') throw e; late = !!e.timedOut; if (e.corrected) corrected(); }
+  }
+  keepChange(tool, args, askNow?.text, yes === true);
+  logLine('model_change', { tool, how: yes ? 'run' : yes === false ? 'declined' : late ? 'timedOut' : 'unanswered', noBlock: true, placed: p.placed, kept: p.kept, args });
+  if (yes !== true) return late ? NO_ANSWER_RESULT : NOT_SAVED_RESULT;
+  return beneath.get(tool).execute(args, ctx, ...rest);
 }
 /** Item 5: the one open to-do (never a private one) named as these words, for a new to-do (not a reminder), or null. */
 function existingTodo(text, kind) {
@@ -1572,6 +1592,17 @@ async function askBare(n, late = () => {}, signal = undefined) {
   logLine('bare_number', { answer: a?.kind ?? 'none' });
   return a?.kind ?? null;
 }
+/** BROKEN M85 (the owner, 2026-12-31): how long a new block is, for a move of a to-do that has none, asked with buttons on every route. "No, I meant …"
+ *  puts it right as at the question for a yes. → minutes, or null (never mind, no answer); late(): its time ran out; corrected(): put right. */
+async function askLength({ start, tool, args }, said, { late = () => {}, corrected = () => {}, signal = undefined } = {}) {
+  const q = lengthPiece(start);
+  let a = null;
+  try { a = await askChange({ tool, args, said }, { placeholder: q.question, spoken: q.question, choices: q.choices, clicks: q.clicks, hint: q.hint, parse: q.parse, limit: true }, signal); } catch (e) { if (e?.name !== 'Unanswered') throw e; if (e.timedOut) late(); if (e.corrected) corrected(); }
+  logLine('block_length', { by: a?.kind ?? 'nobody' });
+  return q.minutes(a);
+}
+/** The length a to-do has in the calendar, with a block or without; null when none is known. */
+const lengthKnown = (id) => tryv(() => cal.state().links?.[id]?.local?.minutes, null) || null;
 /** The owner, 2026-12-05: the title as stored, for words that are one open to-do's title (another case, "the"
  *  aside: donewords.mjs's sameTitle); null when none or several are. */
 const storedTitle = (v) => { if (typeof v !== 'string' || !v.trim()) return null; const hits = tryv(() => openCommitments(), []).filter((c) => !c.private && sameTitle(v, c.text)); return hits.length === 1 ? hits[0].text : null; }; // never a private one: Claude's route doesn't see them
@@ -2701,7 +2732,7 @@ function codeRunner(text, { onRun = () => {}, items: given = null, choose = null
   const real = (name) => { const t = tools.find((x) => x.name === name); return t ? { execute: (a, ctx) => { onRun({ name, args: a }); return t.execute(a, { ...ctx, seePrivate: true, heard: text }); } } : null; };
   // BROKEN M59: the calendar's line for him (onSay), as on the local and Venice routes, never its text for the model ("…, and on the to-do list as c12")
   const blockLine = (name) => async (a) => { let said = ''; const r = String(await real(name).execute(a, { onSay: (l) => { said = String(l ?? ''); } }) ?? ''); return { text: r, say: said || r.replace(/\s*\[[A-Za-z0-9_-]{2,}\]/g, '').trim() }; };
-  const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf, blockOf: async (id) => b[id] ?? null, choose, owner: [personaName(), userName], noteThere: (t, o) => notes.there(t, { ...o, seePrivate: true }) }); // nothing of it reaches Claude
+  const run = createLiteRunner({ tool: real, blocks: { schedule_block: blockLine('schedule_block'), move_block: blockLine('move_block') }, todos: async () => items, readDaily: async () => '', said: () => text, planOf, dueOf, blockOf: async (id) => b[id] ?? null, lengthOf: async (id) => lengthKnown(id), choose, owner: [personaName(), userName], noteThere: (t, o) => notes.there(t, { ...o, seePrivate: true }) }); // nothing of it reaches Claude
   return { run, items, open, hours: { dayStart: c.dayStart, dayEnd: c.dayEnd }, blocked: (id) => !!b[id], hasDue: (id) => open.some((x) => x.id === id && x.due != null) };
 }
 /** The living table, step 2 (the owner, 2026-12-25, his answer 14): his noes to what an entry of the list showed, counted in
@@ -2775,10 +2806,11 @@ async function correctGo(said, l, r) {
   const call = redone(l, to), a = call.args, due = a.due ? parseDue(a.due) : null;
   const places = { ...(a.date ? { date: a.date } : {}), ...(a.start ? { start: a.start } : {}), ...(a.end ? { end: a.end } : {}), ...(a.minutes ? { minutes: a.minutes } : {}), ...(Number.isFinite(due) ? { due: { ms: due, dayOnly: /^\d{4}-\d{2}-\d{2}$/.test(String(a.due)) } } : {}) };
   const confirm = async ({ tool, args, question }) => { try { return (await askChange({ tool, args, said: l.said }, { placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { late = !!e.timedOut; putRight = !!e.corrected; return null; } throw e; } };
-  const { run } = codeRunner(l.said);
+  let ran = null;
+  const { run } = codeRunner(l.said, { onRun: (r) => { ran = r; }, choose: (q) => (q.length ? askLength(q, l.said, { late: () => { late = true; }, corrected: () => { putRight = true; } }) : null) });
   const res = await run(call.tool, { todo: to.id, ...(a.status ? { status: a.status } : {}), ...(typeof a.urgent === 'boolean' ? { urgent: a.urgent } : {}), ...(typeof a.important === 'boolean' ? { important: a.important } : {}) }, () => ({ places }), undefined, { confirm });
   if (putRight) { if (back) aloud(sir(back), 'happy'); return; } // corrected once more: that one goes on
-  if (res.ok) { undo.other('yes'); noteCodeDid(call.tool, a); } else keepChange(call.tool, a, l.said, false);
+  if (res.ok) { undo.other('yes'); noteCodeDid(ran?.name ?? call.tool, ran?.args ?? a); } else keepChange(res.tool ?? call.tool, res.args ?? a, l.said, false);
   const line = res.ok ? res.say || res.text : res.ask ?? (res.declined ? (late ? NO_ANSWER : NOT_SAVED) : `That didn't work: ${heardText(res.text).replace(/[.\s]+$/, '')}. ${NOT_SAVED}`);
   end(res.ok ? [line, still].filter(Boolean).join(' ') : but(line), res.ok ? 'happy' : 'concerned');
 }
@@ -2833,7 +2865,7 @@ async function codeDid(text, byVoice) {
     const open = openCommitments();
     before = new Set(open.map((x) => x.id));
     const items0 = withPicked(open.map((x) => ({ id: x.id, title: x.text, kind: x.kind ?? 'commitment', ...(x.private ? { private: true } : {}) })), pickedOnly(text));
-    const { run, items, hours, blocked, hasDue } = codeRunner(text, { onRun: (r) => { lastRun = r; }, items: items0, choose: ({ n }) => askBare(n, () => { late = true; }) });
+    const { run, items, hours, blocked, hasDue } = codeRunner(text, { onRun: (r) => { lastRun = r; }, items: items0, choose: (q) => (q.length ? askLength(q, text, { late: () => { late = true; }, corrected: () => { putRight = true; } }) : askBare(q.n, () => { late = true; })) });
     reqSeq++; // "it" after this: the to-do code touched (doneAsked, whichAsked)
     // The owner, 2026-12-04: a to-do named by part of its title is shown first for a yes (the whole title, a private
     // one as "a private to-do"); no answer changes nothing.
@@ -3323,7 +3355,8 @@ const localRoute = createLocalRoute({
   confirm: async ({ tool, args, question }) => {
     try { return (await askChange({ tool, args, said: routeSaid }, { placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
   },
-  choose: ({ n }) => askBare(n, () => { localLate = true; }),
+  choose: (q) => (q.length ? askLength(q, routeSaid, { late: () => { localLate = true; } }) : askBare(q.n, () => { localLate = true; })),
+  lengthOf: lengthKnown, // BROKEN M85
   noteThere: (t, o) => notes.there(t, o), // BROKEN M17
   record: (line) => ledger.record(line),
   log: (kind, data) => logLine(kind, data),
@@ -3360,7 +3393,8 @@ const veniceRoute = createVeniceRoute({
   confirm: async ({ tool, args, question }) => {
     try { return (await askChange({ tool, args, said: routeSaid }, { placeholder: question, spoken: question, choices: ['Yes', 'No'], limit: true })) === 'yes'; } catch (e) { if (e?.name === 'Unanswered') { localLate = localLate || !!e.timedOut; return null; } throw e; }
   },
-  choose: ({ n }) => askBare(n, () => { localLate = true; }),
+  choose: (q) => (q.length ? askLength(q, routeSaid, { late: () => { localLate = true; } }) : askBare(q.n, () => { localLate = true; })),
+  lengthOf: lengthKnown, // BROKEN M85
   noteThere: (t, o) => notes.there(t, o), // BROKEN M17
   record: (line) => ledger.record(line), log: (kind, data) => logLine(kind, data),
   masker: () => maskNow(), hide: (t) => forClaude(t),

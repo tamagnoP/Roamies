@@ -32,6 +32,13 @@ export function changesOf(a, b) {
   }
   return out;
 }
+/** What he hears, from the page's messages: the lines said, then each reply's text. A request's own pieces are joined as they came; two requests' replies are
+ *  two bubbles on the page, so they are kept apart (BROKEN M88). */
+export function heardOf(page) {
+  const replies = [''];
+  for (const m of page) if (m.kind === 'agent') { if (m.e?.type === 'start') replies.push(''); else if (m.e?.type === 'text') replies[replies.length - 1] += m.e.text; }
+  return [...page.filter((m) => m.kind === 'say').map((m) => m.text), ...replies].map((x) => String(x ?? '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+}
 const CHANGE_ASK = /^(?:Book|Move|Mark|Make|Add|Remind you|Save|Take|Tag|Put|Change|Link|Rewrite|Undo|Send to pi|There is already|Block or deadline|Run|Drop)\b/;
 /** r: { s0, s1, s2, s3 (before anything, after the first sentence, after his sentence, after a yes), asks: [text], reply, firstChanged } → { ok, why } */
 export function judgeBlind(t, r) {
@@ -158,7 +165,7 @@ async function runTask(t, { route, port, real, VAULT }) {
     for (const f of walk(vault)) if (!f.startsWith('Daily')) notes[f] = fs.readFileSync(path.join(vault, f), 'utf8');
     return { todos: Object.fromEntries(mem.commitments.map((c) => [c.text, { status: c.status, due: c.due ?? null }])), tasks: Object.fromEntries([...sp.tasks.values()].map((x) => [x.title, { start: x.dueWithTime ?? null, minutes: x.dueWithTime ? Math.round((x.timeEstimate ?? 0) / 60_000) : null, done: !!x.isDone, tags: x.tagIds, project: x.projectId }])), notes };
   };
-  const heard = (from) => { const p = page(from); return [...p.filter((m) => m.kind === 'say').map((m) => m.text), p.filter((m) => m.kind === 'agent' && m.e?.type === 'text').map((m) => m.e.text).join('')].map((x) => String(x ?? '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' '); };
+  const heard = (from) => heardOf(page(from));
   const asksOf = (from) => page(from).filter((m) => m.kind === 'ask' && !m.bar);
   const textOf = (q) => String(q.placeholder ?? q.spoken ?? q.text ?? '');
   let timer = null;

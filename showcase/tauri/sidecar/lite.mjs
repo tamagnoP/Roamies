@@ -99,7 +99,7 @@ export function liteState({ name, now = Date.now(), facts = null }) {
  *  (the request's check); confirm({ tool, args, question }) → true (yes), false (no) or null (no answer), asked
  *  before a change is saved, when given. → { ok, text, say } (say: the line for him, for a tool that changes
  *  something), { ask } (a code-worded line), or { declined: 'no' | 'none', tool, args, question } (shown, not saved). */
-export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', before = () => [], planOf = async () => [], dueOf = async () => null, choose = null, owner = [], hidden = () => false, noteThere = null, blockOf = async (id) => (await planOf('today')).find((b) => b.todo === id) ?? null }) { // before(): the exchanges before this one [{ said, reply }], for an answer to a question about a note (remarks.mjs) // blockOf(id): its block as it is now, on any day ({ minutes }) // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
+export function createLiteRunner({ tool, blocks = {}, todos = async () => [], readDaily, now = () => Date.now(), said = () => '', before = () => [], planOf = async () => [], dueOf = async () => null, choose = null, owner = [], hidden = () => false, noteThere = null, blockOf = async (id) => (await planOf('today')).find((b) => b.todo === id) ?? null, lengthOf = async () => null }) { // lengthOf(id): the length a to-do has in the calendar, with a block or without; choose({ length, start, tool, args }) → minutes (BROKEN M85) // before(): the exchanges before this one [{ said, reply }], for an answer to a question about a note (remarks.mjs) // blockOf(id): its block as it is now, on any day ({ minutes }) // noteThere(title, { near }): notes.mjs there(); // hidden(title): a to-do this route must not see has that name
   const fail = (e) => ({ ok: false, text: String(e?.message ?? e).slice(0, 600) });
   const run = async (name, args, signal) => {
     const t = tool(name);
@@ -205,11 +205,22 @@ export function createLiteRunner({ tool, blocks = {}, todos = async () => [], re
           if (left <= 0) return { ask: `${QUESTIONS.length} ${NOT_SAVED}` };
           pl = { ...pl, minutes: left };
         }
+        // BROKEN M85 (the owner, 2026-12-31): no block there: a new one, always shown for a yes; with no day or no time for it, he hears that there is none
+        const to = name === 'move_block' && !(await blockOf(id)) ? 'schedule_block' : name;
+        if (to !== name) {
+          if (!dry) confirm ??= offer;
+          if (!(pl.date && pl.start) || !(confirm || dry)) return { ask: `${found.private ? 'That to-do' : `"${found.title}"`} has no block to move. ${NOT_SAVED}`, by: 'code' };
+        }
+        if (to === 'schedule_block' && id && !pl.end && pl.minutes == null && !dry) {
+          const args = { todo: id, ...(pl.date ? { date: pl.date } : {}), ...(pl.start ? { start: pl.start } : {}) }, minutes = (await lengthOf(id)) || (choose ? await choose({ length: true, start: pl.start, tool: to, args }) : null);
+          if (!minutes) return choose ? { declined: 'none', tool: to, args, question: QUESTIONS.length } : { ask: `${QUESTIONS.length} ${NOT_SAVED}` };
+          pl = { ...pl, minutes };
+        }
         if (pl.minutes != null) { try { blockMinutes(pl.minutes); } catch (e) { return fail(e); } } // the owner, 2026-12-05: under 5 minutes refused by code, before a yes
         const args = { ...(id ? { todo: id } : { title: String(a.todo ?? '').trim() }), ...(pl.date ? { date: pl.date } : {}), ...(pl.start ? { start: pl.start } : {}), ...(pl.end ? { end: pl.end } : {}), ...(pl.minutes ? { minutes: pl.minutes } : {}) };
-        return commit(name, args, found.none || found.private ? '' : found.title, async () => {
-          if (blocks[name]) { try { const r = await blocks[name](args, signal); return { ok: true, text: String(r?.text ?? ''), say: String(r?.say ?? r?.text ?? '') }; } catch (err) { return fail(err); } }
-          return changed(await run(name, args, signal));
+        return commit(to, args, found.none || found.private ? '' : found.title, async () => {
+          if (blocks[to]) { try { const r = await blocks[to](args, signal); return { ok: true, text: String(r?.text ?? ''), say: String(r?.say ?? r?.text ?? '') }; } catch (err) { return fail(err); } }
+          return changed(await run(to, args, signal));
         }, !!found.private);
       }
       case 'unschedule_block':

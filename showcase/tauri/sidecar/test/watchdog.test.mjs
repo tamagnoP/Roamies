@@ -130,7 +130,7 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
   const s = { ...d, calendar: { ...d.calendar, dayStart: 540, dayEnd: 1080 }, local: { ...d.local, address: fake.address } };
   const logs = [], events = [];
   let wait = 0;
-  const route = createLocalRoute({ settings: () => s, userName: 'Office', tool: (name) => ({ execute: async () => `done ${name} [x1]` }), todos: () => [{ id: 'k3f9', title: 'Budget review', due: null }], blocks: () => ({}),
+  const route = createLocalRoute({ settings: () => s, userName: 'Office', tool: (name) => ({ execute: async () => `done ${name} [x1]` }), todos: () => [{ id: 'k3f9', title: 'Budget review', due: null }], blocks: () => ({ k3f9: { start: Date.now() + 36e5, minutes: 60 } }),
     confirm: async () => { await new Promise((r) => setTimeout(r, wait)); return false; }, log: (kind, data) => logs.push([kind, data]), stallMs: 300 });
   fake.answers.push({ hang: true });
   const t0 = Date.now();
@@ -141,7 +141,7 @@ assert.equal(LOCAL_STALL_LINE, 'The local model stopped answering for two minute
   assert.ok(events.length >= 1, 'the answer starting counts as an event');
   // a question waiting for his answer longer than the limit doesn't count
   wait = 700; fake.answers.push({ calls: [['move_block', { todo: 'Budget review' }]] });
-  const out2 = await route.request('Move the budget review to tomorrow at 10.');
+  const out2 = await route.request('Shift that budget thing to tomorrow at 10.');
   assert.equal(out2.problem, undefined); assert.equal(out2.reply, 'Nothing was changed.');
   // Stop from the menu is still Stop, not the limit
   const ctl = new AbortController(); fake.answers.push({ hang: true }); setTimeout(() => ctl.abort(), 100);
