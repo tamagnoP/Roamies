@@ -41,9 +41,9 @@ export function redone(last, to) {
   const { id: _i, todo: _t, title: _n, ...rest } = last.args ?? {};
   return { tool: last.tool, args: last.tool === 'update_commitment' ? { id: to.id, ...rest } : { todo: to.id, ...rest } };
 }
-/** Whether a correction puts it back. x: what undo.mjs ask() gave of it. A task's tags (urgent, important, any other) and its project go back
- *  only when he says "undo": guarantee 1's words. */
-export const goesBack = (x) => !x.task && !['urgent', 'important', 'sorted'].some((f) => f in x.back);
+/** Whether a correction puts it back. x: what undo.mjs ask() gave of it. Urgent and important too (guarantee 1, his yes of 2026-12-31); any
+ *  other tag, and a project, only when he says "undo". */
+export const goesBack = (x) => !x.task;
 /** What stays as it was changed: '' when nothing was. now: the to-do as it is { title, private, status, due, start }; when: ms → words. */
 export function stillLine(last, now, when) {
   if (!last.done || !now) return '';

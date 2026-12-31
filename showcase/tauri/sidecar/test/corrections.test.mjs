@@ -33,6 +33,6 @@ assert.equal(stillLine({ ...moved, done: false }, now, when), '', 'it was only s
 assert.equal(stillLine({ ...moved, tool: 'update_commitment' }, { ...now, status: 'done' }, when), '"Budget review" is still done.'); assert.equal(stillLine({ ...moved, tool: 'update_commitment' }, now, when), '"Budget review" is still due Friday 27 November, 10:00.');
 assert.equal(stillLine({ ...moved, tool: 'unschedule_block' }, { ...now, start: null }, when), '"Budget review" is still off the calendar.'); assert.match(stillLine(moved, { ...now, private: true }, when), /^The other one is still/);
 assert.equal(stillLine({ ...moved, tool: 'set_priority', args: { todo: 'b', urgent: true } }, now, when), '"Budget review" is still marked urgent.');
-// ---- guarantee 1: a task's tags are put back only when he says "undo" (his words of 2026-12-30), so not by a correction
-assert.deepEqual([{ back: { due: 1 } }, { back: { start: null, minutes: null } }, { back: { status: 'open' } }, { back: { urgent: false, sorted: false } }, { back: { important: true } }, { back: { due: 1, urgent: false } }, { back: {}, task: { tag: {} } }].map(goesBack), [true, true, true, false, false, false, false]);
+// ---- guarantee 1 (his words of 2026-12-31): a correction puts urgent and important back too; any other tag, and a project, only "undo"
+assert.deepEqual([{ back: { due: 1 } }, { back: { start: null, minutes: null } }, { back: { status: 'open' } }, { back: { urgent: false, sorted: false } }, { back: { important: true } }, { back: { due: 1, urgent: false } }, { back: {}, task: { tag: {} } }].map(goesBack), [true, true, true, true, true, true, false]);
 console.log('a correction put right: passed');

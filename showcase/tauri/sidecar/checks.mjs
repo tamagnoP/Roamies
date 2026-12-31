@@ -201,7 +201,7 @@ export function bareAnswer(text, n) {
 /** The times, days and lengths in what he said (readTimes without the stray words). */
 export const timesIn = (said, opts) => readTimes(said, opts).times;
 /** "Remind me" makes a reminder; anything else a to-do. */
-export const kindFor = (said) => (/\bremind me\b|\b(?:give me a (?:nudge|shout)|nudge me)\b/.test(normal(said)) ? 'reminder' : 'commitment'); // E2: his other wording for a reminder
+export const kindFor = (said) => (/\bremind me\b|\b(?:give me a (?:nudge|shout)|nudge me)\b|\b(?:don't|dont|do not) let me forget to\b/.test(normal(said)) ? 'reminder' : 'commitment'); // E2: his other wording for a reminder
 
 // ---- the reply check ----
 // What a sentence claims, and the tools whose result in that request confirms it.
@@ -632,7 +632,7 @@ function newTodoIn(said, name = '') {
 const politeStart = (name = '') => { const n = String(name ?? '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp(`^\\s*(?:(?:please|can you|could you|would you|will you|hey|ok|okay|oh|right|so|and${n ? `|${n}` : ''})[\\s,]+)+`, 'i'); };
 // Round 4, E2: his other wording for a reminder, seen in the daily bench ("give me a nudge at 4 to …", "nudge me …"):
 // the same frame, the same tool, so code makes it itself (BROKEN 9).
-const REMIND_FRAME = [String.raw`remind me (?!(?:(?:again|once more) )?(?:what|when|where|who|whose|which|why|how)\b)(?<slot>.+?)`, /* BROKEN M43 and M56: "remind me why …", "remind me again how …" are questions */ String.raw`(?:give me a (?:nudge|shout)|nudge me) (?<slot>.+?)`].map(frame);
+const REMIND_FRAME = [String.raw`remind me (?!(?:(?:again|once more) )?(?:what|when|where|who|whose|which|why|how)\b)(?<slot>.+?)`, /* BROKEN M43 and M56: "remind me why …", "remind me again how …" are questions */ String.raw`(?:give me a (?:nudge|shout)|nudge me) (?<slot>.+?)`, /* BROKEN M86 (the owner, 2026-12-31) */ String.raw`(?:don't|dont|do not) let me forget (?<slot>to (?!dos\b).+?)`].map(frame);
 // Round 4, E2 (2026-12-13): "put <text> on my list", "add <text> to my to-do list" (BROKEN 8). The same words A2a
 // keeps code's changes away from (ON_LIST): here they make the new to-do, code's own, never a change to an open one.
 const LIST_FRAME = frame(String.raw`(?:put|add|stick|pop|chuck|throw|pencil) (?<slot>.+?) (?:on|onto|in|into|to) (?:my|the) (?:to ?do |todo |task )?(?:list|lists|to ?dos|todos|tasks)(?<tail>\s+(?:for|by|on|due)\s+.+?)?`);
@@ -1046,7 +1046,7 @@ const DONE_AS = /\b(?:done|finished|complete|completed|dealt with|sorted)\b/;
 const asksTag = (t, said, what, name = '') => { const a = taskAsked(said, name); return a?.what === what && !(what === 'tagon' && DONE_AS.test(normal(a.tag))); };
 
 export const DECIDED = [
-  { action: 'remind', tool: 'remember_commitment', words: '"remind me …" (the whole sentence)', test: (t) => !!fit(REMIND_FRAME, t) },
+  { action: 'remind', tool: 'remember_commitment', words: '"remind me …", "don\'t let me forget to …" (the whole sentence)', test: (t) => !!fit(REMIND_FRAME, t) },
   { action: 'todo', tool: 'remember_commitment', words: '"add a to-do to / for / called <text>", "new task: <text>", "to-do: <text>" (BROKEN M40), "put / add / stick / pop <text> on my (to-do) list" (the whole sentence, one request)', test: (t, c) => !toProject(c.said, c.name) && (ONE_REQUEST(newTodoIn(c.said, c.name)) || (!named(c) && ONE_REQUEST(listTodo(t, c)))) }, // A2a's guard stands: with an open to-do named in the sentence, code decides nothing and the model's call is shown for a yes; round 4, E6b: a to-do for a project is that row's
   { action: 'due', tool: 'update_commitment', words: '"<title> is (now) due …", "the deadline for <title> is …", "set / push the deadline for <title> to …", "make <title> due …", "finish <title> by …": the whole sentence (the whole title, or two words of it or more, shown for a yes; BROKEN M39); one that only states the day ("<title> is due on Friday") is shown for a yes, saved at once with "now", "instead" or "from now on", or when he sets the deadline',
     test: (t, c) => !!named(c) && (!!c.title || c.times.length > 0) && !!setsDue(t, c.said, namedWords(c), c) },
@@ -1182,7 +1182,7 @@ export function reminderByCode(said, { items = [], now = Date.now(), dayStart = 
   if (!p.places?.due || p.places.due.dayOnly) return null;
   const words = withoutTimes(said, { now, dayStart, dayEnd });
   if (words == null) return null;
-  const m = /^(.*?)\b(?:remind me|give me a (?:nudge|shout)|nudge me)\s+to\s+(.+)$/i.exec(words.replace(/(?:[\s,]+(?:please|thanks|thank you|cheers))+$/i, '')); // E2: his other wording for a reminder
+  const m = /^(.*?)\b(?:remind me|give me a (?:nudge|shout)|nudge me|(?:don['’‘`]?t|do not) let me forget)\s+to\s+(.+)$/i.exec(words.replace(/(?:[\s,]+(?:please|thanks|thank you|cheers))+$/i, '')); // E2: his other wording for a reminder
   if (!m || !POLITE.test(nameAside(normal(m[1]) ? `${normal(m[1])} ` : '', name))) return null;
   const text = m[2].replace(/[\s,]+$/, '').trim();
   if (!text || readTimes(text, { now, dayStart, dayEnd }).times.length) return null;

@@ -122,6 +122,14 @@ try {
   from = await typed('undo');
   await waitFor(() => said(from).some((m) => /^The last change was one you said yes to, so I leave it\./.test(m.text)), 15_000, 'left'); assert.equal(todo('c_1').status, 'dropped');
 
+  // ---- BROKEN M85 (the owner, 2026-12-31): a move of a to-do with no block: how long, then a new block for a yes
+  local.answers.push({ calls: [['move_block', { todo: 'Kettle review' }]] });
+  from = await typed('Shift that kettle thing to Friday at 10.');
+  await waitFor(() => asks(from).length > 0, 15_000, 'how long'); assert.match(asks(from)[0].placeholder, /^That has no block yet\. For how long\?/); assert.deepEqual(asks(from)[0].choices, ['30 minutes', '1 hour', '2 hours', 'Never mind']);
+  await activity.settled(); tell({ type: 'answer', id: asks(from)[0].id, text: 'second' }); // the second button
+  await waitFor(() => asks(from).length > 1, 15_000, 'the new block'); assert.match(asks(from)[1].placeholder, /^Book "Kettle review" on Friday 27 November, 10:00 for 1 hour\?/);
+  await activity.settled(); tell({ type: 'answer', id: asks(from)[1].id, text: 'no' }); await waitFor(() => said(from).some((m) => /Nothing was changed\./.test(m.text)), 15_000, 'the no');
+
   const log = await activity.settled();
   for (const w of ['go away', 'mission went well', 'hello there']) assert.ok(!log.includes(w), `not in the log: ${w}`);
   console.log('the local route: learned wordings, Mission Control, the claim check, the sidecar run: passed');

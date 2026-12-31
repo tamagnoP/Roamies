@@ -668,3 +668,9 @@ differently. Read this file at the start of each feature (CLAUDE.md, "How to wor
 - **What went wrong:** pi was confined, and the undo snapshot made for safety was not: git, started by Ladoa itself in the same folder, runs whatever that
   folder's `.git` names, and pi may write there.
 - **Do differently:** for each program Ladoa starts itself in a folder that pi, or anyone else, can write, ask what in that folder can make it run something.
+
+## A fault read from a runner may be the runner's (BROKEN M88, 2026-12-31)
+
+- **What went wrong:** "Nothing was changed.Understood" was entered as the app's fault. The page showed two replies in two bubbles; the blind set's
+  runner had joined them into one text.
+- **Do differently:** before an entry names the app, look at the messages the page was sent, not at the runner's summary of them.

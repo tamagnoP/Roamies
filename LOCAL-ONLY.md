@@ -2236,7 +2236,8 @@ and the conversation so far. Two things keep that from growing without end.
   suggests; it never writes the settings files.
 - **Code asks for a missing piece** (round 2, item 5; the catalogue plan's point 3). When code knows what you are
   asking for and one piece it needs is missing, it asks you itself, with buttons, and no model is called, on either
-  route: a reminder with no time ("remind me to call the plumber": the next free times in today's plan, or
+  route: a reminder with no time ("remind me to call the plumber", or "don't let me forget to …", which counts as the
+  same everywhere since 2026-12-31, BROKEN M86: the next free times in today's plan, or
   tomorrow's once your working day is over), a block for an open to-do you name by its title with no day, time or
   length ("book two hours for the thesis chapter on Thursday": the next free starts that day, around your blocks and
   lunch; Today, Tomorrow and the next weekday; 30 minutes, 1 hour, 2 hours), and a due day for a to-do named by its
@@ -2291,8 +2292,8 @@ and the conversation so far. Two things keep that from growing without end.
 - **"No, I meant …"** (the memory plan, step 2.1, 2026-12-28; `corrections.mjs`). Right after a change to a to-do or its block
   was shown or made, "No, I meant the grant report draft." shows the same change with that to-do, for a yes, on every
   route, with no request. "No, I meant the other task." takes the other one it could have been, or asks which. The first
-  change goes back at once where "undo" can put it back, and he hears that; what he had said yes to stays, as do urgent and
-  important (guarantee 1: a task's tags go back only when he says "undo"), and that is said
+  change goes back at once where "undo" can put it back, urgent and important among them (his yes to guarantee 1's words,
+  2026-12-31), and he hears that; what he had said yes to stays, and that is said
   (`"Budget review" is still due Monday 30 November, 10:00.`). It also works while the first change is still on screen as a
   question: that question closes and the other to-do is shown (2026-12-30). Otherwise it counts only in your next
   request, within `limits.mentionedMinutes`; any other "I meant …" goes on as you said it. A
@@ -2313,6 +2314,10 @@ and the conversation so far. Two things keep that from growing without end.
   tag staying as it is, and also when Claude made the change, as those are made with no yes. With Super Productivity
   closed they can't be put back; he hears so and can say "undo" again. A line added to a note is not put back; an edit of
   a note keeps its own way back.
+- **A move of a to-do that has no block** (the owner, 2026-12-31; BROKEN M85). "Move the newsletter to Friday at 10", with no
+  block there, is shown as a new block, always for a yes, on every route, also where changes are saved at once. Its length is
+  the one you said, else the one the to-do has, else code asks: "That has no block yet. For how long?", with 30 minutes, 1
+  hour and 2 hours. With no day or no time to put it at, you hear that there is none (Claude is told, and may ask you).
 - **Part of a title** (the owner, 2026-12-04). A block booked, moved, changed or taken off the calendar, a due time,
   or done (these three since his answer 4 on item 7), for a to-do named by two words or more in a row of its title
   ("the thesis chapter" for "Thesis chapter 2"), when exactly one open to-do has those words; for a due time, only

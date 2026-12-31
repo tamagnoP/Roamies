@@ -826,3 +826,15 @@ console.log('checks tests passed');
   assert.equal(changeQuestion({ tool: 'write_note', args: { title: 'Lab meeting', content: 'the room moved to B2.', append: true } }), 'Add to the note "Lab meeting": "the room moved to B2"?');
   assert.equal(changeQuestion({ tool: 'write_note', args: { title: 'Lab meeting', content: 'the room moved to B2.', append: true }, exists: true }), 'There is already a note called "Lab meeting". Add to it: "the room moved to B2"?');
 }
+
+// ---- BROKEN M86 (the owner, 2026-12-31): "don't let me forget to" counts as "remind me to"
+{
+  const o = { now: new Date(2026, 10, 25, 14, 5).getTime(), items: [{ id: 'b', title: 'Budget review' }] };
+  for (const said of ['Don\'t let me forget to ring the florist tomorrow at nine.', 'Don’t let me forget to ring the florist tomorrow at nine.', 'dont let me forget to ring the florist tomorrow at nine', 'Do not let me forget to ring the florist tomorrow at nine, thanks.', 'Please don\'t let me forget to ring the florist at nine tomorrow.', 'Jarvis, don\'t let me forget to ring the florist tomorrow at nine.']) {
+    const r = reminderByCode(said, { ...o, name: 'Jarvis' }); assert.deepEqual([r?.text, new Date(r?.due.ms).getDate(), new Date(r?.due.ms).getHours()], ['ring the florist', 26, 9], said); assert.equal(kindFor(said), 'reminder', said); assert.equal(asksLocalChange(said), true, said);
+  }
+  assert.equal(decideAction('Don\'t let me forget to drop the budget review at five.', o)?.action, 'remind', 'never the drop'); assert.equal(decideAction('Don\'t let me forget to mark the budget review as done.', o)?.action, 'remind');
+  // not it: no "to", somebody else's, a rule, a list
+  for (const said of ['Don\'t let me forget.', 'Don\'t let me forget the milk.', 'Don\'t let me forget what Anna said at nine.', 'She said don\'t let me forget to ring at nine.', 'Don\'t let her forget to ring at nine.', 'Did you let me forget to ring at nine?', 'Don\'t let me forget to-dos like that at nine.', 'Never let me forget to eat.']) assert.equal(decideAction(said, o), null, said);
+}
+console.log('"don\'t let me forget to" is "remind me to" (M86): passed');

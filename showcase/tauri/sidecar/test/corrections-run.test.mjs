@@ -52,6 +52,7 @@ async function standIn() {
     if (/You compress the older part/.test(sys)) return { side: true, text: '{"summary": "A short talk.", "facts": []}' };
     const last = (j.messages ?? []).at(-1);
     if (last?.role === 'user' && Array.isArray(last.content) && last.content.some((p) => p.type === 'tool_result')) return { text: 'All done.' };
+    if (/shift that budget thing to Friday at (10|12)/i.test(lastUser(j))) return { tools: [['move_block', { todo: 'c_bu', date: 'friday', start: `${/at (10|12)/i.exec(lastUser(j))[1]}:00` }]] }; // BROKEN M85
     if (/that budget thing is finished/i.test(lastUser(j))) return { tools: [['update_commitment', { id: 'c_bu', status: 'done' }]] };
     return { text: 'Noted.' };
   };
@@ -163,9 +164,11 @@ try {
   from = await typed('No, I meant the thesis chapter 2.'); assert.match(await answer(from, 'done', 'no'), /^Mark "Thesis chapter 2" as done\?/); await waitUntil(() => /"Budget review" is open again\. Nothing else was changed\./.test(said(from)), 10_000, 'open again'); await log.settled(); assert.equal((await one('c_bu')).status, 'open');
   await doIt('Book the budget review tomorrow from 14:00 to 15:00.', async () => !!(await blocks()).c_bu);
   from = await typed('No, I meant the thesis chapter 2.'); assert.match(await answer(from, 'booked', 'yes'), /"Thesis chapter 2".*14:00 to 15:00/); await waitUntil(async () => !!(await blocks()).c_th && !(await blocks()).c_bu, 10_000, 'the one, and not the other'); await waitUntil(() => /"Budget review" is off the calendar again/.test(said(from)), 10_000, 'said'); await log.settled();
-  // urgent stays until he says "undo" or names it: guarantee 1's words let a task's tags go back only then
-  await doIt('Mark the budget review as urgent.', async () => [...sp.tasks.values()].find((t) => t.title === 'Budget review').tagIds.includes('EM_URGENT'));
-  from = await typed('No, I meant the thesis chapter 2.'); assert.match(await answer(from, 'urgent', 'no'), /^Mark "Thesis chapter 2" as urgent\?/); await waitUntil(() => /Nothing was changed\. "Budget review" is still marked urgent\./.test(said(from)), 10_000, 'said'); await log.settled(); assert.ok([...sp.tasks.values()].find((t) => t.title === 'Budget review').tagIds.includes('EM_URGENT'));
+  // urgent and important too (guarantee 1, his yes of 2026-12-31): that tag alone goes back, before he answers
+  const tags = (t) => [...sp.tasks.values()].find((x) => x.title === t).tagIds;
+  await doIt('Mark the budget review as urgent.', async () => tags('Budget review').includes('EM_URGENT')); tags('Budget review').push('HIS_OWN');
+  from = await typed('No, I meant the thesis chapter 2.'); await waitUntil(() => asks(from).length > 0, 10_000, 'shown'); assert.deepEqual(tags('Budget review'), ['HIS_OWN'], 'back, and his own tag stays');
+  assert.match(await answer(from, 'urgent', 'yes'), /^Mark "Thesis chapter 2" as urgent\?/); await waitUntil(() => tags('Thesis chapter 2').includes('EM_URGENT') && /"Budget review" is marked not urgent again\./.test(said(from)), 10_000, 'the one he meant'); await log.settled(); assert.ok(!/still marked/.test(said(from)));
   // ---- while the question is still on screen (the owner, 2026-12-30): the question gives way at once, and nothing is heard of it
   const open = async (text) => { const f = await typed(text); await waitUntil(() => asks(f).length > 0, 10_000, `shown: ${text}`); await log.settled(); return f; };
   for (const [text, first, second] of [['That budget thing is finished.', /^Mark "Budget review" as done\?/, /^Mark "Thesis chapter 2" as done\?/], ['Drop the budget review, I am not doing it.', /^Mark "Budget review" as dropped\?/, /^Mark "Thesis chapter 2" as dropped\?/]]) {
@@ -188,6 +191,15 @@ try {
   from = await typed('No, I meant it kindly.'); await waitUntil(() => no() === n + 1, 10_000, 'to Claude'); await log.settled();
   from = await typed('No, I meant the grant report draft.'); await waitUntil(() => no() === n + 2, 10_000, 'a request later: to Claude'); await log.settled(); assert.equal(asks(from).length, 0);
   assert.equal([...(await log.settled()).matchAll(/ correction \{/g)].length, 10); assert.ok(!/grant report|thesis|kindly/i.test((await log.settled()).split('\n').filter((l) => / correction /.test(l)).join()), 'never his words');
+  // ---- BROKEN M85: a move Claude chose for a to-do with no block: how long, then a new block for a yes; corrected at either question
+  const blockAt = async (id) => { const b = (await blocks())[id]; return b ? [new Date(b.start).getDate(), hm(b.start), b.minutes] : null; };
+  assert.equal(await blockAt('c_gr'), null); assert.equal(await blockAt('c_bu'), null); n = no();
+  from = await open('Shift that budget thing to Friday at 10.'); assert.match(asks(from)[0].placeholder, /^That has no block yet\. For how long\?/); asks(from)[0].done = true;
+  { const f = out.length; await typed('No, I meant the grant report draft.'); await waitUntil(() => asks(f).length > 0, 10_000, 'how long, for the other'); assert.match(asks(f)[0].placeholder, /For how long\?/); assert.ok(nothingSaid(from), said(from) + shownText(from)); await log.settled(); asks(f)[0].done = true;
+    await typed('45 minutes'); await waitUntil(() => asks(f).some((q) => !q.done), 10_000, 'the block'); assert.match(await answer(f, 'the block', 'yes'), /^Book "Grant report draft" on Friday 27 November, 10:00 for 45 minutes\?/); await waitUntil(async () => !!(await blockAt('c_gr')), 10_000, 'booked'); await log.settled(); }
+  assert.deepEqual(await blockAt('c_gr'), [27, '10:00', 45]); assert.equal(await blockAt('c_bu'), null); assert.equal(no(), n + 1, 'one request');
+  from = await open('Shift that budget thing to Friday at 12 for an hour.'); assert.match(await answer(from, 'his length', 'yes'), /^Book "Budget review" on Friday 27 November, 12:00 for 1 hour\?/); await waitUntil(async () => !!(await blockAt('c_bu')), 10_000, 'booked'); await log.settled(); assert.deepEqual(await blockAt('c_bu'), [27, '12:00', 60]); assert.ok(!/didn't work|All done/.test(said(from) + shownText(from))); assert.equal(no(), n + 2);
+  n = no();
   // ---- "What is in my vault?": by code; no folder's name in any request after it
   n = no(); from = await typed('What is in my vault?'); await waitUntil(() => /Yours: Zebrafish \(2\)/.test(said(from)), 10_000, 'the vault'); await log.settled(); assert.equal(no(), n);
   await typed('Tell me something nice.'); await waitUntil(() => no() === n + 1, 10_000, 'the next request'); await log.settled();

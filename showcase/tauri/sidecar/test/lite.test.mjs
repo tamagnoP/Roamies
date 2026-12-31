@@ -639,3 +639,56 @@ const state1 = liteState({ name: 'Office', now: NOW }), state2 = liteState({ nam
   assert.deepEqual([no.reply, no.ran, no.shown], [NOTHING, [], []]);
 }
 console.log('lite tests passed');
+
+// ---- BROKEN M85 (the owner, 2026-12-31): a block moved that isn't there is a new block, always shown for a yes; with no day or no time to put
+// it at, he hears that there is none. Never a yes that can't work.
+{
+  const TD = [{ id: 'n1', title: 'Newsletter' }, { id: 'v2', title: 'Visa form' }, { id: 'p3', title: 'Doctor letter', private: true }], BL = { v2: { start: at(26, 9), minutes: 45 } };
+  const go = async (said, { answer = true, length = null, own = {}, call = ['move_block', { todo: 'Newsletter' }], confirmChanges = true, items = TD, choose = true, noOffer = false } = {}) => {
+    const ran = [], shown = [], chosen = [];
+    const run = createLiteRunner({ tool: (n) => ({ execute: async (a) => { ran.push([n, a]); return `ok ${n}`; } }), todos: async () => items, readDaily: async () => '', now: () => NOW, said: () => said, planOf: async () => [], blockOf: async (id) => BL[id] ?? null, lengthOf: async (id) => own[id] ?? null, choose: choose ? async (q) => { chosen.push(q); return length; } : null });
+    const c = createRequestCheck({ said, now: NOW, items }), confirm = async (q) => { shown.push(q.question); return answer; };
+    const res = await run(call[0], call[1], (n, a, o) => c.place(n, a, o), undefined, { ...(confirmChanges ? { confirm } : {}), ...(noOffer ? {} : { offer: confirm }) });
+    return { res, ran, shown, chosen };
+  };
+  // his length, or the to-do's own, or the one he gives when asked
+  let r = await go('Shift that newsletter thing to Friday at 10 for an hour.');
+  assert.deepEqual(r.shown, ['Book "Newsletter" on Friday 27 November, 10:00 for 1 hour?']); assert.deepEqual(r.ran, [['schedule_block', { todo: 'n1', date: 'friday', start: '10:00', minutes: 60 }]]); assert.deepEqual(r.chosen, []);
+  r = await go('Move the newsletter to Friday from 10 to 11.'); assert.equal(r.ran.length + r.shown.length, r.shown.length * 2, 'shown, then run');
+  r = await go('Move the newsletter to Friday at 10.', { own: { n1: 30 } }); assert.deepEqual(r.shown, ['Book "Newsletter" on Friday 27 November, 10:00 for 30 minutes?']); assert.deepEqual(r.chosen, []);
+  r = await go('Move the newsletter to Friday at 10.', { length: 45 });
+  assert.deepEqual(r.chosen, [{ length: true, start: '10:00', tool: 'schedule_block', args: { todo: 'n1', date: 'friday', start: '10:00' } }]); assert.deepEqual(r.shown, ['Book "Newsletter" on Friday 27 November, 10:00 for 45 minutes?']); assert.deepEqual(r.ran, [['schedule_block', { todo: 'n1', date: 'friday', start: '10:00', minutes: 45 }]]);
+  // no length given: nothing shown, nothing run; with no way to ask, the question is the line
+  r = await go('Move the newsletter to Friday at 10.'); assert.deepEqual([r.res.declined, r.shown, r.ran], ['none', [], []]);
+  r = await go('Move the newsletter to Friday at 10.', { choose: false }); assert.deepEqual([r.res.ask, r.shown, r.ran], ['For how long? Nothing was changed.', [], []]);
+  // a no: nothing
+  r = await go('Move the newsletter to Friday at 10 for an hour.', { answer: false }); assert.deepEqual([r.res.declined, r.ran], ['no', []]);
+  // no day, or no time: there is none, said before any yes
+  for (const said of ['Move the newsletter to Friday.', 'Move the newsletter to 10.', 'Make the newsletter 30 minutes.']) { r = await go(said, { own: { n1: 30 } }); assert.deepEqual([r.res.ask, r.shown, r.ran, r.chosen], ['"Newsletter" has no block to move. Nothing was changed.', [], [], []], said); }
+  r = await go('Move the doctor letter to Friday.', { call: ['move_block', { todo: 'Doctor letter' }] }); assert.equal(r.res.ask, 'That to-do has no block to move. Nothing was changed.');
+  r = await go('Move the doctor letter to Friday at 10 for an hour.', { call: ['move_block', { todo: 'Doctor letter' }] }); assert.deepEqual(r.shown, ['Book a private to-do on Friday 27 November, 10:00 for 1 hour?']);
+  // changes saved at once (confirmChanges false): a new block is still shown; with nobody to ask, there is none
+  r = await go('Move the newsletter to Friday at 10 for an hour.', { confirmChanges: false }); assert.equal(r.shown.length, 1); assert.equal(r.ran.length, 1);
+  r = await go('Move the newsletter to Friday at 10 for an hour.', { confirmChanges: false, noOffer: true }); assert.deepEqual([r.res.ask, r.ran], ['"Newsletter" has no block to move. Nothing was changed.', []]);
+  // under 5 minutes, as any block
+  r = await go('Move the newsletter to Friday at 10.', { length: 2 }); assert.equal(r.res.ok, false); assert.deepEqual([r.shown, r.ran], [[], []]);
+  // a block that is there moves as before, on whatever day it is
+  r = await go('Move the visa form to Friday at 10.', { call: ['move_block', { todo: 'Visa form' }] }); assert.deepEqual(r.shown, ['Move the block for "Visa form" to Friday 27 November, 10:00?']); assert.deepEqual(r.ran, [['move_block', { todo: 'v2', date: 'friday', start: '10:00' }]]);
+  // through the whole request, a stand-in model calling the move
+  for (const [answer, by] of [[true, 'tools'], [false, 'declined']]) {
+    const ran = [], shown = [], said = 'Shift that newsletter thing to Friday at 10 for an hour.';
+    const run = createLiteRunner({ tool: (n) => ({ execute: async (a) => { ran.push(n); return `ok ${n}`; } }), todos: async () => TD, now: () => NOW, said: () => said, blockOf: async (id) => BL[id] ?? null });
+    const out = await liteRequest({ chat: async () => ({ content: '', toolCalls: [{ id: 'x', name: 'move_block', args: '{"todo":"Newsletter"}' }] }), run, name: 'Office', model: 'gemma-4-e4b', said, state: '(s)', now: NOW, items: TD, confirm: async (q) => { shown.push([q.tool, q.question]); return answer; } });
+    assert.equal(out.by, by); assert.deepEqual(shown, [['schedule_block', 'Book "Newsletter" on Friday 27 November, 10:00 for 1 hour?']]); assert.deepEqual(ran, answer ? ['schedule_block'] : []); if (!answer) assert.equal(out.shown.tool, 'schedule_block');
+  }
+}
+// ---- BROKEN M86 (the owner, 2026-12-31): "don't let me forget to" is "remind me to": made by code, no model asked
+{
+  const ran = [], run = createLiteRunner({ tool: (n) => ({ execute: async (a) => { ran.push([n, a]); return 'ok'; } }), now: () => NOW, said: () => 'Don\'t let me forget to ring the florist tomorrow at nine.' });
+  const out = await liteRequest({ chat: async () => { throw new Error('no model'); }, run, name: 'Office', model: 'gemma-4-e4b', said: 'Don\'t let me forget to ring the florist tomorrow at nine.', state: '(s)', now: NOW });
+  assert.deepEqual(ran, [['remember_commitment', { text: 'ring the florist', due: '2026-11-26T09:00:00', kind: 'reminder' }]]); assert.equal(out.reply, 'I\'ll remind you to ring the florist tomorrow at 09:00.');
+  // looser words go to the model: its "Okay." alone no longer stands
+  const loose = 'The florist closes early, don\'t let me forget to ring them.', o2 = await liteRequest({ chat: async () => ({ content: 'Okay.', toolCalls: [] }), run: createLiteRunner({ tool: () => null, now: () => NOW, said: () => loose }), name: 'Office', model: 'gemma-4-e4b', said: loose, state: '(s)', now: NOW });
+  assert.equal(o2.reply, CLAIM_CHANGE);
+}
+console.log('a move with no block there (M85), "don\'t let me forget to" (M86): passed');
